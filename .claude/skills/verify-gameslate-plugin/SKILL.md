@@ -16,49 +16,116 @@ For each build, pick one to three moments with distinct, visible values: a town 
 count, a dungeon with keys, a menu. For each, write down what the screen shows. Include at least
 one moment that's **not** gameplay (title or file select), so "no save loaded" is checked too.
 
-## 2. Make the moment repeatable
+## 2. Get to the moment
 
-- **Emulated consoles: a save state.** Use RetroArch: it loads a state from the command line
-  (`-e <slot>`), so no one has to press Start, and it answers network commands. Turn those on in
-  a small config the run appends:
+**Drive the game yourself; don't wait for a person.** For an emulated console, this loop is
+proven, and GameSlate's `gameslate drive` does each step (`docs/emulator-driving.md`):
 
-  ```ini
-  network_cmd_enable = "true"
-  network_cmd_port = "55355"
-  ```
+```sh
+gameslate drive press Return 120          # keys, with hold times
+gameslate drive peek <pid> 0x800dc50c:4   # guest values, read frozen
+gameslate drive frame <pid> screen.png    # the screen the game drew
+```
 
-  Making the state needs a person once: play to the moment, then save to a slot (F2 by default).
-  The state belongs to the person who made it. Keep it out of the repo: it's game data.
-- **PC games:** a save file at that moment, loaded by hand. The tool then only reads; skip
-  `retroarch` in the spec.
+The steps:
+
+1. **Pause:** `SIGSTOP` the emulator process. `SIGCONT` resumes it. Memory stays readable while
+   it's stopped.
+2. **Read the plugin:** a local GameSlate daemon with your build reports the state over its
+   WebSocket (step 4 below).
+3. **Read the screen from the game's own memory**, not the window: libultra's `__osViCurr`
+   points at the video context, whose word at +4 is the framebuffer (RGBA5551, 320×240 for most
+   games). Without symbols, find `__osViCurr` as two adjacent words in the first 4 MB pointing at
+   two contexts 0x30 bytes apart that sit just before them, each holding a framebuffer pointer.
+   Grabbing an emulator's window can come back black (WSLg, GPU surfaces).
+4. **Press buttons:** XTEST key events into the emulator's window (Gopher64 maps Start to Return,
+   A to Left Shift, B to Left Ctrl, Z to `z`, the stick to the arrows).
+5. **Wait on state, not time:** after each input, read until the game state you expect appears
+   (for example "game state = racing"), with a timeout.
+
+Script the route per game as inputs plus checks, such as "Start until game state 4, hold A for
+9 s, expect place and lap". Prefer moments a route reaches from boot.
+
+- **Deeper moments:** TASVideos input recordings replay from boot to documented frames (check
+  that the replay arrived; they can drift between emulator versions). Battery saves
+  (`.eep`/`.sra`) work across emulators. A save state is the last resort: tied to one emulator
+  version, and it needs a person to make it. Keep saves and states out of the repo: they're game
+  data.
+- **RetroArch** can load a state at start (`-e <slot>`) and answers network commands, but its
+  N64 core crashed on one dev machine. Check that it boots a game before relying on it.
+- **PC games:** a save file at that moment, loaded by hand. Then the tool only reads; leave
+  `retroarch` out of the spec.
 
 ## 3. Write `verify.json`
 
+An emulator, the route to the moment (`steps`), and what the moment must read. This one passed on
+Mario Kart 64 on 2026-11-30: from boot to the start of a Grand Prix, untouched by a person. Each
+menu choice (1 player, Grand Prix, 50cc, Mushroom Cup) is pinned by the game's own menu variables
+(`gMainMenuSelection`, `gPlayerCount`, `gGameModeMenuColumn`, `gCupSelection` from the decomp's
+map), because the game saves the last choices.
+
 ```json
 {
-  "game": "2ship2harkinian",
-  "retroarch": {
-    "binary": "/path/to/retroarch",
-    "core": "/path/to/mupen64plus_next_libretro.so",
-    "rom": "/path/to/game.z64",
-    "stateSlot": 1,
-    "config": "verify-retroarch.cfg"
-  },
-  "ui": "http://localhost:4310/",
-  "settleMs": 5000,
+  "game": "mario-kart-64",
+  "gameslate": "/path/to/gameslate/dist/gameslate.mjs",
+  "emulator": { "command": ["/path/to/gopher64", "/path/to/Mario Kart 64 (U).z64"] },
+  "steps": [
+    { "waitFor": { "peek": "0x800dc50c:4", "equals": 4 }, "timeoutMs": 60000, "everyMs": 2000 },
+    { "press": "Return", "holdMs": 120, "until": { "peek": "0x800dc50c:4", "equals": 0 } },
+    { "press": "Return", "holdMs": 120, "until": { "peek": "0x8018eded:1", "equals": 3 } },
+    { "press": "Left", "holdMs": 120, "until": { "peek": "0x8018edf3:1", "equals": 1 } },
+    { "press": "Shift_L", "holdMs": 120, "until": { "peek": "0x8018eded:1", "equals": 4 } },
+    { "press": "Up", "holdMs": 120, "until": { "peek": "0x800e86ac:1", "equals": 0 } },
+    { "press": "Shift_L", "holdMs": 120, "until": { "peek": "0x8018eded:1", "equals": 5 } },
+    { "press": "Up", "holdMs": 120, "until": { "peek": "0x800e86b0:1", "equals": 0 } },
+    { "press": "Shift_L", "holdMs": 120, "until": { "peek": "0x8018eded:1", "equals": 6 } },
+    { "press": "Return", "holdMs": 120, "until": { "peek": "0x8018edec:1", "equals": 1 } },
+    { "press": "Left", "holdMs": 120, "until": { "peek": "0x8018ee09:1", "equals": 0 } },
+    { "press": "Return", "holdMs": 120, "until": { "peek": "0x800dc50c:4", "equals": 4 } },
+    { "press": "Shift_L", "holdMs": 8000 },
+    { "frame": "mk64-gp-start.png" }
+  ],
+  "settleMs": 0,
   "expect": {
     "phase": "in_stage",
-    "locationId": "south_clock_town",
-    "difficulty": "day_1",
-    "counters": { "rupees": 123, "health": { "min": 0.4, "max": 0.6 } }
-  },
-  "memory": [{ "address": "0x801EF6AA", "size": 2, "signed": true, "counter": "rupees" }]
+    "locationId": "luigi-raceway",
+    "variant": "grand_prix",
+    "difficulty": "50cc",
+    "counters": { "lap": 1, "place": { "min": 1, "max": 8 }, "raceTime": { "min": 0.1, "max": 5 } }
+  }
 }
 ```
 
+- **Steps:**
+  - `press` sends a key to the emulator's window (focused first). With `until`, it repeats every
+    `everyMs` until the peeked value matches, up to `maxTries`. Given several keys
+    (`["Return", "Shift_L"]`), they take turns: menus differ in which button they take. Star
+    Fox 64's map needs Start to pick the planet and A through the briefing.
+  - `waitFor` waits on a check.
+  - `waitMs` pauses, for screens nothing in memory marks.
+  - `frame` saves the screen the game drew.
+  - A check is a peeked value (`{ "peek": "0x…:4", "equals": 4 }`) or the plugin's own state
+    (`{ "state": { "phase": "in_stage", "locationId": "lost_woods_intro" } }`), for moments
+    whose address moves.
+  - `"times": 3` needs that many matching reads in a row. Transitions can pass through a state
+    for an instant: MM's opening reads as gameplay between its shots.
+
+  The first step that can't do what it says stops the run and names itself.
+- **Pin every menu choice.** A route that presses Start until "racing" goes wherever the saved
+  cursors point; after one run in 2-player Versus, the next run raced there too. Wait for each menu
+  screen by its variable, then press a direction until the cursor variable reads your choice.
+- **Boot isn't the moment.** A state variable can already hold your target value during the boot
+  logo (MK64's game state reads 4, "racing", before the title), and keys are ignored there. Wait
+  for a value only the moment has, or for the attract demo after the logo.
+- **Guard against games that drive themselves.** Attract demos cycle through the same states
+  your route waits on: a route whose keys never arrived once "passed" every step on the demo. Make
+  `expect` specific enough that the demo can't match it (this course, this mode, this class).
+- Without `steps`, a `retroarch` block (binary, core, ROM, `stateSlot`) loads a save state
+  instead. That's the fallback when no route from boot is practical.
 - Paths are relative to the file. Keep one file per moment (`verify/<moment>.json`), next to the
-  tests. They hold no game data; the ROM and the state stay on your machine.
-- `memory` reads each address through RetroArch (`READ_CORE_RAM`, RetroAchievements'
+  tests. They hold no game data; the ROM, any state, and the frames stay on your machine
+  (git-ignore `verify/*.png`).
+- With RetroArch, `memory` reads each address through RetroArch (`READ_CORE_RAM`, RetroAchievements'
   addressing; the tool converts a guest address for you) and requires it to equal the plugin's
   counter. That second opinion catches a wrong offset that still looks plausible. Use it for at
   least one value per struct the plugin reads (save, live game state).
@@ -68,22 +135,40 @@ one moment that's **not** gameplay (title or file select), so "no save loaded" i
 
 ## 4. Run it
 
+**Keep the emulator's window in front.** Keys go to whichever window has the keyboard. `press`
+refuses to type into another window: it waits up to 30 s for you (or the person at the machine)
+to click the emulator, and stops the run if focus moves while a key is held. Under WSLg a Windows
+app in front leaves X with no focused window, so click the emulator once when it opens. Tell
+anyone at the machine before a run.
+
 1. Build the plugin: `yarn check`.
 2. Start a local GameSlate daemon with your build:
    `GAMESLATE_PLUGINS_DIR=$PWD/dist node <gameslate>/dist/gameslate.mjs`.
 3. `yarn dlx -p @gameslate/sdk gameslate-plugin verify verify/<moment>.json`
 
-It starts RetroArch on the state, waits `settleMs`, then reads the daemon's next state for the
-game. It compares that state with `expect` and the emulator's reads with `memory`, takes a game
-screenshot (RetroArch's `SCREENSHOT`, into its screenshot directory), and screenshots the
-GameSlate page if Playwright is installed. Then it stops RetroArch. It exits 0 only when
-everything matched.
+It starts the emulator (`emulator.command`, with `${NAME}` taken from the environment, so specs
+hold no local paths), runs the `steps` through `gameslate drive`, waits `settleMs`, then reads the
+daemon's next state for the game. It compares that state with `expect` (and, with RetroArch, the
+emulator's own reads with `memory`), saves the frames the steps asked for, and screenshots the
+GameSlate page if Playwright is installed. Then it stops the emulator. It exits 0 only when
+everything matched. Run it twice: a route that passes once can depend on what the last run saved.
 
-## 5. Look at the screenshots
+## 5. Look at the screenshots, and every tab
 
 The JSON checks what you predicted. The screenshots catch what you didn't: a pin in the wrong
 room, a counter shown under the wrong label, a menu reported as gameplay. Open both and compare
 them with the game's screen. Write down anything odd as a finding, even if the JSON passed.
+
+At the moment, also open each of the web app's tabs (Map, Inventory, Missions, Ref) in a headless
+browser and screenshot them: the counters, the item lit in a grid, the mission list, the map's
+arrow against the game's minimap. Run a daemon under a temporary `HOME` whose
+`.config/gameslate/config.json` holds a known `pairingToken`, with `GAMESLATE_PLUGINS_DIR`,
+`GAMESLATE_LOCAL_ASSETS_DIR` (your extracted maps) and `GAMESLATE_REGISTRY_DIR` set, then open
+`http://localhost:<port>/#token=<token>` and click `.fm-tab:has-text('Inventory')` and so on.
+"Couldn't load this game's map data from the registry" means the game has no registry entry yet.
+
+For values the route doesn't show, drive to them: Luigi Raceway's first row of item boxes is on
+the start straight, so holding A long enough fetches an item to check the held-item read.
 
 ## 6. Record the result
 

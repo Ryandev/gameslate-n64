@@ -69,6 +69,22 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
 - Give counters a `role` (`health`, `magic`, `armor`, `keys`) so shared UI finds them.
 - Use `format: 'percent'` with a `max` for meters.
 
+**What to put in a pack** (Mario Kart 64 and Star Fox 64 in gameslate-n64 are worked examples):
+
+- **Inventory:** what the player holds or chose (driver, held item), as `slotGrid`s; the run's
+  numbers (place, lap, time, shields) as `counters` layouts. A shield or HP gets `role: 'health'`
+  and `max` naming another counter when its maximum changes (`shieldMax`).
+- **Missions from the save:** one per thing the save records (a cup's trophy per class, a planet's
+  medal), with steps for each tier, and `availableWhen` for what the game unlocks later (Extra
+  after a 150cc gold in every cup, read from the unlock function, not a wiki).
+- **Missions from live play:** a level's target while flying it (`availableWhen: { at }`,
+  `progress: { counter, target }`, steps per requirement).
+- **Reference and chips:** tables the game's code defines (cups, points, routes), in your own
+  words; chips that ask about the current location.
+- **Facts come from the code that decides them.** A game can show one number and check another:
+  Star Fox 64's HUD flags a medal at 200 hits on Macbeth, but the level's end checks 150, and
+  that's what the save records. Read the function that writes the save.
+
 ## 4. Memory addresses, verified
 
 **Pin the build.** List the exact builds you verified in the source's `supportedBuildIds` (a
@@ -94,6 +110,16 @@ comments like `/* 0x0E9C */` are not a source.
 4. If a global pointer outlives its object (a pointer that isn't cleared when the scene unloads),
    trust it only with a check from the same build, such as "this state's update function is the
    one the map says".
+
+5. **The decomp builds another revision** (Star Fox 64's builds US 1.1, the player has 1.0):
+   global addresses often differ by a constant per segment. Check every verified lead against
+   its symbol (`symbol − lead`); if they all agree, take the remaining globals as symbol − delta,
+   say so in the source, and verify the new ones live. Types and struct layouts carry over.
+6. **Prove a save block's address with the game's own checksum:** read the block live, run the
+   game's checksum function over it (ported from the decomp), and compare with the stored one. A
+   blank save reads as zeros anywhere, so a zero read proves nothing.
+7. **Sizes and signs come from declarations and probes, never from guesses:** a 14-byte struct
+   isn't 16 (`CourseVtx` has 2-byte alignment); a `u8` read as `getInt8` turns 0xFD into -3.
 
 **Leads, from LiveSplit or RetroAchievements:**
 
@@ -139,6 +165,30 @@ Every image of a game uses one format. In the sandbox:
 - **Data licensing:** ship the extractor, never its output. Textures, models and renders are
   built on the player's machine and never committed.
 
+### Maps from a ROM (Mario Kart 64 in gameslate-n64 is the worked example)
+
+1. **Follow the game's own load path** in the decomp: the table that names each level's data
+   (`gCourseTable`), how each segment is stored (MIO0, raw), how it's unpacked
+   (`displaylist_unpack`). Read the ROM's table at runtime and check what you read (MIO0 magic,
+   segment numbers) so a different ROM fails loud.
+2. **Port decoders exactly:** for a byte-coded stream, write down each opcode's argument bytes
+   and how many commands it emits. Offsets into the unpacked data depend on every count being right.
+3. **Draw what the player drives on:** the collision mesh, not the render lists. Use the lists the
+   game collides with, apply the same filters (section flags that drop flat or upright triangles,
+   vertices flagged "no collision"), keep floors facing up by winding, and colour by surface type.
+   Shade by height and draw higher floors later so bridges sit over roads.
+4. **Location ids are asset ids:** lower-case words, dots and dashes, **no underscores**. The
+   `locationId` the live reader reports must equal them.
+5. **Place the player:** the layer's affine maps world x/z onto the drawing exactly as it was
+   drawn. Find the heading convention live: drive straight, then steer one way, and compare the
+   movement with the yaw (MK64: yaw θ drives along (−sin θ, cos θ)). Mirror modes negate x: put the
+   player back on the unmirrored map.
+6. **Look at it.** Render the SVGs (`rsvg-convert -w 500 map.svg -o map.png`) and compare with
+   the game's own minimap.
+7. **A game needs a registry entry** (`gameslate-registry/games/<id>/manifest.json`: title,
+   capabilities with `map_2d`, difficulties, item names; locations empty) before the web app shows
+   extracted maps. Doom's is the pattern; update `index.json` and `channels.json` hashes too.
+
 ## 6. Tests
 
 - **Decoders:** fixture snapshot in, expected `GameState` out, including menus, no save, and edge
@@ -152,11 +202,18 @@ Every image of a game uses one format. In the sandbox:
 - **Every bug fix gets a test that fails without the fix.** Break the code, watch it fail, restore.
 - **No game data in fixtures:** build synthetic ones (bytes you wrote) and record what the reference
   tool produced from them.
+- **Tests against the player's own files** run only when one is given
+  (`describe.runIf(process.env.MK64_ROM)`), read it in `beforeAll` (a describe body runs at
+  collection even when skipped, and a missing file fails the whole file), and pin live facts:
+  positions read in a real race must land on the decoded floors.
+- **Get an independent review** of a decoder against the decomp's source (the
+  `review-correctness` lens, or a fresh agent given the code and the decomp's paths, not your
+  conclusions). On Mario Kart 64 it found three real bugs the renders didn't show.
 
 ## 7. Verify live
 
-Use the `verify-gameslate-plugin` skill. It runs the game from a save state, reads what your plugin
-reports, screenshots the game and GameSlate, and checks them against `verify.json`. Until a build
+Use the `verify-gameslate-plugin` skill. It drives the game to a known moment, reads what your
+plugin reports, screenshots the game and GameSlate, and checks them against `verify.json`. Until a build
 passes, say so in the README ("unverified: offsets from leads") and keep it out of a release.
 
 ## 8. Release
@@ -178,5 +235,7 @@ plugin exactly as the core will before running it. Then bump `version`, tag `vX.
   Don't rely on a byte change inside a huge file being noticed unless its size or mtime changes too.
 - **Emulators:** the core finds an N64 game's RAM by the ROM's boot code. The ROM must be on the
   emulator's command line, and the game must have booted.
+- **Menus remember:** many games save the last menu choices, so a route that only presses Start
+  lands somewhere else next time. Pin each choice with the game's own menu variables.
 - **Prove it on real data before writing to a player's files.** Back up what's there before the
   first run on a real machine.
