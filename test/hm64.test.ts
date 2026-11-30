@@ -57,7 +57,7 @@ describe('Harvest Moon 64', () => {
         /* review 2026-11-30: L/R on the farm turns the camera in its own mode (player.c), mid-play */
         ['the farm camera turning', { ...RAW, mode: C.ROTATING }, { phase: 'in_stage', locationId: 'farm' }],
         ['an overlay screen loading', { ...RAW, mode: C.OVERLAY_SCREEN_LOAD }, { phase: 'paused', locationId: 'farm' }],
-        ['a summer map',{ ...RAW, map: 1, season: C.SUMMER }, { locationId: 'ranch', variant: 'summer' }],
+        ['a summer map', { ...RAW, map: 1, season: C.SUMMER }, { locationId: 'ranch', variant: 'summer' }],
     ])('reads %s', (_, raw, expected) => {
         expect(hm64State(raw, 0)).toMatchObject(expected);
     });

@@ -1,0 +1,74 @@
+{
+  "game": "kirby-64",
+  "gameslate": "${GAMESLATE}",
+  "emulator": {
+    "command": [
+      "${GOPHER64}",
+      "${N64_ROMS}/Kirby 64 - The Crystal Shards (U) [!].z64"
+    ]
+  },
+  "steps": [
+    {
+      "press": "Return",
+      "holdMs": 150,
+      "until": {
+        "peek": "0x800be4f0:4",
+        "equals": 10
+      },
+      "maxTries": 60
+    },
+    {
+      "press": "Shift_L",
+      "holdMs": 150,
+      "until": {
+        "peek": "0x800be4f0:4",
+        "equals": 14
+      },
+      "maxTries": 10
+    },
+    {
+      "press": [
+        "Return",
+        "a",
+        "a",
+        "a",
+        "a",
+        "Shift_L"
+      ],
+      "holdMs": 150,
+      "until": {
+        "peek": "0x800be4f0:4",
+        "equals": 11
+      },
+      "maxTries": 60
+    },
+    {
+      "press": "Shift_L",
+      "holdMs": 150,
+      "until": {
+        "state": {
+          "phase": "in_stage"
+        },
+        "times": 3
+      },
+      "maxTries": 40
+    },
+    {
+      "waitMs": 3000
+    },
+    {
+      "frame": "kirby64-pop-star-1.png"
+    }
+  ],
+  "ui": "http://localhost:4310/#token=${GAMESLATE_TOKEN}",
+  "settleMs": 0,
+  "expect": {
+    "phase": "in_stage",
+    "locationId": "pop-star-1",
+    "counters": {
+      "hp": 6,
+      "lives": 2,
+      "shards": 0
+    }
+  }
+}
