@@ -159,12 +159,14 @@ The JSON checks what you predicted. The screenshots catch what you didn't: a pin
 room, a counter shown under the wrong label, a menu reported as gameplay. Open both and compare
 them with the game's screen. Write down anything odd as a finding, even if the JSON passed.
 
-At the moment, also open each of the web app's tabs (Map, Inventory, Missions, Ref) in a headless
-browser and screenshot them: the counters, the item lit in a grid, the mission list, the map's
-arrow against the game's minimap. Run a daemon under a temporary `HOME` whose
-`.config/gameslate/config.json` holds a known `pairingToken`, with `GAMESLATE_PLUGINS_DIR`,
-`GAMESLATE_LOCAL_ASSETS_DIR` (your extracted maps) and `GAMESLATE_REGISTRY_DIR` set, then open
-`http://localhost:<port>/#token=<token>` and click `.fm-tab:has-text('Inventory')` and so on.
+At the moment, `verify` also screenshots the web app's tabs when the spec has `ui`: a URL with
+its pairing token (`"ui": "http://localhost:4310/#token=${GAMESLATE_TOKEN}"` opens Map,
+Inventory, Missions and Ref in turn) or `{ "url": …, "tabs": ["Inventory"] }`. Look at each: the
+counters, the item lit in a grid, the mission list, the map's arrow against the game's minimap.
+A local daemon's token is in its config:
+`export GAMESLATE_TOKEN=$(node -p "require('$HOME/.config/gameslate/config.json').pairingToken")`
+(don't paste it anywhere else). To see extracted maps, run the daemon with `GAMESLATE_LOCAL_ASSETS_DIR` (and
+`GAMESLATE_REGISTRY_DIR` for a registry entry not deployed yet).
 "Couldn't load this game's map data from the registry" means the game has no registry entry yet.
 
 For values the route doesn't show, drive to them: Luigi Raceway's first row of item boxes is on

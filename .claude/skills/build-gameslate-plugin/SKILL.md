@@ -102,6 +102,31 @@ comments like `/* 0x0E9C */` are not a source.
 
 **Console decompilations:**
 
+`gameslate-plugin addresses <spec.json> [--out plugin/addresses.ts]` does steps 2, 3 and 5 below
+in one go: it reads the globals from the decomp's maps (ld `.map` or splat `symbol_addrs*.txt`),
+subtracts a revision delta if given, compiles a probe of `offsetof`, `sizeof` and constants
+against the headers, and writes a table whose header names the commit and every source. A symbol
+the maps lack or a value clang can't fold fails the run. Example spec (the one that reproduced
+Mario Kart 64's verified addresses):
+
+```json
+{
+  "decomp": "${MK64_DECOMP}",
+  "symbolFiles": ["build/us/mk64.us.map"],
+  "includes": ["<ultra64.h>", "common_structs.h", "save_data.h", "course.h"],
+  "clang": { "args": ["--target=mips-unknown-linux-gnu", "-mabi=32", "-fno-pic", "-D_LANGUAGE_C",
+    "-DTARGET_N64=1", "-DVERSION_US=1", "-D_MIPS_SZLONG=32", "-nostdinc",
+    "-isystem", "${CLANG_INCLUDE}", "-Iinclude", "-Iinclude/libc", "-Isrc", "-Ibuild/us", "-I."] },
+  "symbols": ["gGamestate", "gPlayers", "gSaveData"],
+  "offsets": ["Player.rotation", "SaveData.main.saveInfo.grandPrixPoints"],
+  "sizes": ["Player", "CourseVtx"],
+  "constants": { "COURSE_LUIGI_RACEWAY": "COURSE_LUIGI_RACEWAY" }
+}
+```
+
+For another revision add `"subtract": "0xA190"` (and check the delta against verified leads
+first). Commit the spec and the generated table; the decomp and ROM stay local.
+
 1. Build the decomp and check the output's **md5 equals the player's ROM**. Mind the region: some
    Makefiles default to another region and still print "OK" against their own checksum.
 2. Probe the struct offsets by compiling the decomp's headers for the console's ABI. For N64 that's
