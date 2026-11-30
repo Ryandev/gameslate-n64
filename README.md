@@ -18,6 +18,14 @@ Built against `@gameslate/sdk` ^0.3.7 from npm (it adds `raToGuest`).
 | Mario Kart 64 | US, `NKTE.0`, sha1 579c48e2… | n64decomp/mk64 symbol map: the decomp builds this ROM byte-identical. Player offsets from `tools/probe-mk64.c`. RA notes (game 10078) corroborate. | **verified live** |
 | Star Fox 64 | US 1.0, `NFXE.0`, md5 caf9a78d… | RA notes (game 10248), sizes from the sonicdcer/sf64 decomp's declarations. That decomp builds only US 1.1, so its absolute addresses don't apply. | **verified live**, except gold rings |
 
+### What each game shows
+
+- **Mario Kart 64:** course, mode and class; place, lap, race time and lap times; your driver
+  and the item you're holding. From the save: a Grand Prix mission per cup and class (bronze,
+  silver and gold steps; Extra appears once every cup has a 150cc gold) and the best 3-lap
+  time-trial record per course. Reference: cups and courses, items, classes and points. The save
+  layout (`gSaveData`) comes from the decomp, with offsets from `tools/probe-mk64.c`.
+
 Each game reads only what its ROM header names, through the core's N64 attach (GameSlate finds
 the console's RAM by the game's own boot code).
 
@@ -50,7 +58,8 @@ RDRAM (libultra's `__osViCurr`), resume, press buttons, repeat.
 
 - **Mario Kart 64:** the attract demo, then a 1-player Grand Prix reached from the title by
   pressing Start. Matched the screen: course (Kalimari Desert in the demo; Luigi Raceway in the
-  GP), mode (Grand Prix), class (50cc), place (7th, then 8th), lap (1/3), and a moving position.
+  GP), mode (Grand Prix), class (50cc), place (7th, then 8th), lap (1/3), and a moving position. Later the same day the race time matched the HUD's
+  TIME (0.89 s read against 00'00"86 drawn a moment earlier).
 - **Star Fox 64:** title (game state 2), then Corneria from the menus. Matched the HUD: lives
   (×2), hits (003 after firing), bombs (3), laser (single), level (Corneria), in a mission
   (game state 7). Wingmen read 255 with full bars; gold rings read 0 with nothing on screen to

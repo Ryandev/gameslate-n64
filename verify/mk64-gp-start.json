@@ -20,6 +20,6 @@
     "locationId": "luigi_raceway",
     "variant": "grand_prix",
     "difficulty": "50cc",
-    "counters": { "lap": 1, "place": { "min": 1, "max": 8 } }
+    "counters": { "lap": 1, "place": { "min": 1, "max": 8 }, "raceTime": { "min": 0.1, "max": 5 } }
   }
 }

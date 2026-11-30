@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { raNote } from '../plugin/leads.js';
-import { MK64_FIELDS, mk64Source, mk64State } from '../plugin/mario-kart-64.js';
+import { MK64_FIELDS, mk64Source, mk64State, recordAt } from '../plugin/mario-kart-64.js';
+import { mk64Pack } from '../plugin/mk64-pack.js';
 import { SF64_LEADS, sf64Source, sf64State } from '../plugin/star-fox-64.js';
 import { console64 } from './console.js';
 
@@ -20,7 +21,20 @@ describe('RA notes, translated, land on the decompilation\'s variables', () => {
     });
 });
 
-const MK64_RACING = { gameState: 4, raceState: 3, mode: 0, cc: 2, course: 13, rank: 0, laps: 2 };
+const MK64_RACING = {
+    gameState: 4,
+    raceState: 3,
+    mode: 0,
+    cc: 2,
+    course: 13,
+    rank: 0,
+    laps: 2,
+    item: 0,
+    driver: 0,
+    raceTimeCs: 0,
+};
+/* gSaveData in the US ROM */
+const MK64_SAVE = 0x8018eb90;
 
 describe('Mario Kart 64', () => {
     it.each([
@@ -33,6 +47,65 @@ describe('Mario Kart 64', () => {
         ['before the start line', { ...MK64_RACING, laps: -1 }, { counters: { lap: 1 } }],
     ])('%s', (_, raw, expected) => {
         expect(mk64State(raw, null, 0)).toMatchObject(expected);
+    });
+
+    it('lists the driver and the held item while racing, and nothing in the menus', () => {
+        const racing = mk64State({ ...MK64_RACING, driver: 7, item: 5 }, null, 0);
+        expect(racing.inventory).toEqual(['driver_bowser', 'item_red_shell']);
+        expect(mk64State({ ...MK64_RACING, gameState: 1, item: 5 }, null, 0).inventory).toEqual([]);
+        expect(mk64State(MK64_RACING, null, 0).inventory).toEqual(['driver_mario']);
+    });
+
+    it('counts race time and the laps run so far in seconds', () => {
+        const state = mk64State({ ...MK64_RACING, raceTimeCs: 9876, lapCs: [4321, 5555, 0] }, null, 0);
+        expect(state.counters).toMatchObject({ raceTime: 98.76, lap1Time: 43.21, lap2Time: 55.55 });
+        expect(state.counters).not.toHaveProperty('lap3Time');
+    });
+
+    it('turns each cup\'s dibit into trophy flags, a better trophy setting the lesser ones', () => {
+        /* 150cc: mushroom none, flower bronze, star silver, special gold */
+        const state = mk64State({ ...MK64_RACING, gpPoints: [0, 0, 0b11_10_01_00, 0] }, null, 0);
+        expect(state.flags).toMatchObject({
+            gp_150cc_mushroom_bronze: false,
+            gp_150cc_flower_bronze: true,
+            gp_150cc_flower_silver: false,
+            gp_150cc_star_silver: true,
+            gp_150cc_star_gold: false,
+            gp_150cc_special_bronze: true,
+            gp_150cc_special_gold: true,
+            gp_50cc_special_bronze: false,
+        });
+        expect(state.counters).toMatchObject({ trophies: 3, goldTrophies: 1 });
+    });
+
+    it.each([
+        ['a record', [0x40, 0x1f, 0x00], 8000],
+        ['the empty record (100 minutes)', [0xc0, 0x27, 0x09], null],
+        ['a record with flag bits above its 20', [0x40, 0x1f, 0xf0], 8000],
+    ])('reads %s from 3 little-endian bytes', (_, bytes, expected) => {
+        const save = { readUInt8: (at: number) => bytes[at] ?? 0 };
+        expect(recordAt(save, 0)).toBe(expected);
+    });
+
+    it('reads the save: records by course and trophies by class', () => {
+        const c = console64('NKTE.0');
+        /* Luigi Raceway is the Mushroom Cup's first race: record slot 0 */
+        [0x40, 0x1f, 0x00].forEach((b, i) => c.write(MK64_SAVE + i, 1, b));
+        /* Moo Moo Farm, the second, has none */
+        [0xc0, 0x27, 0x09].forEach((b, i) => c.write(MK64_SAVE + 0x18 + i, 1, b));
+        c.write(MK64_SAVE + 0x180 + 1, 1, 0b11);
+        const state = mk64Source.createSession(c.memory)?.poll();
+        expect(state?.counters).toMatchObject({ record_luigi_raceway: 80, trophies: 1, goldTrophies: 1 });
+        expect(state?.counters).not.toHaveProperty('record_moo_moo_farm');
+        expect(state?.flags).toMatchObject({ gp_100cc_mushroom_gold: true });
+    });
+
+    it('opens the Extra cups only with 150cc gold in every cup', () => {
+        const extra = mk64Pack.catalogue.missions.find(m => m.id === 'gp_extra_star');
+        expect(extra?.availableWhen).toEqual({
+            all: ['mushroom', 'flower', 'star', 'special'].map(cup => ({ flag: `gp_150cc_${cup}_gold` })),
+        });
+        expect(mk64Pack.catalogue.missions.find(m => m.id === 'gp_150cc_star')?.availableWhen).toBeUndefined();
     });
 
     it("reads Player 1's position while racing", () => {

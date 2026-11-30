@@ -1,5 +1,6 @@
 import type { PluginModule } from '@gameslate/sdk/plugin';
-import { mk64Pack, mk64Source } from './mario-kart-64.js';
+import { mk64Source } from './mario-kart-64.js';
+import { mk64Pack } from './mk64-pack.js';
 import { sf64Pack, sf64Source } from './star-fox-64.js';
 
 /*

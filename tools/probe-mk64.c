@@ -15,3 +15,11 @@ P(sizeof_Player, sizeof(Player));
 P(player_currentRank, (int)__builtin_offsetof(Player, currentRank));
 P(player_lapCount, (int)__builtin_offsetof(Player, lapCount));
 P(player_pos, (int)__builtin_offsetof(Player, pos));
+P(player_currentItemCopy, (int)__builtin_offsetof(Player, currentItemCopy));
+#include "save_data.h"
+P(save_grandPrixPoints, (int)__builtin_offsetof(SaveData, main.saveInfo.grandPrixPoints));
+P(save_records, (int)__builtin_offsetof(SaveData, allCourseTimeTrialRecords));
+P(sizeof_CourseTimeTrialRecords, sizeof(CourseTimeTrialRecords));
+P(hud_someTimer, (int)__builtin_offsetof(hud_player, someTimer));
+P(hud_lapDurations, (int)__builtin_offsetof(hud_player, lapDurations));
+P(sizeof_hud_player, sizeof(hud_player));
