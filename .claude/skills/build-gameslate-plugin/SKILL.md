@@ -124,9 +124,18 @@ Mario Kart 64's verified addresses):
 }
 ```
 
+A decomp that generates headers at build time (Paper Mario's `item_enum.h`) needn't be built:
+list them in `"stubHeaders"` and the probe gets empty ones (a layout that really needs one still
+fails to compile). Constants come back signed.
+
 For another revision add `"subtract": "0xA190"` (and check the delta against verified leads
 first). Commit the spec and the generated table; the decomp and ROM stay local.
 
+0. **Check GameSlate can attach before writing a reader:** start the game in the emulator and
+   `gameslate drive peek <pid> <a code address>:4`; the word must equal the ROM's bytes for that
+   function (the symbol file's `rom:` offset). Paper Mario needed two core fixes here: its boot
+   chip (CIC-6103) loads the game 1 MB below the header's entry point, and its low memory has no
+   `osMemSize`.
 1. Build the decomp and check the output's **md5 equals the player's ROM**. Mind the region: some
    Makefiles default to another region and still print "OK" against their own checksum.
 2. Probe the struct offsets by compiling the decomp's headers for the console's ABI. For N64 that's
@@ -259,7 +268,12 @@ plugin exactly as the core will before running it. Then bump `version`, tag `vX.
 - **Big inputs:** files over 256 MiB are identified by size and modification time, not hashed.
   Don't rely on a byte change inside a huge file being noticed unless its size or mtime changes too.
 - **Emulators:** the core finds an N64 game's RAM by the ROM's boot code. The ROM must be on the
-  emulator's command line, and the game must have booted.
+  emulator's command line, and the game must have booted. CIC-6103 and 6106 games (Paper Mario,
+  Banjo-Kazooie) load below their header's entry point; the core works that out from the boot
+  code's CRC.
+- **The game mode can be a function pointer:** when the decomp keeps the current mode in a
+  file-static the symbol maps don't list, read the mode table instead (Paper Mario:
+  `gMainGameMode[0].step` equals a `state_step_*` symbol).
 - **Menus remember:** many games save the last menu choices, so a route that only presses Start
   lands somewhere else next time. Pin each choice with the game's own menu variables.
 - **Prove it on real data before writing to a player's files.** Back up what's there before the

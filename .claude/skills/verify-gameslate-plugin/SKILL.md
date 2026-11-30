@@ -139,7 +139,9 @@ map), because the game saves the last choices.
 refuses to type into another window: it waits up to 30 s for you (or the person at the machine)
 to click the emulator, and stops the run if focus moves while a key is held. Under WSLg a Windows
 app in front leaves X with no focused window, so click the emulator once when it opens. Tell
-anyone at the machine before a run.
+anyone at the machine before a run, and that a long route (Paper Mario's opening is several
+minutes of text) needs them to leave the keyboard alone throughout: sending a message to an agent
+puts their terminal in front and stalls the run.
 
 1. Build the plugin: `yarn check`.
 2. Start a local GameSlate daemon with your build:
