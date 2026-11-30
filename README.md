@@ -95,7 +95,9 @@ RDRAM (libultra's `__osViCurr`), resume, press buttons, repeat.
 - **Mario Kart 64:** the attract demo, then a 1-player Grand Prix reached from the title by
   pressing Start. Matched the screen: course (Kalimari Desert in the demo; Luigi Raceway in the
   GP), mode (Grand Prix), class (50cc), place (7th, then 8th), lap (1/3), and a moving position. Later the same day the race time matched the HUD's
-  TIME (0.89 s read against 00'00"86 drawn a moment earlier).
+  TIME (0.89 s read against 00'00"86 drawn a moment earlier). The held item matched the item window
+  (a Red Shell from Luigi Raceway's first row of boxes), shown lit in the Inventory tab, and the
+  course map placed the kart on the start straight pointing the way it drove.
 - **Star Fox 64:** title (game state 2), then Corneria from the menus. Matched the HUD: lives
   (×2), hits (003 after firing), bombs (3), laser (single), level (Corneria), in a mission
   (game state 7). Wingmen read 255 with full bars. Later the same day: Fox's shield (255,
