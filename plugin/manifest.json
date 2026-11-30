@@ -1,0 +1,10 @@
+{
+  "id": "n64",
+  "name": "N64 (RetroAchievements first pass)",
+  "version": "0.1.0",
+  "sdkApi": 3,
+  "games": [
+    { "id": "mario-kart-64", "title": "Mario Kart 64" },
+    { "id": "star-fox-64", "title": "Star Fox 64" }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "gameslate-n64",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "gameslate-plugin build plugin --out dist/n64 --tested-with 2.3.0",
+    "validate": "gameslate-plugin validate dist/n64",
+    "check": "yarn typecheck && yarn test && yarn build && yarn validate"
+  },
+  "dependencies": {
+    "@gameslate/sdk": "^0.3.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "~5.7.0",
+    "vitest": "~2.1.8"
+  }
+}
