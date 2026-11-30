@@ -71,7 +71,10 @@
       "starPoints": 0,
       "boots": 0,
       "hammer": -1,
-      "story": -128
+      "story": -128,
+      "bpUsed": 0,
+      "chapter0": 0,
+      "chapter1": 0
     }
   }
 }

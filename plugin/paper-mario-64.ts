@@ -3,6 +3,7 @@ import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { OFFSETS as O, SIZES, SYMBOLS as S } from './pm64-addresses.js';
 import { AREAS, PARTNERS } from './pm64-data.js';
 import { PM64_ITEMS } from './pm64-items.js';
+import { PM64_STORY } from './pm64-story.js';
 
 /*
  * Paper Mario, US (ROM header NMQE, version 0). The pmret/papermario decomp builds this ROM
@@ -90,6 +91,12 @@ export const itemId = (id: number) => {
 
 const partnerById = (id: number) => PARTNERS.find(p => p.index === id);
 
+/** A chapter's progress counter: how many of its story values the save has passed. */
+export const chapterCounter = (chapter: number) => `chapter${chapter}`;
+
+/* BP the equipped badges cost (each badge's move's costBP) */
+const bpUsed = (badges: readonly number[]) => badges.reduce((sum, id) => sum + (PM64_ITEMS[id]?.[3] ?? 0), 0);
+
 function inventoryOf(p: Pm64Player): string[] {
     const ids = [...p.items, ...p.keyItems, ...p.badges].flatMap(id => itemId(id) ?? []);
     return [...p.partners.flatMap(id => partnerById(id)?.id ?? []).map(id => `partner_${id}`), ...ids];
@@ -112,6 +119,10 @@ function countersOf(raw: Pm64Raw): Record<string, number> {
         starSpirits: p.maxStarPower,
         starPower: Math.floor((p.starPower / STAR_POWER_PER_STAR) * 100) / 100,
         story: raw.story,
+        bpUsed: bpUsed(p.equippedBadges),
+        ...Object.fromEntries(
+            PM64_STORY.map((values, i) => [chapterCounter(i), values.filter(v => v <= raw.story).length]),
+        ),
     };
 }
 

@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { itemId, pm64Source, pm64State, type Pm64Player, type Pm64Raw } from '../plugin/paper-mario-64.js';
 import { CONSTANTS as C, OFFSETS as O, SYMBOLS as S } from '../plugin/pm64-addresses.js';
 import { pm64Pack } from '../plugin/pm64-pack.js';
+import { PM64_ITEMS } from '../plugin/pm64-items.js';
+import { PM64_STORY } from '../plugin/pm64-story.js';
 import { console64 } from './console.js';
 
 const PLAYER: Pm64Player = {
@@ -79,6 +81,24 @@ describe('Paper Mario', () => {
         expect(state?.inventory).toEqual(['partner_goombario', fire]);
         expect(itemId(0)).toBeUndefined();
         expect(itemId(99999)).toBeUndefined();
+    });
+
+    it('adds up the BP the equipped badges cost', () => {
+        /* Power Jump (1 BP) and Multibounce (1 BP) */
+        const ids = ['PowerJump', 'Multibounce'].map(n => PM64_ITEMS.findIndex(i => i[0] === n));
+        const state = pm64State({ ...RAW, player: { ...PLAYER, equippedBadges: ids } }, 0);
+        expect(state?.counters).toMatchObject({ bpUsed: 2 });
+        expect(state?.flags).toMatchObject({ wearing_item_PowerJump: true });
+    });
+
+    it('counts how far through each chapter the story is, without naming steps', () => {
+        const prologue = PM64_STORY[0] ?? [];
+        const story = prologue[4] ?? 0;
+        const counters = pm64State({ ...RAW, story }, 0)?.counters ?? {};
+        expect(counters).toMatchObject({ chapter0: 5, chapter1: 0 });
+        const done = pm64State({ ...RAW, story: C.STORY_EPILOGUE }, 0)?.counters ?? {};
+        expect(done.chapter0).toBe(prologue.length);
+        expect(done.chapter8).toBe(PM64_STORY[8]?.length);
     });
 
     it.each([

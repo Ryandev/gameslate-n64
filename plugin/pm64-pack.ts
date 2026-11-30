@@ -1,7 +1,8 @@
 import type { GamePack } from '@gameslate/sdk';
-import { GAME_ID, itemId } from './paper-mario-64.js';
+import { chapterCounter, GAME_ID, itemId } from './paper-mario-64.js';
 import { AREAS, CHAPTERS, GEAR, PARTNERS } from './pm64-data.js';
 import { PM64_ITEMS } from './pm64-items.js';
+import { PM64_STORY } from './pm64-story.js';
 
 /*
  * What Paper Mario means to GameSlate: Mario's stats and gear, partners, the items, key items
@@ -39,6 +40,7 @@ export const pm64Pack: GamePack = {
             { id: 'fp', label: 'FP', role: 'magic', max: 'maxFp' },
             { id: 'maxFp', label: 'Max FP' },
             { id: 'bp', label: 'BP' },
+            { id: 'bpUsed', label: 'BP used', max: 'bp' },
             { id: 'level', label: 'Level' },
             { id: 'starPoints', label: 'Star Points', max: 100 },
             { id: 'coins', label: 'Coins', max: 999 },
@@ -48,10 +50,15 @@ export const pm64Pack: GamePack = {
             { id: 'boots', label: 'Boots', display: GEAR.boots },
             { id: 'hammer', label: 'Hammer', display: GEAR.hammer },
             { id: 'story', label: 'Story progress' },
+            ...CHAPTERS.map((c, i) => ({
+                id: chapterCounter(i),
+                label: `${c.title.split(':')[0] ?? c.title} progress`,
+                max: PM64_STORY[i]?.length ?? 1,
+            })),
         ],
         flagSets: [],
         inventoryLayouts: [
-            { kind: 'counters', id: 'mario', title: 'Mario', counters: ['hp', 'fp', 'bp', 'level', 'starPoints', 'coins'] },
+            { kind: 'counters', id: 'mario', title: 'Mario', counters: ['hp', 'fp', 'bp', 'bpUsed', 'level', 'starPoints', 'coins'] },
             { kind: 'counters', id: 'gear', title: 'Gear', counters: ['boots', 'hammer'] },
             { kind: 'counters', id: 'stars', title: 'Stars', counters: ['starSpirits', 'starPower', 'starPieces'] },
             {
@@ -68,6 +75,8 @@ export const pm64Pack: GamePack = {
             group: 'main' as const,
             section: 'Story',
             done: { counter: 'story', gte: chapter.endsAt },
+            /* how far through the chapter's story values, without naming what's ahead */
+            progress: { counter: chapterCounter(i), target: PM64_STORY[i]?.length ?? 1 },
             ...(i > 0 ? { availableWhen: { mission: CHAPTERS[i - 1]?.id ?? chapter.id } } : {}),
             ask: `In Paper Mario, what do I need to do next in ${chapter.title}?`,
         })),
