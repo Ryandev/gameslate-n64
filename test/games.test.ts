@@ -34,13 +34,15 @@ const MK64_RACING = {
     item: 0,
     driver: 0,
     raceTimeCs: 0,
+    mirror: 0,
+    yaw: 0,
 };
 /* gSaveData in the US ROM */
 const MK64_SAVE = 0x8018eb90;
 
 describe('Mario Kart 64', () => {
     it.each([
-        ['racing', MK64_RACING, { phase: 'in_stage', locationId: 'rainbow_road', difficulty: '150cc', variant: 'grand_prix', counters: { place: 1, lap: 3 } }],
+        ['racing', MK64_RACING, { phase: 'in_stage', locationId: 'rainbow-road', difficulty: '150cc', variant: 'grand_prix', counters: { place: 1, lap: 3 } }],
         ['the countdown', { ...MK64_RACING, raceState: 2 }, { phase: 'loading' }],
         ['a menu', { ...MK64_RACING, gameState: 1 }, { phase: 'menu', locationId: 'menus', counters: {} }],
         ['the ending', { ...MK64_RACING, gameState: 5 }, { phase: 'cutscene' }],
@@ -97,8 +99,8 @@ describe('Mario Kart 64', () => {
         [0xc0, 0x27, 0x09].forEach((b, i) => c.write(MK64_SAVE + 0x18 + i, 1, b));
         c.write(MK64_SAVE + 0x180 + 1, 1, 0b11);
         const state = mk64Source.createSession(c.memory)?.poll();
-        expect(state?.counters).toMatchObject({ record_luigi_raceway: 80, trophies: 1, goldTrophies: 1 });
-        expect(state?.counters).not.toHaveProperty('record_moo_moo_farm');
+        expect(state?.counters).toMatchObject({ 'record_luigi-raceway': 80, trophies: 1, goldTrophies: 1 });
+        expect(state?.counters).not.toHaveProperty('record_moo-moo-farm');
         expect(state?.flags).toMatchObject({ gp_100cc_mushroom_gold: true });
     });
 
@@ -108,6 +110,15 @@ describe('Mario Kart 64', () => {
             all: ['mushroom', 'flower', 'star', 'special'].map(cup => ({ flag: `gp_150cc_${cup}_gold` })),
         });
         expect(mk64Pack.catalogue.missions.find(m => m.id === 'gp_150cc_star')?.availableWhen).toBeUndefined();
+    });
+
+    it.each([
+        ['a normal course', 0, { x: -12.5, z: 40, headingDeg: 90 }],
+        /* Extra's courses are the normal ones with x negated: the map is drawn unmirrored */
+        ['a mirrored (Extra) course', 1, { x: 12.5, z: 40, headingDeg: -90 }],
+    ])('reports the kart on %s', (_, mirror, expected) => {
+        const state = mk64State({ ...MK64_RACING, mirror, yaw: 0x4000 }, [-12.5, 3, 40], 0);
+        expect(state.position).toMatchObject(expected);
     });
 
     it("reads Player 1's position while racing", () => {
@@ -146,7 +157,7 @@ describe('Star Fox 64', () => {
         ['flying Corneria', SF64_FLYING, { phase: 'in_stage', locationId: 'corneria', counters: { lives: 3, hits: 42, falco: 255, slippy: 100 } }],
         ['the map', { ...SF64_FLYING, gameState: 4 }, { phase: 'menu', locationId: 'map' }],
         ['the title', { ...SF64_FLYING, gameState: 2 }, { phase: 'title' }],
-        ['an unknown level id', { ...SF64_FLYING, level: 42 }, { locationId: 'level_42' }],
+        ['an unknown level id', { ...SF64_FLYING, level: 42 }, { locationId: 'level-42' }],
     ])('%s', (_, raw, expected) => {
         expect(sf64State(raw, 0)).toMatchObject(expected);
     });

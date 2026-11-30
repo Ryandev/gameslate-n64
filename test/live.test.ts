@@ -35,7 +35,7 @@ it('builds, passes the core checks, and reads a race in the sandbox', async () =
     const state = mk64?.createSession(c.memory)?.poll();
     expect(state).toMatchObject({
         phase: 'in_stage',
-        locationId: 'luigi_raceway',
+        locationId: 'luigi-raceway',
         counters: { place: 3, lap: 2 },
     });
     /* the pack contract: every condition, slot and counter names something the catalogue has */

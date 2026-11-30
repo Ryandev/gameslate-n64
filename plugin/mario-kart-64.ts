@@ -17,6 +17,9 @@ const PLAYER_1 = 0x800f6990;
 const PLAYER_CURRENT_RANK = 0x4;
 const PLAYER_CURRENT_ITEM = 0x10;
 const PLAYER_POS = 0x14;
+/* Vec3s rotation: [1] is the yaw, a binary angle (0x10000 a full turn) */
+const PLAYER_YAW = 0x2c + 2;
+const FULL_TURN = 0x10000;
 /* playerHUD[0] (hud_player): race time and lap durations, in centiseconds */
 const HUD_1 = 0x8018ca70;
 const HUD_RACE_TIME = 0x8;
@@ -52,6 +55,10 @@ export const MK64_FIELDS = {
     driver: symbol(0x800e86a8, 1, true),
     /* u32 playerHUD[0].someTimer: time since the race started */
     raceTimeCs: symbol(HUD_1 + HUD_RACE_TIME, 4),
+    /* s32 gIsMirrorMode: Extra's courses are the normal ones with x negated */
+    mirror: symbol(0x800dc604, 4, true),
+    /* s16 gPlayers[0].rotation[1] */
+    yaw: symbol(PLAYER_1 + PLAYER_YAW, 2, true),
 } satisfies Record<string, Field>;
 
 const GAME_STATE = { racing: 4, ending: 5, credits: 9 } as const;
@@ -127,6 +134,15 @@ const recordCounters = (recordsCs: ReadonlyArray<number | null> = []) =>
         }),
     );
 
+/* Where the kart is on the course as the map draws it: a mirrored (Extra) course is the normal
+ * one with x negated, so x and the heading flip back. */
+function positionOf(raw: Mk64Raw, [x, y, z]: [number, number, number]) {
+    const degrees = (raw.yaw / FULL_TURN) * 360;
+    return raw.mirror
+        ? { x: -x, y, z, headingDeg: -degrees }
+        : { x, y, z, headingDeg: degrees };
+}
+
 /** Raw values in, a GameState out (pure: the tests drive it). */
 export function mk64State(
     raw: Mk64Raw,
@@ -141,10 +157,10 @@ export function mk64State(
     return {
         phase,
         provenance: { source: 'ram', asOf },
-        locationId: racing ? (COURSES[raw.course]?.id ?? `course_${raw.course}`) : 'menus',
+        locationId: racing ? (COURSES[raw.course]?.id ?? `course-${raw.course}`) : 'menus',
         difficulty: CLASSES[raw.cc]?.id,
         variant: MODES[raw.mode],
-        position: racing && pos ? { x: pos[0], y: pos[1], z: pos[2], headingDeg: 0 } : null,
+        position: racing && pos ? positionOf(raw, pos) : null,
         inventory: racing
             ? [...(driver ? [`driver_${driver}`] : []), ...(item ? [`item_${item}`] : [])]
             : [],
@@ -193,6 +209,8 @@ function readRaw(memory: GameMemory): Mk64Raw | null {
         item: r(F.item),
         driver: r(F.driver),
         raceTimeCs: r(F.raceTimeCs),
+        mirror: r(F.mirror),
+        yaw: r(F.yaw),
     };
     if (!isComplete(raw)) return null;
     const laps = memory.read(BigInt(HUD_1 + HUD_LAP_DURATIONS), 12);

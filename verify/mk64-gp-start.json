@@ -8,18 +8,126 @@
     ]
   },
   "steps": [
-    { "waitFor": { "peek": "0x800dc50c:4", "equals": 4 }, "timeoutMs": 60000, "everyMs": 2000 },
-    { "press": "Return", "holdMs": 120, "until": { "peek": "0x800dc50c:4", "equals": 0 } },
-    { "press": "Return", "holdMs": 120, "until": { "peek": "0x800dc50c:4", "equals": 4 } },
-    { "press": "Shift_L", "holdMs": 8000 },
-    { "frame": "mk64-gp-start.png" }
+    {
+      "waitFor": {
+        "peek": "0x800dc50c:4",
+        "equals": 4
+      },
+      "timeoutMs": 60000,
+      "everyMs": 2000
+    },
+    {
+      "press": "Return",
+      "holdMs": 120,
+      "until": {
+        "peek": "0x800dc50c:4",
+        "equals": 0
+      }
+    },
+    {
+      "press": "Return",
+      "holdMs": 120,
+      "until": {
+        "peek": "0x8018eded:1",
+        "equals": 3
+      }
+    },
+    {
+      "press": "Left",
+      "holdMs": 120,
+      "until": {
+        "peek": "0x8018edf3:1",
+        "equals": 1
+      }
+    },
+    {
+      "press": "Shift_L",
+      "holdMs": 120,
+      "until": {
+        "peek": "0x8018eded:1",
+        "equals": 4
+      }
+    },
+    {
+      "press": "Up",
+      "holdMs": 120,
+      "until": {
+        "peek": "0x800e86ac:1",
+        "equals": 0
+      }
+    },
+    {
+      "press": "Shift_L",
+      "holdMs": 120,
+      "until": {
+        "peek": "0x8018eded:1",
+        "equals": 5
+      }
+    },
+    {
+      "press": "Up",
+      "holdMs": 120,
+      "until": {
+        "peek": "0x800e86b0:1",
+        "equals": 0
+      }
+    },
+    {
+      "press": "Shift_L",
+      "holdMs": 120,
+      "until": {
+        "peek": "0x8018eded:1",
+        "equals": 6
+      }
+    },
+    {
+      "press": "Return",
+      "holdMs": 120,
+      "until": {
+        "peek": "0x8018edec:1",
+        "equals": 1
+      }
+    },
+    {
+      "press": "Left",
+      "holdMs": 120,
+      "until": {
+        "peek": "0x8018ee09:1",
+        "equals": 0
+      }
+    },
+    {
+      "press": "Return",
+      "holdMs": 120,
+      "until": {
+        "peek": "0x800dc50c:4",
+        "equals": 4
+      }
+    },
+    {
+      "press": "Shift_L",
+      "holdMs": 8000
+    },
+    {
+      "frame": "mk64-gp-start.png"
+    }
   ],
   "settleMs": 0,
   "expect": {
     "phase": "in_stage",
-    "locationId": "luigi_raceway",
+    "locationId": "luigi-raceway",
     "variant": "grand_prix",
     "difficulty": "50cc",
-    "counters": { "lap": 1, "place": { "min": 1, "max": 8 }, "raceTime": { "min": 0.1, "max": 5 } }
+    "counters": {
+      "lap": 1,
+      "place": {
+        "min": 1,
+        "max": 8
+      },
+      "raceTime": {
+        "min": 0.1,
+        "max": 5
+      }
+    }
   }
 }

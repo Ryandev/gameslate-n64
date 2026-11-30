@@ -23,3 +23,18 @@ P(sizeof_CourseTimeTrialRecords, sizeof(CourseTimeTrialRecords));
 P(hud_someTimer, (int)__builtin_offsetof(hud_player, someTimer));
 P(hud_lapDurations, (int)__builtin_offsetof(hud_player, lapDurations));
 P(sizeof_hud_player, sizeof(hud_player));
+#include "courses/courseTable.h"
+#include "course.h"
+#include "path.h"
+#include "actor_types.h"
+P(player_rotation, (int)__builtin_offsetof(Player, rotation));
+/* the course data the map extractor reads (plugin/mk64-course.ts) */
+P(sizeof_CourseTable, sizeof(struct CourseTable));
+P(courseTable_vertexStart, (int)__builtin_offsetof(struct CourseTable, vertexStart));
+P(courseTable_vertexCount, (int)__builtin_offsetof(struct CourseTable, vertexCount));
+P(courseTable_packedStart, (int)__builtin_offsetof(struct CourseTable, packedStart));
+P(sizeof_CourseVtx, sizeof(CourseVtx));
+P(courseVtx_ca, (int)__builtin_offsetof(CourseVtx, ca));
+P(sizeof_TrackSections, sizeof(TrackSections));
+P(sizeof_TrackPathPoint, sizeof(TrackPathPoint));
+P(sizeof_ActorSpawnData, sizeof(struct ActorSpawnData));

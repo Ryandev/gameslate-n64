@@ -35,6 +35,36 @@ Built against `@gameslate/sdk` ^0.3.7 from npm (it adds `raToGuest`).
 Each game reads only what its ROM header names, through the core's N64 attach (GameSlate finds
 the console's RAM by the game's own boot code).
 
+## Maps
+
+Built on the player's PC from their own ROM (the cog's build button, or
+`gameslate extract-assets mario-kart-64` / `star-fox-64`), in the core's sandbox. Nothing from a
+ROM is in this repo.
+
+- **Mario Kart 64:** all 20 courses (16 race, 4 battle), drawn from above from the game's own
+  collision mesh: floors filled by surface (road, dirt, sand, grass, snow) and lighter the higher
+  they are, walls as lines, the racing line, and pins at the start line and each row of item
+  boxes. The kart's arrow follows its position and heading; Extra's mirrored courses are drawn
+  unmirrored and the kart is placed on them the same way. The extractor reads the ROM as the game
+  does (`plugin/mk64-course.ts`): `gCourseTable`, MIO0 segments, the packed display lists
+  unpacked like `displaylist_unpack`, and the lists `course_generate_collision_mesh` collides
+  with. US ROM only (`.z64`, `.v64` or `.n64`).
+- **Star Fox 64:** a Lylat route chart on every level: planets by stage, the map's paths in their
+  colours, and each planet's pin collected once its medal is saved. It's a schematic drawn from the
+  route facts, offered once the US 1.0 ROM is found.
+
+The games also need their registry entries (`gameslate-registry/games/<id>/`: title, item names,
+difficulties), as Doom does; the maps come only from extraction.
+
+Tests that read a ROM run only when one is given, and should be run after changing the decoder:
+
+```sh
+MK64_ROM="/path/to/Mario Kart 64 (U).z64" yarn test
+```
+
+They build every course and check four kart positions read live on Luigi Raceway land on its
+floors.
+
 ## RetroAchievements notes are leads
 
 - **Addressing.** RA's N64 addresses are RDRAM offsets in the emulator's little-endian 32-bit
@@ -87,6 +117,10 @@ yarn dlx -p @gameslate/sdk gameslate-plugin verify verify/mk64-gp-start.json
 ```
 
 Both passed twice in a row on 2026-11-30. Frames they save stay local (git-ignored).
+
+Leave the emulator's window in front while a route runs: key presses go to whichever window has
+focus. The Mario Kart route picks 1 player, Grand Prix, 50cc and the Mushroom Cup by checking the
+game's own menu variables, since the game saves the last choices.
 
 ## Verifying a game
 

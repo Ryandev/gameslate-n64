@@ -133,7 +133,7 @@ export function sf64State(raw: Sf64Raw, asOf: number): GameState {
     return {
         phase,
         provenance: { source: 'ram', asOf },
-        locationId: flying ? (LEVELS[raw.level]?.id ?? `level_${raw.level}`) : 'map',
+        locationId: flying ? (LEVELS[raw.level]?.id ?? `level-${raw.level}`) : 'map',
         difficulty: raw.expert ? 'expert' : 'normal',
         position: null,
         inventory: [],

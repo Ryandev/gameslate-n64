@@ -1,10 +1,40 @@
 {
   "id": "n64",
-  "name": "N64 (RetroAchievements first pass)",
-  "version": "0.1.0",
+  "name": "N64 games in an emulator",
+  "version": "0.2.0",
   "sdkApi": 3,
   "games": [
-    { "id": "mario-kart-64", "title": "Mario Kart 64" },
-    { "id": "star-fox-64", "title": "Star Fox 64" }
+    {
+      "id": "mario-kart-64",
+      "title": "Mario Kart 64",
+      "inputs": [
+        {
+          "label": "Your Mario Kart 64 (US) ROM: .z64, .v64 or .n64",
+          "folders": [
+            "~/ROMs/n64",
+            "~/roms/n64",
+            "~/Emulation/roms/n64",
+            "~/retrodeck/roms/n64",
+            "~/.local/share/chimera/roms/n64"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "star-fox-64",
+      "title": "Star Fox 64",
+      "inputs": [
+        {
+          "label": "Your Star Fox 64 (US 1.0) ROM: .z64, .v64 or .n64",
+          "folders": [
+            "~/ROMs/n64",
+            "~/roms/n64",
+            "~/Emulation/roms/n64",
+            "~/retrodeck/roms/n64",
+            "~/.local/share/chimera/roms/n64"
+          ]
+        }
+      ]
+    }
   ]
 }
