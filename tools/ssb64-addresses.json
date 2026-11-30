@@ -1,0 +1,102 @@
+{
+  "decomp": "${SSB64_DECOMP}",
+  "symbolFiles": [
+    "symbols/symbols_us.txt"
+  ],
+  "includes": [
+    "ssb_types.h",
+    "sc/sctypes.h",
+    "ft/ftdef.h",
+    "gr/grdef.h"
+  ],
+  "stubHeaders": [],
+  "clang": {
+    "args": [
+      "--target=mips-unknown-linux-gnu",
+      "-mabi=32",
+      "-fno-pic",
+      "-std=gnu89",
+      "-D_LANGUAGE_C",
+      "-DF3DEX_GBI_2",
+      "-D_MIPS_SZLONG=32",
+      "-DNDEBUG",
+      "-DN_MICRO",
+      "-D_FINALROM",
+      "-DREGION_US",
+      "-ffreestanding",
+      "-nostdinc",
+      "-isystem",
+      "${CLANG_INCLUDE}",
+      "-Iinclude",
+      "-Isrc",
+      "-Ibuild/us/src",
+      "-Wno-everything"
+    ]
+  },
+  "symbols": [
+    "gSCManagerSceneData",
+    "gSCManagerBattleState",
+    "gSCManager1PGameBattleState",
+    "gSCManagerVSBattleState"
+  ],
+  "offsets": [
+    "SCCommonData.scene_curr",
+    "SCCommonData.scene_prev",
+    "SCCommonData.player",
+    "SCCommonData.fkind",
+    "SCBattleState.gkind",
+    "SCBattleState.game_rules",
+    "SCBattleState.stocks",
+    "SCBattleState.game_status",
+    "SCBattleState.time_remain",
+    "SCBattleState.time_passed",
+    "SCBattleState.players",
+    "SCPlayerData.pkind",
+    "SCPlayerData.fkind",
+    "SCPlayerData.stock_count",
+    "SCPlayerData.falls",
+    "SCPlayerData.score",
+    "SCPlayerData.total_kos_players",
+    "SCPlayerData.stock_damage_all",
+    "SCPlayerData.place",
+    "SCBattleState.time_limit"
+  ],
+  "sizes": [
+    "SCCommonData",
+    "SCBattleState",
+    "SCPlayerData"
+  ],
+  "constants": {
+    "nSCKindTitle": "nSCKindTitle",
+    "nSCKindModeSelect": "nSCKindModeSelect",
+    "nSCKindVSBattle": "nSCKindVSBattle",
+    "nSCKind1PGame": "nSCKind1PGame",
+    "nSCKind1PBonusStage": "nSCKind1PBonusStage",
+    "nSCKind1PTrainingMode": "nSCKind1PTrainingMode",
+    "nSCKindAutoDemo": "nSCKindAutoDemo",
+    "nSCKindStartup": "nSCKindStartup",
+    "nSCKindOpeningRoom": "nSCKindOpeningRoom",
+    "nSCKindOpeningNewcomers": "nSCKindOpeningNewcomers",
+    "nSCKindExplain": "nSCKindExplain",
+    "nSCKindEnding": "nSCKindEnding",
+    "nSCKindStaffroll": "nSCKindStaffroll",
+    "nSCKindCongra": "nSCKindCongra",
+    "nSCKind1PIntro": "nSCKind1PIntro",
+    "nSCKind1PChallenger": "nSCKind1PChallenger",
+    "nSCKind1PStageClear": "nSCKind1PStageClear",
+    "nSCKindUnknownMario": "nSCKindUnknownMario",
+    "nFTKindMario": "nFTKindMario",
+    "nFTKindPlayableEnd": "nFTKindPlayableEnd",
+    "GMCOMMON_PLAYERS_MAX": "GMCOMMON_PLAYERS_MAX",
+    "nFTKindBoss": "nFTKindBoss",
+    "nFTKindMMario": "nFTKindMMario",
+    "nFTKindNStart": "nFTKindNStart",
+    "nFTKindNNess": "nFTKindNNess",
+    "nFTKindGDonkey": "nFTKindGDonkey",
+    "SCBATTLE_TIMELIMIT_INFINITE": "SCBATTLE_TIMELIMIT_INFINITE"
+  },
+  "expectSizes": {
+    "SCBattleState": "0x1F0",
+    "SCCommonData": "0x48"
+  }
+}

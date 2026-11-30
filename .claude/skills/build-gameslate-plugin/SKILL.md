@@ -128,6 +128,12 @@ A decomp that generates headers at build time (Paper Mario's `item_enum.h`) need
 list them in `"stubHeaders"` and the probe gets empty ones (a layout that really needs one still
 fails to compile). Constants come back signed.
 
+**Always list `"expectSizes"`** for the structs you read, from the decomp's `// size = 0x…`
+comments or a symbol's `size:` over its count: the run fails if the probe disagrees. And compile
+the probe in the C standard the game was built with (`-std=gnu89` for IDO and KMC GCC games):
+Dr. Mario 64's `bool` is a 4-byte enum under C89 but clang's 1-byte `_Bool` under C17, which put
+every field after it 6 bytes early while looking perfectly plausible.
+
 For another revision add `"subtract": "0xA190"` (and check the delta against verified leads
 first). Commit the spec and the generated table; the decomp and ROM stay local.
 
@@ -271,6 +277,16 @@ plugin exactly as the core will before running it. Then bump `version`, tag `vX.
   emulator's command line, and the game must have booted. CIC-6103 and 6106 games (Paper Mario,
   Banjo-Kazooie) load below their header's entry point; the core works that out from the boot
   code's CRC.
+- **A symbol may be a pointer, not the struct.** The gap to the next symbol in the map is its
+  size: Super Smash Bros.' `gSCManagerBattleState` is 4 bytes, a pointer that the opening movies
+  aim at their own staged fights. Read through it, and check the pointer lands in RAM.
+- **The game's own mode variable can mislead.** Smash's 1P battle runs with the scene still
+  reading Title (the 1P intro sets it as its exit, and the battle starts without changing it).
+  Check each phase against the screen live, and combine signals (previous scene, which state a
+  pointer aims at) when one variable isn't enough.
+- **Attract demos** run the real game loop with the demo's own data (Paper Mario's demo story,
+  Dr. Mario's demo bottles, Smash's auto-demo and openings): find the flag or scene that marks
+  them before trusting any value, and make them read as the title.
 - **The game mode can be a function pointer:** when the decomp keeps the current mode in a
   file-static the symbol maps don't list, read the mode table instead (Paper Mario:
   `gMainGameMode[0].step` equals a `state_step_*` symbol).
