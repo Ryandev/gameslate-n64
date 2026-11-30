@@ -120,6 +120,8 @@ RDRAM (libultra's `__osViCurr`), resume, press buttons, repeat.
   `verify/pm64-peachs-castle.json` is that route from boot (title, file select, a new file,
   the opening): it passed twice in a row unattended on 2026-11-30 at about 22:00, screenshotting
   every tab (Peach's Castle; HP 10/10, FP 5/5, BP 3, level 1, Boots, no hammer, no partners).
+  Its `inventory` (exactly empty) and `equipped` (nothing) checks need `@gameslate/sdk` 0.3.9,
+  not yet published; 0.3.8 ignores them.
 
 ## Verify specs
 

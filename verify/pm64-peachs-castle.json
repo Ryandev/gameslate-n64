@@ -75,6 +75,10 @@
       "bpUsed": 0,
       "chapter0": 0,
       "chapter1": 0
-    }
+    },
+    "inventory": {
+      "exactly": []
+    },
+    "equipped": null
   }
 }
