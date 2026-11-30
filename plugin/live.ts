@@ -1,4 +1,6 @@
 import type { PluginModule } from '@gameslate/sdk/plugin';
+import { dm64Pack } from './dm64-pack.js';
+import { dm64Source } from './dr-mario-64.js';
 import { mk64Source } from './mario-kart-64.js';
 import { mk64Pack } from './mk64-pack.js';
 import { pm64Source } from './paper-mario-64.js';
@@ -12,7 +14,7 @@ import { sf64Source } from './star-fox-64.js';
  */
 const plugin: PluginModule = {
     id: 'n64',
-    packs: [mk64Pack, sf64Pack, pm64Pack],
-    sources: [mk64Source, sf64Source, pm64Source],
+    packs: [mk64Pack, sf64Pack, pm64Pack, dm64Pack],
+    sources: [mk64Source, sf64Source, pm64Source, dm64Source],
 };
 export default plugin;

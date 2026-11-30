@@ -116,5 +116,13 @@
     "sprite/sprite_shading_profiles.h",
     "move_enum.h",
     "battle/actor_types.h"
-  ]
+  ],
+  "expectSizes": {
+    "PlayerData": "0x428",
+    "PartnerData": "0x8",
+    "GameStatus": "0x178",
+    "PlayerStatus": "0x288",
+    "SaveData": "0x1380",
+    "GameMode": "0x18"
+  }
 }
