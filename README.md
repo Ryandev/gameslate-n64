@@ -16,7 +16,7 @@ Built against `@gameslate/sdk` ^0.3.7 from npm (it adds `raToGuest`).
 | Game | ROM (build id) | Addresses from | Status |
 |---|---|---|---|
 | Mario Kart 64 | US, `NKTE.0`, sha1 579c48e2… | n64decomp/mk64 symbol map: the decomp builds this ROM byte-identical. Player offsets from `tools/probe-mk64.c`. RA notes (game 10078) corroborate. | **verified live** |
-| Star Fox 64 | US 1.0, `NFXE.0`, md5 caf9a78d… | RA notes (game 10248), sizes from the sonicdcer/sf64 decomp's declarations. That decomp builds only US 1.1, so its absolute addresses don't apply. | **verified live**, except gold rings |
+| Star Fox 64 | US 1.0, `NFXE.0`, md5 caf9a78d… | RA notes (game 10248) first. The sonicdcer/sf64 decomp builds only US 1.1, whose variables sit 0xA190 above 1.0's: every RA lead (gold rings included) lands on its 1.1 symbol less 0xA190, so the rest come from the 1.1 symbol map the same way. Types from the decomp's declarations; offsets and save bits from `tools/probe-sf64.c`. | **verified live** |
 
 ### What each game shows
 
@@ -25,6 +25,12 @@ Built against `@gameslate/sdk` ^0.3.7 from npm (it adds `raToGuest`).
   silver and gold steps; Extra appears once every cup has a 150cc gold) and the best 3-lap
   time-trial record per course. Reference: cups and courses, items, classes and points. The save
   layout (`gSaveData`) comes from the decomp, with offsets from `tools/probe-mk64.c`.
+- **Star Fox 64:** level, Normal or Expert; Fox's shield against its maximum (255, or 383 with
+  three gold rings), lives, hits, bombs, gold rings, laser and each wingman's shield; the run's
+  stage and medals. From the save: a mission per planet (cleared, medal) and its Expert twin
+  (shown once Expert is open). While flying a level, a mission tracks its medal: the hits it
+  needs and the whole team still flying. Reference: each planet's medal hits and the map's routes
+  by colour (`sPaths` in the decomp).
 
 Each game reads only what its ROM header names, through the core's N64 attach (GameSlate finds
 the console's RAM by the game's own boot code).
@@ -62,8 +68,9 @@ RDRAM (libultra's `__osViCurr`), resume, press buttons, repeat.
   TIME (0.89 s read against 00'00"86 drawn a moment earlier).
 - **Star Fox 64:** title (game state 2), then Corneria from the menus. Matched the HUD: lives
   (×2), hits (003 after firing), bombs (3), laser (single), level (Corneria), in a mission
-  (game state 7). Wingmen read 255 with full bars; gold rings read 0 with nothing on screen to
-  confirm.
+  (game state 7). Wingmen read 255 with full bars. Later the same day: Fox's shield (255,
+  through `gPlayer`), Normal, stage 1, no run medals; and the save's address proven by the game's
+  own checksum (`Save_Checksum` over the block read live matched the stored 0x9536).
 
 ## Verify specs
 

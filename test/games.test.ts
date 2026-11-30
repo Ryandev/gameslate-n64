@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { raNote } from '../plugin/leads.js';
 import { MK64_FIELDS, mk64Source, mk64State, recordAt } from '../plugin/mario-kart-64.js';
 import { mk64Pack } from '../plugin/mk64-pack.js';
+import { evaluate } from '@gameslate/sdk';
+import { EXPERT_UNLOCKED, sf64Pack } from '../plugin/sf64-pack.js';
 import { SF64_LEADS, sf64Source, sf64State } from '../plugin/star-fox-64.js';
 import { console64 } from './console.js';
 
@@ -129,7 +131,15 @@ const SF64_FLYING = {
     falco: 255,
     slippy: 100,
     peppy: -1,
+    expert: 0,
+    missionNumber: 0,
 };
+/* US 1.0 addresses: rev1 symbols less 0xA190 */
+const SF64_SAVE = 0x8016e6e0;
+const SF64_PLAYER = 0x8016e0f0;
+const SF64_MISSION_MEDALS = 0x8016da20;
+/* save slots (sf64-data SAVE_SLOTS) */
+const SLOT = { meteo: 0, corneria: 9, venomBolse: 14 } as const;
 
 describe('Star Fox 64', () => {
     it.each([
@@ -143,6 +153,83 @@ describe('Star Fox 64', () => {
 
     it('leaves a wingman who is down untracked, not at 0', () => {
         expect(sf64State(SF64_FLYING, 0).counters).not.toHaveProperty('peppy');
+    });
+
+    it('reads the save: clears, medals and expert by planet', () => {
+        /* Corneria cleared with a medal on normal, cleared on expert; Meteo only played */
+        const planets = Array<number>(16).fill(0);
+        planets[SLOT.corneria] = 0x01 | 0x02 | 0x04 | 0x08;
+        planets[SLOT.meteo] = 0x04;
+        const state = sf64State({ ...SF64_FLYING, planets }, 0);
+        expect(state.flags).toMatchObject({
+            sf_corneria_normalClear: true,
+            sf_corneria_normalMedal: true,
+            sf_corneria_expertClear: true,
+            sf_corneria_expertMedal: false,
+            sf_meteo_played: true,
+            sf_meteo_normalClear: false,
+        });
+        expect(state.counters).toMatchObject({ medals: 1, expertMedals: 0 });
+    });
+
+    it.each([
+        ['every medal but Venom from Bolse', SLOT.venomBolse, 'met'],
+        ['every medal but Corneria', SLOT.corneria, 'unmet'],
+    ])('opens Expert with %s', (_, missing, expected) => {
+        const planets = Array<number>(16).fill(0x02);
+        planets[missing] = 0;
+        expect(evaluate(EXPERT_UNLOCKED, sf64State({ ...SF64_FLYING, planets }, 0))).toBe(expected);
+    });
+
+    it('reports expert mode as the difficulty', () => {
+        expect(sf64State({ ...SF64_FLYING, expert: 1 }, 0).difficulty).toBe('expert');
+        expect(sf64State(SF64_FLYING, 0).difficulty).toBe('normal');
+    });
+
+    it.each([
+        ['without gold rings', 2, 255],
+        ['with three gold rings', 3, 383],
+    ])("gives Fox's shield its maximum %s", (_, goldRings, max) => {
+        const state = sf64State({ ...SF64_FLYING, goldRings, shields: 200 }, 0);
+        expect(state.counters).toMatchObject({ shields: 200, shieldMax: max });
+    });
+
+    it("counts the run's stage and medals on the map, and not on the title", () => {
+        const run = { ...SF64_FLYING, gameState: 4, missionNumber: 2, runMedals: [1, 0, 1, 0, 0, 0, 0] };
+        /* the third medal belongs to a stage not yet flown (left from an earlier run) */
+        expect(sf64State(run, 0).counters).toMatchObject({ stage: 3, runMedals: 1 });
+        expect(sf64State({ ...run, gameState: 2 }, 0).counters).not.toHaveProperty('stage');
+    });
+
+    it.each([
+        ['on pace', { hits: 150, falco: 10, slippy: 10, peppy: 10 }, 'met'],
+        ['short of hits', { hits: 149, falco: 10, slippy: 10, peppy: 10 }, 'unmet'],
+        ['with Peppy down', { hits: 200, falco: 10, slippy: 10, peppy: -1 }, 'unknown'],
+    ])("tracks Corneria's medal while flying it: %s", (_, raw, expected) => {
+        const mission = sf64Pack.catalogue.missions.find(m => m.id === 'medal_run_corneria');
+        const state = sf64State({ ...SF64_FLYING, ...raw }, 0);
+        expect(mission && evaluate(mission.done, state)).toBe(expected);
+        expect(mission?.availableWhen && evaluate(mission.availableWhen, state)).toBe('met');
+    });
+
+    it("reads the save, the run's medals and Fox's shield through gPlayer", () => {
+        const c = console64('NFXE.0');
+        c.write(SF64_LEADS.gameState.guest, 4, 7);
+        c.write(SF64_SAVE + SLOT.corneria, 1, 0x03);
+        c.write(SF64_LEADS.missionNumber.guest, 4, 1);
+        c.write(SF64_MISSION_MEDALS, 4, 1);
+        c.write(SF64_PLAYER, 4, 0x80200000);
+        c.write(0x80200000 + 0x264, 4, 180);
+        expect(sf64Source.createSession(c.memory)?.poll()).toMatchObject({
+            flags: { sf_corneria_normalMedal: true },
+            counters: { shields: 180, stage: 2, runMedals: 1, medals: 1 },
+        });
+    });
+
+    it('leaves the shield out while gPlayer points nowhere', () => {
+        const c = console64('NFXE.0');
+        c.write(SF64_LEADS.gameState.guest, 4, 7);
+        expect(sf64Source.createSession(c.memory)?.poll()?.counters).not.toHaveProperty('shields');
     });
 
     it('reads the leads big-endian at their translated addresses', () => {
