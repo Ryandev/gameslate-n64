@@ -9,7 +9,7 @@ yarn install
 yarn check   # typecheck, tests (in the core's own sandbox), build, validate
 ```
 
-Built against `@gameslate/sdk` ^0.3.7 from npm (it adds `raToGuest`).
+Built against `@gameslate/sdk` ^0.3.8 from npm (`verify` routes, `addresses`).
 
 ## Games
 

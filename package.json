@@ -12,7 +12,7 @@
     "check": "yarn typecheck && yarn test && yarn build && yarn validate"
   },
   "dependencies": {
-    "@gameslate/sdk": "^0.3.7"
+    "@gameslate/sdk": "^0.3.8"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
