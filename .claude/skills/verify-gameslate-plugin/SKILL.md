@@ -78,6 +78,19 @@ Script the route per game as inputs plus checks, such as "Start until game state
   Story's 100% movie in sync (`docs/emulator-driving.md`), so use the snapshots for diffing real
   events, not "frame N is event X". Fetch the movie on demand and keep it, and the snapshots,
   out of every repo.
+- **Replay a TAS in BizHawk** when you can: `drive tas … --emulator bizhawk` runs the movie in its
+  own emulator (Windows BizHawk from WSL, version from the movie's header; an older movie needs
+  the nearest release that runs: 2.2.1's N64 plugins heap-crash on Windows 11 24H2), so it
+  should stay in sync where RetroArch's cores drift. Star Fox 64's glitchless 7190 played in
+  sync on 2.9.1. From WSL, start Windows
+  programs through `/init <exe>` (Mono's binfmt handler intercepts `.exe`s otherwise), never
+  through a shell-built command line (a lost apostrophe in a ROM name gave an empty window),
+  and tell the user before a window opens. A modal box stalls an unattended run: find one with
+  UI Automation or EnumWindows on the PID, and check the Application event log for APPCRASH.
+  Prove sync as above before using a frame. Pick the movie in this order: glitchless/100%/standard
+  categories that play the game as intended, the newest BizHawk, the default core and plugin;
+  avoid ACE, wrong-warp and game-end-glitch runs, and read the submission (`tasvideos.org/<n>S`)
+  for sync steps.
 - **RetroArch** can load a state at start (`-e <slot>`), answers network commands and takes the
   network RetroPad. Its mupen64plus-next core crashed on one dev machine with one build and ran
   for an hour with another (`stable-cores`): check that it boots a game first. Under it,
