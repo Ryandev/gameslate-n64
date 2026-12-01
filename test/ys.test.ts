@@ -11,7 +11,7 @@ const RAW: YsRaw = {
     level: 0,
     clearedLevels: 0,
     fruitCount: 10,
-    fruits: [0, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+    melons: 9,
     score: 165,
     currentYoshi: 0,
     petals: 8,
@@ -35,7 +35,7 @@ describe("Yoshi's Story", () => {
         expect(ysState({ ...RAW, scene: 3 }, 0)).toBeNull();
     });
 
-    it('counts fruit, melons among them, petals, score and cleared levels', () => {
+    it('counts fruit, melons, petals, score and cleared levels', () => {
         /* 0x11: 1-1 and 2-1 cleared (bits page * 4 + level), as after the movie's second reset */
         expect(ysState({ ...RAW, clearedLevels: 0x11 }, 0)?.counters).toEqual({
             fruit: 10,
@@ -58,9 +58,7 @@ describe("Yoshi's Story", () => {
         c.write(YS.page, 1, 1);
         c.write(YS.level, 1, 0);
         c.write(YS.fruitCount, 4, 3);
-        c.write(YS.fruits, 4, 2);
-        c.write(YS.fruits + 4, 4, 3);
-        c.write(YS.fruits + 8, 4, 2);
+        c.write(YS.melons, 4, 2);
         c.write(YS.score, 4, 18);
         c.write(YS.currentYoshi, 4, 2);
         c.write(YS.petals + 2 * 4, 4, 5);

@@ -41,23 +41,27 @@ export const YS = {
     clearedLevels: 0x800f8e5c,
     /*
      * s32 +0xB30, fruit eaten this level (0-30), and s32[30] +0xB34, each fruit eaten in order
-     * (0 apple, 2 melon, 3 grapes; the HUD's icons). Zeroed together at level start
-     * (8006D088, memset of 0x78 bytes); 1 -> 2 as the lucky melon was eaten (frames 3055-3057
-     * of a RetroArch replay); 30 at 1-1's end with all 30 HUD slots melons.
+     * (0 apple, 2 watermelon, 3 grapes, 4 melon: the HUD's icons). Zeroed together at level
+     * start (8006D088, memset of 0x78 bytes); 30 at 1-1's end with all 30 HUD slots melons.
      */
     fruitCount: 0x800f89d0,
     fruits: 0x800f89d4,
     /*
-     * s32 +0xAA0 Lucky Fruit: 2 (melon) once the roulette stops on it; the scoring routine
-     * (8002B328) compares the eaten fruit's type with it.
+     * s32 +0xAC0, melons eaten this level: the scoring routine adds one when the fruit's type is
+     * 4 (8002B340-8002B350). 10, 19, 30 at the TAS's 1-1 snapshots, equal to the type-4 entries
+     * in the list; zeroed with the score block at level start (8006D068). A melon is not the
+     * Lucky Fruit roulette's watermelon (type 2, +0xAA0).
      */
+    melons: 0x800f8960,
+    /* s32 +0xAA0 Lucky Fruit: 2 (watermelon) once the roulette stops on it (8002B328 compares) */
     luckyFruit: 0x800f8940,
     /* s32 +0xAB0 score, in the game's units (8002B324: points times the lucky bonus, at least 0) */
     score: 0x800f8950,
     /*
      * s32 +0xF10 the Yoshi being played (an index), and s32[8] +0xF14 each Yoshi's petals (0-8):
-     * func_8002B428 raises petals[current] to its argument; full after the lucky melon. GameShark
-     * infinite-health codes write 8 to +0xF14 + 4 * n (800F8DB7 green … 800F8DD3 black).
+     * func_8002B428 raises petals[current] to its argument; full after the Lucky Fruit (a watermelon) was eaten. GameShark
+     * infinite-health codes write 8 to +0xF14 + 4 * n (800F8DB7 green … 800F8DD3 black). Read 9
+     * once in the TAS (frame 4000), so 8 isn't a hard ceiling.
      */
     currentYoshi: 0x800f8db0,
     petals: 0x800f8db4,
@@ -70,9 +74,7 @@ export const SCENES = {
     LEVEL_CLEAR: 9,
 } as const;
 
-export const FRUIT_MELON = 2;
 export const FRUITS_PER_LEVEL = 30;
 export const YOSHIS = 8;
-export const MAX_PETALS = 8;
 export const PAGES = 6;
 export const LEVELS_PER_PAGE = 4;

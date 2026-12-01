@@ -1,7 +1,6 @@
 import type { GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import {
-    FRUIT_MELON,
     FRUITS_PER_LEVEL,
     LEVELS_PER_PAGE,
     PAGES,
@@ -24,8 +23,7 @@ export interface YsRaw {
     level: number;
     clearedLevels: number;
     fruitCount: number;
-    /** the fruit eaten so far this level, in order (fruitCount of them) */
-    fruits: number[];
+    melons: number;
     score: number;
     currentYoshi: number;
     petals: number;
@@ -68,7 +66,7 @@ export function ysState(raw: YsRaw, asOf: number): GameState | null {
         counters: inLevel
             ? {
                   fruit: raw.fruitCount,
-                  melons: raw.fruits.filter(f => f === FRUIT_MELON).length,
+                  melons: raw.melons,
                   petals: raw.petals,
                   score: raw.score,
                   levelsCleared: cleared,
@@ -83,10 +81,11 @@ function readRaw(memory: GameMemory): YsRaw | null {
     const scene = memory.read(at(YS.scene), 1);
     const choice = memory.read(at(YS.page), 2);
     const cleared = memory.read(at(YS.clearedLevels), 4);
-    const fruit = memory.read(at(YS.fruitCount), 4 + FRUITS_PER_LEVEL * 4);
+    const fruit = memory.read(at(YS.fruitCount), 4);
+    const melons = memory.read(at(YS.melons), 4);
     const score = memory.read(at(YS.score), 4);
     const yoshi = memory.read(at(YS.currentYoshi), 4 + YOSHIS * 4);
-    if (!scene || !choice || !cleared || !fruit || !score || !yoshi) return null;
+    if (!scene || !choice || !cleared || !fruit || !melons || !score || !yoshi) return null;
     const fruitCount = fruit.readInt32BE(0);
     const current = yoshi.readInt32BE(0);
     /* outside 0-30 / 0-7 the struct isn't set up (boot): no state rather than an out-of-range read */
@@ -97,7 +96,7 @@ function readRaw(memory: GameMemory): YsRaw | null {
         level: choice.readUInt8(1),
         clearedLevels: cleared.readUInt32BE(0),
         fruitCount,
-        fruits: Array.from({ length: fruitCount }, (_, i) => fruit.readInt32BE(4 + i * 4)),
+        melons: melons.readInt32BE(0),
         score: score.readInt32BE(0),
         currentYoshi: current,
         petals: yoshi.readInt32BE(4 + current * 4),

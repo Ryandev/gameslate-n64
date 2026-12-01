@@ -1,5 +1,5 @@
 import type { GamePack } from '@gameslate/sdk';
-import { FRUITS_PER_LEVEL, LEVELS_PER_PAGE, MAX_PETALS, PAGES } from './ys-addresses.js';
+import { FRUITS_PER_LEVEL, LEVELS_PER_PAGE, PAGES } from './ys-addresses.js';
 import { GAME_ID } from './yoshis-story.js';
 
 /*
@@ -17,7 +17,7 @@ export const ysPack: GamePack = {
         counters: [
             { id: 'fruit', label: 'Fruit eaten', max: FRUITS_PER_LEVEL },
             { id: 'melons', label: 'Melons', max: FRUITS_PER_LEVEL },
-            { id: 'petals', label: 'Petals', max: MAX_PETALS, role: 'health' },
+            { id: 'petals', label: 'Petals', role: 'health' },
             { id: 'score', label: 'Score' },
             { id: 'levelsCleared', label: 'Levels cleared', max: PAGES * LEVELS_PER_PAGE },
         ],
@@ -42,7 +42,7 @@ export const ysPack: GamePack = {
                         id: 'fruit',
                         title: 'Thirty fruit',
                         notes: [
-                            'A level ends when Yoshi has eaten 30 fruit; melons and the Lucky Fruit score most.',
+                            'A level ends when Yoshi has eaten 30 fruit; melons (30 in every level) and the Lucky Fruit score most.',
                             'Each storybook page has four levels; one per page is played on the way to the end.',
                         ],
                     },
