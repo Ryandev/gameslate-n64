@@ -39,7 +39,14 @@ The steps:
    two contexts 0x30 bytes apart that sit just before them, each holding a framebuffer pointer.
    Grabbing an emulator's window can come back black (WSLg, GPU surfaces).
 4. **Press buttons:** XTEST key events into the emulator's window (Gopher64 maps Start to Return,
-   A to Left Shift, B to Left Ctrl, Z to `z`, the stick to the arrows).
+   A to Left Shift, B to Left Ctrl, Z to `z`, the stick to the arrows). Those need the window to
+   have the keyboard, which an unattended WSLg run never gets. **RetroArch needs no focus:** its
+   network RetroPad takes `pad:` keys (`gameslate drive press pad:START 120 pad:B 6000`). Start it
+   with an appended config holding `network_remote_enable = "true"`,
+   `network_remote_enable_user_p1 = "true"` and `pause_nonactive = "false"`, and write the
+   route's `press` steps as `pad:` keys. With mupen64plus-next, RetroPad **B is the N64's A**
+   (confirms menus in Mario Kart 64 and F-Zero X, accelerates in F-Zero X) and RetroPad A is the
+   N64's B.
 5. **Wait on state, not time:** after each input, read until the game state you expect appears
    (for example "game state = racing"), with a timeout.
 
@@ -51,8 +58,11 @@ Script the route per game as inputs plus checks, such as "Start until game state
   (`.eep`/`.sra`) work across emulators. A save state is the last resort: tied to one emulator
   version, and it needs a person to make it. Keep saves and states out of the repo: they're game
   data.
-- **RetroArch** can load a state at start (`-e <slot>`) and answers network commands, but its
-  N64 core crashed on one dev machine. Check that it boots a game before relying on it.
+- **RetroArch** can load a state at start (`-e <slot>`), answers network commands and takes the
+  network RetroPad. Its mupen64plus-next core crashed on one dev machine with one build and ran
+  for an hour with another (`stable-cores`): check that it boots a game first. Under it,
+  `drive frame` comes back black (the renderer doesn't write the frame to RDRAM) and so do its own
+  screenshots under WSL: take frames from Gopher64, or check values with `peek` instead.
 - **PC games:** a save file at that moment, loaded by hand. Then the tool only reads; leave
   `retroarch` out of the spec.
 

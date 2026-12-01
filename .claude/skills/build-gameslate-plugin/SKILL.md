@@ -124,6 +124,11 @@ Mario Kart 64's verified addresses):
 }
 ```
 
+It prints the table unless given `--out`, and it fails on any `${VAR}` in the spec that isn't
+set (`CLANG_INCLUDE` is `$(clang-18 -print-resource-dir)/include`). Some decomps keep a symbol
+only in the linker script, which the `.map` reader skips (F-Zero X's `gRacers`): find it in the
+splat `symbol_addrs*.txt`, and confirm its size against the struct times the count.
+
 A decomp that generates headers at build time (Paper Mario's `item_enum.h`) needn't be built:
 list them in `"stubHeaders"` and the probe gets empty ones (a layout that really needs one still
 fails to compile). Constants come back signed.
@@ -271,6 +276,22 @@ plugin exactly as the core will before running it. Then bump `version`, tag `vX.
 `plugins.lock.json` (an entry with the release URL and its sha256).
 
 ## Pitfalls seen in real plugins
+
+**Add to this list as you go.** When a review, a route or a live run catches something a future
+game could repeat, add it here (in `@gameslate/sdk`'s `template/claude/skills`, then copy it into
+the plugin repos) in the same change as the fix. The next game should not have to find it again.
+
+- **"Racing" is more than one state.** Wave Race 64 runs the race in its race state, then in five
+  more after the finish line, a retire or a quit, until the results (0x29-0x2D): reading only the
+  named race state dropped the final place as it was decided. Find the function that dispatches
+  on the game state and list every state it runs as the race.
+- **Player arrays hold more than players.** Mario Kart 64's time-trial ghosts are human-flagged
+  karts with one extra bit (`PLAYER_INVISIBLE_OR_BOMB`), and a replay puts a ghost in slot 0.
+  Read every function that spawns into the array before deciding which slots are rivals, ghosts
+  or people.
+- **CI must run the real check.** On a runner without the `packageManager` pin, `yarn` is Yarn 1
+  and plain `yarn check` is its built-in lockfile check: CI stayed green while running no tests.
+  Pin `packageManager` and run `yarn run check`.
 
 - **Texture packs:** a port's HD packs (`mods/*.o2r`) replace textures. Read them the way the game
   does: packs first, in name order, each preferring its `alt/` asset, then the base archive.
