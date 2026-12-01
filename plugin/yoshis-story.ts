@@ -30,14 +30,12 @@ export interface YsRaw {
 }
 
 /*
- * func_8006E06C runs a level for scenes 7, 8 and 5 alike; only 7 (Story Mode) was seen live, so
- * 8 and 5 count as levels on the decomp's word. Any other scene isn't one this reader has seen:
- * no state rather than a guess.
+ * Only scenes seen live count. func_8006E06C also runs scenes 8 and 5 through level code, but
+ * that test only picks a callback (review, 2026-12-01), and func_80049318 treats 5 apart: they may
+ * be non-storybook stages, so they read as no state until one is seen live, like any other scene.
  */
-const LEVEL_SCENES: ReadonlySet<number> = new Set([SCENES.LEVEL, 8, 5]);
-
 function phaseOf(scene: number): GameState['phase'] | null {
-    if (LEVEL_SCENES.has(scene)) return 'in_stage';
+    if (scene === SCENES.LEVEL) return 'in_stage';
     if (scene === SCENES.LEVEL_CLEAR) return 'cutscene';
     if (scene === SCENES.STORYBOOK || scene === SCENES.YOSHI_SELECT) return 'menu';
     return null;
@@ -47,18 +45,21 @@ function phaseOf(scene: number): GameState['phase'] | null {
 export const levelId = (page: number, level: number) => `p${page + 1}-${level + 1}`;
 
 const popcount = (n: number) => n.toString(2).replace(/0/g, '').length;
+/* one bit per storybook level (page * 4 + level): 24 */
+const STORYBOOK_MASK = 2 ** (PAGES * LEVELS_PER_PAGE) - 1;
 
 /** Raw values in, a GameState out (pure: the tests drive it); null for a scene not seen live. */
 export function ysState(raw: YsRaw, asOf: number): GameState | null {
     const phase = phaseOf(raw.scene);
     if (phase === null) return null;
     const inLevel = phase === 'in_stage' || phase === 'cutscene';
-    const choice = raw.page < PAGES && raw.level < LEVELS_PER_PAGE;
-    const cleared = popcount(raw.clearedLevels >>> 0);
+    /* a level outside the storybook's 6 x 4 isn't one this reader knows: no state, not a guess */
+    if (inLevel && (raw.page >= PAGES || raw.level >= LEVELS_PER_PAGE)) return null;
+    const cleared = popcount((raw.clearedLevels & STORYBOOK_MASK) >>> 0);
     return {
         phase,
         provenance: { source: 'ram', asOf },
-        locationId: inLevel && choice ? levelId(raw.page, raw.level) : 'storybook',
+        locationId: inLevel ? levelId(raw.page, raw.level) : 'storybook',
         position: null,
         inventory: [],
         objectives: {},

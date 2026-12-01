@@ -25,8 +25,6 @@ describe("Yoshi's Story", () => {
         ['Yoshi select', { ...RAW, scene: SCENES.YOSHI_SELECT }, { phase: 'menu', locationId: 'storybook' }],
         /* snapshots: 3-2 reads page 2, level 1 (stage id 10) */
         ['page 3, level 2', { ...RAW, page: 2, level: 1 }, { locationId: 'p3-2' }],
-        /* func_8006E06C runs a level for scenes 7, 8 and 5 */
-        ['scene 8', { ...RAW, scene: 8 }, { phase: 'in_stage' }],
     ])('reads %s', (_, raw, expected) => {
         expect(ysState(raw, 0)).toMatchObject(expected);
     });
@@ -79,5 +77,34 @@ describe("Yoshi's Story", () => {
     it("declares every counter it emits", () => {
         const ids = new Set(ysPack.catalogue.counters.map(c => c.id));
         for (const id of Object.keys(ysState(RAW, 0)?.counters ?? {})) expect(ids.has(id)).toBe(true);
+    });
+});
+
+/* review, 2026-12-01: what the reader hasn't seen reads as no state, never as a level */
+describe("Yoshi's Story: states it doesn't know", () => {
+    it.each([
+        /* func_8006E06C runs scenes 8 and 5 through level code, but they weren't seen live */
+        ['scene 5', { ...RAW, scene: 5 }],
+        ['scene 8', { ...RAW, scene: 8 }],
+        ['a scene not seen at all', { ...RAW, scene: 15 }],
+        ['a page past the storybook', { ...RAW, page: 6 }],
+        ['a level past a page', { ...RAW, level: 4 }],
+    ])('gives no state for %s', (_, raw) => {
+        expect(ysState(raw, 0)).toBeNull();
+    });
+
+    it('counts only the 24 storybook levels as cleared', () => {
+        expect(ysState({ ...RAW, clearedLevels: 0x7fffffff }, 0)?.counters).toMatchObject({ levelsCleared: 24 });
+    });
+
+    it.each([
+        ['a Yoshi past the eight', 8, 10],
+        ['a fruit count past thirty', 0, 31],
+    ])('gives no state while %s reads (boot)', (_, currentYoshi, fruitCount) => {
+        const c = console64('NYSE.0');
+        c.write(YS.scene, 1, SCENES.LEVEL);
+        c.write(YS.currentYoshi, 4, currentYoshi);
+        c.write(YS.fruitCount, 4, fruitCount);
+        expect(ysSource.createSession(c.memory)?.poll()).toBeNull();
     });
 });
