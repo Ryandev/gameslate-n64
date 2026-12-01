@@ -134,8 +134,10 @@ live-RAM check too ("the game's RAM is in 2 places").
 - **GoldenEye 007:** the mission (`dam` … `egypt`; the credits and multiplayer each read as one
   location) and the difficulty; Bond's health and body armour, the item in his right hand with
   the ammo count its HUD shows (magazine and rounds held; one count for grenades, mines and
-  throwing knives), his position (`prop->pos`, heading
-  `vv_theta`; no map yet), and the stage's objectives as the watch letters them at this
+  throwing knives), his position (`prop->pos`, heading `vv_theta`, and the room of the stand
+  tile under him, `prop->stan->room`), the guards and other characters (`g_ChrSlots`: alive, not
+  hidden, each with its room; civilians, as the game counts them, and Natalya and Valentin are
+  NPCs, the rest enemies, named characters by their body), and the stage's objectives as the watch letters them at this
   difficulty. The opening, the AI's cuts (exits included), death and the credits read as a
   cutscene; a stage reads as loading until Bond has a body (the camera mode is stale from the last
   stage until then); the watch reads as paused; the debrief folder reads as a menu over the mission with a
@@ -150,7 +152,8 @@ the console's RAM by the game's own boot code).
 ## Maps
 
 Built on the player's PC from their own ROM (the cog's build button, or
-`gameslate extract-assets mario-kart-64` / `star-fox-64` / `f-zero-x` / `wave-race-64`), in the core's sandbox. Nothing from a
+`gameslate extract-assets mario-kart-64` / `star-fox-64` / `f-zero-x` / `wave-race-64` /
+`goldeneye-007`), in the core's sandbox. Nothing from a
 ROM is in this repo.
 
 - **Mario Kart 64:** all 20 courses (16 race, 4 battle), drawn from above from the game's own
@@ -188,6 +191,16 @@ ROM is in this repo.
   X their warp zones: the map picks the layer by the mode the game is in (`gLevelMode`,
   `gLevelPhase`). The map screen shows the Lylat route chart: planets by stage, the paths in
   their colours, each planet's pin collected once its medal is saved. US 1.0 ROM only.
+- **GoldenEye 007:** the 20 solo missions from above, from each stage's stand tiles (the floor
+  Bond and the guards walk on), read as `load_bg_file` reads them (`plugin/ge-stan.ts`): the
+  data segment unpacked (0x1172 + DEFLATE, `plugin/inflate.ts`), `levelinfotable` for the
+  stage's stan file and level scale, `file_resource_table` for where it sits in the ROM, and the
+  tiles divided by the level scale into world units. Rooms that lie over each other more than
+  2 m apart go on separate floors, one layer each (Dam 4, Facility 3, Frigate 5, Silo 5); every
+  room is on exactly one, and the layer follows the room of the tile under Bond, so heights
+  don't have to separate floors. Each floor is shaded by height over the others, drawn faintly.
+  No pins yet: objectives point at objects through the setup files, which aren't read. US ROM
+  only.
 
 The games also need their registry entries (`gameslate-registry/games/<id>/`: title, item names,
 difficulties), as Doom does; the maps come only from extraction.
@@ -201,8 +214,9 @@ MK64_ROM="/path/to/Mario Kart 64 (U).z64" yarn test
 They build every course and check four kart positions read live on Luigi Raceway land on its
 floors. `FZX_ROM` does the same for F-Zero X: every course, and machine positions read live on
 Mute City landing on its drawn track. `WR64_ROM=<US rev1 .z64>` does the same for Wave Race 64's
-courses.
-floors. For Star Fox 64, `SF64_ROM=<US 1.0 .z64>` builds every level, and with
+courses. `GE_ROM=<US .z64>` builds every GoldenEye stage and checks Bond and nine guards read
+live in Dam land on a tile of their room, on that room's floor.
+For Star Fox 64, `SF64_ROM=<US 1.0 .z64>` builds every level, and with
 `SF64_SNAPSHOTS=<a gameslate drive tas snapshot folder>` the reader decodes each snapshot's
 `rdram.bin` and checks Fox lands on his level's map, near the objects it draws (TAS 7190: 15
 mid-level frames in Corneria on rails and all-range, Meteo, Katina, Sector X and its warp zone,
@@ -343,6 +357,12 @@ RDRAM (libultra's `__osViCurr`), resume, press buttons, repeat.
   as the game does. The difficulty cursor is analog, so the route takes the one the cursor lands
   on and pins it rather than choosing Agent. Still to see on screen (RetroArch frames are black):
   the HUD's ammo, objective completion, the debrief, a completed mission in the save.
+  Maps (2026-12-01, the same route, then walking Bond with the network pad's stick): Bond walked
+  along (-sin θ, cos θ) for `vv_theta` θ (90° went towards -x, 178° towards -z, 352° towards
+  +z), as `bondview2.c`'s `theta_transform` says; he and 36 guards across Dam read a room each,
+  and every sample pinned in `test/ge-map.test.ts` (Bond, nine guards on three of Dam's four
+  floors) lies inside a tile of its room. Still to see: the map in the web app against the
+  screen, another stage's floors live, civilians and Natalya.
 
 - **Yoshi's Story** (2026-12-01, offline, Windows BizHawk 2.9.1 from WSL): Bobmario511's 100%
   TAS (TASVideos user file 18989538561483995) replayed with `gameslate drive tas --emulator

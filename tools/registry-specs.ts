@@ -104,6 +104,8 @@ const SPECS = [
         id: 'goldeneye-007',
         title: 'GoldenEye 007',
         romIds: ['NGEE.0'],
+        /* stage maps come from the player's ROM (plugin/ge-assets.ts) */
+        capabilities: [...CAPABILITIES, 'map_2d'],
         locations: {
             ...Object.fromEntries(GE_STAGES.map(s => [s.id, { name: s.name }])),
             /* the end credits (LEVELID_CUBA) and every multiplayer stage */

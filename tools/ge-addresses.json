@@ -9,7 +9,9 @@
     "bondtypes.h",
     "game/bondview.h",
     "game/gun.h",
-    "game/file.h"
+    "game/file.h",
+    "game/bg.h",
+    "game/ob.h"
   ],
   "clang": {
     "args": [
@@ -63,7 +65,11 @@
     "objectiveStatuses",
     "saves",
     "gitem_structs",
-    "default_weaponstats"
+    "default_weaponstats",
+    "g_ChrSlots",
+    "g_NumChrSlots",
+    "levelinfotable",
+    "file_resource_table"
   ],
   "offsets": [
     "struct player.prop",
@@ -84,7 +90,22 @@
     "save_data.chksum2",
     "save_data.completion_bitflags",
     "save_data.times",
-    "struct objective_entry.difficulty"
+    "struct objective_entry.difficulty",
+    "PropRecord.stan",
+    "ChrRecord.chrnum",
+    "ChrRecord.bodynum",
+    "ChrRecord.chrflags",
+    "ChrRecord.prop",
+    "ChrRecord.model",
+    "StandTile.room",
+    "StandFilePoint.x",
+    "struct levelentry.levelID",
+    "struct levelentry.bg_stan_filename",
+    "struct levelentry.levelscale",
+    "struct fileentry.filename",
+    "struct fileentry.hw_address",
+    "StandFilePoint.y",
+    "StandFilePoint.z"
   ],
   "sizes": [
     "struct player",
@@ -93,12 +114,23 @@
     "GunModelFileRecord",
     "WeaponStats",
     "save_data",
-    "struct objective_entry"
+    "struct objective_entry",
+    "ChrRecord",
+    "StandTile",
+    "StandFilePoint",
+    "struct levelentry",
+    "struct fileentry",
+    "StandFileTile"
   ],
   "expectSizes": {
     "struct player": "0x2A80",
     "save_data": "0x60",
-    "WeaponStats": "0x70"
+    "WeaponStats": "0x70",
+    "ChrRecord": "0x1DC",
+    "struct levelentry": "0x18",
+    "struct fileentry": "0xC",
+    "StandFilePoint": "0x8",
+    "StandFileTile": "0x8"
   },
   "constants": {
     "MENU_INVALID": "MENU_INVALID",
@@ -239,6 +271,25 @@
     "AMMO_SLOTS": "sizeof(((struct player *)0)->ammoheldarr) / sizeof(s32)",
     "SAVE_TIMES_BYTES": "sizeof(((save_data *)0)->times)",
     "WEAPONSTATBITFLAG_NO_CLIP_RELOADS": "WEAPONSTATBITFLAG_NO_CLIP_RELOADS",
-    "WEAPONSTATBITFLAG_HIDE_AMMO_DISPLAY": "WEAPONSTATBITFLAG_HIDE_AMMO_DISPLAY"
+    "WEAPONSTATBITFLAG_HIDE_AMMO_DISPLAY": "WEAPONSTATBITFLAG_HIDE_AMMO_DISPLAY",
+    "CHRFLAG_HIDDEN": "CHRFLAG_HIDDEN",
+    "CHRFLAG_COUNT_DEATH_AS_CIVILIAN": "CHRFLAG_COUNT_DEATH_AS_CIVILIAN",
+    "ACT_DIE": "ACT_DIE",
+    "ACT_DEAD": "ACT_DEAD",
+    "BODY_Boris": "BODY_Boris",
+    "BODY_Ourumov": "BODY_Ourumov",
+    "BODY_Trevelyan_Janus": "BODY_Trevelyan_Janus",
+    "BODY_Trevelyan_006": "BODY_Trevelyan_006",
+    "BODY_Valentin_": "BODY_Valentin_",
+    "BODY_Xenia": "BODY_Xenia",
+    "BODY_Baron_Samedi": "BODY_Baron_Samedi",
+    "BODY_Jaws": "BODY_Jaws",
+    "BODY_Mayday": "BODY_Mayday",
+    "BODY_Oddjob": "BODY_Oddjob",
+    "BODY_Natalya_Skirt": "BODY_Natalya_Skirt",
+    "BODY_Natalya_Jungle_Fatigues": "BODY_Natalya_Jungle_Fatigues",
+    "ACT_BONDINTRO": "ACT_BONDINTRO",
+    "ACT_BONDDIE": "ACT_BONDDIE",
+    "ACT_BONDMULTI": "ACT_BONDMULTI"
   }
 }

@@ -1,6 +1,7 @@
 import type { GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './ge-addresses.js';
+import { classifyChrs, readChrs, readPropRoom, type GeChr } from './ge-chrs.js';
 import { DIFFICULTIES, HELD_ITEMS, STAGES } from './ge-data.js';
 import { isComplete } from './leads.js';
 
@@ -41,6 +42,9 @@ export interface GeRaw {
     bond: GeBond | undefined;
     /** the stage's objectives (objective_ptrs[0..objective_count]) */
     objectives: GeObjective[];
+    /** the stage's characters in use (g_ChrSlots), while a solo stage runs; undefined until the
+     * stage has set up its table */
+    chrs: GeChr[] | undefined;
 }
 
 export interface GeBond {
@@ -55,8 +59,9 @@ export interface GeBond {
     /** the HUD's ammo count: the magazine (none for an item without clip reloads) and the rest;
      * undefined where the HUD shows none */
     ammo: { magazine?: number; reserve: number } | undefined;
-    /** prop->pos, and vv_theta in degrees */
-    position: { x: number; y: number; z: number; headingDeg: number } | undefined;
+    /** prop->pos, vv_theta in degrees, and the room of the stand tile under him (prop->stan->room,
+     * the map's floor layers list rooms) */
+    position: { x: number; y: number; z: number; headingDeg: number; roomId?: number } | undefined;
 }
 
 export interface GeObjective {
@@ -171,6 +176,13 @@ const OBJECTIVE_STATUSES: Readonly<Record<number, GameState['objectives'][string
     [C.OBJECTIVESTATUS_FAILED]: 'failed',
 };
 
+/* the guards and others on the map, beside Bond */
+function actorsOf(chrs: readonly GeChr[]): Pick<GameState, 'enemies' | 'npcs'> {
+    const actors = classifyChrs(chrs);
+    const onSide = (side: 'enemy' | 'npc') => actors.filter(a => a.side === side).map(({ side: _side, ...a }) => a);
+    return { enemies: onSide('enemy'), npcs: onSide('npc') };
+}
+
 /** Raw values in, a GameState out (pure: the tests drive it). */
 export function geState(raw: GeRaw, asOf: number): GameState {
     const phase = phaseOf(raw);
@@ -185,6 +197,7 @@ export function geState(raw: GeRaw, asOf: number): GameState {
         locationId,
         ...(mission ? { difficulty: DIFFICULTIES[raw.difficulty]?.id } : {}),
         position: bond?.position ?? null,
+        ...(bond && raw.chrs ? actorsOf(raw.chrs) : {}),
         inventory: held ? [`item_${held.id}`] : [],
         equipped: held ? `item_${held.id}` : null,
         objectives: solo ? objectivesOf(raw.objectives, raw.difficulty) : {},
@@ -261,10 +274,13 @@ function readAmmo(memory: GameMemory, player: number, hands: { weapon: number; r
     return hudAmmo({ type, flags }, held, hands.right, hands.leftWeapon === hands.weapon ? hands.left : undefined);
 }
 
-function readPosition(memory: GameMemory, prop: number | null, headingDeg: number): GeBond['position'] {
+function readPosition(memory: GameMemory, prop: number | null, headingDeg: number): GeBond['position'] | null {
     if (!inRam(prop)) return undefined;
     const pos = memory.read(at(prop + O['PropRecord.pos']), 12);
-    return pos ? { x: pos.readFloatBE(0), y: pos.readFloatBE(4), z: pos.readFloatBE(8), headingDeg } : undefined;
+    if (!pos) return undefined;
+    const roomId = readPropRoom(memory, prop);
+    if (roomId === null) return null;
+    return { x: pos.readFloatBE(0), y: pos.readFloatBE(4), z: pos.readFloatBE(8), headingDeg, ...(roomId === undefined ? {} : { roomId }) };
 }
 
 /* g_CurrentPlayer is a pointer (4 bytes in the map before g_playerPerm) into the stage's memory
@@ -278,6 +294,7 @@ function readBond(memory: GameMemory): GeBond | undefined | null {
         p.readInt32BE(O[`struct player.hands[0].${field}`] + i * SIZES['struct hand']);
     const weapon = hand(0, 'weaponnum');
     const position = readPosition(memory, p.readUInt32BE(O['struct player.prop']), p.readFloatBE(O['struct player.vv_theta']));
+    if (position === null) return null;
     /* no prop yet: the stage is still loading and the hands aren't set up */
     const ammo =
         position && weapon >= 0 && weapon < C.ITEM_IDS_MAX
@@ -337,7 +354,8 @@ function readRaw(memory: GameMemory): GeRaw | null {
     const solo = running && values.gameMode !== C.GAMEMODE_MULTI;
     const bond = solo ? readBond(memory) : undefined;
     const objectives = solo ? readObjectives(memory) : [];
-    if (bond === null || objectives === null) return null;
+    const chrs = solo ? readChrs(memory) : undefined;
+    if (bond === null || objectives === null || chrs === null) return null;
     return {
         stageNum: values.stageNum,
         menu: values.menu,
@@ -349,6 +367,7 @@ function readRaw(memory: GameMemory): GeRaw | null {
         completed: completedFromSaves(i => saves.readUInt8(i), values.folder),
         bond,
         objectives,
+        chrs,
     };
 }
 

@@ -26,5 +26,7 @@ describe('tools/registry-specs.ts', () => {
         const fzx = JSON.parse(fs.readFileSync(path.join(out, 'f-zero-x.json'), 'utf8'));
         expect(fzx.capabilities).toContain('map_2d');
         expect(ys.capabilities).not.toContain('map_2d');
+        const ge = JSON.parse(fs.readFileSync(path.join(out, 'goldeneye-007.json'), 'utf8'));
+        expect(ge.capabilities).toContain('map_2d');
     });
 });

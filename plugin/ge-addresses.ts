@@ -2,7 +2,7 @@
  * Addresses from the goldeneye decompilation (commit c435646), by
  * gameslate-plugin addresses ge-addresses.json:
  * - symbols from build/u/ge007.u.map;
- * - offsets, sizes and constants from a probe of <ultra64.h>, bondconstants.h, bondtypes.h, game/bondview.h, game/gun.h, game/file.h,
+ * - offsets, sizes and constants from a probe of <ultra64.h>, bondconstants.h, bondtypes.h, game/bondview.h, game/gun.h, game/file.h, game/bg.h, game/ob.h,
  *   compiled by clang-18 --target=mips-unknown-linux-gnu -mabi=32 -fno-pic -std=gnu89 -funsigned-char -D_LANGUAGE_C -DLANGUAGE_C -D_MIPS_SZINT=32 -D_MIPS_SZLONG=32 -D_MIPS_SZPTR=32 -DTARGET_N64 -DVERSION_US -DLANG_US -DREFRESH_NTSC -DLEFTOVERDEBUG -DLEFTOVERSPECTRUM -DBUGFIX_R0 -DBYTEMATCH -DAIPARSE -DPLAYERFLAG=s32 -ffreestanding -nostdinc -isystem /usr/lib/llvm-18/lib/clang/18/include -Wno-everything.
  * Generated: rerun `gameslate-plugin addresses` rather than editing.
  */
@@ -24,6 +24,10 @@ export const SYMBOLS = {
     saves: 0x80069920,
     gitem_structs: 0x80033924,
     default_weaponstats: 0x80032494,
+    g_ChrSlots: 0x8002cc64,
+    g_NumChrSlots: 0x8002cc68,
+    levelinfotable: 0x8004448c,
+    file_resource_table: 0x80046054,
 } as const;
 
 export const OFFSETS = {
@@ -46,6 +50,21 @@ export const OFFSETS = {
     "save_data.completion_bitflags": 0x8,
     "save_data.times": 0x12,
     "struct objective_entry.difficulty": 0xf,
+    "PropRecord.stan": 0x14,
+    "ChrRecord.chrnum": 0x0,
+    "ChrRecord.bodynum": 0xf,
+    "ChrRecord.chrflags": 0x14,
+    "ChrRecord.prop": 0x18,
+    "ChrRecord.model": 0x1c,
+    "StandTile.room": 0x3,
+    "StandFilePoint.x": 0x0,
+    "struct levelentry.levelID": 0x0,
+    "struct levelentry.bg_stan_filename": 0x8,
+    "struct levelentry.levelscale": 0xc,
+    "struct fileentry.filename": 0x4,
+    "struct fileentry.hw_address": 0x8,
+    "StandFilePoint.y": 0x2,
+    "StandFilePoint.z": 0x4,
 } as const;
 
 export const SIZES = {
@@ -56,6 +75,12 @@ export const SIZES = {
     WeaponStats: 0x70,
     save_data: 0x60,
     "struct objective_entry": 0x10,
+    ChrRecord: 0x1dc,
+    StandTile: 0x8,
+    StandFilePoint: 0x8,
+    "struct levelentry": 0x18,
+    "struct fileentry": 0xc,
+    StandFileTile: 0x8,
 } as const;
 
 export const CONSTANTS = {
@@ -198,4 +223,23 @@ export const CONSTANTS = {
     SAVE_TIMES_BYTES: 76,
     WEAPONSTATBITFLAG_NO_CLIP_RELOADS: 4194304,
     WEAPONSTATBITFLAG_HIDE_AMMO_DISPLAY: 524288,
+    CHRFLAG_HIDDEN: 1024,
+    CHRFLAG_COUNT_DEATH_AS_CIVILIAN: 1048576,
+    ACT_DIE: 4,
+    ACT_DEAD: 5,
+    BODY_Boris: 6,
+    BODY_Ourumov: 7,
+    BODY_Trevelyan_Janus: 8,
+    BODY_Trevelyan_006: 9,
+    BODY_Valentin_: 10,
+    BODY_Xenia: 11,
+    BODY_Baron_Samedi: 12,
+    BODY_Jaws: 13,
+    BODY_Mayday: 14,
+    BODY_Oddjob: 15,
+    BODY_Natalya_Skirt: 16,
+    BODY_Natalya_Jungle_Fatigues: 79,
+    ACT_BONDINTRO: 23,
+    ACT_BONDDIE: 24,
+    ACT_BONDMULTI: 25,
 } as const;
