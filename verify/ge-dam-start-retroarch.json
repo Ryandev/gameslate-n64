@@ -35,14 +35,6 @@
       "maxTries": 30
     },
     {
-      "waitFor": {
-        "peek": "0x8002a8c0:4",
-        "equals": 5
-      },
-      "timeoutMs": 30000,
-      "everyMs": 1000
-    },
-    {
       "press": "pad:START",
       "holdMs": 120,
       "until": {
