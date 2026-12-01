@@ -49,13 +49,12 @@ The steps:
    N64's B. gameslate-n64's `verify/mk64-gp-start-retroarch.json` (with
    `verify/retroarch-pad.cfg`) is the worked example: it passed `gameslate-plugin verify` from
    boot to a Grand Prix race with nobody at the machine.
-   The network RetroPad is **digital only** (`pad:` keys send joypad buttons): a menu with an
-   analog cursor can't be steered from a route. GoldenEye's folders, missions and difficulties
-   are picked by a stick-driven cursor, and Start takes whatever it rests on. From boot that is
-   deterministic, so pin the choice it lands on with the menu's variable and expect that one
-   (`verify/ge-dam-start-retroarch.json` expects 00 Agent for that reason).
-5. **Wait on state, not time:** after each input, read until the game state you expect appears
-   (for example "game state = racing"), with a timeout.
+   The network RetroPad takes the **analog sticks** too: `pad:LSTICK:<x>,<y>` (and `RSTICK`,
+   the C buttons under mupen64plus-next), each -1..1 with +x right and +y down, held for the
+   hold time and then recentred. It moved Mario Kart 64's menu cursor live. Menus with an
+   analog cursor (GoldenEye's folders, missions and difficulties) can now be steered; a route
+   written before this, like `verify/ge-dam-start-retroarch.json`, may still pin whatever the
+   cursor rested on.
 
 Script the route per game as inputs plus checks, such as "Start until game state 4, hold A for
 9 s, expect place and lap". Prefer moments a route reaches from boot.
