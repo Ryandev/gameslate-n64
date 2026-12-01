@@ -165,6 +165,12 @@ first). Commit the spec and the generated table; the decomp and ROM stay local.
    blank save reads as zeros anywhere, so a zero read proves nothing.
 7. **Sizes and signs come from declarations and probes, never from guesses:** a 14-byte struct
    isn't 16 (`CourseVtx` has 2-byte alignment); a `u8` read as `getInt8` turns 0xFD into -3.
+8. **Check each offset in the compiled code as well.** A matching decomp's objects are the
+   truth the probe models: `mips-linux-gnu-objdump -dr build/<region>/src/<file>.o` on a
+   one-line accessor gives the offset and the array stride (GoldenEye's
+   `getCurrentPlayerWeaponId` is a shift-add chain making ×0x3A8, then `lw v0,2160(t8)`:
+   `struct hand` is 0x3A8 bytes and `weaponnum` sits at 0x870). Every GoldenEye read was checked
+   this way; it costs minutes and catches a probe compiled with the wrong defines.
 
 **Leads, from LiveSplit or RetroAchievements:**
 
@@ -285,6 +291,16 @@ the plugin repos) in the same change as the fix. The next game should not have t
   more after the finish line, a retire or a quit, until the results (0x29-0x2D): reading only the
   named race state dropped the final place as it was decided. Find the function that dispatches
   on the game state and list every state it runs as the race.
+  A stage's phase can live in another variable than its mode: GoldenEye keeps `current_menu` at
+  RUN_STAGE for the whole stage, and `g_CameraMode` says what the player sees (intro, fade,
+  swirl, first person, the AI's cuts and exit cinemas, two death cameras that alternate, a
+  one-frame return to Bond). Map every value the stage runs under, and keep the mission as the
+  location through the debrief that follows it.
+- **The probe can need what IDO forgives.** GoldenEye's headers declare `extern` arrays of
+  incomplete struct types and a prototype with an undeclared type: IDO builds them, clang
+  refuses. Use the decomp's own switch that skips the header (`-DAIPARSE` skips
+  `chrobjdata.h`) or `-D` the missing type, only when it touches no layout you read, say so in
+  the source, and confirm the offsets in the compiled code (§ 4, step 8).
 - **Player arrays hold more than players.** Mario Kart 64's time-trial ghosts are human-flagged
   karts with one extra bit (`PLAYER_INVISIBLE_OR_BOMB`), and a replay puts a ghost in slot 0.
   Read every function that spawns into the array before deciding which slots are rivals, ghosts
@@ -322,7 +338,8 @@ the plugin repos) in the same change as the fix. The next game should not have t
   directly, and let a route's `expect` check what the daemon actually sends.
 - **Unnamed values and globals:** a decomp with few names (Kirby 64) still gives addresses: a
   splat `D_<address>` is its address. Cite the function that reads it, and confirm each live.
-- **Check the decomp names the game before writing anything.** List the map's names that aren't
+- **Check the decomp names the game before writing anything** (`gameslate-plugin names <map>`
+  counts the game's own names against `func_`/`D_` placeholders and lists its `g…` globals). List the map's names that aren't
   `func_`/`D_`/libultra, and look for an unsplit `bin` segment in the splat yaml. Yoshi's Story's
   matching decomp names only boot, threads, fault, EEPROM, DMA and pad code, and everything past
   ROM 0xB58B0 is one `unkbin` blob: no game state, level or player at all, so there was nothing

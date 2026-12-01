@@ -49,6 +49,11 @@ The steps:
    N64's B. gameslate-n64's `verify/mk64-gp-start-retroarch.json` (with
    `verify/retroarch-pad.cfg`) is the worked example: it passed `gameslate-plugin verify` from
    boot to a Grand Prix race with nobody at the machine.
+   The network RetroPad is **digital only** (`pad:` keys send joypad buttons): a menu with an
+   analog cursor can't be steered from a route. GoldenEye's folders, missions and difficulties
+   are picked by a stick-driven cursor, and Start takes whatever it rests on. From boot that is
+   deterministic, so pin the choice it lands on with the menu's variable and expect that one
+   (`verify/ge-dam-start-retroarch.json` expects 00 Agent for that reason).
 5. **Wait on state, not time:** after each input, read until the game state you expect appears
    (for example "game state = racing"), with a timeout.
 
@@ -121,6 +126,9 @@ map), because the game saves the last choices.
     whose address moves.
   - `"times": 3` needs that many matching reads in a row. Transitions can pass through a state
     for an instant: MM's opening reads as gameplay between its shots.
+  - `press` with `until` presses again before every read, so `"times": 2` there means two
+    presses. On a toggle (a pause menu, GoldenEye's watch) the second press undoes the first:
+    use `"times": 1`, or press once and `waitFor` the state, with a `waitMs` while it animates.
 
   The first step that can't do what it says stops the run and names itself.
 - **Pin every menu choice.** A route that presses Start until "racing" goes wherever the saved
@@ -158,6 +166,10 @@ puts their terminal in front and stalls the run.
 1. Build the plugin: `yarn check`.
 2. Start a local GameSlate daemon with your build:
    `GAMESLATE_PLUGINS_DIR=$PWD/dist node <gameslate>/dist/gameslate.mjs`.
+   Beside a daemon that's already running, give yours its own `GAMESLATE_PORT`, a `HOME` holding
+   `.config/gameslate/config.json` (a `pairingToken`), and a short `GAMESLATE_SOCK`: a UNIX
+   socket path over 107 bytes fails with `EINVAL`, and a scratch folder's often is. Then set the
+   spec's `"daemon": { "url": "ws://localhost:<port>/ws" }`; `verify` reads 4310 otherwise.
 3. `yarn dlx -p @gameslate/sdk gameslate-plugin verify verify/<moment>.json`
 
 It starts the emulator (`emulator.command`, with `${NAME}` taken from the environment, so specs
@@ -207,5 +219,5 @@ the start straight, so holding A long enough fetches an item to check the held-i
 - **"the game's RAM is in 2 places"**: two copies of the game's code both looked like live RAM.
   The emulator's cartridge copy is rejected (the core checks for the ROM header in front of the
   code first). Under RetroArch, Yoshi's Story also shows two full RAM copies, one in the heap and
-  one in a large mapping, both with a valid RAM size (2026-12-01, not yet resolved; MK64, F-Zero X
-  and Dr. Mario don't). Verify such a game in Gopher64, and report the two addresses.
+  one in a large mapping, both with a valid RAM size (2026-12-01, not yet resolved; MK64, F-Zero X,
+  Dr. Mario and GoldenEye don't). Verify such a game in Gopher64, and report the two addresses.
