@@ -37,6 +37,7 @@ const IN_DAM: GeRaw = {
         { status: C.OBJECTIVESTATUS_INCOMPLETE, difficulty: C.DIFFICULTY_SECRET },
         { status: C.OBJECTIVESTATUS_FAILED, difficulty: C.DIFFICULTY_00 },
     ],
+    chrs: [],
 };
 
 const MENUS = { ...IN_DAM, stageNum: C.LEVELID_TITLE, bond: undefined, objectives: [] };
