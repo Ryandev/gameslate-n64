@@ -127,8 +127,8 @@ describe('Mario Kart 64', () => {
         ['a mirrored (Extra) course', 1, { x: -30, z: -5, headingDeg: -180 }],
     ])('puts the rival karts on %s on the map, named by driver', (_, mirror, expected) => {
         const rivals = [
-            { slot: 1, driver: 7, human: false, pos: [30, 2, -5] as [number, number, number], yaw: 0x8000 },
-            { slot: 2, driver: 1, human: true, pos: [30, 2, -5] as [number, number, number], yaw: 0x8000 },
+            { slot: 1, driver: 7, human: false, ghost: false, pos: [30, 2, -5] as [number, number, number], yaw: 0x8000 },
+            { slot: 2, driver: 1, human: true, ghost: false, pos: [30, 2, -5] as [number, number, number], yaw: 0x8000 },
         ];
         const state = mk64State({ ...MK64_RACING, mirror, rivals }, null, 0);
         expect(state.enemies).toEqual([
@@ -150,8 +150,12 @@ describe('Mario Kart 64', () => {
         c.write(kart(2) + 0x2e, 2, 0x4000);
         /* slot 3 has a driver but no PLAYER_EXISTS bit: an empty slot */
         c.write(kart(3) + 0x254, 2, 6);
+        /* slot 4: a Time Trials ghost (EXISTS | HUMAN | INVISIBLE_OR_BOMB), not a second player */
+        c.write(kart(4), 2, 0x8000 | 0x4000 | 0x0100);
+        c.write(kart(4) + 0x254, 2, 0);
         expect(mk64Source.createSession(c.memory)?.poll()?.enemies).toEqual([
             { id: 'kart-2', label: 'Wario', x: 100, y: 0, z: -20, headingDeg: 90 },
+            { id: 'kart-4', label: 'Mario (ghost)', x: 0, y: 0, z: 0, headingDeg: 0 },
         ]);
     });
 

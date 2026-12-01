@@ -28,6 +28,8 @@ const PLAYER_CHARACTER = 0x254;
 /* Player.type bits (defines.h) */
 const PLAYER_EXISTS = 0x8000;
 const PLAYER_HUMAN = 0x4000;
+/* Time Trials' ghosts are human-flagged karts with this bit (spawn_players.c) */
+const PLAYER_INVISIBLE_OR_BOMB = 0x0100;
 /* playerHUD[0] (hud_player): race time and lap durations, in centiseconds */
 const HUD_1 = 0x8018ca70;
 const HUD_RACE_TIME = 0x8;
@@ -92,6 +94,8 @@ export interface Mk64Rival {
     /** characterId (DRIVERS) */
     driver: number;
     human: boolean;
+    /** a Time Trials ghost (human-flagged, but nobody's playing it) */
+    ghost: boolean;
     pos: [number, number, number];
     yaw: number;
 }
@@ -164,13 +168,18 @@ function positionOf(mirror: number, yaw: number, [x, y, z]: [number, number, num
         : { x, y, z, headingDeg: degrees };
 }
 
+const kartLabel = (name: string, rival: Mk64Rival) => {
+    if (rival.ghost) return `${name} (ghost)`;
+    return rival.human ? `${name} (P${rival.slot + 1})` : name;
+};
+
 /* A rival kart as a map actor: the driver's name, and "(P2)" for another human in Versus. */
 function rivalActor(mirror: number, rival: Mk64Rival) {
     const { x, y, z, headingDeg } = positionOf(mirror, rival.yaw, rival.pos);
     const name = DRIVERS[rival.driver]?.name ?? `Driver ${rival.driver}`;
     return {
         id: `kart-${rival.slot}`,
-        label: rival.human ? `${name} (P${rival.slot + 1})` : name,
+        label: kartLabel(name, rival),
         x,
         y,
         z,
@@ -245,6 +254,7 @@ function readRivals(memory: GameMemory): Mk64Rival[] {
             slot,
             driver: character.readUInt16BE(0),
             human: (type & PLAYER_HUMAN) !== 0,
+            ghost: (type & PLAYER_INVISIBLE_OR_BOMB) !== 0 && (type & PLAYER_HUMAN) !== 0,
             pos: [
                 head.readFloatBE(PLAYER_POS),
                 head.readFloatBE(PLAYER_POS + 4),
