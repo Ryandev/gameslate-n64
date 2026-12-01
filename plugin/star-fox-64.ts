@@ -152,11 +152,14 @@ export function sf64State(raw: Sf64Raw, asOf: number): GameState {
     };
 }
 
-/* Fox's shield through gPlayer; nothing while it doesn't point into RAM (outside a level). */
+/* Fox's shield through gPlayer; nothing while it doesn't point into RAM (outside a level), or
+ * while it points at something that isn't Fox yet: at a stage start the shield read 1122722366
+ * (a TAS replay, 2026-12-01), so only a shield the game can hold (0..383) counts. */
 function readShields(memory: GameMemory): number | undefined {
     const pointer = memory.read(BigInt(PLAYER_POINTER), 4)?.readUInt32BE(0);
     if (pointer === undefined || pointer < RAM_START || pointer >= RAM_END) return undefined;
-    return memory.read(BigInt(pointer + PLAYER_SHIELDS), 4)?.readInt32BE(0);
+    const shields = memory.read(BigInt(pointer + PLAYER_SHIELDS), 4)?.readInt32BE(0);
+    return shields !== undefined && shields >= 0 && shields <= MAX_SHIELDS_RINGS ? shields : undefined;
 }
 
 const readWords = (memory: GameMemory, guest: number, count: number) => {

@@ -275,6 +275,16 @@ describe('Star Fox 64', () => {
         });
     });
 
+    /* TAS replay, 2026-12-01: at each stage start gPlayer points into RAM but not yet at Fox, and
+     * the shield read 1122722366 (a float's bits); a shield is 0..383 */
+    it('leaves the shield out while gPlayer points at something that is not yet Fox', () => {
+        const c = console64('NFXE.0');
+        c.write(SF64_LEADS.gameState.guest, 4, 7);
+        c.write(SF64_PLAYER, 4, 0x80200000);
+        c.write(0x80200000 + 0x264, 4, 1122722366);
+        expect(sf64Source.createSession(c.memory)?.poll()?.counters).not.toHaveProperty('shields');
+    });
+
     it('leaves the shield out while gPlayer points nowhere', () => {
         const c = console64('NFXE.0');
         c.write(SF64_LEADS.gameState.guest, 4, 7);
