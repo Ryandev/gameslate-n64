@@ -14,16 +14,18 @@ const items = ITEMS.flatMap(item => (item ? [item] : []));
 /* courses with a time-trial record slot: the 16 of the four cups */
 const RACE_COURSES = CUPS.flatMap(cup => cup.courses.flatMap(id => COURSES[id] ?? []));
 
-/* Extra opens with a 150cc gold trophy in every cup (has_unlocked_extra_mode in the decomp) */
-const EXTRA_UNLOCKED = { all: CUPS.map(cup => ({ flag: trophyFlag('150cc', cup.id, 'gold') })) };
+/* Extra (mirror mode) opens with a 150cc gold trophy in every cup (has_unlocked_extra_mode in the
+ * decomp). Its cups are listed from the start, with that rule in their detail: hidden until
+ * unlocked, a player looking for mirror mode couldn't find it (2026-12-01). */
+const EXTRA_UNLOCK_RULE = 'Mirror mode: unlocks with a gold trophy in every 150cc cup.';
 
 const missions = CLASSES.flatMap(cls =>
     CUPS.map(cup => ({
         id: `gp_${cls.id}_${cup.id}`,
         title: `${cup.name}, ${cls.name}`,
         group: 'main' as const,
-        section: `${cls.name} Grand Prix`,
-        detail: cup.courses.map(courseName).join(', '),
+        section: cls.id === 'extra' ? 'Extra (Mirror) Grand Prix' : `${cls.name} Grand Prix`,
+        detail: [cup.courses.map(courseName).join(', '), ...(cls.id === 'extra' ? [EXTRA_UNLOCK_RULE] : [])].join('. '),
         done: { flag: trophyFlag(cls.id, cup.id, 'gold') },
         steps: TROPHIES.map(trophy => ({
             id: trophy.id,
@@ -31,7 +33,6 @@ const missions = CLASSES.flatMap(cls =>
             done: { flag: trophyFlag(cls.id, cup.id, trophy.id) },
         })),
         ask: `How do I win the ${cup.name} on ${cls.name} in Mario Kart 64?`,
-        ...(cls.id === 'extra' ? { availableWhen: EXTRA_UNLOCKED } : {}),
     })),
 );
 
