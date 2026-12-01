@@ -175,7 +175,7 @@ function flightOf(flight: Sf64Flight, levelId: string) {
     const warp = flight.phase === WARP_PHASE && LEVEL_MAPS[levelId]?.warpZone !== undefined;
     const roomId = warp ? WARP_ROOM : flight.mode;
     const [x, y, z] = flight.pos;
-    const actors = classifyActors(flight.actors);
+    const actors = classifyActors(flight.actors, levelId);
     const onSide = (side: 'npc' | 'enemy') =>
         actors.filter(a => a.side === side).map(({ side: _side, ...a }) => ({ ...a, roomId }));
     return {

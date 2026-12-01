@@ -6,8 +6,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { readRom } from '../plugin/rom.js';
 import { classifyActors, type RawActor } from '../plugin/sf64-actors.js';
 import { levelLayouts, sf64Extractor } from '../plugin/sf64-assets.js';
-import { allRangeWorld, LEVEL_MAPS, onRailsWorld, readAssetFile, readObjectInits, type ObjectInit } from '../plugin/sf64-level.js';
+import { allRangeWorld, LEVEL_MAPS, onRailsWorld, readAssetFile, readList, readObjectInits, type ObjectInit } from '../plugin/sf64-level.js';
 import { kindOf, levelToLocation, type ModeLayout } from '../plugin/sf64-map.js';
+import { LEVELS } from '../plugin/sf64-data.js';
 import { SF64_LEADS, sf64Source } from '../plugin/star-fox-64.js';
 import { console64 } from './console.js';
 
@@ -64,8 +65,9 @@ describe('Star Fox 64 object lists', () => {
 
     it.each([
         ['on rails, 3000 ahead of where it loads (Object_Load)', onRailsWorld(init({ zPos1: 5000, zPos2: 200, xPos: 10, yPos: 20 })), [10, 20, -7800]],
-        ['all-range, z as stored (Fortuna)', allRangeWorld(init({ zPos1: 5000, xPos: 10 }), 1), [10, 0, 5000]],
-        ['all-range, z negated (Bolse)', allRangeWorld(init({ zPos1: 5000, xPos: 10 }), -1), [10, 0, -5000]],
+        ['all-range, z as stored (Fortuna)', allRangeWorld(init({ zPos1: 5000, zPos2: 40, xPos: 10 }), { zSign: 1 }), [10, 0, 5000]],
+        ['all-range, z negated (Bolse)', allRangeWorld(init({ zPos1: 5000, xPos: 10 }), { zSign: -1 }), [10, 0, -5000]],
+        ['all-range, z negated plus zPos2 (Andross_Ve2LoadLevelObjects)', allRangeWorld(init({ zPos1: 5000, zPos2: -4035, xPos: 10 }), { zSign: -1, addsZPos2: true }), [10, 0, -9035]],
     ])('places an object %s', (_, world, expected) => {
         expect(world).toEqual(expected);
     });
@@ -167,7 +169,7 @@ describe('a level map', () => {
     });
 });
 
-const actor = (o: Partial<RawActor>): RawActor => ({ slot: 1, boss: false, id: 197, aiType: 0, eventType: 0, teamId: 0, pos: [1, 2, 3], ...o });
+const actor = (o: Partial<RawActor>): RawActor => ({ slot: 1, boss: false, id: 197, aiType: 0, eventType: 0, teamId: 0, animFrame: 0, pos: [1, 2, 3], ...o });
 
 describe("who's flying", () => {
     it.each([
@@ -180,8 +182,20 @@ describe("who's flying", () => {
         ['an on-rails teammate', actor({ id: 200, eventType: 43, teamId: 3 }), { side: 'npc', label: 'Peppy' }],
         ['Granga', actor({ boss: true, id: 292 }), { side: 'enemy', label: 'Granga' }],
         ['the Great Fox Sector Z defends', actor({ boss: true, id: 313 }), { side: 'npc', label: 'Great Fox' }],
+        ["Katina's frontline base, which Fox defends (OBJ_BOSS_KA_FLBASE)", actor({ boss: true, id: 317 }), { side: 'npc', label: 'Cornerian base' }],
+        ['the Saucerer', actor({ boss: true, id: 316 }), { side: 'enemy', label: 'Saucerer' }],
     ])('%s', (_, raw, expected) => {
-        expect(classifyActors([raw])).toEqual([expect.objectContaining(expected)]);
+        expect(classifyActors([raw], 'katina')).toEqual([expect.objectContaining(expected)]);
+    });
+
+    /* Katina_BossSpawnEnemies and its wave spawner (fox_ka.c) make allies and enemies alike as
+     * all-range actors with aiType 10..29: animFrame 1 is a Cornerian fighter, 0 an enemy */
+    it.each([
+        ['a Cornerian fighter on Katina', 'katina', actor({ aiType: 12, animFrame: 1 }), { side: 'npc', label: 'Cornerian fighter' }],
+        ['an enemy on Katina', 'katina', actor({ aiType: 23, animFrame: 0 }), { side: 'enemy', label: 'Enemy' }],
+        ["an all-range enemy elsewhere, whatever its animFrame (Katina's checks alone read it as an ally)", 'bolse', actor({ aiType: 12, animFrame: 1 }), { side: 'enemy', label: 'Enemy' }],
+    ])('%s', (_, levelId, raw, expected) => {
+        expect(classifyActors([raw], levelId)).toEqual([expect.objectContaining(expected)]);
     });
 
     it.each([
@@ -189,11 +203,11 @@ describe("who's flying", () => {
         ['the event handler', actor({ aiType: 1000 })],
         ['Fox himself (aiType 0)', actor({ aiType: 0 })],
     ])('leaves out %s', (_, raw) => {
-        expect(classifyActors([raw])).toEqual([]);
+        expect(classifyActors([raw], 'corneria')).toEqual([]);
     });
 
     it("turns an actor's heading by 180°, as the radar does", () => {
-        expect(classifyActors([actor({ aiType: 1, yaw: 30 })])[0]?.headingDeg).toBe(210);
+        expect(classifyActors([actor({ aiType: 1, yaw: 30 })], 'corneria')[0]?.headingDeg).toBe(210);
     });
 });
 
@@ -272,6 +286,42 @@ describe('Fox on the map, read live', () => {
         c.writeFloat(0x80200000 + 0xe8, -100);
         expect(poll(c)?.position?.headingDeg).toBe(280);
     });
+
+    it("reads an all-range actor's animFrame (0xB6): Katina's Cornerian fighters are on Fox's side", () => {
+        const c = console64('NFXE.0');
+        flying(c, { level: LEVELS.findIndex(l => l.id === 'katina') });
+        const ally = ACTORS + 10 * ACTOR_BYTES;
+        c.write(ally, 1, 2);
+        c.write(ally + 2, 2, 197);
+        c.write(ally + 0xe4, 2, 10);
+        c.write(ally + 0xb6, 2, 1);
+        expect(poll(c)?.npcs?.map(a => a.label)).toEqual(['Falco', 'Cornerian fighter']);
+    });
+
+    /*
+     * Every gLevelMode a level can be flown in (sonicdcer/sf64): Play_Init starts the levels before
+     * Fortuna on rails and the rest all-range (and Andross's hard-route phase 1 all-range);
+     * Cutscene_AllRangeMode's gChangeTo360 turns Corneria, Sector Y, Training and Andross all-range
+     * (Play_Setup360_*); Andross's escape is on rails again. gLevelPhase 1 is Meteo's and Sector X's
+     * warp zones, Andross's hard route and Venom 2 reached from it: each mode is tried in both
+     * phases. (LEVELMODE_TURRET is never set.)
+     */
+    const CHANGE_TO_360: ReadonlySet<string> = new Set(['corneria', 'sector-y', 'training', 'venom-andross']);
+    const FIRST_ALL_RANGE = LEVELS.findIndex(l => l.id === 'fortuna');
+    it.each(Object.keys(LEVEL_MAPS))('%s: every roomId the reader can give Fox has a map layer', levelId => {
+        const level = LEVELS.findIndex(l => l.id === levelId);
+        const facts = LEVEL_MAPS[levelId];
+        if (level < 0 || !facts) throw new Error(`${levelId} is not a level`);
+        const modes = level >= FIRST_ALL_RANGE ? [1] : CHANGE_TO_360.has(levelId) ? [0, 1] : [0];
+        const layouts = levelLayouts(facts, () => [init({ id: 5 })]);
+        const rooms = levelToLocation({ id: levelId, name: '' }, layouts).location.map?.layers.flatMap(l => l.rooms);
+        for (const mode of modes)
+            for (const phase of [0, 1]) {
+                const c = console64('NFXE.0');
+                flying(c, { level, mode, phase });
+                expect(rooms, `gLevelMode ${mode}, gLevelPhase ${phase}`).toContain(poll(c)?.position?.roomId);
+            }
+    });
 });
 
 /* An rdram.bin snapshot as the console's memory (big-endian, guest 0x80000000 + offset). */
@@ -320,7 +370,8 @@ describe.runIf(ROM_PATH)('a Star Fox 64 US 1.0 ROM', () => {
     });
 
     it.runIf(SNAPSHOTS)('puts Fox on his level, near what it draws, in every snapshot taken mid-level', () => {
-        if (!rom) throw new Error('no ROM read');
+        const romRead = rom;
+        if (!romRead) throw new Error('no ROM read');
         const frames = fs.readdirSync(SNAPSHOTS ?? '').filter(f => fs.existsSync(path.join(SNAPSHOTS ?? '', f, 'rdram.bin')));
         const landed: string[] = [];
         let bossChases = 0;
@@ -330,7 +381,7 @@ describe.runIf(ROM_PATH)('a Star Fox 64 US 1.0 ROM', () => {
             const pos = state?.position;
             const facts = state ? LEVEL_MAPS[state.locationId] : undefined;
             if (!state || !pos || !facts) continue;
-            const layouts = levelLayouts(rom, facts);
+            const layouts = levelLayouts(facts, list => readList(romRead, list));
             const layout = layouts.find(l => l.mode === pos.roomId);
             const map = levelToLocation({ id: state.locationId, name: '' }, layouts).location.map;
             const layer = map?.layers.find(l => l.rooms.includes(pos.roomId ?? -1));

@@ -79,7 +79,15 @@ export interface LevelMapFacts {
     /** the warp zone's list (gLevelPhase 1), flown on rails from a fresh start (Object_LoadLevelObjects) */
     warpZone?: ListFacts;
     /** the all-range layout: its list (if it has one), z's sign, and the arena's half-width */
-    allRange?: { list?: ListFacts; zSign: 1 | -1; bound: number };
+    allRange?: AllRangeFacts;
+}
+
+export interface AllRangeFacts {
+    list?: ListFacts;
+    zSign: 1 | -1;
+    bound: number;
+    /** z = ±zPos1 + zPos2: only Andross_Ve2LoadLevelObjects adds zPos2 */
+    addsZPos2?: true;
 }
 
 const ARENA = 12500;
@@ -107,7 +115,15 @@ export const LEVEL_MAPS: Readonly<Record<string, LevelMapFacts>> = {
     'venom-1': { onRails: { file: 'ast_venom_1', address: 0x6007e74 } },
     solar: { onRails: { file: 'ast_solar', address: 0x601f234 } },
     zoness: { onRails: { file: 'ast_zoness', address: 0x6026714 } },
-    'venom-andross': { onRails: { file: 'ast_andross', address: 0xc035154 } },
+    /*
+     * Andross goes all-range twice (gLevelMode 1): the hard route's phase 1 (Play_Init, objects
+     * from aVe2AndLevelObjects by Andross_Ve2LoadLevelObjects), and the brain fight on either
+     * route (gChangeTo360 → Play_Setup360_AND, the brain at the centre). One layer serves both.
+     */
+    'venom-andross': {
+        onRails: { file: 'ast_andross', address: 0xc035154 },
+        allRange: { list: { file: 'ast_andross', address: 0xc0356cc }, zSign: -1, bound: ARENA, addsZPos2: true },
+    },
     training: {
         onRails: { file: 'ast_training', address: 0x6006aa4 },
         allRange: { list: { file: 'ast_training', address: 0x6008ef8 }, zSign: -1, bound: ARENA },
@@ -193,5 +209,9 @@ export type Vec3 = [number, number, number];
 /** Where an on-rails object stands in the world Fox flies through (Scenery_Load and friends). */
 export const onRailsWorld = (o: ObjectInit): Vec3 => [o.xPos, o.yPos, -o.zPos1 - SPAWN_AHEAD + o.zPos2];
 
-/** Where an all-range loader puts an object: x = xPos, z = ±zPos1 by level. */
-export const allRangeWorld = (o: ObjectInit, zSign: 1 | -1): Vec3 => [o.xPos, o.yPos, zSign * o.zPos1];
+/** Where an all-range loader puts an object: x = xPos, z = ±zPos1 (+ zPos2 on Andross) by level. */
+export const allRangeWorld = (o: ObjectInit, facts: Pick<AllRangeFacts, 'zSign' | 'addsZPos2'>): Vec3 => [
+    o.xPos,
+    o.yPos,
+    facts.zSign * o.zPos1 + (facts.addsZPos2 ? o.zPos2 : 0),
+];

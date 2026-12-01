@@ -52,7 +52,8 @@ live-RAM check too ("the game's RAM is in 2 places").
   needs and the whole team still flying. Reference: each planet's medal hits and the map's routes
   by colour (`sPaths` in the decomp). On the map: Fox's position and heading while he's in the
   level (not between levels, when `gPlayer` still points at the last one, nor in the
-  level-complete cutscene), his wingmen, Katt, Bill and the Great Fox as friends, and Star Wolf,
+  level-complete cutscene), his wingmen, Katt, Bill, the Great Fox and Katina's Cornerian
+  fighters and base as friends, and Star Wolf,
   all-range enemies, homing missiles and bosses as foes (`gActors`, `gBosses`). On-rails enemies
   are scripted events the game's own radar doesn't track, so they aren't shown live.
 
@@ -162,7 +163,8 @@ ROM is in this repo.
   gold and silver rings, supplies and checkpoints. An on-rails level is a strip flown bottom to
   top in the coordinates Fox's `trueZpos` reads (objects stand 3000 ahead of where they load,
   as `Object_Load` puts them); an all-range level is its arena, edge and grid, with z's sign per
-  level as each loader sets it. Corneria, Sector Y and Training have both, and Meteo and Sector
+  level as each loader sets it. Corneria, Sector Y, Training and Andross (its hard-route phase 1
+  and the brain fight) have both, and Meteo and Sector
   X their warp zones: the map picks the layer by the mode the game is in (`gLevelMode`,
   `gLevelPhase`). The map screen shows the Lylat route chart: planets by stage, the paths in
   their colours, each planet's pin collected once its medal is saved. US 1.0 ROM only.
