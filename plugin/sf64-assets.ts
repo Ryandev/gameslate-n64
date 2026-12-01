@@ -1,29 +1,81 @@
-import type { AssetList, AssetOutput } from '@gameslate/sdk';
+import type { AssetList, AssetOutput, InputFile } from '@gameslate/sdk';
 import type { AssetExtractor } from '@gameslate/sdk/plugin';
-import { peekBuildId } from './rom.js';
+import { peekBuildId, readRom, type Rom } from './rom.js';
 import { CHART_ID, chartLocations } from './sf64-chart.js';
+import { SAVE_SLOTS } from './sf64-data.js';
+import { allRangeWorld, LEVEL_MAPS, onRailsWorld, readList, type LevelMapFacts, type ListFacts, type ObjectInit } from './sf64-level.js';
+import { kindOf, levelToLocation, type ModeLayout } from './sf64-map.js';
 
 /*
- * Star Fox 64's route chart, offered once the player has the US 1.0 ROM the live reader knows.
- * The chart is drawn from route facts, so nothing is read from the ROM beyond its header.
+ * Star Fox 64's maps, built from the player's US 1.0 ROM on their PC: the Lylat route chart on
+ * the map screen, and each level's layout (sf64-level, sf64-map) for the levels.
  */
 
 export const SF64_US_1_0 = 'NFXE.0';
 
+/* level names the save slots don't give */
+const LEVEL_NAMES: Readonly<Record<string, string>> = {
+    'venom-1': 'Venom',
+    'venom-andross': 'Venom: Andross',
+    'venom-2': 'Venom (from Area 6)',
+    training: 'Training',
+};
+const nameOf = (id: string) => LEVEL_NAMES[id] ?? SAVE_SLOTS.find(s => s.id === id)?.name ?? id;
+
+/** Each mode the level flies in, its objects (read by `read`) placed as the game places them. */
+export function levelLayouts(facts: LevelMapFacts, read: (list: ListFacts) => ObjectInit[]): ModeLayout[] {
+    const drawn = (list: ModeLayout['placed']) => list.filter(o => kindOf(o.init.id) !== 'other');
+    const layouts: ModeLayout[] = [];
+    if (facts.onRails)
+        layouts.push({ mode: 0, placed: drawn(read(facts.onRails).map(init => ({ init, world: onRailsWorld(init) }))) });
+    if (facts.warpZone)
+        layouts.push({ mode: 2, placed: drawn(read(facts.warpZone).map(init => ({ init, world: onRailsWorld(init) }))) });
+    const all = facts.allRange;
+    if (all) {
+        const inits = all.list ? read(all.list) : [];
+        layouts.push({ mode: 1, bound: all.bound, placed: drawn(inits.map(init => ({ init, world: allRangeWorld(init, all) }))) });
+    }
+    return layouts;
+}
+
+function chartOutputs(): AssetOutput[] {
+    const { drawing, locations } = chartLocations();
+    return [
+        { kind: 'floorplan', id: CHART_ID, drawing },
+        ...locations.map(([locationId, location]): AssetOutput => ({ kind: 'location', id: locationId, location })),
+    ];
+}
+
+/** One extractor per run: it keeps the ROM it read between levels. */
 export function sf64Extractor(): AssetExtractor {
+    let cached: { file: InputFile; rom: Rom } | null = null;
+    const romOf = (inputs: readonly InputFile[]): Rom => {
+        const file = inputs.find(f => peekBuildId(f) === SF64_US_1_0);
+        if (!file) throw new Error('no Star Fox 64 (US 1.0) ROM');
+        if (cached?.file !== file) cached = { file, rom: readRom(file) };
+        return cached.rom;
+    };
     return {
         listAssets(inputs): AssetList {
             return inputs.some(f => peekBuildId(f) === SF64_US_1_0)
-                ? { assets: [{ id: CHART_ID, label: 'Lylat route chart' }], notes: [] }
+                ? {
+                      assets: [
+                          { id: CHART_ID, label: 'Lylat route chart' },
+                          ...Object.keys(LEVEL_MAPS).map(id => ({ id, label: `${nameOf(id)} map` })),
+                      ],
+                      notes: [],
+                  }
                 : { assets: [], notes: ['No Star Fox 64 (US 1.0) ROM found: choose your dump (.z64, .v64 or .n64).'] };
         },
         buildAsset(id, inputs): AssetOutput[] {
-            if (id !== CHART_ID) throw new Error(`no asset ${id}`);
-            if (!inputs.some(f => peekBuildId(f) === SF64_US_1_0)) throw new Error('no Star Fox 64 (US 1.0) ROM');
-            const { drawing, locations } = chartLocations();
+            const rom = romOf(inputs);
+            if (id === CHART_ID) return chartOutputs();
+            const facts = LEVEL_MAPS[id];
+            if (!facts) throw new Error(`no asset ${id}`);
+            const { drawings, location } = levelToLocation({ id, name: nameOf(id) }, levelLayouts(facts, list => readList(rom, list)));
             return [
-                { kind: 'floorplan', id: CHART_ID, drawing },
-                ...locations.map(([locationId, location]): AssetOutput => ({ kind: 'location', id: locationId, location })),
+                ...drawings.map(({ id: drawingId, drawing }): AssetOutput => ({ kind: 'floorplan', id: drawingId, drawing })),
+                { kind: 'location', id, location },
             ];
         },
     };
