@@ -290,6 +290,15 @@ plugin exactly as the core will before running it. Then bump `version`, tag `vX.
 - **The game mode can be a function pointer:** when the decomp keeps the current mode in a
   file-static the symbol maps don't list, read the mode table instead (Paper Mario:
   `gMainGameMode[0].step` equals a `state_step_*` symbol).
+- **A field in the wrong place compiles and vanishes.** TypeScript's excess-property check
+  doesn't look inside a conditional spread (`...(x ? { roomId } : {})`), and the daemon's schema
+  drops unknown keys, so a room put beside `position` instead of inside it never arrives (Quest
+  64's first route caught it; its unit test checked the same wrong place). Write state fields
+  directly, and let a route's `expect` check what the daemon actually sends.
+- **Unnamed values and globals:** a decomp with few names (Kirby 64) still gives addresses: a
+  splat `D_<address>` is its address. Cite the function that reads it, and confirm each live.
+- **Menus may read only the d-pad.** Gopher64's d-pad is `w` `a` `s` `d` and its arrows are the
+  stick (`~/.config/gopher64/config.json`); Kirby 64's menus ignore the stick.
 - **Menus remember:** many games save the last menu choices, so a route that only presses Start
   lands somewhere else next time. Pin each choice with the game's own menu variables.
 - **Prove it on real data before writing to a player's files.** Back up what's there before the

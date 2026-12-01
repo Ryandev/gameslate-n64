@@ -1,0 +1,62 @@
+{
+  "decomp": "${Q64_DECOMP}",
+  "symbolFiles": [
+    "symbol_addrs.txt"
+  ],
+  "includes": [
+    "common.h",
+    "33D0.h",
+    "map_ids.h"
+  ],
+  "clang": {
+    "args": [
+      "--target=mips-unknown-linux-gnu",
+      "-mabi=32",
+      "-fno-pic",
+      "-std=gnu89",
+      "-D_LANGUAGE_C",
+      "-D_MIPS_SZLONG=32",
+      "-ffreestanding",
+      "-nostdinc",
+      "-isystem",
+      "${CLANG_INCLUDE}",
+      "-I.",
+      "-Iinclude",
+      "-Iinclude/2.0H/",
+      "-Iinclude/2.0H/PR",
+      "-Isrc",
+      "-Wno-everything"
+    ]
+  },
+  "symbols": [
+    "gGameMode",
+    "gGameState",
+    "gPlayerMainData",
+    "gPlayerData1",
+    "gCurrentMap",
+    "gCurrentSubmap",
+    "gCurrentDay"
+  ],
+  "offsets": [
+    "PlayerMainData.currHP",
+    "PlayerMainData.maxHP",
+    "PlayerMainData.currMP",
+    "PlayerMainData.maxMP",
+    "PlayerMainData.agi",
+    "PlayerMainData.def",
+    "PlayerMainData.exp",
+    "PlayerMainData.elements",
+    "PlayerPosData.posrot"
+  ],
+  "sizes": [
+    "PlayerMainData"
+  ],
+  "expectSizes": {
+    "PlayerMainData": "0x4C"
+  },
+  "constants": {
+    "MAP_MONASTERY": "MAP_MONASTERY",
+    "MAP_NEPTY": "MAP_NEPTY",
+    "SUBMAP_ABBOTS_CHAMBER": "SUBMAP_ABBOTS_CHAMBER"
+  }
+}
