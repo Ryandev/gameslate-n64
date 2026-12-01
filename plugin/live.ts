@@ -23,6 +23,8 @@ import { sf64Pack } from './sf64-pack.js';
 import { sf64Source } from './star-fox-64.js';
 import { wr64Source } from './wave-race-64.js';
 import { wr64Pack } from './wr64-pack.js';
+import { ysSource } from './yoshis-story.js';
+import { ysPack } from './ys-pack.js';
 
 /*
  * N64 games in an emulator. Each game's reads come from its decompilation, or from
@@ -30,7 +32,7 @@ import { wr64Pack } from './wr64-pack.js';
  */
 const plugin: PluginModule = {
     id: 'n64',
-    packs: [mk64Pack, sf64Pack, pm64Pack, dm64Pack, ssbPack, hm64Pack, kirby64Pack, q64Pack, mp3Pack, fzxPack, wr64Pack, gePack],
-    sources: [mk64Source, sf64Source, pm64Source, dm64Source, ssbSource, hm64Source, kirby64Source, q64Source, mp3Source, fzxSource, wr64Source, geSource],
+    packs: [mk64Pack, sf64Pack, pm64Pack, dm64Pack, ssbPack, hm64Pack, kirby64Pack, q64Pack, mp3Pack, fzxPack, wr64Pack, gePack, ysPack],
+    sources: [mk64Source, sf64Source, pm64Source, dm64Source, ssbSource, hm64Source, kirby64Source, q64Source, mp3Source, fzxSource, wr64Source, geSource, ysSource],
 };
 export default plugin;

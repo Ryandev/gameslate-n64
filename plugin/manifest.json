@@ -79,6 +79,22 @@
         "goldeneye",
         "ge007"
       ]
+    },
+    {
+      "id": "yoshis-story",
+      "title": "Yoshi's Story",
+      "inputs": [
+        {
+          "label": "Your Yoshi's Story (US) ROM: .z64, .v64 or .n64",
+          "folders": [
+            "~/ROMs/n64",
+            "~/roms/n64",
+            "~/Emulation/roms/n64",
+            "~/retrodeck/roms/n64",
+            "~/.local/share/chimera/content/n64"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { SCENES, YS } from '../plugin/ys-addresses.js';
+import { levelId, ysSource, ysState, type YsRaw } from '../plugin/yoshis-story.js';
+import { ysPack } from '../plugin/ys-pack.js';
+import { console64 } from './console.js';
+
+/* 1-1 with ten fruit eaten (apple, then melons), as a BizHawk snapshot at frame 4000 read */
+const RAW: YsRaw = {
+    scene: SCENES.LEVEL,
+    page: 0,
+    level: 0,
+    clearedLevels: 0,
+    fruitCount: 10,
+    fruits: [0, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+    score: 165,
+    currentYoshi: 0,
+    petals: 8,
+};
+
+describe("Yoshi's Story", () => {
+    it.each([
+        ['a level', RAW, { phase: 'in_stage', locationId: 'p1-1' }],
+        ['the level-clear tally', { ...RAW, scene: SCENES.LEVEL_CLEAR, fruitCount: 30 }, { phase: 'cutscene', flags: { allFruit: true } }],
+        ['the storybook menus', { ...RAW, scene: SCENES.STORYBOOK }, { phase: 'menu', locationId: 'storybook', flags: {} }],
+        ['Yoshi select', { ...RAW, scene: SCENES.YOSHI_SELECT }, { phase: 'menu', locationId: 'storybook' }],
+        /* snapshots: 3-2 reads page 2, level 1 (stage id 10) */
+        ['page 3, level 2', { ...RAW, page: 2, level: 1 }, { locationId: 'p3-2' }],
+        /* func_8006E06C runs a level for scenes 7, 8 and 5 */
+        ['scene 8', { ...RAW, scene: 8 }, { phase: 'in_stage' }],
+    ])('reads %s', (_, raw, expected) => {
+        expect(ysState(raw, 0)).toMatchObject(expected);
+    });
+
+    it("gives no state for a scene it hasn't seen", () => {
+        expect(ysState({ ...RAW, scene: 3 }, 0)).toBeNull();
+    });
+
+    it('counts fruit, melons among them, petals, score and cleared levels', () => {
+        /* 0x11: 1-1 and 2-1 cleared (bits page * 4 + level), as after the movie's second reset */
+        expect(ysState({ ...RAW, clearedLevels: 0x11 }, 0)?.counters).toEqual({
+            fruit: 10,
+            melons: 9,
+            petals: 8,
+            score: 165,
+            levelsCleared: 2,
+        });
+        expect(ysState({ ...RAW, scene: SCENES.STORYBOOK, clearedLevels: 0x1 }, 0)?.counters).toEqual({ levelsCleared: 1 });
+    });
+
+    it('names levels as the storybook does', () => {
+        expect(levelId(0, 0)).toBe('p1-1');
+        expect(levelId(5, 3)).toBe('p6-4');
+    });
+
+    it("reads the current Yoshi's petals and the fruit list at the game's addresses", () => {
+        const c = console64('NYSE.0');
+        c.write(YS.scene, 1, SCENES.LEVEL);
+        c.write(YS.page, 1, 1);
+        c.write(YS.level, 1, 0);
+        c.write(YS.fruitCount, 4, 3);
+        c.write(YS.fruits, 4, 2);
+        c.write(YS.fruits + 4, 4, 3);
+        c.write(YS.fruits + 8, 4, 2);
+        c.write(YS.score, 4, 18);
+        c.write(YS.currentYoshi, 4, 2);
+        c.write(YS.petals + 2 * 4, 4, 5);
+        c.write(YS.clearedLevels, 4, 1);
+        expect(ysSource.createSession(c.memory)?.poll()).toMatchObject({
+            phase: 'in_stage',
+            locationId: 'p2-1',
+            counters: { fruit: 3, melons: 2, petals: 5, score: 18, levelsCleared: 1 },
+        });
+    });
+
+    it('reads nothing while the game struct is unset (boot noise outside 0-30 fruit)', () => {
+        const c = console64('NYSE.0');
+        c.write(YS.fruitCount, 4, -559038737);
+        expect(ysSource.createSession(c.memory)?.poll()).toBeNull();
+    });
+
+    it("declares every counter it emits", () => {
+        const ids = new Set(ysPack.catalogue.counters.map(c => c.id));
+        for (const id of Object.keys(ysState(RAW, 0)?.counters ?? {})) expect(ids.has(id)).toBe(true);
+    });
+});
