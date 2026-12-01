@@ -1,4 +1,4 @@
-import { CONSTANTS as C } from './ge-addresses.js';
+import { CONSTANTS as C } from './ge-addresses.ts';
 
 /*
  * GoldenEye 007's tables, as the n64decomp/007 decompilation numbers them: the solo missions
