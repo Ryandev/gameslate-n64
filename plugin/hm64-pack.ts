@@ -1,5 +1,6 @@
 import type { GamePack } from '@gameslate/sdk';
-import { BACHELORETTES, GAME_ID, WEATHER } from './harvest-moon-64.js';
+import { BACHELORETTES, GAME_ID, UPGRADABLE_TOOLS, WEATHER } from './harvest-moon-64.js';
+import { HM64_HELD_ITEMS, HM64_TOOLS } from './hm64-items.js';
 import { HM64_MAPS } from './hm64-maps.js';
 
 /*
@@ -8,6 +9,7 @@ import { HM64_MAPS } from './hm64-maps.js';
  */
 
 /* npcAffection is a u8 per NPC */
+const toolName = (t: string) => t.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase());
 const MAX_AFFECTION = 255;
 
 export const hm64Pack: GamePack = {
@@ -26,11 +28,20 @@ export const hm64Pack: GamePack = {
             { id: 'minute', label: 'Minute' },
             { id: 'weather', label: 'Weather', display: WEATHER },
             ...BACHELORETTES.map(b => ({ id: `affection_${b.id}`, label: b.name, max: MAX_AFFECTION })),
+            { id: 'tool', label: 'Tool in hand', display: HM64_TOOLS },
+            { id: 'heldItem', label: 'Carrying', display: HM64_HELD_ITEMS },
+            ...UPGRADABLE_TOOLS.map(t => ({ id: `toolLevel_${t}`, label: `${toolName(t)} upgrades` })),
         ],
         flagSets: [],
         inventoryLayouts: [
             { kind: 'counters', id: 'farmer', title: 'Farmer', counters: ['gold', 'stamina'] },
             { kind: 'counters', id: 'calendar', title: 'Calendar', counters: ['year', 'day', 'hour', 'minute', 'weather'] },
+            {
+                kind: 'counters',
+                id: 'tools',
+                title: 'Tools',
+                counters: ['tool', 'heldItem', ...UPGRADABLE_TOOLS.map(t => `toolLevel_${t}`)],
+            },
             {
                 kind: 'counters',
                 id: 'hearts',

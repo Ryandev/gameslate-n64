@@ -53,7 +53,17 @@ export interface Hm64Raw {
     maxStamina: number;
     affection: number[];
     pos: [number, number, number];
+    /** gPlayer.currentTool, 0 for none (items.h's tool ids) */
+    tool: number;
+    /** gPlayer.toolLevels: upgrades of tools 1-5 */
+    toolLevels: number[];
+    /** gPlayer.heldItem, 0 for nothing (items.h's held-item ids) */
+    heldItem: number;
 }
+
+/** the tools whose upgrades gPlayer.toolLevels holds, in its order: tools 1-5
+ * (overlayScreens.c, the tool-level switch) */
+export const UPGRADABLE_TOOLS = ['sickle', 'hoe', 'ax', 'hammer', 'watering_can'] as const;
 
 /* main loop modes (mainLoop.h): ranges, in the header's order */
 const inRange = (v: number, from: number, to: number) => v >= from && v <= to;
@@ -119,6 +129,10 @@ export function hm64State(raw: Hm64Raw, asOf: number): GameState {
                   minute: raw.minutes,
                   weather: raw.weather,
                   ...Object.fromEntries(BACHELORETTES.map(b => [`affection_${b.id}`, raw.affection[b.npc] ?? 0])),
+                  ...Object.fromEntries(UPGRADABLE_TOOLS.map((t, i) => [`toolLevel_${t}`, raw.toolLevels[i] ?? 0])),
+                  /* empty hands are no tool and no item, so those counters are left out */
+                  ...(raw.tool !== 0 ? { tool: raw.tool } : {}),
+                  ...(raw.heldItem !== 0 ? { heldItem: raw.heldItem } : {}),
               }
             : {},
     };
@@ -158,6 +172,9 @@ function readRaw(memory: GameMemory): Hm64Raw | null {
         stamina: player.readUInt8(O['Player.currentStamina']),
         affection: Array.from({ length: C.MAX_NPCS }, (_, i) => affection.readUInt8(i)),
         pos: [player.readFloatBE(pos), player.readFloatBE(pos + 4), player.readFloatBE(pos + 8)],
+        tool: player.readUInt8(O['Player.currentTool']),
+        toolLevels: UPGRADABLE_TOOLS.map((_, i) => player.readUInt8(O['Player.toolLevels'] + i)),
+        heldItem: player.readUInt8(O['Player.heldItem']),
     };
 }
 

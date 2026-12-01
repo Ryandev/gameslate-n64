@@ -19,6 +19,9 @@ const RAW: Hm64Raw = {
     maxStamina: 100,
     affection: Array.from({ length: C.MAX_NPCS }, (_, i) => (i === C.ELLI ? 120 : 0)),
     pos: [1, 2, 3],
+    tool: 0,
+    toolLevels: [0, 0, 0, 0, 0],
+    heldItem: 0,
 };
 
 describe('Harvest Moon 64', () => {
@@ -76,6 +79,27 @@ describe('Harvest Moon 64', () => {
         });
     });
 
+    /* toolLevels[0..4] are tools 1-5 (overlayScreens.c: the tool-level switch) */
+    it('shows the tool in hand, its upgrades and what Jack is carrying', () => {
+        const counters = hm64State({ ...RAW, tool: 2, toolLevels: [1, 2, 0, 0, 1], heldItem: 20 }, 0).counters;
+        expect(counters).toMatchObject({
+            tool: 2,
+            heldItem: 20,
+            toolLevel_sickle: 1,
+            toolLevel_hoe: 2,
+            toolLevel_ax: 0,
+            toolLevel_hammer: 0,
+            toolLevel_watering_can: 1,
+        });
+    });
+
+    it('leaves out the tool and held item when the hands are empty', () => {
+        const counters = hm64State(RAW, 0).counters;
+        expect(counters).not.toHaveProperty('tool');
+        expect(counters).not.toHaveProperty('heldItem');
+        expect(counters).toHaveProperty('toolLevel_sickle', 0);
+    });
+
     it("reads the console at the decomp's addresses", () => {
         const c = console64('NYWE.0');
         c.write(S.mainLoopCallbackCurrentIndex, 2, C.MAIN_GAME);
@@ -84,11 +108,13 @@ describe('Harvest Moon 64', () => {
         c.write(S.gSeason, 1, C.WINTER);
         c.write(S.gPlayer + O['Player.currentStamina'], 1, 77);
         c.write(S.npcAffection + C.KAREN, 1, 200);
+        c.write(S.gPlayer + O['Player.currentTool'], 1, 5);
+        c.write(S.gPlayer + O['Player.toolLevels'] + 4, 1, 2);
         expect(hm64Source.createSession(c.memory)?.poll()).toMatchObject({
             phase: 'in_stage',
             locationId: 'house',
             variant: 'winter',
-            counters: { gold: 1234, stamina: 77, affection_karen: 200 },
+            counters: { gold: 1234, stamina: 77, affection_karen: 200, tool: 5, toolLevel_watering_can: 2 },
         });
     });
 });

@@ -11,17 +11,36 @@
     {
       "press": "Return",
       "holdMs": 150,
-      "until": { "peek": "0x8020564a:2", "equals": 50, "times": 2 },
+      "until": {
+        "peek": "0x8020564a:2",
+        "equals": 50,
+        "times": 2
+      },
       "maxTries": 90
     },
     {
-      "press": ["Shift_L", "Up", "Shift_L", "Return", "Shift_L"],
+      "press": [
+        "Shift_L",
+        "Up",
+        "Shift_L",
+        "Return",
+        "Shift_L"
+      ],
       "holdMs": 150,
-      "until": { "state": { "phase": "in_stage" }, "times": 3 },
+      "until": {
+        "state": {
+          "phase": "in_stage"
+        },
+        "times": 3
+      },
       "maxTries": 400
     },
-    { "waitMs": 2000 },
-    { "frame": "hm64-new-game.png" }
+    {
+      "waitMs": 2000
+    },
+    {
+      "frame": "hm64-new-game.png"
+    }
   ],
   "ui": "http://localhost:4310/#token=${GAMESLATE_TOKEN}",
   "settleMs": 0,
@@ -36,7 +55,12 @@
       "hour": 6,
       "stamina": 100,
       "maxStamina": 100,
-      "affection_maria": 0
+      "affection_maria": 0,
+      "toolLevel_sickle": 0,
+      "toolLevel_hoe": 0,
+      "toolLevel_ax": 0,
+      "toolLevel_hammer": 0,
+      "toolLevel_watering_can": 0
     }
   }
 }
