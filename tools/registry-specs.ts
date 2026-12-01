@@ -17,6 +17,7 @@ import { BOARDS, MINIGAME_NAMES, OVERLAYS } from '../plugin/mp3-data.ts';
 import { Q64_MAPS } from '../plugin/q64-maps.ts';
 import { STAGES as GE_STAGES } from '../plugin/ge-data.ts';
 import { COURSES as WR64_COURSES } from '../plugin/wr64-data.ts';
+import { LEVELS_PER_PAGE, PAGES } from '../plugin/ys-addresses.ts';
 
 type Locations = Record<string, { name: string }>;
 const SUBTITLE = 'In an emulator, with your own US ROM';
@@ -52,6 +53,18 @@ function fzxLocations(): Locations {
     return out;
 }
 
+/* the storybook's levels as yoshis-story.ts's levelId names them (`p1-1` … `p6-4`; a test checks
+ * they agree, as this file can't import the reader under plain node) */
+function ysLocations(): Locations {
+    const out: Locations = { storybook: { name: 'Storybook' } };
+    for (let page = 0; page < PAGES; page++) {
+        for (let level = 0; level < LEVELS_PER_PAGE; level++) {
+            out[`p${page + 1}-${level + 1}`] = { name: `Page ${page + 1}, level ${level + 1}` };
+        }
+    }
+    return out;
+}
+
 function mp3Locations(): Locations {
     const out: Locations = {};
     for (const b of BOARDS) out[b.id] = { name: b.name };
@@ -77,6 +90,7 @@ const SPECS = [
         romIds: ['NWRE.1'],
         locations: Object.fromEntries(WR64_COURSES.map(c => [c.id, { name: c.name }])),
     },
+    { id: 'yoshis-story', title: "Yoshi's Story", romIds: ['NYSE.0'], locations: ysLocations() },
     {
         id: 'goldeneye-007',
         title: 'GoldenEye 007',

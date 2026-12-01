@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { levelId } from '../plugin/yoshis-story.js';
+import { LEVELS_PER_PAGE, PAGES } from '../plugin/ys-addresses.js';
 
 /* The spec writer runs under plain node (type stripping), which doesn't map a `.js` import to its
  * `.ts` file; vitest does, so only running it catches a data module that imports that way
@@ -12,5 +14,13 @@ describe('tools/registry-specs.ts', () => {
         const out = fs.mkdtempSync(path.join(os.tmpdir(), 'specs-'));
         execFileSync(process.execPath, ['tools/registry-specs.ts', out], { stdio: 'pipe' });
         expect(fs.readdirSync(out)).toContain('goldeneye-007.json');
+        /* every level id the Yoshi's Story reader can report is a registry location */
+        const ys = JSON.parse(fs.readFileSync(path.join(out, 'yoshis-story.json'), 'utf8'));
+        for (let page = 0; page < PAGES; page++) {
+            for (let level = 0; level < LEVELS_PER_PAGE; level++) {
+                expect(ys.locations).toHaveProperty(levelId(page, level));
+            }
+        }
+        expect(ys.locations).toHaveProperty('storybook');
     });
 });
