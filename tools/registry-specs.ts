@@ -95,6 +95,8 @@ const SPECS = [
         id: 'wave-race-64',
         title: 'Wave Race 64',
         romIds: ['NWRE.1'],
+        /* course maps come from the player's ROM (plugin/wr64-assets.ts) */
+        capabilities: [...CAPABILITIES, 'map_2d'],
         locations: Object.fromEntries(WR64_COURSES.map(c => [c.id, { name: c.name }])),
     },
     { id: 'yoshis-story', title: "Yoshi's Story", romIds: ['NYSE.0'], locations: ysLocations() },
@@ -116,9 +118,9 @@ if (!out) throw new Error('usage: registry-specs.ts <out dir>');
 fs.mkdirSync(out, { recursive: true });
 for (const spec of SPECS) {
     const full = {
-        ...spec,
         subtitle: SUBTITLE,
-        capabilities: 'capabilities' in spec ? spec.capabilities : CAPABILITIES,
+        capabilities: CAPABILITIES,
+        ...spec,
         locations: { ...spec.locations, menus: { name: 'Menus' } },
     };
     fs.writeFileSync(path.join(out, `${spec.id}.json`), `${JSON.stringify(full, null, 2)}\n`);

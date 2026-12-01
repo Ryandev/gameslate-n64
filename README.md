@@ -115,7 +115,9 @@ live-RAM check too ("the game's RAM is in 2 places").
   difficulty in the Championship; player 1's place (Championship and 2P VS) and lap (not in Stunt
   Mode or the warm-up); the rider. Pause reads as paused; the three results screens read as a menu
   over the course with a `results` flag. The attract demo reads as the title; the "Press START"
-  title and the main menu share one game state and read as a menu. Not read, because the decomp
+  title and the main menu share one game state and read as a menu. On the course: player 1's
+  position and heading, and the other riders (CPU riders, or player 2 in 2P VS) as enemies named
+  by rider. Not read, because the decomp
   doesn't name them yet: the race time, Stunt Mode's points, and the save (championship wins), so
   there are no missions.
 
@@ -143,7 +145,7 @@ the console's RAM by the game's own boot code).
 ## Maps
 
 Built on the player's PC from their own ROM (the cog's build button, or
-`gameslate extract-assets mario-kart-64` / `star-fox-64` / `f-zero-x`), in the core's sandbox. Nothing from a
+`gameslate extract-assets mario-kart-64` / `star-fox-64` / `f-zero-x` / `wave-race-64`), in the core's sandbox. Nothing from a
 ROM is in this repo.
 
 - **Mario Kart 64:** all 20 courses (16 race, 4 battle), drawn from above from the game's own
@@ -162,6 +164,14 @@ ROM is in this repo.
   course is laid out as a race lays it out (centred on its control points' extent and started after
   the start line piece), which is where the machines' positions are. The X Cup's courses are
   generated per run and the edit courses live on a 64DD disk, so neither has a map. US ROM only.
+- **Wave Race 64:** all 9 courses, from the node lists the game loads for each difficulty
+  (`plugin/wr64-course.ts`: the course file `D_800DC698` copies to 0x80306800, and the Normal,
+  Hard and Expert lists `func_80071E70` picks by difficulty). The water the riders' lanes run
+  over as a band, the start line, and a pin per buoy in its colour (red or yellow, as
+  `func_8006BE74` draws them); a buoy only some difficulties place is hidden on the others, and
+  shown in modes that don't report a difficulty. Not drawn: the shoreline and scenery (the course
+  meshes in the MIO0 files aren't traced yet), ramps and other objects, the reverse courses. US
+  rev1 ROM only.
 - **Star Fox 64:** a Lylat route chart on every level: planets by stage, the map's paths in their
   colours, and each planet's pin collected once its medal is saved. It's a schematic drawn from the
   route facts, offered once the US 1.0 ROM is found.
@@ -177,7 +187,8 @@ MK64_ROM="/path/to/Mario Kart 64 (U).z64" yarn test
 
 They build every course and check four kart positions read live on Luigi Raceway land on its
 floors. `FZX_ROM` does the same for F-Zero X: every course, and machine positions read live on
-Mute City landing on its drawn track.
+Mute City landing on its drawn track. `WR64_ROM=<US rev1 .z64>` does the same for Wave Race 64's
+courses.
 
 ## RetroAchievements notes are leads
 
@@ -296,6 +307,12 @@ RDRAM (libultra's `__osViCurr`), resume, press buttons, repeat.
   Holding A without steering retired the rider; the results screen read as a menu over Sunny
   Beach with `results`. Still to see: Time Trials, Stunt Mode, 2P VS and their results, a
   finished race's place.
+  Positions (2026-12-01, RetroArch + mupen64plus-next, network RetroPad): the same route, then a
+  Sunny Beach race on Normal with four riders. Each jet ski's facing pointed the way it moved
+  (holding A along +x read facing (1.00, 0.04); steering left turned it towards −z), and every
+  rider on the course landed on the band the extracted map draws (within 15 px of its lanes;
+  `test/wr64-map.test.ts` pins eight of the points). Player 1 leaving the course past its east end
+  (and being retired) read off the band, as it should.
 
 - **GoldenEye 007** (2026-12-01, RetroArch + mupen64plus-next, unattended):
   `verify/ge-dam-start-retroarch.json` drives boot → folder 1 → solo → Dam → 00 Agent (pinned

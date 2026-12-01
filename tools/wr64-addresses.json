@@ -4,7 +4,8 @@
     "build/waverace64.us.rev1.map"
   ],
   "includes": [
-    "global.h"
+    "global.h",
+    "wr64dma.h"
   ],
   "clang": {
     "args": [
@@ -43,23 +44,40 @@
     "gCurrentPauseMenuOption",
     "D_801CE608",
     "D_801C2938",
-    "D_801C3C60"
+    "D_801C3C60",
+    "gRiders",
+    "D_80192690",
+    "D_800D45EC",
+    "D_800DC698",
+    "D_800D6334",
+    "D_800D63AC",
+    "D_800D6424"
   ],
   "offsets": [
     "Game_801CE608.lapCount",
     "RiderStruct.lapCount",
     "RiderStruct.racePosition",
-    "struct UnkStruct_801C3C60.unk0.currentRider"
+    "struct UnkStruct_801C3C60.unk0.currentRider",
+    "UnkStruct_80192690.unk44",
+    "UnkStruct_80192690.unk6C",
+    "UnkStruct_80192690.unk74",
+    "DmaEntry.segRomStart",
+    "DmaEntry.segRomEnd",
+    "DmaEntry.flag"
   ],
   "sizes": [
     "Game_801CE608",
     "RiderStruct",
-    "struct UnkStruct_801C3C60"
+    "struct UnkStruct_801C3C60",
+    "UnkStruct_80192690",
+    "DmaEntry"
   ],
   "expectSizes": {
     "Game_801CE608": "0x18",
     "RiderStruct": "0x378",
-    "struct UnkStruct_801C3C60": "0xE8"
+    "struct UnkStruct_801C3C60": "0xE8",
+    "UnkStruct_80192690": "0x1718",
+    "DmaEntry": "0x10"
   },
   "constants": {
     "GAME_STATE_TITLE_SCREEN": "GAME_STATE_TITLE_SCREEN",
@@ -89,6 +107,7 @@
     "DOLPHIN_PARK": "DOLPHIN_PARK",
     "SOUTHERN_ISLAND": "SOUTHERN_ISLAND",
     "RIDER_RHAYAMI": "RIDER_RHAYAMI",
-    "RIDER_MJETER": "RIDER_MJETER"
+    "RIDER_MJETER": "RIDER_MJETER",
+    "COURSE_COUNT": "RIDER_SELECTION"
   }
 }

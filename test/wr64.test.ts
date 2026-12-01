@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { modeOf, wr64Source, wr64State, type Wr64Raw } from '../plugin/wave-race-64.js';
+import { modeOf, wr64Source, wr64State, type Wr64Raw, type Wr64Rider } from '../plugin/wave-race-64.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from '../plugin/wr64-addresses.js';
 import { console64 } from './console.js';
 
@@ -123,5 +123,97 @@ describe('Wave Race 64', () => {
             inventory: ['rider_miles_jeter'],
             counters: { place: 1, lap: 2, laps: 3 },
         });
+    });
+});
+
+describe('Wave Race 64 riders on the map', () => {
+    const ski = (slot: number, riderId: number, pos: [number, number, number], facing: [number, number]): Wr64Rider => ({
+        slot,
+        riderId,
+        pos,
+        facing,
+    });
+    const FOUR = [
+        ski(0, C.RIDER_RHAYAMI, [100, 40, -200], [0, 1]),
+        ski(1, C.RIDER_MJETER, [150, 41, -260], [1, 0]),
+        ski(2, 1, [90, 39, -300], [0, -1]),
+        ski(3, 2, [80, 38, -310], [-1, 0]),
+    ];
+
+    it.each([
+        ['+z', [0, 1], 0],
+        ['+x', [1, 0], 90],
+        ['-z', [0, -1], 180],
+        ['-x', [-1, 0], -90],
+    ] as const)('heads %s as %f°', (_, facing, heading) => {
+        const state = wr64State({ ...RACING, riders: [ski(0, 0, [1, 2, 3], [...facing])] }, 0);
+        expect(state.position).toEqual({ x: 1, y: 2, z: 3, headingDeg: heading });
+    });
+
+    it('puts player 1 at slot 0 and the other riders as enemies, named', () => {
+        const state = wr64State({ ...RACING, riders: FOUR }, 0);
+        expect(state.position).toMatchObject({ x: 100, y: 40, z: -200 });
+        expect(state.enemies?.map(e => [e.id, e.label])).toEqual([
+            ['rider-1', 'Miles Jeter'],
+            ['rider-2', 'Dave Mariner'],
+            ['rider-3', 'Ayumi Stewart'],
+        ]);
+        expect(state.enemies?.[0]).toMatchObject({ x: 150, z: -260, headingDeg: 90 });
+    });
+
+    it("doesn't take another slot for player 1 when slot 0 couldn't be read", () => {
+        const state = wr64State({ ...RACING, riders: FOUR.slice(1) }, 0);
+        expect(state.position).toBeNull();
+        expect(state.enemies).toHaveLength(3);
+    });
+
+    it('marks the other human in 2P VS', () => {
+        const state = wr64State({ ...RACING, gameMode: C.GMODE_2P_VS, riders: FOUR.slice(0, 2) }, 0);
+        expect(state.enemies?.map(e => e.label)).toEqual(['Miles Jeter (P2)']);
+    });
+
+    it('has no riders off the course, and none when they were not read', () => {
+        expect(wr64State({ ...RACING, gameState: C.GAME_STATE_MAIN_MENU, riders: FOUR }, 0)).toMatchObject({ position: null });
+        expect(wr64State({ ...RACING, gameState: C.GAME_STATE_MAIN_MENU, riders: FOUR }, 0)).not.toHaveProperty('enemies');
+        expect(wr64State(RACING, 0)).toMatchObject({ position: null });
+        expect(wr64State(RACING, 0)).not.toHaveProperty('enemies');
+    });
+
+    function racingConsole(riders: number) {
+        const c = console64('NWRE.1');
+        c.write(S.gGameState, 4, C.GAME_STATE_RACE);
+        c.write(S.gGameModes, 4, C.GMODE_CHAMPIONSHIP);
+        c.write(S.gCourseID, 4, SUNNY_BEACH);
+        c.write(S.gCurrentPauseMenuOption, 2, NOT_PAUSED);
+        c.write(S.D_801CE608 + O['Game_801CE608.lapCount'], 4, 3);
+        c.write(S.gRiders, 4, riders);
+        FOUR.forEach(r => {
+            const base = S.D_80192690 + r.slot * SIZES.UnkStruct_80192690;
+            r.pos.forEach((v, i) => c.writeFloat(base + O['UnkStruct_80192690.unk44'] + i * 4, v));
+            c.writeFloat(base + O['UnkStruct_80192690.unk6C'], r.facing[0]);
+            c.writeFloat(base + O['UnkStruct_80192690.unk74'], r.facing[1]);
+            c.write(S.D_801C3C60 + r.slot * SIZES['struct UnkStruct_801C3C60'] + O['struct UnkStruct_801C3C60.unk0.currentRider'], 4, r.riderId);
+        });
+        return c;
+    }
+
+    it('reads each slot at its stride in the console', () => {
+        const state = wr64Source.createSession(racingConsole(4).memory)?.poll();
+        expect(state?.position).toMatchObject({ x: 100, y: 40, z: -200, headingDeg: 0 });
+        expect(state?.enemies?.map(e => [e.label, e.x, e.z])).toEqual([
+            ['Miles Jeter', 150, -260],
+            ['Dave Mariner', 90, -300],
+            ['Ayumi Stewart', 80, -310],
+        ]);
+    });
+
+    it('reads only gRiders slots', () => {
+        expect(wr64Source.createSession(racingConsole(1).memory)?.poll()?.enemies).toEqual([]);
+    });
+
+    it('reads no riders when gRiders is not a race of 1-4', () => {
+        const state = wr64Source.createSession(racingConsole(0).memory)?.poll();
+        expect(state?.position).toBeNull();
+        expect(state).not.toHaveProperty('enemies');
     });
 });

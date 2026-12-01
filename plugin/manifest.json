@@ -82,7 +82,19 @@
     },
     {
       "id": "wave-race-64",
-      "title": "Wave Race 64"
+      "title": "Wave Race 64",
+      "inputs": [
+        {
+          "label": "Your Wave Race 64 (US rev1) ROM: .z64, .v64 or .n64",
+          "folders": [
+            "~/ROMs/n64",
+            "~/roms/n64",
+            "~/Emulation/roms/n64",
+            "~/retrodeck/roms/n64",
+            "~/.local/share/chimera/content/n64"
+          ]
+        }
+      ]
     },
     {
       "id": "goldeneye-007",
