@@ -90,7 +90,10 @@ Script the route per game as inputs plus checks, such as "Start until game state
   Prove sync as above before using a frame. Pick the movie in this order: glitchless/100%/standard
   categories that play the game as intended, the newest BizHawk, the default core and plugin;
   avoid ACE, wrong-warp and game-end-glitch runs, and read the submission (`tasvideos.org/<n>S`)
-  for sync steps.
+  for sync steps. On Windows 11 24H2 old Mupen64Plus code fails (the dynarec,
+  Glide64mk2): a movie that sits at frame 0 or crashes may run with `Core` 1 (interpreter) in a
+  copy of its `SyncSettings.json`, but such a copy is a deviation: prove sync (menu picks, counts
+  rising steadily, no lost health, level clears) before trusting any frame of it.
 - **RetroArch** can load a state at start (`-e <slot>`), answers network commands and takes the
   network RetroPad. Its mupen64plus-next core crashed on one dev machine with one build and ran
   for an hour with another (`stable-cores`): check that it boots a game first. Under it,
