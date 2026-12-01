@@ -18,11 +18,12 @@ const RAW: Mp3Raw = {
     totalTurns: 20,
     turn: 1,
     currentPlayer: 0,
+    bankCoins: 5,
     players: [
-        { chr: 2, stat: 0, coins: 10, stars: 0, items: [C.ITEM_NONE, C.ITEM_NONE, C.ITEM_NONE] },
-        { chr: 0, stat: C.PLAYER_IS_CPU, coins: 10, stars: 0, items: [0, C.ITEM_NONE, C.ITEM_NONE] },
-        { chr: 1, stat: C.PLAYER_IS_CPU, coins: 10, stars: 1, items: [C.ITEM_NONE, C.ITEM_NONE, C.ITEM_NONE] },
-        { chr: 3, stat: C.PLAYER_IS_CPU, coins: 10, stars: 0, items: [C.ITEM_NONE, C.ITEM_NONE, C.ITEM_NONE] },
+        { chr: 2, stat: 0, coins: 10, stars: 0, items: [C.ITEM_NONE, C.ITEM_NONE, C.ITEM_NONE], minigameCoins: 0, mostCoins: 10, happening: 0 },
+        { chr: 0, stat: C.PLAYER_IS_CPU, coins: 10, stars: 0, items: [0, C.ITEM_NONE, C.ITEM_NONE], minigameCoins: 20, mostCoins: 31, happening: 2 },
+        { chr: 1, stat: C.PLAYER_IS_CPU, coins: 10, stars: 1, items: [C.ITEM_NONE, C.ITEM_NONE, C.ITEM_NONE], minigameCoins: 0, mostCoins: 10, happening: 0 },
+        { chr: 3, stat: C.PLAYER_IS_CPU, coins: 10, stars: 0, items: [C.ITEM_NONE, C.ITEM_NONE, C.ITEM_NONE], minigameCoins: 0, mostCoins: 10, happening: 0 },
     ],
 };
 
@@ -89,6 +90,25 @@ describe('Mario Party 3', () => {
         expect(state.flags).toMatchObject({ p1Cpu: false, p2Cpu: true });
     });
 
+    /* the end-of-game bonus stars: minigame coins won (mgresultboard 4E6DC0.c:88), the most coins
+     * held (shared_board 105D50.c:150), Happening spaces landed on (10C230.c:2659) */
+    it('tracks the bonus-star races and the bank on a board', () => {
+        expect(mp3State(RAW, 0).counters).toMatchObject({
+            bankCoins: 5,
+            p2MinigameCoins: 20,
+            p2MostCoins: 31,
+            p2Happening: 2,
+            p1MostCoins: 10,
+        });
+    });
+
+    it('has no bonus-star races or bank in a duel (that union holds partners there)', () => {
+        const counters = mp3State({ ...RAW, overlay: ovl('duel02') }, 0).counters;
+        expect(counters).not.toHaveProperty('bankCoins');
+        expect(counters).not.toHaveProperty('p1MostCoins');
+        expect(counters).not.toHaveProperty('p1Happening');
+    });
+
     /* review 2026-12-01: a duel has two players (MBD_MAX_PLAYERS); GwPlayer[2..3] keep the last
      * party's values, and a duel's star field may be another stat, so it isn't shown */
     it('shows only the two duellists, without stars', () => {
@@ -129,10 +149,24 @@ describe('Mario Party 3', () => {
         c.write(p2 + O['GW_PLAYER.coin'], 2, 47);
         c.write(p2 + O['GW_PLAYER.star'], 1, 3);
         c.write(p2 + O['GW_PLAYER.itemNo'] + 1, 1, 13);
+        c.write(p2 + O['GW_PLAYER.coinPrize'], 2, 52);
+        c.write(p2 + O['GW_PLAYER.stats.prize.hatenaPrize'], 1, 4);
+        c.write(S.GwSystem + O['GW_SYSTEM.bank_coins'], 2, 15);
         expect(mp3Source.createSession(c.memory)?.poll()).toMatchObject({
             phase: 'in_stage',
             locationId: 'spiny-desert',
-            counters: { turn: 12, totalTurns: 35, currentPlayer: 4, p2Character: 6, p2Coins: 47, p2Stars: 3, p2Item2: 13 },
+            counters: {
+                turn: 12,
+                totalTurns: 35,
+                currentPlayer: 4,
+                p2Character: 6,
+                p2Coins: 47,
+                p2Stars: 3,
+                p2Item2: 13,
+                p2MostCoins: 52,
+                p2Happening: 4,
+                bankCoins: 15,
+            },
         });
     });
 });

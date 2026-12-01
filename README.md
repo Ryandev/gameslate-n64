@@ -80,7 +80,10 @@ Built against `@gameslate/sdk` ^0.3.8 from npm (`verify` routes, `addresses`).
   Waters … Waluigi's Island, or the tutorial board), a duel map, a minigame by name, a board
   event, menus or the opening. On a board: the turn, whose go it is, and each player's character,
   coins, stars, items and whether they're a CPU; in a duel, the two duellists' characters and
-  coins (a duel's star field may hold another stat, so it isn't shown).
+  coins (a duel's star field may hold another stat, so it isn't shown). On a party board, the
+  three bonus-star races (minigame coins won, most coins held, Happening spaces) and the Koopa
+  Bank's coins. "Most coins held" is the game's own record, updated when coins change, so it reads
+  0 at the start of a party even with 10 coins in hand.
 
 Each game reads only what its ROM header names, through the core's N64 attach (GameSlate finds
 the console's RAM by the game's own boot code).

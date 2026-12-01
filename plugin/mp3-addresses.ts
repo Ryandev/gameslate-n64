@@ -25,6 +25,9 @@ export const OFFSETS = {
     "GW_PLAYER.coin": 0xa,
     "GW_PLAYER.star": 0xe,
     "GW_PLAYER.itemNo": 0x18,
+    "GW_PLAYER.gamePrize": 0x28,
+    "GW_PLAYER.coinPrize": 0x2a,
+    "GW_PLAYER.stats.prize.hatenaPrize": 0x2c,
 } as const;
 
 export const SIZES = {

@@ -93,6 +93,13 @@ export interface Mp3Player {
     coins: number;
     stars: number;
     items: number[];
+    /** gamePrize: coins won in minigames, for the Minigame Star */
+    minigameCoins: number;
+    /** coinPrize: the most coins held, for the Coin Star */
+    mostCoins: number;
+    /** stats.prize.hatenaPrize: Happening spaces landed on, for the Happening Star (party only:
+     * in a duel the union holds partners) */
+    happening: number;
 }
 
 /** What one poll reads. */
@@ -102,6 +109,8 @@ export interface Mp3Raw {
     totalTurns: number;
     turn: number;
     currentPlayer: number;
+    /** GwSystem.bank_coins: the Koopa Bank's coins */
+    bankCoins: number;
     players: Mp3Player[];
 }
 
@@ -121,13 +130,19 @@ function partyCounters(raw: Mp3Raw, duel: boolean): Record<string, number> {
         turn: raw.turn,
         totalTurns: raw.totalTurns,
         currentPlayer: raw.currentPlayer + 1,
+        ...(duel ? {} : { bankCoins: raw.bankCoins }),
     };
     playersIn(raw, duel).forEach((p, i) => {
         const n = i + 1;
         counters[`p${n}Character`] = p.chr;
         counters[`p${n}Coins`] = p.coins;
         /* a duel's star field may hold another stat (DFD60.c treats it as damage), so it isn't shown */
-        if (!duel) counters[`p${n}Stars`] = p.stars;
+        if (!duel) {
+            counters[`p${n}Stars`] = p.stars;
+            counters[`p${n}MinigameCoins`] = p.minigameCoins;
+            counters[`p${n}MostCoins`] = p.mostCoins;
+            counters[`p${n}Happening`] = p.happening;
+        }
         p.items.forEach((item, slot) => {
             if (item !== C.ITEM_NONE) counters[`p${n}Item${slot + 1}`] = item;
         });
@@ -176,6 +191,7 @@ function readRaw(memory: GameMemory): Mp3Raw | null {
         totalTurns: sys.readInt8(O[`${SYS}.total_turns`]),
         turn: sys.readInt8(O[`${SYS}.current_turn`]),
         currentPlayer: sys.readInt8(O[`${SYS}.current_player_index`]),
+        bankCoins: sys.readInt16BE(O[`${SYS}.bank_coins`]),
         players: PLAYERS.map((_, i) => {
             const base = i * SIZES.GW_PLAYER;
             return {
@@ -184,6 +200,9 @@ function readRaw(memory: GameMemory): Mp3Raw | null {
                 coins: players.readInt16BE(base + O[`${PL}.coin`]),
                 stars: players.readInt8(base + O[`${PL}.star`]),
                 items: Array.from({ length: ITEM_SLOTS }, (_, s) => players.readInt8(base + O[`${PL}.itemNo`] + s)),
+                minigameCoins: players.readInt16BE(base + O[`${PL}.gamePrize`]),
+                mostCoins: players.readInt16BE(base + O[`${PL}.coinPrize`]),
+                happening: players.readInt8(base + O[`${PL}.stats.prize.hatenaPrize`]),
             };
         }),
     };

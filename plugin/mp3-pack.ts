@@ -24,16 +24,26 @@ export const mp3Pack: GamePack = {
             { id: 'turn', label: 'Turn', max: 'totalTurns' },
             { id: 'totalTurns', label: 'Turns' },
             { id: 'currentPlayer', label: "Whose turn (player)" },
+            { id: 'bankCoins', label: 'Koopa Bank coins' },
             ...PLAYERS.flatMap(p => [
                 { id: `p${p}Character`, label: `P${p}`, display: CHARACTERS },
                 { id: `p${p}Coins`, label: `P${p} coins` },
                 { id: `p${p}Stars`, label: `P${p} stars` },
                 ...ITEM_SLOTS.map(s => ({ id: `p${p}Item${s}`, label: `P${p} item ${s}`, display: ITEMS })),
+                { id: `p${p}MinigameCoins`, label: `P${p} minigame coins` },
+                { id: `p${p}MostCoins`, label: `P${p} most coins held` },
+                { id: `p${p}Happening`, label: `P${p} Happening spaces` },
             ]),
         ],
         flagSets: [],
         inventoryLayouts: [
-            { kind: 'counters', id: 'turn', title: 'Turn', counters: ['turn', 'currentPlayer'] },
+            { kind: 'counters', id: 'turn', title: 'Turn', counters: ['turn', 'currentPlayer', 'bankCoins'] },
+            {
+                kind: 'counters',
+                id: 'bonus',
+                title: 'Bonus star races',
+                counters: PLAYERS.flatMap(p => [`p${p}MinigameCoins`, `p${p}MostCoins`, `p${p}Happening`]),
+            },
             ...PLAYERS.map(p => ({
                 kind: 'counters' as const,
                 id: `p${p}`,

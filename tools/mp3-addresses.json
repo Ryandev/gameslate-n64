@@ -46,7 +46,10 @@
     "GW_PLAYER.stat",
     "GW_PLAYER.coin",
     "GW_PLAYER.star",
-    "GW_PLAYER.itemNo"
+    "GW_PLAYER.itemNo",
+    "GW_PLAYER.gamePrize",
+    "GW_PLAYER.coinPrize",
+    "GW_PLAYER.stats.prize.hatenaPrize"
   ],
   "sizes": [
     "GW_PLAYER"
