@@ -1,7 +1,7 @@
 import { evaluate } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { courseId, fzxSource, fzxState, machineId, type FzxRaw } from '../plugin/f-zero-x.js';
-import { CONSTANTS as C, OFFSETS as O, SYMBOLS as S } from '../plugin/fzx-addresses.js';
+import { courseId, fzxSource, fzxState, headingOf, machineId, type FzxRaw, type FzxRival } from '../plugin/f-zero-x.js';
+import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from '../plugin/fzx-addresses.js';
 import { fzxPack } from '../plugin/fzx-pack.js';
 import { console64 } from './console.js';
 
@@ -26,7 +26,11 @@ const RACING: FzxRaw = {
         position: 5,
         character: 0,
         customType: 0,
+        pos: [1970, 12, -1830],
+        forward: [0, 0, -1],
     },
+    players: 1,
+    rivals: [],
 };
 const racer = (r: Partial<FzxRaw['racer']>): FzxRaw => ({ ...RACING, racer: { ...RACING.racer, ...r } });
 
@@ -126,6 +130,63 @@ describe('F-Zero X', () => {
         expect(king && evaluate(king.done, state)).toBe('unmet');
     });
 
+    it('places player 1 at its world position, facing along trueBasis.x', () => {
+        expect(fzxState(racer({ pos: [100, 20, -300], forward: [1, 0, 0] }), 0).position).toEqual({
+            x: 100,
+            y: 20,
+            z: -300,
+            headingDeg: 90,
+        });
+    });
+
+    /* the map draws x right and z down, and turns the arrow clockwise from up */
+    it.each([
+        [[0, 0, -1], 0],
+        [[1, 0, 0], 90],
+        [[0, 0, 1], 180],
+        [[-1, 0, 0], -90],
+        [[0.6, 0.6, -0.6], 45],
+    ] as const)('faces %j at %i°', (forward, deg) => {
+        expect(headingOf([...forward])).toBeCloseTo(deg);
+    });
+
+    const rival = (r: Partial<FzxRival>): FzxRival => ({
+        slot: 1,
+        character: 1,
+        stateFlags: 0,
+        pos: [10, 0, 20],
+        forward: [0, 0, -1],
+        ...r,
+    });
+
+    it('shows the other machines by pilot, a person in VS as (P2), and leaves out the ones out of the race', () => {
+        const state = fzxState(
+            {
+                ...RACING,
+                players: 2,
+                rivals: [
+                    rival({ slot: 1, character: 4 }),
+                    rival({ slot: 2, character: 1, forward: [1, 0, 0] }),
+                    rival({ slot: 3, stateFlags: C.RACER_STATE_CRASHED }),
+                    rival({ slot: 4, stateFlags: C.RACER_STATE_RETIRED }),
+                ],
+            },
+            0,
+        );
+        expect(state.enemies).toEqual([
+            { id: 'racer-1', label: 'Jody Summer (P2)', x: 10, y: 0, z: 20, headingDeg: 0 },
+            { id: 'racer-2', label: 'Dr. Stewart', x: 10, y: 0, z: 20, headingDeg: 90 },
+        ]);
+    });
+
+    it('has no position or machines outside a race', () => {
+        const state = fzxState({ ...RACING, gameMode: 8, rivals: [rival({})] }, 0);
+        expect(state.position).toBeNull();
+        expect(state).not.toHaveProperty('enemies');
+        /* the attract races run in the race modes: not the player's race */
+        expect(fzxState({ ...RACING, titleDemo: 1 }, 0).position).toBeNull();
+    });
+
     it("reads the console at the decomp's addresses", () => {
         const c = console64('CFZE.0');
         const p1 = S.gRacers;
@@ -140,7 +201,24 @@ describe('F-Zero X', () => {
         c.writeFloat(p1 + O['Racer.maxEnergy'], 100);
         c.write(p1 + O['Racer.raceTime'], 4, 95_500);
         c.write(p1 + O['Racer.character'], 1, 4);
+        const vec = (address: number, v: readonly number[]) => v.forEach((n, i) => c.writeFloat(address + i * 4, n));
+        vec(p1 + O['Racer.segmentPositionInfo.pos'], [-5105, 40, 4205]);
+        vec(p1 + O['Racer.trueBasis.x'], [0, 0, 1]);
+        c.write(S.gNumPlayers, 4, 1);
+        /* three machines race: gRacers[1] and [2] are rivals, [3] is left over from another race */
+        c.write(S.gTotalRacers, 4, 3);
+        const racerAt = (slot: number) => S.gRacers + slot * SIZES.Racer;
+        for (const slot of [1, 2, 3]) {
+            c.write(racerAt(slot) + O['Racer.character'], 1, slot + 10);
+            vec(racerAt(slot) + O['Racer.segmentPositionInfo.pos'], [slot * 100, 0, 0]);
+            vec(racerAt(slot) + O['Racer.trueBasis.x'], [-1, 0, 0]);
+        }
         expect(fzxSource.createSession(c.memory)?.poll()).toMatchObject({
+            position: { x: -5105, y: 40, z: 4205, headingDeg: 180 },
+            enemies: [
+                { id: 'racer-1', label: 'Roger Buster', x: 100, z: 0, headingDeg: -90 },
+                { id: 'racer-2', label: 'James McCloud', x: 200, z: 0, headingDeg: -90 },
+            ],
             phase: 'in_stage',
             locationId: 'fire-field',
             variant: 'grand_prix',

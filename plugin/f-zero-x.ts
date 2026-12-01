@@ -2,6 +2,7 @@ import type { GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './fzx-addresses.js';
 import { CLASSES, COURSES, CUPS, MODES, PILOTS, SUPER_MACHINES } from './fzx-data.js';
+import type { Vec3 } from './topdown.js';
 import { isComplete } from './leads.js';
 
 /*
@@ -10,7 +11,10 @@ import { isComplete } from './leads.js';
  * tools/fzx-addresses.json through `gameslate-plugin addresses` (C89 probe, Racer's size checked
  * against the decomp's 0x3A8). gRacers is a linker-script symbol (symbol_addrs.txt), so the
  * generator reads it from there; Racer_UpdateRacePositions loads it as lui 0x802C / addiu 0x4920.
- * Player 1 is gRacers[0] (the HUD draws gRacers[playerIndex]).
+ * Player 1 is gRacers[0] (the HUD draws gRacers[playerIndex]). A machine's world position is
+ * segmentPositionInfo.pos (what the audio places it by against the camera's eye, audio external.c)
+ * and its heading trueBasis.x, the forward vector (fzx_math.h Mtx3F); the racers in the race are
+ * gRacers[0 .. gTotalRacers), the first gNumPlayers of them people (racer.c).
  */
 
 export const GAME_ID = 'f-zero-x';
@@ -48,7 +52,26 @@ export interface FzxRaw {
         character: number;
         /** CustomMachineType */
         customType: number;
+        /** segmentPositionInfo.pos: world x, y, z */
+        pos: Vec3;
+        /** trueBasis.x: the unit vector the machine faces */
+        forward: Vec3;
     };
+    /** gNumPlayers */
+    players: number;
+    /** gRacers[1 .. gTotalRacers) */
+    rivals: FzxRival[];
+}
+
+/** Another machine in the race. */
+export interface FzxRival {
+    /** its gRacers index */
+    slot: number;
+    /** Character */
+    character: number;
+    stateFlags: number;
+    pos: Vec3;
+    forward: Vec3;
 }
 
 const MODE_VARIANTS: Readonly<Record<number, (typeof MODES)[number]['id']>> = {
@@ -121,6 +144,26 @@ function raceCounters(raw: FzxRaw, variant: string): Record<string, number> {
 const cupCounters = (cupsCleared: readonly number[]) =>
     Object.fromEntries(CUPS.map((cup, i) => [`cleared_${cup.id}`, cupsCleared[i] ?? 0]));
 
+/*
+ * Clockwise from up the course map, which draws world x right and z down: facing -z is 0°, +x 90°.
+ */
+export const headingOf = ([x, , z]: Vec3) => (Math.atan2(x, -z) * 180) / Math.PI;
+
+const positionOf = (pos: Vec3, forward: Vec3) => ({ x: pos[0], y: pos[1], z: pos[2], headingDeg: headingOf(forward) });
+
+/* A destroyed or retired machine has left the race: where it was is no longer anywhere. */
+const outOfRace = (flags: number) => (flags & (C.RACER_STATE_RETIRED | C.RACER_STATE_CRASHED)) !== 0;
+
+/* Another machine as a map actor: the pilot's name, and "(P2)" for another person in VS. */
+function rivalActor(rival: FzxRival, players: number) {
+    const name = PILOTS[rival.character]?.name ?? `Pilot ${rival.character}`;
+    return {
+        id: `racer-${rival.slot}`,
+        label: rival.slot < players ? `${name} (P${rival.slot + 1})` : name,
+        ...positionOf(rival.pos, rival.forward),
+    };
+}
+
 /** Raw values in, a GameState out (pure: the tests drive it). */
 export function fzxState(raw: FzxRaw, asOf: number): GameState {
     const phase = phaseOf(raw);
@@ -134,7 +177,10 @@ export function fzxState(raw: FzxRaw, asOf: number): GameState {
         ...(variant ? { variant } : {}),
         /* the class only means something in the Grand Prix */
         ...(variant === 'grand_prix' ? { difficulty: CLASSES[raw.difficulty]?.id } : {}),
-        position: null,
+        position: variant ? positionOf(raw.racer.pos, raw.racer.forward) : null,
+        ...(variant
+            ? { enemies: raw.rivals.filter(r => !outOfRace(r.stateFlags)).map(r => rivalActor(r, raw.players)) }
+            : {}),
         inventory: variant
             ? [...(pilot ? [`pilot_${pilot}`] : []), ...(machine ? [`machine_${machine}`] : [])]
             : [],
@@ -154,6 +200,29 @@ export function fzxState(raw: FzxRaw, asOf: number): GameState {
 
 const at = (address: number) => BigInt(address);
 
+interface RacerBytes {
+    readFloatBE(offset: number): number;
+}
+
+const vec3 = (b: RacerBytes, offset: number): Vec3 => [b.readFloatBE(offset), b.readFloatBE(offset + 4), b.readFloatBE(offset + 8)];
+
+/* gRacers[1 .. gTotalRacers) while a race runs; a machine that can't be read is left off */
+function readRivals(memory: GameMemory, totalRacers: number): FzxRival[] {
+    const rivals: FzxRival[] = [];
+    for (let slot = 1; slot < Math.min(totalRacers, C.TOTAL_RACER_COUNT); slot++) {
+        const r = memory.read(at(S.gRacers + slot * SIZES.Racer), SIZES.Racer);
+        if (!r) continue;
+        rivals.push({
+            slot,
+            character: r.readInt8(O['Racer.character']),
+            stateFlags: r.readInt32BE(O['Racer.stateFlags']),
+            pos: vec3(r, O['Racer.segmentPositionInfo.pos']),
+            forward: vec3(r, O['Racer.trueBasis.x']),
+        });
+    }
+    return rivals;
+}
+
 function readRaw(memory: GameMemory): FzxRaw | null {
     const word = (address: number) => memory.read(at(address), 4)?.readInt32BE(0) ?? null;
     const values = {
@@ -164,13 +233,17 @@ function readRaw(memory: GameMemory): FzxRaw | null {
         difficulty: word(S.gDifficulty),
         totalLaps: word(S.gTotalLapCount),
         course: word(S.gCourseIndex),
+        players: word(S.gNumPlayers),
+        totalRacers: word(S.gTotalRacers),
     };
     const cleared = memory.read(at(S.gCupNumDifficultiesCleared), CUPS.length);
     const racer = memory.read(at(S.gRacers), SIZES.Racer);
     /* a half-read state is no state */
     if (!cleared || !racer || !isComplete(values)) return null;
+    const { totalRacers, ...rest } = values;
+    const racing = MODE_VARIANTS[values.gameMode & C.GAMEMODE_MODE_MASK] !== undefined;
     return {
-        ...values,
+        ...rest,
         cupsCleared: CUPS.map((_, i) => cleared.readInt8(i)),
         racer: {
             stateFlags: racer.readInt32BE(O['Racer.stateFlags']),
@@ -181,7 +254,10 @@ function readRaw(memory: GameMemory): FzxRaw | null {
             position: racer.readInt32BE(O['Racer.position']),
             character: racer.readInt8(O['Racer.character']),
             customType: racer.readInt8(O['Racer.customType']),
+            pos: vec3(racer, O['Racer.segmentPositionInfo.pos']),
+            forward: vec3(racer, O['Racer.trueBasis.x']),
         },
+        rivals: racing ? readRivals(memory, totalRacers) : [],
     };
 }
 

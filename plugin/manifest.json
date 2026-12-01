@@ -66,7 +66,19 @@
     },
     {
       "id": "f-zero-x",
-      "title": "F-Zero X"
+      "title": "F-Zero X",
+      "inputs": [
+        {
+          "label": "Your F-Zero X (US) ROM: .z64, .v64 or .n64",
+          "folders": [
+            "~/ROMs/n64",
+            "~/roms/n64",
+            "~/Emulation/roms/n64",
+            "~/retrodeck/roms/n64",
+            "~/.local/share/chimera/content/n64"
+          ]
+        }
+      ]
     },
     {
       "id": "wave-race-64",

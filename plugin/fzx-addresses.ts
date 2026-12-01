@@ -19,6 +19,7 @@ export const SYMBOLS = {
     gCourseIndex: 0x800f8514,
     gRacers: 0x802c4920,
     gCupNumDifficultiesCleared: 0x800e4174,
+    gTotalRacers: 0x800e5ec0,
 } as const;
 
 export const OFFSETS = {
@@ -30,10 +31,23 @@ export const OFFSETS = {
     "Racer.position": 0x2ac,
     "Racer.character": 0x2c8,
     "Racer.customType": 0x167,
+    "Racer.segmentPositionInfo.pos": 0x40,
+    "Racer.trueBasis.x": 0xc0,
+    "CourseData.creatorId": 0x0,
+    "CourseData.controlPointCount": 0x1,
+    "CourseData.controlPoint": 0x20,
+    "CourseData.bankAngle": 0x520,
+    "CourseData.pit": 0x5a0,
+    "ControlPoint.pos": 0x0,
+    "ControlPoint.radiusLeft": 0xc,
+    "ControlPoint.radiusRight": 0xe,
+    "ControlPoint.trackSegmentInfo": 0x10,
 } as const;
 
 export const SIZES = {
     Racer: 0x3a8,
+    CourseData: 0x7e0,
+    ControlPoint: 0x14,
 } as const;
 
 export const CONSTANTS = {
@@ -71,4 +85,19 @@ export const CONSTANTS = {
     COURSE_ENDING: 55,
     BLOOD_FALCON: 29,
     TOTAL_RACER_COUNT: 30,
+    CREATOR_NINTENDO: 4,
+    TRACK_SHAPE_MASK: 448,
+    TRACK_SHAPE_ROAD: 0,
+    TRACK_SHAPE_WALLED_ROAD: 64,
+    TRACK_SHAPE_PIPE: 128,
+    TRACK_SHAPE_CYLINDER: 192,
+    TRACK_SHAPE_HALF_PIPE: 256,
+    TRACK_SHAPE_TUNNEL: 320,
+    TRACK_SHAPE_AIR: 384,
+    TRACK_SHAPE_BORDERLESS_ROAD: 448,
+    PIT_NONE: -1,
+    PIT_BOTH: 0,
+    PIT_LEFT: 1,
+    PIT_RIGHT: 2,
+    TRACK_TYPE_MASK: 63,
 } as const;

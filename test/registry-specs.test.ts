@@ -22,5 +22,9 @@ describe('tools/registry-specs.ts', () => {
             }
         }
         expect(ys.locations).toHaveProperty('storybook');
+        /* F-Zero X has course maps from the player's ROM, so the web app offers its map */
+        const fzx = JSON.parse(fs.readFileSync(path.join(out, 'f-zero-x.json'), 'utf8'));
+        expect(fzx.capabilities).toContain('map_2d');
+        expect(ys.capabilities).not.toContain('map_2d');
     });
 });

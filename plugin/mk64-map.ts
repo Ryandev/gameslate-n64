@@ -1,5 +1,6 @@
 import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { normalY, type CourseShape, type Triangle, type Vec3 } from './mk64-course.js';
+import { affineOf, lighten, padWithCalibration, projectionFor, svgAt as at, type Projection } from './topdown.js';
 
 /*
  * A course's floorplan: its collision floors from above, coloured by surface, walls as lines, the
@@ -7,8 +8,6 @@ import { normalY, type CourseShape, type Triangle, type Vec3 } from './mk64-cour
  * runs right and z down, as the kart's position reads.
  */
 
-const VIEW_WIDTH = 1000;
-const PADDING = 24;
 const HYSTERESIS_MS = 500;
 /*
  * The web turns the player arrow (pointing up at 0°) clockwise by the heading plus this. A kart
@@ -16,7 +15,6 @@ const HYSTERESIS_MS = 500;
  * -z, steering left to 86° drove towards -x), which on this drawing is θ + 180° from up.
  */
 const HEADING_OFFSET_DEG = 180;
-const MIN_LANDMARKS = 3;
 /* a floor faces up at least this much; anything steeper is a wall */
 const FLOOR_NORMAL_Y = 0.3;
 /* half the start line's length, in drawing pixels */
@@ -53,28 +51,6 @@ const COLOURS = {
 
 export type Mk64Location = LocalManifest['locations'][string];
 
-interface Projection {
-    scale: number;
-    minX: number;
-    minZ: number;
-    width: number;
-    height: number;
-}
-
-function projectionFor(points: readonly Vec3[]): Projection {
-    const xs = points.map(p => p[0]);
-    const zs = points.map(p => p[2]);
-    const minX = Math.min(...xs);
-    const minZ = Math.min(...zs);
-    const scale = (VIEW_WIDTH - 2 * PADDING) / Math.max(1, Math.max(...xs) - minX);
-    const height = Math.ceil((Math.max(...zs) - minZ) * scale + 2 * PADDING);
-    return { scale, minX, minZ, width: VIEW_WIDTH, height };
-}
-
-const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
-const at = (p: Projection, v: Vec3) =>
-    `${fmt(PADDING + (v[0] - p.minX) * p.scale)} ${fmt(PADDING + (v[2] - p.minZ) * p.scale)}`;
-
 const triPath = (p: Projection, t: Triangle) => `M${t.points.map(v => at(p, v)).join('L')}Z`;
 
 /* a wall seen from above: the longest of its edges */
@@ -83,17 +59,6 @@ function wallPath(p: Projection, [a, b, c]: Triangle['points']): string {
     const flat = (e: [Vec3, Vec3]) => Math.hypot(e[0][0] - e[1][0], e[0][2] - e[1][2]);
     const [from, to] = edges.reduce((best, e) => (flat(e) > flat(best) ? e : best));
     return `M${at(p, from)}L${at(p, to)}`;
-}
-
-/* a colour moved towards white by `amount` (0..1) */
-function lighten(hex: string, amount: number): string {
-    const channel = (i: number) => {
-        const c = Number.parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
-        return Math.round(c + (255 - c) * amount)
-            .toString(16)
-            .padStart(2, '0');
-    };
-    return `#${channel(0)}${channel(1)}${channel(2)}`;
 }
 
 const heightOf = (t: Triangle) => (t.points[0][1] + t.points[1][1] + t.points[2][1]) / 3;
@@ -186,18 +151,6 @@ export function courseLandmarks(shape: CourseShape): MapLandmark[] {
     return pins;
 }
 
-/* The schema wants three landmarks per layer; a course with fewer gets its corners. */
-function padWithCalibration(p: Projection, pins: MapLandmark[]): MapLandmark[] {
-    const maxX = p.minX + (p.width - 2 * PADDING) / p.scale;
-    const maxZ = p.minZ + (p.height - 2 * PADDING) / p.scale;
-    const corners: Vec3[] = [[p.minX, 0, p.minZ], [maxX, 0, p.minZ], [p.minX, 0, maxZ]];
-    const missing = Math.max(0, MIN_LANDMARKS - pins.length);
-    return [
-        ...pins,
-        ...corners.slice(0, missing).map((world, i) => ({ id: `corner_${i}`, label: 'Map corner', world, kind: 'calibration' as const })),
-    ];
-}
-
 /** A course's floorplan and its location (one layer, world x/z to the drawing). */
 export function courseToLocation(
     shape: CourseShape,
@@ -218,7 +171,7 @@ export function courseToLocation(
                     priority: 1,
                     rooms: [],
                     svg: `maps/${opts.id}.svg`,
-                    affine: [p.scale, 0, PADDING - p.scale * p.minX, 0, p.scale, PADDING - p.scale * p.minZ],
+                    affine: affineOf(p),
                     headingOffsetDeg: HEADING_OFFSET_DEG,
                     headingSign: 1,
                     landmarks: padWithCalibration(p, courseLandmarks(shape)),

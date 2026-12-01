@@ -51,7 +51,8 @@
     "gTotalLapCount",
     "gCourseIndex",
     "gRacers",
-    "gCupNumDifficultiesCleared"
+    "gCupNumDifficultiesCleared",
+    "gTotalRacers"
   ],
   "offsets": [
     "Racer.stateFlags",
@@ -61,13 +62,28 @@
     "Racer.lap",
     "Racer.position",
     "Racer.character",
-    "Racer.customType"
+    "Racer.customType",
+    "Racer.segmentPositionInfo.pos",
+    "Racer.trueBasis.x",
+    "CourseData.creatorId",
+    "CourseData.controlPointCount",
+    "CourseData.controlPoint",
+    "CourseData.bankAngle",
+    "CourseData.pit",
+    "ControlPoint.pos",
+    "ControlPoint.radiusLeft",
+    "ControlPoint.radiusRight",
+    "ControlPoint.trackSegmentInfo"
   ],
   "sizes": [
-    "Racer"
+    "Racer",
+    "CourseData",
+    "ControlPoint"
   ],
   "expectSizes": {
-    "Racer": "0x3A8"
+    "Racer": "0x3A8",
+    "CourseData": "0x7E0",
+    "ControlPoint": "0x14"
   },
   "constants": {
     "GAMEMODE_TITLE": "GAMEMODE_TITLE",
@@ -103,6 +119,21 @@
     "COURSE_DEATH_RACE": "COURSE_DEATH_RACE",
     "COURSE_ENDING": "COURSE_ENDING",
     "BLOOD_FALCON": "BLOOD_FALCON",
-    "TOTAL_RACER_COUNT": "TOTAL_RACER_COUNT"
+    "TOTAL_RACER_COUNT": "TOTAL_RACER_COUNT",
+    "CREATOR_NINTENDO": "CREATOR_NINTENDO",
+    "TRACK_SHAPE_MASK": "TRACK_SHAPE_MASK",
+    "TRACK_SHAPE_ROAD": "TRACK_SHAPE_ROAD",
+    "TRACK_SHAPE_WALLED_ROAD": "TRACK_SHAPE_WALLED_ROAD",
+    "TRACK_SHAPE_PIPE": "TRACK_SHAPE_PIPE",
+    "TRACK_SHAPE_CYLINDER": "TRACK_SHAPE_CYLINDER",
+    "TRACK_SHAPE_HALF_PIPE": "TRACK_SHAPE_HALF_PIPE",
+    "TRACK_SHAPE_TUNNEL": "TRACK_SHAPE_TUNNEL",
+    "TRACK_SHAPE_AIR": "TRACK_SHAPE_AIR",
+    "TRACK_SHAPE_BORDERLESS_ROAD": "TRACK_SHAPE_BORDERLESS_ROAD",
+    "PIT_NONE": "PIT_NONE",
+    "PIT_BOTH": "PIT_BOTH",
+    "PIT_LEFT": "PIT_LEFT",
+    "PIT_RIGHT": "PIT_RIGHT",
+    "TRACK_TYPE_MASK": "TRACK_TYPE_MASK"
   }
 }

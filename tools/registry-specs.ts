@@ -83,7 +83,14 @@ const SPECS = [
     { id: 'kirby-64', title: 'Kirby 64: The Crystal Shards', romIds: ['NK4E.0'], locations: kirbyLocations() },
     { id: 'quest-64', title: 'Quest 64', romIds: ['NETE.0'], locations: fromMap(Q64_MAPS) },
     { id: 'mario-party-3', title: 'Mario Party 3', romIds: ['NMVE.0'], locations: mp3Locations() },
-    { id: 'f-zero-x', title: 'F-Zero X', romIds: ['CFZE.0'], locations: fzxLocations() },
+    {
+        id: 'f-zero-x',
+        title: 'F-Zero X',
+        romIds: ['CFZE.0'],
+        locations: fzxLocations(),
+        /* course maps built from the player's ROM (fzx-assets.ts) */
+        capabilities: ['location', 'map_2d', 'stats', 'chat_chips'],
+    },
     {
         id: 'wave-race-64',
         title: 'Wave Race 64',
@@ -111,7 +118,7 @@ for (const spec of SPECS) {
     const full = {
         ...spec,
         subtitle: SUBTITLE,
-        capabilities: CAPABILITIES,
+        capabilities: 'capabilities' in spec ? spec.capabilities : CAPABILITIES,
         locations: { ...spec.locations, menus: { name: 'Menus' } },
     };
     fs.writeFileSync(path.join(out, `${spec.id}.json`), `${JSON.stringify(full, null, 2)}\n`);

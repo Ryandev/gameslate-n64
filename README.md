@@ -103,7 +103,9 @@ live-RAM check too ("the game's RAM is in 2 places").
   and race time; the pilot and machine (a Super machine when one is driven). Pause reads as
   paused; the results after finishing or retiring read as a menu over the course (GameState has
   no results phase), with `finished` / `retired` flags. The attract races read as the title. From
-  the save: a mission per cup (Jack to Joker), a step per class. The game keeps only the hardest
+  the save: a mission per cup (Jack to Joker), a step per class. On the map: player 1's machine
+  (`segmentPositionInfo.pos`, heading from `trueBasis.x`) and every other machine in the race,
+  named by pilot ("(P2)" for another person in VS); retired and destroyed machines are left off. The game keeps only the hardest
   class won per cup (`gCupNumDifficultiesCleared`), so winning Expert ticks Novice and Standard
   too. Not read: the X Cup's wins (that array has no X Cup slot; the per-pilot cup bits live
   only in a scratch buffer while saving).
@@ -141,7 +143,7 @@ the console's RAM by the game's own boot code).
 ## Maps
 
 Built on the player's PC from their own ROM (the cog's build button, or
-`gameslate extract-assets mario-kart-64` / `star-fox-64`), in the core's sandbox. Nothing from a
+`gameslate extract-assets mario-kart-64` / `star-fox-64` / `f-zero-x`), in the core's sandbox. Nothing from a
 ROM is in this repo.
 
 - **Mario Kart 64:** all 20 courses (16 race, 4 battle), drawn from above from the game's own
@@ -152,6 +154,14 @@ ROM is in this repo.
   does (`plugin/mk64-course.ts`): `gCourseTable`, MIO0 segments, the packed display lists
   unpacked like `displaylist_unpack`, and the lists `course_generate_collision_mesh` collides
   with. US ROM only (`.z64`, `.v64` or `.n64`).
+- **F-Zero X:** the 24 cup courses and Death Race, drawn from above from the course data the game
+  builds its track from (`plugin/fzx-course.ts`): each control point's position, left and right
+  radius, bank and shape, joined by the game's own cardinal spline (its per-point tensions,
+  `course.c`). The ribbon is shaded by shape (road, pipe/tunnel, cylinder/half-pipe, air) and
+  height, with the pit zones' edges in green and pins at the start line and each pit area. The
+  course is laid out as a race lays it out (centred on its control points' extent and started after
+  the start line piece), which is where the machines' positions are. The X Cup's courses are
+  generated per run and the edit courses live on a 64DD disk, so neither has a map. US ROM only.
 - **Star Fox 64:** a Lylat route chart on every level: planets by stage, the map's paths in their
   colours, and each planet's pin collected once its medal is saved. It's a schematic drawn from the
   route facts, offered once the US 1.0 ROM is found.
@@ -166,7 +176,8 @@ MK64_ROM="/path/to/Mario Kart 64 (U).z64" yarn test
 ```
 
 They build every course and check four kart positions read live on Luigi Raceway land on its
-floors.
+floors. `FZX_ROM` does the same for F-Zero X: every course, and machine positions read live on
+Mute City landing on its drawn track.
 
 ## RetroAchievements notes are leads
 
@@ -269,6 +280,12 @@ RDRAM (libultra's `__osViCurr`), resume, press buttons, repeat.
   read lap 1/3 and an energy bar matching 125 of 178. `verify/fzx-gp-start.json` (title to a
   Novice Jack Cup race) reached the title, then stopped: WSLg gave the emulator no keyboard
   focus with nobody at the machine. Still to see: a race the player drives, results, the cup save.
+  Maps (2026-12-01, RetroArch, a Mute City Grand Prix reached from boot through the network pad):
+  all 30 machines' positions, sampled over the start and the first turns, landed inside the drawn
+  track (472 of 472), headings within 1° of the track's direction at the median, and the game's own
+  spline point for each machine (`segmentPos`) within 50 units of the drawn centre line (the
+  outline's sample spacing). The first runs missed by 300-450 units: the race recentres the course
+  and starts it after the start line, which the ROM's data doesn't show.
 
 - **Wave Race 64** (2026-12-01, offline, driven by an agent in Gopher64 through the daemon's
   normal attach): the attract demo (Championship, Expert, Sunset Bay) matched its HUD in raw reads
