@@ -1,6 +1,6 @@
 {
   "name": "gameslate-n64",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -9,7 +9,8 @@
     "test": "vitest run",
     "build": "gameslate-plugin build plugin --out dist/n64 --tested-with 2.3.0",
     "validate": "gameslate-plugin validate dist/n64",
-    "check": "yarn typecheck && yarn test && yarn build && yarn validate"
+    "check": "yarn typecheck && yarn test && yarn build && yarn validate",
+    "postinstall": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
     "@gameslate/sdk": "^0.3.8"
@@ -18,5 +19,6 @@
     "@types/node": "^22.10.0",
     "typescript": "~5.7.0",
     "vitest": "~2.1.8"
-  }
+  },
+  "packageManager": "yarn@4.14.1"
 }

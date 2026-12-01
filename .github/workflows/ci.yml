@@ -12,5 +12,6 @@ jobs:
         with:
           node-version: 22
       - run: corepack enable
-      - run: yarn install
-      - run: yarn check
+      - run: yarn install --immutable
+      # `yarn run`: under Yarn 1, plain `yarn check` is a built-in lockfile check that runs no tests
+      - run: yarn run check
