@@ -1,0 +1,72 @@
+#!/usr/bin/env node
+/*
+ * Writes a registry spec for each game whose locations come from this plugin's own data, for the
+ * main repo's tools/registry-add-game.ts to turn into its registry entry:
+ *
+ *   node tools/registry-specs.ts <out dir>
+ *   (in the gameslate repo) yarn vite-node tools/registry-add-game.ts <out dir>/<id>.json
+ *
+ * Imports only data modules (no package imports), so plain node runs it.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { HM64_MAPS } from '../plugin/hm64-maps.ts';
+import { levelId, WORLDS } from '../plugin/kirby-64.ts';
+import { BOARDS, MINIGAME_NAMES, OVERLAYS } from '../plugin/mp3-data.ts';
+import { Q64_MAPS } from '../plugin/q64-maps.ts';
+
+type Locations = Record<string, { name: string }>;
+const SUBTITLE = 'In an emulator, with your own US ROM';
+const CAPABILITIES = ['location', 'stats', 'chat_chips'];
+
+function fromMap(map: ReadonlyMap<number, readonly [string, string]>): Locations {
+    const out: Locations = {};
+    for (const [id, name] of map.values()) out[id] ??= { name };
+    return out;
+}
+
+function kirbyLocations(): Locations {
+    const out: Locations = {};
+    WORLDS.forEach((w, wi) => {
+        for (let l = 0; l < w.levels; l++) {
+            const id = levelId(wi, l);
+            if (!id) throw new Error(`no id for world ${wi} level ${l}`);
+            out[id] = { name: w.levels === 1 ? w.name : l === w.levels - 1 ? `${w.name} boss` : `${w.name} ${l + 1}` };
+        }
+    });
+    return out;
+}
+
+function mp3Locations(): Locations {
+    const out: Locations = {};
+    for (const b of BOARDS) out[b.id] = { name: b.name };
+    /* the w10 overlay, board index 6: the tutorial board */
+    out['tutorial-board'] = { name: 'Tutorial board' };
+    for (const o of OVERLAYS) {
+        const m = o.match(/^duel(\d\d)$/);
+        if (m) out[`duel-map-${Number(m[1])}`] = { name: `Duel map ${Number(m[1])}` };
+    }
+    for (const [o, name] of MINIGAME_NAMES) out[o.replace(/_/g, '-')] = { name };
+    return out;
+}
+
+const SPECS = [
+    { id: 'harvest-moon-64', title: 'Harvest Moon 64', romIds: ['NYWE.0'], locations: fromMap(HM64_MAPS) },
+    { id: 'kirby-64', title: 'Kirby 64: The Crystal Shards', romIds: ['NK4E.0'], locations: kirbyLocations() },
+    { id: 'quest-64', title: 'Quest 64', romIds: ['NETE.0'], locations: fromMap(Q64_MAPS) },
+    { id: 'mario-party-3', title: 'Mario Party 3', romIds: ['NMVE.0'], locations: mp3Locations() },
+];
+
+const out = process.argv[2];
+if (!out) throw new Error('usage: registry-specs.ts <out dir>');
+fs.mkdirSync(out, { recursive: true });
+for (const spec of SPECS) {
+    const full = {
+        ...spec,
+        subtitle: SUBTITLE,
+        capabilities: CAPABILITIES,
+        locations: { ...spec.locations, menus: { name: 'Menus' } },
+    };
+    fs.writeFileSync(path.join(out, `${spec.id}.json`), `${JSON.stringify(full, null, 2)}\n`);
+}
+console.log(`wrote ${SPECS.length} specs to ${out}`);

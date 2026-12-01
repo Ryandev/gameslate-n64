@@ -227,7 +227,11 @@ Every image of a game uses one format. In the sandbox:
    the game's own minimap.
 7. **A game needs a registry entry** (`gameslate-registry/games/<id>/manifest.json`: title,
    capabilities with `map_2d`, difficulties, item names; locations empty) before the web app shows
-   extracted maps. Doom's is the pattern; update `index.json` and `channels.json` hashes too.
+   extracted maps. Doom's is the pattern. Don't hand-edit `index.json` and `channels.json`: write a
+   spec (id, title, subtitle, romIds, capabilities, locations) from the plugin's own data and run
+   the gameslate repo's `yarn vite-node tools/registry-add-game.ts <spec.json>`, which writes the
+   manifest, keeps any hints, sets the index entry and rehashes channels with the registry
+   builders' own writers (gameslate-n64's `tools/registry-specs.ts` writes its specs).
 
 ## 6. Tests
 
