@@ -346,6 +346,11 @@ the plugin repos) in the same change as the fix. The next game should not have t
   to read without guessing. Stop there and say so; matching isn't the same as named.
 - **Menus may read only the d-pad.** Gopher64's d-pad is `w` `a` `s` `d` and its arrows are the
   stick (`~/.config/gopher64/config.json`); Kirby 64's menus ignore the stick.
+- **Steer by the highlight, not the selection.** A menu's "selected" variable is often set only
+  when the choice is confirmed (GoldenEye's `selected_difficulty`), while the stick moves a cursor
+  and a separate "highlighted" one (`mission_difficulty_highlighted`). A route pushes the stick
+  until the highlight reads the choice, on the menu that shows it (`current_menu` 8 there, not
+  the briefing after it), then confirms and checks the selection.
 - **Menus remember:** many games save the last menu choices, so a route that only presses Start
   lands somewhere else next time. Pin each choice with the game's own menu variables.
 - **Prove it on real data before writing to a player's files.** Back up what's there before the

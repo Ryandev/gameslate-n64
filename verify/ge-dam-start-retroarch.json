@@ -13,9 +13,6 @@
       "${N64_ROMS}/GoldenEye 007 (U) [!].z64"
     ]
   },
-  "daemon": {
-    "url": "ws://localhost:4330/ws"
-  },
   "steps": [
     {
       "waitFor": {
@@ -111,6 +108,16 @@
       "everyMs": 1000
     },
     {
+      "press": "pad:LSTICK:0,-1",
+      "holdMs": 300,
+      "until": {
+        "peek": "0x80069784:4",
+        "equals": 0
+      },
+      "everyMs": 1000,
+      "maxTries": 10
+    },
+    {
       "press": "pad:START",
       "holdMs": 120,
       "until": {
@@ -123,7 +130,7 @@
     {
       "waitFor": {
         "peek": "0x8002a8fc:4",
-        "equals": 2
+        "equals": 0
       },
       "timeoutMs": 30000,
       "everyMs": 1000
@@ -151,7 +158,7 @@
         "state": {
           "phase": "cutscene",
           "locationId": "dam",
-          "difficulty": "00_agent"
+          "difficulty": "agent"
         },
         "times": 2
       },
@@ -215,7 +222,7 @@
   "expect": {
     "phase": "in_stage",
     "locationId": "dam",
-    "difficulty": "00_agent",
+    "difficulty": "agent",
     "counters": {
       "health": 100,
       "armour": 0,
