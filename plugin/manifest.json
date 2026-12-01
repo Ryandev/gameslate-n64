@@ -71,6 +71,14 @@
     {
       "id": "wave-race-64",
       "title": "Wave Race 64"
+    },
+    {
+      "id": "goldeneye-007",
+      "title": "GoldenEye 007",
+      "aliases": [
+        "goldeneye",
+        "ge007"
+      ]
     }
   ]
 }

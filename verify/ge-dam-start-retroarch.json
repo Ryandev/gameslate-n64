@@ -1,0 +1,244 @@
+{
+  "game": "goldeneye-007",
+  "gameslate": "${GAMESLATE}",
+  "emulator": {
+    "command": [
+      "${RETROARCH}",
+      "--config",
+      "${RETROARCH_CONFIG}",
+      "--appendconfig",
+      "${RETROARCH_PAD_CONFIG}",
+      "-L",
+      "${MUPEN64PLUS_NEXT}",
+      "${N64_ROMS}/GoldenEye 007 (U) [!].z64"
+    ]
+  },
+  "daemon": {
+    "url": "ws://localhost:4330/ws"
+  },
+  "steps": [
+    {
+      "waitFor": {
+        "state": {
+          "phase": "title",
+          "locationId": "menus"
+        }
+      },
+      "timeoutMs": 60000,
+      "everyMs": 2000
+    },
+    {
+      "press": "pad:START",
+      "holdMs": 120,
+      "until": {
+        "peek": "0x8002a8c0:4",
+        "equals": 5
+      },
+      "everyMs": 1500,
+      "maxTries": 30
+    },
+    {
+      "waitFor": {
+        "peek": "0x8002a8c0:4",
+        "equals": 5
+      },
+      "timeoutMs": 30000,
+      "everyMs": 1000
+    },
+    {
+      "press": "pad:START",
+      "holdMs": 120,
+      "until": {
+        "peek": "0x8002a8c0:4",
+        "equals": 6
+      },
+      "everyMs": 1500,
+      "maxTries": 30
+    },
+    {
+      "waitFor": {
+        "peek": "0x8002a8e8:4",
+        "equals": 0
+      },
+      "timeoutMs": 30000,
+      "everyMs": 1000
+    },
+    {
+      "waitFor": {
+        "state": {
+          "phase": "menu",
+          "locationId": "menus"
+        },
+        "times": 2
+      },
+      "timeoutMs": 30000,
+      "everyMs": 1000
+    },
+    {
+      "press": "pad:START",
+      "holdMs": 120,
+      "until": {
+        "peek": "0x8002a8c0:4",
+        "equals": 7
+      },
+      "everyMs": 1500,
+      "maxTries": 30
+    },
+    {
+      "waitFor": {
+        "peek": "0x8002a8f0:4",
+        "equals": 0
+      },
+      "timeoutMs": 30000,
+      "everyMs": 1000
+    },
+    {
+      "press": "pad:START",
+      "holdMs": 120,
+      "until": {
+        "peek": "0x8002a8c0:4",
+        "equals": 8
+      },
+      "everyMs": 1500,
+      "maxTries": 30
+    },
+    {
+      "waitFor": {
+        "peek": "0x8002a8f4:4",
+        "equals": 33
+      },
+      "timeoutMs": 30000,
+      "everyMs": 1000
+    },
+    {
+      "press": "pad:START",
+      "holdMs": 120,
+      "until": {
+        "peek": "0x8002a8c0:4",
+        "equals": 10
+      },
+      "everyMs": 1500,
+      "maxTries": 30
+    },
+    {
+      "waitFor": {
+        "peek": "0x8002a8fc:4",
+        "equals": 2
+      },
+      "timeoutMs": 30000,
+      "everyMs": 1000
+    },
+    {
+      "press": "pad:START",
+      "holdMs": 120,
+      "until": {
+        "peek": "0x8002a8c0:4",
+        "equals": 11
+      },
+      "everyMs": 1500,
+      "maxTries": 30
+    },
+    {
+      "waitFor": {
+        "peek": "0x800241a8:4",
+        "equals": 33
+      },
+      "timeoutMs": 60000,
+      "everyMs": 1000
+    },
+    {
+      "waitFor": {
+        "state": {
+          "phase": "cutscene",
+          "locationId": "dam",
+          "difficulty": "00_agent"
+        },
+        "times": 2
+      },
+      "timeoutMs": 30000,
+      "everyMs": 1000
+    },
+    {
+      "press": "pad:START",
+      "holdMs": 120,
+      "until": {
+        "peek": "0x80036494:4",
+        "equals": 4
+      },
+      "everyMs": 1500,
+      "maxTries": 30
+    },
+    {
+      "waitFor": {
+        "state": {
+          "phase": "in_stage",
+          "locationId": "dam"
+        },
+        "times": 2
+      },
+      "timeoutMs": 30000,
+      "everyMs": 1000
+    },
+    {
+      "press": "pad:START",
+      "holdMs": 120,
+      "until": {
+        "state": {
+          "phase": "paused",
+          "locationId": "dam"
+        },
+        "times": 1
+      },
+      "everyMs": 2500,
+      "maxTries": 3
+    },
+    {
+      "waitMs": 2000
+    },
+    {
+      "press": "pad:START",
+      "holdMs": 120
+    },
+    {
+      "waitFor": {
+        "state": {
+          "phase": "in_stage",
+          "locationId": "dam"
+        },
+        "times": 2
+      },
+      "timeoutMs": 20000,
+      "everyMs": 1000
+    }
+  ],
+  "settleMs": 2000,
+  "expect": {
+    "phase": "in_stage",
+    "locationId": "dam",
+    "difficulty": "00_agent",
+    "counters": {
+      "health": 100,
+      "armour": 0,
+      "ammo": 7,
+      "ammoReserve": 93
+    },
+    "equipped": "item_pp7_silenced",
+    "inventory": {
+      "exactly": [
+        "item_pp7_silenced"
+      ]
+    },
+    "flags": {
+      "dead": false,
+      "debrief": false
+    }
+  },
+  "memory": [
+    {
+      "address": "0x800d37fc",
+      "size": 4,
+      "signed": true,
+      "counter": "ammo"
+    }
+  ]
+}

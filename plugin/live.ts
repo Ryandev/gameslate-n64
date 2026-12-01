@@ -3,6 +3,8 @@ import { dm64Pack } from './dm64-pack.js';
 import { dm64Source } from './dr-mario-64.js';
 import { fzxSource } from './f-zero-x.js';
 import { fzxPack } from './fzx-pack.js';
+import { gePack } from './ge-pack.js';
+import { geSource } from './goldeneye-007.js';
 import { hm64Source } from './harvest-moon-64.js';
 import { hm64Pack } from './hm64-pack.js';
 import { kirby64Source } from './kirby-64.js';
@@ -28,7 +30,7 @@ import { wr64Pack } from './wr64-pack.js';
  */
 const plugin: PluginModule = {
     id: 'n64',
-    packs: [mk64Pack, sf64Pack, pm64Pack, dm64Pack, ssbPack, hm64Pack, kirby64Pack, q64Pack, mp3Pack, fzxPack, wr64Pack],
-    sources: [mk64Source, sf64Source, pm64Source, dm64Source, ssbSource, hm64Source, kirby64Source, q64Source, mp3Source, fzxSource, wr64Source],
+    packs: [mk64Pack, sf64Pack, pm64Pack, dm64Pack, ssbPack, hm64Pack, kirby64Pack, q64Pack, mp3Pack, fzxPack, wr64Pack, gePack],
+    sources: [mk64Source, sf64Source, pm64Source, dm64Source, ssbSource, hm64Source, kirby64Source, q64Source, mp3Source, fzxSource, wr64Source, geSource],
 };
 export default plugin;

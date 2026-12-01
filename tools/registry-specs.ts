@@ -15,6 +15,7 @@ import { HM64_MAPS } from '../plugin/hm64-maps.ts';
 import { levelId, WORLDS } from '../plugin/kirby-64.ts';
 import { BOARDS, MINIGAME_NAMES, OVERLAYS } from '../plugin/mp3-data.ts';
 import { Q64_MAPS } from '../plugin/q64-maps.ts';
+import { STAGES as GE_STAGES } from '../plugin/ge-data.ts';
 import { COURSES as WR64_COURSES } from '../plugin/wr64-data.ts';
 
 type Locations = Record<string, { name: string }>;
@@ -75,6 +76,17 @@ const SPECS = [
         title: 'Wave Race 64',
         romIds: ['NWRE.1'],
         locations: Object.fromEntries(WR64_COURSES.map(c => [c.id, { name: c.name }])),
+    },
+    {
+        id: 'goldeneye-007',
+        title: 'GoldenEye 007',
+        romIds: ['NGEE.0'],
+        locations: {
+            ...Object.fromEntries(GE_STAGES.map(s => [s.id, { name: s.name }])),
+            /* the end credits (LEVELID_CUBA) and every multiplayer stage */
+            credits: { name: 'Credits' },
+            multiplayer: { name: 'Multiplayer' },
+        },
     },
 ];
 
