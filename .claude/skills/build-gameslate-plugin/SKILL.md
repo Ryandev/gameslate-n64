@@ -322,6 +322,11 @@ the plugin repos) in the same change as the fix. The next game should not have t
   directly, and let a route's `expect` check what the daemon actually sends.
 - **Unnamed values and globals:** a decomp with few names (Kirby 64) still gives addresses: a
   splat `D_<address>` is its address. Cite the function that reads it, and confirm each live.
+- **Check the decomp names the game before writing anything.** List the map's names that aren't
+  `func_`/`D_`/libultra, and look for an unsplit `bin` segment in the splat yaml. Yoshi's Story's
+  matching decomp names only boot, threads, fault, EEPROM, DMA and pad code, and everything past
+  ROM 0xB58B0 is one `unkbin` blob: no game state, level or player at all, so there was nothing
+  to read without guessing. Stop there and say so; matching isn't the same as named.
 - **Menus may read only the d-pad.** Gopher64's d-pad is `w` `a` `s` `d` and its arrows are the
   stick (`~/.config/gopher64/config.json`); Kirby 64's menus ignore the stick.
 - **Menus remember:** many games save the last menu choices, so a route that only presses Start

@@ -1,0 +1,136 @@
+{
+  "game": "mario-kart-64",
+  "gameslate": "${GAMESLATE}",
+  "emulator": {
+    "command": [
+      "${RETROARCH}",
+      "--config",
+      "${RETROARCH_CONFIG}",
+      "--appendconfig",
+      "${RETROARCH_PAD_CONFIG}",
+      "-L",
+      "${MUPEN64PLUS_NEXT}",
+      "${N64_ROMS}/Mario Kart 64 (U) [!].z64"
+    ]
+  },
+  "steps": [
+    {
+      "waitFor": {
+        "peek": "0x800dc50c:4",
+        "equals": 4
+      },
+      "timeoutMs": 60000,
+      "everyMs": 2000
+    },
+    {
+      "press": "pad:START",
+      "holdMs": 120,
+      "until": {
+        "peek": "0x800dc50c:4",
+        "equals": 0
+      }
+    },
+    {
+      "press": "pad:START",
+      "holdMs": 120,
+      "until": {
+        "peek": "0x8018eded:1",
+        "equals": 3
+      }
+    },
+    {
+      "press": "pad:LEFT",
+      "holdMs": 120,
+      "until": {
+        "peek": "0x8018edf3:1",
+        "equals": 1
+      }
+    },
+    {
+      "press": "pad:B",
+      "holdMs": 120,
+      "until": {
+        "peek": "0x8018eded:1",
+        "equals": 4
+      }
+    },
+    {
+      "press": "pad:UP",
+      "holdMs": 120,
+      "until": {
+        "peek": "0x800e86ac:1",
+        "equals": 0
+      }
+    },
+    {
+      "press": "pad:B",
+      "holdMs": 120,
+      "until": {
+        "peek": "0x8018eded:1",
+        "equals": 5
+      }
+    },
+    {
+      "press": "pad:UP",
+      "holdMs": 120,
+      "until": {
+        "peek": "0x800e86b0:1",
+        "equals": 0
+      }
+    },
+    {
+      "press": "pad:B",
+      "holdMs": 120,
+      "until": {
+        "peek": "0x8018eded:1",
+        "equals": 6
+      }
+    },
+    {
+      "press": "pad:START",
+      "holdMs": 120,
+      "until": {
+        "peek": "0x8018edec:1",
+        "equals": 1
+      }
+    },
+    {
+      "press": "pad:LEFT",
+      "holdMs": 120,
+      "until": {
+        "peek": "0x8018ee09:1",
+        "equals": 0
+      }
+    },
+    {
+      "press": "pad:START",
+      "holdMs": 120,
+      "until": {
+        "peek": "0x800dc50c:4",
+        "equals": 4
+      }
+    },
+    {
+      "press": "pad:B",
+      "holdMs": 8000
+    }
+  ],
+  "settleMs": 0,
+  "expect": {
+    "phase": "in_stage",
+    "locationId": "luigi-raceway",
+    "variant": "grand_prix",
+    "difficulty": "50cc",
+    "counters": {
+      "lap": 1,
+      "place": {
+        "min": 1,
+        "max": 8
+      },
+      "raceTime": {
+        "min": 0.1,
+        "max": 5
+      }
+    }
+  }
+}

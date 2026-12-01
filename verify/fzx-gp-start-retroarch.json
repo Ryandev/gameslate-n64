@@ -1,0 +1,88 @@
+{
+  "game": "f-zero-x",
+  "gameslate": "${GAMESLATE}",
+  "emulator": {
+    "command": [
+      "${RETROARCH}",
+      "--config",
+      "${RETROARCH_CONFIG}",
+      "--appendconfig",
+      "${RETROARCH_PAD_CONFIG}",
+      "-L",
+      "${MUPEN64PLUS_NEXT}",
+      "${N64_ROMS}/F-Zero X (U) [!].z64"
+    ]
+  },
+  "steps": [
+    {
+      "waitFor": {
+        "peek": "0x800dce44:4",
+        "equals": 32768,
+        "times": 2
+      },
+      "timeoutMs": 60000,
+      "everyMs": 1000
+    },
+    {
+      "press": "pad:START",
+      "holdMs": 150,
+      "until": {
+        "peek": "0x800dce44:4",
+        "equals": 32775,
+        "times": 2
+      },
+      "maxTries": 40
+    },
+    {
+      "press": "pad:UP",
+      "holdMs": 150,
+      "until": {
+        "peek": "0x800cd380:4",
+        "equals": 0
+      },
+      "maxTries": 10
+    },
+    {
+      "press": [
+        "pad:B",
+        "pad:START"
+      ],
+      "holdMs": 150,
+      "until": {
+        "state": {
+          "phase": "in_stage",
+          "variant": "grand_prix"
+        },
+        "times": 3
+      },
+      "maxTries": 120
+    },
+    {
+      "press": "pad:B",
+      "holdMs": 6000
+    }
+  ],
+  "settleMs": 0,
+  "expect": {
+    "phase": "in_stage",
+    "locationId": "mute-city",
+    "variant": "grand_prix",
+    "difficulty": "novice",
+    "counters": {
+      "lap": 1,
+      "laps": 3,
+      "place": {
+        "min": 1,
+        "max": 30
+      },
+      "energy": {
+        "min": 1,
+        "max": 1000
+      },
+      "raceTime": {
+        "min": 0.1,
+        "max": 20
+      }
+    }
+  }
+}

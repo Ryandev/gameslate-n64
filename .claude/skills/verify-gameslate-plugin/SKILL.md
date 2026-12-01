@@ -46,7 +46,9 @@ The steps:
    `network_remote_enable_user_p1 = "true"` and `pause_nonactive = "false"`, and write the
    route's `press` steps as `pad:` keys. With mupen64plus-next, RetroPad **B is the N64's A**
    (confirms menus in Mario Kart 64 and F-Zero X, accelerates in F-Zero X) and RetroPad A is the
-   N64's B.
+   N64's B. gameslate-n64's `verify/mk64-gp-start-retroarch.json` (with
+   `verify/retroarch-pad.cfg`) is the worked example: it passed `gameslate-plugin verify` from
+   boot to a Grand Prix race with nobody at the machine.
 5. **Wait on state, not time:** after each input, read until the game state you expect appears
    (for example "game state = racing"), with a timeout.
 
@@ -202,3 +204,8 @@ the start straight, so holding A long enough fetches an item to check the held-i
   `supportedBuildIds`? The daemon reports an unsupported build to the page.
 - **The game never starts** (the emulator idles at about 0% CPU): the display or GPU stack is
   broken (seen in WSL). Restart it; that's not the plugin.
+- **"the game's RAM is in 2 places"**: two copies of the game's code both looked like live RAM.
+  The emulator's cartridge copy is rejected (the core checks for the ROM header in front of the
+  code first). Under RetroArch, Yoshi's Story also shows two full RAM copies, one in the heap and
+  one in a large mapping, both with a valid RAM size (2026-12-01, not yet resolved; MK64, F-Zero X
+  and Dr. Mario don't). Verify such a game in Gopher64, and report the two addresses.
