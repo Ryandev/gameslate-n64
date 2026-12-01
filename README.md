@@ -50,7 +50,11 @@ live-RAM check too ("the game's RAM is in 2 places").
   stage and medals. From the save: a mission per planet (cleared, medal) and its Expert twin
   (shown once Expert is open). While flying a level, a mission tracks its medal: the hits it
   needs and the whole team still flying. Reference: each planet's medal hits and the map's routes
-  by colour (`sPaths` in the decomp).
+  by colour (`sPaths` in the decomp). On the map: Fox's position and heading while he's in the
+  level (not between levels, when `gPlayer` still points at the last one, nor in the
+  level-complete cutscene), his wingmen, Katt, Bill and the Great Fox as friends, and Star Wolf,
+  all-range enemies, homing missiles and bosses as foes (`gActors`, `gBosses`). On-rails enemies
+  are scripted events the game's own radar doesn't track, so they aren't shown live.
 
 - **Paper Mario:** area and map, field or battle; HP, FP, BP, level, Star Points, coins, Star
   Pieces, Star Spirits and Star Power, boots and hammer; partners (and who's out), items, key
@@ -152,9 +156,16 @@ ROM is in this repo.
   does (`plugin/mk64-course.ts`): `gCourseTable`, MIO0 segments, the packed display lists
   unpacked like `displaylist_unpack`, and the lists `course_generate_collision_mesh` collides
   with. US ROM only (`.z64`, `.v64` or `.n64`).
-- **Star Fox 64:** a Lylat route chart on every level: planets by stage, the map's paths in their
-  colours, and each planet's pin collected once its medal is saved. It's a schematic drawn from the
-  route facts, offered once the US 1.0 ROM is found.
+- **Star Fox 64:** every level from above, from its own object list in the ROM
+  (`gLevelObjectInits`, read through the ROM's DMA table and MIO0 like the game:
+  `plugin/sf64-level.ts`): scenery, enemies and bosses where the level places them, and pins for
+  gold and silver rings, supplies and checkpoints. An on-rails level is a strip flown bottom to
+  top in the coordinates Fox's `trueZpos` reads (objects stand 3000 ahead of where they load,
+  as `Object_Load` puts them); an all-range level is its arena, edge and grid, with z's sign per
+  level as each loader sets it. Corneria, Sector Y and Training have both, and Meteo and Sector
+  X their warp zones: the map picks the layer by the mode the game is in (`gLevelMode`,
+  `gLevelPhase`). The map screen shows the Lylat route chart: planets by stage, the paths in
+  their colours, each planet's pin collected once its medal is saved. US 1.0 ROM only.
 
 The games also need their registry entries (`gameslate-registry/games/<id>/`: title, item names,
 difficulties), as Doom does; the maps come only from extraction.
@@ -166,7 +177,13 @@ MK64_ROM="/path/to/Mario Kart 64 (U).z64" yarn test
 ```
 
 They build every course and check four kart positions read live on Luigi Raceway land on its
-floors.
+floors. For Star Fox 64, `SF64_ROM=<US 1.0 .z64>` builds every level, and with
+`SF64_SNAPSHOTS=<a gameslate drive tas snapshot folder>` the reader decodes each snapshot's
+`rdram.bin` and checks Fox lands on his level's map, near the objects it draws (TAS 7190: 15
+mid-level frames in Corneria on rails and all-range, Meteo, Katina, Sector X and its warp zone,
+Sector Z, Area 6 and Venom all landed). An on-rails boss fight keeps the path running past the
+level's last object (Area 6's Gorgon, Andross), so there Fox flies off the top of the strip with
+the boss beside him; the test checks a boss is active in those frames.
 
 ## RetroAchievements notes are leads
 

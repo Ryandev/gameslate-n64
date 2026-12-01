@@ -1,6 +1,8 @@
 import type { GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { isComplete, raNote, readField, symbol, type Field } from './leads.js';
+import { classifyActors, readActors, type RawActor } from './sf64-actors.js';
+import { LEVEL_MAPS } from './sf64-level.js';
 import { LEVELS, PLANET_BITS, SAVE_SLOTS } from './sf64-data.js';
 
 /*
@@ -50,6 +52,32 @@ const MISSIONS_PER_RUN = 7;
 /* Player* gPlayer; Player.shields (s32) */
 const PLAYER_POINTER = rev1(0x80178280, 4).guest;
 const PLAYER_SHIELDS = 0x264;
+/* Player.pos (Vec3f; pos.z is along the path on rails), .rot (Vec3f), .yRot_114, .trueZpos */
+const PLAYER_POS = 0x74;
+const PLAYER_ROT_Y = 0xe4 + 4;
+const PLAYER_YROT_114 = 0x114;
+const PLAYER_TRUE_Z = 0x138;
+/* PlayerState Player.state: Fox is in the level while it's LEVEL_INTRO, ACTIVE, DOWN, U_TURN or
+ * START_360. LEVEL_COMPLETE flies him off the map (Venom's escape read z 43012, far past the
+ * arena's 12500), and ENTER_WARP_ZONE moves him to the warp zone's start: no position then. */
+const PLAYER_STATE = 0x1c8;
+const IN_LEVEL_STATES: ReadonlySet<number> = new Set([2, 3, 4, 5, 9]);
+/* PlayState gPlayState: Play_Init runs at PLAY_INIT, so only PLAY_UPDATE and PLAY_PAUSE have a
+ * Fox, a gLevelMode and actors of this level (at each stage start it reads PLAY_STANDBY while
+ * gPlayer and gLevelMode still hold the last level's: TAS 7190 snapshots, 2026-12-01) */
+const PLAY_STATE = rev1(0x80177854, 4, true);
+const PLAY_UPDATE = 2;
+const PLAY_PAUSE = 100;
+/* LevelMode gLevelMode: 0 on rails, 1 all-range (the map's layers, by roomId) */
+const LEVEL_MODE = rev1(0x80177880, 4, true);
+/* s32 gLevelPhase: 1 in Meteo's and Sector X's warp zones (Object_LoadLevelObjects) */
+const LEVEL_PHASE = rev1(0x8017827c, 4, true);
+const WARP_PHASE = 1;
+/* the map's warp-zone layer (sf64-map LayoutRoom) */
+const WARP_ROOM = 2;
+/* Actor gActors[60], Boss gBosses[4] */
+const ACTORS = rev1(0x80163fe0, 4).guest;
+const BOSSES = rev1(0x8016f110, 4).guest;
 /* SaveFile gSaveFile: SaveData.planet[16] leads it */
 const SAVE_PLANETS = rev1(0x80178870, 1).guest;
 /* Play_GetMaxShields: more shield once three gold rings are collected */
@@ -70,7 +98,22 @@ export type Sf64Raw = Record<keyof typeof SF64_LEADS, number> & {
     runMedals?: number[];
     /** Fox's shield, when gPlayer points at a player */
     shields?: number;
+    /** Fox in the world, and the actors around him: only while a level is being played */
+    flight?: Sf64Flight;
 };
+
+/** Where Fox is, read while a level is played (gPlayState PLAY_UPDATE or PLAY_PAUSE). */
+export interface Sf64Flight {
+    /** gLevelMode: 0 on rails, 1 all-range */
+    mode: number;
+    /** gLevelPhase */
+    phase: number;
+    /** pos.x, pos.y, trueZpos: the world the level's objects stand in, in either mode */
+    pos: [number, number, number];
+    /** rot.y + yRot_114, degrees, as the radar draws Fox */
+    headingDeg: number;
+    actors: RawActor[];
+}
 
 function phaseOf(gameState: number): GameState['phase'] {
     if (gameState === GAME_STATE.inGame) return 'in_stage';
@@ -124,18 +167,37 @@ function shieldCounters(raw: Sf64Raw): Record<string, number> {
     };
 }
 
+const FULL_TURN_DEG = 360;
+const wrapDeg = (deg: number) => ((deg % FULL_TURN_DEG) + FULL_TURN_DEG) % FULL_TURN_DEG;
+
+/* Fox and the actors on the map: the layer is the level's mode (roomId), for actors too. */
+function flightOf(flight: Sf64Flight, levelId: string) {
+    const warp = flight.phase === WARP_PHASE && LEVEL_MAPS[levelId]?.warpZone !== undefined;
+    const roomId = warp ? WARP_ROOM : flight.mode;
+    const [x, y, z] = flight.pos;
+    const actors = classifyActors(flight.actors);
+    const onSide = (side: 'npc' | 'enemy') =>
+        actors.filter(a => a.side === side).map(({ side: _side, ...a }) => ({ ...a, roomId }));
+    return {
+        position: { x, y, z, headingDeg: wrapDeg(flight.headingDeg), roomId },
+        enemies: onSide('enemy'),
+        npcs: onSide('npc'),
+    };
+}
+
 /** Raw values in, a GameState out (pure: the tests drive it). */
 export function sf64State(raw: Sf64Raw, asOf: number): GameState {
     const phase = phaseOf(raw.gameState);
     const flying = phase === 'in_stage';
     const inRun = flying || raw.gameState === GAME_STATE.map;
     const save = raw.planets ? saveProgress(raw.planets) : null;
+    const locationId = flying ? (LEVELS[raw.level]?.id ?? `level-${raw.level}`) : 'map';
     return {
         phase,
         provenance: { source: 'ram', asOf },
-        locationId: flying ? (LEVELS[raw.level]?.id ?? `level-${raw.level}`) : 'map',
+        locationId,
         difficulty: raw.expert ? 'expert' : 'normal',
-        position: null,
+        ...(flying && raw.flight ? flightOf(raw.flight, locationId) : { position: null }),
         inventory: [],
         objectives: {},
         flags: save?.flags ?? {},
@@ -160,6 +222,29 @@ function readShields(memory: GameMemory): number | undefined {
     if (pointer === undefined || pointer < RAM_START || pointer >= RAM_END) return undefined;
     const shields = memory.read(BigInt(pointer + PLAYER_SHIELDS), 4)?.readInt32BE(0);
     return shields !== undefined && shields >= 0 && shields <= MAX_SHIELDS_RINGS ? shields : undefined;
+}
+
+const finite = (v: number) => Number.isFinite(v);
+
+/* Fox's position and heading, and the actors, while a level is played; nothing between levels,
+ * when gPlayer still points at the last level's Fox. */
+function readFlight(memory: GameMemory): Sf64Flight | undefined {
+    const playState = readField(memory, PLAY_STATE);
+    const mode = readField(memory, LEVEL_MODE);
+    const phase = readField(memory, LEVEL_PHASE);
+    if ((playState !== PLAY_UPDATE && playState !== PLAY_PAUSE) || mode === null || phase === null) return undefined;
+    const pointer = memory.read(BigInt(PLAYER_POINTER), 4)?.readUInt32BE(0);
+    if (pointer === undefined || pointer < RAM_START || pointer >= RAM_END) return undefined;
+    const player = memory.read(BigInt(pointer), PLAYER_STATE + 4);
+    if (!player || !IN_LEVEL_STATES.has(player.readInt32BE(PLAYER_STATE))) return undefined;
+    const pos: [number, number, number] = [
+        player.readFloatBE(PLAYER_POS),
+        player.readFloatBE(PLAYER_POS + 4),
+        player.readFloatBE(PLAYER_TRUE_Z),
+    ];
+    const headingDeg = player.readFloatBE(PLAYER_ROT_Y) + player.readFloatBE(PLAYER_YROT_114);
+    if (!pos.every(finite) || !finite(headingDeg)) return undefined;
+    return { mode, phase, pos, headingDeg, actors: readActors(memory, ACTORS, BOSSES) };
 }
 
 const readWords = (memory: GameMemory, guest: number, count: number) => {
@@ -189,11 +274,13 @@ function readRaw(memory: GameMemory): Sf64Raw | null {
     const planets = memory.read(BigInt(SAVE_PLANETS), SAVE_SLOTS.length);
     const runMedals = readWords(memory, MISSION_MEDALS, MISSIONS_PER_RUN);
     const shields = readShields(memory);
+    const flight = readFlight(memory);
     return {
         ...raw,
         ...(planets ? { planets: SAVE_SLOTS.map((_, i) => planets.readUInt8(i)) } : {}),
         ...(runMedals ? { runMedals } : {}),
         ...(shields === undefined ? {} : { shields }),
+        ...(flight ? { flight } : {}),
     };
 }
 

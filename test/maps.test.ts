@@ -249,10 +249,9 @@ describe('the Lylat route chart', () => {
     const outputs = sf64Extractor().buildAsset('lylat', [file('sf64.z64', sf64)]);
     const locations = outputs.flatMap(o => (o.kind === 'location' ? [o] : []));
 
-    it('is valid, and every level the reader reports shows it', () => {
+    it('is valid, and shows on the map screen and the levels without their own map', () => {
         for (const o of outputs) expect(AssetOutputSchema.safeParse(o).success).toBe(true);
-        expect(locations.map(l => l.id)).toEqual(expect.arrayContaining(['map', 'corneria', 'venom-andross', 'sector-x']));
-        expect(locations.map(l => l.id)).not.toContain('level-4');
+        expect(locations.map(l => l.id)).toEqual(['map', 'versus']);
     });
 
     it("counts a planet's pin collected once its medal is saved", () => {

@@ -1,12 +1,13 @@
 import type { Condition, FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { planetFlag } from './star-fox-64.js';
 import { LEVELS, PATHS, SAVE_SLOTS, type SaveSlotId } from './sf64-data.js';
+import { LEVEL_MAPS } from './sf64-level.js';
 
 /*
  * The Lylat system as a route chart: planets by stage, bottom (Corneria) to top (Venom), easy
  * routes to the left and hard ones to the right, joined by the map's paths in their colours. A
- * schematic drawn from the route facts (sf64-data PATHS), not the game's own map: every level
- * shows it, and each planet's pin counts as collected once its medal is in the save.
+ * schematic drawn from the route facts (sf64-data PATHS), not the game's own map: the map screen
+ * shows it (levels have their own maps, sf64-map), and each planet's pin counts as collected once its medal is in the save.
  */
 
 export const CHART_ID = 'lylat';
@@ -131,9 +132,10 @@ const LEVEL_NAMES: Readonly<Record<string, string>> = {
 const nameOf = (id: string) =>
     LEVEL_NAMES[id] ?? SAVE_SLOTS.find(s => s.id === id)?.name ?? id;
 
-/** The chart, and a location for every level that shows it (unused level slots are left out). */
+/** The chart, and a location for the map screen and every level without its own map (unused
+ * level slots are left out). */
 export function chartLocations(): { drawing: FloorplanDrawing; locations: Array<[string, LocalManifest['locations'][string]]> } {
-    const ids = ['map', ...LEVELS.filter(l => !l.id.startsWith('level-')).map(l => l.id)];
+    const ids = ['map', ...LEVELS.filter(l => !l.id.startsWith('level-') && !LEVEL_MAPS[l.id]).map(l => l.id)];
     const layer = {
         id: CHART_ID,
         name: 'Lylat routes',
