@@ -6,7 +6,9 @@ import { hm64Pack } from './hm64-pack.js';
 import { kirby64Source } from './kirby-64.js';
 import { kirby64Pack } from './kirby64-pack.js';
 import { mk64Source } from './mario-kart-64.js';
+import { mp3Source } from './mario-party-3.js';
 import { mk64Pack } from './mk64-pack.js';
+import { mp3Pack } from './mp3-pack.js';
 import { pm64Source } from './paper-mario-64.js';
 import { pm64Pack } from './pm64-pack.js';
 import { q64Pack } from './q64-pack.js';
@@ -22,7 +24,7 @@ import { sf64Source } from './star-fox-64.js';
  */
 const plugin: PluginModule = {
     id: 'n64',
-    packs: [mk64Pack, sf64Pack, pm64Pack, dm64Pack, ssbPack, hm64Pack, kirby64Pack, q64Pack],
-    sources: [mk64Source, sf64Source, pm64Source, dm64Source, ssbSource, hm64Source, kirby64Source, q64Source],
+    packs: [mk64Pack, sf64Pack, pm64Pack, dm64Pack, ssbPack, hm64Pack, kirby64Pack, q64Pack, mp3Pack],
+    sources: [mk64Source, sf64Source, pm64Source, dm64Source, ssbSource, hm64Source, kirby64Source, q64Source, mp3Source],
 };
 export default plugin;

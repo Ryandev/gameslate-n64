@@ -1,0 +1,76 @@
+{
+  "game": "mario-party-3",
+  "gameslate": "${GAMESLATE}",
+  "emulator": {
+    "command": [
+      "${GOPHER64}",
+      "${N64_ROMS}/Mario Party 3 (U) [!].z64"
+    ]
+  },
+  "steps": [
+    {
+      "press": "Return",
+      "holdMs": 150,
+      "until": {
+        "peek": "0x800ce200:4",
+        "equals": 121
+      },
+      "maxTries": 60
+    },
+    {
+      "press": [
+        "Return",
+        "Shift_L"
+      ],
+      "holdMs": 150,
+      "until": {
+        "peek": "0x800ce200:4",
+        "equals": 119
+      },
+      "maxTries": 40
+    },
+    {
+      "waitMs": 3000
+    },
+    {
+      "press": [
+        "a",
+        "Shift_L"
+      ],
+      "holdMs": 200,
+      "until": {
+        "peek": "0x800ce200:4",
+        "equals": 120
+      },
+      "maxTries": 40
+    },
+    {
+      "press": "Shift_L",
+      "holdMs": 150,
+      "until": {
+        "state": {
+          "phase": "in_stage",
+          "variant": "board"
+        },
+        "times": 3
+      },
+      "maxTries": 200
+    },
+    {
+      "waitMs": 3000
+    },
+    {
+      "frame": "mp3-party-board.png"
+    }
+  ],
+  "ui": "http://localhost:4310/#token=${GAMESLATE_TOKEN}",
+  "settleMs": 0,
+  "expect": {
+    "phase": "in_stage",
+    "variant": "board",
+    "counters": {
+      "turn": 1
+    }
+  },
+  "timeoutMs": 600000
+}

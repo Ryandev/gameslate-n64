@@ -1,0 +1,61 @@
+{
+  "decomp": "${MP3_DECOMP}",
+  "symbolFiles": [
+    "symbol_addrs.txt"
+  ],
+  "includes": [
+    "common.h",
+    "game/gamework_data.h",
+    "enums.h",
+    "game/board.h"
+  ],
+  "stubHeaders": [
+    "ld_addrs.h"
+  ],
+  "clang": {
+    "args": [
+      "--target=mips-unknown-linux-gnu",
+      "-mabi=32",
+      "-fno-pic",
+      "-std=gnu89",
+      "-fsigned-char",
+      "-D_LANGUAGE_C",
+      "-DF3DEX_GBI_2",
+      "-ffreestanding",
+      "-nostdinc",
+      "-isystem",
+      "${CLANG_INCLUDE}",
+      "-Iinclude",
+      "-Isrc",
+      "-Wno-everything"
+    ]
+  },
+  "symbols": [
+    "omovl",
+    "GwSystem",
+    "GwPlayer"
+  ],
+  "offsets": [
+    "GW_SYSTEM.playMode",
+    "GW_SYSTEM.current_board_index",
+    "GW_SYSTEM.total_turns",
+    "GW_SYSTEM.current_turn",
+    "GW_SYSTEM.current_player_index",
+    "GW_SYSTEM.bank_coins",
+    "GW_PLAYER.chr",
+    "GW_PLAYER.stat",
+    "GW_PLAYER.coin",
+    "GW_PLAYER.star",
+    "GW_PLAYER.itemNo"
+  ],
+  "sizes": [
+    "GW_PLAYER"
+  ],
+  "expectSizes": {
+    "GW_PLAYER": "0x38"
+  },
+  "constants": {
+    "PLAYER_IS_CPU": "PLAYER_IS_CPU",
+    "ITEM_NONE": "ITEM_NONE"
+  }
+}
