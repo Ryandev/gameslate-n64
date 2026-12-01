@@ -10,6 +10,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { COURSES } from '../plugin/fzx-data.ts';
 import { HM64_MAPS } from '../plugin/hm64-maps.ts';
 import { levelId, WORLDS } from '../plugin/kirby-64.ts';
 import { BOARDS, MINIGAME_NAMES, OVERLAYS } from '../plugin/mp3-data.ts';
@@ -37,6 +38,18 @@ function kirbyLocations(): Locations {
     return out;
 }
 
+function fzxLocations(): Locations {
+    const out: Locations = {};
+    for (const c of COURSES) out[c.id] = { name: c.name };
+    /* the X Cup's six courses are generated per run; edit courses are the player's own */
+    for (let i = 1; i <= 6; i++) {
+        out[`x-cup-${i}`] = { name: `X Cup race ${i}` };
+        out[`edit-course-${i}`] = { name: `Edit course ${i}` };
+    }
+    out['death-race'] = { name: 'Death Race' };
+    return out;
+}
+
 function mp3Locations(): Locations {
     const out: Locations = {};
     for (const b of BOARDS) out[b.id] = { name: b.name };
@@ -55,6 +68,7 @@ const SPECS = [
     { id: 'kirby-64', title: 'Kirby 64: The Crystal Shards', romIds: ['NK4E.0'], locations: kirbyLocations() },
     { id: 'quest-64', title: 'Quest 64', romIds: ['NETE.0'], locations: fromMap(Q64_MAPS) },
     { id: 'mario-party-3', title: 'Mario Party 3', romIds: ['NMVE.0'], locations: mp3Locations() },
+    { id: 'f-zero-x', title: 'F-Zero X', romIds: ['CFZE.0'], locations: fzxLocations() },
 ];
 
 const out = process.argv[2];

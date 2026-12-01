@@ -1,0 +1,51 @@
+{
+  "game": "f-zero-x",
+  "gameslate": "${GAMESLATE}",
+  "emulator": {
+    "command": [
+      "${GOPHER64}",
+      "${FZX_ROM}"
+    ]
+  },
+  "steps": [
+    {
+      "waitFor": { "peek": "0x800dce44:4", "equals": 32768, "times": 2 },
+      "timeoutMs": 60000,
+      "everyMs": 1000
+    },
+    {
+      "press": "Return",
+      "holdMs": 150,
+      "until": { "peek": "0x800dce44:4", "equals": 32775, "times": 2 },
+      "maxTries": 40
+    },
+    {
+      "press": "Up",
+      "holdMs": 150,
+      "until": { "peek": "0x800cd380:4", "equals": 0 },
+      "maxTries": 10
+    },
+    {
+      "press": ["Shift_L", "Return"],
+      "holdMs": 150,
+      "until": { "state": { "phase": "in_stage", "variant": "grand_prix" }, "times": 3 },
+      "maxTries": 120
+    },
+    { "press": "Shift_L", "holdMs": 6000 },
+    { "frame": "fzx-gp-start.png" }
+  ],
+  "settleMs": 0,
+  "expect": {
+    "phase": "in_stage",
+    "locationId": "mute-city",
+    "variant": "grand_prix",
+    "difficulty": "novice",
+    "counters": {
+      "lap": 1,
+      "laps": 3,
+      "place": { "min": 1, "max": 30 },
+      "energy": { "min": 1, "max": 1000 },
+      "raceTime": { "min": 0.1, "max": 20 }
+    }
+  }
+}

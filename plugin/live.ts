@@ -1,6 +1,8 @@
 import type { PluginModule } from '@gameslate/sdk/plugin';
 import { dm64Pack } from './dm64-pack.js';
 import { dm64Source } from './dr-mario-64.js';
+import { fzxSource } from './f-zero-x.js';
+import { fzxPack } from './fzx-pack.js';
 import { hm64Source } from './harvest-moon-64.js';
 import { hm64Pack } from './hm64-pack.js';
 import { kirby64Source } from './kirby-64.js';
@@ -24,7 +26,7 @@ import { sf64Source } from './star-fox-64.js';
  */
 const plugin: PluginModule = {
     id: 'n64',
-    packs: [mk64Pack, sf64Pack, pm64Pack, dm64Pack, ssbPack, hm64Pack, kirby64Pack, q64Pack, mp3Pack],
-    sources: [mk64Source, sf64Source, pm64Source, dm64Source, ssbSource, hm64Source, kirby64Source, q64Source, mp3Source],
+    packs: [mk64Pack, sf64Pack, pm64Pack, dm64Pack, ssbPack, hm64Pack, kirby64Pack, q64Pack, mp3Pack, fzxPack],
+    sources: [mk64Source, sf64Source, pm64Source, dm64Source, ssbSource, hm64Source, kirby64Source, q64Source, mp3Source, fzxSource],
 };
 export default plugin;
