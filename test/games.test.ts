@@ -104,12 +104,13 @@ describe('Mario Kart 64', () => {
         expect(state?.flags).toMatchObject({ gp_100cc_mushroom_gold: true });
     });
 
-    it('opens the Extra cups only with 150cc gold in every cup', () => {
+    it('lists the Extra (mirror) cups from the start, with their unlock rule', () => {
+        /* 2026-12-01: mirror mode (Extra) is listed from the start, its unlock rule in the detail */
         const extra = mk64Pack.catalogue.missions.find(m => m.id === 'gp_extra_star');
-        expect(extra?.availableWhen).toEqual({
-            all: ['mushroom', 'flower', 'star', 'special'].map(cup => ({ flag: `gp_150cc_${cup}_gold` })),
-        });
-        expect(mk64Pack.catalogue.missions.find(m => m.id === 'gp_150cc_star')?.availableWhen).toBeUndefined();
+        expect(extra?.availableWhen).toBeUndefined();
+        expect(extra?.section).toBe('Extra (Mirror) Grand Prix');
+        expect(extra?.detail).toMatch(/Mirror mode: unlocks with a gold trophy in every 150cc cup/);
+        expect(mk64Pack.catalogue.missions.find(m => m.id === 'gp_150cc_star')?.detail).not.toMatch(/Mirror/);
     });
 
     it.each([
@@ -119,6 +120,39 @@ describe('Mario Kart 64', () => {
     ])('reports the kart on %s', (_, mirror, expected) => {
         const state = mk64State({ ...MK64_RACING, mirror, yaw: 0x4000 }, [-12.5, 3, 40], 0);
         expect(state.position).toMatchObject(expected);
+    });
+
+    it.each([
+        ['a normal course', 0, { x: 30, z: -5, headingDeg: 180 }],
+        ['a mirrored (Extra) course', 1, { x: -30, z: -5, headingDeg: -180 }],
+    ])('puts the rival karts on %s on the map, named by driver', (_, mirror, expected) => {
+        const rivals = [
+            { slot: 1, driver: 7, human: false, pos: [30, 2, -5] as [number, number, number], yaw: 0x8000 },
+            { slot: 2, driver: 1, human: true, pos: [30, 2, -5] as [number, number, number], yaw: 0x8000 },
+        ];
+        const state = mk64State({ ...MK64_RACING, mirror, rivals }, null, 0);
+        expect(state.enemies).toEqual([
+            { id: 'kart-1', label: 'Bowser', y: 2, ...expected },
+            { id: 'kart-2', label: 'Luigi (P3)', y: 2, ...expected },
+        ]);
+        expect(mk64State({ ...MK64_RACING, gameState: 1, rivals }, null, 0).enemies).toBeUndefined();
+    });
+
+    it('reads the karts that exist in gPlayers[1..7], with their driver and type', () => {
+        const c = console64('NKTE.0');
+        c.write(MK64_FIELDS.gameState.guest, 4, 4);
+        c.write(MK64_FIELDS.raceState.guest, 4, 3);
+        const kart = (slot: number) => 0x800f6990 + slot * 0xdd8;
+        c.write(kart(2), 2, 0x8000 | 0x1000);
+        c.write(kart(2) + 0x254, 2, 5);
+        c.writeFloat(kart(2) + 0x14, 100);
+        c.writeFloat(kart(2) + 0x1c, -20);
+        c.write(kart(2) + 0x2e, 2, 0x4000);
+        /* slot 3 has a driver but no PLAYER_EXISTS bit: an empty slot */
+        c.write(kart(3) + 0x254, 2, 6);
+        expect(mk64Source.createSession(c.memory)?.poll()?.enemies).toEqual([
+            { id: 'kart-2', label: 'Wario', x: 100, y: 0, z: -20, headingDeg: 90 },
+        ]);
     });
 
     it("reads Player 1's position while racing", () => {

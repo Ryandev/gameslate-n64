@@ -20,6 +20,14 @@ const PLAYER_POS = 0x14;
 /* Vec3s rotation: [1] is the yaw, a binary angle (0x10000 a full turn) */
 const PLAYER_YAW = 0x2c + 2;
 const FULL_TURN = 0x10000;
+/* gPlayers[0..7]: every kart in the race, human or CPU (tools/probe-mk64.c) */
+const PLAYER_SIZE = 0xdd8;
+const PLAYER_COUNT = 8;
+const PLAYER_TYPE = 0x0;
+const PLAYER_CHARACTER = 0x254;
+/* Player.type bits (defines.h) */
+const PLAYER_EXISTS = 0x8000;
+const PLAYER_HUMAN = 0x4000;
 /* playerHUD[0] (hud_player): race time and lap durations, in centiseconds */
 const HUD_1 = 0x8018ca70;
 const HUD_RACE_TIME = 0x8;
@@ -73,7 +81,20 @@ export type Mk64Raw = Record<keyof typeof MK64_FIELDS, number> & {
     gpPoints?: number[];
     /** best 3-lap time-trial record per course id, centiseconds, or null for none */
     recordsCs?: Array<number | null>;
+    /** the other karts in the race (gPlayers[1..7] that exist) */
+    rivals?: Mk64Rival[];
 };
+
+/** Another kart in the race, as read from its Player. */
+export interface Mk64Rival {
+    /** gPlayers index */
+    slot: number;
+    /** characterId (DRIVERS) */
+    driver: number;
+    human: boolean;
+    pos: [number, number, number];
+    yaw: number;
+}
 
 function phaseOf(raw: Mk64Raw): GameState['phase'] {
     if (raw.gameState === GAME_STATE.racing) {
@@ -136,11 +157,25 @@ const recordCounters = (recordsCs: ReadonlyArray<number | null> = []) =>
 
 /* Where the kart is on the course as the map draws it: a mirrored (Extra) course is the normal
  * one with x negated, so x and the heading flip back. */
-function positionOf(raw: Mk64Raw, [x, y, z]: [number, number, number]) {
-    const degrees = (raw.yaw / FULL_TURN) * 360;
-    return raw.mirror
+function positionOf(mirror: number, yaw: number, [x, y, z]: [number, number, number]) {
+    const degrees = (yaw / FULL_TURN) * 360;
+    return mirror
         ? { x: -x, y, z, headingDeg: -degrees }
         : { x, y, z, headingDeg: degrees };
+}
+
+/* A rival kart as a map actor: the driver's name, and "(P2)" for another human in Versus. */
+function rivalActor(mirror: number, rival: Mk64Rival) {
+    const { x, y, z, headingDeg } = positionOf(mirror, rival.yaw, rival.pos);
+    const name = DRIVERS[rival.driver]?.name ?? `Driver ${rival.driver}`;
+    return {
+        id: `kart-${rival.slot}`,
+        label: rival.human ? `${name} (P${rival.slot + 1})` : name,
+        x,
+        y,
+        z,
+        headingDeg,
+    };
 }
 
 /** Raw values in, a GameState out (pure: the tests drive it). */
@@ -160,7 +195,8 @@ export function mk64State(
         locationId: racing ? (COURSES[raw.course]?.id ?? `course-${raw.course}`) : 'menus',
         difficulty: CLASSES[raw.cc]?.id,
         variant: MODES[raw.mode],
-        position: racing && pos ? positionOf(raw, pos) : null,
+        position: racing && pos ? positionOf(raw.mirror, raw.yaw, pos) : null,
+        ...(racing && raw.rivals ? { enemies: raw.rivals.map(r => rivalActor(raw.mirror, r)) } : {}),
         inventory: racing
             ? [...(driver ? [`driver_${driver}`] : []), ...(item ? [`item_${item}`] : [])]
             : [],
@@ -195,6 +231,31 @@ function readSave(memory: GameMemory): Pick<Mk64Raw, 'gpPoints' | 'recordsCs'> {
     return { gpPoints: [0, 1, 2, 3].map(cc => save.readUInt8(SAVE_GP_POINTS + cc)), recordsCs };
 }
 
+/* gPlayers[1..7] that exist; a kart that can't be read is left off, not guessed */
+function readRivals(memory: GameMemory): Mk64Rival[] {
+    const rivals: Mk64Rival[] = [];
+    for (let slot = 1; slot < PLAYER_COUNT; slot++) {
+        const base = PLAYER_1 + slot * PLAYER_SIZE;
+        const head = memory.read(BigInt(base), PLAYER_YAW + 2);
+        const character = memory.read(BigInt(base + PLAYER_CHARACTER), 2);
+        if (!head || !character) continue;
+        const type = head.readUInt16BE(PLAYER_TYPE);
+        if ((type & PLAYER_EXISTS) === 0) continue;
+        rivals.push({
+            slot,
+            driver: character.readUInt16BE(0),
+            human: (type & PLAYER_HUMAN) !== 0,
+            pos: [
+                head.readFloatBE(PLAYER_POS),
+                head.readFloatBE(PLAYER_POS + 4),
+                head.readFloatBE(PLAYER_POS + 8),
+            ],
+            yaw: head.readInt16BE(PLAYER_YAW),
+        });
+    }
+    return rivals;
+}
+
 function readRaw(memory: GameMemory): Mk64Raw | null {
     const r = (f: Field) => readField(memory, f);
     const F = MK64_FIELDS;
@@ -218,6 +279,7 @@ function readRaw(memory: GameMemory): Mk64Raw | null {
         ...raw,
         ...(laps ? { lapCs: [0, 4, 8].map(at => laps.readUInt32BE(at)) } : {}),
         ...readSave(memory),
+        ...(raw.gameState === GAME_STATE.racing ? { rivals: readRivals(memory) } : {}),
     };
 }
 

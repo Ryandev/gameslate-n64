@@ -9,6 +9,7 @@
  */
 #include <ultra64.h>
 #include "common_structs.h"
+#include "defines.h"
 
 #define P(name, value) const int probe_##name = (value)
 P(sizeof_Player, sizeof(Player));
@@ -38,3 +39,10 @@ P(courseVtx_ca, (int)__builtin_offsetof(CourseVtx, ca));
 P(sizeof_TrackSections, sizeof(TrackSections));
 P(sizeof_TrackPathPoint, sizeof(TrackPathPoint));
 P(sizeof_ActorSpawnData, sizeof(struct ActorSpawnData));
+/* the other racers on the map: each Player's type bits and driver */
+P(player_type, (int)__builtin_offsetof(Player, type));
+P(player_characterId, (int)__builtin_offsetof(Player, characterId));
+P(player_size, (int)sizeof(Player));
+P(flag_exists, PLAYER_EXISTS);
+P(flag_human, PLAYER_HUMAN);
+P(flag_cpu, PLAYER_CPU);
