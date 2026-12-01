@@ -66,15 +66,19 @@ Script the route per game as inputs plus checks, such as "Start until game state
   version, and it needs a person to make it. Keep saves and states out of the repo: they're game
   data.
 - **Replaying a TAS (N64, BizHawk `.bk2`)**: `gameslate drive tas <movie.bk2> <rom> <frame>,…
-  --retroarch <AppImage> --core <mupen64plus_next.so>` replays it in RetroArch, unattended, and
+  --retroarch <AppImage> --core <…_libretro.so>` replays it in RetroArch, unattended, and
   leaves a snapshot per frame in `~/.cache/gameslate/snapshots/` (state, EEPROM, `rdram.bin`,
   `screen.png`); later runs start from the nearest one. Diff `rdram.bin` before and after an
   event the screen shows (a fruit eaten, a hit) for candidate addresses, then confirm each in the
   decomp. Before trusting a frame, prove the replay is in sync: check moments the run must hit
-  (a menu choice, a random roll it stops on, a count) in memory and on the screen. Limits:
-  it stops before the movie's first reset, and sticks past ±119 are clamped (counted in the
-  output); the game can tell (`docs/emulator-driving.md`). Fetch the movie on demand and keep
-  it, and the snapshots, out of every repo.
+  (a menu choice, a random roll it stops on, a count) in memory and on the screen, and compare
+  the game's own frame counter between cores. Limits: it stops before the movie's first reset;
+  `mupen64plus_next` (resumable, screens via angrylion) clamps sticks past ±119, which the game
+  can tell; `parallel_n64` sends −128..127 exactly (`--options <file>` sets its RSP/video) but
+  only plays from power-on, and booted slower than the movie expects. Neither kept Yoshi's
+  Story's 100% movie in sync (`docs/emulator-driving.md`), so use the snapshots for diffing real
+  events, not "frame N is event X". Fetch the movie on demand and keep it, and the snapshots,
+  out of every repo.
 - **RetroArch** can load a state at start (`-e <slot>`), answers network commands and takes the
   network RetroPad. Its mupen64plus-next core crashed on one dev machine with one build and ran
   for an hour with another (`stable-cores`): check that it boots a game first. Under it,
