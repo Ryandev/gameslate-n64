@@ -17,6 +17,20 @@ const RACING: Wr64Raw = {
 };
 
 describe('Wave Race 64', () => {
+    /* review: crossing the line (0x29), a 2P finish or retire (0x2A, 0x2C), a quit (0x2B) and 0x2D
+     * keep the rider on course until the results; the final place mustn't drop out */
+    it.each([C.GAME_STATE_29, C.GAME_STATE_2A, C.GAME_STATE_2B, C.GAME_STATE_2C, C.GAME_STATE_2D])(
+        'reads the race after the line (state %i) as the race',
+        gameState => {
+            expect(wr64State({ ...RACING, gameState }, 0)).toMatchObject({
+                phase: 'in_stage',
+                locationId: 'sunny-beach',
+                variant: 'championship',
+                counters: { place: 2 },
+            });
+        },
+    );
+
     it.each([
         [
             'a Championship race',
@@ -28,16 +42,6 @@ describe('Wave Race 64', () => {
         ['Stunt Mode', { ...RACING, gameMode: C.GMODE_STUNT }, { variant: 'stunt' }],
         ['Stunt Mode at Dolphin Park', { ...RACING, gameMode: C.GMODE_STUNT, course: C.DOLPHIN_PARK }, { locationId: 'dolphin-park', variant: 'stunt' }],
         ['the warm-up', { ...RACING, course: C.DOLPHIN_PARK }, { locationId: 'dolphin-park', variant: 'warm_up' }],
-        /* review: crossing the line (0x29), a 2P finish or retire (0x2A, 0x2C), a quit (0x2B) and 0x2D
-         * keep the rider on course until the results; the final place mustn't drop out */
-        ...[C.GAME_STATE_29, C.GAME_STATE_2A, C.GAME_STATE_2B, C.GAME_STATE_2C, C.GAME_STATE_2D].map(
-            gameState =>
-                [
-                    `the race after the line (state ${gameState})`,
-                    { ...RACING, gameState },
-                    { phase: 'in_stage', locationId: 'sunny-beach', variant: 'championship', counters: { place: 2 } },
-                ] as const,
-        ),
         ['the pause menu', { ...RACING, pauseOption: 0 }, { phase: 'paused', locationId: 'sunny-beach' }],
         ['the race results', { ...RACING, gameState: C.GAME_STATE_RACE_RESULTS }, { phase: 'menu', locationId: 'sunny-beach', flags: { results: true } }],
         ['the stunt results', { ...RACING, gameMode: C.GMODE_STUNT, gameState: C.GAME_STATE_STUNT_MODE_RESULTS }, { phase: 'menu', variant: 'stunt' }],
