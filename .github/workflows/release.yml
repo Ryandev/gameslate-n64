@@ -1,0 +1,35 @@
+name: Release
+
+# Tag vX.Y.Z (matching package.json and plugin/manifest.json) to publish the built plugin.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: corepack enable
+      - run: yarn install
+      - run: yarn typecheck && yarn test
+      - name: Check the tag matches the plugin's version
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          test "$(node -p "require('./plugin/manifest.json').version")" = "$v"
+          test "$(node -p "require('./package.json').version")" = "$v"
+      - run: yarn build && yarn validate
+      - name: Package
+        run: |
+          cd dist && zip -r "../n64-${GITHUB_REF_NAME#v}.zip" n64
+          cd .. && sha256sum "n64-${GITHUB_REF_NAME#v}.zip" > "n64-${GITHUB_REF_NAME#v}.zip.sha256"
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" n64-*.zip n64-*.zip.sha256 --title "n64 $GITHUB_REF_NAME" --generate-notes
