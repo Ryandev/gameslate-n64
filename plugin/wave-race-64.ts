@@ -45,7 +45,17 @@ export interface Wr64Raw {
 /* game.h's GAME_NOT_PAUSED: gCurrentPauseMenuOption == -1 */
 const NOT_PAUSED = -1;
 
-/* func_8009345C enters GAME_STATE_TIME_TRIAL for every mode's race, so it is the race state */
+/* func_8009345C enters GAME_STATE_TIME_TRIAL for every mode's race, so it is the race state. The
+ * finish line, a retire and a quit move on to GAME_STATE_29-2D (func_i1_802C6DCC and siblings),
+ * which func_800922E4 runs as the race until the results screen: the rider is still on course. */
+const RACE_STATES: ReadonlySet<number> = new Set([
+    C.GAME_STATE_RACE,
+    C.GAME_STATE_29,
+    C.GAME_STATE_2A,
+    C.GAME_STATE_2B,
+    C.GAME_STATE_2C,
+    C.GAME_STATE_2D,
+]);
 const RESULTS_STATES: ReadonlySet<number> = new Set([
     C.GAME_STATE_TIME_TRIALS_RESULTS,
     C.GAME_STATE_RACE_RESULTS,
@@ -77,12 +87,12 @@ function phaseOf(raw: Wr64Raw): GameState['phase'] {
     if (raw.gameState === C.GAME_STATE_BOOT_UP) return 'loading';
     if (TITLE_STATES.has(raw.gameState)) return 'title';
     if (CEREMONY_STATES.has(raw.gameState)) return 'cutscene';
-    if (raw.gameState === C.GAME_STATE_RACE) return raw.pauseOption === NOT_PAUSED ? 'in_stage' : 'paused';
+    if (RACE_STATES.has(raw.gameState)) return raw.pauseOption === NOT_PAUSED ? 'in_stage' : 'paused';
     /* the results screens: GameState has no results phase, so they read as a menu over the course */
     return 'menu';
 }
 
-const onCourse = (raw: Wr64Raw) => raw.gameState === C.GAME_STATE_RACE || RESULTS_STATES.has(raw.gameState);
+const onCourse = (raw: Wr64Raw) => RACE_STATES.has(raw.gameState) || RESULTS_STATES.has(raw.gameState);
 
 /* Place against other riders (Championship, 2P VS) and laps (not Stunt Mode, which runs one) */
 function raceCounters(raw: Wr64Raw, mode: ModeId): Record<string, number> {
