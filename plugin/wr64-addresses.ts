@@ -2,7 +2,7 @@
  * Addresses from the triage-Wave-Race-64 decompilation (commit 28f6c6a), by
  * gameslate-plugin addresses wr64-addresses.json:
  * - symbols from build/waverace64.us.rev1.map;
- * - offsets, sizes and constants from a probe of global.h,
+ * - offsets, sizes and constants from a probe of global.h, wr64dma.h,
  *   compiled by clang-18 --target=mips-unknown-linux-gnu -mabi=32 -fno-pic -std=gnu89 -funsigned-char -D_LANGUAGE_C -DLANGUAGE_C -D_FINALROM -DTARGET_N64 -DVERSION_US=1 -D_MIPS_SZINT=32 -D_MIPS_SZLONG=32 -D_MIPS_SZPTR=32 -ffreestanding -nostdinc -isystem /usr/lib/llvm-18/lib/clang/18/include -Wno-everything.
  * Generated: rerun `gameslate-plugin addresses` rather than editing.
  */
@@ -17,6 +17,13 @@ export const SYMBOLS = {
     D_801CE608: 0x801ce608,
     D_801C2938: 0x801c2938,
     D_801C3C60: 0x801c3c60,
+    gRiders: 0x801982f0,
+    D_80192690: 0x80192690,
+    D_800D45EC: 0x800d45ec,
+    D_800DC698: 0x800dc698,
+    D_800D6334: 0x800d6334,
+    D_800D63AC: 0x800d63ac,
+    D_800D6424: 0x800d6424,
 } as const;
 
 export const OFFSETS = {
@@ -24,12 +31,20 @@ export const OFFSETS = {
     "RiderStruct.lapCount": 0x0,
     "RiderStruct.racePosition": 0x4,
     "struct UnkStruct_801C3C60.unk0.currentRider": 0x4,
+    "UnkStruct_80192690.unk44": 0x44,
+    "UnkStruct_80192690.unk6C": 0x6c,
+    "UnkStruct_80192690.unk74": 0x74,
+    "DmaEntry.segRomStart": 0x0,
+    "DmaEntry.segRomEnd": 0x4,
+    "DmaEntry.flag": 0x8,
 } as const;
 
 export const SIZES = {
     Game_801CE608: 0x18,
     RiderStruct: 0x378,
     "struct UnkStruct_801C3C60": 0xe8,
+    UnkStruct_80192690: 0x1718,
+    DmaEntry: 0x10,
 } as const;
 
 export const CONSTANTS = {
@@ -61,4 +76,5 @@ export const CONSTANTS = {
     SOUTHERN_ISLAND: 8,
     RIDER_RHAYAMI: 0,
     RIDER_MJETER: 3,
+    COURSE_COUNT: 9,
 } as const;

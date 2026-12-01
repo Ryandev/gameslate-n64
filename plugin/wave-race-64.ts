@@ -11,8 +11,15 @@ import { isComplete } from './leads.js';
  * checked at 0x378, which compiled code also indexes by: `li 888` in func_80078264).
  *
  * Player 1 is rider slot 0: the game indexes the human's slot by D_800D48DC, which is
- * initialised to 0 and never written in this build (no store to it anywhere in the ELF).
+ * initialised to 0 and never written in this build (no store to it anywhere in the ELF). Player 2
+ * is slot 1 the same way (D_800D48E0, initialised to 1, never stored).
  * The decomp names no race time, stunt score or save layout yet, so none is read.
+ *
+ * Positions: the decomp doesn't name them. Each slot's jet ski is D_80192690[slot]
+ * (UnkStruct_80192690, 0x1718 bytes: func_80085EEC points D_801C3C50 at it, a ×0x1718 in the
+ * compiled code). Its unk44 Vec3f is the world position: func_80080864 looks up the water height
+ * at (unk44.x, unk44.z) and compares unk44.y with the water level. unk6C/unk74 is the facing on
+ * the water: the same function looks 512 units ahead along (unk6C, unk74).
  */
 
 export const GAME_ID = 'wave-race-64';
@@ -40,6 +47,19 @@ export interface Wr64Raw {
         /** D_801C3C60[0].currentRider (RiderId), set per slot by func_800890B4 */
         riderId: number;
     };
+    /** every slot on the water (gRiders of them), slot 0 first; read only on the course */
+    riders?: Wr64Rider[];
+}
+
+/** One slot's jet ski. */
+export interface Wr64Rider {
+    slot: number;
+    /** D_801C3C60[slot].currentRider (RiderId) */
+    riderId: number;
+    /** D_80192690[slot].unk44: x, y (up), z */
+    pos: [number, number, number];
+    /** D_80192690[slot].unk6C and .unk74: the facing's x and z */
+    facing: [number, number];
 }
 
 /* game.h's GAME_NOT_PAUSED: gCurrentPauseMenuOption == -1 */
@@ -92,7 +112,7 @@ function phaseOf(raw: Wr64Raw): GameState['phase'] {
     return 'menu';
 }
 
-const onCourse = (raw: Wr64Raw) => RACE_STATES.has(raw.gameState) || RESULTS_STATES.has(raw.gameState);
+const onCourse = (raw: Pick<Wr64Raw, 'gameState'>) => RACE_STATES.has(raw.gameState) || RESULTS_STATES.has(raw.gameState);
 
 /* Place against other riders (Championship, 2P VS) and laps (not Stunt Mode, which runs one) */
 function raceCounters(raw: Wr64Raw, mode: ModeId): Record<string, number> {
@@ -106,11 +126,36 @@ function raceCounters(raw: Wr64Raw, mode: ModeId): Record<string, number> {
     return counters;
 }
 
+/* the slot the game gives player 2 (D_800D48E0) */
+const P2_SLOT = 1;
+const DEG_PER_RAD = 180 / Math.PI;
+
+/* World x/y/z, and the heading as the game's own angles run: θ faces along (sin θ, cos θ) in x/z,
+ * as func_80071E70 turns a buoy's angle into its unk70/unk74. */
+function placeOf(rider: Wr64Rider) {
+    const [x, y, z] = rider.pos;
+    return { x, y, z, headingDeg: Math.atan2(rider.facing[0], rider.facing[1]) * DEG_PER_RAD };
+}
+
+/* Another jet ski as a map actor: its rider's name, and "(P2)" for the other human in 2P VS. */
+function riderActor(rider: Wr64Rider, mode: ModeId) {
+    const name = RIDERS[rider.riderId]?.name ?? `Rider ${rider.riderId}`;
+    return {
+        id: `rider-${rider.slot}`,
+        label: mode === 'vs' && rider.slot === P2_SLOT ? `${name} (P2)` : name,
+        ...placeOf(rider),
+    };
+}
+
 /** Raw values in, a GameState out (pure: the tests drive it). */
 export function wr64State(raw: Wr64Raw, asOf: number): GameState {
     const course = COURSES[raw.course];
     const mode = onCourse(raw) && course ? modeOf(raw.gameMode, raw.course) : undefined;
     const rider = RIDERS[raw.rider.riderId];
+    const riders = mode ? (raw.riders ?? []) : [];
+    /* a slot that couldn't be read is missing, so player 1 is found by slot, not by order */
+    const p1 = riders.find(r => r.slot === 0);
+    const others = riders.filter(r => r.slot !== 0);
     return {
         phase: phaseOf(raw),
         provenance: { source: 'ram', asOf },
@@ -118,7 +163,8 @@ export function wr64State(raw: Wr64Raw, asOf: number): GameState {
         ...(mode ? { variant: mode } : {}),
         /* the difficulty only means something in the Championship */
         ...(mode === 'championship' ? { difficulty: DIFFICULTIES[raw.difficulty]?.id } : {}),
-        position: null,
+        position: p1 ? placeOf(p1) : null,
+        ...(mode && raw.riders ? { enemies: others.map(r => riderActor(r, mode)) } : {}),
         inventory: mode && rider ? [`rider_${rider.id}`] : [],
         objectives: {},
         flags: mode ? { results: RESULTS_STATES.has(raw.gameState) } : {},
@@ -127,6 +173,35 @@ export function wr64State(raw: Wr64Raw, asOf: number): GameState {
 }
 
 const at = (address: number) => BigInt(address);
+/* D_80192690 and D_801C3C60 have a slot for each of the four riders a race can hold */
+const MAX_RIDERS = 4;
+const JET_SKI = SIZES.UnkStruct_80192690;
+const POS = O['UnkStruct_80192690.unk44'];
+const FACING_X = O['UnkStruct_80192690.unk6C'];
+const FACING_Z = O['UnkStruct_80192690.unk74'];
+const RIDER_INFO = SIZES['struct UnkStruct_801C3C60'];
+const RIDER_ID = O['struct UnkStruct_801C3C60.unk0.currentRider'];
+
+/* Every slot on the water. A count outside 1-4 isn't a race the game sets up (func_8009345C copies
+ * it from the menu's choice), so it reads as no riders, not as a guess at four. */
+function readRiders(memory: GameMemory): Wr64Rider[] | undefined {
+    const count = memory.read(at(S.gRiders), 4)?.readInt32BE(0);
+    if (count === undefined || count < 1 || count > MAX_RIDERS) return undefined;
+    const riders: Wr64Rider[] = [];
+    for (let slot = 0; slot < count; slot++) {
+        const ski = memory.read(at(S.D_80192690 + slot * JET_SKI), FACING_Z + 4);
+        const info = memory.read(at(S.D_801C3C60 + slot * RIDER_INFO + RIDER_ID), 4);
+        /* a slot that can't be read is left off, not guessed */
+        if (!ski || !info) continue;
+        riders.push({
+            slot,
+            riderId: info.readInt32BE(0),
+            pos: [ski.readFloatBE(POS), ski.readFloatBE(POS + 4), ski.readFloatBE(POS + 8)],
+            facing: [ski.readFloatBE(FACING_X), ski.readFloatBE(FACING_Z)],
+        });
+    }
+    return riders;
+}
 
 function readRaw(memory: GameMemory): Wr64Raw | null {
     const word = (address: number) => memory.read(at(address), 4)?.readInt32BE(0) ?? null;
@@ -142,8 +217,10 @@ function readRaw(memory: GameMemory): Wr64Raw | null {
     const riderId = word(S.D_801C3C60 + O['struct UnkStruct_801C3C60.unk0.currentRider']);
     /* a half-read state is no state */
     if (!p1 || riderId === null || !isComplete(values)) return null;
+    const riders = onCourse(values) ? readRiders(memory) : undefined;
     return {
         ...values,
+        ...(riders ? { riders } : {}),
         rider: {
             lap: p1.readInt32BE(O['RiderStruct.lapCount']),
             position: p1.readInt32BE(O['RiderStruct.racePosition']),
