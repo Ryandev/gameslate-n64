@@ -15,6 +15,7 @@ import { HM64_MAPS } from '../plugin/hm64-maps.ts';
 import { levelId, WORLDS } from '../plugin/kirby-64.ts';
 import { BOARDS, MINIGAME_NAMES, OVERLAYS } from '../plugin/mp3-data.ts';
 import { Q64_MAPS } from '../plugin/q64-maps.ts';
+import { COURSES as WR64_COURSES } from '../plugin/wr64-data.ts';
 
 type Locations = Record<string, { name: string }>;
 const SUBTITLE = 'In an emulator, with your own US ROM';
@@ -69,6 +70,12 @@ const SPECS = [
     { id: 'quest-64', title: 'Quest 64', romIds: ['NETE.0'], locations: fromMap(Q64_MAPS) },
     { id: 'mario-party-3', title: 'Mario Party 3', romIds: ['NMVE.0'], locations: mp3Locations() },
     { id: 'f-zero-x', title: 'F-Zero X', romIds: ['CFZE.0'], locations: fzxLocations() },
+    {
+        id: 'wave-race-64',
+        title: 'Wave Race 64',
+        romIds: ['NWRE.1'],
+        locations: Object.fromEntries(WR64_COURSES.map(c => [c.id, { name: c.name }])),
+    },
 ];
 
 const out = process.argv[2];

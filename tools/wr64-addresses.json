@@ -1,0 +1,89 @@
+{
+  "decomp": "${WR64_DECOMP}",
+  "symbolFiles": [
+    "build/waverace64.us.rev1.map"
+  ],
+  "includes": [
+    "global.h"
+  ],
+  "clang": {
+    "args": [
+      "--target=mips-unknown-linux-gnu",
+      "-mabi=32",
+      "-fno-pic",
+      "-std=gnu89",
+      "-funsigned-char",
+      "-D_LANGUAGE_C",
+      "-DLANGUAGE_C",
+      "-D_FINALROM",
+      "-DTARGET_N64",
+      "-DVERSION_US=1",
+      "-D_MIPS_SZINT=32",
+      "-D_MIPS_SZLONG=32",
+      "-D_MIPS_SZPTR=32",
+      "-ffreestanding",
+      "-nostdinc",
+      "-isystem",
+      "${CLANG_INCLUDE}",
+      "-Iinclude",
+      "-I.",
+      "-Iinclude/libc",
+      "-Iinclude/PR",
+      "-Ibin",
+      "-Isrc/libultra",
+      "-Wno-everything"
+    ]
+  },
+  "symbols": [
+    "gGameState",
+    "gGameModes",
+    "gGameModeState",
+    "gDifficulty",
+    "gCourseID",
+    "gCurrentPauseMenuOption",
+    "D_801CE608",
+    "D_801C2938",
+    "D_801C3C60"
+  ],
+  "offsets": [
+    "Game_801CE608.lapCount",
+    "RiderStruct.lapCount",
+    "RiderStruct.racePosition",
+    "struct UnkStruct_801C3C60.unk0.currentRider"
+  ],
+  "sizes": [
+    "Game_801CE608",
+    "RiderStruct",
+    "struct UnkStruct_801C3C60"
+  ],
+  "expectSizes": {
+    "Game_801CE608": "0x18",
+    "RiderStruct": "0x378",
+    "struct UnkStruct_801C3C60": "0xE8"
+  },
+  "constants": {
+    "GAME_STATE_TITLE_SCREEN": "GAME_STATE_TITLE_SCREEN",
+    "GAME_STATE_MAIN_MENU": "GAME_STATE_MAIN_MENU",
+    "GAME_STATE_BOOT_UP": "GAME_STATE_BOOT_UP",
+    "GAME_STATE_DEMO": "GAME_STATE_DEMO",
+    "GAME_STATE_8": "GAME_STATE_8",
+    "GAME_STATE_RACE": "GAME_STATE_TIME_TRIAL",
+    "GAME_STATE_TIME_TRIALS_RESULTS": "GAME_STATE_TIME_TRIALS_RESULTS",
+    "GAME_STATE_RACE_RESULTS": "GAME_STATE_RACE_RESULTS",
+    "GAME_STATE_STUNT_MODE_RESULTS": "GAME_STATE_STUNT_MODE_RESULTS",
+    "GAME_STATE_CEREMONY": "GAME_STATE_CEREMONY",
+    "GAME_STATE_67": "GAME_STATE_67",
+    "GMODE_TIME_TRIALS": "GMODE_TIME_TRIALS",
+    "GMODE_2P_VS": "GMODE_2P_VS",
+    "GMODE_CHAMPIONSHIP": "GMODE_CHAMPIONSHIP",
+    "GMODE_STUNT": "GMODE_STUNT",
+    "GMODE_STATE_STARTED": "GMODE_STATE_STARTED",
+    "DIFFICULTY_NORMAL": "DIFFICULTY_NORMAL",
+    "DIFFICULTY_HARD": "DIFFICULTY_HARD",
+    "DIFFICULTY_EXPERT": "DIFFICULTY_EXPERT",
+    "DOLPHIN_PARK": "DOLPHIN_PARK",
+    "SOUTHERN_ISLAND": "SOUTHERN_ISLAND",
+    "RIDER_RHAYAMI": "RIDER_RHAYAMI",
+    "RIDER_MJETER": "RIDER_MJETER"
+  }
+}
