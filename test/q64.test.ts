@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CONSTANTS as C, OFFSETS as O, SYMBOLS as S } from '../plugin/quest-64/addresses.js';
+import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from '../plugin/quest-64/addresses.js';
 import { q64Pack } from '../plugin/quest-64/pack.js';
 import { MODE, q64Source, q64State, type Q64Raw } from '../plugin/quest-64/source.js';
 import { console64 } from './console.js';
@@ -20,7 +20,11 @@ const RAW: Q64Raw = {
     defense: 4,
     exp: 0,
     elements: [1, 1, 1, 1],
-    pos: [-26, 0, 4],
+    /* live: x -26, floor height 4, z 0, facing the Abbott (+x, rot.y π/2) */
+    pos: [-26, 4, 0],
+    heading: Math.PI / 2,
+    npcs: [],
+    enemies: [],
 };
 
 describe('Quest 64', () => {
@@ -29,7 +33,12 @@ describe('Quest 64', () => {
         [
             'play',
             RAW,
-            { phase: 'in_stage', locationId: 'monastery', position: { x: -26, y: 0, z: 4, roomId: 17 }, flags: { messageBox: false } },
+            {
+                phase: 'in_stage',
+                locationId: 'monastery',
+                position: { x: -26, y: 4, z: 0, headingDeg: 90, roomId: 17 },
+                flags: { messageBox: false },
+            },
         ],
         /* live: gGameState read 2 while the Abbott spoke; item-found messages set it too */
         ['a conversation', { ...RAW, state: 2 }, { phase: 'in_stage', flags: { messageBox: true } }],
@@ -41,8 +50,39 @@ describe('Quest 64', () => {
         ['before the first mode is set', { ...RAW, mode: 0 }, { phase: 'loading' }],
         ['the last map', { ...RAW, map: C.MAP_NEPTY }, { locationId: 'nepty' }],
         ['a map past the table', { ...RAW, map: 99 }, { locationId: 'map-99' }],
+        /* Title Screen Load/Delete menu sets gGameMode = 2 (PAUSED) with gGameState = 0x160 (0x40 set) and gNextMap = -1 */
+        ['the title Controller Pak menu', { ...RAW, mode: MODE.PAUSED, state: 0x160, map: -1 }, { phase: 'menu', locationId: 'menus', position: null }],
+        /* Door/warp transitions set gGameState |= 0x40 until map DMA, posrot, NPCs and enemies all finish */
+        ['a map transition in flight', { ...RAW, mode: MODE.GAMEPLAY, state: 0x40 }, { phase: 'loading', locationId: 'menus', position: null }],
     ])('reads %s', (_, raw, expected) => {
         expect(q64State(raw, 0)).toMatchObject(expected);
+    });
+
+    it('declares map_2d capability on the live source', () => {
+        expect(q64Source.capabilities).toContain('map_2d');
+    });
+
+    /* live, 2026-12-01, Melrode (map 0, submap 0): villagers stood in its streets */
+    it("puts the submap's people and a battle's monsters in the room Brian is in", () => {
+        const state = q64State(
+            {
+                ...RAW,
+                map: 0,
+                submap: 0,
+                npcs: [{ pos: [15, 30, -233], heading: Math.PI / 2 }],
+                enemies: [{ pos: [100, 0, 200], heading: -Math.PI }],
+            },
+            0,
+        );
+        expect(state.npcs).toEqual([{ id: 'npc-0', label: 'Villager', x: 15, y: 30, z: -233, headingDeg: 90, roomId: 0 }]);
+        expect(state.enemies).toEqual([{ id: 'monster-0', label: 'Monster', x: 100, y: 0, z: 200, headingDeg: -180, roomId: 0 }]);
+    });
+
+    it('shows nobody on the title', () => {
+        const state = q64State({ ...RAW, mode: MODE.TITLE, npcs: [{ pos: [1, 2, 3], heading: 0 }] }, 0);
+        expect(state.npcs).toBeUndefined();
+        expect(state.enemies).toBeUndefined();
+        expect(state.position).toBeNull();
     });
 
     it('counts the status screen and the spirit total', () => {
@@ -66,18 +106,62 @@ describe('Quest 64', () => {
         const c = console64('NETE.0');
         const p = S.gPlayerMainData;
         c.write(S.gGameMode, 2, MODE.GAMEPLAY);
-        c.write(S.gCurrentMap, 4, 2);
-        c.write(S.gCurrentSubmap, 4, 3);
+        /* 0x80084EE4 / 0x80084EE8 (named gNextMap / gNextSubmap in symbol_addrs.txt) hold the active
+         * loaded map/submap; 0x80084EEC / 0x80084EF0 get overwritten to 0 after resting at an inn */
+        c.write(0x80084ee4, 4, 2);
+        c.write(0x80084ee8, 4, 3);
+        c.write(0x80084eec, 4, 0);
+        c.write(0x80084ef0, 4, 0);
         c.write(p + O['PlayerMainData.currHP'], 2, 41);
         c.write(p + O['PlayerMainData.maxHP'], 2, 62);
         c.write(p + O['PlayerMainData.exp'], 4, 1234);
         c.write(p + O['PlayerMainData.elements'], 4, 0x02010301);
         c.writeFloat(S.gPlayerData1 + O['PlayerPosData.posrot'], 1.5);
+        c.writeFloat(S.gPlayerData1 + O['PlayerPosData.posrot.rot.y'], Math.PI);
         expect(q64Source.createSession(c.memory)?.poll()).toMatchObject({
             phase: 'in_stage',
             locationId: 'holy-plain',
-            position: { x: 1.5, roomId: 3 },
+            position: { x: 1.5, headingDeg: expect.closeTo(180, 3), roomId: 3 },
             counters: { hp: 41, maxHp: 62, exp: 1234, spirits: 7 },
+            npcs: [],
+            enemies: [],
         });
+    });
+
+    /* gNPCData's slots (0x84 each, PosRot at +0x14) as func_800080E8 fills them, counted by D_8007BCE4 */
+    it('reads as many people as the game counts', () => {
+        const c = console64('NETE.0');
+        c.write(S.gGameMode, 2, MODE.GAMEPLAY);
+        c.write(0x8007bce4, 4, 2);
+        for (const [i, x] of [[0, 15], [1, 31], [2, 99]] as const) {
+            c.writeFloat(S.gNPCData + i * 0x84 + 0x14, x);
+            c.writeFloat(S.gNPCData + i * 0x84 + 0x1c, -233);
+            c.writeFloat(S.gNPCData + i * 0x84 + 0x24, Math.PI / 2);
+        }
+        expect(q64Source.createSession(c.memory)?.poll()?.npcs?.map(n => [n.x, n.z, Math.round(n.headingDeg ?? NaN)])).toEqual([
+            [15, -233, 90],
+            [31, -233, 90],
+        ]);
+    });
+
+    /* D_8007C998: six EnemyAction slots; func_80008C20 runs D_8007C990 live ones, skipping slots
+     * whose battleData.monster_id is -1 */
+    it('reads the live monsters, skipping empty slots', () => {
+        const c = console64('NETE.0');
+        c.write(S.gGameMode, 2, MODE.GAMEPLAY);
+        const slot = (i: number) => 0x8007c998 + i * SIZES.EnemyAction + O['EnemyAction.battleData'];
+        for (let i = 0; i < 6; i++) c.write(slot(i) + O['MonsterBattleData.monster_id'], 2, -1);
+        c.write(0x8007c990, 4, 2);
+        for (const [i, x] of [[1, 10], [3, 30], [4, 40]] as const) {
+            c.write(slot(i) + O['MonsterBattleData.monster_id'], 2, 5);
+            c.writeFloat(slot(i) + O['MonsterBattleData.posrot'], x);
+        }
+        expect(q64Source.createSession(c.memory)?.poll()?.enemies?.map(e => e.x)).toEqual([10, 30]);
+    });
+
+    it('refuses a count bigger than the slots', () => {
+        const c = console64('NETE.0');
+        c.write(0x8007c990, 4, 7);
+        expect(() => q64Source.createSession(c.memory)?.poll()).toThrow(/7 monsters in 6 slots/);
     });
 });

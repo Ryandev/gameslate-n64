@@ -153,7 +153,7 @@ the console's RAM by the game's own boot code).
 
 Built on the player's PC from their own ROM (the cog's build button, or
 `gameslate extract-assets mario-kart-64` / `star-fox-64` / `f-zero-x` / `wave-race-64` /
-`goldeneye-007`), in the core's sandbox. Nothing from a
+`goldeneye-007` / `quest-64`), in the core's sandbox. Nothing from a
 ROM is in this repo.
 
 - **Mario Kart 64:** all 20 courses (16 race, 4 battle), drawn from above from the game's own
@@ -201,6 +201,14 @@ ROM is in this repo.
   don't have to separate floors. Each floor is shaded by height over the others, drawn faintly.
   No pins yet: objectives point at objects through the setup files, which aren't read. US ROM
   only.
+- **Quest 64:** all 36 maps (258 submaps: towns, fields, houses, castles, caves and forests),
+  drawn from above from each submap's collision wall polylines (`plugin/quest-64/walls.ts`:
+  `0x80054F10`'s `MapData` table, `MapData.unk2C` walked as `func_8000FCBC` walks it) and its
+  doors (`unkSubmapData.unk4`/`unk8` as `func_8000FDE0` and `func_80010080` read them, labelled
+  by destination map or submap). One layer per submap, chosen by `0x80084EE8` (`gNextSubmap` in
+  `symbol_addrs.txt`, which holds the active loaded submap), with Brian's arrow, the submap's
+  villagers (`gNPCData`, `D_8007BCE4`) and a battle's live monsters (`D_8007C998`, `D_8007C990`).
+  US ROM only (`NETE.0`).
 
 The games also need their registry entries (`gameslate-registry/games/<id>/`: title, item names,
 difficulties), as Doom does; the maps come only from extraction.

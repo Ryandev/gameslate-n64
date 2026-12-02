@@ -2,6 +2,7 @@ import type { PluginAssetsModule } from '@gameslate/sdk/plugin';
 import { fzxExtractor } from './f-zero-x/assets.js';
 import { geExtractor } from './goldeneye-007/assets.js';
 import { mk64Extractor } from './mario-kart-64/assets.js';
+import { q64Extractor } from './quest-64/assets.js';
 import { sf64Extractor } from './star-fox-64/assets.js';
 import { wr64Extractor } from './wave-race-64/assets.js';
 
@@ -12,6 +13,7 @@ const assets: PluginAssetsModule = {
         ['f-zero-x', fzxExtractor],
         ['goldeneye-007', geExtractor],
         ['mario-kart-64', mk64Extractor],
+        ['quest-64', q64Extractor],
         ['star-fox-64', sf64Extractor],
         ['wave-race-64', wr64Extractor],
     ]),

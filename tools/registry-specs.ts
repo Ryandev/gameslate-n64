@@ -81,7 +81,14 @@ function mp3Locations(): Locations {
 const SPECS = [
     { id: 'harvest-moon-64', title: 'Harvest Moon 64', romIds: ['NYWE.0'], locations: fromMap(HM64_MAPS) },
     { id: 'kirby-64', title: 'Kirby 64: The Crystal Shards', romIds: ['NK4E.0'], locations: kirbyLocations() },
-    { id: 'quest-64', title: 'Quest 64', romIds: ['NETE.0'], locations: fromMap(Q64_MAPS) },
+    {
+        id: 'quest-64',
+        title: 'Quest 64',
+        romIds: ['NETE.0'],
+        /* collision wall maps come from the player's ROM (plugin/quest-64/assets.ts) */
+        capabilities: [...CAPABILITIES, 'map_2d'],
+        locations: fromMap(Q64_MAPS),
+    },
     { id: 'mario-party-3', title: 'Mario Party 3', romIds: ['NMVE.0'], locations: mp3Locations() },
     {
         id: 'f-zero-x',

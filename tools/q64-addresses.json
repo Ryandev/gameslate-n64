@@ -6,6 +6,8 @@
   "includes": [
     "common.h",
     "33D0.h",
+    "1D160.h",
+    "monsters.h",
     "map_ids.h"
   ],
   "clang": {
@@ -33,9 +35,10 @@
     "gGameState",
     "gPlayerMainData",
     "gPlayerData1",
-    "gCurrentMap",
-    "gCurrentSubmap",
-    "gCurrentDay"
+    "gNextMap",
+    "gNextSubmap",
+    "gCurrentDay",
+    "gNPCData"
   ],
   "offsets": [
     "PlayerMainData.currHP",
@@ -46,13 +49,31 @@
     "PlayerMainData.def",
     "PlayerMainData.exp",
     "PlayerMainData.elements",
-    "PlayerPosData.posrot"
+    "PlayerPosData.posrot",
+    "PlayerPosData.posrot.rot.y",
+    "EnemyAction.battleData",
+    "MonsterBattleData.posrot",
+    "MonsterBattleData.monster_id",
+    "MapData.rom_start",
+    "MapData.rom_end",
+    "MapData.map_ram_ptr",
+    "MapData.submap_data",
+    "MapData.unk2C",
+    "MapData.num_submaps",
+    "unkSubmapData.unk4",
+    "unkSubmapData.unk8"
   ],
   "sizes": [
-    "PlayerMainData"
+    "PlayerMainData",
+    "EnemyAction",
+    "MapData",
+    "unkSubmapData"
   ],
   "expectSizes": {
-    "PlayerMainData": "0x4C"
+    "PlayerMainData": "0x4C",
+    "EnemyAction": "0x128",
+    "MapData": "0x44",
+    "unkSubmapData": "0x18"
   },
   "constants": {
     "MAP_MONASTERY": "MAP_MONASTERY",
