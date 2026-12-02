@@ -59,9 +59,11 @@ live-RAM check too ("the game's RAM is in 2 places").
 
 - **Paper Mario:** area and map, field or battle; HP, FP, BP, level, Star Points, coins, Star
   Pieces, Star Spirits and Star Power, boots and hammer; partners (and who's out), items, key
-  items and badges; the prologue and eight chapters as missions from the save's story progress.
+  items and badges; the prologue and eight chapters as missions from the save's story progress;
+  and Mario's room, position (`gPlayerStatus.pos`) and yaw (`curYaw`) on the map.
   The game mode is the step function in `gMainGameMode`'s first slot; the title screen's attract
-  demo (which plays in the world and battle modes) reads as the title.
+  demo (which plays in the world and battle modes) reads as the title, and the 2D chapter/end
+  cards (`kmr_21`…`kmr_24`) read as cutscenes or menus.
 
 - **Dr. Mario 64:** the bottle being played (score, viruses left, virus level, speed), the
   player mode (1, 2 or 4 players, VS COM, story) and rules (classic, flash, marathon, score
@@ -155,7 +157,7 @@ the console's RAM by the game's own boot code).
 
 Built on the player's PC from their own ROM (the cog's build button, or
 `gameslate extract-assets mario-kart-64` / `star-fox-64` / `f-zero-x` / `wave-race-64` /
-`goldeneye-007` / `quest-64` / `harvest-moon-64`), in the core's sandbox. Nothing from a
+`goldeneye-007` / `quest-64` / `harvest-moon-64` / `paper-mario-64`), in the core's sandbox. Nothing from a
 ROM is in this repo.
 
 - **Mario Kart 64:** all 20 courses (16 race, 4 battle), drawn from above from the game's own
@@ -217,6 +219,12 @@ ROM is in this repo.
   decoding `loadMapAddresses` at `0x8002CFD4`). Tiles are shaded by terrain band (water/barrier,
   ground, terrace, structure) with collision-step walls (`entity.c`'s 24-unit height bound) and
   exit/shipping-bin pins (`levelInteractions.c`). US ROM only (`NYWE.0`).
+- **Paper Mario:** all 25 playable areas in `gAreas` (403 rooms across Goomba Region, Toad Town,
+  Toad Town Tunnels, Peach's Castle, Koopa Bros. Fortress, Dry Dry Ruins, Boo's Mansion, Shy Guy's
+  Toy Box, Jade Jungle, Mt. Lavalava, Flower Fields, Shiver Region, Crystal Palace, Bowser's
+  Castle and the rest), drawn from above from each room's Yay0-compressed `_hit` collision mesh
+  (`plugin/paper-mario-64/hit.ts`, `plugin/yay0.ts`): floor triangles shaded by height, wall spans,
+  and pins at `MapSettings.entryList` doorways, one layer per `gGameStatus.mapID`. US ROM only (`NMQE.0`).
 
 The games also need their registry entries (`gameslate-registry/games/<id>/`: title, item names,
 difficulties), as Doom does; the maps come only from extraction.

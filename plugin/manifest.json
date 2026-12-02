@@ -1,7 +1,7 @@
 {
   "id": "n64",
   "name": "N64 games in an emulator",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "sdkApi": 3,
   "games": [
     {
@@ -38,7 +38,19 @@
     },
     {
       "id": "paper-mario-64",
-      "title": "Paper Mario"
+      "title": "Paper Mario",
+      "inputs": [
+        {
+          "label": "Your Paper Mario (US) ROM: .z64, .v64 or .n64",
+          "folders": [
+            "~/ROMs/n64",
+            "~/roms/n64",
+            "~/Emulation/roms/n64",
+            "~/retrodeck/roms/n64",
+            "~/.local/share/chimera/content/n64"
+          ]
+        }
+      ]
     },
     {
       "id": "dr-mario-64",
