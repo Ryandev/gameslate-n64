@@ -32,7 +32,10 @@ Then `yarn install && yarn check`. `check` runs the typecheck, the tests, the bu
 
 - `plugin/manifest.json`: the plugin's id, name, version, `sdkApi`, and `games[]`;
 - `plugin/live.ts`: the plugin module, with its packs and memory sources. Put the decoder in
-  `plugin/decode.ts` and the offsets in `plugin/offsets.ts`, both imported by `live.ts`. The
+  `plugin/decode.ts` and the offsets in `plugin/offsets.ts`, both imported by `live.ts`. When a
+  plugin supports multiple games (like `gameslate-n64`), give each game its own folder
+  `plugin/<game-id>/` (`source.ts`, `pack.ts`, `addresses.ts`, `map.ts`, `assets.ts`, etc.) and
+  keep only `manifest.json`, `live.ts`, `assets.ts` and shared helpers at `plugin/` root. The
   bundler follows the imports.
 - optionally `plugin/assets.ts`: asset extractors (add `assets` to the manifest);
 - `test/live.test.ts`: builds the plugin, loads it in the core's own sandbox, reads a fake
@@ -137,7 +140,13 @@ fails to compile). Constants come back signed.
 comments or a symbol's `size:` over its count: the run fails if the probe disagrees. And compile
 the probe in the C standard the game was built with (`-std=gnu89` for IDO and KMC GCC games):
 Dr. Mario 64's `bool` is a 4-byte enum under C89 but clang's 1-byte `_Bool` under C17, which put
-every field after it 6 bytes early while looking perfectly plausible.
+every field after it 6 bytes early while looking perfectly plausible. Check
+the SDK you run has it (0.3.9 or later): 0.3.8 accepts the key and ignores it, which hid a wrong
+size in GoldenEye's spec. IDO accepts members that clang drops without a word:
+`struct coord16;` inside a struct (GoldenEye's `inherits` macro) is an anonymous member to IDO
+and an empty forward declaration to clang, so `sizeof(StandTilePoint)` probed 2, not 8.
+`-fms-extensions` fixes that one and breaks other headers; probe the file-format twin
+(`StandFilePoint`) or take the stride from the compiled code.
 
 For another revision add `"subtract": "0xA190"` (and check the delta against verified leads
 first). Commit the spec and the generated table; the decomp and ROM stay local.
@@ -182,6 +191,14 @@ first). Commit the spec and the generated table; the decomp and ROM stay local.
   addresses don't.
 - A byte-pattern lead stays a pattern: read it with `memory.scan({ pattern, kind, offset })`, so it
   survives patches. It must match exactly once.
+
+**Finding an address the decomp doesn't name:** replay a TAS to snapshots (`drive tas
+--emulator bizhawk --watch …`), then `gameslate drive find <snapshot dir> --at <frames>
+--values 10,19,30 --decomp <decomp>` ranks the aligned 1/2/4-byte values holding exactly what the
+screen showed (or `--changes changed,same`: moved, then held) and lists the functions that load
+or store each (docs/emulator-driving.md, "Finding an address from snapshots"). Three distinct
+values pin a count; a 0/1 flag needs the whole series. A hit is a lead: read those functions and
+confirm the width and sign there, as with any lead.
 
 **Reading:** read whole blocks (the save struct in one read) where the values sit together.
 Sample with `seqlockSample(readFrameCounter, readPayload)` (from `@gameslate/sdk/plugin`) so a
@@ -243,6 +260,70 @@ Every image of a game uses one format. In the sandbox:
    the gameslate repo's `yarn vite-node tools/registry-add-game.ts <spec.json>`, which writes the
    manifest, keeps any hints, sets the index entry and rehashes channels with the registry
    builders' own writers (gameslate-n64's `tools/registry-specs.ts` writes its specs).
+8. **No mesh traced? Map what the game itself navigates by.** Wave Race 64's course meshes sit in
+   unsplit MIO0 blobs, but its buoy and AI node lists are plain 8-byte records (x, z, type,
+   angle) in a raw course file, one list per difficulty: they give the course's shape, the start
+   line and every buoy. Port the game's own classification of each record (jump tables, the
+   flags its draw loop tests) rather than guessing from what the dots look like, and when the
+   layout changes with a setting (difficulty), pin per setting with `hiddenWhen`. Lines from
+   waypoint to waypoint can cut across land: draw the dense lane nodes, not the sparse "next
+   buoy" chain.
+9. **Tables in a code segment's `.data`** are read from the ROM at `vram − segment vram + segment
+   ROM start`. Those two are linker-script symbols the `.map` reader skips: take them from the
+   map's `.<segment> 0x<vram> … load address 0x<rom>` line, say so in the source, and check a
+   value you know (a pointer the code loads) so a wrong mapping fails loud.
+10. **Positions an unnamed decomp hides:** look for code comparing a struct's floats with world
+   things (a water or floor height lookup taking `(unk44, unk4C)`, a look-ahead adding `512 ×
+   unk6C`): that names position and facing. Confirm the struct's stride in the compiled code.
+11. **Spline courses (F-Zero X):** when a course is control points joined by a curve, port the
+   curve exactly (F-Zero X's per-point tension from `func_8009DB28`, the cardinal weights of
+   `Course_SplineGetPosition`) and draw the ribbon from it: centre ± the basis' side vector
+   (up × forward, the up vector banked about the tangent as `Matrix_SetAxisRotation` does) times
+   each side's radius, interpolated by length along the segment. Then **follow the course from
+   ROM to race**, not just the load: F-Zero X recentres the points on their x/z extent
+   (`func_80074634`) and restarts the loop after the start line piece (`Course_SegmentsInit`), so
+   the ROM's coordinates sat 300-450 units off every machine. Check against the game's own spline
+   point for a machine (`segmentPositionInfo.segmentPos`) read live, not just its position: that
+   tells "my curve is wrong" from "my track is in the wrong place". Sample all racers, not only
+   player 1: 30 machines across the grid catch a sideways offset one machine can hide.
+12. **Object-placement maps (Star Fox 64):** when a level is a list of placed objects, not a mesh,
+   draw the list where the game's *loader* puts each one, per loader: SF64's on-rails
+   `Object_Load` sets z = −zPos1 − 3000 + zPos2, while its all-range loaders use +zPos1
+   (Fortuna, Corneria) or −zPos1 (Bolse, Sector Z, Venom). Pick the player coordinate in the
+   same frame: on rails SF64's `pos.z` runs along the path and `trueZpos` is the Arwing's place
+   among the objects (collisions compare them directly). A decomp built for another revision can
+   still give asset offsets: parse every list at them in the player's ROM and refuse one that
+   isn't a sorted, terminated list. Levels that switch modes (on rails → all-range boss, warp
+   zones) get one layer per mode, chosen by a `roomId` the reader sets from the mode variable;
+   size an arena to include how far past its edge the player can fly before turning back.
+   **Every `roomId` the reader can emit needs a layer; test it.** List each mode the game can
+   put each level in (grep every write to the mode variable in the decomp, not only the obvious
+   one: SF64's Andross goes all-range in two places), drive the reader through them all and
+   assert each `roomId` is in some layer's `rooms`. A missing layer fails silently: the SDK falls
+   back to another layer and the arrow lands in the wrong place. Check each loader for extra
+   terms too (Andross's alone adds zPos2).
+   **Sides from the game's own checks:** allies and enemies can share an object id and AI type
+   (Katina's Cornerian fighters differ from its enemies only by `animFrame`). Find the field the
+   game's ally logic reads, and scope it to the levels where that logic runs.
+13. **Stale pointers at a level change:** a player pointer and mode variables can still hold the
+   last level's values for a few frames. Gate position on the game's own "level running" state
+   (SF64's `gPlayState == PLAY_UPDATE`), not on plausible-looking values, and drop cutscene states
+   that fly the player off the map (level complete, warp entry). TAS snapshots taken at stage
+   starts show exactly these frames; ask `drive tas` for mid-level frames too.
+14. **Walkable-floor data makes the map, and its rooms pick the floor (GoldenEye).** When a game
+   keeps a "where can I stand" list (GoldenEye's stan tiles: polygons, each filed under a room),
+   draw that, not the render geometry, and let the room choose the layer: read the room of the
+   tile under the player (`prop->stan->room`) and under each guard, put every room on exactly one
+   floor (rooms that lie over each other more than a storey apart go on different floors; test
+   that no room is on two), and list them in `rooms`. Heights then never have to separate floors.
+   Divide by the game's own unit scale (`levelscale`) where it does. Shade height by rank, not by
+   range: one far-off drop (Dam's foot of the wall, 270 m down) flattens a linear scale.
+15. **Compressed files need the game's decompressor in the sandbox.** There is no zlib there:
+   GoldenEye's files are 0x1172 + raw DEFLATE, so `plugin/inflate.ts` is a small DEFLATE port
+   tested against node's zlib (stored, fixed, dynamic). The tables naming the files can sit in a
+   compressed data segment too (GoldenEye's `.cdata`): unpack it once per run and read the
+   tables at `vaddr − segment vaddr`, checking what you read (the empty first entry, each
+   entry's index) so a wrong mapping fails loud. A run over all 20 stages took 5 s in the sandbox.
 
 ## 6. Tests
 

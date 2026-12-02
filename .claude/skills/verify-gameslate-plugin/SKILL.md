@@ -240,6 +240,9 @@ the start straight, so holding A long enough fetches an item to check the held-i
 
 - **RetroArch doesn't answer** (`didn't answer "READ_CORE_RAM …"`): network commands are off, or
   the port is taken. Check the appended config.
+- **Stopping an emulator you started:** keep its PID (`… & echo $! > ra.pid`, then `kill $(cat
+  ra.pid)`). `pkill -f <pattern>` also matches the shell running that command line, so it kills
+  your own command and leaves the emulator running (twice on 2026-12-01).
 - **No state from the daemon:** is the daemon running with your plugin (its log lists the
   plugins it loaded), and does `validate` pass? Does the ROM's build id match one in
   `supportedBuildIds`? The daemon reports an unsupported build to the page.
