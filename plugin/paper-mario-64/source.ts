@@ -126,23 +126,46 @@ function countersOf(raw: Pm64Raw): Record<string, number> {
     };
 }
 
+/* Non-playable rooms that run under state_step_world: kmr_21..24, kmr_30 (area 0, maps 12..16),
+ * Credits end_00..01 (area 24), and Game Over gv_01 after fade-in (area 26). */
+function nonPlayablePhase(area: number, map: number): 'cutscene' | 'menu' | null {
+    if (area === 0 && map === 15) return 'menu';
+    if (area === 0 && map >= 12 && map <= 16) return 'cutscene';
+    if (area === 24 || area === 26) return 'cutscene';
+    return null;
+}
+
 /** Raw values in, a GameState out (pure: the tests drive it); null for a mode it doesn't know. */
 export function pm64State(raw: Pm64Raw, asOf: number): GameState | null {
     const known = MODES.get(raw.step);
     if (!known) return null;
-    const mode = raw.demoState === 0 ? known : { phase: 'title' as const };
+    const cardPhase = nonPlayablePhase(raw.area, raw.map);
+    const mode =
+        raw.demoState !== 0
+            ? { phase: 'title' as const }
+            : cardPhase && (known.phase === 'in_stage' || known.phase === 'paused')
+              ? { phase: cardPhase }
+              : known;
     const area = AREAS[raw.area];
     const playing = mode.phase === 'in_stage' || mode.phase === 'paused';
     const partner = partnerById(raw.player.curPartner);
+    /* During battle, btl_save_world_cameras overwrites gPlayerStatus.pos with (0, -1000, 0). */
+    const hasPos =
+        playing &&
+        mode.variant !== 'battle' &&
+        cardPhase === null &&
+        raw.pos !== null &&
+        raw.pos.every(Number.isFinite) &&
+        raw.yawDeg !== null &&
+        Number.isFinite(raw.yawDeg);
     return {
         phase: mode.phase,
         provenance: { source: 'ram', asOf },
         locationId: playing ? (area?.id ?? `area-${raw.area}`) : 'menus',
         ...(mode.variant ? { variant: mode.variant } : {}),
-        position:
-            playing && raw.pos && raw.yawDeg !== null
-                ? { x: raw.pos[0], y: raw.pos[1], z: raw.pos[2], headingDeg: raw.yawDeg, roomId: raw.map }
-                : null,
+        position: hasPos && raw.pos && raw.yawDeg !== null
+            ? { x: raw.pos[0], y: raw.pos[1], z: raw.pos[2], headingDeg: raw.yawDeg, roomId: raw.map }
+            : null,
         inventory: playing ? inventoryOf(raw.player) : [],
         ...(playing && partner ? { equipped: `partner_${partner.id}` } : {}),
         objectives: {},
@@ -218,7 +241,7 @@ function readRaw(memory: GameMemory): Pm64Raw | null {
 export const pm64Source: GamePlugin = {
     gameId: GAME_ID,
     stateSchemaVersion: 2,
-    capabilities: ['location', 'inventory', 'objectives', 'stats', 'chat_chips'],
+    capabilities: ['location', 'map_2d', 'inventory', 'objectives', 'stats', 'chat_chips'],
     /* found by its ROM on an emulator's command line */
     supportedBuildIds: new Map([['NMQE.0', { region: 'pm64-us (decomp, byte-identical)' }]]),
     executableHints: [],

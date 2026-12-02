@@ -130,4 +130,39 @@ describe('Paper Mario', () => {
             counters: { hp: 9, coins: 123, story: C.STORY_CH1_STAR_SPIRIT_RESCUED },
         });
     });
+
+    it('treats kmr_21..kmr_24, kmr_30, end and gv overlays as cutscene/menu (even when paused), and nulls battle position', () => {
+        expect(pm64Source.capabilities).toContain('map_2d');
+        /* btl_save_world_cameras overwrites gPlayerStatus.pos with (0, -1000, 0) during battle */
+        expect(pm64State({ ...RAW, step: S.state_step_battle, pos: [0, -1000, 0] }, 0)).toMatchObject({
+            phase: 'in_stage',
+            variant: 'battle',
+            position: null,
+        });
+        expect(pm64State({ ...RAW, area: 0, map: 13 }, 0)).toMatchObject({
+            phase: 'cutscene',
+            locationId: 'menus',
+            position: null,
+        });
+        expect(pm64State({ ...RAW, step: S.state_step_pause, area: 0, map: 15 }, 0)).toMatchObject({
+            phase: 'menu',
+            locationId: 'menus',
+            position: null,
+        });
+        expect(pm64State({ ...RAW, area: 0, map: 16 }, 0)).toMatchObject({
+            phase: 'cutscene',
+            locationId: 'menus',
+            position: null,
+        });
+        expect(pm64State({ ...RAW, area: 24, map: 0 }, 0)).toMatchObject({
+            phase: 'cutscene',
+            locationId: 'menus',
+            position: null,
+        });
+        expect(pm64State({ ...RAW, area: 26, map: 0 }, 0)).toMatchObject({
+            phase: 'cutscene',
+            locationId: 'menus',
+            position: null,
+        });
+    });
 });

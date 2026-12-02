@@ -59,9 +59,11 @@ live-RAM check too ("the game's RAM is in 2 places").
 
 - **Paper Mario:** area and map, field or battle; HP, FP, BP, level, Star Points, coins, Star
   Pieces, Star Spirits and Star Power, boots and hammer; partners (and who's out), items, key
-  items and badges; the prologue and eight chapters as missions from the save's story progress.
+  items and badges; the prologue and eight chapters as missions from the save's story progress;
+  and Mario's room, position (`gPlayerStatus.pos`) and yaw (`curYaw`) on the map.
   The game mode is the step function in `gMainGameMode`'s first slot; the title screen's attract
-  demo (which plays in the world and battle modes) reads as the title.
+  demo (which plays in the world and battle modes) reads as the title, and the 2D chapter/end
+  cards (`kmr_21`…`kmr_24`) read as cutscenes or menus.
 
 - **Dr. Mario 64:** the bottle being played (score, viruses left, virus level, speed), the
   player mode (1, 2 or 4 players, VS COM, story) and rules (classic, flash, marathon, score
@@ -209,6 +211,12 @@ ROM is in this repo.
   `symbol_addrs.txt`, which holds the active loaded submap), with Brian's arrow, the submap's
   villagers (`gNPCData`, `D_8007BCE4`) and a battle's live monsters (`D_8007C998`, `D_8007C990`).
   US ROM only (`NETE.0`).
+- **Paper Mario:** all 25 playable areas in `gAreas` (403 rooms across Goomba Region, Toad Town,
+  Toad Town Tunnels, Peach's Castle, Koopa Bros. Fortress, Dry Dry Ruins, Boo's Mansion, Shy Guy's
+  Toy Box, Jade Jungle, Mt. Lavalava, Flower Fields, Shiver Region, Crystal Palace, Bowser's
+  Castle and the rest), drawn from above from each room's Yay0-compressed `_hit` collision mesh
+  (`plugin/paper-mario-64/hit.ts`, `plugin/yay0.ts`): floor triangles shaded by height, wall spans,
+  and pins at `MapSettings.entryList` doorways, one layer per `gGameStatus.mapID`. US ROM only (`NMQE.0`).
 
 The games also need their registry entries (`gameslate-registry/games/<id>/`: title, item names,
 difficulties), as Doom does; the maps come only from extraction.
