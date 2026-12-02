@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { modeOf, wr64Source, wr64State, type Wr64Raw, type Wr64Rider } from '../plugin/wave-race-64.js';
-import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from '../plugin/wr64-addresses.js';
+import { modeOf, wr64Source, wr64State, type Wr64Raw, type Wr64Rider } from '../plugin/wave-race-64/source.js';
+import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from '../plugin/wave-race-64/addresses.js';
 import { console64 } from './console.js';
 
 const SUNNY_BEACH = 1;

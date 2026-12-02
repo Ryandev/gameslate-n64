@@ -4,7 +4,7 @@
  * src/assetIndices/maps.h (`#define FARM 82`); names are the decomp's identifiers, spaced
  * (TOP_OF_MOUNTAIN_1 → Top of Mountain 1). Run from a checkout of the decomp:
  *
- *   node tools/gen-hm64-maps.mjs "$HM64_DECOMP" > plugin/hm64-maps.ts
+ *   node tools/gen-hm64-maps.mjs "$HM64_DECOMP" > plugin/harvest-moon-64/maps.ts
  */
 import fs from 'node:fs';
 import path from 'node:path';

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CONSTANTS as C, OFFSETS as O, SYMBOLS as S } from '../plugin/q64-addresses.js';
-import { q64Pack } from '../plugin/q64-pack.js';
-import { MODE, q64Source, q64State, type Q64Raw } from '../plugin/quest-64.js';
+import { CONSTANTS as C, OFFSETS as O, SYMBOLS as S } from '../plugin/quest-64/addresses.js';
+import { q64Pack } from '../plugin/quest-64/pack.js';
+import { MODE, q64Source, q64State, type Q64Raw } from '../plugin/quest-64/source.js';
 import { console64 } from './console.js';
 
 /* live, 2026-11-30: a new game in the Abbott's chamber; the status screen showed HP 50/50,

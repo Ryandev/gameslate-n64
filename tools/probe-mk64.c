@@ -1,5 +1,5 @@
 /*
- * Player struct offsets for the Mario Kart 64 reader (plugin/mario-kart-64.ts), from the
+ * Player struct offsets for the Mario Kart 64 reader (plugin/mario-kart-64/source.ts), from the
  * n64decomp/mk64 decompilation's headers, compiled for the MIPS o32 ABI; no code runs. Run from a
  * checkout whose `make` builds the US ROM byte-identical (sha1 579c48e2…):
  *
@@ -29,7 +29,7 @@ P(sizeof_hud_player, sizeof(hud_player));
 #include "path.h"
 #include "actor_types.h"
 P(player_rotation, (int)__builtin_offsetof(Player, rotation));
-/* the course data the map extractor reads (plugin/mk64-course.ts) */
+/* the course data the map extractor reads (plugin/mario-kart-64/course.ts) */
 P(sizeof_CourseTable, sizeof(struct CourseTable));
 P(courseTable_vertexStart, (int)__builtin_offsetof(struct CourseTable, vertexStart));
 P(courseTable_vertexCount, (int)__builtin_offsetof(struct CourseTable, vertexCount));

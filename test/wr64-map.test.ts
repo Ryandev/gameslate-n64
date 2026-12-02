@@ -2,10 +2,10 @@ import fs from 'node:fs';
 import { AssetOutputSchema, evaluate, LocationMetaSchema, type GameState } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readRom } from '../plugin/rom.js';
-import { SIZES, OFFSETS as O, SYMBOLS as S } from '../plugin/wr64-addresses.js';
-import { wr64Extractor } from '../plugin/wr64-assets.js';
-import { buoyColour, classOf, laneOf, onMainLine, readCourseLayouts, type CourseNode } from '../plugin/wr64-course.js';
-import { courseLandmarks, courseToLocation, type Layouts } from '../plugin/wr64-map.js';
+import { SIZES, OFFSETS as O, SYMBOLS as S } from '../plugin/wave-race-64/addresses.js';
+import { wr64Extractor } from '../plugin/wave-race-64/assets.js';
+import { buoyColour, classOf, laneOf, onMainLine, readCourseLayouts, type CourseNode } from '../plugin/wave-race-64/course.js';
+import { courseLandmarks, courseToLocation, type Layouts } from '../plugin/wave-race-64/map.js';
 
 const file = (name: string, bytes: Uint8Array) => ({
     name,

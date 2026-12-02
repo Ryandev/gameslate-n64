@@ -4,15 +4,15 @@ import { AssetOutputSchema, Bytes, floorplanToSvg, LocationMetaSchema, type Game
 import type { GameMemory } from '@gameslate/sdk/plugin';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readRom } from '../plugin/rom.js';
-import { classifyActors, type RawActor } from '../plugin/sf64-actors.js';
-import { levelLayouts, sf64Extractor } from '../plugin/sf64-assets.js';
-import { allRangeWorld, LEVEL_MAPS, onRailsWorld, readAssetFile, readList, readObjectInits, type ObjectInit } from '../plugin/sf64-level.js';
-import { kindOf, levelToLocation, type ModeLayout } from '../plugin/sf64-map.js';
-import { LEVELS } from '../plugin/sf64-data.js';
-import { SF64_LEADS, sf64Source } from '../plugin/star-fox-64.js';
+import { classifyActors, type RawActor } from '../plugin/star-fox-64/actors.js';
+import { levelLayouts, sf64Extractor } from '../plugin/star-fox-64/assets.js';
+import { allRangeWorld, LEVEL_MAPS, onRailsWorld, readAssetFile, readList, readObjectInits, type ObjectInit } from '../plugin/star-fox-64/level.js';
+import { kindOf, levelToLocation, type ModeLayout } from '../plugin/star-fox-64/map.js';
+import { LEVELS } from '../plugin/star-fox-64/data.js';
+import { SF64_LEADS, sf64Source } from '../plugin/star-fox-64/source.js';
 import { console64 } from './console.js';
 
-/* US 1.0 addresses: rev1 symbols less 0xA190 (plugin/star-fox-64.ts) */
+/* US 1.0 addresses: rev1 symbols less 0xA190 (plugin/star-fox-64/source.ts) */
 const PLAYER = 0x8016e0f0;
 const PLAY_STATE = 0x8016d6c4;
 const LEVEL_MODE = 0x8016d6f0;

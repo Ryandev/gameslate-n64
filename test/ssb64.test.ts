@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fighterName, ssbSource, ssbState, stageId, type SsbPlayer, type SsbRaw } from '../plugin/smash-bros-64.js';
-import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from '../plugin/ssb64-addresses.js';
+import { fighterName, ssbSource, ssbState, stageId, type SsbPlayer, type SsbRaw } from '../plugin/smash-bros-64/source.js';
+import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from '../plugin/smash-bros-64/addresses.js';
 import { console64 } from './console.js';
 
 const MARIO: SsbPlayer = { pkind: 0, fkind: 0, stocks: 2, falls: 0, kos: 1, damage: 42 };

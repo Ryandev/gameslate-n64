@@ -4,7 +4,7 @@
  * include/map_ids.h (`#define MAP_MELRODE 0x0`); names are the decomp's identifiers, spaced
  * (MAP_DONDORAN_FLATS → Dondoran Flats). Run from a checkout of the decomp:
  *
- *   node tools/gen-q64-maps.mjs "$Q64_DECOMP" > plugin/q64-maps.ts
+ *   node tools/gen-q64-maps.mjs "$Q64_DECOMP" > plugin/quest-64/maps.ts
  */
 import fs from 'node:fs';
 import path from 'node:path';

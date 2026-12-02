@@ -1,8 +1,8 @@
 import { evaluate } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { courseId, fzxSource, fzxState, headingOf, machineId, type FzxRaw, type FzxRival } from '../plugin/f-zero-x.js';
-import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from '../plugin/fzx-addresses.js';
-import { fzxPack } from '../plugin/fzx-pack.js';
+import { courseId, fzxSource, fzxState, headingOf, machineId, type FzxRaw, type FzxRival } from '../plugin/f-zero-x/source.js';
+import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from '../plugin/f-zero-x/addresses.js';
+import { fzxPack } from '../plugin/f-zero-x/pack.js';
 import { console64 } from './console.js';
 
 /* gGameMode carries the microcode in its high bits (fzx_game.h GAMEMODE_F3DFLX) */

@@ -5,7 +5,7 @@
  * and boards (include/game/board.h). Names are the decomp's identifiers, spaced. Run from a
  * checkout of the decomp:
  *
- *   node tools/gen-mp3-data.mjs "$MP3_DECOMP" > plugin/mp3-data.ts
+ *   node tools/gen-mp3-data.mjs "$MP3_DECOMP" > plugin/mario-party-3/data.ts
  */
 import fs from 'node:fs';
 import path from 'node:path';

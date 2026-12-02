@@ -1,7 +1,7 @@
 /*
- * Struct offsets for the Star Fox 64 reader (plugin/star-fox-64.ts), from the sonicdcer/sf64
+ * Struct offsets for the Star Fox 64 reader (plugin/star-fox-64/source.ts), from the sonicdcer/sf64
  * decompilation's headers compiled for MIPS o32 (struct layouts don't change between US 1.0 and
- * 1.1; absolute addresses do: plugin/star-fox-64.ts derives 1.0's). No code runs:
+ * 1.1; absolute addresses do: plugin/star-fox-64/source.ts derives 1.0's). No code runs:
  *
  *   clang-18 --target=mips-unknown-linux-gnu -mabi=32 -fno-pic -S -o - -nostdinc \
  *     -isystem "$(clang-18 -print-resource-dir)/include" -D_LANGUAGE_C -DVERSION_US \

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { mp3Source, mp3State, overlayKind, type Mp3Raw } from '../plugin/mario-party-3.js';
-import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from '../plugin/mp3-addresses.js';
-import { mp3Pack } from '../plugin/mp3-pack.js';
-import { OVERLAYS } from '../plugin/mp3-data.js';
+import { mp3Source, mp3State, overlayKind, type Mp3Raw } from '../plugin/mario-party-3/source.js';
+import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from '../plugin/mario-party-3/addresses.js';
+import { mp3Pack } from '../plugin/mario-party-3/pack.js';
+import { OVERLAYS } from '../plugin/mario-party-3/data.js';
 import { console64 } from './console.js';
 
 const ovl = (name: string) => {

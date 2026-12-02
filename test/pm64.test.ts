@@ -1,10 +1,10 @@
 import { evaluate } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { itemId, pm64Source, pm64State, type Pm64Player, type Pm64Raw } from '../plugin/paper-mario-64.js';
-import { CONSTANTS as C, OFFSETS as O, SYMBOLS as S } from '../plugin/pm64-addresses.js';
-import { pm64Pack } from '../plugin/pm64-pack.js';
-import { PM64_ITEMS } from '../plugin/pm64-items.js';
-import { PM64_STORY } from '../plugin/pm64-story.js';
+import { itemId, pm64Source, pm64State, type Pm64Player, type Pm64Raw } from '../plugin/paper-mario-64/source.js';
+import { CONSTANTS as C, OFFSETS as O, SYMBOLS as S } from '../plugin/paper-mario-64/addresses.js';
+import { pm64Pack } from '../plugin/paper-mario-64/pack.js';
+import { PM64_ITEMS } from '../plugin/paper-mario-64/items.js';
+import { PM64_STORY } from '../plugin/paper-mario-64/story.js';
 import { console64 } from './console.js';
 
 const PLAYER: Pm64Player = {

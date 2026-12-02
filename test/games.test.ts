@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { raNote } from '../plugin/leads.js';
-import { MK64_FIELDS, mk64Source, mk64State, recordAt } from '../plugin/mario-kart-64.js';
-import { mk64Pack } from '../plugin/mk64-pack.js';
+import { MK64_FIELDS, mk64Source, mk64State, recordAt } from '../plugin/mario-kart-64/source.js';
+import { mk64Pack } from '../plugin/mario-kart-64/pack.js';
 import { evaluate } from '@gameslate/sdk';
-import { EXPERT_UNLOCKED, sf64Pack } from '../plugin/sf64-pack.js';
-import { SF64_LEADS, sf64Source, sf64State } from '../plugin/star-fox-64.js';
+import { EXPERT_UNLOCKED, sf64Pack } from '../plugin/star-fox-64/pack.js';
+import { SF64_LEADS, sf64Source, sf64State } from '../plugin/star-fox-64/source.js';
 import { console64 } from './console.js';
 
 /*

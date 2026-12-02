@@ -1,7 +1,7 @@
 import { evaluate } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { ADDRESSES as A, kirby64Source, kirby64State, levelId, STAGES, STATE, type Kirby64Raw } from '../plugin/kirby-64.js';
-import { kirby64Pack } from '../plugin/kirby64-pack.js';
+import { ADDRESSES as A, kirby64Source, kirby64State, levelId, STAGES, STATE, type Kirby64Raw } from '../plugin/kirby-64/source.js';
+import { kirby64Pack } from '../plugin/kirby-64/pack.js';
 import { console64 } from './console.js';
 
 /* live, 2026-11-30: a new file in Pop Star 1, the HUD showing 02 lives and six health bars */

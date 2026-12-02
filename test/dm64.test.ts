@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CONSTANTS as C, OFFSETS as O, SYMBOLS as S } from '../plugin/dm64-addresses.js';
-import { dm64Source, dm64State, type Dm64Raw } from '../plugin/dr-mario-64.js';
+import { CONSTANTS as C, OFFSETS as O, SYMBOLS as S } from '../plugin/dr-mario-64/addresses.js';
+import { dm64Source, dm64State, type Dm64Raw } from '../plugin/dr-mario-64/source.js';
 import { console64 } from './console.js';
 
 const P = 'struct_game_state_data';

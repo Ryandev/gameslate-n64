@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import { AssetOutputSchema, floorplanToSvg, LocationMetaSchema } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { CONSTANTS as C, OFFSETS as O, SIZES } from '../plugin/fzx-addresses.js';
-import { fzxExtractor } from '../plugin/fzx-assets.js';
+import { CONSTANTS as C, OFFSETS as O, SIZES } from '../plugin/f-zero-x/addresses.js';
+import { fzxExtractor } from '../plugin/f-zero-x/assets.js';
 import {
     COURSE_TABLE_ENTRIES,
     courseAsRaced,
@@ -14,8 +14,8 @@ import {
     trackOutline,
     type Course,
     type TrackSample,
-} from '../plugin/fzx-course.js';
-import { courseToLocation } from '../plugin/fzx-map.js';
+} from '../plugin/f-zero-x/course.js';
+import { courseToLocation } from '../plugin/f-zero-x/map.js';
 import { readRom } from '../plugin/rom.js';
 import type { Vec3 } from '../plugin/topdown.js';
 

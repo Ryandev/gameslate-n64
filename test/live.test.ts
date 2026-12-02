@@ -5,7 +5,7 @@ import { checkCatalogue } from '@gameslate/sdk';
 import { buildPlugin } from '@gameslate/sdk/build';
 import { inspectPlugin, loadQuickJs, readPluginManifest } from '@gameslate/sdk/host';
 import { expect, it } from 'vitest';
-import { MK64_FIELDS } from '../plugin/mario-kart-64.js';
+import { MK64_FIELDS } from '../plugin/mario-kart-64/source.js';
 import { console64 } from './console.js';
 
 /* The plugin as the core runs it: built, checked and loaded in the core's own sandbox. */

@@ -10,14 +10,14 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { COURSES } from '../plugin/fzx-data.ts';
-import { HM64_MAPS } from '../plugin/hm64-maps.ts';
-import { levelId, WORLDS } from '../plugin/kirby-64.ts';
-import { BOARDS, MINIGAME_NAMES, OVERLAYS } from '../plugin/mp3-data.ts';
-import { Q64_MAPS } from '../plugin/q64-maps.ts';
-import { STAGES as GE_STAGES } from '../plugin/ge-data.ts';
-import { COURSES as WR64_COURSES } from '../plugin/wr64-data.ts';
-import { LEVELS_PER_PAGE, PAGES } from '../plugin/ys-addresses.ts';
+import { COURSES } from '../plugin/f-zero-x/data.ts';
+import { HM64_MAPS } from '../plugin/harvest-moon-64/maps.ts';
+import { levelId, WORLDS } from '../plugin/kirby-64/source.ts';
+import { BOARDS, MINIGAME_NAMES, OVERLAYS } from '../plugin/mario-party-3/data.ts';
+import { Q64_MAPS } from '../plugin/quest-64/maps.ts';
+import { STAGES as GE_STAGES } from '../plugin/goldeneye-007/data.ts';
+import { COURSES as WR64_COURSES } from '../plugin/wave-race-64/data.ts';
+import { LEVELS_PER_PAGE, PAGES } from '../plugin/yoshis-story/addresses.ts';
 
 type Locations = Record<string, { name: string }>;
 const SUBTITLE = 'In an emulator, with your own US ROM';
@@ -95,7 +95,7 @@ const SPECS = [
         id: 'wave-race-64',
         title: 'Wave Race 64',
         romIds: ['NWRE.1'],
-        /* course maps come from the player's ROM (plugin/wr64-assets.ts) */
+        /* course maps come from the player's ROM (plugin/wave-race-64/assets.ts) */
         capabilities: [...CAPABILITIES, 'map_2d'],
         locations: Object.fromEntries(WR64_COURSES.map(c => [c.id, { name: c.name }])),
     },
@@ -104,7 +104,7 @@ const SPECS = [
         id: 'goldeneye-007',
         title: 'GoldenEye 007',
         romIds: ['NGEE.0'],
-        /* stage maps come from the player's ROM (plugin/ge-assets.ts) */
+        /* stage maps come from the player's ROM (plugin/goldeneye-007/assets.ts) */
         capabilities: [...CAPABILITIES, 'map_2d'],
         locations: {
             ...Object.fromEntries(GE_STAGES.map(s => [s.id, { name: s.name }])),

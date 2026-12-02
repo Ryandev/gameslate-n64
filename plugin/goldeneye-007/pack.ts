@@ -1,0 +1,106 @@
+import type { GamePack } from '@gameslate/sdk';
+import { GAME_ID } from './source.js';
+import { DIFFICULTIES, HELD_ITEMS, STAGES } from './data.js';
+
+/*
+ * What GoldenEye 007 means to GameSlate: Bond's health, body armour and weapon with its ammo, the
+ * stage's objectives, and the 20 missions as missions from the selected folder's save (a step
+ * per difficulty: the save keeps a best time for Agent, Secret Agent and 00 Agent, and 007 isn't
+ * kept per mission). Every condition names an id this file declares (the contract test checks).
+ */
+
+/* the save's three difficulties; flagSet `completed` holds bit 1 << DIFFICULTY per mission */
+const SAVED = DIFFICULTIES.slice(0, 3);
+
+const missions = STAGES.map((stage, i) => ({
+    id: `mission_${stage.id.replaceAll('-', '_')}`,
+    title: stage.name,
+    group: 'main' as const,
+    section: stage.part,
+    location: stage.id,
+    done: { all: SAVED.map(d => ({ bit: { set: 'completed', index: i, mask: 1 << d.value } })) },
+    steps: SAVED.map(d => ({
+        id: d.id,
+        label: `Completed on ${d.name}`,
+        done: { bit: { set: 'completed', index: i, mask: 1 << d.value } },
+    })),
+    ask: `How do I complete ${stage.name} in GoldenEye 007 on the harder difficulties?`,
+}));
+
+const parts = [...new Set(STAGES.map(s => s.part))];
+
+export const gePack: GamePack = {
+    id: GAME_ID,
+    title: 'GoldenEye 007',
+    world: { unitsPerMeter: 1 },
+    catalogue: {
+        items: HELD_ITEMS.map(i => ({ id: `item_${i.id}`, label: i.name, category: 'In hand' })),
+        counters: [
+            { id: 'health', label: 'Health', role: 'health', max: 100, format: 'percent' },
+            { id: 'armour', label: 'Body armour', role: 'armor', max: 100, format: 'percent' },
+            { id: 'ammo', label: 'Magazine' },
+            { id: 'ammoReserve', label: 'Ammo held' },
+        ],
+        flagSets: ['completed'],
+        inventoryLayouts: [
+            { kind: 'counters', id: 'bond', title: 'Bond', counters: ['health', 'armour', 'ammo', 'ammoReserve'] },
+            {
+                kind: 'slotGrid',
+                id: 'in_hand',
+                title: 'In hand',
+                columns: 6,
+                slots: HELD_ITEMS.map(i => `item_${i.id}`),
+            },
+        ],
+        missions,
+        collectibles: [],
+        reference: [
+            {
+                id: 'missions',
+                title: 'Missions',
+                defaultOpen: true,
+                entries: parts.map(part => ({
+                    id: part.toLowerCase().replace(/[^a-z]+/g, '_'),
+                    title: part,
+                    rows: STAGES.filter(s => s.part === part).map(s => ({ label: s.name, detail: `Mission stage ${s.sp + 1} of 20` })),
+                })),
+            },
+            {
+                id: 'difficulties',
+                title: 'Difficulties',
+                entries: [
+                    {
+                        id: 'difficulties',
+                        title: 'Difficulties',
+                        notes: [
+                            `${DIFFICULTIES.map(d => d.name).join(', ')}. Harder difficulties list more objectives; the watch letters only those listed.`,
+                        ],
+                    },
+                ],
+            },
+        ],
+        chips: [
+            {
+                id: 'stage_tips',
+                label: 'Tips for this mission',
+                prompt: 'Give me tips for {location} in GoldenEye 007 on {difficulty}: the objectives, routes and where the body armour is.',
+                when: { any: STAGES.map(s => ({ at: s.id })) },
+            },
+        ],
+        pinRules: [],
+        variants: [],
+    },
+    describeState: state => {
+        if (state.phase !== 'in_stage' && state.phase !== 'paused') return [];
+        const c = state.counters ?? {};
+        const open = Object.entries(state.objectives).filter(([, s]) => s !== 'complete');
+        return [
+            `on ${state.locationId}${state.difficulty ? ` (${state.difficulty})` : ''}`,
+            `health ${c.health ?? '?'}%, body armour ${c.armour ?? '?'}%`,
+            ...(state.equipped ? [`holding ${state.equipped.slice('item_'.length).replaceAll('_', ' ')}`] : []),
+            ...(c.ammo !== undefined ? [`${c.ammo} in the magazine, ${c.ammoReserve ?? '?'} held`] : []),
+            ...(c.ammo === undefined && c.ammoReserve !== undefined ? [`${c.ammoReserve} held`] : []),
+            ...(open.length ? [`objectives left: ${open.map(([id, s]) => `${id.slice(-1)} (${s})`).join(', ')}`] : []),
+        ];
+    },
+};

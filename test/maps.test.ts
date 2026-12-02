@@ -2,10 +2,10 @@ import fs from 'node:fs';
 import { AssetOutputSchema, floorplanToSvg, LocationMetaSchema } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { mio0Decode } from '../plugin/mio0.js';
-import { mk64Extractor } from '../plugin/mk64-assets.js';
-import { sf64Extractor } from '../plugin/sf64-assets.js';
-import { collideList, COURSE_COUNT, normalY, readCourse, readSections, sectionKeeps, unpackDisplayLists, type CourseShape, type Triangle, type Vec3 } from '../plugin/mk64-course.js';
-import { courseToLocation } from '../plugin/mk64-map.js';
+import { mk64Extractor } from '../plugin/mario-kart-64/assets.js';
+import { sf64Extractor } from '../plugin/star-fox-64/assets.js';
+import { collideList, COURSE_COUNT, normalY, readCourse, readSections, sectionKeeps, unpackDisplayLists, type CourseShape, type Triangle, type Vec3 } from '../plugin/mario-kart-64/course.js';
+import { courseToLocation } from '../plugin/mario-kart-64/map.js';
 import { headerBuildId, peekBuildId, readRom, romOrder, toBigEndian } from '../plugin/rom.js';
 
 const file = (name: string, bytes: Uint8Array) => ({

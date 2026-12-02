@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { levelId } from '../plugin/yoshis-story.js';
-import { LEVELS_PER_PAGE, PAGES } from '../plugin/ys-addresses.js';
+import { levelId } from '../plugin/yoshis-story/source.js';
+import { LEVELS_PER_PAGE, PAGES } from '../plugin/yoshis-story/addresses.js';
 
 /* The spec writer runs under plain node (type stripping), which doesn't map a `.js` import to its
  * `.ts` file; vitest does, so only running it catches a data module that imports that way

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from '../plugin/ge-addresses.js';
+import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from '../plugin/goldeneye-007/addresses.js';
 import {
     completedFromSaves,
     geSource,
@@ -9,7 +9,7 @@ import {
     stageTime,
     type GeBond,
     type GeRaw,
-} from '../plugin/goldeneye-007.js';
+} from '../plugin/goldeneye-007/source.js';
 import { console64 } from './console.js';
 
 const BOND: GeBond = {

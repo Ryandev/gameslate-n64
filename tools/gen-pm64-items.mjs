@@ -5,7 +5,7 @@
  * identifier, spaced: FireFlower → Fire Flower) and src/move_table.yaml (a badge's moveID names the
  * move whose costBP it takes). Run from a checkout of the decomp:
  *
- *   node tools/gen-pm64-items.mjs "$PM64_DECOMP" > plugin/pm64-items.ts
+ *   node tools/gen-pm64-items.mjs "$PM64_DECOMP" > plugin/paper-mario-64/items.ts
  */
 import fs from 'node:fs';
 import path from 'node:path';

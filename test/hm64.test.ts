@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { hm64Source, hm64State, type Hm64Raw } from '../plugin/harvest-moon-64.js';
-import { CONSTANTS as C, OFFSETS as O, SYMBOLS as S } from '../plugin/hm64-addresses.js';
+import { hm64Source, hm64State, type Hm64Raw } from '../plugin/harvest-moon-64/source.js';
+import { CONSTANTS as C, OFFSETS as O, SYMBOLS as S } from '../plugin/harvest-moon-64/addresses.js';
 import { console64 } from './console.js';
 
 const RAW: Hm64Raw = {

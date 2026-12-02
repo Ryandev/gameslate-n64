@@ -5,7 +5,7 @@
  * chapter's progress is how many of its values the save's story progress has passed, so the phone
  * can show "12 of 30" without naming what's ahead. Run from a checkout of the decomp:
  *
- *   node tools/gen-pm64-story.mjs "$PM64_DECOMP" > plugin/pm64-story.ts
+ *   node tools/gen-pm64-story.mjs "$PM64_DECOMP" > plugin/paper-mario-64/story.ts
  */
 import fs from 'node:fs';
 import path from 'node:path';

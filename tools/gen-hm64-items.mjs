@@ -5,7 +5,7 @@
  * `/* item indices *\/` block (gPlayer.heldItem). Names are the decomp's identifiers, spaced.
  * Run from a checkout of the decomp:
  *
- *   node tools/gen-hm64-items.mjs "$HM64_DECOMP" > plugin/hm64-items.ts
+ *   node tools/gen-hm64-items.mjs "$HM64_DECOMP" > plugin/harvest-moon-64/items.ts
  */
 import fs from 'node:fs';
 import path from 'node:path';

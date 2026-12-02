@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { SCENES, YS } from '../plugin/ys-addresses.js';
-import { levelId, ysSource, ysState, type YsRaw } from '../plugin/yoshis-story.js';
-import { ysPack } from '../plugin/ys-pack.js';
+import { SCENES, YS } from '../plugin/yoshis-story/addresses.js';
+import { levelId, ysSource, ysState, type YsRaw } from '../plugin/yoshis-story/source.js';
+import { ysPack } from '../plugin/yoshis-story/pack.js';
 import { console64 } from './console.js';
 
 /* 1-1 with ten fruit eaten (apple, then melons), as a BizHawk snapshot at frame 4000 read */
