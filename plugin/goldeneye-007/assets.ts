@@ -2,6 +2,7 @@ import type { AssetList, AssetOutput, InputFile } from '@gameslate/sdk';
 import type { AssetExtractor } from '@gameslate/sdk/plugin';
 import { STAGES } from './data.js';
 import { stageToLocation } from './map.js';
+import { readStageSetupPins } from './setup.js';
 import { geFiles, readGeData, readStageTiles, type GeData } from './stan.js';
 import { peekBuildId, readRom, type Rom } from '../rom.js';
 
@@ -53,10 +54,9 @@ export function geExtractor(): AssetExtractor {
             const stage = STAGES.find(s => s.id === id);
             if (!stage) throw new Error(`no stage ${id}`);
             const { rom, data, files } = load(inputs);
-            const { drawings, location } = stageToLocation(
-                { id, name: stage.name, act: stage.part },
-                readStageTiles(rom, data, files, stage.level),
-            );
+            const tiles = readStageTiles(rom, data, files, stage.level);
+            const pins = readStageSetupPins(rom, data, files, stage.level, tiles);
+            const { drawings, location } = stageToLocation({ id, name: stage.name, act: stage.part }, tiles, pins);
             return [
                 ...drawings.map(({ id: drawingId, drawing }): AssetOutput => ({ kind: 'floorplan', id: drawingId, drawing })),
                 { kind: 'location', id, location },

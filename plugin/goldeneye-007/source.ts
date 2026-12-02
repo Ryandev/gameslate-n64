@@ -56,6 +56,8 @@ export interface GeBond {
     watch: number;
     /** hands[GUNRIGHT].weaponnum (ITEM_IDS) */
     weapon: number;
+    /** hands[GUNLEFT].weaponnum when dual-wielding (> ITEM_FIST) */
+    leftWeapon?: number;
     /** the HUD's ammo count: the magazine (none for an item without clip reloads) and the rest;
      * undefined where the HUD shows none */
     ammo: { magazine?: number; reserve: number } | undefined;
@@ -191,6 +193,11 @@ export function geState(raw: GeRaw, asOf: number): GameState {
     const mission = solo || (!raw.demo && DEBRIEF_MENUS.has(raw.menu));
     const bond = solo ? raw.bond : undefined;
     const held = bond ? HELD_ITEMS.find(i => i.value === bond.weapon) : undefined;
+    const leftHeld =
+        bond && bond.leftWeapon !== undefined && bond.leftWeapon > C.ITEM_FIST
+            ? HELD_ITEMS.find(i => i.value === bond.leftWeapon)
+            : undefined;
+    const heldIds = [...new Set([held, leftHeld].filter(i => i !== undefined).map(i => `item_${i.id}`))];
     return {
         phase,
         provenance: { source: 'ram', asOf },
@@ -198,11 +205,12 @@ export function geState(raw: GeRaw, asOf: number): GameState {
         ...(mission ? { difficulty: DIFFICULTIES[raw.difficulty]?.id } : {}),
         position: bond?.position ?? null,
         ...(bond && raw.chrs ? actorsOf(raw.chrs) : {}),
-        inventory: held ? [`item_${held.id}`] : [],
+        inventory: heldIds,
         equipped: held ? `item_${held.id}` : null,
         objectives: solo ? objectivesOf(raw.objectives, raw.difficulty) : {},
         flags: {
             ...(bond ? { dead: bond.dead } : {}),
+            ...(leftHeld ? { dualWield: true } : {}),
             ...(mission ? { debrief: DEBRIEF_MENUS.has(raw.menu) } : {}),
         },
         counters: bond ? bondCounters(bond) : {},
@@ -293,6 +301,7 @@ function readBond(memory: GameMemory): GeBond | undefined | null {
     const hand = (i: number, field: 'weaponnum' | 'weapon_ammo_in_magazine') =>
         p.readInt32BE(O[`struct player.hands[0].${field}`] + i * SIZES['struct hand']);
     const weapon = hand(0, 'weaponnum');
+    const leftWeapon = hand(1, 'weaponnum');
     const position = readPosition(memory, p.readUInt32BE(O['struct player.prop']), p.readFloatBE(O['struct player.vv_theta']));
     if (position === null) return null;
     /* no prop yet: the stage is still loading and the hands aren't set up */
@@ -301,7 +310,7 @@ function readBond(memory: GameMemory): GeBond | undefined | null {
             ? readAmmo(memory, player, {
                   weapon,
                   right: hand(0, 'weapon_ammo_in_magazine'),
-                  leftWeapon: hand(1, 'weaponnum'),
+                  leftWeapon,
                   left: hand(1, 'weapon_ammo_in_magazine'),
               })
             : undefined;
@@ -312,6 +321,7 @@ function readBond(memory: GameMemory): GeBond | undefined | null {
         armour: p.readFloatBE(O['struct player.bondarmour']),
         watch: p.readInt32BE(O['struct player.watch_animation_state']),
         weapon,
+        ...(leftWeapon > C.ITEM_FIST && leftWeapon < C.ITEM_IDS_MAX ? { leftWeapon } : {}),
         ammo,
         position,
     };

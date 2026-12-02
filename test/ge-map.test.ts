@@ -7,6 +7,7 @@ import { geExtractor } from '../plugin/goldeneye-007/assets.js';
 import { classifyChrs, type GeChr } from '../plugin/goldeneye-007/chrs.js';
 import { STAGES } from '../plugin/goldeneye-007/data.js';
 import { floorsOf, stageToLocation } from '../plugin/goldeneye-007/map.js';
+import { stanPackId, type GeSetupPin } from '../plugin/goldeneye-007/setup.js';
 import { geFiles, parseStan, readGeData, readStageTiles, type StanTile, type Vec3 } from '../plugin/goldeneye-007/stan.js';
 import { geSource } from '../plugin/goldeneye-007/source.js';
 import { inflateRaw } from '../plugin/inflate.js';
@@ -64,8 +65,8 @@ describe('stand tiles', () => {
             tileBytes(8, [[-50, -20, 0], [0, -20, 0], [0, -20, 50]]),
         ]);
         expect(parseStan(file, 0.5)).toEqual([
-            { room: 7, points: [[0, 20, 0], [200, 20, 0], [200, 20, 200], [0, 20, 200]] },
-            { room: 8, points: [[-100, -40, 0], [0, -40, 0], [0, -40, 100]] },
+            { room: 7, stanId: 0x010203, points: [[0, 20, 0], [200, 20, 0], [200, 20, 200], [0, 20, 200]] },
+            { room: 8, stanId: 0x010203, points: [[-100, -40, 0], [0, -40, 0], [0, -40, 100]] },
         ]);
     });
 
@@ -124,7 +125,7 @@ describe("a stage's tiles from the ROM", () => {
         const rom = syntheticRom(stan);
         const data = readGeData(rom);
         const tiles = readStageTiles(rom, data, geFiles(data), C.LEVELID_DAM);
-        expect(tiles).toEqual([{ room: 3, points: [[0, 0, 0], [160, 0, 0], [160, 0, 160]] }]);
+        expect(tiles).toEqual([{ room: 3, stanId: 0x010203, points: [[0, 0, 0], [160, 0, 0], [160, 0, 160]] }]);
     });
 
     it('refuses a stage levelinfotable lacks, and a data segment without its header', () => {
@@ -178,6 +179,43 @@ describe('floors', () => {
         /* θ 0 walks +z (down the drawing); θ 90 walks -x (left) */
         expect(corner.screenHeadingDeg).toBe(180);
         expect(far.screenHeadingDeg).toBe(270);
+    });
+
+    it('packs plink tile names and assigns setup pins to their floor with difficulty conditions', () => {
+        expect(stanPackId('p123a')).toBe((123 << 8) | 0);
+        expect(stanPackId('q5b3')).toBe((((1 << 15) | 5) << 8) | ((1 << 3) | 3));
+        expect(stanPackId('bad')).toBeNull();
+
+        const setupPins: GeSetupPin[] = [
+            { id: 'start_bond', label: 'Mission Start', kind: 'entry', spoilerFree: true, pos: [100, 0, 100], room: 1 },
+            {
+                id: 'armour_1',
+                label: 'Body Armour',
+                kind: 'poi',
+                tint: 'blue',
+                pos: [250, 400, 250],
+                room: 2,
+                hiddenDifficulties: ['00_agent', '007'],
+            },
+            {
+                id: 'obj_0_1',
+                label: 'Destroy: Console / Monitor',
+                kind: 'objective',
+                pos: [1200, 0, 100],
+                room: 4,
+                hiddenDifficulties: ['agent'],
+            },
+        ];
+        const built = stageToLocation({ id: 'dam', name: 'Dam' }, tiles, setupPins);
+        const builtMap = built.location.map as LocationMapConfig;
+        expect(LocationMetaSchema.safeParse(built.location).success).toBe(true);
+        const floor1 = builtMap.layers.find(l => l.id === 'dam-floor-1')?.landmarks ?? [];
+        const floor2 = builtMap.layers.find(l => l.id === 'dam-floor-2')?.landmarks ?? [];
+        expect(floor1.map(l => l.id)).toContain('start_bond');
+        expect(floor1.find(l => l.id === 'obj_0_1')?.hiddenWhen).toEqual({ difficulty: 'agent' });
+        expect(floor2.find(l => l.id === 'armour_1')?.hiddenWhen).toEqual({
+            any: [{ difficulty: '00_agent' }, { difficulty: '007' }],
+        });
     });
 });
 
@@ -307,6 +345,15 @@ describe.runIf(ROM_PATH)('a GoldenEye 007 US ROM', () => {
             const rooms = layers.flatMap(l => l.rooms);
             expect(new Set(rooms).size).toBe(rooms.length);
             expect(outs.filter(o => o.kind === 'floorplan')).toHaveLength(layers.length);
+            const allLandmarks = layers.flatMap(l => l.landmarks).filter(l => l.kind !== 'calibration');
+            expect(allLandmarks.some(l => l.id === 'start_bond'), `${stage.id} start_bond`).toBe(true);
+            expect(allLandmarks.some(l => l.kind === 'objective' || l.kind === 'exit'), `${stage.id} objective`).toBe(true);
+            if (stage.id === 'facility' || stage.id === 'surface-2') {
+                expect(allLandmarks.some(l => l.id === 'exit_stage' && l.kind === 'exit'), `${stage.id} exit_stage`).toBe(true);
+            }
+            if (stage.id === 'bunker-1') {
+                expect(allLandmarks.some(l => l.label.startsWith('Collect / Copy:')), 'bunker-1 GoldenEye Key').toBe(true);
+            }
         }
     });
 

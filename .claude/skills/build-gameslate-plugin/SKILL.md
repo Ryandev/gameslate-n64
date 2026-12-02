@@ -101,7 +101,9 @@ An unknown build means refuse to attach, never "try the nearest offsets".
 **Open-source ports.** Compile a probe against the game's headers: print `sizeof` of a big struct
 (it must equal what the shipped build uses) and the `offsetof` of each field. Put each value in
 `offsets.ts`, with a comment naming the struct field and where the number came from. Header
-comments like `/* 0x0E9C */` are not a source.
+comments like `/* 0x0E9C */` are not a source, and never carry N64 decomp offsets onto a 64-bit PC
+port (pointer widening shifts every downstream member: Perfect Dark's `chrdata` grows `0x354 → 0x3d0`
+and `floorroom` moves `0x2b2 → 0x2fe`).
 
 **Console decompilations:**
 
@@ -175,11 +177,15 @@ first). Commit the spec and the generated table; the decomp and ROM stay local.
 7. **Sizes and signs come from declarations and probes, never from guesses:** a 14-byte struct
    isn't 16 (`CourseVtx` has 2-byte alignment); a `u8` read as `getInt8` turns 0xFD into -3.
 8. **Check each offset in the compiled code as well.** A matching decomp's objects are the
-   truth the probe models: `mips-linux-gnu-objdump -dr build/<region>/src/<file>.o` on a
-   one-line accessor gives the offset and the array stride (GoldenEye's
+   truth the probe models: `mips-linux-gnu-objdump -dr build/<region>/src/<file>.o` (or
+   `llvm-objdump -dr`) on an accessor gives the offset, width and array stride (GoldenEye's
    `getCurrentPlayerWeaponId` is a shift-add chain making ×0x3A8, then `lw v0,2160(t8)`:
-   `struct hand` is 0x3A8 bytes and `weaponnum` sits at 0x870). Every GoldenEye read was checked
-   this way; it costs minutes and catches a probe compiled with the wrong defines.
+   `struct hand` is 0x3A8 bytes and `weaponnum` sits at 0x870; `DestroyObjectRecord.ObjRefID` sits
+   in a pointer union so `lhu 0x4` reads the upper zero halfword on big-endian MIPS whereas
+   `objective_status.o` executes `lw $4, 0x4($18)` + mask). Likewise, check helper macros before
+   reading binary asset streams: GoldenEye's `ntohs`/`ntohl` (`CharArrayTo16`/`CharArrayTo32`) read
+   unaligned big-endian bytes even though generated `.c` assets write reversed hex literals via
+   `CharArrayFrom*Rev`.
 
 **Leads, from LiveSplit or RetroAchievements:**
 

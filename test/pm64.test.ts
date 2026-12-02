@@ -165,4 +165,82 @@ describe('Paper Mario', () => {
             position: null,
         });
     });
+
+    it('reads live field NPCs and hostile overworld enemies from gWorldNpcList + gCurrentEncounter', () => {
+        const c = console64('NMQE.0');
+        c.write(S.gMainGameMode + O['GameMode.step'], 4, S.state_step_world);
+        c.write(S.gGameStatus + O['GameStatus.context'], 1, C.CONTEXT_WORLD);
+        c.write(S.gGameStatus + O['GameStatus.areaID'], 2, 0);
+        c.write(S.gGameStatus + O['GameStatus.mapID'], 2, 4);
+        c.writeFloat(S.gPlayerStatus + O['PlayerStatus.pos'], 12);
+        c.writeFloat(S.gPlayerStatus + O['PlayerStatus.pos'] + 4, 0);
+        c.writeFloat(S.gPlayerStatus + O['PlayerStatus.pos'] + 8, -34);
+        c.writeFloat(S.gPlayerStatus + O['PlayerStatus.curYaw'], 90);
+
+        /* Encounter 0: enemy 0 (npcID 1, hostile Goomba) + enemy 1 (npcID 2, ENEMY_FLAG_PASSIVE villager) */
+        const encAddr = 0x80200000;
+        const enemyHostile = 0x80200100;
+        const enemyPassive = 0x80200200;
+        c.write(S.gCurrentEncounter + O['EncounterStatus.curAreaIndex'], 1, 0);
+        c.write(S.gCurrentEncounter + O['EncounterStatus.curMapIndex'], 1, 4);
+        c.write(S.gCurrentEncounter + O['EncounterStatus.numEncounters'], 1, 1);
+        c.write(S.gCurrentEncounter + O['EncounterStatus.encounterList'], 4, encAddr);
+        c.write(encAddr + O['Encounter.count'], 4, 2);
+        c.write(encAddr + O['Encounter.enemy'], 4, enemyHostile);
+        c.write(encAddr + O['Encounter.enemy'] + 4, 4, enemyPassive);
+        c.write(enemyHostile + O['Enemy.flags'], 4, 0);
+        c.write(enemyHostile + O['Enemy.npcID'], 2, 1);
+        c.write(enemyPassive + O['Enemy.flags'], 4, C.ENEMY_FLAG_PASSIVE);
+        c.write(enemyPassive + O['Enemy.npcID'], 2, 2);
+
+        /* gWorldNpcList[0]: hostile NPC (npcID 1, sprite 0x26 = Goomba), [1]: passive villager (npcID 2, exterior shroud NPC_FLAG_HIDING=0x20 still visible when hideAlpha=255), [2]: disposed y=-1000, [3]: unspawned ambush NPC_FLAG_INACTIVE */
+        const npc0 = 0x80201000;
+        const npc1 = 0x80201400;
+        const npcDisposed = 0x80201800;
+        const npcInactive = 0x80201c00;
+        c.write(S.gWorldNpcList, 4, npc0);
+        c.write(S.gWorldNpcList + 4, 4, npc1);
+        c.write(S.gWorldNpcList + 8, 4, npcDisposed);
+        c.write(S.gWorldNpcList + 12, 4, npcInactive);
+
+        for (const [base, id, spr, x, y, z, yaw, extraFlags] of [
+            [npc0, 1, 0x26, 80, 0, -40, 270, 0],
+            [npc1, 2, 0x83, -30, 10, 25, 180, 0x20],
+            [npcDisposed, 3, 0x26, 0, -1000, 0, 0, 0],
+            [npcInactive, 1, 0x26, 40, 0, -10, 0, C.NPC_FLAG_INACTIVE],
+        ] as const) {
+            c.write(base + O['Npc.flags'], 4, C.NPC_FLAG_ENABLED | extraFlags);
+            c.write(base + O['Npc.curAnim'], 4, spr << 16);
+            c.writeFloat(base + O['Npc.pos'], x);
+            c.writeFloat(base + O['Npc.pos'] + 4, y);
+            c.writeFloat(base + O['Npc.pos'] + 8, z);
+            c.writeFloat(base + O['Npc.yaw'], yaw);
+            c.write(base + O['Npc.npcID'], 1, id);
+            c.write(base + O['Npc.alpha'], 1, 255);
+            c.write(base + O['Npc.hideAlpha'], 1, 255);
+        }
+
+        const polled = pm64Source.createSession(c.memory)?.poll();
+        expect(polled?.enemies).toEqual([
+            { id: 'npc_0', label: expect.any(String), x: 80, y: 0, z: -40, headingDeg: 270, roomId: 4 },
+        ]);
+        expect(polled?.npcs).toEqual([
+            { id: 'npc_1', label: expect.any(String), x: -30, y: 10, z: 25, headingDeg: 180, roomId: 4 },
+        ]);
+
+        /* During CONTEXT_BATTLE, field NPCs and Mario's clobbered pos are suppressed */
+        c.write(S.gGameStatus + O['GameStatus.context'], 1, C.CONTEXT_BATTLE);
+        const inBattle = pm64Source.createSession(c.memory)?.poll();
+        expect(inBattle?.position).toBeNull();
+        expect(inBattle?.enemies).toBeUndefined();
+    });
+
+    it('tracks all 80 obtainable badges as collectibles and side-quest milestones', () => {
+        expect(pm64Pack.catalogue.collectibles[0]?.entries).toHaveLength(80);
+        const thirdCard = PM64_ITEMS.findIndex(i => i[0] === 'ThirdDegreeCard');
+        const state = pm64State({ ...RAW, player: { ...PLAYER, keyItems: [thirdCard], boots: 1 } }, 0);
+        const dojo = pm64Pack.catalogue.missions.find(m => m.id === 'dojo');
+        expect(dojo?.steps?.slice(0, 3).every(step => state && evaluate(step.done, state) === 'met')).toBe(true);
+        expect(dojo?.steps?.[3] && state ? evaluate(dojo.steps[3].done, state) : 'missing').toBe('unmet');
+    });
 });

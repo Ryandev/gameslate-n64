@@ -2,7 +2,7 @@
  * Addresses from the papermario decompilation (commit 222af07), by
  * gameslate-plugin addresses pm64-addresses.json:
  * - symbols from ver/us/symbol_addrs.txt;
- * - offsets, sizes and constants from a probe of common.h, game_modes.h,
+ * - offsets, sizes and constants from a probe of common.h, game_modes.h, npc.h,
  *   compiled by clang-18 --target=mips-unknown-linux-gnu -mabi=32 -fno-pic -D_LANGUAGE_C -DF3DEX_GBI_2 -D_MIPS_SZLONG=32 -DVERSION_US -DM2CTX -ffreestanding -nostdinc -isystem /usr/lib/llvm-18/lib/clang/18/include -Wno-everything.
  * Generated: rerun `gameslate-plugin addresses` rather than editing.
  */
@@ -13,6 +13,8 @@ export const SYMBOLS = {
     gPlayerStatus: 0x8010efc8,
     gCurrentSaveFile: 0x800dacc0,
     gMainGameMode: 0x80151700,
+    gWorldNpcList: 0x800a0990,
+    gCurrentEncounter: 0x800b0f10,
     state_step_startup: 0x80033568,
     state_step_logos: 0x800340a4,
     state_step_title_screen: 0x800370b4,
@@ -58,6 +60,21 @@ export const OFFSETS = {
     "PlayerStatus.curYaw": 0x84,
     "SaveData.globalBytes": 0x10b0,
     "GameMode.step": 0x8,
+    "Npc.flags": 0x0,
+    "Npc.yaw": 0xc,
+    "Npc.curAnim": 0x28,
+    "Npc.pos": 0x38,
+    "Npc.npcID": 0xa4,
+    "Npc.alpha": 0xac,
+    "Npc.hideAlpha": 0xad,
+    "EncounterStatus.numEncounters": 0x1c,
+    "EncounterStatus.curAreaIndex": 0x1d,
+    "EncounterStatus.curMapIndex": 0x1e,
+    "EncounterStatus.encounterList": 0x28,
+    "Encounter.count": 0x0,
+    "Encounter.enemy": 0x4,
+    "Enemy.flags": 0x0,
+    "Enemy.npcID": 0x8,
 } as const;
 
 export const SIZES = {
@@ -67,6 +84,10 @@ export const SIZES = {
     PlayerStatus: 0x288,
     SaveData: 0x1380,
     GameMode: 0x18,
+    Npc: 0x340,
+    EncounterStatus: 0xbf4,
+    Encounter: 0x4c,
+    Enemy: 0xe8,
 } as const;
 
 export const CONSTANTS = {
@@ -90,5 +111,15 @@ export const CONSTANTS = {
     PARTNER_BOW: 9,
     PARTNER_GOOMBARIA: 10,
     PARTNER_TWINK: 11,
+    CONTEXT_WORLD: 0,
     CONTEXT_BATTLE: 1,
+    MAX_NPCS: 64,
+    NPC_FLAG_ENABLED: 1,
+    NPC_FLAG_INVISIBLE: 2,
+    NPC_FLAG_INACTIVE: 4,
+    NPC_FLAG_HAS_NO_SPRITE: 16777216,
+    NPC_FLAG_PARTNER: 67108864,
+    NPC_FLAG_SUSPENDED: -2147483648,
+    ENEMY_FLAG_PASSIVE: 1,
+    ENEMY_FLAG_SKIP_BATTLE: 1048576,
 } as const;

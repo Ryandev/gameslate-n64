@@ -1,4 +1,5 @@
-import type { FloorplanDrawing, FloorplanLayer, LocalManifest } from '@gameslate/sdk';
+import type { Condition, FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import type { GeSetupPin } from './setup.js';
 import type { StanTile, Vec3 } from './stan.js';
 import { affineOf, lighten, padWithCalibration, projectionFor, svgAt as at, type Projection } from '../topdown.js';
 
@@ -156,13 +157,58 @@ const yRangeOf = (tiles: readonly StanTile[]): [number, number] => {
     return [Math.floor(Math.min(...ys)), Math.ceil(Math.max(...ys))];
 };
 
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+function toLandmark(pin: GeSetupPin): MapLandmark {
+    const hidden = pin.hiddenDifficulties;
+    const [only] = hidden ?? [];
+    const hiddenWhen: Condition | undefined =
+        hidden && hidden.length > 0
+            ? hidden.length === 1 && only
+                ? { difficulty: only }
+                : { any: hidden.map(difficulty => ({ difficulty })) }
+            : undefined;
+    return {
+        id: pin.id,
+        label: pin.label,
+        world: [round1(pin.pos[0]), round1(pin.pos[1]), round1(pin.pos[2])],
+        kind: pin.kind,
+        ...(pin.tint ? { tint: pin.tint } : {}),
+        ...(pin.spoilerFree !== undefined ? { spoilerFree: pin.spoilerFree } : {}),
+        ...(hiddenWhen ? { hiddenWhen } : {}),
+    };
+}
+
+function pinFloorIndex(pin: GeSetupPin, floors: readonly Floor[], yRanges: ReadonlyArray<[number, number]>): number {
+    if (pin.room !== undefined) {
+        const byRoom = floors.findIndex(f => f.rooms.includes(pin.room ?? -1));
+        if (byRoom >= 0) return byRoom;
+    }
+    let bestIdx = 0;
+    let bestDist = Infinity;
+    yRanges.forEach(([low, high], idx) => {
+        const dist = pin.pos[1] < low ? low - pin.pos[1] : pin.pos[1] > high ? pin.pos[1] - high : 0;
+        if (dist < bestDist) {
+            bestDist = dist;
+            bestIdx = idx;
+        }
+    });
+    return bestIdx;
+}
+
 /** A stage's floorplans (one per floor) and its location. */
 export function stageToLocation(
     opts: { id: string; name: string; act?: string },
     tiles: readonly StanTile[],
+    setupPins: readonly GeSetupPin[] = [],
 ): { drawings: Array<{ id: string; drawing: FloorplanDrawing }>; location: GeLocation } {
     if (tiles.length === 0) throw new Error(`${opts.id}: no stand tiles`);
     const floors = floorsOf(tiles);
+    const yRanges = floors.map(floor => yRangeOf(floor.tiles));
+    const pinsByFloor = floors.map((): MapLandmark[] => []);
+    for (const pin of setupPins) {
+        pinsByFloor[pinFloorIndex(pin, floors, yRanges)]?.push(toLandmark(pin));
+    }
     const p = projectionFor(tiles.flatMap(t => t.points));
     const layerId = (i: number) => (floors.length === 1 ? opts.id : `${opts.id}-floor-${i + 1}`);
     return {
@@ -178,12 +224,12 @@ export function stageToLocation(
                     name: floors.length === 1 ? opts.name : `Floor ${i + 1}`,
                     priority: i + 1,
                     rooms: floor.rooms,
-                    yRange: yRangeOf(floor.tiles),
+                    yRange: yRanges[i] ?? yRangeOf(floor.tiles),
                     svg: `maps/${layerId(i)}.svg`,
                     affine: affineOf(p),
                     headingOffsetDeg: HEADING_OFFSET_DEG,
                     headingSign: 1,
-                    landmarks: padWithCalibration(p, []),
+                    landmarks: padWithCalibration(p, pinsByFloor[i] ?? []),
                 })),
             },
         },

@@ -94,10 +94,22 @@ export const gePack: GamePack = {
         if (state.phase !== 'in_stage' && state.phase !== 'paused') return [];
         const c = state.counters ?? {};
         const open = Object.entries(state.objectives).filter(([, s]) => s !== 'complete');
+        const rightName = state.equipped ? state.equipped.slice('item_'.length).replaceAll('_', ' ') : undefined;
+        const otherHand = state.inventory
+            .find(id => id !== state.equipped)
+            ?.slice('item_'.length)
+            .replaceAll('_', ' ');
+        const heldLine = rightName
+            ? otherHand
+                ? `dual-wielding ${rightName} + ${otherHand}`
+                : state.flags.dualWield
+                  ? `dual-wielding ${rightName}`
+                  : `holding ${rightName}`
+            : undefined;
         return [
             `on ${state.locationId}${state.difficulty ? ` (${state.difficulty})` : ''}`,
             `health ${c.health ?? '?'}%, body armour ${c.armour ?? '?'}%`,
-            ...(state.equipped ? [`holding ${state.equipped.slice('item_'.length).replaceAll('_', ' ')}`] : []),
+            ...(heldLine ? [heldLine] : []),
             ...(c.ammo !== undefined ? [`${c.ammo} in the magazine, ${c.ammoReserve ?? '?'} held`] : []),
             ...(c.ammo === undefined && c.ammoReserve !== undefined ? [`${c.ammoReserve} held`] : []),
             ...(open.length ? [`objectives left: ${open.map(([id, s]) => `${id.slice(-1)} (${s})`).join(', ')}`] : []),

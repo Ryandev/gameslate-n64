@@ -51,6 +51,31 @@ const spaced = id =>
         .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
         .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2');
 
+const toItemConst = s =>
+    'ITEM_' +
+    s
+        .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+        .replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2')
+        .toUpperCase()
+        .replace(/__/g, '_');
+
+function readWorldSources(dir, acc = []) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) readWorldSources(full, acc);
+        else if (/\.(c|inc\.c)$/.test(entry.name)) acc.push(fs.readFileSync(full, 'utf8'));
+    }
+    return acc;
+}
+
+const worldCode = readWorldSources(path.join(decomp, 'src/world')).join('\n');
+const obtainableBadges = items
+    .filter(i => i.category === 'BADGE' && worldCode.includes(toItemConst(i.id)))
+    .map(i => i.id);
+if (obtainableBadges.length !== 80) {
+    throw new Error(`expected 80 obtainable badges in src/world, found ${obtainableBadges.length}`);
+}
+
 const out = [
     '/*',
     " * Paper Mario's items by id (pmret/papermario src/item_table.yaml: the index is the id). Generated",
@@ -63,6 +88,11 @@ const out = [
         i => `    [${JSON.stringify(i.id)}, ${JSON.stringify(spaced(i.id))}, ${JSON.stringify(i.category)}, ${i.bp}],`,
     ),
     '];',
+    '',
+    '/** The 80 badges actually placed/sold in `src/world` (excludes the 37 unused beta badge slots). */',
+    'export const PM64_OBTAINABLE_BADGES: ReadonlySet<string> = new Set([',
+    ...obtainableBadges.map(id => `    ${JSON.stringify(id)},`),
+    ']);',
     '',
 ];
 process.stdout.write(out.join('\n'));

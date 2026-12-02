@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from '../plugin/goldeneye-007/addresses.js';
+import { gePack } from '../plugin/goldeneye-007/pack.js';
 import {
     completedFromSaves,
     geSource,
@@ -121,6 +122,23 @@ describe('GoldenEye 007', () => {
         const state = geState({ ...IN_DAM, bond: { ...BOND, weapon: C.ITEM_UNARMED, ammo: undefined } }, 0);
         expect(state.counters).toEqual({ health: 75, armour: 50 });
         expect(state.equipped).toBe('item_unarmed');
+    });
+
+    it('tracks dual-wielded weapons across both hands without treating unarmed left hand as dual-wield', () => {
+        const single = geState({ ...IN_DAM, bond: { ...BOND, weapon: C.ITEM_WPPK, leftWeapon: undefined } }, 0);
+        expect(single.inventory).toEqual(['item_pp7']);
+        expect(single.flags.dualWield).toBeUndefined();
+
+        const mixed = geState({ ...IN_DAM, bond: { ...BOND, weapon: C.ITEM_FNP90, leftWeapon: C.ITEM_MP5K } }, 0);
+        expect(mixed.inventory).toEqual(['item_rcp90', 'item_d5k']);
+        expect(mixed.equipped).toBe('item_rcp90');
+        expect(mixed.flags.dualWield).toBe(true);
+        expect(gePack.describeState?.(mixed)).toContain('dual-wielding rcp90 + d5k');
+
+        const twin = geState({ ...IN_DAM, bond: { ...BOND, weapon: C.ITEM_FNP90, leftWeapon: C.ITEM_FNP90 } }, 0);
+        expect(twin.inventory).toEqual(['item_rcp90']);
+        expect(twin.flags.dualWield).toBe(true);
+        expect(gePack.describeState?.(twin)).toContain('dual-wielding rcp90');
     });
 
     it('lists nothing in hand for an item it has no name for', () => {
@@ -257,6 +275,8 @@ describe('GoldenEye 007', () => {
             locationId: 'facility',
             difficulty: '00_agent',
             equipped: 'item_klobb',
+            inventory: ['item_klobb', 'item_knife'],
+            flags: { dualWield: true },
             counters: { health: 100, armour: 25, ammo: 20, ammoReserve: 100 },
             position: { x: 100, y: -50, z: 25, headingDeg: 180 },
             objectives: { objective_a: 'complete' },

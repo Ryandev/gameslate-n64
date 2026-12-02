@@ -19,8 +19,8 @@ map:
     heading: true
     roomOrFloor: true
   actors:
-    enemies: none
-    npcs: none
+    enemies: dots
+    npcs: dots
     rivalsOrPlayers: none
   pins:
     exits: true
@@ -38,8 +38,8 @@ panels:
     icons: none
   missions:
     main: true
-    side: false
-    collectibles: false
+    side: true
+    collectibles: true
   reference: [partners, areas]
   timelines: false
   ai:
@@ -59,19 +59,18 @@ panels:
 ## Map
 
 - **Geometry & Layers**: Per-room collision floorplans (`per_room`, keyed by `gGameStatus.mapID`): walkable triangles shaded in three elevation bands, wall spans, pan/zoom, and 2D rotation.
-- **Live Entities**: Mario's live field position (`gPlayerStatus.pos`), world yaw (`curYaw`, `add_vec2D_polar`), and `mapID` room (suppressed during battles when `btl_save_world_cameras` parks `gPlayerStatus.pos` at `(0, -1000, 0)`, and on non-playable title/chapter/credits/game-over cards).
+- **Live Entities**: Mario's live field position (`gPlayerStatus.pos`), world yaw (`curYaw`, `add_vec2D_polar`), and `mapID` room, plus live field NPCs and overworld enemy encounters from `gWorldNpcList` + `gCurrentEncounter` (`ENEMY_FLAG_PASSIVE` separates friendly NPCs from battle-triggering enemies, named by sprite from `npc_sprite_names.yaml`, excluding partners, invisible/hidden helpers, and `NPC_DISPOSE_LOCATION` `y = -1000`, and suppressed during battles and non-playable cards).
 - **Pins**: Room doorway/pipe entrances (`MapSettings.entryList`) and custom player map notes.
 
 ## Vitals, Inventory, Missions & Reference
 
 - **Vitals**: HP/maxHP, FP/maxFP, BP + BP used by equipped badges, level, Star Points, coins, Star Pieces, Star Spirits, and Star Power.
 - **Inventory**: Joined partners (with active partner `equipped`), consumable items, key items, all owned/equipped badges (`item_table.yaml`), and Boots/Hammer tiers.
-- **Missions**: Prologue + Chapters 1–8 tracked from `GB_StoryProgress` (`SaveData.globalBytes[0]`).
+- **Missions & Collectibles**: Split **Main Quests** (Prologue + Chapters 1–8 from `GB_StoryProgress`) and **Side Quests** (Toad Town Dojo, Koopa Koot's Playroom Credits, Ultra Stone, Boots & Hammer upgrades), plus a **Badges** checklist across all 80 obtainable badges in `src/world`.
 - **Reference & AI**: Partner roster, area list, chapter/gear state facts, and situational prompt chips.
 
 ## Known Gaps
 
-- Live field NPCs and overworld enemy encounters (`wNpcList`) are not yet plotted as map markers.
 - Runtime surface overrides (`ModifyColliderFlags` water/lava/spikes in Evt scripts) are shaded as regular floor height bands.
 
 ## Verification

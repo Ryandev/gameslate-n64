@@ -1,6 +1,7 @@
 import type { GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
-import { OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
+import { classifyPm64Npcs, readWorldNpcs, type Pm64RawNpc } from './actors.js';
+import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { AREAS, PARTNERS } from './data.js';
 import { PM64_ITEMS } from './items.js';
 import { PM64_STORY } from './story.js';
@@ -81,6 +82,8 @@ export interface Pm64Raw {
     player: Pm64Player;
     pos: [number, number, number] | null;
     yawDeg: number | null;
+    context?: number;
+    npcs?: Pm64RawNpc[];
 }
 
 /** An item id's inventory id (`item_FireFlower`); undefined for none or an unknown id. */
@@ -153,11 +156,14 @@ export function pm64State(raw: Pm64Raw, asOf: number): GameState | null {
     const hasPos =
         playing &&
         mode.variant !== 'battle' &&
+        raw.context !== C.CONTEXT_BATTLE &&
         cardPhase === null &&
         raw.pos !== null &&
         raw.pos.every(Number.isFinite) &&
         raw.yawDeg !== null &&
         Number.isFinite(raw.yawDeg);
+    const actors =
+        hasPos && raw.npcs !== undefined ? classifyPm64Npcs(raw.npcs, raw.map) : undefined;
     return {
         phase: mode.phase,
         provenance: { source: 'ram', asOf },
@@ -166,6 +172,7 @@ export function pm64State(raw: Pm64Raw, asOf: number): GameState | null {
         position: hasPos && raw.pos && raw.yawDeg !== null
             ? { x: raw.pos[0], y: raw.pos[1], z: raw.pos[2], headingDeg: raw.yawDeg, roomId: raw.map }
             : null,
+        ...(actors ? { enemies: actors.enemies, npcs: actors.npcs } : {}),
         inventory: playing ? inventoryOf(raw.player) : [],
         ...(playing && partner ? { equipped: `partner_${partner.id}` } : {}),
         objectives: {},
@@ -226,15 +233,27 @@ function readRaw(memory: GameMemory): Pm64Raw | null {
     if (!mode || !status || !player || !story) return null;
     const ps = memory.read(at(S.gPlayerStatus), SIZES.PlayerStatus);
     const pos = O['PlayerStatus.pos'];
+    const context = status.readInt8(O['GameStatus.context']);
+    const area = status.readInt16BE(O['GameStatus.areaID']);
+    const map = status.readInt16BE(O['GameStatus.mapID']);
+    const demoState = status.readInt8(O['GameStatus.demoState']);
+    const step = mode.readUInt32BE(0);
+    const inField =
+        demoState === 0 &&
+        context !== C.CONTEXT_BATTLE &&
+        (step === S.state_step_world || step === S.state_step_pause || step === S.state_step_unpause) &&
+        nonPlayablePhase(area, map) === null;
     return {
-        step: mode.readUInt32BE(0),
-        demoState: status.readInt8(O['GameStatus.demoState']),
-        area: status.readInt16BE(O['GameStatus.areaID']),
-        map: status.readInt16BE(O['GameStatus.mapID']),
+        step,
+        demoState,
+        context,
+        area,
+        map,
         story: story.readInt8(0),
         player: playerFrom(player),
         pos: ps ? [ps.readFloatBE(pos), ps.readFloatBE(pos + 4), ps.readFloatBE(pos + 8)] : null,
         yawDeg: ps ? ps.readFloatBE(O['PlayerStatus.curYaw']) : null,
+        ...(inField ? { npcs: readWorldNpcs(memory, area, map) } : {}),
     };
 }
 

@@ -41,6 +41,8 @@ export type Vec3 = [number, number, number];
 export interface StanTile {
     /** StandTile.room: the room the game files the tile under (prop->stan->room) */
     room: number;
+    /** 24-bit packed tile id `(stanIdHi << 8) | stanIdLo` matched by `stanMatchTileName` (`stan.c`) */
+    stanId?: number;
     /** the polygon's points in world units */
     points: Vec3[];
 }
@@ -53,7 +55,7 @@ export interface GeData {
     word(vaddr: number): number;
 }
 
-function unpackRz(bytes: Uint8Array, what: string): Uint8Array {
+export function unpackRz(bytes: Uint8Array, what: string): Uint8Array {
     if (bytes[0] !== RZ_MAGIC[0] || bytes[1] !== RZ_MAGIC[1]) throw new Error(`${what}: no 0x1172 header`);
     return inflateRaw(bytes.subarray(2));
 }
@@ -95,16 +97,19 @@ export function geFiles(data: GeData): Map<string, { start: number; end: number 
 
 export interface GeLevelFiles {
     stan: string;
+    setup: string;
     scale: number;
 }
 
-/** levelinfotable's entry for a stage, as load_bg_file finds it. */
+/** levelinfotable's entry and setup_text_pointers[] name for a stage, as load_bg_file / prop.c find them. */
 export function levelFiles(data: GeData, levelId: number): GeLevelFiles {
     for (let i = 0; i < LEVEL_TABLE_COUNT; i++) {
         const entry = S.levelinfotable + i * SIZES['struct levelentry'];
         if (data.view.getInt32(entry + O['struct levelentry.levelID'] - DATA_VRAM) !== levelId) continue;
+        const setupPtr = data.word(S.setup_text_pointers + levelId * 4);
         return {
             stan: data.string(data.word(entry + O['struct levelentry.bg_stan_filename'])),
+            setup: setupPtr !== 0 ? data.string(setupPtr) : '',
             scale: data.view.getFloat32(entry + O['struct levelentry.levelscale'] - DATA_VRAM),
         };
     }
@@ -131,7 +136,8 @@ export function parseStan(file: Uint8Array, scale: number): StanTile[] {
                 view.getInt16(p + O['StandFilePoint.z']) * inverse,
             ]);
         }
-        tiles.push({ room: view.getUint8(at + O['StandTile.room']), points });
+        const stanId = (view.getUint16(at) << 8) | view.getUint8(at + 2);
+        tiles.push({ room: view.getUint8(at + O['StandTile.room']), stanId, points });
         at += size;
     }
     if (tiles.length === 0) throw new Error('a stan file with no tiles');

@@ -5,7 +5,8 @@
   ],
   "includes": [
     "common.h",
-    "game_modes.h"
+    "game_modes.h",
+    "npc.h"
   ],
   "clang": {
     "args": [
@@ -35,6 +36,8 @@
     "gPlayerStatus",
     "gCurrentSaveFile",
     "gMainGameMode",
+    "gWorldNpcList",
+    "gCurrentEncounter",
     "state_step_startup",
     "state_step_logos",
     "state_step_title_screen",
@@ -78,7 +81,22 @@
     "PlayerStatus.pos",
     "PlayerStatus.curYaw",
     "SaveData.globalBytes",
-    "GameMode.step"
+    "GameMode.step",
+    "Npc.flags",
+    "Npc.yaw",
+    "Npc.curAnim",
+    "Npc.pos",
+    "Npc.npcID",
+    "Npc.alpha",
+    "Npc.hideAlpha",
+    "EncounterStatus.numEncounters",
+    "EncounterStatus.curAreaIndex",
+    "EncounterStatus.curMapIndex",
+    "EncounterStatus.encounterList",
+    "Encounter.count",
+    "Encounter.enemy",
+    "Enemy.flags",
+    "Enemy.npcID"
   ],
   "sizes": [
     "PlayerData",
@@ -86,7 +104,11 @@
     "GameStatus",
     "PlayerStatus",
     "SaveData",
-    "GameMode"
+    "GameMode",
+    "Npc",
+    "EncounterStatus",
+    "Encounter",
+    "Enemy"
   ],
   "constants": {
     "STORY_CH0_RETURNED_TO_TOAD_TOWN": "STORY_CH0_RETURNED_TO_TOAD_TOWN",
@@ -109,7 +131,17 @@
     "PARTNER_BOW": "PARTNER_BOW",
     "PARTNER_GOOMBARIA": "PARTNER_GOOMBARIA",
     "PARTNER_TWINK": "PARTNER_TWINK",
-    "CONTEXT_BATTLE": "CONTEXT_BATTLE"
+    "CONTEXT_WORLD": "CONTEXT_WORLD",
+    "CONTEXT_BATTLE": "CONTEXT_BATTLE",
+    "MAX_NPCS": "MAX_NPCS",
+    "NPC_FLAG_ENABLED": "NPC_FLAG_ENABLED",
+    "NPC_FLAG_INVISIBLE": "NPC_FLAG_INVISIBLE",
+    "NPC_FLAG_INACTIVE": "NPC_FLAG_INACTIVE",
+    "NPC_FLAG_HAS_NO_SPRITE": "NPC_FLAG_HAS_NO_SPRITE",
+    "NPC_FLAG_PARTNER": "NPC_FLAG_PARTNER",
+    "NPC_FLAG_SUSPENDED": "NPC_FLAG_SUSPENDED",
+    "ENEMY_FLAG_PASSIVE": "ENEMY_FLAG_PASSIVE",
+    "ENEMY_FLAG_SKIP_BATTLE": "ENEMY_FLAG_SKIP_BATTLE"
   },
   "stubHeaders": [
     "item_enum.h",
@@ -123,6 +155,10 @@
     "GameStatus": "0x178",
     "PlayerStatus": "0x288",
     "SaveData": "0x1380",
-    "GameMode": "0x18"
+    "GameMode": "0x18",
+    "Npc": "0x340",
+    "EncounterStatus": "0xBF4",
+    "Encounter": "0x4C",
+    "Enemy": "0xE8"
   }
 }
