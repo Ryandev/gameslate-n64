@@ -296,7 +296,7 @@ function readRaw(memory: GameMemory): Mk64Raw | null {
 export const mk64Source: GamePlugin = {
     gameId: GAME_ID,
     stateSchemaVersion: 2,
-    capabilities: ['location', 'inventory', 'objectives', 'stats', 'chat_chips'],
+    capabilities: ['location', 'map_2d', 'inventory', 'objectives', 'stats', 'chat_chips'],
     /* found by its ROM on an emulator's command line */
     supportedBuildIds: new Map([
         ['NKTE.0', { region: 'mk64-us (decomp; verified live 2026-11-30)' }],

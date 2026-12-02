@@ -232,7 +232,7 @@ function readRaw(memory: GameMemory): Wr64Raw | null {
 export const wr64Source: GamePlugin = {
     gameId: GAME_ID,
     stateSchemaVersion: 2,
-    capabilities: ['location', 'inventory', 'stats', 'chat_chips'],
+    capabilities: ['location', 'map_2d', 'inventory', 'stats', 'chat_chips'],
     /* found by its ROM on an emulator's command line */
     supportedBuildIds: new Map([['NWRE.1', { region: 'wr64-us-rev1 (decomp, matching sha1)' }]]),
     executableHints: [],

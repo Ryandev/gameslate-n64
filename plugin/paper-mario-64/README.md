@@ -1,0 +1,79 @@
+---
+gameId: paper-mario-64
+title: Paper Mario
+builds:
+  - id: NMQE.0
+    label: US N64 ROM (sha1 3837f44c…)
+    verification: live_route
+map:
+  status: done
+  assetSource: local_rom
+  geometry: vector_surfaces
+  layers: per_room
+  controls:
+    panZoom: true
+    rotate2d: true
+    tilt3d: false
+  player:
+    position: true
+    heading: true
+    roomOrFloor: true
+  actors:
+    enemies: none
+    npcs: none
+    rivalsOrPlayers: none
+  pins:
+    exits: true
+    collectiblesOrItems: false
+    objectives: false
+    autoHideCollected: false
+    customNotes: true
+    wayfinding: false
+panels:
+  vitals: [hp, fp, bp, coins, starPoints, starPower]
+  inventory:
+    items: full
+    equipment: true
+    counters: true
+    icons: none
+  missions:
+    main: true
+    side: false
+    collectibles: false
+  reference: [partners, areas]
+  timelines: false
+  ai:
+    stateFacts: true
+    chips: true
+    curatedHints: false
+    wayfindNudges: false
+---
+
+# Paper Mario
+
+## Builds & Asset Extraction
+
+- **Supported Build (`NMQE.0`)**: US N64 ROM (`sha1 3837f44c…`), built byte-identically by `pmret/papermario` (`tools/pm64-addresses.json`, `tools/gen-pm64-items.mjs`).
+- **Asset Extraction (`gameslate extract-assets paper-mario-64`)**: Reads `gAreas` (`0x6E8F0`) and `ASSET_TABLE_FIRST_ENTRY` (`0x1E40020`), decompressing each room's Yay0 `<map>_hit` collision mesh (including all 19 `wMapHitName` overlay overrides) across all 25 playable areas (403 unique rooms).
+
+## Map
+
+- **Geometry & Layers**: Per-room collision floorplans (`per_room`, keyed by `gGameStatus.mapID`): walkable triangles shaded in three elevation bands, wall spans, pan/zoom, and 2D rotation.
+- **Live Entities**: Mario's live field position (`gPlayerStatus.pos`), world yaw (`curYaw`, `add_vec2D_polar`), and `mapID` room (suppressed during battles when `btl_save_world_cameras` parks `gPlayerStatus.pos` at `(0, -1000, 0)`, and on non-playable title/chapter/credits/game-over cards).
+- **Pins**: Room doorway/pipe entrances (`MapSettings.entryList`) and custom player map notes.
+
+## Vitals, Inventory, Missions & Reference
+
+- **Vitals**: HP/maxHP, FP/maxFP, BP + BP used by equipped badges, level, Star Points, coins, Star Pieces, Star Spirits, and Star Power.
+- **Inventory**: Joined partners (with active partner `equipped`), consumable items, key items, all owned/equipped badges (`item_table.yaml`), and Boots/Hammer tiers.
+- **Missions**: Prologue + Chapters 1–8 tracked from `GB_StoryProgress` (`SaveData.globalBytes[0]`).
+- **Reference & AI**: Partner roster, area list, chapter/gear state facts, and situational prompt chips.
+
+## Known Gaps
+
+- Live field NPCs and overworld enemy encounters (`wNpcList`) are not yet plotted as map markers.
+- Runtime surface overrides (`ModifyColliderFlags` water/lava/spikes in Evt scripts) are shaded as regular floor height bands.
+
+## Verification
+
+- Verified live in Gopher64 via `verify/pm64-peachs-castle.json` and against all 25 playable areas / 403 rooms in the US ROM (`test/pm64-map.test.ts`).

@@ -374,7 +374,7 @@ function readRaw(memory: GameMemory): GeRaw | null {
 export const geSource: GamePlugin = {
     gameId: GAME_ID,
     stateSchemaVersion: 2,
-    capabilities: ['location', 'inventory', 'objectives', 'stats', 'chat_chips'],
+    capabilities: ['location', 'map_2d', 'inventory', 'objectives', 'stats', 'chat_chips'],
     /* found by its ROM on an emulator's command line */
     supportedBuildIds: new Map([['NGEE.0', { region: 'ge007-us (decomp, matching sha1)' }]]),
     executableHints: [],

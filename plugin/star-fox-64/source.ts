@@ -287,7 +287,7 @@ function readRaw(memory: GameMemory): Sf64Raw | null {
 export const sf64Source: GamePlugin = {
     gameId: GAME_ID,
     stateSchemaVersion: 2,
-    capabilities: ['location', 'objectives', 'stats', 'chat_chips'],
+    capabilities: ['location', 'map_2d', 'objectives', 'stats', 'chat_chips'],
     /* found by its ROM on an emulator's command line */
     supportedBuildIds: new Map([
         ['NFXE.0', { region: 'sf64-us-1.0 (leads and decomp; verified live 2026-11-30)' }],

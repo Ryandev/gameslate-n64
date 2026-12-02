@@ -7,7 +7,7 @@ description: Build a GameSlate plugin for a game, from choosing how to read its 
 
 A plugin teaches GameSlate one or more games. It runs in GameSlate's sandbox (QuickJS: no files, no
 network, no Node APIs) and gets only what the core hands it: a game's memory (`GameMemory`) for live
-state, and the player's own files (`InputFile`s) for assets. Work through the steps in order. Don't
+state (plus `memory.log?.(...)` for session-deduplicated diagnostic lines), and the player's own files (`InputFile`s) for assets. Work through the steps in order. Don't
 skip verification: a wrong address that looks plausible is worse than no address.
 
 ## 1. Pick the state source
@@ -346,11 +346,34 @@ Every image of a game uses one format. In the sandbox:
   `review-correctness` lens, or a fresh agent given the code and the decomp's paths, not your
   conclusions). On Mario Kart 64 it found three real bugs the renders didn't show.
 
-## 7. Verify live
+## 7. Verify live and document support
 
 Use the `verify-gameslate-plugin` skill. It drives the game to a known moment, reads what your
 plugin reports, screenshots the game and GameSlate, and checks them against `verify.json`. Until a build
 passes, say so in the README ("unverified: offsets from leads") and keep it out of a release.
+
+Every game ships a `<game>/README.md` (`plugin/<game-id>/README.md` in a multi-game plugin, or
+`src/README.md` / `plugin/README.md` in a single-game plugin) whose YAML frontmatter conforms to
+`@gameslate/sdk`'s `GameSupportSchema` (pinned `builds` + verification tier; `map` status,
+`assetSource`, `geometry`, `layers`, `controls`, live `player`/`actors`, `pins`; and `panels` for
+vitals, inventory, missions, reference, timelines, and AI) followed by the five required headings
+in order:
+
+1. `## Builds & Asset Extraction`
+2. `## Map`
+3. `## Vitals, Inventory, Missions & Reference`
+4. `## Known Gaps`
+5. `## Verification`
+
+Keep `<!-- gameslate:support-table:start -->` … `<!-- gameslate:support-table:end -->` in the
+repo's top-level `README.md` and run:
+
+```sh
+gameslate-plugin support plugin --built dist/<id> --write
+```
+
+It cross-checks every per-game `README.md` against the built `GamePack`, `supportedBuildIds`,
+`capabilities`, and `assets.ts` extractors, and splices the updated summary table into `README.md`.
 
 ## 8. Release
 
@@ -368,6 +391,10 @@ plugin exactly as the core will before running it. Then bump `version`, tag `vX.
 game could repeat, add it here (in `@gameslate/sdk`'s `template/claude/skills`, then copy it into
 the plugin repos) in the same change as the fix. The next game should not have to find it again.
 
+- **Declare `'map_2d'` on `source.capabilities`, not only in the registry manifest.** Five N64
+  games shipped map extractors and `map_2d` in `gameslate-registry` while omitting `'map_2d'` from
+  `source.capabilities` in `source.ts`. `gameslate-plugin support` cross-checks `map.status`
+  against `source.capabilities` so the two cannot drift.
 - **"Racing" is more than one state.** Wave Race 64 runs the race in its race state, then in five
   more after the finish line, a retire or a quit, until the results (0x29-0x2D): reading only the
   named race state dropped the final place as it was decided. Find the function that dispatches

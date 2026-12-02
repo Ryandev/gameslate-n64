@@ -264,7 +264,7 @@ function readRaw(memory: GameMemory): FzxRaw | null {
 export const fzxSource: GamePlugin = {
     gameId: GAME_ID,
     stateSchemaVersion: 2,
-    capabilities: ['location', 'inventory', 'objectives', 'stats', 'chat_chips'],
+    capabilities: ['location', 'map_2d', 'inventory', 'objectives', 'stats', 'chat_chips'],
     /* found by its ROM on an emulator's command line */
     supportedBuildIds: new Map([['CFZE.0', { region: 'fzx-us (decomp, matching md5)' }]]),
     executableHints: [],
