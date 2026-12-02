@@ -1,6 +1,7 @@
-import type { GameState } from '@gameslate/sdk';
+import type { GameState, NpcActor } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
+import { HM64_NPC_NAMES } from './exits.js';
 import { HM64_MAPS } from './maps.js';
 import { isComplete } from '../leads.js';
 
@@ -53,6 +54,12 @@ export interface Hm64Raw {
     maxStamina: number;
     affection: number[];
     pos: [number, number, number];
+    /** gPlayer.direction (0..7 CW from South +Z; graphic.c:672) */
+    direction?: number;
+    /** whether entities[0] is controlled by a cutscene (ENTITY_MAP_SPACE_INDEPENDENT, entity.h:20) */
+    playerCutsceneControlled?: boolean;
+    /** villagers currently loaded on gBaseMapIndex (npc.c:446) */
+    npcs?: NpcActor[];
     /** gPlayer.currentTool, 0 for none (items.h's tool ids) */
     tool: number;
     /** gPlayer.toolLevels: upgrades of tools 1-5 */
@@ -64,6 +71,10 @@ export interface Hm64Raw {
 /** the tools whose upgrades gPlayer.toolLevels holds, in its order: tools 1-5
  * (overlayScreens.c, the tool-level switch) */
 export const UPGRADABLE_TOOLS = ['sickle', 'hoe', 'ax', 'hammer', 'watering_can'] as const;
+
+/* graphic.c:672: direction 0..7 is world-compass CW from South (+Z); North (-Z, up) is 4 */
+export const directionToHeadingDeg = (direction: number): number =>
+    direction < 8 ? ((direction + 4) % 8) * 45 : 180;
 
 /* main loop modes (mainLoop.h): ranges, in the header's order */
 const inRange = (v: number, from: number, to: number) => v >= from && v <= to;
@@ -98,8 +109,12 @@ const isDemo = (raw: Hm64Raw) =>
 function phaseOf(raw: Hm64Raw): GameState['phase'] {
     if (isDemo(raw)) return 'title';
     const phase = modePhase(raw.mode);
-    /* a cutscene plays inside the main game's own mode */
-    if (phase === 'in_stage' && raw.cutsceneFlags & C.CUTSCENE_ACTIVE) return 'cutscene';
+    /* Background cutscene banks stay CUTSCENE_ACTIVE during free-roam in Mine 2, Winter Cave, and
+     * 5 PM Farm; Pete loses free movement only when ENTITY_MAP_SPACE_INDEPENDENT is set on entities[0]
+     * (transition.c:57, entity.c:897). Default true when omitted in synthetic unit tests. */
+    if (phase === 'in_stage' && raw.cutsceneFlags & C.CUTSCENE_ACTIVE && (raw.playerCutsceneControlled ?? true)) {
+        return 'cutscene';
+    }
     return phase;
 }
 
@@ -108,13 +123,22 @@ export function hm64State(raw: Hm64Raw, asOf: number): GameState {
     const phase = phaseOf(raw);
     const inGame = phase === 'in_stage' || phase === 'paused' || (phase === 'cutscene' && !isDemo(raw));
     const season = SEASONS[raw.season];
+    const finitePos = raw.pos.every(Number.isFinite);
     return {
         phase,
         provenance: { source: 'ram', asOf },
         locationId: inGame ? (HM64_MAPS.get(raw.map)?.[0] ?? `map-${raw.map}`) : 'menus',
         ...(inGame && season ? { variant: season } : {}),
         position:
-            phase === 'in_stage' ? { x: raw.pos[0], y: raw.pos[1], z: raw.pos[2], headingDeg: 0 } : null,
+            phase === 'in_stage' && finitePos
+                ? {
+                      x: raw.pos[0],
+                      y: raw.pos[1],
+                      z: raw.pos[2],
+                      headingDeg: directionToHeadingDeg(raw.direction ?? 4),
+                  }
+                : null,
+        ...(phase === 'in_stage' && raw.npcs && raw.npcs.length > 0 ? { npcs: raw.npcs } : {}),
         inventory: [],
         objectives: {},
         flags: {},
@@ -141,6 +165,44 @@ export function hm64State(raw: Hm64Raw, asOf: number): GameState {
 const at = (address: number) => BigInt(address);
 const u8 = (memory: GameMemory, address: number) => memory.read(at(address), 1)?.readUInt8(0);
 
+type MemBytes = NonNullable<ReturnType<GameMemory['read']>>;
+
+function readCoords(buf: MemBytes, base: number): [number, number, number] {
+    return [buf.readFloatBE(base), buf.readFloatBE(base + 4), buf.readFloatBE(base + 8)];
+}
+
+function readNpcsOnMap(memory: GameMemory, entities: MemBytes | null, baseMap: number): NpcActor[] {
+    if (!entities) return [];
+    const npcBuf = memory.read(at(S.npcs), C.MAX_NPCS * SIZES.npcInfo);
+    if (!npcBuf) return [];
+    const activeMask = C.NPC_ACTIVE | C.NPC_ENTITY_LOADED;
+    const out: NpcActor[] = [];
+    for (let i = 0; i < C.MAX_NPCS; i++) {
+        const nOff = i * SIZES.npcInfo;
+        const flags = npcBuf.readUInt16BE(nOff + O['npcInfo.flags']);
+        if ((flags & activeMask) !== activeMask) continue;
+        if (npcBuf.readUInt8(nOff + O['npcInfo.levelIndex']) !== baseMap) continue;
+        /* npc.h:76: u16 entityIndex (21..48 for villagers/wife/baby) */
+        const entityIndex = npcBuf.readUInt16BE(nOff + O['npcInfo.entityIndex']);
+        if (entityIndex === 0 || entityIndex >= C.MAX_ENTITIES) continue;
+        const eOff = entityIndex * SIZES.Entity;
+        if ((entities.readUInt16BE(eOff + O['Entity.flags']) & C.ENTITY_ACTIVE) === 0) continue;
+        const [x, y, z] = readCoords(entities, eOff + O['Entity.coordinates']);
+        if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
+        const label = HM64_NPC_NAMES.get(i);
+        if (!label) continue;
+        out.push({
+            id: `npc-${i}`,
+            label,
+            x,
+            y,
+            z,
+            headingDeg: directionToHeadingDeg(npcBuf.readUInt8(nOff + O['npcInfo.direction'])),
+        });
+    }
+    return out;
+}
+
 function readRaw(memory: GameMemory): Hm64Raw | null {
     const mode = memory.read(at(S.mainLoopCallbackCurrentIndex), 2);
     const flags = memory.read(at(S.gCutsceneFlags), 4);
@@ -161,17 +223,29 @@ function readRaw(memory: GameMemory): Hm64Raw | null {
     };
     /* a half-read state is no state */
     if (!mode || !flags || !index || !map || !gold || !player || !affection || !isComplete(bytes)) return null;
-    const pos = O['Player.coordinates'];
+    const mapId = map.readUInt8(0);
+    const entities = memory.read(at(S.entities), C.MAX_ENTITIES * SIZES.Entity);
+    const entity0Flags = entities ? entities.readUInt16BE(O['Entity.flags']) : 0;
+    /* gPlayer.coordinates only syncs on loadLevel (transition.c:129); entities[0] (ENTITY_PLAYER)
+     * holds Pete's live per-frame position whenever ENTITY_ACTIVE is set. */
+    const entity0Active = entities !== null && (entity0Flags & C.ENTITY_ACTIVE) !== 0;
+    const pos =
+        entity0Active && entities
+            ? readCoords(entities, O['Entity.coordinates'])
+            : readCoords(player, O['Player.coordinates']);
     return {
         ...bytes,
         mode: mode.readUInt16BE(0),
         cutsceneFlags: flags.readUInt32BE(0),
         cutsceneIndex: index.readUInt16BE(0),
-        map: map.readUInt8(0),
+        map: mapId,
         gold: gold.readUInt32BE(0),
         stamina: player.readUInt8(O['Player.currentStamina']),
         affection: Array.from({ length: C.MAX_NPCS }, (_, i) => affection.readUInt8(i)),
-        pos: [player.readFloatBE(pos), player.readFloatBE(pos + 4), player.readFloatBE(pos + 8)],
+        pos,
+        direction: player.readUInt8(O['Player.direction']),
+        playerCutsceneControlled: entity0Active ? (entity0Flags & C.ENTITY_MAP_SPACE_INDEPENDENT) !== 0 : true,
+        npcs: readNpcsOnMap(memory, entities, mapId),
         tool: player.readUInt8(O['Player.currentTool']),
         toolLevels: UPGRADABLE_TOOLS.map((_, i) => player.readUInt8(O['Player.toolLevels'] + i)),
         heldItem: player.readUInt8(O['Player.heldItem']),
@@ -181,7 +255,7 @@ function readRaw(memory: GameMemory): Hm64Raw | null {
 export const hm64Source: GamePlugin = {
     gameId: GAME_ID,
     stateSchemaVersion: 2,
-    capabilities: ['location', 'stats', 'chat_chips'],
+    capabilities: ['location', 'map_2d', 'stats', 'chat_chips'],
     /* found by its ROM on an emulator's command line */
     supportedBuildIds: new Map([['NYWE.0', { region: 'hm64-us (decomp, matching sha1)' }]]),
     executableHints: [],

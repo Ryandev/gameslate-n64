@@ -30,5 +30,7 @@ describe('tools/registry-specs.ts', () => {
         expect(ge.capabilities).toContain('map_2d');
         const q64 = JSON.parse(fs.readFileSync(path.join(out, 'quest-64.json'), 'utf8'));
         expect(q64.capabilities).toContain('map_2d');
+        const hm64 = JSON.parse(fs.readFileSync(path.join(out, 'harvest-moon-64.json'), 'utf8'));
+        expect(hm64.capabilities).toContain('map_2d');
     });
 });

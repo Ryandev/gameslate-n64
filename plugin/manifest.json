@@ -50,7 +50,19 @@
     },
     {
       "id": "harvest-moon-64",
-      "title": "Harvest Moon 64"
+      "title": "Harvest Moon 64",
+      "inputs": [
+        {
+          "label": "Your Harvest Moon 64 (US) ROM: .z64, .v64 or .n64",
+          "folders": [
+            "~/ROMs/n64",
+            "~/roms/n64",
+            "~/Emulation/roms/n64",
+            "~/retrodeck/roms/n64",
+            "~/.local/share/chimera/content/n64"
+          ]
+        }
+      ]
     },
     {
       "id": "kirby-64",

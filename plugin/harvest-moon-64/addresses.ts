@@ -2,7 +2,7 @@
  * Addresses from the hm64 decompilation (commit 9824b88), by
  * gameslate-plugin addresses hm64-addresses.json:
  * - symbols from config/us/symbol_addrs.txt;
- * - offsets, sizes and constants from a probe of common.h, mainLoop.h, game/player.h, game/npc.h, game/cutscenes.h, game/time.h, game/weather.h, assetIndices/cutscenes.h,
+ * - offsets, sizes and constants from a probe of common.h, mainLoop.h, system/entity.h, game/player.h, game/npc.h, game/cutscenes.h, game/time.h, game/weather.h, assetIndices/cutscenes.h,
  *   compiled by clang-18 --target=mips-unknown-linux-gnu -mabi=32 -fno-pic -std=gnu89 -D_LANGUAGE_C -DF3DEX_GBI_2 -D_MIPS_SZLONG=32 -DVERSION_US -ffreestanding -nostdinc -isystem /usr/lib/llvm-18/lib/clang/18/include -Wno-everything.
  * Generated: rerun `gameslate-plugin addresses` rather than editing.
  */
@@ -21,6 +21,8 @@ export const SYMBOLS = {
     gWeather: 0x802373a9,
     gBaseMapIndex: 0x80170458,
     npcAffection: 0x801c3f90,
+    npcs: 0x801fb9d0,
+    entities: 0x801fc160,
     gCutsceneFlags: 0x8016fe00,
     gCutsceneIndex: 0x801c3b66,
 } as const;
@@ -32,10 +34,18 @@ export const OFFSETS = {
     "Player.heldItem": 0x2c,
     "Player.coordinates": 0x48,
     "Player.direction": 0x6d,
+    "Entity.coordinates": 0x28,
+    "Entity.flags": 0x6a,
+    "npcInfo.entityIndex": 0x18,
+    "npcInfo.levelIndex": 0x1c,
+    "npcInfo.direction": 0x1f,
+    "npcInfo.flags": 0x26,
 } as const;
 
 export const SIZES = {
     Player: 0x78,
+    Entity: 0x6c,
+    npcInfo: 0x28,
 } as const;
 
 export const CONSTANTS = {
@@ -68,6 +78,11 @@ export const CONSTANTS = {
     CUTSCENE_HOW_TO_PLAY_INTRO: 1600,
     CUTSCENE_HOW_TO_PLAY_DOG: 1611,
     MAX_NPCS: 48,
+    MAX_ENTITIES: 49,
+    NPC_ACTIVE: 1,
+    NPC_ENTITY_LOADED: 4,
+    ENTITY_ACTIVE: 1,
+    ENTITY_MAP_SPACE_INDEPENDENT: 256,
     MAX_STAMINA: 250,
     SPRING: 1,
     SUMMER: 2,

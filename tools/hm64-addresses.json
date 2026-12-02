@@ -6,6 +6,7 @@
   "includes": [
     "common.h",
     "mainLoop.h",
+    "system/entity.h",
     "game/player.h",
     "game/npc.h",
     "game/cutscenes.h",
@@ -54,6 +55,8 @@
     "gWeather",
     "gBaseMapIndex",
     "npcAffection",
+    "npcs",
+    "entities",
     "gCutsceneFlags",
     "gCutsceneIndex"
   ],
@@ -63,13 +66,23 @@
     "Player.toolLevels",
     "Player.heldItem",
     "Player.coordinates",
-    "Player.direction"
+    "Player.direction",
+    "Entity.coordinates",
+    "Entity.flags",
+    "npcInfo.entityIndex",
+    "npcInfo.levelIndex",
+    "npcInfo.direction",
+    "npcInfo.flags"
   ],
   "sizes": [
-    "Player"
+    "Player",
+    "Entity",
+    "npcInfo"
   ],
   "expectSizes": {
-    "Player": "0x78"
+    "Player": "0x78",
+    "Entity": "0x6C",
+    "npcInfo": "0x28"
   },
   "constants": {
     "MAIN_GAME": "MAIN_GAME",
@@ -101,6 +114,11 @@
     "CUTSCENE_HOW_TO_PLAY_INTRO": "CUTSCENE_HOW_TO_PLAY_INTRO",
     "CUTSCENE_HOW_TO_PLAY_DOG": "CUTSCENE_HOW_TO_PLAY_DOG",
     "MAX_NPCS": "MAX_NPCS",
+    "MAX_ENTITIES": "MAX_ENTITIES",
+    "NPC_ACTIVE": "NPC_ACTIVE",
+    "NPC_ENTITY_LOADED": "NPC_ENTITY_LOADED",
+    "ENTITY_ACTIVE": "ENTITY_ACTIVE",
+    "ENTITY_MAP_SPACE_INDEPENDENT": "ENTITY_MAP_SPACE_INDEPENDENT",
     "MAX_STAMINA": "MAX_STAMINA",
     "SPRING": "SPRING",
     "SUMMER": "SUMMER",

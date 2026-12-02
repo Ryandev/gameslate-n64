@@ -79,7 +79,14 @@ function mp3Locations(): Locations {
 }
 
 const SPECS = [
-    { id: 'harvest-moon-64', title: 'Harvest Moon 64', romIds: ['NYWE.0'], locations: fromMap(HM64_MAPS) },
+    {
+        id: 'harvest-moon-64',
+        title: 'Harvest Moon 64',
+        romIds: ['NYWE.0'],
+        /* tile-grid & collision maps come from the player's ROM (plugin/harvest-moon-64/assets.ts) */
+        capabilities: [...CAPABILITIES, 'map_2d'],
+        locations: fromMap(HM64_MAPS),
+    },
     { id: 'kirby-64', title: 'Kirby 64: The Crystal Shards', romIds: ['NK4E.0'], locations: kirbyLocations() },
     {
         id: 'quest-64',

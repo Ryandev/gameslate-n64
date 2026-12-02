@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { hm64Source, hm64State, type Hm64Raw } from '../plugin/harvest-moon-64/source.js';
-import { CONSTANTS as C, OFFSETS as O, SYMBOLS as S } from '../plugin/harvest-moon-64/addresses.js';
+import { directionToHeadingDeg, hm64Source, hm64State, type Hm64Raw } from '../plugin/harvest-moon-64/source.js';
+import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from '../plugin/harvest-moon-64/addresses.js';
 import { console64 } from './console.js';
 
 const RAW: Hm64Raw = {
@@ -115,6 +115,73 @@ describe('Harvest Moon 64', () => {
             locationId: 'house',
             variant: 'winter',
             counters: { gold: 1234, stamina: 77, affection_karen: 200, tool: 5, toolLevel_watering_can: 2 },
+        });
+    });
+
+    it('reads live per-frame position from entities[0], compass heading, and active villagers on the map', () => {
+        expect(hm64Source.capabilities).toContain('map_2d');
+        expect(directionToHeadingDeg(0)).toBe(180); /* S (+Z) */
+        expect(directionToHeadingDeg(4)).toBe(0); /* N (-Z) */
+        expect(directionToHeadingDeg(6)).toBe(90); /* E (+X) */
+
+        const c = console64('NYWE.0');
+        c.write(S.mainLoopCallbackCurrentIndex, 2, C.MAIN_GAME);
+        c.write(S.gBaseMapIndex, 1, 41); /* Village 1 */
+        c.write(S.gSeason, 1, C.SPRING);
+        /* gPlayer.coordinates stays at doorway (-300, 0, 100), while entities[0] walked to (48, 0, -96) */
+        c.writeFloat(S.gPlayer + O['Player.coordinates'], -300);
+        c.writeFloat(S.gPlayer + O['Player.coordinates'] + 8, 100);
+        c.write(S.gPlayer + O['Player.direction'], 1, 6); /* East -> 90° */
+        c.write(S.entities + O['Entity.flags'], 2, C.ENTITY_ACTIVE);
+        c.writeFloat(S.entities + O['Entity.coordinates'], 48);
+        c.writeFloat(S.entities + O['Entity.coordinates'] + 4, 0);
+        c.writeFloat(S.entities + O['Entity.coordinates'] + 8, -96);
+
+        /* Elli (NPC 2) active & loaded on map 41 at u16 entityIndex 21 (ENTITY_NPC_BASE); Maria on map 60 */
+        const elli = S.npcs + C.ELLI * SIZES.npcInfo;
+        c.write(elli + O['npcInfo.flags'], 2, C.NPC_ACTIVE | C.NPC_ENTITY_LOADED);
+        c.write(elli + O['npcInfo.levelIndex'], 1, 41);
+        c.write(elli + O['npcInfo.entityIndex'], 2, 21);
+        c.write(elli + O['npcInfo.direction'], 1, 0); /* South -> 180° */
+        const ent21 = S.entities + 21 * SIZES.Entity;
+        c.write(ent21 + O['Entity.flags'], 2, C.ENTITY_ACTIVE);
+        c.writeFloat(ent21 + O['Entity.coordinates'], 128);
+        c.writeFloat(ent21 + O['Entity.coordinates'] + 8, -64);
+
+        const maria = S.npcs + C.MARIA * SIZES.npcInfo;
+        c.write(maria + O['npcInfo.flags'], 2, C.NPC_ACTIVE | C.NPC_ENTITY_LOADED);
+        c.write(maria + O['npcInfo.levelIndex'], 1, 60);
+        c.write(maria + O['npcInfo.entityIndex'], 2, 22);
+
+        const state = hm64Source.createSession(c.memory)?.poll();
+        expect(state?.position).toEqual({ x: 48, y: 0, z: -96, headingDeg: 90 });
+        expect(state?.npcs).toEqual([{ id: 'npc-2', label: 'Elli', x: 128, y: 0, z: -64, headingDeg: 180 }]);
+    });
+
+    /* review 2026-12-02: MINE_2 (69), winter Cave, and 5 PM Farm keep a background cutscene bank
+     * active (CUTSCENE_ACTIVE) while Pete walks freely (ENTITY_MAP_SPACE_INDEPENDENT == 0) */
+    it('keeps in_stage and live position when CUTSCENE_ACTIVE is a background watcher, and marks cutscene when ENTITY_MAP_SPACE_INDEPENDENT is set', () => {
+        const c = console64('NYWE.0');
+        c.write(S.mainLoopCallbackCurrentIndex, 2, C.MAIN_GAME);
+        c.write(S.gBaseMapIndex, 1, 69); /* Mine 2 */
+        c.write(S.gSeason, 1, C.WINTER);
+        c.write(S.gCutsceneFlags, 4, C.CUTSCENE_ACTIVE);
+        c.write(S.gCutsceneIndex, 2, 347);
+        c.write(S.entities + O['Entity.flags'], 2, C.ENTITY_ACTIVE);
+        c.writeFloat(S.entities + O['Entity.coordinates'], 16);
+        c.writeFloat(S.entities + O['Entity.coordinates'] + 8, -32);
+        const session = hm64Source.createSession(c.memory);
+        expect(session?.poll()).toMatchObject({
+            phase: 'in_stage',
+            locationId: 'mine-2',
+            position: { x: 16, y: 0, z: -32 },
+        });
+
+        c.write(S.entities + O['Entity.flags'], 2, C.ENTITY_ACTIVE | C.ENTITY_MAP_SPACE_INDEPENDENT);
+        expect(session?.poll()).toMatchObject({
+            phase: 'cutscene',
+            locationId: 'mine-2',
+            position: null,
         });
     });
 });

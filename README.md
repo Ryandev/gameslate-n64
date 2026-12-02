@@ -75,8 +75,10 @@ live-RAM check too ("the game's RAM is in 2 places").
   Title) are told apart from the title and from the Continue screen.
 
 - **Harvest Moon 64:** the map you're on (seasonal variants under one name) and the season, the
-  date, year and clock, the weather, gold, stamina against its maximum, and each bachelorette's
-  affection. The opening logos, the funeral intro, the title's demos and How to Play read as the
+  date, year and clock, the weather, gold, stamina against its maximum, each bachelorette's
+  affection, the tool in hand, its upgrades and what Pete is carrying. On the map: Pete's live
+  per-frame position (`entities[0].coordinates`) and world-compass heading (`gPlayer.direction`),
+  plus every villager currently active on the map (`npcs`, `entities`). The opening logos, the funeral intro, the title's demos and How to Play read as the
   title; in-game cutscenes read as cutscenes. Known gap: naming the horse, a baby or an animal
   mid-game reads as a menu, since the game marks it no differently from the new-game naming
   screen.
@@ -153,7 +155,7 @@ the console's RAM by the game's own boot code).
 
 Built on the player's PC from their own ROM (the cog's build button, or
 `gameslate extract-assets mario-kart-64` / `star-fox-64` / `f-zero-x` / `wave-race-64` /
-`goldeneye-007` / `quest-64`), in the core's sandbox. Nothing from a
+`goldeneye-007` / `quest-64` / `harvest-moon-64`), in the core's sandbox. Nothing from a
 ROM is in this repo.
 
 - **Mario Kart 64:** all 20 courses (16 race, 4 battle), drawn from above from the game's own
@@ -209,6 +211,12 @@ ROM is in this repo.
   `symbol_addrs.txt`, which holds the active loaded submap), with Brian's arrow, the submap's
   villagers (`gNPCData`, `D_8007BCE4`) and a battle's live monsters (`D_8007C998`, `D_8007C990`).
   US ROM only (`NETE.0`).
+- **Harvest Moon 64:** all 47 playable locations (farm, house, village, square, beach, mountain,
+  vineyard, shops, caves and the winter mine), drawn from above from each map's uncompressed tile
+  grid, mesh fallback heights, terrain quads and interaction grid (`plugin/harvest-moon-64/grid.ts`,
+  decoding `loadMapAddresses` at `0x8002CFD4`). Tiles are shaded by terrain band (water/barrier,
+  ground, terrace, structure) with collision-step walls (`entity.c`'s 24-unit height bound) and
+  exit/shipping-bin pins (`levelInteractions.c`). US ROM only (`NYWE.0`).
 
 The games also need their registry entries (`gameslate-registry/games/<id>/`: title, item names,
 difficulties), as Doom does; the maps come only from extraction.
