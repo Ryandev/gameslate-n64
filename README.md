@@ -34,6 +34,7 @@ Built against `@gameslate/sdk` ^0.3.11.
 | [Super Mario 64](plugin/super-mario-64/README.md) | `NSME.0` (live route) | _open_ | — | player (heading) | — | items (full); missions (main+side) | ref (2), chips |
 | [Diddy Kong Racing](plugin/diddy-kong-racing/README.md) | `NDYE.1` (live route) | _open_ | — | player (heading), rivals/players | — | items (full); missions (main+side) | ref (1), chips |
 | [Banjo-Kazooie](plugin/banjo-kazooie/README.md) | `NBKE.0` (live route) | _open_ | — | player (heading) | — | items (full); missions (main+side) | ref (1), chips |
+| [Mario Party](plugin/mario-party/README.md) | `CLBE.0` (live route) | _open_ | — | player (heading), rivals/players | — | counters; no missions | ref (2), chips |
 
 <!-- gameslate:support-table:end -->
 

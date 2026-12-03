@@ -1,0 +1,74 @@
+{
+  "decomp": "${MP1_DECOMP}",
+  "symbolFiles": [
+    "symbol_addrs.txt"
+  ],
+  "includes": [
+    "common.h",
+    "spaces.h"
+  ],
+  "stubHeaders": [
+    "ld_addrs.h"
+  ],
+  "clang": {
+    "args": [
+      "--target=mips-unknown-linux-gnu",
+      "-mabi=32",
+      "-fno-pic",
+      "-std=gnu89",
+      "-fsigned-char",
+      "-D_LANGUAGE_C",
+      "-DF3DEX_GBI_2",
+      "-ffreestanding",
+      "-nostdinc",
+      "-isystem",
+      "${CLANG_INCLUDE}",
+      "-Iinclude",
+      "-Iinclude/PR",
+      "-Isrc",
+      "-Wno-everything"
+    ]
+  },
+  "symbols": [
+    "GwSystem",
+    "GwPlayer",
+    "omovlhisidx"
+  ],
+  "offsets": [
+    "GW_SYSTEM.curBoardIndex",
+    "GW_SYSTEM.maxTurns",
+    "GW_SYSTEM.currentTurn",
+    "GW_SYSTEM.curPlayerIndex",
+    "GW_PLAYER.character",
+    "GW_PLAYER.flags",
+    "GW_PLAYER.coins",
+    "GW_PLAYER.stars",
+    "GW_PLAYER.cur_chain",
+    "GW_PLAYER.cur_space",
+    "GW_PLAYER.player_obj",
+    "GW_PLAYER.coins_total",
+    "GW_PLAYER.coins_max",
+    "GW_PLAYER.happening_count",
+    "GW_PLAYER.red_count",
+    "GW_PLAYER.blue_count",
+    "GW_PLAYER.minigame_count",
+    "GW_PLAYER.chance_count",
+    "GW_PLAYER.mushroom_count",
+    "GW_PLAYER.bowser_count",
+    "Object.coords",
+    "Object.unk_18"
+  ],
+  "sizes": [
+    "GW_PLAYER",
+    "GW_SYSTEM"
+  ],
+  "expectSizes": {
+    "GW_PLAYER": "0x30",
+    "GW_SYSTEM": "0x26"
+  },
+  "constants": {
+    "M_MARIO": "M_MARIO",
+    "M_DK": "M_DK",
+    "NUM_OF_PLAYERS": "NUM_OF_PLAYERS"
+  }
+}

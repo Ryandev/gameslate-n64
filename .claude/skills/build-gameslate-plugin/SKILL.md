@@ -509,7 +509,16 @@ the plugin repos) in the same change as the fix. The next game should not have t
   `gGameMode` is 0 (`GAMEMODE_INGAME`) and `gMapId` 0 (Central Area) from the settings'
   allocation until `thread3_main` sets the intro, so a "settings allocated" guard alone reported
   the player in the hub during boot. For each mode or map variable, find where it is first set
-  and what its zero means.
+  and what its zero means. When the variable has no "not yet" value, gate on a neighbour that
+  does: Mario Party's current overlay is BSS (0 is Memory Match), but `omovlhisidx` is `.data`
+  initialised to -1 until boot's first `omOvlCallEx`, so a negative index is "no state".
+- **A global the decomp doesn't name: read its setter from the ROM.** When the value you need is
+  only stored inside a function still in asm (Mario Party's current overlay, in `omOvlGotoEx`),
+  disassemble that function straight from the ROM: its ROM offset is `vram - segment vram +
+  segment start` from the splat yaml, and `mips-linux-gnu-objdump -D -b binary -m mips -EB
+  --adjust-vma=<vram>` on a `dd` slice shows the `lui/sw` pair. Keep the address as a named
+  constant whose comment quotes those instructions, and check every path that changes the value
+  (a call, a return, a plain goto) goes through that store.
 - **A count is often set before its list is filled.** Diddy Kong Racing's `spawn_racers` sets
   `gNumRacers` and only then fills `gRacersByPort` (an unzeroed pool), so a poll mid-load sees
   NULL or stale slots. Read such lists only in the state that owns them (a loaded level), treat a

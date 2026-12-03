@@ -9,6 +9,7 @@ import { DKR_PLACES } from '../plugin/diddy-kong-racing/tracks.js';
 import { BK_PLACES } from '../plugin/banjo-kazooie/maps.js';
 import { bkState, type BkRaw } from '../plugin/banjo-kazooie/source.js';
 import { CONSTANTS as BK } from '../plugin/banjo-kazooie/addresses.js';
+import { mp1State, overlayKind } from '../plugin/mario-party/source.js';
 
 /* The spec writer runs under plain node (type stripping), which doesn't map a `.js` import to its
  * `.ts` file; vitest does, so only running it catches a data module that imports that way
@@ -47,6 +48,16 @@ describe('tools/registry-specs.ts', () => {
         };
         for (const place of BK_PLACES) expect(bk.locations).toHaveProperty(bkState({ ...bkRaw, mapId: place.mapId }, 0).locationId);
         expect(bk.locations).toHaveProperty(bkState({ ...bkRaw, gameMode: BK.GAME_MODE_2_UNKNOWN }, 0).locationId);
+        /* Mario Party reports a board or mini-game for every overlay the ROM has, `menus` otherwise */
+        const mp1 = JSON.parse(fs.readFileSync(path.join(out, 'mario-party.json'), 'utf8'));
+        const mp1Raw = { overlay: 0, board: 0, maxTurns: 20, turn: 1, currentPlayer: 0, players: [] };
+        for (let overlay = 0; overlay <= 0x83; overlay++) {
+            /* the ROM has no ovl_58 */
+            if (overlay === 0x58) continue;
+            const kind = overlayKind(overlay);
+            const boards = kind === 'board' || kind === 'board-event' ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] : [0];
+            for (const board of boards) expect(mp1.locations).toHaveProperty(mp1State({ ...mp1Raw, overlay, board }, 0).locationId);
+        }
         /* Every game with ROM map extraction advertises map_2d so the web app offers its map */
         const fzx = JSON.parse(fs.readFileSync(path.join(out, 'f-zero-x.json'), 'utf8'));
         expect(fzx.capabilities).toContain('map_2d');
