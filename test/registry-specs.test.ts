@@ -6,6 +6,9 @@ import { describe, expect, it } from 'vitest';
 import { levelId } from '../plugin/yoshis-story/source.js';
 import { LEVELS_PER_PAGE, PAGES } from '../plugin/yoshis-story/addresses.js';
 import { DKR_PLACES } from '../plugin/diddy-kong-racing/tracks.js';
+import { BK_PLACES } from '../plugin/banjo-kazooie/maps.js';
+import { bkState, type BkRaw } from '../plugin/banjo-kazooie/source.js';
+import { CONSTANTS as BK } from '../plugin/banjo-kazooie/addresses.js';
 
 /* The spec writer runs under plain node (type stripping), which doesn't map a `.js` import to its
  * `.ts` file; vitest does, so only running it catches a data module that imports that way
@@ -28,6 +31,22 @@ describe('tools/registry-specs.ts', () => {
         for (const place of DKR_PLACES.filter(p => p.kind !== 'scene')) expect(dkr.locations).toHaveProperty(place.slug);
         expect(dkr.locations).toHaveProperty('cutscene');
         expect(dkr.locations).toHaveProperty('menus');
+        /* Banjo-Kazooie reports a playable map's slug, and `cutscene` or `menus` otherwise */
+        const bk = JSON.parse(fs.readFileSync(path.join(out, 'banjo-kazooie.json'), 'utf8'));
+        const bkRaw: BkRaw = {
+            gameMode: BK.GAME_MODE_3_NORMAL,
+            mapId: 0,
+            items: Array.from({ length: 0x2c }, () => 0),
+            noteScores: Array.from({ length: 0xe }, () => 0),
+            jiggies: new Uint8Array(0xd),
+            honeycombs: new Uint8Array(3),
+            mumboTokens: new Uint8Array(16),
+            learnedAbilities: 0,
+            position: { x: 0, y: 0, z: 0 },
+            yawDeg: 0,
+        };
+        for (const place of BK_PLACES) expect(bk.locations).toHaveProperty(bkState({ ...bkRaw, mapId: place.mapId }, 0).locationId);
+        expect(bk.locations).toHaveProperty(bkState({ ...bkRaw, gameMode: BK.GAME_MODE_2_UNKNOWN }, 0).locationId);
         /* Every game with ROM map extraction advertises map_2d so the web app offers its map */
         const fzx = JSON.parse(fs.readFileSync(path.join(out, 'f-zero-x.json'), 'utf8'));
         expect(fzx.capabilities).toContain('map_2d');

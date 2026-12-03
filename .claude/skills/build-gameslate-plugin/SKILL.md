@@ -427,6 +427,13 @@ the plugin repos) in the same change as the fix. The next game should not have t
   `cpp-13-mips-linux-gnu` and `gcc-13-mips-linux-gnu-base` the same way and link
   `mips-linux-gnu-gcc` to `-gcc-13`. A tool that wants a missing `-dev` header (`pcre2.h`) takes
   the unpacked dev package through `CPATH` and `LIBRARY_PATH`.
+- **IDO statics and structs declared in `.c` files.** IDO keeps `static` variables out of the ld
+  map and the object's symbol table, and clang can't `offsetof` a struct the headers don't
+  declare. Both come from the build's objects: `objdump -dr` on the accessor shows the static as
+  `.bss` + offset (Banjo-Kazooie's `playerPosition_get`: `lui/addiu a1, .bss+0`), which goes in
+  the address spec's `statics` with that accessor as its `evidence`; and a field's offset and
+  width are the load the accessor does (`getGameMode`: `lw v0, 4(sGameState)`). Cite each in the
+  source.
 - **Take level and map ids from the decomp's enums, not the ROM's tables.** Diddy Kong Racing's
   `include/asset_enums.h` names all 65 level headers (`ASSET_LEVEL_*`), and `addresses` copies
   them as constants: the place table is then source code, with nothing game-derived committed.

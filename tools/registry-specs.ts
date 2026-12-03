@@ -19,6 +19,7 @@ import { STAGES as GE_STAGES } from '../plugin/goldeneye-007/data.ts';
 import { SSB_LOCATION_SPECS } from '../plugin/smash-bros-64/data.ts';
 import { SM64_COURSES } from '../plugin/super-mario-64/stars.ts';
 import { DKR_PLACES } from '../plugin/diddy-kong-racing/tracks.ts';
+import { BK_LOCATIONS } from '../plugin/banjo-kazooie/maps.ts';
 import { COURSES as WR64_COURSES } from '../plugin/wave-race-64/data.ts';
 import { LEVELS_PER_PAGE, PAGES } from '../plugin/yoshis-story/addresses.ts';
 
@@ -158,6 +159,17 @@ const SPECS = [
             menus: { name: 'Menus' },
             cutscene: { name: 'Cutscene' },
             ...Object.fromEntries(DKR_PLACES.filter(p => p.kind !== 'scene').map(p => [p.slug, { name: p.name }])),
+        },
+    },
+    {
+        id: 'banjo-kazooie',
+        title: 'Banjo-Kazooie',
+        romIds: ['NBKE.0'],
+        capabilities: [...CAPABILITIES, 'inventory', 'objectives'],
+        locations: {
+            menus: { name: 'Menus' },
+            cutscene: { name: 'Cutscene' },
+            ...Object.fromEntries(BK_LOCATIONS.map(p => [p.slug, { name: p.name }])),
         },
     },
     {
