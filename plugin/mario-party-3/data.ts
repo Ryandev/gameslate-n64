@@ -251,3 +251,19 @@ export const BOARDS: readonly { id: string; name: string }[] = [
     { id: 'creepy-cavern', name: 'Creepy Cavern' },
     { id: 'waluigis-island', name: 'Waluigis Island' },
 ];
+
+/** enum PARTNERS (include/enums.h): a duel partner in GwPlayer.stats.partners.frontID/backID */
+export const PARTNERS: Readonly<Record<string, string>> = {
+    '0': 'Koopa',
+    '1': 'Goomba',
+    '2': 'Toad',
+    '3': 'Bob-omb',
+    '4': 'Boo',
+    '5': 'Whomp',
+    '6': 'Snifit',
+    '7': 'Piranha Plant',
+    '8': 'Chomp',
+    '9': 'Thwomp',
+    '10': 'Mr. Blizzard',
+    '11': 'Baby Bowser',
+};

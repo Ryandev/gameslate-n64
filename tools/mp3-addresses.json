@@ -61,6 +61,14 @@
     "GW_PLAYER.gamePrize",
     "GW_PLAYER.coinPrize",
     "GW_PLAYER.stats.prize.hatenaPrize",
+    "GW_PLAYER.stats.partners.frontID",
+    "GW_PLAYER.stats.partners.backID",
+    "GW_PLAYER.stats.partners.frontHp",
+    "GW_PLAYER.stats.partners.backHp",
+    "GW_PLAYER.stats.partners.frontPower",
+    "GW_PLAYER.stats.partners.backPower",
+    "GW_PLAYER.stats.partners.frontCost",
+    "GW_PLAYER.stats.partners.backCost",
     "SpaceData.space_type",
     "SpaceData.coords",
     "LinkData.chainIndicies",
@@ -84,6 +92,7 @@
     "ITEM_NONE": "ITEM_NONE",
     "STAR_POSITIONS_TOTAL": "STAR_POSITIONS_TOTAL",
     "DECODE_LZ": "DECODE_LZ",
-    "DIR_BOARD_DEFS": "DIR_BOARD_DEFS"
+    "DIR_BOARD_DEFS": "DIR_BOARD_DEFS",
+    "PARTNER_NONE": "PARTNER_NONE"
   }
 }

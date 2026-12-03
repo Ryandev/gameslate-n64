@@ -10,6 +10,8 @@ import { mp3Source, mp3State, type Mp3Raw } from '../plugin/mario-party-3/source
 import { readRom, type Rom } from '../plugin/rom.js';
 import { console64 } from './console.js';
 
+const NO_PARTNERS = { front: { id: C.PARTNER_NONE, hp: 0, power: 0, cost: 0 }, back: { id: C.PARTNER_NONE, hp: 0, power: 0, cost: 0 } };
+
 const file = (name: string, bytes: Uint8Array) => ({
     name,
     size: bytes.length,
@@ -229,8 +231,8 @@ describe('Mario Party 3 masu decompression & board floorplans', () => {
             currentPlayer: 0,
             bankCoins: 0,
             players: [
-                { chr: 0, stat: 0, coins: 10, stars: 0, items: [C.ITEM_NONE, C.ITEM_NONE, C.ITEM_NONE], minigameCoins: 0, mostCoins: 10, happening: 0 },
-                { chr: 5, stat: C.PLAYER_IS_CPU, coins: 10, stars: 0, items: [C.ITEM_NONE, C.ITEM_NONE, C.ITEM_NONE], minigameCoins: 0, mostCoins: 10, happening: 0 },
+                { chr: 0, stat: 0, coins: 10, stars: 0, items: [C.ITEM_NONE, C.ITEM_NONE, C.ITEM_NONE], minigameCoins: 0, mostCoins: 10, happening: 0, partners: NO_PARTNERS },
+                { chr: 5, stat: C.PLAYER_IS_CPU, coins: 10, stars: 0, items: [C.ITEM_NONE, C.ITEM_NONE, C.ITEM_NONE], minigameCoins: 0, mostCoins: 10, happening: 0, partners: NO_PARTNERS },
             ],
             boardRuntime: {
                 spaces: [

@@ -64,12 +64,14 @@ panels:
 ## Vitals, Inventory, Missions & Reference
 
 - **Vitals & Counters**: Current turn / total turns, active player's turn, Koopa Bank coins, the three Bonus Star races (Minigame Star coins, Coin Star max-held record, Happening Star count), and per-player character, coins, stars (Party boards), held items (`1`..`3`), and Human vs CPU status (4 players on Party boards, 2 in Duels).
+- **Duel Partners**: In Duel maps, each duellist's front and back partner (`GW_PLAYER.stats.partners`, named from `enum PARTNERS`: Koopa … Baby Bowser) with its HP, attack and salary, in a "Player N duel partners" panel and in the AI's state summary. An empty slot (`PARTNER_NONE`) shows nothing.
 - **Reference & AI**: Party boards & item guide, live board/standings facts, and board strategy / minigame prompt chips.
 
 ## Known Gaps
 
 - Minigame arenas do not have individual floorplans (only the 14 Party and Duel boards).
-- Story Mode stamp progress and Duel partner stats (`GW_PLAYER.star` repurposed in Duels) are omitted.
+- Story Mode stamp progress is omitted: the decomp's `GW_STORY` (`GwStory`, 0x74 bytes) is unnamed apart from the `storydebug` screen's `INDEX`/`CHR`/`DIF`/`LAST` labels, so its stamp arrays (`unk3[12]`, `unk10[6][12]`, `unk58[6]`, `unk5E[6]`) need naming from a Story Mode run with a `--watch` on them first. What a Duel's `GW_PLAYER.star` field holds is omitted too.
+- Duel partners are read at the decomp's offsets and unit-tested, but not yet seen live in a Duel.
 
 ## Verification
 

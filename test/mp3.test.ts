@@ -5,6 +5,8 @@ import { mp3Pack } from '../plugin/mario-party-3/pack.js';
 import { OVERLAYS } from '../plugin/mario-party-3/data.js';
 import { console64 } from './console.js';
 
+const NO_PARTNERS = { front: { id: C.PARTNER_NONE, hp: 0, power: 0, cost: 0 }, back: { id: C.PARTNER_NONE, hp: 0, power: 0, cost: 0 } };
+
 const ovl = (name: string) => {
     const i = OVERLAYS.indexOf(name);
     if (i < 0) throw new Error(`no overlay ${name}`);
@@ -20,10 +22,10 @@ const RAW: Mp3Raw = {
     currentPlayer: 0,
     bankCoins: 5,
     players: [
-        { chr: 2, stat: 0, coins: 10, stars: 0, items: [C.ITEM_NONE, C.ITEM_NONE, C.ITEM_NONE], minigameCoins: 0, mostCoins: 10, happening: 0 },
-        { chr: 0, stat: C.PLAYER_IS_CPU, coins: 10, stars: 0, items: [0, C.ITEM_NONE, C.ITEM_NONE], minigameCoins: 20, mostCoins: 31, happening: 2 },
-        { chr: 1, stat: C.PLAYER_IS_CPU, coins: 10, stars: 1, items: [C.ITEM_NONE, C.ITEM_NONE, C.ITEM_NONE], minigameCoins: 0, mostCoins: 10, happening: 0 },
-        { chr: 3, stat: C.PLAYER_IS_CPU, coins: 10, stars: 0, items: [C.ITEM_NONE, C.ITEM_NONE, C.ITEM_NONE], minigameCoins: 0, mostCoins: 10, happening: 0 },
+        { chr: 2, stat: 0, coins: 10, stars: 0, items: [C.ITEM_NONE, C.ITEM_NONE, C.ITEM_NONE], minigameCoins: 0, mostCoins: 10, happening: 0, partners: NO_PARTNERS },
+        { chr: 0, stat: C.PLAYER_IS_CPU, coins: 10, stars: 0, items: [0, C.ITEM_NONE, C.ITEM_NONE], minigameCoins: 20, mostCoins: 31, happening: 2, partners: NO_PARTNERS },
+        { chr: 1, stat: C.PLAYER_IS_CPU, coins: 10, stars: 1, items: [C.ITEM_NONE, C.ITEM_NONE, C.ITEM_NONE], minigameCoins: 0, mostCoins: 10, happening: 0, partners: NO_PARTNERS },
+        { chr: 3, stat: C.PLAYER_IS_CPU, coins: 10, stars: 0, items: [C.ITEM_NONE, C.ITEM_NONE, C.ITEM_NONE], minigameCoins: 0, mostCoins: 10, happening: 0, partners: NO_PARTNERS },
     ],
 };
 
@@ -135,6 +137,56 @@ describe('Mario Party 3', () => {
         expect(mp3Pack.describeState?.(mp3State({ ...RAW, overlay: ovl('ice_rink_risk') }, 0))).toEqual([
             'playing the minigame Ice Rink Risk',
         ]);
+    });
+
+    const DUEL: Mp3Raw = {
+        ...RAW,
+        overlay: ovl('duel02'),
+        players: RAW.players.map((p, i) =>
+            i === 0
+                ? { ...p, partners: { front: { id: 9, hp: 3, power: 2, cost: 1 }, back: { id: 0, hp: 1, power: 1, cost: 0 } } }
+                : i === 1
+                  ? { ...p, partners: { ...NO_PARTNERS, front: { id: 11, hp: 2, power: 3, cost: 2 } } }
+                  : p,
+        ),
+    };
+
+    it("shows each duellist's partners, and none for an empty slot", () => {
+        const state = mp3State(DUEL, 0);
+        expect(state.counters).toMatchObject({
+            p1FrontPartner: 9,
+            p1FrontPartnerHp: 3,
+            p1FrontPartnerPower: 2,
+            p1FrontPartnerCost: 1,
+            p1BackPartner: 0,
+            p2FrontPartner: 11,
+        });
+        expect(state.counters).not.toHaveProperty('p2BackPartner');
+        expect(mp3Pack.describeState?.(state)).toEqual([
+            'Duel map 2, turn 1 of 20, player 1 to go',
+            'P1 Peach: 10 coins; partners: front Thwomp (3 HP), back Koopa (1 HP)',
+            'P2 Mario (CPU): 10 coins; partners: front Baby Bowser (2 HP)',
+        ]);
+    });
+
+    /* the partner fields share a union with the board's prize stats, so a board shows none */
+    it('shows no partners on a party board', () => {
+        const counters = mp3State({ ...DUEL, overlay: ovl('ChillyWaters') }, 0).counters;
+        expect(Object.keys(counters ?? {}).filter(k => k.includes('Partner'))).toEqual([]);
+    });
+
+    it("reads a duellist's partners at the decomp's offsets", () => {
+        const c = console64('NMVE.0');
+        c.write(S.omovl, 4, ovl('duel04'));
+        const p1 = S.GwPlayer;
+        c.write(p1 + O['GW_PLAYER.stats.partners.frontID'], 1, 7);
+        c.write(p1 + O['GW_PLAYER.stats.partners.frontHp'], 1, 2);
+        c.write(p1 + O['GW_PLAYER.stats.partners.frontPower'], 1, 3);
+        c.write(p1 + O['GW_PLAYER.stats.partners.frontCost'], 1, 2);
+        c.write(p1 + O['GW_PLAYER.stats.partners.backID'], 1, 0xff);
+        const counters = mp3Source.createSession(c.memory)?.poll()?.counters;
+        expect(counters).toMatchObject({ p1FrontPartner: 7, p1FrontPartnerHp: 2, p1FrontPartnerPower: 3, p1FrontPartnerCost: 2 });
+        expect(counters).not.toHaveProperty('p1BackPartner');
     });
 
     it("reads the console at the decomp's addresses", () => {

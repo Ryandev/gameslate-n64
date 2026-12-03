@@ -110,6 +110,14 @@ export interface Mp3BoardRuntime {
     chains: number[][];
 }
 
+/** One duel partner; id is enum PARTNERS (C.PARTNER_NONE for an empty slot). */
+export interface Mp3Partner {
+    id: number;
+    hp: number;
+    power: number;
+    cost: number;
+}
+
 export interface Mp3Player {
     chr: number;
     stat: number;
@@ -122,6 +130,8 @@ export interface Mp3Player {
     mostCoins: number;
     /** stats.prize.hatenaPrize: Happening spaces landed on, for the Happening Star */
     happening: number;
+    /** stats.partners: in a duel, the union holds the two partners (a board's prize stats otherwise) */
+    partners: { front: Mp3Partner; back: Mp3Partner };
     clink?: number;
     cidx?: number;
     rev?: number;
@@ -173,7 +183,21 @@ function partyCounters(raw: Mp3Raw, duel: boolean): Record<string, number> {
         p.items.forEach((item, slot) => {
             if (item !== C.ITEM_NONE) counters[`p${n}Item${slot + 1}`] = item;
         });
+        if (duel) Object.assign(counters, partnerCounters(n, p.partners));
     });
+    return counters;
+}
+
+function partnerCounters(n: number, partners: Mp3Player['partners']): Record<string, number> {
+    const counters: Record<string, number> = {};
+    for (const [slot, partner] of [['Front', partners.front], ['Back', partners.back]] as const) {
+        if (partner.id === C.PARTNER_NONE) continue;
+        const id = `p${n}${slot}Partner`;
+        counters[id] = partner.id;
+        counters[`${id}Hp`] = partner.hp;
+        counters[`${id}Power`] = partner.power;
+        counters[`${id}Cost`] = partner.cost;
+    }
     return counters;
 }
 
@@ -357,6 +381,13 @@ function readLiveObjectPos(memory: GameMemory, objPtr: number): [number, number,
         : undefined;
 }
 
+type MemoryBytes = NonNullable<ReturnType<GameMemory['read']>>;
+
+function readPartner(players: MemoryBytes, base: number, slot: 'front' | 'back'): Mp3Partner {
+    const field = (name: 'ID' | 'Hp' | 'Power' | 'Cost') => players.readInt8(base + O[`${PL}.stats.partners.${slot}${name}`]);
+    return { id: field('ID'), hp: field('Hp'), power: field('Power'), cost: field('Cost') };
+}
+
 function readRaw(
     memory: GameMemory,
     cache: { locationId: string; runtime: Mp3BoardRuntime } | null,
@@ -392,6 +423,10 @@ function readRaw(
                 minigameCoins: players.readInt16BE(base + O[`${PL}.gamePrize`]),
                 mostCoins: players.readInt16BE(base + O[`${PL}.coinPrize`]),
                 happening: players.readInt8(base + O[`${PL}.stats.prize.hatenaPrize`]),
+                partners: {
+                    front: readPartner(players, base, 'front'),
+                    back: readPartner(players, base, 'back'),
+                },
                 clink: players.readInt8(base + O[`${PL}.clink`]),
                 cidx: players.readInt8(base + O[`${PL}.cidx`]),
                 rev: players.readUInt8(base + O[`${PL}.rev`]),

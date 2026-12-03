@@ -1,6 +1,6 @@
 import type { GamePack } from '@gameslate/sdk';
 import { GAME_ID, PLAYERS } from './source.js';
-import { BOARDS, CHARACTERS, ITEMS, MINIGAME_NAMES } from './data.js';
+import { BOARDS, CHARACTERS, ITEMS, MINIGAME_NAMES, PARTNERS } from './data.js';
 
 /*
  * What Mario Party 3 means to GameSlate: on a board, the turn, whose go it is, and each player's
@@ -9,6 +9,11 @@ import { BOARDS, CHARACTERS, ITEMS, MINIGAME_NAMES } from './data.js';
  */
 
 const ITEM_SLOTS = [1, 2, 3] as const;
+/* a duel has two players, each with a front and a back partner */
+const DUELLISTS = [1, 2] as const;
+const PARTNER_SLOTS = ['Front', 'Back'] as const;
+const partnerCounterIds = (p: number) =>
+    PARTNER_SLOTS.flatMap(s => [`p${p}${s}Partner`, `p${p}${s}PartnerHp`, `p${p}${s}PartnerPower`, `p${p}${s}PartnerCost`]);
 const placeName = (id: string): string =>
     BOARDS.find(b => b.id === id)?.name ??
     [...MINIGAME_NAMES].find(([overlay]) => overlay.replace(/_/g, '-') === id)?.[1] ??
@@ -34,6 +39,14 @@ export const mp3Pack: GamePack = {
                 { id: `p${p}MostCoins`, label: `P${p} most coins held` },
                 { id: `p${p}Happening`, label: `P${p} Happening spaces` },
             ]),
+            ...DUELLISTS.flatMap(p =>
+                PARTNER_SLOTS.flatMap(s => [
+                    { id: `p${p}${s}Partner`, label: `P${p} ${s.toLowerCase()} partner`, display: PARTNERS },
+                    { id: `p${p}${s}PartnerHp`, label: `P${p} ${s.toLowerCase()} partner HP` },
+                    { id: `p${p}${s}PartnerPower`, label: `P${p} ${s.toLowerCase()} partner attack` },
+                    { id: `p${p}${s}PartnerCost`, label: `P${p} ${s.toLowerCase()} partner salary` },
+                ]),
+            ),
         ],
         flagSets: [],
         inventoryLayouts: [
@@ -49,6 +62,12 @@ export const mp3Pack: GamePack = {
                 id: `p${p}`,
                 title: `Player ${p}`,
                 counters: [`p${p}Character`, `p${p}Coins`, `p${p}Stars`, ...ITEM_SLOTS.map(s => `p${p}Item${s}`)],
+            })),
+            ...DUELLISTS.map(p => ({
+                kind: 'counters' as const,
+                id: `p${p}-partners`,
+                title: `Player ${p} duel partners`,
+                counters: partnerCounterIds(p),
             })),
         ],
         missions: [],
@@ -94,7 +113,13 @@ export const mp3Pack: GamePack = {
             const cpu = state.flags[`p${p}Cpu`] ? ' (CPU)' : '';
             const stars = c[`p${p}Stars`];
             const tally = `${stars === undefined ? '' : `${stars} stars, `}${c[`p${p}Coins`] ?? '?'} coins`;
-            return [`P${p} ${CHARACTERS[String(chr)] ?? '?'}${cpu}: ${tally}`];
+            const partners = PARTNER_SLOTS.flatMap(s => {
+                const id = c[`p${p}${s}Partner`];
+                if (id === undefined) return [];
+                const hp = c[`p${p}${s}PartnerHp`];
+                return [`${s.toLowerCase()} ${PARTNERS[String(id)] ?? `partner ${id}`} (${hp} HP)`];
+            });
+            return [`P${p} ${CHARACTERS[String(chr)] ?? '?'}${cpu}: ${tally}${partners.length ? `; partners: ${partners.join(', ')}` : ''}`];
         });
         return [`${place}, turn ${c.turn ?? '?'} of ${c.totalTurns ?? '?'}, player ${c.currentPlayer ?? '?'} to go`, ...players];
     },
