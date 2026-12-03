@@ -412,6 +412,16 @@ the plugin repos) in the same change as the fix. The next game should not have t
   answers "what floor is under this point" or "push this point out of a wall", and read what it
   reads. Rebuild a triangle stored as planes (normal, edge planes, distance) by meeting the planes,
   and check each one against the game's own inside test.
+- **No symbol file? Build the decomp for its linker map, without root.** Super Mario 64's decomp
+  ships no symbol list, and this machine had no MIPS binutils, no docker and no sudo.
+  `apt-get download binutils-mips-linux-gnu` then `dpkg -x <deb> <dir>` unpacks a working
+  `mips-linux-gnu-*` into your home (run it with `LD_LIBRARY_PATH=<dir>/usr/lib/x86_64-linux-gnu`
+  and the `bin` dir on `PATH`); `make VERSION=us COMPARE=1` then built the matching ROM and
+  `build/us/sm64.us.map`, which `addresses` reads as an ld map (statics such as `sCurrPlayMode`
+  included). A decomp that refuses non-IDO compilers (`#error Matching build is only possible on
+  IDO`) needs the probe's clang args to define what the guard asks for (`NON_MATCHING`,
+  `AVOID_UB`): check the guarded headers change only macros, and let `expectSizes` and the
+  decomp's own `/*0xA8*/` offset comments confirm the layout.
 - **Dump the real "empty" record before you write the empty check.** A review asked for Wave Race
   64's "no ground" to be "all eight header words zero"; Port Blue's header has zero extents but
   still names an 8 x 6 grid, so that check would have thrown on a real course. Match the empty

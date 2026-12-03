@@ -21,6 +21,8 @@ import { ssbSource } from './smash-bros-64/source.js';
 import { ssbPack } from './smash-bros-64/pack.js';
 import { sf64Pack } from './star-fox-64/pack.js';
 import { sf64Rev1Source, sf64Source } from './star-fox-64/source.js';
+import { sm64Pack } from './super-mario-64/pack.js';
+import { sm64Source } from './super-mario-64/source.js';
 import { wr64Source } from './wave-race-64/source.js';
 import { wr64Pack } from './wave-race-64/pack.js';
 import { ysSource } from './yoshis-story/source.js';
@@ -32,7 +34,7 @@ import { ysPack } from './yoshis-story/pack.js';
  */
 const plugin: PluginModule = {
     id: 'n64',
-    packs: [mk64Pack, sf64Pack, pm64Pack, dm64Pack, ssbPack, hm64Pack, kirby64Pack, q64Pack, mp3Pack, fzxPack, wr64Pack, gePack, ysPack],
-    sources: [mk64Source, sf64Source, sf64Rev1Source, pm64Source, dm64Source, ssbSource, hm64Source, kirby64Source, q64Source, mp3Source, fzxSource, wr64Source, geSource, ysSource],
+    packs: [mk64Pack, sf64Pack, pm64Pack, dm64Pack, ssbPack, hm64Pack, kirby64Pack, q64Pack, mp3Pack, fzxPack, wr64Pack, gePack, ysPack, sm64Pack],
+    sources: [mk64Source, sf64Source, sf64Rev1Source, pm64Source, dm64Source, ssbSource, hm64Source, kirby64Source, q64Source, mp3Source, fzxSource, wr64Source, geSource, ysSource, sm64Source],
 };
 export default plugin;

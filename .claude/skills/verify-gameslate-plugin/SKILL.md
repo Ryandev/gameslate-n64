@@ -106,6 +106,18 @@ Script the route per game as inputs plus checks, such as "Start until game state
   for an hour with another (`stable-cores`): check that it boots a game first. Under it,
   `drive frame` comes back black (the renderer doesn't write the frame to RDRAM) and so do its own
   screenshots under WSL: take frames from Gopher64, or check values with `peek` instead.
+- **No TAS for your build? Drive RetroArch and check against the game's own numbers.** Super
+  Mario 64 US had no `.bk2` (TASVideos' only one is the Japanese ROM). With the network RetroPad
+  and `drive ra READ_CORE_MEMORY` it was checked in minutes: title → file select → in level, the
+  spawn against the level script's `MARIO_POS`, Start for pause. For save bits nobody can earn
+  by pressing buttons blind, write known bits into the save buffer at file select (after the
+  boot load, before the file is entered), enter the file, and compare your count with the one
+  the game computes from them (SM64's `numStars`, shown on the HUD). Two traps: mupen64plus-next
+  answers `READ_CORE_MEMORY` and takes `WRITE_CORE_MEMORY` in host order (little-endian words),
+  so read and write aligned words and swap them (`retroarch-command.ts` does for reads); and in
+  JavaScript `0x8033bac6 & ~3` is negative, so align with `(a & ~3) >>> 0`. A second Start on
+  SM64's file select already enters file A: check the "in a level" pointer is still null before
+  writing.
 - **PC games:** a save file at that moment, loaded by hand. Then the tool only reads; leave
   `retroarch` out of the spec.
 
