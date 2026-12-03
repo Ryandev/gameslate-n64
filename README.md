@@ -28,7 +28,7 @@ Built against `@gameslate/sdk` ^0.3.11.
 | [Quest 64](plugin/quest-64/README.md) | `NETE.0` (live route) | 2D surfaces · per-room | pan/zoom, 2D rotate | player (heading+room), enemies (dots), NPCs (dots) | exits, notes | counters; missions (main) | ref (1), chips |
 | [Mario Party 3](plugin/mario-party-3/README.md) | `NMVE.0` (live route) | 2D surfaces · single | pan/zoom, 2D rotate | player (heading), NPCs (dots) | exits, items, notes | counters; no missions | ref (2), chips |
 | [F-Zero X](plugin/f-zero-x/README.md) | `CFZE.0` (live) | 2D surfaces · single | pan/zoom, 2D rotate | player (heading), rivals/players | items, notes | items (full)+gear; missions (main) | ref (2), chips |
-| [Wave Race 64](plugin/wave-race-64/README.md) | `NWRE.1` (live) | 2D lanes · single | pan/zoom, 2D rotate | player (heading), rivals/players | items, notes | items (full)+gear; no missions | ref (2), chips |
+| [Wave Race 64](plugin/wave-race-64/README.md) | `NWRE.1` (live) | 2D surfaces · single | pan/zoom, 2D rotate | player (heading), rivals/players | items, notes | items (full)+gear; no missions | ref (2), chips |
 | [GoldenEye 007](plugin/goldeneye-007/README.md) | `NGEE.0` (live route) | 2D surfaces · multi-floor | pan/zoom, 2D rotate | player (heading+room), enemies (dots), NPCs (dots) | exits, items, objectives, wayfind, notes | items (full)+gear; missions (main) | ref (2), chips, wayfind UI |
 | [Yoshi's Story](plugin/yoshis-story/README.md) | `NYSE.0` (TAS) | 2D surfaces · per-room | pan/zoom, 2D rotate | player (heading+room), enemies (dots), NPCs (dots) | exits, items, notes | items (full)+gear; no missions | ref (2), chips |
 

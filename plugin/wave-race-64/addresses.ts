@@ -24,6 +24,14 @@ export const SYMBOLS = {
     D_800D6334: 0x800d6334,
     D_800D63AC: 0x800d63ac,
     D_800D6424: 0x800d6424,
+    D_800D699C: 0x800d699c,
+    D_800D69CC: 0x800d69cc,
+    D_800D69FC: 0x800d69fc,
+    D_800D6A2C: 0x800d6a2c,
+    D_800D6B1C: 0x800d6b1c,
+    D_800D6B4C: 0x800d6b4c,
+    D_800D6B7C: 0x800d6b7c,
+    D_800D6BAC: 0x800d6bac,
 } as const;
 
 export const OFFSETS = {

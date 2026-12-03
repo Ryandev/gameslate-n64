@@ -406,6 +406,12 @@ the plugin repos) in the same change as the fix. The next game should not have t
   it at 0xD873A0: plausible map ids, zero padding, RAM pointers, and a `bossNumber` that is a
   permutation of 0..7. Pin what you take from it with a ROM-gated test (`Q64_ROM`), so the table
   is checked against the player's dump, not committed as an unchecked copy.
+- **Map from the collision data, not the display meshes.** Wave Race 64's land sat in compressed
+  display lists with untraced matrices, but its collision walls and ground triangles were already
+  uncompressed, in world units, inside the course file the buoys came from. Find the function that
+  answers "what floor is under this point" or "push this point out of a wall", and read what it
+  reads. Rebuild a triangle stored as planes (normal, edge planes, distance) by meeting the planes,
+  and check each one against the game's own inside test.
 - **Two cheat lists that disagree are not evidence.** Quest 64's element bytes are Fire, Earth,
   Water, Wind in one Action Replay list, and Fire, Water, Wind, Earth in another site's table.
   Leave the values unnamed and say what run would settle it. Count claims from the log, too:

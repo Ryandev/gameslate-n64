@@ -4,6 +4,7 @@ import { readRom, peekBuildId, type Rom } from '../rom.js';
 import { readCourseLayouts } from './course.js';
 import { COURSES } from './data.js';
 import { courseToLocation } from './map.js';
+import { readCourseTerrain } from './terrain.js';
 
 /*
  * Wave Race 64's course maps, built from the player's own ROM on their PC: one floorplan and one
@@ -42,7 +43,8 @@ export function wr64Extractor(): AssetExtractor {
             const course = COURSES.findIndex(c => c.id === id);
             const meta = COURSES[course];
             if (!meta) throw new Error(`no course ${id}`);
-            const { drawing, location } = courseToLocation(readCourseLayouts(romOf(inputs), course), {
+            const rom = romOf(inputs);
+            const { drawing, location } = courseToLocation(readCourseLayouts(rom, course), readCourseTerrain(rom, course), {
                 course,
                 id,
                 name: meta.name,

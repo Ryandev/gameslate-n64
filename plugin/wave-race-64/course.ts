@@ -81,13 +81,13 @@ export function buoyColour(node: CourseNode, course: number): 'red' | 'yellow' |
 /** The start and finish line: the class-3 node func_80071E70 keeps as D_801BB12C. */
 export const isStart = (node: CourseNode) => classOf(node.type) === CLASS_START;
 
-const romOfMain = (vram: number) => {
+export const romOfMain = (vram: number) => {
     if (vram < MAIN_VRAM || vram >= MAIN_VRAM + MAIN_BYTES) throw new Error(`0x${vram.toString(16)} isn't in main_segment`);
     return vram - MAIN_VRAM + MAIN_ROM;
 };
 
 /* the course file: where it sits in the ROM and where the game copies it */
-function courseFile(rom: Rom, course: number) {
+export function courseFile(rom: Rom, course: number) {
     const v = rom.view;
     const loadAt = v.getUint32(romOfMain(S.D_800D45EC));
     const entry = romOfMain(v.getUint32(romOfMain(S.D_800DC698 + course * 4)));

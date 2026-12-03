@@ -6,9 +6,9 @@ builds:
     label: US Rev 1 N64 ROM (sha1 508dfc2d…)
     verification: live_played
 map:
-  status: partial
+  status: done
   assetSource: local_rom
-  geometry: route_lanes
+  geometry: vector_surfaces
   layers: single
   controls:
     panZoom: true
@@ -58,7 +58,7 @@ panels:
 
 ## Map
 
-- **Geometry & Camera (`partial` · `route_lanes`)**: Draws the water lane band the riders race along, the start line, and red/yellow slalom buoys (`func_8006BE74`, filtered by active difficulty via `pinRules`), with pan/zoom and 2D rotation.
+- **Geometry & Camera (`done` · `vector_surfaces`)**: Draws each course's land from the game's own collision data in the course file (`plugin/wave-race-64/terrain.ts`): the ground triangles `func_8007F448` finds the floor in (`D_800D6B1C`… tables), split at the water line into shallows, shore and land (ramps and jumps above the water show as land), and the walls `func_80051CB4` pushes riders off (`D_800D699C`… tables) as banks. Over it: the water lane band the riders race along, the start line, and red/yellow slalom buoys (`func_8006BE74`, filtered by active difficulty via `pinRules`), with pan/zoom and 2D rotation.
 - **Live Entities**: Player 1's jet ski position and facing vector, plus rival CPU / Player 2 riders.
 - **Pins**: Red (pass right) and yellow (pass left) buoys and custom player map notes.
 
@@ -70,10 +70,12 @@ panels:
 
 ## Known Gaps
 
-- Shoreline terrain, islands, and ramps inside unsplit MIO0 course meshes and Reverse-mode mirrored courses are not yet drawn (`route_lanes` only).
+- The map draws the one-player collision tables. 2P VS on Drake Lake and Port Blue loads another course file, which is not drawn. Reverse mode reuses the same terrain and its own buoy lists (`D_800D6564`…), which are not read yet; whether its picture is mirrored on screen is untraced.
+- The water line is taken as y 0 (the ground's heights and the visible beaches agree; the wave code isn't traced). Only Sunny Beach's terrain is checked against live rider positions (`test/wr64-map.test.ts`); the other eight courses come from the same tables, with counts matching an independent reading.
 - Race clock, Stunt Mode score, and Championship save trophies are unnamed in the decomp and not yet read.
 - US Rev 0 (`NWRE.0`) is not supported (US Rev 1 `NWRE.1` only).
 
 ## Verification
 
+- Terrain: the reader's wall and ground counts for all nine courses match an independent decode of the tables (Sunny Beach 49 walls, 231 triangles; Port Blue no ground), every rebuilt triangle's centre passes the game's own inside test, and the eight live Sunny Beach rider samples sit off the drawn land.
 - Verified live in Gopher64 (Dolphin Park Warm-Up + Sunny Beach Championship) and RetroArch (40/40 rider samples on Sunny Beach Normal landed within 15 px of the extracted lane band; `test/wr64-map.test.ts`).

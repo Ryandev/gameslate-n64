@@ -1,12 +1,13 @@
 import type { Condition, FloorplanDrawing, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { buoyColour, isStart, type CourseNode, type DifficultyId } from './course.js';
 import { DIFFICULTIES } from './data.js';
+import type { CourseTerrain } from './terrain.js';
 
 /*
- * A course's map: the water the race runs over, as a band through every node of every difficulty
- * in the file's order (the riders' lanes follow it; a line from buoy to buoy would cut across
- * land), the start line, and a pin per buoy. World x runs right and z down, as the jet ski's
- * position reads.
+ * A course's map: its land and shallows (the ground triangles, terrain.ts) and walls, the water the
+ * race runs over as a band through every node of every difficulty in the file's order (the
+ * riders' lanes follow it; a line from buoy to buoy would cut across land), the start line, and a
+ * pin per buoy. World x runs right and z down, as the jet ski's position reads.
  */
 
 const VIEW_WIDTH = 1000;
@@ -25,8 +26,12 @@ const BAND_PX = 26;
 const START_LINE_HALF_PX = 16;
 const DEG_TO_RAD = Math.PI / 180;
 const COLOURS = {
-    background: '#0b1018',
-    water: '#1d4e74',
+    background: '#0b2236',
+    shallows: '#1f5873',
+    shore: '#6f8f78',
+    land: '#c8b070',
+    wall: '#e0b862',
+    water: '#2a6f9e',
     line: '#e2e8f0',
     start: '#facc15',
 };
@@ -42,9 +47,12 @@ interface Projection {
     height: number;
 }
 
-function projectionFor(nodes: readonly CourseNode[]): Projection {
-    const xs = nodes.map(n => n.x);
-    const zs = nodes.map(n => n.z);
+/* the sea is y 0: ground the water covers is shallows, ground above it land, and both a shore */
+const WATER_Y = 0;
+
+function projectionFor(points: ReadonlyArray<{ x: number; z: number }>): Projection {
+    const xs = points.map(n => n.x);
+    const zs = points.map(n => n.z);
     const minX = Math.min(...xs);
     const minZ = Math.min(...zs);
     const scale = (VIEW_WIDTH - 2 * PADDING) / Math.max(1, Math.max(...xs) - minX);
@@ -128,8 +136,27 @@ export function courseLandmarks(layouts: Layouts, course: number): MapLandmark[]
     return pins;
 }
 
+/* each ground triangle by where it sits against the water line */
+function terrainLayers(terrain: CourseTerrain, p: Projection): FloorplanDrawing['layers'] {
+    const tri = (t: CourseTerrain['ground'][number]) => `M${t.map(c => at(p, c[0], c[2])).join('L')}Z`;
+    const byLevel = (keep: (lowY: number, highY: number) => boolean) => {
+        const paths = terrain.ground
+            .filter(t => keep(Math.min(...t.map(c => c[1])), Math.max(...t.map(c => c[1]))))
+            .map(tri);
+        return paths.length > 0 ? [paths.join('')] : [];
+    };
+    const walls = terrain.walls.map(w => `M${at(p, w.x1, w.z1)}L${at(p, w.x2, w.z2)}`);
+    const layers: FloorplanDrawing['layers'] = [
+        { fill: COLOURS.shallows, paths: byLevel((_, high) => high <= WATER_Y) },
+        { fill: COLOURS.shore, paths: byLevel((low, high) => low < WATER_Y && high > WATER_Y) },
+        { fill: COLOURS.land, paths: byLevel(low => low >= WATER_Y) },
+        { stroke: COLOURS.wall, strokeWidth: 2.5, strokeOpacity: 0.9, lineCap: 'round', paths: walls },
+    ];
+    return layers.filter(layer => layer.paths.length > 0);
+}
+
 /** The course drawn from above. */
-export function courseToDrawing(layouts: Layouts, p: Projection): FloorplanDrawing {
+export function courseToDrawing(layouts: Layouts, terrain: CourseTerrain, p: Projection): FloorplanDrawing {
     const lanes = [...new Set(ALL_DIFFICULTIES.map(d => layouts[d]).filter(l => l.length > 1).map(l => linePath(p, l)))];
     const start = ALL_DIFFICULTIES.map(d => layouts[d].find(isStart)).find(n => n !== undefined);
     return {
@@ -137,7 +164,8 @@ export function courseToDrawing(layouts: Layouts, p: Projection): FloorplanDrawi
         height: p.height,
         background: COLOURS.background,
         layers: [
-            { stroke: COLOURS.water, strokeWidth: BAND_PX, lineCap: 'round', paths: lanes },
+            ...terrainLayers(terrain, p),
+            { stroke: COLOURS.water, strokeWidth: BAND_PX, strokeOpacity: 0.55, lineCap: 'round', paths: lanes },
             { stroke: COLOURS.line, strokeWidth: 1.5, strokeOpacity: 0.4, lineCap: 'round', paths: lanes },
             ...(start ? [{ stroke: COLOURS.start, strokeWidth: 4, lineCap: 'butt' as const, paths: [startLine(p, start)] }] : []),
         ],
@@ -159,13 +187,18 @@ function padWithCalibration(p: Projection, pins: MapLandmark[]): MapLandmark[] {
 /** A course's floorplan and its location (one layer, world x/z to the drawing). */
 export function courseToLocation(
     layouts: Layouts,
+    terrain: CourseTerrain,
     opts: { course: number; id: string; name: string },
 ): { drawing: FloorplanDrawing; location: Location } {
     const nodes = ALL_DIFFICULTIES.flatMap(d => layouts[d]);
     if (nodes.length === 0) throw new Error(`${opts.id}: no course nodes`);
-    const p = projectionFor(nodes);
+    const p = projectionFor([
+        ...nodes,
+        ...terrain.walls.flatMap(w => [{ x: w.x1, z: w.z1 }, { x: w.x2, z: w.z2 }]),
+        ...terrain.ground.flatMap(t => t.map(c => ({ x: c[0], z: c[2] }))),
+    ]);
     return {
-        drawing: courseToDrawing(layouts, p),
+        drawing: courseToDrawing(layouts, terrain, p),
         location: {
             name: opts.name,
             map: {

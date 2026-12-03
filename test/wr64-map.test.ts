@@ -6,6 +6,9 @@ import { SIZES, OFFSETS as O, SYMBOLS as S } from '../plugin/wave-race-64/addres
 import { wr64Extractor } from '../plugin/wave-race-64/assets.js';
 import { buoyColour, classOf, laneOf, onMainLine, readCourseLayouts, type CourseNode } from '../plugin/wave-race-64/course.js';
 import { courseLandmarks, courseToLocation, type Layouts } from '../plugin/wave-race-64/map.js';
+import { readCourseTerrain, type CourseTerrain } from '../plugin/wave-race-64/terrain.js';
+
+const NO_TERRAIN: CourseTerrain = { walls: [], ground: [] };
 
 const file = (name: string, bytes: Uint8Array) => ({
     name,
@@ -99,7 +102,40 @@ function syntheticRom(lists: Partial<Record<'normal' | 'hard' | 'expert', number
         v.setInt16(FILE_ROM + at + 6, -1);
         at += 8;
     }
+    writeTerrain(v, rom, LOAD_AT, FILE_ROM, course);
     return { bytes, rom: readRom(file('wr64.z64', bytes)), v, rom_: rom, FILE_ROM, DMA_LIST };
+}
+
+/*
+ * One wall, (-1000, -500) to (1000, -500), and one flat ground triangle at y 10 with corners
+ * (0, 0), (1000, 0), (0, 1000) in x/z, laid out as terrain.ts reads them: each grid has one cell.
+ */
+const TERRAIN = { wallHeader: 0x800, wallRecords: 0x840, wallLists: 0x880, wallGrid: 0x890, groundHeader: 0x900, groundRecords: 0x940, groundLists: 0x980, groundGrid: 0x990 };
+function writeTerrain(v: DataView, rom: (vram: number) => number, loadAt: number, fileRom: number, course: number) {
+    const point = (table: number, offset: number) => v.setUint32(rom(table + course * 4), loadAt + offset);
+    const ints = (at: number, values: number[]) => values.forEach((n, i) => v.setInt32(fileRom + at + i * 4, n));
+    const floats = (at: number, values: number[]) => values.forEach((n, i) => v.setFloat32(fileRom + at + i * 4, n));
+    point(S.D_800D699C, TERRAIN.wallHeader);
+    point(S.D_800D69CC, TERRAIN.wallRecords);
+    point(S.D_800D69FC, TERRAIN.wallLists);
+    point(S.D_800D6A2C, TERRAIN.wallGrid);
+    /* minX, maxX, sizeX, minZ, maxZ, sizeZ, cellsX, (row shift), cellsZ */
+    ints(TERRAIN.wallHeader, [-2000, 2000, 4000, -2000, 2000, 4000, 1, 0, 1]);
+    /* record 1: x0, z0, normal, tangent, length */
+    floats(TERRAIN.wallRecords + 0x20, [-1000, -500, 0, 1, 1, 0, 2000, 0]);
+    v.setUint8(fileRom + TERRAIN.wallLists, 1);
+    v.setInt16(fileRom + TERRAIN.wallGrid, 0);
+    point(S.D_800D6B1C, TERRAIN.groundHeader);
+    point(S.D_800D6B4C, TERRAIN.groundRecords);
+    point(S.D_800D6B7C, TERRAIN.groundLists);
+    point(S.D_800D6BAC, TERRAIN.groundGrid);
+    /* minX, minZ, maxX, maxZ, sizeX, sizeZ, cellsX, cellsZ */
+    ints(TERRAIN.groundHeader, [-2000, -2000, 2000, 2000, 4000, 4000, 1, 1]);
+    /* p0, normal (up), E1 (edge along x: inside is +z), E2 (edge along z: inside is +x), E3 (x + z), d */
+    floats(TERRAIN.groundRecords, [0, 10, 0, 0, 1, 0, 0, 0, -1, -1, 0, 0, 1, 0, 1, -1000]);
+    /* entry 1 is triangle 0; the reader starts one entry after the cell's number */
+    v.setUint16(fileRom + TERRAIN.groundLists, 1);
+    v.setUint16(fileRom + TERRAIN.groundGrid, 0);
 }
 
 const LOOP = [
@@ -156,7 +192,7 @@ const state = (difficulty?: string): GameState => ({
 describe('a course map', () => {
     const extra = [800, 1200, 1, 0];
     const layouts = layoutsOf(LOOP, [...LOOP, extra], [...LOOP, extra]);
-    const { drawing, location } = courseToLocation(layouts, { course: SUNNY_BEACH, id: 'sunny-beach', name: 'Sunny Beach' });
+    const { drawing, location } = courseToLocation(layouts, NO_TERRAIN, { course: SUNNY_BEACH, id: 'sunny-beach', name: 'Sunny Beach' });
     const layer = location.map?.layers[0];
 
     it('is valid', () => {
@@ -207,7 +243,46 @@ describe('a course map', () => {
     });
 
     it('refuses a course with no nodes', () => {
-        expect(() => courseToLocation(layoutsOf([], [], []), { course: 0, id: 'x', name: 'X' })).toThrow(/no course nodes/);
+        expect(() => courseToLocation(layoutsOf([], [], []), NO_TERRAIN, { course: 0, id: 'x', name: 'X' })).toThrow(/no course nodes/);
+    });
+});
+
+describe("a course's terrain (the collision data, terrain.ts)", () => {
+    it('reads its walls and rebuilds each ground triangle from its planes', () => {
+        const terrain = readCourseTerrain(syntheticRom({ normal: LOOP }).rom, SUNNY_BEACH);
+        expect(terrain.walls).toEqual([{ x1: -1000, z1: -500, x2: 1000, z2: -500 }]);
+        expect(terrain.ground).toHaveLength(1);
+        const corners = terrain.ground[0]?.map(c => c.map(n => Math.round(n) + 0));
+        expect(corners).toEqual([
+            [0, 10, 0],
+            [1000, 10, 0],
+            [0, 10, 1000],
+        ]);
+    });
+
+    it('has no ground where the header is all zero (Port Blue)', () => {
+        const synth = syntheticRom({ normal: LOOP });
+        for (let i = 0; i < 8; i++) synth.v.setInt32(synth.FILE_ROM + TERRAIN.groundHeader + i * 4, 0);
+        expect(readCourseTerrain(readRom(file('wr64.z64', synth.bytes)), SUNNY_BEACH).ground).toEqual([]);
+    });
+
+    it('refuses a wall grid whose header does not add up', () => {
+        const synth = syntheticRom({ normal: LOOP });
+        synth.v.setInt32(synth.FILE_ROM + TERRAIN.wallHeader + 4, 1999);
+        expect(() => readCourseTerrain(readRom(file('wr64.z64', synth.bytes)), SUNNY_BEACH)).toThrow(/wall grid header/);
+    });
+
+    it('refuses a ground list that runs past the file', () => {
+        const synth = syntheticRom({ normal: LOOP });
+        synth.v.setUint16(synth.FILE_ROM + TERRAIN.groundGrid, 0x7000);
+        expect(() => readCourseTerrain(readRom(file('wr64.z64', synth.bytes)), SUNNY_BEACH)).toThrow(/ground list runs past/);
+    });
+
+    it('draws land above the water line, and the walls', () => {
+        const terrain = readCourseTerrain(syntheticRom({ normal: LOOP }).rom, SUNNY_BEACH);
+        const { drawing } = courseToLocation(layoutsOf(LOOP, [], []), terrain, { course: SUNNY_BEACH, id: 'sunny-beach', name: 'Sunny Beach' });
+        expect(AssetOutputSchema.safeParse({ kind: 'floorplan', id: 'sunny-beach', drawing }).success).toBe(true);
+        expect(drawing.layers.map(l => l.fill ?? l.stroke)).toEqual(['#c8b070', '#e0b862', '#2a6f9e', '#e2e8f0', '#facc15']);
     });
 });
 
@@ -263,7 +338,7 @@ describe.runIf(ROM_PATH)('a US rev1 ROM', () => {
     ])('puts %s at (%i, %i) on the band the map draws for Sunny Beach', (_, x, z) => {
         const rom = readRom(file('wr64.z64', bytes));
         const { normal } = readCourseLayouts(rom, SUNNY_BEACH);
-        const { drawing, location } = courseToLocation(readCourseLayouts(rom, SUNNY_BEACH), {
+        const { drawing, location } = courseToLocation(readCourseLayouts(rom, SUNNY_BEACH), readCourseTerrain(rom, SUNNY_BEACH), {
             course: SUNNY_BEACH,
             id: 'sunny-beach',
             name: 'Sunny Beach',
@@ -285,6 +360,34 @@ describe.runIf(ROM_PATH)('a US rev1 ROM', () => {
             return Math.hypot(x - p.x - t * dx, z - p.z - t * dz) * scale <= 15;
         });
         expect(near).toBe(true);
+    });
+
+    /* the counts the tables gave on 2026-12-03, and Port Blue's empty ground grid */
+    it('reads Sunny Beach as 49 walls and 231 ground triangles, and Port Blue with no ground', () => {
+        const rom = readRom(file('wr64.z64', bytes));
+        const sunny = readCourseTerrain(rom, SUNNY_BEACH);
+        expect([sunny.walls.length, sunny.ground.length]).toEqual([49, 231]);
+        expect(readCourseTerrain(rom, 5).ground).toEqual([]);
+    });
+
+    it.each([
+        [-2191, 828],
+        [237, 954],
+        [3760, 1065],
+        [2339, -1268],
+        [174, -1314],
+        [-5207, -792],
+        [-5862, 385],
+        [1139, 897],
+    ])('keeps the live rider at (%i, %i) off the land it draws', (x, z) => {
+        const { ground } = readCourseTerrain(readRom(file('wr64.z64', bytes)), SUNNY_BEACH);
+        const side = (a: readonly number[], b: readonly number[]) => ((b[0] ?? 0) - (a[0] ?? 0)) * (z - (a[2] ?? 0)) - ((b[2] ?? 0) - (a[2] ?? 0)) * (x - (a[0] ?? 0));
+        const onLand = ground.some(([a, b, c]) => {
+            const s = [side(a, b), side(b, c), side(c, a)];
+            const inside = s.every(n => n >= 0) || s.every(n => n <= 0);
+            return inside && Math.min(a[1], b[1], c[1]) >= 0;
+        });
+        expect(onLand).toBe(false);
     });
 
     it('has no Normal course at Twilight City, which the Championship reaches only on Hard', () => {
