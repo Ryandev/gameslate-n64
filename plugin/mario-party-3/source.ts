@@ -32,6 +32,20 @@ const SPACE_TYPE_STAR = 14;
 const DUEL_P1_BASE = 9;
 const DUEL_P2_BASE = 7;
 const CO_LOCATED_SPREAD = 14;
+/* GW_SYSTEM.playMode bit 0x04: "Story Play" (gamework_data.h's comment on playMode) */
+const PLAY_MODE_STORY = 0x04;
+/* Story Mode's 12 stages (GW_STORY.unk3[12], six boards and six duels) and the final battle (unkF, LAST) */
+const STORY_STAGES = 12;
+/* Story Mode's characters: the per-character records are GW_STORY.unk10[6], unk58[6], unk5E[6] */
+const STORY_CHARACTERS = 6;
+/*
+ * A stage's rank in GW_STORY.unk3/unkF, 0 before it's played. The TAS replay (8696S) ended with
+ * seven 4s and six 3s, and its final screen showed seven S and six A. No run has shown 1 or 2:
+ * they rank below A, but which letter each is isn't known, so they count together.
+ */
+const RANK_A = 3;
+const RANK_S = 4;
+export const STORY_RANK_COUNTERS = ['S', 'A', 'BelowA'] as const;
 
 /** what an overlay is: the party boards and duel maps are play; their calls and results are
  * board events; the rest are menus, the title and the game's own debug screens */
@@ -149,6 +163,20 @@ export interface Mp3Raw {
     bankCoins: number;
     players: Mp3Player[];
     boardRuntime?: Mp3BoardRuntime;
+    /** GwStory, read only in Story play */
+    story?: Mp3Story;
+}
+
+/** Story Mode's progress (GW_STORY; the storydebug screen labels its first bytes INDEX, CHR, DIF and LAST) */
+export interface Mp3Story {
+    /** unk0, INDEX: the stages cleared, 0..12 */
+    stagesCleared: number;
+    /** unk1, CHR: the player's character */
+    character: number;
+    /** unk3[12]: each stage's rank, 0 before it's played */
+    stageRanks: number[];
+    /** unkF, LAST: the final battle's rank */
+    finalRank: number;
 }
 
 function locationOf(kind: OverlayKind, name: string, raw: Mp3Raw): string {
@@ -308,8 +336,32 @@ export function mp3State(raw: Mp3Raw, asOf: number): GameState {
         flags: party
             ? Object.fromEntries(playersIn(raw, duel).map((p, i) => [`p${i + 1}Cpu`, (p.stat & C.PLAYER_IS_CPU) !== 0]))
             : {},
-        counters: party ? partyCounters(raw, duel) : {},
+        counters: { ...(party ? partyCounters(raw, duel) : {}), ...(raw.story ? storyCounters(raw.story) : {}) },
     };
+}
+
+function storyCounters(story: Mp3Story): Record<string, number> {
+    /* the game writes nothing else here: anything else is a wrong read */
+    if (story.stagesCleared > STORY_STAGES) throw new Error(`Mario Party 3 Story Mode stage ${story.stagesCleared} is past its ${STORY_STAGES}`);
+    if (story.character >= STORY_CHARACTERS) throw new Error(`Mario Party 3 Story Mode character ${story.character} is not one of its ${STORY_CHARACTERS}`);
+    if (story.stageRanks.length !== STORY_STAGES) throw new Error(`Mario Party 3 Story Mode stage ranks must be ${STORY_STAGES}, read ${story.stageRanks.length}`);
+    /* only the stages cleared so far count, so an earlier story's bytes past them can't */
+    const finalCleared = story.stagesCleared === STORY_STAGES && story.finalRank !== 0;
+    const ranks = [...story.stageRanks.slice(0, story.stagesCleared), ...(finalCleared ? [story.finalRank] : [])];
+    const counters: Record<string, number> = {
+        storyCharacter: story.character,
+        storyStages: ranks.length,
+        storyStagesTotal: STORY_STAGES + 1,
+        storyRanksS: 0,
+        storyRanksA: 0,
+        storyRanksBelowA: 0,
+    };
+    for (const rank of ranks) {
+        if (rank < 1 || rank > RANK_S) throw new Error(`Mario Party 3 Story Mode rank ${rank} for a cleared stage is not one of 1..${RANK_S}`);
+        const id = rank === RANK_S ? 'storyRanksS' : rank === RANK_A ? 'storyRanksA' : 'storyRanksBelowA';
+        counters[id] = (counters[id] ?? 0) + 1;
+    }
+    return counters;
 }
 
 const at = (address: number) => BigInt(address);
@@ -397,7 +449,8 @@ function readRaw(
     const overlay = memory.read(at(S.omovl), 4);
     const sys = memory.read(at(S.GwSystem), SYSTEM_BYTES);
     const players = memory.read(at(S.GwPlayer), SIZES.GW_PLAYER * PLAYERS.length);
-    if (!overlay || !sys || !players) return null;
+    const story = memory.read(at(S.GwStory), SIZES.GW_STORY);
+    if (!overlay || !sys || !players || !story) return null;
 
     const ovlIdx = overlay.readInt32BE(0);
     const ovlName = OVERLAYS[ovlIdx];
@@ -412,6 +465,16 @@ function readRaw(
         turn: sys.readInt8(O[`${SYS}.current_turn`]),
         currentPlayer: sys.readInt8(O[`${SYS}.current_player_index`]),
         bankCoins: sys.readInt16BE(O[`${SYS}.bank_coins`]),
+        ...((sys.readUInt8(O[`${SYS}.playMode`]) & PLAY_MODE_STORY) !== 0
+            ? {
+                  story: {
+                      stagesCleared: story.readUInt8(O['GW_STORY.unk0']),
+                      character: story.readUInt8(O['GW_STORY.unk1']),
+                      stageRanks: Array.from({ length: STORY_STAGES }, (_, i) => story.readUInt8(O['GW_STORY.unk3'] + i)),
+                      finalRank: story.readUInt8(O['GW_STORY.unkF']),
+                  },
+              }
+            : {}),
         players: PLAYERS.map((_, i) => {
             const base = i * SIZES.GW_PLAYER;
             const objPtr = players.readUInt32BE(base + O[`${PL}.player_obj`]);

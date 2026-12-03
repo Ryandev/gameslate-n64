@@ -1,5 +1,5 @@
 import type { GamePack } from '@gameslate/sdk';
-import { GAME_ID, PLAYERS } from './source.js';
+import { GAME_ID, PLAYERS, STORY_RANK_COUNTERS } from './source.js';
 import { BOARDS, CHARACTERS, ITEMS, MINIGAME_NAMES, PARTNERS } from './data.js';
 
 /*
@@ -14,6 +14,14 @@ const DUELLISTS = [1, 2] as const;
 const PARTNER_SLOTS = ['Front', 'Back'] as const;
 const partnerCounterIds = (p: number) =>
     PARTNER_SLOTS.flatMap(s => [`p${p}${s}Partner`, `p${p}${s}PartnerHp`, `p${p}${s}PartnerPower`, `p${p}${s}PartnerCost`]);
+const RANK_LABELS: Readonly<Record<(typeof STORY_RANK_COUNTERS)[number], string>> = { S: 'S', A: 'A', BelowA: 'below A' };
+/** Story Mode's progress for the AI: whose story, the stages cleared and the ranks won */
+function describeStory(c: Readonly<Record<string, number>>): string[] {
+    const chr = c.storyCharacter;
+    if (chr === undefined) return [];
+    const ranks = STORY_RANK_COUNTERS.flatMap(r => (c[`storyRanks${r}`] ? [`${c[`storyRanks${r}`]} ${RANK_LABELS[r]}`] : []));
+    return [`Story Mode as ${CHARACTERS[String(chr)] ?? '?'}: ${c.storyStages ?? '?'} of ${c.storyStagesTotal ?? '?'} stages cleared${ranks.length ? `, ranked ${ranks.join(', ')}` : ''}`];
+}
 const placeName = (id: string): string =>
     BOARDS.find(b => b.id === id)?.name ??
     [...MINIGAME_NAMES].find(([overlay]) => overlay.replace(/_/g, '-') === id)?.[1] ??
@@ -47,6 +55,10 @@ export const mp3Pack: GamePack = {
                     { id: `p${p}${s}PartnerCost`, label: `P${p} ${s.toLowerCase()} partner salary` },
                 ]),
             ),
+            { id: 'storyCharacter', label: 'Story Mode character', display: CHARACTERS },
+            { id: 'storyStages', label: 'Story Mode stages cleared', max: 'storyStagesTotal' },
+            { id: 'storyStagesTotal', label: 'Story Mode stages' },
+            ...STORY_RANK_COUNTERS.map(r => ({ id: `storyRanks${r}`, label: `Stages ranked ${RANK_LABELS[r]}` })),
         ],
         flagSets: [],
         inventoryLayouts: [
@@ -69,6 +81,12 @@ export const mp3Pack: GamePack = {
                 title: `Player ${p} duel partners`,
                 counters: partnerCounterIds(p),
             })),
+            {
+                kind: 'counters',
+                id: 'story',
+                title: 'Story Mode',
+                counters: ['storyCharacter', 'storyStages', ...STORY_RANK_COUNTERS.map(r => `storyRanks${r}`)],
+            },
         ],
         missions: [],
         collectibles: [],
@@ -103,10 +121,11 @@ export const mp3Pack: GamePack = {
         ],
     },
     describeState: state => {
-        if (state.locationId === 'menus') return [];
         const c = state.counters ?? {};
+        const story = describeStory(c);
+        if (state.locationId === 'menus') return story;
         const place = placeName(state.locationId);
-        if (state.variant === 'minigame') return [`playing the minigame ${place}`];
+        if (state.variant === 'minigame') return [`playing the minigame ${place}`, ...story];
         const players = PLAYERS.flatMap(p => {
             const chr = c[`p${p}Character`];
             if (chr === undefined) return [];
@@ -121,6 +140,6 @@ export const mp3Pack: GamePack = {
             });
             return [`P${p} ${CHARACTERS[String(chr)] ?? '?'}${cpu}: ${tally}${partners.length ? `; partners: ${partners.join(', ')}` : ''}`];
         });
-        return [`${place}, turn ${c.turn ?? '?'} of ${c.totalTurns ?? '?'}, player ${c.currentPlayer ?? '?'} to go`, ...players];
+        return [`${place}, turn ${c.turn ?? '?'} of ${c.totalTurns ?? '?'}, player ${c.currentPlayer ?? '?'} to go`, ...players, ...story];
     },
 };

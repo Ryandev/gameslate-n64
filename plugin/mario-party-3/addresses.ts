@@ -12,6 +12,7 @@ export const SYMBOLS = {
     GwSystem: 0x800cd058,
     GwPlayer: 0x800d1108,
     gTotalSpaces: 0x80105210,
+    GwStory: 0x800d0308,
 } as const;
 
 export const OFFSETS = {
@@ -49,6 +50,11 @@ export const OFFSETS = {
     "LinkData.chainIndicies": 0x0,
     "LinkData.spaces": 0x4,
     "Object.coords": 0xc,
+    "GW_STORY.unk0": 0x0,
+    "GW_STORY.unk1": 0x1,
+    "GW_STORY.unk2": 0x2,
+    "GW_STORY.unk3": 0x3,
+    "GW_STORY.unkF": 0xf,
 } as const;
 
 export const SIZES = {
@@ -56,6 +62,7 @@ export const SIZES = {
     SpaceData: 0x24,
     LinkData: 0x8,
     Object: 0x48,
+    GW_STORY: 0x74,
 } as const;
 
 export const CONSTANTS = {

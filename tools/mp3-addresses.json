@@ -37,7 +37,8 @@
     "omovl",
     "GwSystem",
     "GwPlayer",
-    "gTotalSpaces"
+    "gTotalSpaces",
+    "GwStory"
   ],
   "offsets": [
     "GW_SYSTEM.playMode",
@@ -73,19 +74,26 @@
     "SpaceData.coords",
     "LinkData.chainIndicies",
     "LinkData.spaces",
-    "Object.coords"
+    "Object.coords",
+    "GW_STORY.unk0",
+    "GW_STORY.unk1",
+    "GW_STORY.unk2",
+    "GW_STORY.unk3",
+    "GW_STORY.unkF"
   ],
   "sizes": [
     "GW_PLAYER",
     "SpaceData",
     "LinkData",
-    "Object"
+    "Object",
+    "GW_STORY"
   ],
   "expectSizes": {
     "GW_PLAYER": "0x38",
     "SpaceData": "0x24",
     "LinkData": "0x8",
-    "Object": "0x48"
+    "Object": "0x48",
+    "GW_STORY": "0x74"
   },
   "constants": {
     "PLAYER_IS_CPU": "PLAYER_IS_CPU",

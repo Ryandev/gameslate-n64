@@ -65,14 +65,22 @@ panels:
 
 - **Vitals & Counters**: Current turn / total turns, active player's turn, Koopa Bank coins, the three Bonus Star races (Minigame Star coins, Coin Star max-held record, Happening Star count), and per-player character, coins, stars (Party boards), held items (`1`..`3`), and Human vs CPU status (4 players on Party boards, 2 in Duels).
 - **Duel Partners**: In Duel maps, each duellist's front and back partner (`GW_PLAYER.stats.partners`, named from `enum PARTNERS`: Koopa … Baby Bowser) with its HP, attack and salary, in a "Player N duel partners" panel and in the AI's state summary. An empty slot (`PARTNER_NONE`) shows nothing.
+- **Story Mode**: in Story play (`GW_SYSTEM.playMode` bit `0x04`), a "Story Mode" panel and the AI's summary show the character, the stages cleared of 13 (12 stages, then the final battle), and how many were ranked S, A or below A. These come from `GwStory`, which the decomp leaves unnamed apart from the `storydebug` screen's labels: `INDEX` (`unk0`, the stages cleared), `CHR` and `DIF`, and `LAST` (`unkF`, the final battle's rank). `unk3[12]` holds each stage's rank, and only the stages cleared so far are counted, so an earlier story's bytes past them aren't. The TAS replay below fixed the ranks: it ended with seven 4s and six 3s, and the final screen showed seven S and six A. Ranks 1 and 2 are below A, but no run has shown which letter each is, so they count together. On the character select, before a new story starts, these show the save's last story.
 - **Reference & AI**: Party boards & item guide, live board/standings facts, and board strategy / minigame prompt chips.
 
 ## Known Gaps
 
 - Minigame arenas do not have individual floorplans (only the 14 Party and Duel boards).
-- Story Mode stamp progress is omitted: the decomp's `GW_STORY` (`GwStory`, 0x74 bytes) is unnamed apart from the `storydebug` screen's `INDEX`/`CHR`/`DIF`/`LAST` labels, so its stamp arrays (`unk3[12]`, `unk10[6][12]`, `unk58[6]`, `unk5E[6]`) need naming from a Story Mode run with a `--watch` on them first. What a Duel's `GW_PLAYER.star` field holds is omitted too.
-- Duel partners are read at the decomp's offsets and unit-tested, but not yet seen live in a Duel.
+- Whether `playMode`'s Story bit is cleared on leaving Story Mode for a party hasn't been seen: the TAS played only Story Mode. If it isn't, a party after a story would show the story's panel.
+- Story Mode's difficulty (`DIF`) isn't shown: the TAS only showed Super Hard (3), so the other values aren't named. The per-character records (`unk10[6][12]`, `unk58[6]`, `unk5E[6]`; the character select's stars) aren't read. What a Duel's `GW_PLAYER.star` field holds is omitted too.
+- On the black frames where a party's board call loads (`boardcall`, about 150 frames before the board starts), `GW_SYSTEM` and `GW_PLAYER` still hold the last game's values until the board resets them, so those frames read `cutscene` with stale counters (the TAS replay below read turn 16 of 15 there). The decomp has no flag for "board not started yet": `D_800CD2A0_main.unk_02` stays set through the whole party.
 
 ## Verification
 
 - Verified live on Chilly Waters, unattended via `verify/mp3-party-board.json`, and across all 14 Party and Duel boards in `test/mp3-map.test.ts`.
+- **TAS replay on 2026-12-03** (g0goTBC, Lightmopp and dalerben61's "Story Mode", TASVideos 8696S, BizHawk 2.9.1 with its own settings and save RAM, replayed by `gameslate drive tas --emulator bizhawk` to the movie's end, frame 293217). 654 snapshots, taken every 1500 frames and at each overlay change. Nothing threw.
+  - **Boards**: all six boards, Chilly Waters to Waluigi's Island, read `in_stage` there. At frame 16500 the board HUD and the pack agreed on every player's character, coins and stars (Luigi 39, DK 22, Yoshi 22, Peach 10).
+  - **Duels**: all six duel maps read as such. At frame 43500 the HUD and the pack agreed on both players' coins and front partners: Luigi 6 coins with a Goomba (power 4, HP 2, cost 4), and Wario 10 coins with a Bob-omb (1, 1, 3).
+  - **Mini-games**: 10 of them, Treadmill Grill to Stardust Battle, read `in_stage` at their own place.
+  - **Story Mode progress**: the stages cleared rose by one at each stage's end, from 0 to 13, with the ranks the final screen shows: seven S and six A. The character select, before the new story, showed the save's earlier one (12 stages, eleven S and one A).
+  - **Everything else**: Story Mode's screens (to the final save screen) read `cutscene`, and the menus `menu`.
