@@ -73,7 +73,7 @@ panels:
 ## Known Gaps
 
 - No map yet (see above).
-- The save bits are read with the decomp's own indexing but haven't been checked against a played file (only a new file's zeros were seen live).
+- The save counts (jiggies, honeycomb pieces, Mumbo tokens, notes) were checked against a TAS's played file, below, through seven worlds to Freezeezy Peak: Rusty Bucket Bay and Click Clock Wood weren't reached in sync.
 - Jinjos per world, the note doors and puzzles opened (`fileProgressFlag`), Cheato's codes and the Mumbo transformations are not read.
 - On the title, file select and in the demos the moves show none learned: the save is unknown there, but an inventory has no "unknown" (the save counters are left out, so they do read as unknown).
 - Moves read from a new file were none; the moves Bottles teaches in Spiral Mountain haven't been seen set live.
@@ -86,3 +86,9 @@ panels:
   - A new file's intro (Gruntilda's lair, Banjo's house, Spiral Mountain flybys) read `cutscene` through every map.
   - Spiral Mountain read `in_stage` at (3955, -490, 6484), heading 183°, with the new file's 5 of 5 health, 3 lives, full air and every save count 0.
   - Walking took Banjo into his house (map 0x8C, `sm-banjos-house`), and Start read `paused`.
+- **TAS replay on 2026-12-03** (the 100% movie, TASVideos 3260M, made on BizHawk with the Jabo video plugin, replayed by `gameslate drive tas --emulator bizhawk` on 2.9.1 with the interpreter and GLideN64, since 2.x has no Jabo). The copy stayed in sync for about 312,000 of its 431,515 frames, through seven worlds. Of its 339 snapshots, none threw:
+  - **Progress**: the counts rose as the run collected them, world by world: 100 notes at 45000 (Mumbo's Mountain), 200 at 75000, 300 at 120000, and so on to 700 at 300000 with Freezeezy Peak's last note and the 75th jiggy. Honeycomb pieces reached 19 and Mumbo tokens 53.
+  - **The HUD**: at 54000 the screen showed 24 red feathers and 28 notes, and at 57000 45 notes and 4 lives, as read. At 51000 the HUD showed 14 feathers against 25 read; the count fell 25 → 24 → 12 over the next frames, so the HUD was most likely still rolling.
+  - **Loading**: 204 snapshots fell in a map change (`gameMode` 2, `game_changeMap`), where the screen still holds the last frame; they read `loading`, with no place.
+  - **Resets**: two snapshots fell on a console reset, with RDRAM all zeros, and read no state.
+  - **Where sync was lost**: around frame 312000 Banjo went in and out of Wozza's Cave, his health fell to 1 and he lost a life, then spent the rest of the movie wandering Freezeezy Peak. The counts there stayed at the last synced values.
