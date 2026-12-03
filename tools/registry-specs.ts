@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { COURSES } from '../plugin/f-zero-x/data.ts';
 import { HM64_MAPS } from '../plugin/harvest-moon-64/maps.ts';
-import { levelId, WORLDS } from '../plugin/kirby-64/source.ts';
+import { levelId, WORLDS } from '../plugin/kirby-64/stages.ts';
 import { BOARDS, MINIGAME_NAMES, OVERLAYS } from '../plugin/mario-party-3/data.ts';
 import { Q64_MAPS } from '../plugin/quest-64/maps.ts';
 import { STAGES as GE_STAGES } from '../plugin/goldeneye-007/data.ts';
@@ -87,7 +87,13 @@ const SPECS = [
         capabilities: [...CAPABILITIES, 'map_2d'],
         locations: fromMap(HM64_MAPS),
     },
-    { id: 'kirby-64', title: 'Kirby 64: The Crystal Shards', romIds: ['NK4E.0'], locations: kirbyLocations() },
+    {
+        id: 'kirby-64',
+        title: 'Kirby 64: The Crystal Shards',
+        romIds: ['NK4E.0'],
+        capabilities: [...CAPABILITIES, 'map_2d'],
+        locations: kirbyLocations(),
+    },
     {
         id: 'quest-64',
         title: 'Quest 64',
@@ -96,7 +102,13 @@ const SPECS = [
         capabilities: [...CAPABILITIES, 'map_2d'],
         locations: fromMap(Q64_MAPS),
     },
-    { id: 'mario-party-3', title: 'Mario Party 3', romIds: ['NMVE.0'], locations: mp3Locations() },
+    {
+        id: 'mario-party-3',
+        title: 'Mario Party 3',
+        romIds: ['NMVE.0'],
+        capabilities: [...CAPABILITIES, 'map_2d'],
+        locations: mp3Locations(),
+    },
     {
         id: 'f-zero-x',
         title: 'F-Zero X',
@@ -113,7 +125,13 @@ const SPECS = [
         capabilities: [...CAPABILITIES, 'map_2d'],
         locations: Object.fromEntries(WR64_COURSES.map(c => [c.id, { name: c.name }])),
     },
-    { id: 'yoshis-story', title: "Yoshi's Story", romIds: ['NYSE.0'], locations: ysLocations() },
+    {
+        id: 'yoshis-story',
+        title: "Yoshi's Story",
+        romIds: ['NYSE.0'],
+        capabilities: [...CAPABILITIES, 'map_2d'],
+        locations: ysLocations(),
+    },
     {
         id: 'goldeneye-007',
         title: 'GoldenEye 007',

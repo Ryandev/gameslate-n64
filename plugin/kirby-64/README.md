@@ -6,28 +6,28 @@ builds:
     label: US N64 ROM (sha1 6cea2d46…)
     verification: live_route
 map:
-  status: open
-  assetSource: none
-  geometry: none
-  layers: none
+  status: done
+  assetSource: local_rom
+  geometry: vector_surfaces
+  layers: per_room
   controls:
-    panZoom: false
-    rotate2d: false
+    panZoom: true
+    rotate2d: true
     tilt3d: false
   player:
-    position: false
-    heading: false
-    roomOrFloor: false
+    position: true
+    heading: true
+    roomOrFloor: true
   actors:
-    enemies: none
-    npcs: none
+    enemies: dots
+    npcs: dots
     rivalsOrPlayers: none
   pins:
-    exits: false
-    collectiblesOrItems: false
+    exits: true
+    collectiblesOrItems: true
     objectives: false
     autoHideCollected: false
-    customNotes: false
+    customNotes: true
     wayfinding: false
 panels:
   vitals: [hp, lives, stars, completionPct]
@@ -53,25 +53,25 @@ panels:
 
 ## Builds & Asset Extraction
 
-- **Supported Build (`NK4E.0`)**: US N64 ROM (`sha1 6cea2d46…`), built byte-identically by `farisawan-2000/kirby64` (addresses cited per function/symbol in `plugin/kirby-64/source.ts`).
-- **Asset Extraction**: Not yet implemented (stage room geometry extraction is open on the maps backlog).
+- **Supported Build (`NK4E.0`)**: US N64 ROM (`sha1 6cea2d46…`), built byte-identically by `farisawan-2000/kirby64` (`tools/k64-addresses.json` + SOA track globals cited in `plugin/kirby-64/source.ts`).
+- **Asset Extraction (`local_rom`)**: `k64Extractor` (`plugin/kirby-64/assets.ts`) reads all 29 playable stages and bosses (`174` rooms total) directly from Bank 7's uncompressed `LevelHeader` blocks via `D_800D1F98[9][12]` and `gFileTable[7]`.
 
 ## Map
 
-- **Status (`open`)**: Current world and stage/boss (`pop-star-1` … `dark-star`) are tracked live, while 2.5D stage path/collision floorplans and Kirby's live position are still open.
+- **Multi-Room 2.5D & Arena Floorplans (`done`)**: Unwraps each room's 2.5D `NodeHeader` spline `(s, -Y)` onto a slate-blue chamber mat (`#1a2736`, with top-down `(X, Z)` for flat 3D arenas like `0²`), rendering filled wall cross-sections, walkable floor ledges, amber jump-through platforms, ability-coded breakable walls, water pools, red spike/lava hazards, doorway warps, and Crystal Shard / Stage Goal pins.
+- **Live Kirby, Enemies, Helpers & Shards**: Reads active room `D_800BE508` (`roomId`), pause state `D_800BE544`, relocated `NodeHeader *` `D_80129114`, and the 112-slot SOA entity arrays (`gEntitiesNextPosXArray/Y/Z`, `D_800DD710`, `D_800E5F90`, `D_800E6A10`) to project Kirby's arrow, live enemies/minibosses/bosses, friendly helpers (Waddle Dee, Adeleine, King Dedede), and uncollected live Crystal Shards onto the current room's map.
 
 ## Vitals, Inventory, Missions & Reference
 
 - **Vitals & Counters**: Kirby's HP (`max 6`), lives, stars, save-file completion %, total Crystal Shards (`0..66`), and per-stage shard bitsets.
-- **Missions**: One Crystal Shard mission per world (Pop Star through Shiver Star), with a step per stage. Shard bits and % update when the game saves at stage end.
+- **Missions**: One Crystal Shard mission per world (Pop Star through Ripple Star), with a step per stage. Shard bits and % update when the game saves at stage end.
 - **Reference & AI**: World directory, shard progress facts, and stage shard prompt chips (suppressed in boss stages that have no shards).
 
 ## Known Gaps
 
-- Stage map floorplans and Kirby's live position are not yet extracted.
-- Current copy ability / power combo has no named symbol in the decomp yet and is not read.
-- Mid-stage Crystal Shards appear in mission progress once the stage saves on exit.
+- Current copy ability / power combo (`D_800D6E54`) is not yet surfaced in the inventory panel.
+- Mid-stage Crystal Shards appear in saved mission progress once the stage saves on exit (though live uncollected Crystal Shards in the current room appear on the map immediately).
 
 ## Verification
 
-- Verified live via `verify/kirby64-pop-star-1.json` (passed 3 consecutive runs, matching HUD 6/6 health, 2 lives, 0 stars, and file-select completion %).
+- Verified live via `verify/kirby64-pop-star-1.json` and across all 29 stages (174 rooms) against the US ROM in `test/k64-map.test.ts`.

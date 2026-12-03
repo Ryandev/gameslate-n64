@@ -58,8 +58,8 @@ panels:
 
 ## Map
 
-- **Geometry & Layers**: Mode-switched vector maps (`mode_switched`): bottom-to-top on-rails strips (`trueZpos` with `Object_Load`'s +3000 offset), all-range arenas (Corneria, Sector Y, Training, Katina, Sector Z, Bolse, Venom, Andross), Meteo/Sector X warp zones, and the Lylat route map on the map screen.
-- **Live Entities**: Fox's Arwing/Landmaster/Blue Marine position and heading (`gLevelMode` / `gLevelPhase` layer selection), friendly wingmen (Slippy, Peppy, Falco, Katt, Bill, Great Fox, Katina Cornerian fighters/base) as `npcs`, and Star Wolf, all-range enemies, homing missiles, and bosses (`gActors`, `gBosses`) as `enemies`.
+- **Geometry & Layers**: Mode-switched vector maps (`mode_switched`): bottom-to-top on-rails flight corridors (`trueZpos` with `Object_Load`'s +3000 offset, filled corridor deck + central flight lane + range grid compressed to `1000 × 2200`), filled all-range combat arenas (Corneria, Sector Y, Training, Katina, Sector Z, Bolse, Venom, Andross), Meteo/Sector X warp zones, and the Lylat route map on the map screen.
+- **Live Entities**: Fox's Arwing/Landmaster/Blue Marine position and heading (`gLevelMode` / `gLevelPhase` layer selection), friendly wingmen/allies (Slippy, Peppy, Falco, Katt, Bill, James, Great Fox, Katina Cornerian fighters/base) as `npcs`, and Star Wolf, all-range enemies, stage enemies (`OBJ_ACTOR_*`), active on-rails scripted enemies (`OBJ_ACTOR_EVENT`), homing missiles, and bosses (`gActors`, `gBosses`) as `enemies`.
 - **Pins**: Gold and silver rings, supply drops, checkpoints, and Lylat planets (auto-marked collected when their medal bit is saved).
 
 ## Vitals, Inventory, Missions & Reference
@@ -70,7 +70,6 @@ panels:
 
 ## Known Gaps
 
-- Scripted on-rails enemies (which the game's own radar omits) are not tracked as live moving dots; their static placements appear on the strip.
 - On-rails boss chases (Area 6 Gorgon, Andross) continue past the last placed level object at the top of the strip.
 - US 1.1 (`NFXE.1`) is not yet registered in `supportedBuildIds`.
 

@@ -1,7 +1,7 @@
 {
   "id": "n64",
   "name": "N64 games in an emulator",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "sdkApi": 3,
   "games": [
     {
@@ -78,7 +78,19 @@
     },
     {
       "id": "kirby-64",
-      "title": "Kirby 64: The Crystal Shards"
+      "title": "Kirby 64: The Crystal Shards",
+      "inputs": [
+        {
+          "label": "Your Kirby 64: The Crystal Shards (US) ROM: .z64, .v64 or .n64",
+          "folders": [
+            "~/ROMs/n64",
+            "~/roms/n64",
+            "~/Emulation/roms/n64",
+            "~/retrodeck/roms/n64",
+            "~/.local/share/chimera/content/n64"
+          ]
+        }
+      ]
     },
     {
       "id": "quest-64",
@@ -98,7 +110,19 @@
     },
     {
       "id": "mario-party-3",
-      "title": "Mario Party 3"
+      "title": "Mario Party 3",
+      "inputs": [
+        {
+          "label": "Your Mario Party 3 (US) ROM: .z64, .v64 or .n64",
+          "folders": [
+            "~/ROMs/n64",
+            "~/roms/n64",
+            "~/Emulation/roms/n64",
+            "~/retrodeck/roms/n64",
+            "~/.local/share/chimera/content/n64"
+          ]
+        }
+      ]
     },
     {
       "id": "f-zero-x",

@@ -8,7 +8,7 @@ builds:
 map:
   status: done
   assetSource: local_rom
-  geometry: vector_walls
+  geometry: vector_surfaces
   layers: per_room
   controls:
     panZoom: true
@@ -58,7 +58,7 @@ panels:
 
 ## Map
 
-- **Geometry & Layers**: Per-submap collision wall floorplans (`vector_walls`, `per_room` keyed by `0x80084EE8`), with pan/zoom and 2D rotation.
+- **Geometry & Layers**: Per-submap walkable floor surfaces + collision wall floorplans (`vector_surfaces`, `per_room` keyed by `0x80084EE8`), stitching room boundaries across open doorway/road mouths and carving out interior buildings/pillars via `evenodd`, with pan/zoom and 2D rotation.
 - **Live Entities**: Brian's position, heading (`180° - rot.y`), and active submap, plus villagers in the current submap (`gNPCData`, `D_8007BCE4`) as `npcs` and active battle monsters (`D_8007C998`, `D_8007C990`) as `enemies`.
 - **Pins**: Submap/town/field doorway warps (excluding self-looping sandstorm warps) and custom player map notes.
 

@@ -1,12 +1,12 @@
-import type { FloorplanDrawing, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { Q64_MAPS } from './maps.js';
 import type { Point, Submap } from './walls.js';
 
 /*
  * A Quest 64 map's floorplans: one layer per submap (gCurrentSubmap, which the reader reports as
- * the room), each its collision walls from above, world x right and z down. Submaps are separate
- * spaces with their own coordinates (a town and the road round the monastery, a house's rooms), so
- * each is fitted into the same square on its own.
+ * the room), each its walkable floor polygon (stitched from closed wall boundaries and open gate
+ * mouths, with evenodd cutouts for interior buildings/pillars) and its collision walls from above,
+ * world x right and z down.
  */
 
 const VIEW = 1000;
@@ -21,8 +21,14 @@ const HEADING_SIGN = -1;
 const HEADING_OFFSET_DEG = 180;
 const MIN_LANDMARKS = 3;
 
-const COLOURS = { background: '#101418', walls: '#c8d2dc' };
+export const COLOURS = {
+    background: '#101418',
+    floor: '#283440',
+    walls: '#d2dce6',
+};
 const WALL_WIDTH = 3;
+const SNAP_PX = 1.5;
+const MIN_LOOP_AREA_PX2 = 9;
 
 export type Q64Location = LocalManifest['locations'][string];
 
@@ -43,20 +49,118 @@ function fitOf(points: readonly Point[]): Fit {
 }
 
 const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
-const at = (f: Fit, [x, z]: Point) => `${fmt(x * f.scale + f.dx)} ${fmt(z * f.scale + f.dz)}`;
+const project = (f: Fit, [x, z]: Point): Point => [x * f.scale + f.dx, z * f.scale + f.dz];
+const fmtPt = ([u, v]: Point) => `${fmt(u)} ${fmt(v)}`;
+const at = (f: Fit, p: Point) => fmtPt(project(f, p));
+const dist = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+function polygonArea2(pts: readonly Point[]): number {
+    let sum = 0;
+    for (let i = 0; i < pts.length; i++) {
+        const a = pts[i];
+        const b = pts[(i + 1) % pts.length];
+        if (a && b) sum += a[0] * b[1] - b[0] * a[1];
+    }
+    return Math.abs(sum) * 0.5;
+}
+
+/*
+ * Stitches a submap's projected wall polylines into closed floor loops:
+ * 1. Already-closed loops (houses, pillars, closed rooms) are kept intact.
+ * 2. Open chains that share endpoints (within SNAP_PX) are joined end-to-end.
+ * 3. Remaining open endpoints (road/doorway mouths) pair greedily with their nearest open partner
+ *    to close the perimeter; degenerate 0-area open fences are dropped by MIN_LOOP_AREA_PX2.
+ */
+function floorLoopPaths(f: Fit, walls: readonly Point[][]): string[] {
+    const loops: Point[][] = [];
+    const open: Point[][] = [];
+    for (const raw of walls) {
+        if (raw.length < 2) continue;
+        const pts = raw.map(p => project(f, p));
+        const first = pts[0];
+        const last = pts[pts.length - 1];
+        if (!first || !last) continue;
+        if (pts.length >= 4 && dist(first, last) <= SNAP_PX) {
+            loops.push(pts.slice(0, -1));
+        } else {
+            open.push(pts);
+        }
+    }
+
+    /* Join chains that meet at shared endpoints first, then bridge nearest open gate mouths. */
+    while (open.length > 0) {
+        const cur = open.pop();
+        if (!cur || cur.length < 2) continue;
+        let closed = false;
+        while (!closed) {
+            const head = cur[0];
+            const tail = cur.at(-1);
+            if (!head || !tail) break;
+            if (cur.length >= 3 && dist(head, tail) <= SNAP_PX) {
+                loops.push(cur.slice(0, -1));
+                closed = true;
+                break;
+            }
+            let bestIdx = -1;
+            type JoinMode = 'tail-head' | 'tail-tail' | 'head-tail' | 'head-head';
+            let bestMode: JoinMode = 'tail-head';
+            let bestDist = dist(head, tail);
+            for (let i = 0; i < open.length; i++) {
+                const oHead = open[i]?.[0];
+                const oTail = open[i]?.at(-1);
+                if (!oHead || !oTail) continue;
+                const candidates: ReadonlyArray<[number, JoinMode]> = [
+                    [dist(tail, oHead), 'tail-head'],
+                    [dist(tail, oTail), 'tail-tail'],
+                    [dist(head, oTail), 'head-tail'],
+                    [dist(head, oHead), 'head-head'],
+                ];
+                for (const [d, mode] of candidates) {
+                    if (d < bestDist) {
+                        bestDist = d;
+                        bestIdx = i;
+                        bestMode = mode;
+                    }
+                }
+            }
+            if (bestIdx < 0) {
+                /* Closing cur's own head<->tail is shorter than jumping to any other open chain */
+                loops.push(cur);
+                closed = true;
+                break;
+            }
+            const [picked] = open.splice(bestIdx, 1);
+            if (!picked) break;
+            const skipSnap = bestDist <= SNAP_PX ? 1 : 0;
+            if (bestMode === 'tail-head') cur.push(...picked.slice(skipSnap));
+            else if (bestMode === 'tail-tail') cur.push(...[...picked].reverse().slice(skipSnap));
+            else if (bestMode === 'head-tail') cur.unshift(...picked.slice(0, picked.length - skipSnap));
+            else cur.unshift(...[...picked].reverse().slice(0, picked.length - skipSnap));
+        }
+    }
+
+    return loops
+        .filter(pts => pts.length >= 3 && polygonArea2(pts) >= MIN_LOOP_AREA_PX2)
+        .map(pts => `M${pts.map(fmtPt).join('L')}Z`);
+}
 
 function drawingOf(f: Fit, submap: Submap): FloorplanDrawing {
+    const floorPaths = floorLoopPaths(f, submap.walls);
+    const wallLayer: FloorplanLayer = {
+        stroke: COLOURS.walls,
+        strokeWidth: WALL_WIDTH,
+        lineCap: 'round',
+        paths: submap.walls.filter(l => l.length > 1).map(l => `M${l.map(p => at(f, p)).join('L')}`),
+    };
     return {
         width: VIEW,
         height: VIEW,
         background: COLOURS.background,
         layers: [
-            {
-                stroke: COLOURS.walls,
-                strokeWidth: WALL_WIDTH,
-                lineCap: 'round',
-                paths: submap.walls.filter(l => l.length > 1).map(l => `M${l.map(p => at(f, p)).join('L')}`),
-            },
+            ...(floorPaths.length > 0
+                ? [{ fill: COLOURS.floor, fillRule: 'evenodd' as const, paths: [floorPaths.join('')] }]
+                : []),
+            wallLayer,
         ],
     };
 }

@@ -1,6 +1,7 @@
-import type { GameState } from '@gameslate/sdk';
+import type { EnemyActor, GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import {
+    ACTOR,
     FRUITS_PER_LEVEL,
     LEVELS_PER_PAGE,
     PAGES,
@@ -8,13 +9,51 @@ import {
     YOSHIS,
     YS,
 } from './addresses.js';
+import {
+    CAST_YOSHI,
+    COIN_CAST_IDS,
+    FRUIT_CAST_IDS,
+    HEART_FRUIT_CAST_ID,
+    MELON_CAST_IDS,
+    MISS_WARP_CAST_IDS,
+    NON_HOSTILE_PROP_UFNS,
+    SPECIAL_HEART_CAST_ID,
+    UFN_SHY_GUY,
+} from './courses.js';
 
 /*
- * Yoshi's Story, US. The decomp names almost nothing, so the reads are leads checked live against
- * an in-sync TAS replay and the decomp's code (ys-addresses.ts has the evidence for each).
+ * Yoshi's Story, US (`NYSE.0`). Reads storybook/stage state from `D_800F7EA0`, the active room
+ * `areaId` from `D_800F843C` (`AreaSlot + 0x01`, fallback `D_800F8438`), live Yoshi `(x, y, facing)`
+ * from `D_800F8828`, and active enemies, Melons, Special Hearts, Heart Fruits, and Miss Warps from
+ * the 100-slot global `Actor` pool at `D_800C88E0`.
  */
 
 export const GAME_ID = 'yoshis-story';
+
+const KSEG0_START = 0x80080000;
+const KSEG0_END = 0x80400000;
+const ACTOR_POOL_END = YS.actorPool + ACTOR.SLOTS * ACTOR.STRIDE;
+const MAX_STAGE_COORD = 32768;
+
+export interface YsLiveActor {
+    slot: number;
+    kind: 'enemy' | 'npc';
+    label: string;
+    x: number;
+    y: number;
+    z: number;
+}
+
+export interface YsLiveRoom {
+    areaId: number;
+    yoshi?: {
+        x: number;
+        y: number;
+        z: number;
+        facingRight: boolean;
+    };
+    actors: YsLiveActor[];
+}
 
 /** What one poll reads. */
 export interface YsRaw {
@@ -27,13 +66,9 @@ export interface YsRaw {
     score: number;
     currentYoshi: number;
     petals: number;
+    liveRoom?: YsLiveRoom;
 }
 
-/*
- * Only scenes seen live count. func_8006E06C also runs scenes 8 and 5 through level code, but
- * that test only picks a callback (review, 2026-12-01), and func_80049318 treats 5 apart: they may
- * be non-storybook stages, so they read as no state until one is seen live, like any other scene.
- */
 function phaseOf(scene: number): GameState['phase'] | null {
     if (scene === SCENES.LEVEL) return 'in_stage';
     if (scene === SCENES.LEVEL_CLEAR) return 'cutscene';
@@ -45,22 +80,52 @@ function phaseOf(scene: number): GameState['phase'] | null {
 export const levelId = (page: number, level: number) => `p${page + 1}-${level + 1}`;
 
 const popcount = (n: number) => n.toString(2).replace(/0/g, '').length;
-/* one bit per storybook level (page * 4 + level): 24 */
 const STORYBOOK_MASK = 2 ** (PAGES * LEVELS_PER_PAGE) - 1;
+
+function buildLiveEntities(live: YsLiveRoom | undefined): Pick<GameState, 'position' | 'enemies' | 'npcs'> {
+    if (!live?.yoshi) return { position: null };
+    const y = live.yoshi;
+    const enemies: EnemyActor[] = [];
+    const npcs: EnemyActor[] = [];
+    for (const a of live.actors) {
+        const entry: EnemyActor = {
+            id: `${a.kind}-${a.slot}`,
+            label: a.label,
+            x: a.x,
+            y: a.z,
+            z: a.y,
+            roomId: live.areaId,
+        };
+        if (a.kind === 'enemy') enemies.push(entry);
+        else npcs.push(entry);
+    }
+    return {
+        /* World +X is right (90°), +Y is down (`world.z = y`) so maps project without Y-inversion */
+        position: {
+            x: y.x,
+            y: y.z,
+            z: y.y,
+            headingDeg: y.facingRight ? 90 : 270,
+            roomId: live.areaId,
+        },
+        ...(enemies.length > 0 ? { enemies } : {}),
+        ...(npcs.length > 0 ? { npcs } : {}),
+    };
+}
 
 /** Raw values in, a GameState out (pure: the tests drive it); null for a scene not seen live. */
 export function ysState(raw: YsRaw, asOf: number): GameState | null {
     const phase = phaseOf(raw.scene);
     if (phase === null) return null;
     const inLevel = phase === 'in_stage' || phase === 'cutscene';
-    /* a level outside the storybook's 6 x 4 isn't one this reader knows: no state, not a guess */
     if (inLevel && (raw.page >= PAGES || raw.level >= LEVELS_PER_PAGE)) return null;
     const cleared = popcount((raw.clearedLevels & STORYBOOK_MASK) >>> 0);
+    const entities = phase === 'in_stage' ? buildLiveEntities(raw.liveRoom) : { position: null };
     return {
         phase,
         provenance: { source: 'ram', asOf },
         locationId: inLevel ? levelId(raw.page, raw.level) : 'storybook',
-        position: null,
+        ...entities,
         inventory: [],
         objectives: {},
         flags: inLevel ? { allFruit: raw.fruitCount >= FRUITS_PER_LEVEL } : {},
@@ -77,6 +142,99 @@ export function ysState(raw: YsRaw, asOf: number): GameState | null {
 }
 
 const at = (address: number) => BigInt(address);
+const isRamPtr = (ptr: number) => ptr >= KSEG0_START && ptr < KSEG0_END;
+const validCoord = (n: number) => Number.isFinite(n) && Math.abs(n) <= MAX_STAGE_COORD;
+
+function readActiveAreaId(memory: GameMemory): number | null {
+    const slotPtr = memory.read(at(YS.areaSlotPtr), 4)?.readUInt32BE(0) ?? 0;
+    if (isRamPtr(slotPtr)) {
+        const areaByte = memory.read(at(slotPtr + 1), 1)?.readUInt8(0);
+        if (areaByte !== undefined && areaByte < 177) return areaByte;
+    }
+    const fallback = memory.read(at(YS.areaFallback), 1)?.readUInt8(0);
+    if (fallback !== undefined && fallback > 0 && fallback < 177) return fallback;
+    return null;
+}
+
+function readLiveRoom(memory: GameMemory): YsLiveRoom | undefined {
+    const areaId = readActiveAreaId(memory);
+    if (areaId === null) return undefined;
+
+    const yoshiPtr = memory.read(at(YS.yoshiPtr), 4)?.readUInt32BE(0) ?? 0;
+    let yoshi: YsLiveRoom['yoshi'];
+    if (yoshiPtr >= YS.actorPool && yoshiPtr + ACTOR.STRIDE <= ACTOR_POOL_END) {
+        const yBuf = memory.read(at(yoshiPtr), ACTOR.facing + 4);
+        if (
+            yBuf &&
+            yBuf.readUInt32BE(ACTOR.magic) === ACTOR.MAGIC_VALUE &&
+            yBuf.readUInt16BE(ACTOR.castId) === CAST_YOSHI
+        ) {
+            const x = yBuf.readFloatBE(ACTOR.x);
+            const y = yBuf.readFloatBE(ACTOR.y);
+            const z = yBuf.readFloatBE(ACTOR.z);
+            if (validCoord(x) && validCoord(y) && validCoord(z)) {
+                yoshi = { x, y, z, facingRight: yBuf.readInt32BE(ACTOR.facing) !== 0 };
+            }
+        }
+    }
+
+    const poolBuf = memory.read(at(YS.actorPool), ACTOR.SLOTS * ACTOR.STRIDE);
+    const actors: YsLiveActor[] = [];
+    if (poolBuf) {
+        for (let i = 0; i < ACTOR.SLOTS; i++) {
+            const base = i * ACTOR.STRIDE;
+            if (poolBuf.readUInt32BE(base + ACTOR.magic) !== ACTOR.MAGIC_VALUE) continue;
+            if (poolBuf.readUInt8(base + ACTOR.poolState) !== 0) continue;
+            if (poolBuf.readUInt8(base + ACTOR.disabledFlag) !== 0) continue;
+            const listState = poolBuf.readUInt8(base + ACTOR.activeListState);
+            if (listState !== 1 && listState !== 2) continue;
+
+            const castId = poolBuf.readUInt16BE(base + ACTOR.castId);
+            /* Skip BG layers (0x8000+), Yoshi & egg/tongue helpers (0x4001..0x402F), coins, and common fruit */
+            if ((castId & 0xc000) === 0x8000 || (castId >= 0x4001 && castId <= 0x402f)) continue;
+            if (COIN_CAST_IDS.has(castId) || FRUIT_CAST_IDS.has(castId)) continue;
+
+            const x = poolBuf.readFloatBE(base + ACTOR.x);
+            const y = poolBuf.readFloatBE(base + ACTOR.y);
+            const z = poolBuf.readFloatBE(base + ACTOR.z);
+            if (!validCoord(x) || !validCoord(y) || !validCoord(z)) continue;
+
+            if (MELON_CAST_IDS.has(castId)) {
+                actors.push({ slot: i, kind: 'npc', label: 'Melon', x, y, z });
+                continue;
+            }
+            if (castId === HEART_FRUIT_CAST_ID) {
+                actors.push({ slot: i, kind: 'npc', label: 'Heart Fruit', x, y, z });
+                continue;
+            }
+            if (castId === SPECIAL_HEART_CAST_ID) {
+                actors.push({ slot: i, kind: 'npc', label: 'Special Heart', x, y, z });
+                continue;
+            }
+            if (MISS_WARP_CAST_IDS.has(castId)) {
+                actors.push({ slot: i, kind: 'npc', label: `Miss Warp ${castId - 0x4506}`, x, y, z });
+                continue;
+            }
+
+            const hitInfo = poolBuf.readUInt32BE(base + ACTOR.hitInfo);
+            if (hitInfo === 0) continue;
+            const unitPtr = poolBuf.readUInt32BE(base + ACTOR.unitPtr);
+            const ufn = isRamPtr(unitPtr) ? (memory.read(at(unitPtr + 0x08), 4)?.readUInt32BE(0) ?? 0) : 0;
+            if (ufn !== 0 && NON_HOSTILE_PROP_UFNS.has(ufn)) continue;
+            actors.push({
+                slot: i,
+                kind: 'enemy',
+                label: ufn === UFN_SHY_GUY ? 'Shy Guy' : 'Enemy',
+                x,
+                y,
+                z,
+            });
+        }
+    }
+
+    if (!yoshi && actors.length === 0) return undefined;
+    return { areaId, ...(yoshi ? { yoshi } : {}), actors };
+}
 
 function readRaw(memory: GameMemory): YsRaw | null {
     const scene = memory.read(at(YS.scene), 1);
@@ -89,10 +247,12 @@ function readRaw(memory: GameMemory): YsRaw | null {
     if (!scene || !choice || !cleared || !fruit || !melons || !score || !yoshi) return null;
     const fruitCount = fruit.readInt32BE(0);
     const current = yoshi.readInt32BE(0);
-    /* outside 0-30 / 0-7 the struct isn't set up (boot): no state rather than an out-of-range read */
     if (fruitCount < 0 || fruitCount > FRUITS_PER_LEVEL || current < 0 || current >= YOSHIS) return null;
+
+    const sceneNum = scene.readUInt8(0);
+    const liveRoom = sceneNum === SCENES.LEVEL ? readLiveRoom(memory) : undefined;
     return {
-        scene: scene.readUInt8(0),
+        scene: sceneNum,
         page: choice.readUInt8(0),
         level: choice.readUInt8(1),
         clearedLevels: cleared.readUInt32BE(0),
@@ -101,13 +261,14 @@ function readRaw(memory: GameMemory): YsRaw | null {
         score: score.readInt32BE(0),
         currentYoshi: current,
         petals: yoshi.readInt32BE(4 + current * 4),
+        ...(liveRoom ? { liveRoom } : {}),
     };
 }
 
 export const ysSource: GamePlugin = {
     gameId: GAME_ID,
     stateSchemaVersion: 2,
-    capabilities: ['location', 'stats', 'chat_chips'],
+    capabilities: ['location', 'map_2d', 'stats', 'chat_chips'],
     /* found by its ROM on an emulator's command line */
     supportedBuildIds: new Map([['NYSE.0', { region: 'ys-us (leads checked live against a TAS replay)' }]]),
     executableHints: [],

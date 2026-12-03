@@ -5,9 +5,9 @@ import type { Vec3 } from '../topdown.js';
 /*
  * F-Zero X's courses as the ROM stores them, and the track they make. A course is a CourseData
  * (fzx_course.h): a loop of control points, each with a position, a left and a right radius (the
- * track's half-widths) and a shape, plus a bank angle and the pit zones per point. The game joins
- * the points with a cardinal spline whose tension it computes per point (course.c), so the track's
- * centre and edges here come from the same spline, banking and radii as the game's.
+ * track's half-widths) and a shape, plus a bank angle, pit zone, dash pad, dirt/ice terrain, jump
+ * plate and landmines per point. The game joins the points with a cardinal spline whose tension it
+ * computes per point (course.c), and places effects/features along each segment (course_gadgets.c).
  */
 
 /*
@@ -29,10 +29,15 @@ const MIN_CONTROL_POINTS = 4;
 const MAX_COORD = 16000;
 /* how far apart the outline's points are along the track, in world units */
 const SAMPLE_SPACING = 100;
-/* Course_SplineGetLengthInfo's step */
+/* Course_SplineGetLengthInfo's step, and Course_SegmentLengthsInit's 50-step chord count */
 const LENGTH_STEP_T = 0.05;
+const SEGMENT_LENGTH_STEPS = 50;
 /* DEG_TO_FZXANG: a full turn is 0x1000 */
 const FULL_TURN = 0x1000;
+/* Course_FlatDashVerticesInit / Course_JumpsInit dimensions (course_gadgets.c) */
+const DASH_OFFSET_MARGIN = 100;
+const JUMP_BACK_FROM_END = 100;
+const JUMP_LENGTH = 60;
 
 export interface ControlPoint {
     pos: Vec3;
@@ -46,6 +51,16 @@ export interface ControlPoint {
     bank: number;
     /** PitZone (PIT_NONE is none) */
     pit: number;
+    /** DashZone (DASH_NONE is none) */
+    dash: number;
+    /** Dirt (DIRT_NONE is none) */
+    dirt: number;
+    /** Ice (ICE_NONE is none) */
+    ice: number;
+    /** JumpType (JUMP_NONE is none) */
+    jump: number;
+    /** LandmineType (LANDMINE_NONE is none) */
+    landmine: number;
 }
 
 export interface Course {
@@ -63,6 +78,28 @@ export interface TrackSample {
     right: Vec3;
     /** unit vector along the track */
     forward: Vec3;
+}
+
+/** A boost pad (dash plate) placed on a segment, with its surface orientation. */
+export interface DashPad {
+    segment: number;
+    origin: Vec3;
+    forward: Vec3;
+    side: Vec3;
+    halfTrackWidth: number;
+}
+
+/** A jump ramp plate across full/left/right width near the end of a segment. */
+export interface JumpPlate {
+    segment: number;
+    quad: readonly [Vec3, Vec3, Vec3, Vec3];
+}
+
+/** Discrete gadgets placed along a course's segments (course_gadgets.c). */
+export interface CourseGadgets {
+    dashes: DashPad[];
+    jumps: JumpPlate[];
+    landmines: Vec3[];
 }
 
 /** Table entries the extractor builds: the cup courses and Death Race. */
@@ -101,6 +138,11 @@ export function parseCourse(view: DataView, at: number, index: number): Course {
             type: info & C.TRACK_TYPE_MASK,
             bank: view.getInt16(at + O['CourseData.bankAngle'] + i * 2),
             pit: view.getInt8(at + O['CourseData.pit'] + i),
+            dash: view.getInt8(at + O['CourseData.dash'] + i),
+            dirt: view.getInt8(at + O['CourseData.dirt'] + i),
+            ice: view.getInt8(at + O['CourseData.ice'] + i),
+            jump: view.getInt8(at + O['CourseData.jump'] + i),
+            landmine: view.getInt8(at + O['CourseData.landmine'] + i),
         });
     }
     return { index, points };
@@ -123,8 +165,8 @@ function raceStart(points: readonly ControlPoint[]): number {
 /**
  * The course as a race lays it out, which is where the machines' positions are: centred on the
  * middle of its control points' x and z extent (func_80074634, called by func_800A4DF0) and
- * starting from the point after the start line (Course_SegmentsInit). The geometry between points
- * doesn't change: the tensions, banks and radii go with their points.
+ * starting from the point after the start line (Course_SegmentsInit, which rotates pit, dash, dirt,
+ * ice, jump and landmine with their segment indices).
  */
 export function courseAsRaced(course: Course): Course {
     const xs = course.points.map(p => p.pos[0]);
@@ -157,6 +199,7 @@ const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const length = (a: Vec3) => Math.sqrt(dot(a, a));
 const unit = (a: Vec3): Vec3 => scale(a, 1 / (length(a) || 1));
 const lerp = (a: Vec3, b: Vec3, t: number): Vec3 => add(a, scale(sub(b, a), t));
+const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
 
 /* func_8009DB28's root of one side's quadratic, -1 when it has none */
 function tensionRoot(c: number, half: number, sq: number, quarter: number, chord: number): number {
@@ -254,6 +297,19 @@ const segmentsOf = (points: readonly ControlPoint[]): Segment[] => {
     return tensions.map((tension, i) => ({ prev: pos(i - 1), p0: pos(i), p1: pos(i + 1), p2: pos(i + 2), tension }));
 };
 
+/* Course_SegmentLengthsInit: 50-chord arc length of one segment */
+function segmentLength(seg: Segment, untilT = 1): number {
+    const steps = Math.max(1, Math.ceil(untilT * SEGMENT_LENGTH_STEPS));
+    let total = 0;
+    let last = splinePosition(seg, 0);
+    for (let i = 1; i <= steps; i++) {
+        const here = splinePosition(seg, (i / steps) * untilT);
+        total += length(sub(here, last));
+        last = here;
+    }
+    return total;
+}
+
 /*
  * Points along one segment, with how far along its length each is (0..1): what the game
  * interpolates the up vector and the radii by (Course_SplineGetLengthInfo, racer.c).
@@ -314,4 +370,162 @@ export function trackOutline(course: Course): TrackSample[] {
             };
         });
     });
+}
+
+/* ---- gadgets along segments (course_gadgets.c) ---- */
+
+interface BasisAt {
+    pos: Vec3;
+    mid: Vec3;
+    forward: Vec3;
+    side: Vec3;
+    up: Vec3;
+    width: number;
+}
+
+/* Course_SegmentDashInit's angle around forward for curved cross-sections (course_gadgets.c:2885-2957) */
+function curvedDashAngleDeg(shape: number, dash: number): number | null {
+    if (shape === C.TRACK_SHAPE_HALF_PIPE) return dash === C.DASH_LEFT ? 45 : dash === C.DASH_RIGHT ? 315 : 0;
+    if (shape === C.TRACK_SHAPE_PIPE) return dash === C.DASH_LEFT ? 157.5 : dash === C.DASH_RIGHT ? 247.5 : 22.5;
+    if (shape === C.TRACK_SHAPE_CYLINDER) return dash === C.DASH_LEFT ? 337.5 : dash === C.DASH_RIGHT ? 67.5 : 202.5;
+    return null;
+}
+
+function dashOnSegment(
+    i: number,
+    here: ControlPoint,
+    next: ControlPoint,
+    segLen: number,
+    magAt: (t: number) => number,
+    basisAt: (t: number) => BasisAt,
+): DashPad | null {
+    if (here.dash === C.DASH_NONE) return null;
+    const t = clamp01(segLen / 2 / magAt(0));
+    const b = basisAt(t);
+    const width0 = here.radiusLeft + here.radiusRight;
+    const widthAtT = width0 + (next.radiusLeft + next.radiusRight - width0) * t;
+    const angleDeg = curvedDashAngleDeg(here.shape, here.dash);
+    if (angleDeg !== null) {
+        /* Course_CurvedDashVerticesInit: rotate side/up around forward, place on inner/outer wall */
+        const fzxAng = Math.trunc((angleDeg * FULL_TURN) / 360);
+        const rotSide = unit(rotateAbout(b.forward, fzxAng, b.side));
+        const rotUp = unit(rotateAbout(b.forward, fzxAng, b.up));
+        return {
+            segment: i,
+            origin: add(b.mid, scale(rotUp, 5 - b.width / 2)),
+            forward: b.forward,
+            side: rotSide,
+            halfTrackWidth: b.width / 2,
+        };
+    }
+    const offset = Math.max(0, widthAtT / 2 - DASH_OFFSET_MARGIN);
+    const lat = here.dash === C.DASH_LEFT ? offset : here.dash === C.DASH_RIGHT ? -offset : 0;
+    return {
+        segment: i,
+        origin: add(b.mid, scale(b.side, lat)),
+        forward: b.forward,
+        side: b.side,
+        halfTrackWidth: b.width / 2,
+    };
+}
+
+function jumpOnSegment(
+    i: number,
+    here: ControlPoint,
+    next: ControlPoint,
+    magAt: (t: number) => number,
+    basisAt: (t: number) => BasisAt,
+): JumpPlate | null {
+    if (here.jump === C.JUMP_NONE) return null;
+    /* Course_JumpsInit: 100 units before the end of the segment, 60 units deep */
+    const t = clamp01(1 - JUMP_BACK_FROM_END / magAt(1));
+    const b = basisAt(t);
+    const w0 = here.radiusLeft + here.radiusRight;
+    const w = w0 + (next.radiusLeft + next.radiusRight - w0) * t;
+    const c0 = (here.radiusLeft - here.radiusRight) / 2;
+    const cVar = (next.radiusLeft - next.radiusRight) / 2 - c0;
+    const shift = here.jump === C.JUMP_LEFT ? w / 4 : here.jump === C.JUMP_RIGHT ? -w / 4 : 0;
+    const halfPlate = (here.jump === C.JUMP_ALL ? w : w / 2) / 2;
+    const back = add(b.pos, scale(b.side, c0 + cVar * t + shift));
+    const front = add(back, scale(b.forward, JUMP_LENGTH));
+    return {
+        segment: i,
+        quad: [
+            add(back, scale(b.side, halfPlate)),
+            add(front, scale(b.side, halfPlate)),
+            add(front, scale(b.side, -halfPlate)),
+            add(back, scale(b.side, -halfPlate)),
+        ],
+    };
+}
+
+function landminesOnSegment(
+    here: ControlPoint,
+    next: ControlPoint,
+    segLen: number,
+    magAt: (t: number) => number,
+    basisAt: (t: number) => BasisAt,
+): Vec3[] {
+    if (here.landmine === C.LANDMINE_NONE) return [];
+    const w0 = here.radiusLeft + here.radiusRight;
+    const wVar = next.radiusLeft + next.radiusRight - w0;
+    const c0 = (here.radiusLeft - here.radiusRight) / 2;
+    const cVar = (next.radiusLeft - next.radiusRight) / 2 - c0;
+    const at = (t: number, frac: number): Vec3 => {
+        const tc = clamp01(t);
+        const b = basisAt(tc);
+        return add(b.pos, scale(b.side, c0 + cVar * tc + frac * (w0 + wVar * tc)));
+    };
+    if (here.landmine === C.LANDMINE_MIDDLE) {
+        /* Course_LandminesInit: 2-1-2-1 diamond pattern spaced by length / 5 */
+        const step = segLen / 5;
+        const t1 = step / magAt(0);
+        const t2 = t1 + step / magAt(clamp01(t1));
+        const t3 = t2 + step / magAt(clamp01(t2));
+        const t4 = t3 + step / magAt(clamp01(t3));
+        return [at(t1, -0.25), at(t1, 0.25), at(t2, 0), at(t3, -0.25), at(t3, 0.25), at(t4, 0)];
+    }
+    /* LANDMINE_LEFT / LANDMINE_RIGHT: 6 alternating mines spaced by length / 6 */
+    const sign = here.landmine === C.LANDMINE_LEFT ? 1 : -1;
+    const step = segLen / 6;
+    const out: Vec3[] = [at(0, sign * 0.125)];
+    let t = 0;
+    for (let k = 1; k < 6; k++) {
+        t += step / magAt(clamp01(t));
+        out.push(at(t, sign * (k % 2 === 1 ? 0.375 : 0.125)));
+    }
+    return out;
+}
+
+/** Boost pads, jump plates, and landmines placed along the course (course_gadgets.c). */
+export function courseGadgets(course: Course): CourseGadgets {
+    const segs = segmentsOf(course.points);
+    const ups = segs.map((seg, i) => upAt(seg, around(course.points, i).bank));
+    const dashes: DashPad[] = [];
+    const jumps: JumpPlate[] = [];
+    const landmines: Vec3[] = [];
+    segs.forEach((seg, i) => {
+        const here = around(course.points, i);
+        const next = around(course.points, i + 1);
+        if (here.dash === C.DASH_NONE && here.jump === C.JUMP_NONE && here.landmine === C.LANDMINE_NONE) return;
+        const totalLen = segmentLength(seg) || 1;
+        const magAt = (t: number) => length(splineTangent(seg, t)) || 1;
+        const basisAt = (t: number): BasisAt => {
+            const pos = splinePosition(seg, t);
+            const forward = unit(splineTangent(seg, t));
+            const prop = clamp01(segmentLength(seg, t) / totalLen);
+            const rawUp = lerp(around(ups, i), around(ups, i + 1), prop);
+            const side = unit(cross(rawUp, forward));
+            const up = unit(cross(forward, side));
+            const rL = here.radiusLeft + (next.radiusLeft - here.radiusLeft) * prop;
+            const rR = here.radiusRight + (next.radiusRight - here.radiusRight) * prop;
+            return { pos, mid: add(pos, scale(side, (rL - rR) / 2)), forward, side, up, width: rL + rR };
+        };
+        const dash = dashOnSegment(i, here, next, totalLen, magAt, basisAt);
+        if (dash) dashes.push(dash);
+        const jump = jumpOnSegment(i, here, next, magAt, basisAt);
+        if (jump) jumps.push(jump);
+        landmines.push(...landminesOnSegment(here, next, totalLen, magAt, basisAt));
+    });
+    return { dashes, jumps, landmines };
 }

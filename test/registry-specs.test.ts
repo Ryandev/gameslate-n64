@@ -22,10 +22,14 @@ describe('tools/registry-specs.ts', () => {
             }
         }
         expect(ys.locations).toHaveProperty('storybook');
-        /* F-Zero X has course maps from the player's ROM, so the web app offers its map */
+        /* Every game with ROM map extraction advertises map_2d so the web app offers its map */
         const fzx = JSON.parse(fs.readFileSync(path.join(out, 'f-zero-x.json'), 'utf8'));
         expect(fzx.capabilities).toContain('map_2d');
-        expect(ys.capabilities).not.toContain('map_2d');
+        expect(ys.capabilities).toContain('map_2d');
+        const k64 = JSON.parse(fs.readFileSync(path.join(out, 'kirby-64.json'), 'utf8'));
+        expect(k64.capabilities).toContain('map_2d');
+        const mp3 = JSON.parse(fs.readFileSync(path.join(out, 'mario-party-3.json'), 'utf8'));
+        expect(mp3.capabilities).toContain('map_2d');
         const ge = JSON.parse(fs.readFileSync(path.join(out, 'goldeneye-007.json'), 'utf8'));
         expect(ge.capabilities).toContain('map_2d');
         const q64 = JSON.parse(fs.readFileSync(path.join(out, 'quest-64.json'), 'utf8'));

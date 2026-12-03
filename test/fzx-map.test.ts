@@ -6,6 +6,7 @@ import { fzxExtractor } from '../plugin/f-zero-x/assets.js';
 import {
     COURSE_TABLE_ENTRIES,
     courseAsRaced,
+    courseGadgets,
     parseCourse,
     readCourse,
     rotateAbout,
@@ -15,7 +16,7 @@ import {
     type Course,
     type TrackSample,
 } from '../plugin/f-zero-x/course.js';
-import { courseToLocation } from '../plugin/f-zero-x/map.js';
+import { COLOURS, courseToLocation } from '../plugin/f-zero-x/map.js';
 import { readRom } from '../plugin/rom.js';
 import type { Vec3 } from '../plugin/topdown.js';
 
@@ -39,6 +40,11 @@ interface PointSpec {
     shape?: number;
     bank?: number;
     pit?: number;
+    dash?: number;
+    dirt?: number;
+    ice?: number;
+    jump?: number;
+    landmine?: number;
 }
 
 /** A CourseData as the ROM stores it (fzx_course.h), from points we chose. */
@@ -55,6 +61,11 @@ function courseBytes(points: readonly PointSpec[], creator: number = C.CREATOR_N
         v.setInt32(cp + O['ControlPoint.trackSegmentInfo'], p.shape ?? C.TRACK_SHAPE_ROAD);
         v.setInt16(O['CourseData.bankAngle'] + i * 2, p.bank ?? 0);
         v.setInt8(O['CourseData.pit'] + i, p.pit ?? C.PIT_NONE);
+        v.setInt8(O['CourseData.dash'] + i, p.dash ?? C.DASH_NONE);
+        v.setInt8(O['CourseData.dirt'] + i, p.dirt ?? C.DIRT_NONE);
+        v.setInt8(O['CourseData.ice'] + i, p.ice ?? C.ICE_NONE);
+        v.setInt8(O['CourseData.jump'] + i, p.jump ?? C.JUMP_NONE);
+        v.setInt8(O['CourseData.landmine'] + i, p.landmine ?? C.LANDMINE_NONE);
     });
     return bytes;
 }
@@ -89,6 +100,11 @@ describe('F-Zero X course data', () => {
             type: 0,
             bank: 0,
             pit: C.PIT_NONE,
+            dash: C.DASH_NONE,
+            dirt: C.DIRT_NONE,
+            ice: C.ICE_NONE,
+            jump: C.JUMP_NONE,
+            landmine: C.LANDMINE_NONE,
         });
         expect(course.points[3]?.bank).toBe(345);
         expect(course.points[4]?.pit).toBe(C.PIT_LEFT);
@@ -260,6 +276,45 @@ describe('F-Zero X course maps', () => {
     it('refuses a course with nothing to draw', () => {
         expect(() => courseToLocation(course, [], { id: 'x', name: 'X' })).toThrow(/no track/);
     });
+
+    it('draws boost pads, dirt, ice, jump plates, landmines and borderless drop-offs', () => {
+        const rich = parse(
+            OCTAGON.map((pos, i) => ({
+                pos,
+                radiusLeft: 240,
+                radiusRight: 240,
+                shape:
+                    i === 1
+                        ? C.TRACK_SHAPE_BORDERLESS_ROAD
+                        : i === 2
+                          ? C.TRACK_SHAPE_PIPE
+                          : C.TRACK_SHAPE_ROAD,
+                dash: i === 0 ? C.DASH_MIDDLE : i === 2 ? C.DASH_LEFT : i === 3 ? C.DASH_RIGHT : C.DASH_NONE,
+                dirt: i === 4 ? C.DIRT_BOTH : C.DIRT_NONE,
+                ice: i === 5 ? C.ICE_MIDDLE : C.ICE_NONE,
+                jump: i === 6 ? C.JUMP_LEFT : C.JUMP_NONE,
+                landmine: i === 7 ? C.LANDMINE_MIDDLE : i === 1 ? C.LANDMINE_RIGHT : C.LANDMINE_NONE,
+            })),
+        );
+        const gadgets = courseGadgets(rich);
+        expect(gadgets.dashes).toHaveLength(3);
+        expect(gadgets.jumps).toHaveLength(1);
+        /* 6 mines per landmine segment (Course_LandminesInit) */
+        expect(gadgets.landmines).toHaveLength(12);
+
+        const built = courseToLocation(rich, trackOutline(rich), { id: 'rich', name: 'Rich' });
+        expect(AssetOutputSchema.safeParse({ kind: 'floorplan', id: 'rich', drawing: built.drawing }).success).toBe(true);
+        const fills = new Set(built.drawing.layers.flatMap(l => (l.fill ? [l.fill] : [])));
+        expect(fills).toContain(COLOURS.dirt);
+        expect(fills).toContain(COLOURS.ice);
+        expect(fills).toContain(COLOURS.jump);
+        expect(fills).toContain(COLOURS.dash);
+        expect(fills).toContain(COLOURS.landmine);
+        const strokes = new Set(built.drawing.layers.flatMap(l => (l.stroke ? [l.stroke] : [])));
+        expect(strokes).toContain(COLOURS.borderlessEdge);
+        expect(built.drawing.layers.find(l => l.fill === COLOURS.dash)?.paths).toHaveLength(3);
+        expect(built.drawing.layers.find(l => l.fill === COLOURS.landmine)?.paths).toHaveLength(12);
+    });
 });
 
 /* a US header (CFZE, version 0) and the course table at the decomp's offset, every entry ours */
@@ -325,6 +380,18 @@ describe.runIf(ROM_PATH)('a US F-Zero X ROM', () => {
     it("lays Mute City out where the race does", () => {
         const course = readCourse(readRom(file('fzx.z64', bytes)), 0);
         expect(course.points[0]?.pos).toEqual([-3562.5, 0, 2602.5]);
+        /* Mute City has 4 boost pads along its circuit */
+        expect(courseGadgets(course).dashes.length).toBeGreaterThanOrEqual(4);
+    });
+
+    it('extracts boost pads, dirt, ice, jumps and landmines from shipped cup courses', () => {
+        const rom = readRom(file('fzx.z64', bytes));
+        const allCourses = COURSE_TABLE_ENTRIES.map(idx => readCourse(rom, idx));
+        expect(allCourses.some(c => c.points.some(p => p.dirt !== C.DIRT_NONE))).toBe(true);
+        expect(allCourses.some(c => c.points.some(p => p.ice !== C.ICE_NONE))).toBe(true);
+        expect(allCourses.some(c => courseGadgets(c).jumps.length > 0)).toBe(true);
+        expect(allCourses.some(c => courseGadgets(c).landmines.length > 0)).toBe(true);
+        expect(allCourses.some(c => c.points.some(p => p.shape === C.TRACK_SHAPE_BORDERLESS_ROAD))).toBe(true);
     });
 
     /* machines' positions (segmentPositionInfo.pos) read live in a Mute City Grand Prix in RetroArch,

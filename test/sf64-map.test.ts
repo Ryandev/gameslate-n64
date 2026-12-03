@@ -7,7 +7,7 @@ import { readRom } from '../plugin/rom.js';
 import { classifyActors, type RawActor } from '../plugin/star-fox-64/actors.js';
 import { levelLayouts, sf64Extractor } from '../plugin/star-fox-64/assets.js';
 import { allRangeWorld, LEVEL_MAPS, onRailsWorld, readAssetFile, readList, readObjectInits, type ObjectInit } from '../plugin/star-fox-64/level.js';
-import { kindOf, levelToLocation, type ModeLayout } from '../plugin/star-fox-64/map.js';
+import { COLOURS, kindOf, levelToLocation, type ModeLayout } from '../plugin/star-fox-64/map.js';
 import { LEVELS } from '../plugin/star-fox-64/data.js';
 import { SF64_LEADS, sf64Source } from '../plugin/star-fox-64/source.js';
 import { console64 } from './console.js';
@@ -143,11 +143,18 @@ describe('a level map', () => {
         expect([rails?.rooms, arena?.rooms]).toEqual([[0], [1]]);
     });
 
-    it('draws an on-rails level forward up the page: its start at the bottom', () => {
+    it('draws an on-rails level forward up the page with a filled corridor deck and readable aspect ratio', () => {
         const [, startV] = toSvg(rails?.affine ?? [], 0, -3000);
         const [, endV] = toSvg(rails?.affine ?? [], 0, -33000);
         expect(startV).toBeGreaterThan(endV ?? 0);
         expect(startV).toBeCloseTo((location.map?.viewBox[1] ?? 0) - 24, 0);
+        expect(location.map?.viewBox[1]).toBeLessThanOrEqual(2200);
+        const railsFills = new Set(drawings[0]?.drawing.layers.flatMap(l => (l.fill ? [l.fill] : [])));
+        expect(railsFills).toContain(COLOURS.floor);
+        expect(railsFills).toContain(COLOURS.centerLane);
+        const arenaFills = new Set(drawings[1]?.drawing.layers.flatMap(l => (l.fill ? [l.fill] : [])));
+        expect(arenaFills).toContain(COLOURS.outerFloor);
+        expect(arenaFills).toContain(COLOURS.floor);
     });
 
     it("draws an arena's edge inside the drawing, with room for Fox's U-turn past it", () => {
@@ -179,6 +186,9 @@ describe("who's flying", () => {
         ['the Great Fox', actor({ aiType: 100 }), { side: 'npc', label: 'Great Fox' }],
         ["Slippy in Corneria's boss fight (a team boss actor)", actor({ id: 198, aiType: 2 }), { side: 'npc', label: 'Slippy' }],
         ["Granga's homing missile", actor({ id: 190 }), { side: 'enemy', label: 'Missile' }],
+        ['Corneria Garuda robot', actor({ id: 176 }), { side: 'enemy', label: 'Garuda' }],
+        ['an on-rails Spy Eye event enemy', actor({ id: 200, eventType: 3 }), { side: 'enemy', label: 'Spy Eye' }],
+        ['an on-rails Bill ally event', actor({ id: 200, eventType: 85 }), { side: 'npc', label: 'Bill' }],
         ['an on-rails teammate', actor({ id: 200, eventType: 43, teamId: 3 }), { side: 'npc', label: 'Peppy' }],
         ['Granga', actor({ boss: true, id: 292 }), { side: 'enemy', label: 'Granga' }],
         ['the Great Fox Sector Z defends', actor({ boss: true, id: 313 }), { side: 'npc', label: 'Great Fox' }],
@@ -199,8 +209,9 @@ describe("who's flying", () => {
     });
 
     it.each([
-        ['an on-rails enemy event', actor({ id: 200, eventType: 3 })],
-        ['the event handler', actor({ aiType: 1000 })],
+        ['an event handler prop', actor({ id: 200, eventType: 40 })],
+        ['non-enemy debris', actor({ id: 189 })],
+        ['the all-range event handler', actor({ aiType: 1000 })],
         ['Fox himself (aiType 0)', actor({ aiType: 0 })],
     ])('leaves out %s', (_, raw) => {
         expect(classifyActors([raw], 'corneria')).toEqual([]);

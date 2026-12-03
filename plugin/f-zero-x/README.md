@@ -58,7 +58,7 @@ panels:
 
 ## Map
 
-- **Geometry & Camera**: Top-down track ribbon (`vector_surfaces`) shaded by track cross-section (road, pipe/tunnel, cylinder/half-pipe, jump/air) and elevation, with green pit-zone edges, recentered and started after the start-line segment exactly as the race engine lays it out. Supports pan/zoom and 2D rotation.
+- **Geometry & Camera**: Top-down track ribbon (`vector_surfaces`) shaded by track cross-section (road, pipe/tunnel, cylinder/half-pipe, jump/air) and elevation, with rough dirt strips, ice slip zones, guardrail vs guardrail-less drop-off edges, green pit-zone edges, jump ramp plates, directional boost-pad chevrons (including on pipe/cylinder/half-pipe walls), and 6-mine landmine clusters (`course_gadgets.c`), recentered and started after the start-line segment exactly as the race engine lays it out. Supports pan/zoom and 2D rotation.
 - **Live Entities**: Player 1's machine (`segmentPositionInfo.pos`, heading from `trueBasis.x`) and all active rival/player machines (`gRacers`, named by pilot with `(P2)`..`(P4)` in VS; retired/destroyed machines omitted).
 - **Pins**: Start/finish line, pit recharge zones, and custom player map notes.
 

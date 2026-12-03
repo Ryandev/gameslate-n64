@@ -3,7 +3,7 @@ import { AssetOutputSchema, LocationMetaSchema, selectMapLayer, worldToMapPoint,
 import { beforeAll, describe, expect, it } from 'vitest';
 import { OFFSETS as O, SIZES } from '../plugin/quest-64/addresses.js';
 import { q64Extractor } from '../plugin/quest-64/assets.js';
-import { mapToLocation } from '../plugin/quest-64/map.js';
+import { COLOURS, mapToLocation } from '../plugin/quest-64/map.js';
 import { Q64_MAPS } from '../plugin/quest-64/maps.js';
 import { MAP_TABLE_VRAM, readMapSubmaps, type Point, type Submap } from '../plugin/quest-64/walls.js';
 import { readRom, type Rom } from '../plugin/rom.js';
@@ -181,6 +181,39 @@ describe('Quest 64 map layers', () => {
         const one = mapToLocation({ id: 'holy-plain', map: 2, name: 'Holy Plain' }, [TWO_AREAS[0] as Submap]);
         expect(one.drawings.map(d => d.id)).toEqual(['holy-plain']);
         expect(one.location.map?.layers[0]?.name).toBe('Holy Plain');
+    });
+
+    it('fills the walkable floor and carves out interior obstacles via evenodd loops', () => {
+        const floorLayer = drawings[0]?.drawing.layers.find(l => l.fill === COLOURS.floor);
+        expect(floorLayer?.fillRule).toBe('evenodd');
+        const loops = (floorLayer?.paths[0] ?? '')
+            .split('Z')
+            .filter(Boolean)
+            .map(seg =>
+                seg
+                    .replace(/^M/, '')
+                    .split('L')
+                    .map(pair => pair.trim().split(' ').map(Number) as Point),
+            );
+        expect(loops).toHaveLength(2);
+        const insideEvenOdd = ([u, v]: Point) => {
+            let inside = false;
+            for (const pts of loops) {
+                for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+                    const [xi, yi] = pts[i] as Point;
+                    const [xj, yj] = pts[j] as Point;
+                    if (yi > v !== yj > v && u < ((xj - xi) * (v - yi)) / (yj - yi) + xi) inside = !inside;
+                }
+            }
+            return inside;
+        };
+        const layer = config.layers[0];
+        if (!layer) throw new Error('no layer');
+        const walkable = worldToMapPoint(layer, { x: 0, y: 0, z: 0, headingDeg: 0 });
+        const inPillar = worldToMapPoint(layer, { x: 36, y: 0, z: 0, headingDeg: 0 });
+        expect(insideEvenOdd([walkable.u, walkable.v])).toBe(true);
+        expect(insideEvenOdd([inPillar.u, inPillar.v])).toBe(false);
+        expect(insideEvenOdd([5, 5])).toBe(false);
     });
 });
 

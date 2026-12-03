@@ -6,28 +6,28 @@ builds:
     label: US N64 ROM (sha1 b13072fe…)
     verification: tas_verified
 map:
-  status: open
-  assetSource: none
-  geometry: none
-  layers: none
+  status: done
+  assetSource: local_rom
+  geometry: vector_surfaces
+  layers: per_room
   controls:
-    panZoom: false
-    rotate2d: false
+    panZoom: true
+    rotate2d: true
     tilt3d: false
   player:
-    position: false
-    heading: false
-    roomOrFloor: false
+    position: true
+    heading: true
+    roomOrFloor: true
   actors:
-    enemies: none
-    npcs: none
+    enemies: dots
+    npcs: dots
     rivalsOrPlayers: none
   pins:
-    exits: false
-    collectiblesOrItems: false
+    exits: true
+    collectiblesOrItems: true
     objectives: false
     autoHideCollected: false
-    customNotes: false
+    customNotes: true
     wayfinding: false
 panels:
   vitals: [petals, fruit, melons, score, levelsCleared]
@@ -54,11 +54,12 @@ panels:
 ## Builds & Asset Extraction
 
 - **Supported Build (`NYSE.0`)**: US N64 ROM (`sha1 b13072fe…`), built byte-identically by `triage-yoshis-story`; RAM addresses verified against an in-sync 100% TAS replay in BizHawk and cross-checked in disassembly (`plugin/yoshis-story/addresses.ts`).
-- **Asset Extraction**: None yet (`manifest.json` lists ROM input folders for future extraction; side-scrolling stage strip extraction is open on the maps backlog).
+- **Asset Extraction (`local_rom`)**: `ysExtractor` (`plugin/yoshis-story/assets.ts`) decompresses `CMPR` LZSS segmented assets (`70160.s:11-98`) via `D_800A6DD4`, `D_800A78A0`, and `D_800A1090` (`castDB`) across all 24 storybook courses (`p1-1` … `p6-4`, `120` playable area rooms).
 
 ## Map
 
-- **Status (`open`)**: Current storybook page and course (`p1-1` … `p6-4`, or `storybook`) are reported live, while side-scrolling stage layouts and Yoshi's `(x, y)` coordinates are not yet extracted (the decomp currently leaves everything past ROM `0xB58B0` as unsplit `unkbin`).
+- **Multi-Room Side-Scrolling Course Maps (`done`)**: Renders every course area's 16×16 super-block terrain collision grid (`UnitHeader` + `superBlockMap` + `collisionTilePool`) over a warm slate storybook mat (`#1b2938`), merging contiguous solid ground, angled slopes, bright walkable grass/ledge caps (`#86efac`), gold jump-through platforms (`#facc15`), and water volumes, with landmarks for Stage Start, Miss Warps 1–4, Warp Vases, Warp Pipes, Doors, Special Hearts, Heart Fruits, and Melons.
+- **Live Yoshi, Enemies & Collectibles**: Tracks the active `areaId` (`D_800F843C` -> `AreaSlot + 0x01`), Yoshi's live `(x, y)` coordinates and facing arrow (`D_800F8828`), and active Shy Guys, other stage enemies, uncollected Melons, Heart Fruits, Special Hearts, and Miss Warps from the 100-slot `Actor` pool (`D_800C88E0`).
 
 ## Vitals, Inventory, Missions & Reference
 
@@ -67,9 +68,8 @@ panels:
 
 ## Known Gaps
 
-- Side-scrolling stage maps, Yoshi's position, active Yoshi colour, Lucky Fruit type, and pause-menu detection are not yet named in the decomp.
-- Under RetroArch `mupen64plus-next`, attach previously hit a duplicate-RAM check against the cartridge image unless live-copy disambiguation succeeds.
+- Active Yoshi colour name, Lucky Fruit type label, and pause-menu detection are not yet surfaced in panels.
 
 ## Verification
 
-- Verified offline against Bobmario511's 100% BizHawk TAS (`drive tas`, pages 1–3 screenshots matched `p1-1`, `p2-1`, `p3-1`, `p3-2`, 30 melons, 8 petals, and level clears).
+- Verified offline against Bobmario511's 100% BizHawk TAS (`drive tas`) and across all 24 courses (`120` rooms) against the US ROM in `test/ys-map.test.ts`.

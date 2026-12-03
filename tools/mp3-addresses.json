@@ -7,7 +7,10 @@
     "common.h",
     "game/gamework_data.h",
     "enums.h",
-    "game/board.h"
+    "game/board.h",
+    "game/data.h",
+    "decode.h",
+    "game/object.h"
   ],
   "stubHeaders": [
     "ld_addrs.h"
@@ -33,32 +36,54 @@
   "symbols": [
     "omovl",
     "GwSystem",
-    "GwPlayer"
+    "GwPlayer",
+    "gTotalSpaces"
   ],
   "offsets": [
     "GW_SYSTEM.playMode",
     "GW_SYSTEM.current_board_index",
     "GW_SYSTEM.total_turns",
     "GW_SYSTEM.current_turn",
+    "GW_SYSTEM.current_star_spawn",
+    "GW_SYSTEM.star_spawn_indices",
     "GW_SYSTEM.current_player_index",
+    "GW_SYSTEM.boardData",
     "GW_SYSTEM.bank_coins",
     "GW_PLAYER.chr",
     "GW_PLAYER.stat",
     "GW_PLAYER.coin",
     "GW_PLAYER.star",
+    "GW_PLAYER.clink",
+    "GW_PLAYER.cidx",
+    "GW_PLAYER.rev",
     "GW_PLAYER.itemNo",
+    "GW_PLAYER.player_obj",
     "GW_PLAYER.gamePrize",
     "GW_PLAYER.coinPrize",
-    "GW_PLAYER.stats.prize.hatenaPrize"
+    "GW_PLAYER.stats.prize.hatenaPrize",
+    "SpaceData.space_type",
+    "SpaceData.coords",
+    "LinkData.chainIndicies",
+    "LinkData.spaces",
+    "Object.coords"
   ],
   "sizes": [
-    "GW_PLAYER"
+    "GW_PLAYER",
+    "SpaceData",
+    "LinkData",
+    "Object"
   ],
   "expectSizes": {
-    "GW_PLAYER": "0x38"
+    "GW_PLAYER": "0x38",
+    "SpaceData": "0x24",
+    "LinkData": "0x8",
+    "Object": "0x48"
   },
   "constants": {
     "PLAYER_IS_CPU": "PLAYER_IS_CPU",
-    "ITEM_NONE": "ITEM_NONE"
+    "ITEM_NONE": "ITEM_NONE",
+    "STAR_POSITIONS_TOTAL": "STAR_POSITIONS_TOTAL",
+    "DECODE_LZ": "DECODE_LZ",
+    "DIR_BOARD_DEFS": "DIR_BOARD_DEFS"
   }
 }
