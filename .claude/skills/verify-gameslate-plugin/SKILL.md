@@ -94,6 +94,13 @@ Script the route per game as inputs plus checks, such as "Start until game state
   Glide64mk2): a movie that sits at frame 0 or crashes may run with `Core` 1 (interpreter) in a
   copy of its `SyncSettings.json`, but such a copy is a deviation: prove sync (menu picks, counts
   rising steadily, no lost health, level clears) before trusting any frame of it.
+- **Naming an enum's values from a TAS** (an ability, a character, a fruit): the decomp often
+  proves the address and the numbering but not which value is which. Replay with `--watch
+  <addr>:<size>` and "-" for frames to log every change, then replay to a few hundred frames
+  after each value's first change and read the HUD (the change frame itself often predates the
+  HUD update). On 2026-12-03 this settled Kirby 64's base abilities (1 Burning, 2 Stone, 3 Ice …)
+  where the first table, written without it, had five of seven wrong. Never name values from
+  memory or from a sibling game's order.
 - **RetroArch** can load a state at start (`-e <slot>`), answers network commands and takes the
   network RetroPad. Its mupen64plus-next core crashed on one dev machine with one build and ran
   for an hour with another (`stable-cores`): check that it boots a game first. Under it,

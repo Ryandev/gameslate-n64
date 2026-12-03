@@ -401,6 +401,20 @@ the plugin repos) in the same change as the fix. The next game should not have t
   games shipped map extractors and `map_2d` in `gameslate-registry` while omitting `'map_2d'` from
   `source.capabilities` in `source.ts`. `gameslate-plugin support` cross-checks `map.status`
   against `source.capabilities` so the two cannot drift.
+- **A table the decomp hasn't split is still in the ROM.** Quest 64's `gBossData` (8 bosses,
+  0x18 bytes each) lives in an unsplit data blob. Scanning the ROM for the struct's shape found
+  it at 0xD873A0: plausible map ids, zero padding, RAM pointers, and a `bossNumber` that is a
+  permutation of 0..7. Pin what you take from it with a ROM-gated test (`Q64_ROM`), so the table
+  is checked against the player's dump, not committed as an unchecked copy.
+- **Two cheat lists that disagree are not evidence.** Quest 64's element bytes are Fire, Earth,
+  Water, Wind in one Action Replay list, and Fire, Water, Wind, Earth in another site's table.
+  Leave the values unnamed and say what run would settle it. Count claims from the log, too:
+  a README said a TAS "saw all seven" Kirby bases, but its watch log held six.
+- **A second build with the same fields at a fixed shift gets its own source.** The sandbox picks
+  the source whose `supportedBuildIds` has the build, so make the source a function of the
+  delta (Star Fox 64: US 1.1 = US 1.0 + 0xA190), and add a test pinning each lead plus the delta
+  to the decomp's own symbol. Give the extractor each build's ROM table offset, not one
+  hard-coded.
 - **"Racing" is more than one state.** Wave Race 64 runs the race in its race state, then in five
   more after the finish line, a retire or a quit, until the results (0x29-0x2D): reading only the
   named race state dropped the final place as it was decided. Find the function that dispatches
