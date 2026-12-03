@@ -25,6 +25,7 @@ const RAW: Dk64Raw = {
     menuMode: 6,
     pauseFlags: 0,
     renderFlags: 0,
+    fadeProgress: 0,
     playerCount: 1,
     character: C.CHARACTER_DIDDY,
     inventory: {
@@ -73,6 +74,9 @@ describe('Donkey Kong 64', () => {
 
     it.each([
         ['boot, before the first map loads (gCurrentMap is BSS)', { map: 0 }, null],
+        /* TAS replay (7165S): the frames a map loads behind a held black screen, kong not yet placed */
+        ['a map loading behind a black screen', { renderFlags: 0x09, fadeProgress: 31 }, { phase: 'loading', locationId: 'jungle-japes', position: null, counters: {} }],
+        ['a fade that has not reached black', { renderFlags: 0x09, fadeProgress: 30 }, { phase: 'in_stage' }],
         ['a transition', { gameMode: C.GAME_MODE_TRANSITION }, { phase: 'loading', locationId: 'jungle-japes', position: null, counters: {} }],
         ['the startup screens', { map: C.MAP_STARTUP, world: CUTSCENES }, { phase: 'title', locationId: 'startup', position: null }],
         /* live: the attract demo plays DK through Jungle Japes */

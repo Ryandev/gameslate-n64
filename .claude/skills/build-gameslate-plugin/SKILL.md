@@ -501,6 +501,12 @@ the plugin repos) in the same change as the fix. The next game should not have t
   `gMenuCurrentMode == MENU_MODE_DEMO` marks it, and the live run caught it reading `in_stage`.
   When the enum lives in a `.c` file the header probe can't reach, name the value in the source
   with that citation.
+- **A map loads over several frames: find the game's "hold the screen" test.** Donkey Kong 64 sets
+  the new map, then spends 30 or more frames loading behind a black screen with the player at a
+  placeholder (700, 0, 70) and the game mode already back to play. Only the main loop's own test,
+  `gScreenRenderFlags & 1` with `gScreenFadeProgress == 31.0f`, marks them. A TAS replay caught
+  it: snapshots a few frames after each map change read `in_stage` over a black screen. Read the
+  main loop for the condition under which it skips drawing, and send those frames to `loading`.
 - **Read the game's own lookup tables live, don't copy them.** A per-map table in `.data` (Donkey
   Kong 64's map → world `gMapHubWorldIndex`, 221 bytes) is in RAM from boot: read the one byte
   for the current map each poll instead of committing a copy (it is game data, and a copy can

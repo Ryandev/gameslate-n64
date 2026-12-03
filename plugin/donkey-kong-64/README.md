@@ -70,7 +70,7 @@ panels:
   - **Named maps** keep their place through cutscenes and menus too (the DK Rap, the level intros, which also hold the game-over screen, the main menu); only the attract demo, on a borrowed map, reads "the menus".
   - **Unnamed maps**: the other 95 of the 221 are placed in their world, "somewhere in Jungle Japes". The world comes from the game's own map → world table (`gMapHubWorldIndex`), read live from RAM so no game data is copied here.
 - **Phase**:
-  - **Loading**: a screen transition (`gGameMode` 6).
+  - **Loading**: a screen transition (`gGameMode` 6), and the frames a map loads behind a held black screen (`gScreenRenderFlags` bit 0 with `gScreenFadeProgress` at 31.0, the test the main loop makes before it draws nothing and counts `gMapLoadCountdown` down). The kong isn't placed yet on those frames.
   - **Title**: the startup screens (`MAP_STARTUP`).
   - **Menu**: the main menu, and the attract demo (`gMenuCurrentMode` 3), which plays a recorded run through a real map.
   - **Cutscene**: the cutscene maps (world 11: the intro story, the DK Rap, the level intros), a camera path (`gGameMode` 1), or the cutscene render bit (`gScreenRenderFlags` 0x10), as `camIsCutsceneActive` tests.
@@ -103,3 +103,8 @@ panels:
   - **Demo movement**: during the attract demo, DK's actor (`actorType` 2) moved from x 1788 to 1635 and its yaw changed, read through `gPrimaryPlayerActor`.
   - **A new game**: the intro story (maps 0x99, 0xAC, 0x98) read `cutscene`. The opening map, 0xAB (world 7), read `in_stage` at `dk-isles-elsewhere` with DK's actor, 4/4 health, 1 melon and no coins or bananas. Start read `paused`, and Start again read `in_stage`.
   - **Not seen**: the stick didn't move DK on the opening map, with the stick mask open and the screen black in RetroArch's capture. Walking in real play is still to check.
+- **TAS replay on 2026-12-03** (theballaam96's "no levels early", TASVideos 7165S, made on BizHawk 1.12.1, replayed by `gameslate drive tas --emulator bizhawk` on 2.9.1 with the interpreter: its own dynarec setting sat at frame 0). The copy stayed in sync through the Training Grounds, Cranky's Lab and the dive and vine barrels, then lost a life and reached the game over at frame 10031. Of its 55 snapshots:
+  - **In play**: frame 8600 read `in_stage` in the Training Grounds, with DK walking there in BizHawk's screenshot.
+  - **Cutscenes**: the entry cutscenes (Cranky's Lab's title card, the vine barrel's letterboxed camera) read `cutscene`.
+  - **The menus**: the startup screens, the DK Rap, the demo and the main menu read as such. So did the game over on the level-intro map.
+  - **Map loads**: for the first 30 or more frames of every map, the screen was black and the kong sat at a placeholder (700, 0, 70) while the pack read `in_stage`. Those frames now read `loading`, which is the held-black test above.

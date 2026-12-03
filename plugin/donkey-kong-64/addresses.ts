@@ -18,6 +18,7 @@ export const SYMBOLS = {
     gPlayerCount: 0x807fc928,
     gMapHubWorldIndex: 0x807445e0,
     gMenuCurrentMode: 0x80755314,
+    gScreenFadeProgress: 0x807fd888,
 } as const;
 
 export const OFFSETS = {

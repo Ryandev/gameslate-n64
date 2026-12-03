@@ -22,6 +22,7 @@ const DK64_RAW: Dk64Raw = {
     menuMode: 6,
     pauseFlags: 0,
     renderFlags: 0,
+    fadeProgress: 0,
     playerCount: 1,
     character: 0,
     inventory: { health: 4, melons: 1, ammo: 0, throwAmmo: 0, abilityEnergy: 0, cameraFilm: 0, coins: [0, 0, 0, 0, 0, 0, 0, 0], goldenBananas: Array.from({ length: 5 }, () => Array.from({ length: 14 }, () => 0)) },

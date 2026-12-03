@@ -12,6 +12,13 @@ import { elsewhereIn, findMap, getWorld, type DkWorld } from './maps.js';
 export const GAME_ID = 'donkey-kong-64';
 /* gGlobalPauseFlags bit 1: the game is frozen under the pause menu (pauseStateUpdate, 450_main_loop.c) */
 const PAUSED_BIT = 2;
+/*
+ * gScreenRenderFlags bit 0 with gScreenFadeProgress at 31.0: the screen is held black while a map
+ * loads, the frames the main loop draws nothing and counts gMapLoadCountdown down
+ * (450_main_loop.c). A TAS replay caught them reading in_stage with the kong not yet placed.
+ */
+const RENDER_HOLD_BIT = 1;
+const FADE_HELD_BLACK = 31;
 /* gScreenRenderFlags bit 4: a cutscene holds the screen (camIsCutsceneActive, 201B0_camera.c) */
 const CUTSCENE_RENDER_BIT = 0x10;
 /* melon pips per melon: 4 in single player, 10 in multiplayer (healthGetPerMelon, 10D2D0_health_hud.c) */
@@ -47,6 +54,8 @@ export interface Dk64Raw {
     menuMode: number;
     pauseFlags: number;
     renderFlags: number;
+    /** gScreenFadeProgress, the fade to black: 31 is fully black */
+    fadeProgress: number;
     /** gPlayerCount: 2 or more in multiplayer */
     playerCount: number;
     /** gPlayerCharacterId[0], P1's character */
@@ -110,6 +119,7 @@ function checkRanges(raw: Dk64Raw): void {
 
 function phaseOf(raw: Dk64Raw, world: DkWorld): GameState['phase'] {
     if (raw.gameMode === C.GAME_MODE_TRANSITION) return 'loading';
+    if ((raw.renderFlags & RENDER_HOLD_BIT) !== 0 && raw.fadeProgress === FADE_HELD_BLACK) return 'loading';
     if (raw.map === C.MAP_STARTUP) return 'title';
     if (raw.map === C.MAP_MAIN_MENU || raw.menuMode === MENU_MODE_DEMO) return 'menu';
     if (world.kind === 'cutscene') return 'cutscene';
@@ -216,11 +226,12 @@ function readRaw(memory: GameMemory): Dk64Raw | null {
     const menu = memory.read(at(S.gMenuCurrentMode), 1);
     const pause = memory.read(at(S.gGlobalPauseFlags), 4);
     const render = memory.read(at(S.gScreenRenderFlags), 1);
+    const fade = memory.read(at(S.gScreenFadeProgress), 4);
     const count = memory.read(at(S.gPlayerCount), 1);
     const character = memory.read(at(S.gPlayerCharacterId), 1);
     const inventory = memory.read(at(S.gPlayerInventoryTable), SIZES.PlayerInventory);
     const pointer = memory.read(at(S.gPrimaryPlayerActor), 4);
-    if (!map || !mode || !menu || !pause || !render || !count || !character || !inventory || !pointer) return null;
+    if (!map || !mode || !menu || !pause || !render || !fade || !count || !character || !inventory || !pointer) return null;
     const mapId = map.readInt32BE(0);
     /* bounds the table read below; dk64State refuses the same id */
     findMap(mapId);
@@ -236,6 +247,7 @@ function readRaw(memory: GameMemory): Dk64Raw | null {
         menuMode: menu.readUInt8(0),
         pauseFlags: pause.readUInt32BE(0),
         renderFlags: render.readUInt8(0),
+        fadeProgress: fade.readFloatBE(0),
         playerCount: count.readUInt8(0),
         character: character.readUInt8(0),
         inventory: readInventory(inventory),

@@ -42,7 +42,8 @@
     "gPlayerCharacterId",
     "gPlayerCount",
     "gMapHubWorldIndex",
-    "gMenuCurrentMode"
+    "gMenuCurrentMode",
+    "gScreenFadeProgress"
   ],
   "offsets": [
     "Actor.x",
