@@ -69,10 +69,14 @@ panels:
 
 ## Known Gaps
 
-- Live fighter and item positions are tested against synthetic memory only: they still need a live check on the PC (a VS match on Dream Land, comparing the markers with the screen).
+- Fighter positions were read through a whole 1P run (TAS replay below), changing as the fighters moved, but no screenshot pins where a marker belongs: the camera follows the fight. Item positions are tested against synthetic memory only. Both still need a check on the PC (a VS match on Dream Land, comparing the markers with the screen).
 - Moving platforms (Peach's Castle bumper, Hyrule's tornado, the Saffron doors) are drawn where the stage file places them, not where they are in play.
 - Some stages draw solid bodies as outlines, and long walls below a deck run past the drawing's edge.
 
 ## Verification
 
 - Verified live via `verify/ssb64-1p-link.json` (Donkey Kong vs Link on Hyrule Castle in 1P mode, passed 3 consecutive runs matching HUD fighters, damage %, stocks, and timer).
+- **TAS replay on 2026-12-03** (gibran and km's 1P Mode run as Kirby, TASVideos 6069M, BizHawk 2.9.1 with its own settings, replayed by `gameslate drive tas --emulator bizhawk` to the movie's end, frame 18739). 110 snapshots, taken every 300 frames and at each scene change (`--watch 0x800a4ad0:1`). Nothing threw.
+  - **Every 1P stage** read `in_stage` at its place, in order: Hyrule Castle, Yoshi's Island, Sector Z, Break the Targets, Peach's Castle, Saffron City, Congo Jungle, Board the Platforms, Dream Land, Planet Zebes, Meta Crystal, Race to the Finish, Duel Zone and Final Destination.
+  - **The HUD**: at frame 11100 (Planet Zebes, "GAME SET") the pack read Kirby at 21% with 2 stocks and Samus out, and the screen showed the same. At 13200 (Race to the Finish) it read 98%, 2 stocks and 49 seconds left, with the opponents at 0%, matching the HUD's 98% and 00:49.
+  - **The menus**: the scenes between stages read `cutscene` or `menu` in "the menus".
