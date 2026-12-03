@@ -19,6 +19,7 @@ import {
     NON_HOSTILE_PROP_UFNS,
     SPECIAL_HEART_CAST_ID,
     UFN_SHY_GUY,
+    YOSHI_COLOURS,
 } from './courses.js';
 
 /*
@@ -66,6 +67,8 @@ export interface YsRaw {
     score: number;
     currentYoshi: number;
     petals: number;
+    luckyFruit?: number;
+    specialHearts?: number;
     liveRoom?: YsLiveRoom;
 }
 
@@ -121,23 +124,31 @@ export function ysState(raw: YsRaw, asOf: number): GameState | null {
     if (inLevel && (raw.page >= PAGES || raw.level >= LEVELS_PER_PAGE)) return null;
     const cleared = popcount((raw.clearedLevels & STORYBOOK_MASK) >>> 0);
     const entities = phase === 'in_stage' ? buildLiveEntities(raw.liveRoom) : { position: null };
+    const yoshiDef = inLevel ? YOSHI_COLOURS[raw.currentYoshi] : undefined;
+    const inventory: string[] = yoshiDef ? [`yoshi_${yoshiDef.slug}`] : [];
+    const counters: Record<string, number> = { levelsCleared: cleared };
+    if (inLevel) {
+        counters.yoshiColour = raw.currentYoshi;
+        counters.fruit = raw.fruitCount;
+        counters.melons = raw.melons;
+        counters.petals = raw.petals;
+        counters.score = raw.score;
+        if (raw.luckyFruit !== undefined && raw.luckyFruit >= 0 && raw.luckyFruit <= 4) {
+            counters.luckyFruit = raw.luckyFruit;
+        }
+        if (raw.specialHearts !== undefined && raw.specialHearts >= 0 && raw.specialHearts <= 3) {
+            counters.specialHearts = raw.specialHearts;
+        }
+    }
     return {
         phase,
         provenance: { source: 'ram', asOf },
         locationId: inLevel ? levelId(raw.page, raw.level) : 'storybook',
         ...entities,
-        inventory: [],
+        inventory,
         objectives: {},
         flags: inLevel ? { allFruit: raw.fruitCount >= FRUITS_PER_LEVEL } : {},
-        counters: inLevel
-            ? {
-                  fruit: raw.fruitCount,
-                  melons: raw.melons,
-                  petals: raw.petals,
-                  score: raw.score,
-                  levelsCleared: cleared,
-              }
-            : { levelsCleared: cleared },
+        counters,
     };
 }
 
@@ -243,11 +254,18 @@ function readRaw(memory: GameMemory): YsRaw | null {
     const fruit = memory.read(at(YS.fruitCount), 4);
     const melons = memory.read(at(YS.melons), 4);
     const score = memory.read(at(YS.score), 4);
+    const luckyBuf = memory.read(at(YS.luckyFruit), 4);
+    const specialBuf = memory.read(at(YS.specialHearts), 4);
     const yoshi = memory.read(at(YS.currentYoshi), 4 + YOSHIS * 4);
     if (!scene || !choice || !cleared || !fruit || !melons || !score || !yoshi) return null;
     const fruitCount = fruit.readInt32BE(0);
     const current = yoshi.readInt32BE(0);
     if (fruitCount < 0 || fruitCount > FRUITS_PER_LEVEL || current < 0 || current >= YOSHIS) return null;
+
+    const rawLucky = luckyBuf?.readInt32BE(0);
+    const luckyFruit = rawLucky !== undefined && rawLucky >= 0 && rawLucky <= 4 ? rawLucky : undefined;
+    const rawSpecial = specialBuf?.readInt32BE(0);
+    const specialHearts = rawSpecial !== undefined && rawSpecial >= 0 && rawSpecial <= 3 ? rawSpecial : undefined;
 
     const sceneNum = scene.readUInt8(0);
     const liveRoom = sceneNum === SCENES.LEVEL ? readLiveRoom(memory) : undefined;
@@ -261,6 +279,8 @@ function readRaw(memory: GameMemory): YsRaw | null {
         score: score.readInt32BE(0),
         currentYoshi: current,
         petals: yoshi.readInt32BE(4 + current * 4),
+        ...(luckyFruit !== undefined ? { luckyFruit } : {}),
+        ...(specialHearts !== undefined ? { specialHearts } : {}),
         ...(liveRoom ? { liveRoom } : {}),
     };
 }
@@ -268,7 +288,7 @@ function readRaw(memory: GameMemory): YsRaw | null {
 export const ysSource: GamePlugin = {
     gameId: GAME_ID,
     stateSchemaVersion: 2,
-    capabilities: ['location', 'map_2d', 'stats', 'chat_chips'],
+    capabilities: ['location', 'map_2d', 'inventory', 'stats', 'chat_chips'],
     /* found by its ROM on an emulator's command line */
     supportedBuildIds: new Map([['NYSE.0', { region: 'ys-us (leads checked live against a TAS replay)' }]]),
     executableHints: [],

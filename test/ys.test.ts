@@ -33,15 +33,24 @@ describe("Yoshi's Story", () => {
         expect(ysState({ ...RAW, scene: 3 }, 0)).toBeNull();
     });
 
-    it('counts fruit, melons, petals, score and cleared levels', () => {
+    it('counts fruit, melons, petals, score, Yoshi colour, Lucky Fruit, Special Hearts and cleared levels', () => {
         /* 0x11: 1-1 and 2-1 cleared (bits page * 4 + level), as after the movie's second reset */
-        expect(ysState({ ...RAW, clearedLevels: 0x11 }, 0)?.counters).toEqual({
+        const state = ysState({ ...RAW, clearedLevels: 0x11, luckyFruit: 2, specialHearts: 3 }, 0);
+        expect(state?.counters).toEqual({
+            yoshiColour: 0,
             fruit: 10,
             melons: 9,
             petals: 8,
             score: 165,
             levelsCleared: 2,
+            luckyFruit: 2,
+            specialHearts: 3,
         });
+        expect(state?.inventory).toEqual(['yoshi_green']);
+        expect(ysPack.describeState?.(state!)).toEqual([
+            'level p1-1 (Green Yoshi)',
+            '10 of 30 fruit eaten, 9 melons, 8 petals, score 165, 3/3 special hearts, lucky fruit: Watermelon',
+        ]);
         expect(ysState({ ...RAW, scene: SCENES.STORYBOOK, clearedLevels: 0x1 }, 0)?.counters).toEqual({ levelsCleared: 1 });
     });
 
@@ -60,11 +69,14 @@ describe("Yoshi's Story", () => {
         c.write(YS.score, 4, 18);
         c.write(YS.currentYoshi, 4, 2);
         c.write(YS.petals + 2 * 4, 4, 5);
+        c.write(YS.luckyFruit, 4, 1); // Banana
+        c.write(YS.specialHearts, 4, 2);
         c.write(YS.clearedLevels, 4, 1);
         expect(ysSource.createSession(c.memory)?.poll()).toMatchObject({
             phase: 'in_stage',
             locationId: 'p2-1',
-            counters: { fruit: 3, melons: 2, petals: 5, score: 18, levelsCleared: 1 },
+            inventory: ['yoshi_yellow'],
+            counters: { yoshiColour: 2, fruit: 3, melons: 2, petals: 5, score: 18, luckyFruit: 1, specialHearts: 2, levelsCleared: 1 },
         });
     });
 

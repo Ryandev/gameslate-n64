@@ -129,7 +129,7 @@ const SPECS = [
         id: 'yoshis-story',
         title: "Yoshi's Story",
         romIds: ['NYSE.0'],
-        capabilities: [...CAPABILITIES, 'map_2d'],
+        capabilities: [...CAPABILITIES, 'map_2d', 'inventory'],
         locations: ysLocations(),
     },
     {

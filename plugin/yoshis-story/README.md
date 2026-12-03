@@ -30,17 +30,17 @@ map:
     customNotes: true
     wayfinding: false
 panels:
-  vitals: [petals, fruit, melons, score, levelsCleared]
+  vitals: [petals, fruit, melons, specialHearts, score, levelsCleared]
   inventory:
-    items: none
-    equipment: false
+    items: full
+    equipment: true
     counters: true
     icons: none
   missions:
     main: false
     side: false
     collectibles: false
-  reference: [basics]
+  reference: [yoshis, basics]
   timelines: false
   ai:
     stateFacts: true
@@ -63,12 +63,13 @@ panels:
 
 ## Vitals, Inventory, Missions & Reference
 
-- **Vitals & Counters**: Current Yoshi's Smile Meter petals (`0..8`), fruit eaten (`0..30`), melons among them, stage/run score, and number of levels cleared in the run.
-- **Reference & AI**: Melon/Scoring basics, live fruit/melon/petal facts, and course tips chips.
+- **Vitals, Team & Counters**: Active Yoshi colour (`Green`, `Red`, `Yellow`, `Blue`, `Light Blue`, `Pink`, `White`, `Black`, highlighted in the Yoshi Team grid), Smile Meter petals (`0..8`), fruit eaten (`0..30`), melons among them, Special Hearts (`0..3`), active Lucky Fruit (`Apple`, `Banana`, `Watermelon`, `Grapes`, `Melon`), stage/run score, and number of levels cleared.
+- **Reference & AI**: Yoshi colour favorite-fruit bonuses, Melon & Special Heart rules, live fruit/melon/petal/heart facts, and Melon & Special Heart prompt chips.
 
 ## Known Gaps
 
-- Active Yoshi colour name, Lucky Fruit type label, and pause-menu detection are not yet surfaced in panels.
+- Pause-menu detection is not yet distinguished from active stage play (`in_stage`).
+- Yoshi colours: Green (0), Blue (3) and Light Blue (4) are checked against TAS snapshots (the Yoshi on screen against `currentYoshi`), and every Yoshi's favourite fruit against the fruit table (ROM `0xCB0C4C`: a 4-bit taste per Yoshi, read by `func_8002B470`). Red (1) and Pink (5) both favour apples, and White (6) and Black (7) every fruit; which of each pair is which is not yet seen on screen, so only those labels could be swapped.
 
 ## Verification
 

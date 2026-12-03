@@ -41,6 +41,46 @@ export const YS_COURSE_SPECS: readonly YsCourseSpec[] = COURSE_TITLES.flatMap((c
     })),
 );
 
+export interface YsYoshiColour {
+    index: number;
+    slug: string;
+    name: string;
+    favoriteFruit: string;
+}
+
+/*
+ * Favourite fruits from the fruit table at ROM `0xCB0C4C` (a word per fruit, a 4-bit taste per
+ * Yoshi, 4 = favourite), read through `D_8009DF44`/`D_8009DF64[yoshi]` by `func_8002B470`.
+ * Indices 0 (green), 3 (blue) and 4 (light blue) are checked against TAS snapshots of the Yoshi on
+ * screen; 1 and 5 (red, pink: apple) and 6 and 7 (white, black: every fruit) are not yet told
+ * apart on screen.
+ */
+export const YOSHI_COLOURS: readonly YsYoshiColour[] = [
+    { index: 0, slug: 'green', name: 'Green Yoshi', favoriteFruit: 'Watermelon (and Melons)' },
+    { index: 1, slug: 'red', name: 'Red Yoshi', favoriteFruit: 'Apple (and Melons)' },
+    { index: 2, slug: 'yellow', name: 'Yellow Yoshi', favoriteFruit: 'Banana (and Melons)' },
+    { index: 3, slug: 'blue', name: 'Blue Yoshi', favoriteFruit: 'Grapes (and Melons)' },
+    { index: 4, slug: 'light-blue', name: 'Light Blue Yoshi', favoriteFruit: 'Grapes (and Melons)' },
+    { index: 5, slug: 'pink', name: 'Pink Yoshi', favoriteFruit: 'Apple (and Melons)' },
+    { index: 6, slug: 'white', name: 'White Yoshi', favoriteFruit: 'All fruits!' },
+    { index: 7, slug: 'black', name: 'Black Yoshi', favoriteFruit: 'All fruits!' },
+];
+
+export const YOSHI_DISPLAY: Readonly<Record<string, string>> = Object.fromEntries(
+    YOSHI_COLOURS.map(y => [String(y.index), y.name]),
+);
+
+/* Verified from `func_8002B088` (`1E360.s:15475-15505`, `0x4030..0x4034` -> `0..4`). */
+export const FRUIT_NAMES: Readonly<Record<number, string>> = {
+    0: 'Apple',
+    1: 'Banana',
+    2: 'Watermelon',
+    3: 'Grapes',
+    4: 'Melon',
+};
+
+export const LUCKY_FRUIT_DISPLAY: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(FRUIT_NAMES));
+
 /** `castId` values verified in `1E360.s:15461-15661` and `6DBC0.s:98-128`. */
 export const CAST_YOSHI = 0x4001;
 export const MELON_CAST_IDS: ReadonlySet<number> = new Set([0x4034, 0x45bc, 0x45bf, 0x45f3]);
