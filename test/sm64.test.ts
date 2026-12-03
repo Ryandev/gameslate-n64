@@ -13,6 +13,8 @@ const NO_STARS = { flags: 0, courseStars: Array<number>(C.COURSE_COUNT).fill(0),
 
 const RAW: Sm64Raw = {
     inLevel: true,
+    demo: false,
+    credits: false,
     playMode: 0,
     courseNum: COURSE_BOB,
     actNum: 2,
@@ -60,7 +62,10 @@ describe('Super Mario 64 state', () => {
         ['inside the castle', { ...RAW, courseNum: C.COURSE_NONE, levelNum: C.LEVEL_CASTLE }, { locationId: 'castle-inside' }],
         ['the castle grounds', { ...RAW, courseNum: C.COURSE_NONE, levelNum: C.LEVEL_CASTLE_GROUNDS }, { locationId: 'castle-grounds' }],
         ['the courtyard', { ...RAW, courseNum: C.COURSE_NONE, levelNum: C.LEVEL_CASTLE_COURTYARD }, { locationId: 'castle-courtyard' }],
-        ['the ending', { ...RAW, courseNum: C.COURSE_CAKE_END, levelNum: C.LEVEL_ENDING }, { phase: 'cutscene', locationId: 'ending' }],
+        /* the cake ending spawns no Mario */
+        ['the ending', { ...RAW, inLevel: false, courseNum: C.COURSE_CAKE_END, levelNum: C.LEVEL_ENDING }, { phase: 'cutscene', locationId: 'ending' }],
+        ["the title's attract demo", { ...RAW, demo: true }, { phase: 'menu', locationId: 'menus', position: null, counters: {}, inventory: [] }],
+        ['the credits flythrough', { ...RAW, credits: true }, { phase: 'cutscene', locationId: 'bob', position: null }],
         ['a bonus course', { ...RAW, courseNum: COURSE_PSS }, { locationId: 'pss' }],
     ])('reads %s', (_, raw, expected) => {
         expect(sm64State(raw, 0)).toMatchObject(expected);
@@ -80,9 +85,26 @@ describe('Super Mario 64 state', () => {
         expect(sm64State({ ...RAW, courseNum: COURSE_PSS }, 0).counters).not.toHaveProperty('act');
     });
 
-    it('keeps the saved stars on the menus, and drops what Mario holds', () => {
-        const state = sm64State({ ...RAW, inLevel: false, save: withStars(COURSE_BOB, 0x7f) }, 0);
+    it('leaves the save out on the menus, where no file has been chosen yet', () => {
+        const save = { ...withStars(COURSE_BOB, 0x7f), flags: C.SAVE_FLAG_HAVE_WING_CAP };
+        const state = sm64State({ ...RAW, inLevel: false, save }, 0);
+        expect(state.counters).toEqual({});
+        expect(state.inventory).toEqual([]);
+        expect(state.flags).toEqual({});
+    });
+
+    it('keeps the save in the ending, once a file has been played', () => {
+        const state = sm64State({ ...RAW, inLevel: false, levelNum: C.LEVEL_ENDING, courseNum: C.COURSE_CAKE_END, save: withStars(COURSE_BOB, 0x7f) }, 0);
         expect(state.counters).toEqual({ savedStars: 7 });
+    });
+
+    it('refuses a level that is neither a course nor the castle', () => {
+        const LEVEL_UNKNOWN_1 = 1;
+        expect(() => sm64State({ ...RAW, courseNum: C.COURSE_NONE, levelNum: LEVEL_UNKNOWN_1 }, 0)).toThrow(/level 1 has no course/);
+    });
+
+    it('refuses a health word outside the power meter', () => {
+        expect(() => sm64State({ ...RAW, mario: { ...RAW.mario, health: 0x900 } }, 0)).toThrow(/health 0x900/);
     });
 
     it('puts the cap switches and keys in the inventory, a used key included', () => {
@@ -93,6 +115,12 @@ describe('Super Mario 64 state', () => {
     it('flags the cap Mario is wearing', () => {
         expect(sm64State({ ...RAW, mario: { ...RAW.mario, flags: C.MARIO_METAL_CAP } }, 0).flags.metalCapOn).toBe(true);
         expect(sm64State(RAW, 0).flags).not.toHaveProperty('metalCapOn');
+        /* the flag can stay set after Mario leaves the level */
+        expect(sm64State({ ...RAW, inLevel: false, mario: { ...RAW.mario, flags: C.MARIO_METAL_CAP } }, 0).flags).not.toHaveProperty('metalCapOn');
+    });
+
+    it("refuses a save without a main course's coin score", () => {
+        expect(() => sm64State({ ...RAW, save: { ...NO_STARS, coinScores: [] } }, 0)).toThrow(/no coin score for course 1/);
     });
 
     it('turns the s16 yaw into degrees', () => {
@@ -123,6 +151,24 @@ describe('the Super Mario 64 pack', () => {
             'stars still to get here: Big Bob-omb on the Summit',
         ]);
     });
+
+    it('tells the AI only where it is on the menus, and the cap Mario wears', () => {
+        expect(sm64Pack.describeState?.(sm64State({ ...RAW, inLevel: false }, 0))).toEqual(['the menus']);
+        expect(sm64Pack.describeState?.(sm64State({ ...RAW, mario: { ...RAW.mario, flags: C.MARIO_METAL_CAP } }, 0))).toContain('wearing the metal cap');
+    });
+
+    it.each([
+        ['star-hint', 'on a course', RAW, 'met'],
+        ['star-hint', 'in the castle', { ...RAW, courseNum: C.COURSE_NONE, levelNum: C.LEVEL_CASTLE }, 'unknown'],
+        ['low-power', 'at 3 wedges', { ...RAW, mario: { ...RAW.mario, health: 0x3ff } }, 'met'],
+        ['low-power', 'at 4 wedges', { ...RAW, mario: { ...RAW.mario, health: 0x400 } }, 'unmet'],
+        ['low-power', 'on the menus', { ...RAW, inLevel: false, mario: { ...RAW.mario, health: 0xff } }, 'unknown'],
+        /* chips show only when `met`: no act or power counter there reads `unknown`, which hides them */
+    ])('offers the %s chip %s: %s', (id, _, raw, expected) => {
+        const chip = sm64Pack.catalogue.chips.find(c => c.id === id);
+        expect(chip?.when).toBeDefined();
+        expect(chip?.when && evaluate(chip.when, sm64State(raw, 0))).toBe(expected);
+    });
 });
 
 describe('Super Mario 64 memory', () => {
@@ -150,6 +196,31 @@ describe('Super Mario 64 memory', () => {
             position: { z: -1234.5 },
             counters: { wedges: 5, coins: 33, lives: 7, act: 1, savedStars: 2 },
             flags: { star_bob_1: true, star_bob_2: false, star_bob_3: true },
+        });
+    });
+
+    it('reads the pause, heading, held stars, worn cap and the save flags and coin scores', () => {
+        const c = console64('NSME.0');
+        const M = 'struct MarioState';
+        const F = 'struct SaveFile';
+        c.write(S.gMarioObject, 4, 0x80361000);
+        c.write(S.sCurrPlayMode, 2, 2);
+        c.write(S.gCurrCourseNum, 2, COURSE_BOB);
+        c.write(S.gCurrLevelNum, 2, C.LEVEL_BOB);
+        c.write(S.gCurrSaveFileNum, 2, 1);
+        /* pitch first, then yaw: a read of the wrong word would give 45 degrees, not 90 */
+        c.write(S.gMarioStates + O[`${M}.faceAngle`], 2, 0x2000);
+        c.write(S.gMarioStates + O[`${M}.faceAngle`] + 2, 2, 0x4000);
+        c.write(S.gMarioStates + O[`${M}.numStars`], 2, 42);
+        c.write(S.gMarioStates + O[`${M}.flags`], 4, C.MARIO_WING_CAP);
+        c.write(S.gSaveBuffer + O[`${F}.flags`], 4, C.SAVE_FLAG_HAVE_KEY_1 | C.SAVE_FLAG_COLLECTED_TOAD_STAR_1);
+        c.write(S.gSaveBuffer + O[`${F}.courseCoinScores`], 1, 104);
+        expect(sm64Source.createSession(c.memory)?.poll()).toMatchObject({
+            phase: 'paused',
+            position: { headingDeg: 90 },
+            inventory: ['basement-key'],
+            counters: { stars: 42, coinScore: 104 },
+            flags: { wingCapOn: true, star_castle_1: true, basementKey: true },
         });
     });
 

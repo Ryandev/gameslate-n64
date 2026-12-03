@@ -54,7 +54,9 @@
     "sCurrPlayMode",
     "gMenuMode",
     "gMarioObject",
-    "gCurrentArea"
+    "gCurrentArea",
+    "gCurrDemoInput",
+    "gCurrCreditsEntry"
   ],
   "offsets": [
     "struct MarioState.action",

@@ -20,6 +20,8 @@ export const SYMBOLS = {
     gMenuMode: 0x803314f8,
     gMarioObject: 0x80361158,
     gCurrentArea: 0x8032ddcc,
+    gCurrDemoInput: 0x8032d5f0,
+    gCurrCreditsEntry: 0x8032ddd0,
 } as const;
 
 export const OFFSETS = {

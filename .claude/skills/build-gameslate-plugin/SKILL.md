@@ -475,7 +475,18 @@ the plugin repos) in the same change as the fix. The next game should not have t
   pointer aims at) when one variable isn't enough.
 - **Attract demos** run the real game loop with the demo's own data (Paper Mario's demo story,
   Dr. Mario's demo bottles, Smash's auto-demo and openings): find the flag or scene that marks
-  them before trusting any value, and make them read as the title.
+  them before trusting any value, and make them read as the title. Credits that fly through real
+  levels are the same trap (Super Mario 64: `gCurrDemoInput` marks the demos, which play real
+  courses on file 1; `gCurrCreditsEntry` marks the credits flythrough). Grep the decomp for the
+  checks the game itself makes before it saves or counts (`save_file.c` skips both).
+- **"No player" is not always "a menu".** Super Mario 64's cake ending spawns no Mario, so a
+  phase that tested "Mario exists" first sent the ending to the title screen; the unit test fed
+  the ending with Mario present, a state the game never makes. Read the level script of every
+  screen you name, and test each row with the values the game really holds there.
+- **Before a file is chosen, the save index is stale.** Super Mario 64's `gCurrSaveFileNum` starts
+  at 1 and keeps the last file after Save & Quit, so file select showed file 1's stars as fact.
+  Leave save-derived flags and counters out until a file is entered (an absent flag reads as
+  untracked), and keep them where a file is known (in play, the ending).
 - **The game mode can be a function pointer:** when the decomp keeps the current mode in a
   file-static the symbol maps don't list, read the mode table instead (Paper Mario:
   `gMainGameMode[0].step` equals a `state_step_*` symbol).

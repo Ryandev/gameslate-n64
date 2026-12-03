@@ -1,5 +1,5 @@
 import type { CatalogueMission, GamePack } from '@gameslate/sdk';
-import { GAME_ID, MAX_WEDGES } from './source.js';
+import { GAME_ID, MAX_WEDGES, type Sm64SaveFlag } from './source.js';
 import { CASTLE_STARS, castleStarFlag, SM64_COURSES, starFlag, TOTAL_STARS } from './stars.js';
 
 /*
@@ -32,7 +32,7 @@ const castleMissions: CatalogueMission[] = CASTLE_STARS.map((title, bit) => ({
 
 /* Star doors: the stars each needs (oBhvParams >> 24) and the save flag its unlocking sets, from
  * get_door_save_file_flag and interact_door (interaction.c); the endless stairs set none */
-const DOORS: ReadonlyArray<{ id: string; stars: number; opens: string; flag?: string }> = [
+const DOORS: ReadonlyArray<{ id: string; stars: number; opens: string; flag?: Sm64SaveFlag }> = [
     { id: 'pss', stars: 1, opens: "The Princess's Secret Slide", flag: 'pssDoorUnlocked' },
     { id: 'wf', stars: 1, opens: "Whomp's Fortress", flag: 'wfDoorUnlocked' },
     { id: 'jrb', stars: 3, opens: 'Jolly Roger Bay', flag: 'jrbDoorUnlocked' },
@@ -121,7 +121,8 @@ export const sm64Pack: GamePack = {
     },
     describeState: state => {
         const c = state.counters ?? {};
-        const facts = [`${placeName(state.locationId)}`, `${c.savedStars ?? '?'} of ${TOTAL_STARS} stars saved`];
+        /* no saved stars on the menus: no file has been chosen */
+        const facts = [placeName(state.locationId), ...(c.savedStars !== undefined ? [`${c.savedStars} of ${TOTAL_STARS} stars saved`] : [])];
         if (state.phase !== 'in_stage' && state.phase !== 'paused') return facts;
         const course = SM64_COURSES.find(k => k.slug === state.locationId);
         const missing = course ? course.stars.filter((_, bit) => !state.flags[starFlag(course.slug, bit)]) : [];

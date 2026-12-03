@@ -1,7 +1,7 @@
 /*
  * Super Mario 64's 120 Power Stars as the save file holds them (src/game/save_file.c,
  * save_file_get_star_flags): course c's stars are bits of courseStars[c - 1] (bit 6 is a main
- * course's 100-coin star; the byte's top bit is the course's cannon), and the castle's five
+ * course's 100-coin star; bit 7 of courseStars[c], the next course's byte, is course c's cannon), and the castle's five
  * secret stars are bits 24..28 of the file's flags (SAVE_FLAG_COLLECTED_TOAD_STAR_1 on).
  *
  * Course numbers and order are levels/course_defines.h; the star names are the act names the
