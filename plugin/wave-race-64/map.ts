@@ -136,20 +136,32 @@ export function courseLandmarks(layouts: Layouts, course: number): MapLandmark[]
     return pins;
 }
 
+/* Corners other than p0 come out of a plane solve, so a triangle lying on the water line can be a
+ * hair either side of it: within this many world units counts as on it */
+const WATER_EPSILON = 1e-3;
+
+export type WaterLevel = 'shallows' | 'shore' | 'land';
+
+/** Where a ground triangle sits against the water line: under it, across it, or above it. */
+export function waterLevel(t: CourseTerrain['ground'][number]): WaterLevel {
+    const ys = t.map(c => c[1]);
+    if (Math.max(...ys) <= WATER_Y + WATER_EPSILON) return 'shallows';
+    if (Math.min(...ys) >= WATER_Y - WATER_EPSILON) return 'land';
+    return 'shore';
+}
+
 /* each ground triangle by where it sits against the water line */
 function terrainLayers(terrain: CourseTerrain, p: Projection): FloorplanDrawing['layers'] {
     const tri = (t: CourseTerrain['ground'][number]) => `M${t.map(c => at(p, c[0], c[2])).join('L')}Z`;
-    const byLevel = (keep: (lowY: number, highY: number) => boolean) => {
-        const paths = terrain.ground
-            .filter(t => keep(Math.min(...t.map(c => c[1])), Math.max(...t.map(c => c[1]))))
-            .map(tri);
+    const byLevel = (level: WaterLevel) => {
+        const paths = terrain.ground.filter(t => waterLevel(t) === level).map(tri);
         return paths.length > 0 ? [paths.join('')] : [];
     };
     const walls = terrain.walls.map(w => `M${at(p, w.x1, w.z1)}L${at(p, w.x2, w.z2)}`);
     const layers: FloorplanDrawing['layers'] = [
-        { fill: COLOURS.shallows, paths: byLevel((_, high) => high <= WATER_Y) },
-        { fill: COLOURS.shore, paths: byLevel((low, high) => low < WATER_Y && high > WATER_Y) },
-        { fill: COLOURS.land, paths: byLevel(low => low >= WATER_Y) },
+        { fill: COLOURS.shallows, paths: byLevel('shallows') },
+        { fill: COLOURS.shore, paths: byLevel('shore') },
+        { fill: COLOURS.land, paths: byLevel('land') },
         { stroke: COLOURS.wall, strokeWidth: 2.5, strokeOpacity: 0.9, lineCap: 'round', paths: walls },
     ];
     return layers.filter(layer => layer.paths.length > 0);

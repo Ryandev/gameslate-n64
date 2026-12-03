@@ -412,6 +412,10 @@ the plugin repos) in the same change as the fix. The next game should not have t
   answers "what floor is under this point" or "push this point out of a wall", and read what it
   reads. Rebuild a triangle stored as planes (normal, edge planes, distance) by meeting the planes,
   and check each one against the game's own inside test.
+- **Dump the real "empty" record before you write the empty check.** A review asked for Wave Race
+  64's "no ground" to be "all eight header words zero"; Port Blue's header has zero extents but
+  still names an 8 x 6 grid, so that check would have thrown on a real course. Match the empty
+  case to what the game's own empty data holds, and test it on the ROM.
 - **Two cheat lists that disagree are not evidence.** Quest 64's element bytes are Fire, Earth,
   Water, Wind in one Action Replay list, and Fire, Water, Wind, Earth in another site's table.
   Leave the values unnamed and say what run would settle it. Count claims from the log, too:

@@ -5,8 +5,8 @@ import { readRom } from '../plugin/rom.js';
 import { SIZES, OFFSETS as O, SYMBOLS as S } from '../plugin/wave-race-64/addresses.js';
 import { wr64Extractor } from '../plugin/wave-race-64/assets.js';
 import { buoyColour, classOf, laneOf, onMainLine, readCourseLayouts, type CourseNode } from '../plugin/wave-race-64/course.js';
-import { courseLandmarks, courseToLocation, type Layouts } from '../plugin/wave-race-64/map.js';
-import { readCourseTerrain, type CourseTerrain } from '../plugin/wave-race-64/terrain.js';
+import { courseLandmarks, courseToLocation, waterLevel, type Layouts } from '../plugin/wave-race-64/map.js';
+import { groundCorners, meet, readCourseTerrain, readGroundRecords, type CourseTerrain, type Vec3 } from '../plugin/wave-race-64/terrain.js';
 
 const NO_TERRAIN: CourseTerrain = { walls: [], ground: [] };
 
@@ -107,10 +107,32 @@ function syntheticRom(lists: Partial<Record<'normal' | 'hard' | 'expert', number
 }
 
 /*
- * One wall, (-1000, -500) to (1000, -500), and one flat ground triangle at y 10 with corners
- * (0, 0), (1000, 0), (0, 1000) in x/z, laid out as terrain.ts reads them: each grid has one cell.
+ * Two walls and two ground triangles over two-cell grids, laid out as terrain.ts reads them. Both
+ * cells name wall 1 and triangle 0; the second also names wall 2 and triangle 1, so the reader
+ * must step per cell and keep each once.
+ *
+ * - wall 1 (-1000, -500) to (1000, -500); wall 2 (1000, -500) to (1000, 500)
+ * - triangle 0: flat at y 10, corners (0, 0), (1000, 0), (0, 1000) in x/z
+ * - triangle 1: SLOPE, sloped across the water line, built by groundRecord
  */
-const TERRAIN = { wallHeader: 0x800, wallRecords: 0x840, wallLists: 0x880, wallGrid: 0x890, groundHeader: 0x900, groundRecords: 0x940, groundLists: 0x980, groundGrid: 0x990 };
+const TERRAIN = { wallHeader: 0x800, wallRecords: 0x840, wallLists: 0x8a0, wallGrid: 0x8c0, groundHeader: 0x900, groundRecords: 0x940, groundLists: 0x9c0, groundGrid: 0x9e0 };
+const SLOPE: readonly [Vec3, Vec3, Vec3] = [[2000, -20, 0], [3000, 30, 300], [2200, 10, 1000]];
+
+const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const towards = (e: Vec3, v: Vec3, sign: number): Vec3 => (Math.sign(dot(e, v)) === sign ? e : [-e[0], -e[1], -e[2]]);
+
+/* A ground record for triangle A, B, C, written from the game's inside test (terrain.ts): E1 is
+ * the edge A-B, E2 the edge A-C, E3 the edge B-C at distance d */
+function groundRecord([A, B, C]: readonly [Vec3, Vec3, Vec3]): number[] {
+    const n = towards(cross(sub(B, A), sub(C, A)), [0, 1, 0], 1);
+    const e1 = towards(cross(n, sub(B, A)), sub(A, C), 1);
+    const e2 = towards(cross(n, sub(C, A)), sub(A, B), 1);
+    const e3 = towards(cross(n, sub(C, B)), sub(A, B), -1);
+    return [...A, ...n, ...e1, ...e2, ...e3, dot(e3, sub(A, B))];
+}
+
 function writeTerrain(v: DataView, rom: (vram: number) => number, loadAt: number, fileRom: number, course: number) {
     const point = (table: number, offset: number) => v.setUint32(rom(table + course * 4), loadAt + offset);
     const ints = (at: number, values: number[]) => values.forEach((n, i) => v.setInt32(fileRom + at + i * 4, n));
@@ -120,22 +142,24 @@ function writeTerrain(v: DataView, rom: (vram: number) => number, loadAt: number
     point(S.D_800D69FC, TERRAIN.wallLists);
     point(S.D_800D6A2C, TERRAIN.wallGrid);
     /* minX, maxX, sizeX, minZ, maxZ, sizeZ, cellsX, (row shift), cellsZ */
-    ints(TERRAIN.wallHeader, [-2000, 2000, 4000, -2000, 2000, 4000, 1, 0, 1]);
-    /* record 1: x0, z0, normal, tangent, length */
+    ints(TERRAIN.wallHeader, [-2000, 2000, 4000, -2000, 2000, 4000, 2, 0, 1]);
+    /* records 1 and 2: x0, z0, normal, tangent, length */
     floats(TERRAIN.wallRecords + 0x20, [-1000, -500, 0, 1, 1, 0, 2000, 0]);
-    v.setUint8(fileRom + TERRAIN.wallLists, 1);
-    v.setInt16(fileRom + TERRAIN.wallGrid, 0);
+    floats(TERRAIN.wallRecords + 0x40, [1000, -500, -1, 0, 0, 1, 1000, 0]);
+    [1, 0, 2, 1, 0].forEach((n, i) => v.setUint8(fileRom + TERRAIN.wallLists + i, n));
+    [0, 2].forEach((n, i) => v.setInt16(fileRom + TERRAIN.wallGrid + i * 2, n));
     point(S.D_800D6B1C, TERRAIN.groundHeader);
     point(S.D_800D6B4C, TERRAIN.groundRecords);
     point(S.D_800D6B7C, TERRAIN.groundLists);
     point(S.D_800D6BAC, TERRAIN.groundGrid);
     /* minX, minZ, maxX, maxZ, sizeX, sizeZ, cellsX, cellsZ */
-    ints(TERRAIN.groundHeader, [-2000, -2000, 2000, 2000, 4000, 4000, 1, 1]);
+    ints(TERRAIN.groundHeader, [-2000, -2000, 2000, 2000, 4000, 4000, 2, 1]);
     /* p0, normal (up), E1 (edge along x: inside is +z), E2 (edge along z: inside is +x), E3 (x + z), d */
     floats(TERRAIN.groundRecords, [0, 10, 0, 0, 1, 0, 0, 0, -1, -1, 0, 0, 1, 0, 1, -1000]);
-    /* entry 1 is triangle 0; the reader starts one entry after the cell's number */
-    v.setUint16(fileRom + TERRAIN.groundLists, 1);
-    v.setUint16(fileRom + TERRAIN.groundGrid, 0);
+    floats(TERRAIN.groundRecords + 0x40, groundRecord(SLOPE));
+    /* entries hold triangle + 1; the cells start at entries 0 and 2 */
+    [1, 0, 2, 1, 0].forEach((n, i) => v.setUint16(fileRom + TERRAIN.groundLists + i * 2, n));
+    [0, 2].forEach((n, i) => v.setUint16(fileRom + TERRAIN.groundGrid + i * 2, n));
 }
 
 const LOOP = [
@@ -248,21 +272,74 @@ describe('a course map', () => {
 });
 
 describe("a course's terrain (the collision data, terrain.ts)", () => {
-    it('reads its walls and rebuilds each ground triangle from its planes', () => {
+    const rounded = (t: readonly Vec3[] | undefined) => t?.map(c => c.map(n => Math.round(n) + 0));
+    const synthRom = (edit: (v: DataView, at: number) => void) => {
+        const synth = syntheticRom({ normal: LOOP });
+        edit(synth.v, synth.FILE_ROM);
+        return readRom(file('wr64.z64', synth.bytes));
+    };
+
+    it('reads each wall and triangle the grid cells name, once and in order', () => {
         const terrain = readCourseTerrain(syntheticRom({ normal: LOOP }).rom, SUNNY_BEACH);
-        expect(terrain.walls).toEqual([{ x1: -1000, z1: -500, x2: 1000, z2: -500 }]);
-        expect(terrain.ground).toHaveLength(1);
-        const corners = terrain.ground[0]?.map(c => c.map(n => Math.round(n) + 0));
-        expect(corners).toEqual([
-            [0, 10, 0],
-            [1000, 10, 0],
-            [0, 10, 1000],
+        expect(terrain.walls).toEqual([
+            { x1: -1000, z1: -500, x2: 1000, z2: -500 },
+            { x1: 1000, z1: -500, x2: 1000, z2: 500 },
+        ]);
+        expect(terrain.ground.map(rounded)).toEqual([
+            [
+                [0, 10, 0],
+                [1000, 10, 0],
+                [0, 10, 1000],
+            ],
+            SLOPE,
         ]);
     });
 
-    it('has no ground where the header is all zero (Port Blue)', () => {
+    it('rebuilds a sloped triangle from its planes, corners in p0, E1, E2 order', () => {
+        expect(rounded(groundCorners(groundRecord(SLOPE)))).toEqual(SLOPE);
+    });
+
+    it('refuses planes that do not meet in a point', () => {
+        expect(() => meet([[0, 1, 0], [0, 2, 0], [1, 0, 0]], [0, 0, 0])).toThrow(/do not meet/);
+    });
+
+    it('refuses a table that points outside its file', () => {
         const synth = syntheticRom({ normal: LOOP });
-        for (let i = 0; i < 8; i++) synth.v.setInt32(synth.FILE_ROM + TERRAIN.groundHeader + i * 4, 0);
+        synth.v.setUint32(synth.rom_(S.D_800D6B4C + SUNNY_BEACH * 4), 0x80000000);
+        expect(() => readCourseTerrain(readRom(file('wr64.z64', synth.bytes)), SUNNY_BEACH)).toThrow(/0x80000000 is outside its file/);
+    });
+
+    it('refuses a course whose wall lists are all empty', () => {
+        const rom = synthRom((v, at) => [0, 2].forEach(i => v.setUint8(at + TERRAIN.wallLists + i, 0)));
+        expect(() => readCourseTerrain(rom, SUNNY_BEACH)).toThrow(/no walls/);
+    });
+
+    it('refuses a ground header that is zero in only one field', () => {
+        const rom = synthRom((v, at) => v.setInt32(at + TERRAIN.groundHeader + 0x10, 0));
+        expect(() => readCourseTerrain(rom, SUNNY_BEACH)).toThrow(/ground grid header is inconsistent/);
+    });
+
+    it('refuses a ground triangle whose corners are not numbers', () => {
+        const rom = synthRom((v, at) => v.setFloat32(at + TERRAIN.groundRecords + 0x40, NaN));
+        expect(() => readCourseTerrain(rom, SUNNY_BEACH)).toThrow(/ground triangle 1 has no corners/);
+    });
+
+    /* y values for each corner; within 1e-3 of the water counts as on it */
+    it.each([
+        ['under the water', [-10, -10, -10], 'shallows'],
+        ['across the water line', [-10, 10, 10], 'shore'],
+        ['above the water', [10, 10, 10], 'land'],
+        ['flat on the water line', [0, 0, 0], 'shallows'],
+        ['on the line within float noise', [1e-9, -1e-9, 0], 'shallows'],
+        ['rising from the water line', [0, 5, 10], 'land'],
+    ])('puts a triangle %s in the %s layer', (_, ys, level) => {
+        const [a = 0, b = 0, c = 0] = ys;
+        expect(waterLevel([[0, a, 0], [1, b, 0], [0, c, 1]])).toBe(level);
+    });
+
+    it("has no ground where the header's extents are all zero (Port Blue)", () => {
+        const synth = syntheticRom({ normal: LOOP });
+        for (let i = 0; i < 6; i++) synth.v.setInt32(synth.FILE_ROM + TERRAIN.groundHeader + i * 4, 0);
         expect(readCourseTerrain(readRom(file('wr64.z64', synth.bytes)), SUNNY_BEACH).ground).toEqual([]);
     });
 
@@ -272,17 +349,23 @@ describe("a course's terrain (the collision data, terrain.ts)", () => {
         expect(() => readCourseTerrain(readRom(file('wr64.z64', synth.bytes)), SUNNY_BEACH)).toThrow(/wall grid header/);
     });
 
+    it('refuses a wall that is not a number', () => {
+        const synth = syntheticRom({ normal: LOOP });
+        synth.v.setFloat32(synth.FILE_ROM + TERRAIN.wallRecords + 0x20, NaN);
+        expect(() => readCourseTerrain(readRom(file('wr64.z64', synth.bytes)), SUNNY_BEACH)).toThrow(/wall 1 is not a number/);
+    });
+
     it('refuses a ground list that runs past the file', () => {
         const synth = syntheticRom({ normal: LOOP });
         synth.v.setUint16(synth.FILE_ROM + TERRAIN.groundGrid, 0x7000);
         expect(() => readCourseTerrain(readRom(file('wr64.z64', synth.bytes)), SUNNY_BEACH)).toThrow(/ground list runs past/);
     });
 
-    it('draws land above the water line, and the walls', () => {
+    it('draws the shore and the land, then the walls', () => {
         const terrain = readCourseTerrain(syntheticRom({ normal: LOOP }).rom, SUNNY_BEACH);
         const { drawing } = courseToLocation(layoutsOf(LOOP, [], []), terrain, { course: SUNNY_BEACH, id: 'sunny-beach', name: 'Sunny Beach' });
         expect(AssetOutputSchema.safeParse({ kind: 'floorplan', id: 'sunny-beach', drawing }).success).toBe(true);
-        expect(drawing.layers.map(l => l.fill ?? l.stroke)).toEqual(['#c8b070', '#e0b862', '#2a6f9e', '#e2e8f0', '#facc15']);
+        expect(drawing.layers.map(l => l.fill ?? l.stroke)).toEqual(['#6f8f78', '#c8b070', '#e0b862', '#2a6f9e', '#e2e8f0', '#facc15']);
     });
 });
 
@@ -344,14 +427,16 @@ describe.runIf(ROM_PATH)('a US rev1 ROM', () => {
             name: 'Sunny Beach',
         });
         const [a, , c, , e, f] = location.map?.layers[0]?.affine ?? [];
-        /* on the drawing, and within the band's half width (13 px) plus 2 px of the lanes */
+        /* on the drawing, and within the band's half width (13 px) plus 2 px of the lanes, at the
+         * scale of the lanes alone (the land widens the drawing, which would loosen a pixel test) */
         const u = (a ?? 0) * x + (c ?? 0);
         const v = (e ?? 0) * z + (f ?? 0);
         expect(u).toBeGreaterThan(0);
         expect(u).toBeLessThan(drawing.width);
         expect(v).toBeGreaterThan(0);
         expect(v).toBeLessThan(drawing.height);
-        const scale = a ?? 1;
+        const lanesOnly = courseToLocation(readCourseLayouts(rom, SUNNY_BEACH), NO_TERRAIN, { course: SUNNY_BEACH, id: 'sunny-beach', name: 'Sunny Beach' });
+        const scale = lanesOnly.location.map?.layers[0]?.affine[0] ?? NaN;
         const near = normal.some((p, i) => {
             const q = normal[(i + 1) % normal.length] ?? p;
             const dx = q.x - p.x;
@@ -370,6 +455,23 @@ describe.runIf(ROM_PATH)('a US rev1 ROM', () => {
         expect(readCourseTerrain(rom, 5).ground).toEqual([]);
     });
 
+    /* the rebuilt corners against the game's own inside test (terrain.ts), on the raw records */
+    it.each([0, 1, 2, 3, 4, 5, 6, 7, 8])("puts each ground triangle's centre inside the game's test on course %i", course => {
+        const rom = readRom(file('wr64.z64', bytes));
+        const vec = (r: readonly number[], i: number): Vec3 => [r[i] ?? NaN, r[i + 1] ?? NaN, r[i + 2] ?? NaN];
+        const dot = (x: Vec3, y: Vec3) => x[0] * y[0] + x[1] * y[1] + x[2] * y[2];
+        const outside = readGroundRecords(rom, course).filter(({ record }) => {
+            const t = groundCorners(record);
+            const mean = (k: 0 | 1 | 2) => (t[0][k] + t[1][k] + t[2][k]) / 3;
+            const centre: Vec3 = [mean(0), mean(1), mean(2)];
+            const p0 = vec(record, 0);
+            const off: Vec3 = [p0[0] - centre[0], p0[1] - centre[1], p0[2] - centre[2]];
+            const e3 = dot(vec(record, 12), off);
+            return !(dot(vec(record, 6), off) >= 0 && dot(vec(record, 9), off) >= 0 && (record[15] ?? NaN) <= e3 && e3 < 0);
+        });
+        expect(outside.map(r => r.index)).toEqual([]);
+    });
+
     it.each([
         [-2191, 828],
         [237, 954],
@@ -385,7 +487,7 @@ describe.runIf(ROM_PATH)('a US rev1 ROM', () => {
         const onLand = ground.some(([a, b, c]) => {
             const s = [side(a, b), side(b, c), side(c, a)];
             const inside = s.every(n => n >= 0) || s.every(n => n <= 0);
-            return inside && Math.min(a[1], b[1], c[1]) >= 0;
+            return inside && waterLevel([a, b, c]) === 'land';
         });
         expect(onLand).toBe(false);
     });

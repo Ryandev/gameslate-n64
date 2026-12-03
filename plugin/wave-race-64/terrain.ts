@@ -14,10 +14,10 @@ import { courseFile, romOfMain } from './course.js';
  *   unused. A wall runs from (x0, z0) along the tangent for its length.
  * - Ground (func_8007F448 finds the floor under a point): a header (D_800D6B1C), 0x40-byte
  *   records (D_800D6B4C: f32 p0 x, y, z, normal, three edge planes E1, E2, E3, then d), u16
- *   lists (D_800D6B7C, read from two bytes before: each cell's list starts one entry on) ending in
- *   0 and holding index + 1, and a u16 grid of entry numbers (D_800D6BAC). A point P is inside
+ *   lists (D_800D6B7C; a cell's list starts at the entry it names) ending in 0 and holding
+ *   index + 1, and a u16 grid of entry numbers (D_800D6BAC). A point P is inside
  *   when E1·(p0−P) ≥ 0, E2·(p0−P) ≥ 0 and d ≤ E3·(p0−P) < 0, so the corners are p0 and where the
- *   plane meets E1, E3 and E2, E3. A course with no ground (Port Blue) has an all-zero header.
+ *   plane meets E1, E3 and E2, E3. A course with no ground (Port Blue) has zero extents in its header.
  *
  * Worked out on 2026-12-03 by reading the tables and the code above; every corner rebuilt this
  * way puts its triangle's centre inside the game's own test, on all nine courses.
@@ -26,6 +26,9 @@ import { courseFile, romOfMain } from './course.js';
 const WALL_RECORD_BYTES = 0x20;
 const GROUND_RECORD_BYTES = 0x40;
 const LIST_END = 0;
+/* the header fields read: up to cellsZ at +0x20 (walls) and cellsZ at +0x1C (ground) */
+const WALL_HEADER_BYTES = 0x24;
+const GROUND_HEADER_BYTES = 0x20;
 
 export type Vec3 = readonly [number, number, number];
 
@@ -66,7 +69,14 @@ export function groundCorners(r: readonly number[]): readonly [Vec3, Vec3, Vec3]
     return [p0, corner(e1), corner(e2)];
 }
 
-export function readCourseTerrain(rom: Rom, course: number): CourseTerrain {
+interface Tables {
+    v: DataView;
+    course: number;
+    inFile: (table: number) => number;
+    check: (at: number, bytes: number, what: string) => number;
+}
+
+function tablesOf(rom: Rom, course: number): Tables {
     const file = courseFile(rom, course);
     const v = rom.view;
     const end = file.start + file.size;
@@ -81,14 +91,24 @@ export function readCourseTerrain(rom: Rom, course: number): CourseTerrain {
         if (at < file.start || at + bytes > end) throw new Error(`course ${course}: ${what} runs past its file`);
         return at;
     };
-    return { walls: readWalls(v, course, inFile, check), ground: readGround(v, course, inFile, check) };
+    return { v, course, inFile, check };
 }
 
-type InFile = (table: number) => number;
-type Check = (at: number, bytes: number, what: string) => number;
+export function readCourseTerrain(rom: Rom, course: number): CourseTerrain {
+    const tables = tablesOf(rom, course);
+    const ground = readGround(tables).map(({ index, record }) => {
+        const corners = groundCorners(record);
+        if (!corners.flat().every(Number.isFinite)) throw new Error(`course ${course}: ground triangle ${index} has no corners`);
+        return corners;
+    });
+    return { walls: readWalls(tables), ground };
+}
 
-function readWalls(v: DataView, course: number, inFile: InFile, check: Check): Wall[] {
-    const header = inFile(S.D_800D699C);
+/** Each ground record the grid names, as its 16 floats (p0, normal, E1, E2, E3, d). */
+export const readGroundRecords = (rom: Rom, course: number) => readGround(tablesOf(rom, course));
+
+function readWalls({ v, course, inFile, check }: Tables): Wall[] {
+    const header = check(inFile(S.D_800D699C), WALL_HEADER_BYTES, 'the wall header');
     const h = (offset: number) => v.getInt32(header + offset);
     /* +0 minX, +4 maxX, +8 sizeX, +C minZ, +10 maxZ, +14 sizeZ, +18 cellsX, +20 cellsZ */
     const [minX, maxX, sizeX, minZ, maxZ, sizeZ, cellsX, cellsZ] = [h(0), h(4), h(8), h(0xc), h(0x10), h(0x14), h(0x18), h(0x20)];
@@ -111,26 +131,28 @@ function readWalls(v: DataView, course: number, inFile: InFile, check: Check): W
         const f = (offset: number) => v.getFloat32(at + offset);
         /* +0 x0, +4 z0, +8 normal (unused here), +10 tangent x, +14 tangent z, +18 length */
         const [x0, z0, tx, tz, length] = [f(0), f(4), f(0x10), f(0x14), f(0x18)];
+        if (![x0, z0, tx, tz, length].every(Number.isFinite)) throw new Error(`course ${course}: wall ${index} is not a number`);
         return { x1: x0, z1: z0, x2: x0 + tx * length, z2: z0 + tz * length };
     });
 }
 
-function readGround(v: DataView, course: number, inFile: InFile, check: Check): CourseTerrain['ground'] {
-    const header = inFile(S.D_800D6B1C);
+function readGround({ v, course, inFile, check }: Tables): Array<{ index: number; record: number[] }> {
+    const header = check(inFile(S.D_800D6B1C), GROUND_HEADER_BYTES, 'the ground header');
     const h = (offset: number) => v.getInt32(header + offset);
     /* +0 minX, +4 minZ, +8 maxX, +C maxZ, +10 sizeX, +14 sizeZ, +18 cellsX, +1C cellsZ */
     const [minX, minZ, maxX, maxZ, sizeX, sizeZ, cellsX, cellsZ] = [h(0), h(4), h(8), h(0xc), h(0x10), h(0x14), h(0x18), h(0x1c)];
-    if (sizeX === 0 || sizeZ === 0) return [];
+    /* Port Blue's header: every extent 0, though it still names an 8 x 6 grid */
+    if ([minX, minZ, maxX, maxZ, sizeX, sizeZ].every(word => word === 0)) return [];
     if (minX + sizeX !== maxX || minZ + sizeZ !== maxZ || cellsX <= 0 || cellsZ <= 0)
         throw new Error(`course ${course}: ground grid header is inconsistent`);
     const records = inFile(S.D_800D6B4C);
-    /* func_8007F448 reads each list from the entry after the one the cell names, so the base is
-     * one u16 before the table */
-    const lists = inFile(S.D_800D6B7C) - 2;
+    /* func_8007F448 pre-increments from two bytes before the table, so a cell's list starts at
+     * the entry the cell names */
+    const lists = inFile(S.D_800D6B7C);
     const grid = check(inFile(S.D_800D6BAC), cellsX * cellsZ * 2, 'the ground grid');
     const used = new Set<number>();
     for (let cell = 0; cell < cellsX * cellsZ; cell++) {
-        for (let at = lists + v.getUint16(grid + cell * 2) * 2 + 2; ; at += 2) {
+        for (let at = lists + v.getUint16(grid + cell * 2) * 2; ; at += 2) {
             const entry = v.getUint16(check(at, 2, 'a ground list'));
             if (entry === LIST_END) break;
             used.add(entry - 1);
@@ -138,8 +160,6 @@ function readGround(v: DataView, course: number, inFile: InFile, check: Check): 
     }
     return [...used].sort((a, b) => a - b).map(index => {
         const at = check(records + index * GROUND_RECORD_BYTES, GROUND_RECORD_BYTES, 'a ground triangle');
-        const corners = groundCorners(Array.from({ length: 16 }, (_, i) => v.getFloat32(at + i * 4)));
-        if (!corners.flat().every(Number.isFinite)) throw new Error(`course ${course}: ground triangle ${index} has no corners`);
-        return corners;
+        return { index, record: Array.from({ length: GROUND_RECORD_BYTES / 4 }, (_, i) => v.getFloat32(at + i * 4)) };
     });
 }
