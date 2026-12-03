@@ -1,7 +1,7 @@
 import type { GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
-import { BOARDS, CHARACTERS, MINIGAME_NAMES, OVERLAYS } from './data.js';
+import { BOARDS, CHARACTERS, MINIGAME_NAMES, OVERLAYS, PARTNERS } from './data.js';
 
 /*
  * Mario Party 3, US (ROM header NMVE, version 0). The mariopartyrd/marioparty3 decompilation
@@ -192,6 +192,8 @@ function partnerCounters(n: number, partners: Mp3Player['partners']): Record<str
     const counters: Record<string, number> = {};
     for (const [slot, partner] of [['Front', partners.front], ['Back', partners.back]] as const) {
         if (partner.id === C.PARTNER_NONE) continue;
+        /* enum PARTNERS ends at 11: any other id is not a partner, so the read is wrong */
+        if (PARTNERS[String(partner.id)] === undefined) throw new Error(`Mario Party 3 P${n} ${slot.toLowerCase()} partner ${partner.id} is not in enum PARTNERS`);
         const id = `p${n}${slot}Partner`;
         counters[id] = partner.id;
         counters[`${id}Hp`] = partner.hp;

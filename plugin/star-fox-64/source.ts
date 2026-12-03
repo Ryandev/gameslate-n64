@@ -2,7 +2,7 @@ import type { GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { isComplete, raNote, readField, symbol, type Field } from '../leads.js';
 import { classifyActors, readActors, type RawActor } from './actors.js';
-import { LEVEL_MAPS } from './level.js';
+import { LEVEL_MAPS, SF64_US_1_0, SF64_US_1_1 } from './level.js';
 import { LEVELS, PLANET_BITS, SAVE_SLOTS } from './data.js';
 
 /*
@@ -317,5 +317,5 @@ function sf64SourceFor(buildId: string, region: string, delta: number): GamePlug
     };
 }
 
-export const sf64Source = sf64SourceFor('NFXE.0', 'sf64-us-1.0 (leads and decomp; verified live 2026-11-30)', 0);
-export const sf64Rev1Source = sf64SourceFor('NFXE.1', 'sf64-us-1.1 (the decomp\'s own symbols; not yet seen live)', REV1_DELTA);
+export const sf64Source = sf64SourceFor(SF64_US_1_0, 'sf64-us-1.0 (leads and decomp; verified live 2026-11-30)', 0);
+export const sf64Rev1Source = sf64SourceFor(SF64_US_1_1, 'sf64-us-1.1 (the decomp\'s own symbols; not yet seen live)', REV1_DELTA);

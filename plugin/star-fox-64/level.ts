@@ -13,7 +13,14 @@ import type { Rom } from '../rom.js';
 
 /* gDmaTable by build (tools/comptool.py's file_table_dict): { vrom start, rom start, rom end,
  * compressed } per file. US 1.0 and 1.1 list the same files in the same order (file_names_us). */
-const DMA_TABLES: Readonly<Record<string, number>> = { 'NFXE.0': 0xd9a90, 'NFXE.1': 0xde480 };
+export const SF64_US_1_0 = 'NFXE.0';
+export const SF64_US_1_1 = 'NFXE.1';
+const DMA_TABLES: ReadonlyMap<string, number> = new Map([
+    [SF64_US_1_0, 0xd9a90],
+    [SF64_US_1_1, 0xde480],
+]);
+/** Whether level.ts can read this build's files */
+export const hasDmaTable = (buildId: string | null) => buildId !== null && DMA_TABLES.has(buildId);
 const DMA_ENTRY_BYTES = 0x10;
 /* the table's own entry (index 2) names its offset: how a different ROM is caught */
 const DMA_TABLE_INDEX = 2;
@@ -161,7 +168,7 @@ function dmaEntry(rom: Rom, tableAt: number, index: number): DmaEntry {
 
 /** One file of the ROM as the game loads it: decompressed when the DMA table says so. */
 export function readAssetFile(rom: Rom, file: AssetFile): Uint8Array {
-    const tableAt = DMA_TABLES[rom.buildId];
+    const tableAt = DMA_TABLES.get(rom.buildId);
     if (tableAt === undefined) throw new Error(`no Star Fox 64 DMA table known for ${rom.buildId}`);
     const table = dmaEntry(rom, tableAt, DMA_TABLE_INDEX);
     if (table.vrom !== tableAt) throw new Error(`no Star Fox 64 (${rom.buildId}) DMA table at 0x${tableAt.toString(16).toUpperCase()}`);

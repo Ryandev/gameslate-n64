@@ -8,7 +8,8 @@ import { Q64_MAPS } from './maps.js';
  * ROM (0xD873A0, 0x18 bytes each); test/q64.test.ts checks them against it when Q64_ROM is set.
  */
 
-/* D_8007D19C: beaten bosses, one bit each (func_8000BA0C sets them) */
+/* D_8007D19C: beaten bosses, one bit each (func_8000BA0C sets them). The decomp names it only by
+ * address (in no symbol file), so it is written here rather than taken from addresses.ts */
 export const BOSSES_BEATEN = 0x8007d19c;
 
 export interface Q64Boss {

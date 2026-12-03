@@ -169,6 +169,11 @@ describe('Mario Party 3', () => {
         ]);
     });
 
+    it('refuses a partner id that enum PARTNERS does not have', () => {
+        const raw = { ...DUEL, players: DUEL.players.map((p, i) => (i === 0 ? { ...p, partners: { ...NO_PARTNERS, back: { id: 20, hp: 1, power: 1, cost: 1 } } } : p)) };
+        expect(() => mp3State(raw, 0)).toThrow(/P1 back partner 20 is not in enum PARTNERS/);
+    });
+
     /* the partner fields share a union with the board's prize stats, so a board shows none */
     it('shows no partners on a party board', () => {
         const counters = mp3State({ ...DUEL, overlay: ovl('ChillyWaters') }, 0).counters;

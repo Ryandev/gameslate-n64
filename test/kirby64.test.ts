@@ -1,7 +1,8 @@
 import { evaluate } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { ADDRESSES as A, kirby64Source, kirby64State, levelId, STAGES, STATE, type Kirby64Raw } from '../plugin/kirby-64/source.js';
-import { ABILITY_BY_ID, comboId, K64_ABILITIES } from '../plugin/kirby-64/abilities.js';
+import fs from 'node:fs';
+import { ABILITY_BY_ID, BASES, comboId, K64_ABILITIES } from '../plugin/kirby-64/abilities.js';
 import { kirby64Pack } from '../plugin/kirby-64/pack.js';
 import { console64 } from './console.js';
 
@@ -15,6 +16,7 @@ const RAW: Kirby64Raw = {
     stars: 0,
     percent: 0,
     shards: Array.from({ length: 24 }, () => 0),
+    ability: 0,
 };
 
 const withShards = (entries: Record<number, number>) =>
@@ -106,27 +108,54 @@ describe('Kirby 64', () => {
 });
 
 describe('Kirby 64 copy abilities', () => {
-    /* D_80126EF8 rows 1..7, columns 0..7, as dumped from the US ROM at 0xAF968 (rows 0x90 apart) */
-    const MATRIX = [
-        [1, 8, 9, 10, 11, 12, 13, 14],
-        [2, 9, 15, 16, 17, 18, 19, 20],
-        [3, 10, 16, 21, 22, 23, 24, 25],
-        [4, 11, 17, 22, 26, 27, 28, 29],
-        [5, 12, 18, 23, 27, 30, 31, 32],
-        [6, 13, 19, 24, 28, 31, 33, 34],
-        [7, 14, 20, 25, 29, 32, 34, 35],
-    ];
-
-    it("numbers every combo as the ROM's combo matrix does", () => {
-        MATRIX.forEach((row, i) => row.slice(1).forEach((id, j) => expect(comboId(i + 1, j + 1)).toBe(id)));
+    it('numbers the combos along the matrix rows: 8 for 1+1 … 14 for 1+7, 15 for 2+2 … 35 for 7+7', () => {
+        expect([comboId(1, 1), comboId(1, 7), comboId(7, 1), comboId(2, 2), comboId(2, 3), comboId(6, 7), comboId(7, 7)]).toEqual([8, 14, 14, 15, 16, 34, 35]);
     });
 
     it('names all 35 abilities once, in the base order seen on screen in the TAS', () => {
         expect(K64_ABILITIES.map(a => a.id)).toEqual(Array.from({ length: 35 }, (_, i) => i + 1));
-        /* the HUD's ability box after each pickup (TASVideos 7288M) */
-        expect(ABILITY_BY_ID.get(1)?.name).toBe('Burning');
-        expect(ABILITY_BY_ID.get(3)?.name).toBe('Ice');
+        /* the HUD's ability box after each pickup (TASVideos 7288M): 1..6 seen, 7 by elimination */
+        expect(BASES).toEqual(['Burning', 'Stone', 'Ice', 'Needle', 'Bomb', 'Spark', 'Cutter']);
+        expect(BASES.map((_, i) => ABILITY_BY_ID.get(i + 1)?.name)).toEqual([...BASES]);
         expect(ABILITY_BY_ID.get(16)?.recipe).toBe('Stone + Ice');
         expect(ABILITY_BY_ID.get(35)?.recipe).toBe('Cutter + Cutter');
+    });
+
+    it.each([
+        ['no ability', { ...RAW, ability: 0 }, 0, [], ', power: None'],
+        ['a base', { ...RAW, ability: 4 }, 4, ['ability_needle'], ', power: Needle'],
+        ['a combo', { ...RAW, ability: 14 }, 14, ['ability_burning-cutter'], 'Flaming Sword (Burning + Cutter)'],
+    ])('shows %s', (_, raw, counter, inventory, note) => {
+        const state = kirby64State(raw, 0);
+        expect(state.counters?.ability).toBe(counter);
+        expect(state.inventory).toEqual(inventory);
+        expect(kirby64Pack.describeState?.(state)[0]).toContain(note);
+    });
+
+    it('shows no ability on the title, whatever the word holds', () => {
+        const state = kirby64State({ ...RAW, state: 3, ability: 14 }, 0);
+        expect(state.counters).not.toHaveProperty('ability');
+        expect(state.inventory).toEqual([]);
+    });
+
+    it.each([36, -1, 0x3f800000])('refuses an ability word of %s: the address is wrong', value => {
+        const c = console64('NK4E.0');
+        c.write(A.gGameState, 4, STATE.LEVEL);
+        c.write(A.gKirbyAbility, 4, value);
+        expect(() => kirby64Source.createSession(c.memory)?.poll()).toThrow(/copy ability .* is not 0\.\.35/);
+    });
+});
+
+const romPath = process.env['K64_ROM'];
+
+/* D_80126EF8, the combo matrix plylib.c reads: ROM 0xAF968, rows 0x90 apart, s32 [a][b] for a, b in 1..7 */
+describe.skipIf(!romPath)("Kirby 64 US ROM's combo matrix", () => {
+    it('matches comboId for every pair', () => {
+        if (!romPath) throw new Error('K64_ROM is not set');
+        const rom = fs.readFileSync(romPath);
+        const MATRIX_ROM = 0xaf968;
+        const ROW_BYTES = 0x90;
+        for (let a = 1; a <= 7; a++)
+            for (let b = 1; b <= 7; b++) expect(rom.readInt32BE(MATRIX_ROM + a * ROW_BYTES + b * 4)).toBe(comboId(a, b));
     });
 });

@@ -1,3 +1,4 @@
+import { evaluate } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from '../plugin/quest-64/addresses.js';
 import { q64Pack } from '../plugin/quest-64/pack.js';
@@ -172,10 +173,17 @@ describe('Quest 64', () => {
 
     it('turns each beaten-boss bit into its mission, named by its map', () => {
         const state = q64State({ ...RAW, bossesBeaten: 0b0010_0001 }, 0);
-        const done = q64Pack.catalogue.missions.filter(m => m.done && 'flag' in m.done && state.flags[m.done.flag]);
+        const done = q64Pack.catalogue.missions.filter(m => m.done && evaluate(m.done, state) === 'met');
         expect(done.map(m => m.title)).toEqual(['Beat the boss of Connor Fortress', 'Beat the first boss of Brannoch Castle']);
         expect(q64Pack.catalogue.missions.map(m => m.title)).toContain('Beat the second boss of Brannoch Castle');
         expect(q64Pack.describeState?.(state)[1]).toBe('2 of 8 bosses beaten');
+    });
+
+    it('gives no state when the beaten-boss byte cannot be read', () => {
+        const c = console64('NETE.0');
+        c.write(S.gGameMode, 2, MODE.GAMEPLAY);
+        const memory = { ...c.memory, read: (address: bigint, n: number) => (address === BigInt(BOSSES_BEATEN) ? null : c.memory.read(address, n)) };
+        expect(q64Source.createSession(memory)?.poll()).toBeNull();
     });
 
     it('has no boss flags outside play', () => {

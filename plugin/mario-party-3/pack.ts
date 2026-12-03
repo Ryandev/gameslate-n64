@@ -117,7 +117,7 @@ export const mp3Pack: GamePack = {
                 const id = c[`p${p}${s}Partner`];
                 if (id === undefined) return [];
                 const hp = c[`p${p}${s}PartnerHp`];
-                return [`${s.toLowerCase()} ${PARTNERS[String(id)] ?? `partner ${id}`} (${hp} HP)`];
+                return [`${s.toLowerCase()} ${PARTNERS[String(id)] ?? '?'} (${hp ?? '?'} HP)`];
             });
             return [`P${p} ${CHARACTERS[String(chr)] ?? '?'}${cpu}: ${tally}${partners.length ? `; partners: ${partners.join(', ')}` : ''}`];
         });

@@ -8,6 +8,8 @@
  * a watch on the ability: the HUD's ability box after each pickup showed 1 Burning (frame 900),
  * 2 Stone (26440), 3 Ice (219434), 4 Needle (168342), 5 Bomb (99787) and 6 Spark (203408), which
  * leaves 7 for Cutter.
+ *
+ * The one-line notes are written for GameSlate from how each power plays, not copied from a guide.
  */
 
 export const BASES = ['Burning', 'Stone', 'Ice', 'Needle', 'Bomb', 'Spark', 'Cutter'] as const;
@@ -53,7 +55,7 @@ const COMBOS: ReadonlyArray<readonly [K64Base, K64Base, string, string]> = [
     ['Ice', 'Bomb', 'Snowman Bomb', 'A walking snowman that explodes.'],
     ['Ice', 'Spark', 'Refrigerator', 'Makes food that heals Kirby; thrown, it hurts enemies.'],
     ['Ice', 'Cutter', 'Ice Skates', 'Skates through stages, with a twist jump.'],
-    ['Needle', 'Needle', 'Pointy Things', 'A variety of pointy objects.'],
+    ['Needle', 'Needle', 'Pointy Things', 'Kirby turns into one of several spiked shapes.'],
     ['Needle', 'Bomb', 'Gordo', 'A floating Gordo that bursts spikes across the screen.'],
     ['Needle', 'Spark', 'Lightning Rod', 'Calls a lightning bolt down on enemies.'],
     ['Needle', 'Cutter', 'Bear Trap', 'Spiked jaws that snap shut when B is let go.'],
@@ -91,6 +93,9 @@ export const K64_ABILITIES: readonly K64Ability[] = [
 ].sort((x, y) => x.id - y.id);
 
 export const ABILITY_BY_ID: ReadonlyMap<number, K64Ability> = new Map(K64_ABILITIES.map(a => [a.id, a]));
+
+/** The ability word holds 0 (none) or one of these ids; anything else is not an ability. */
+export const isAbilityValue = (v: number) => v === 0 || ABILITY_BY_ID.has(v);
 
 export const abilityLabel = (a: K64Ability) => (a.bases.length === 1 ? a.name : `${a.name} (${a.recipe})`);
 

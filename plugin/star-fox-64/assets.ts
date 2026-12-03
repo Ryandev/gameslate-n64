@@ -3,7 +3,7 @@ import type { AssetExtractor } from '@gameslate/sdk/plugin';
 import { peekBuildId, readRom, type Rom } from '../rom.js';
 import { CHART_ID, chartLocations } from './chart.js';
 import { SAVE_SLOTS } from './data.js';
-import { allRangeWorld, LEVEL_MAPS, onRailsWorld, readList, type LevelMapFacts, type ListFacts, type ObjectInit } from './level.js';
+import { allRangeWorld, hasDmaTable, LEVEL_MAPS, onRailsWorld, readList, type LevelMapFacts, type ListFacts, type ObjectInit } from './level.js';
 import { kindOf, levelToLocation, type ModeLayout } from './map.js';
 
 /*
@@ -11,10 +11,7 @@ import { kindOf, levelToLocation, type ModeLayout } from './map.js';
  * the map screen, and each level's layout (sf64-level, sf64-map) for the levels.
  */
 
-export const SF64_US_1_0 = 'NFXE.0';
-/* the builds whose DMA table level.ts knows */
-const SF64_US_BUILDS: ReadonlySet<string> = new Set([SF64_US_1_0, 'NFXE.1']);
-const isUsRom = (f: InputFile) => SF64_US_BUILDS.has(peekBuildId(f) ?? '');
+const isUsRom = (f: InputFile) => hasDmaTable(peekBuildId(f));
 
 /* level names the save slots don't give */
 const LEVEL_NAMES: Readonly<Record<string, string>> = {

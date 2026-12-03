@@ -296,6 +296,34 @@ describe('Star Fox 64 US 1.1 (NFXE.1)', () => {
         expect(sf64Rev1Source.supportedBuildIds.has('NFXE.1')).toBe(true);
         expect(sf64Source.createSession(c.memory)?.poll()?.position).toBeNull();
     });
+
+    /* rev1 symbols: gSaveFile 0x80178870, gMissionMedal 0x80177BB0, gPlayer 0x80178280, gLifeCount 0x80161AA0 */
+    it("reads the save, the run's medals, lives, actors and Fox's shield at US 1.1's symbols", () => {
+        const c = console64('NFXE.1');
+        flying(asRev1(c), {});
+        c.write(0x80178870 + 9, 1, 0x03);
+        c.write(REV1_SYMBOLS.missionNumber, 4, 1);
+        c.write(0x80177bb0, 4, 1);
+        c.write(REV1_SYMBOLS.lives, 2, 4);
+        c.write(0x80200000 + 0x264, 4, 180);
+        expect(sf64Rev1Source.createSession(c.memory)?.poll()).toMatchObject({
+            flags: { sf_corneria_normalMedal: true },
+            counters: { lives: 4, shields: 180, stage: 2, runMedals: 1, medals: 1 },
+            npcs: [expect.objectContaining({ label: 'Falco' })],
+            enemies: [expect.objectContaining({ label: 'Granga' })],
+        });
+    });
+
+    it('lists maps for a US 1.1 ROM and refuses another revision', () => {
+        const bytes = initBytes([{ zPos1: 100, id: 336 }]);
+        const rev1 = syntheticRom(bytes, { version: 1 });
+        expect(sf64Extractor().listAssets([file('sf64-1.1.z64', rev1.bytes)], 'files').assets.length).toBeGreaterThan(0);
+        const rev2 = new Uint8Array(rev1.bytes);
+        rev2[0x3f] = 2;
+        const listed = sf64Extractor().listAssets([file('sf64-1.2.z64', rev2)], 'files');
+        expect(listed.assets).toEqual([]);
+        expect(listed.notes[0]).toMatch(/US 1\.0 or 1\.1/);
+    });
 });
 
 describe('Fox on the map, read live', () => {
