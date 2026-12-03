@@ -83,7 +83,7 @@ panels:
 ## Known Gaps
 
 - No map yet (see above).
-- A mini-game hasn't been seen live yet. Mini-game overlays are classified by the decomp's folder names.
+- Mini-games were seen only in the TAS replay below, not on the PC. Overlay 0x2A has no name: the decomp leaves it as assembly, and the replay showed only a dungeon room with a Bob-omb, a 60-second countdown and a cord across the floor.
 - The players' items don't exist in this game. The Koopa and Boo events, the hidden blocks and Mini-Game Island's progress aren't read.
 - `player_obj` is cleared only by a board's init (`func_80053020`), so in the first frames of a board overlay, before that runs, the slots may still point at the last board's freed objects. Positions are read only in the board overlays themselves (not in `ovl_35` or the calls), which leaves that window of a frame or two.
 - The mini-game instructions (`ovl_6F`) read `menu`: the same overlay serves the Mini-Game House outside a party, and the coming mini-game's id isn't read yet.
@@ -102,3 +102,6 @@ panels:
     - Play (0x3E) read `in_stage`.
     - All four players were placed and moved from space to space, with P4's turn marked.
     - Coins changed as they landed: P1 13, P2 7 with a most-held of 9.
+- **TAS replay on 2026-12-03** (Senshin_Ichii's "Mini-Game Island", TASVideos 6114S, made on BizHawk 2.2.2, replayed by `gameslate drive tas --emulator bizhawk` on 2.9.1 with the interpreter). It ran to the movie's end (frame 125885). Of 268 snapshots:
+  - **Mini-games**: 40 overlays read `in_stage` at their own place, including 0x2A. The screenshots checked agree: Paddle Battle's raft at frame 10500, and 0x2A's dungeon at 63348 and 63648.
+  - **Everything else**: Mini-Game Island and the instructions read `menu`, the opening `cutscene` and Press Start `title`. Frame 23, before boot sets an overlay, read no state. Nothing threw.
