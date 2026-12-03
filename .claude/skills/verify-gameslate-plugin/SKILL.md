@@ -106,6 +106,9 @@ Script the route per game as inputs plus checks, such as "Start until game state
   for an hour with another (`stable-cores`): check that it boots a game first. Under it,
   `drive frame` comes back black (the renderer doesn't write the frame to RDRAM) and so do its own
   screenshots under WSL: take frames from Gopher64, or check values with `peek` instead.
+  Navigating blind, poll the game's menu id (`gCurrentMenuId`) after each press so you know
+  which screen you're on. Its `RESET` network command did nothing on 1.22.2: to start over, quit
+  RetroArch and launch it again.
 - **No TAS for your build? Drive RetroArch and check against the game's own numbers.** Super
   Mario 64 US had no `.bk2` (TASVideos' only one is the Japanese ROM). With the network RetroPad
   and `drive ra READ_CORE_MEMORY` it was checked in minutes: title → file select → in level, the

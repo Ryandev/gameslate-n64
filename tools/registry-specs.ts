@@ -18,6 +18,7 @@ import { Q64_MAPS } from '../plugin/quest-64/maps.ts';
 import { STAGES as GE_STAGES } from '../plugin/goldeneye-007/data.ts';
 import { SSB_LOCATION_SPECS } from '../plugin/smash-bros-64/data.ts';
 import { SM64_COURSES } from '../plugin/super-mario-64/stars.ts';
+import { DKR_PLACES } from '../plugin/diddy-kong-racing/tracks.ts';
 import { COURSES as WR64_COURSES } from '../plugin/wave-race-64/data.ts';
 import { LEVELS_PER_PAGE, PAGES } from '../plugin/yoshis-story/addresses.ts';
 
@@ -146,6 +147,17 @@ const SPECS = [
             'castle-grounds': { name: 'Castle Grounds' },
             'castle-courtyard': { name: 'Castle Courtyard' },
             ...Object.fromEntries(SM64_COURSES.map(c => [c.slug, { name: c.name }])),
+        },
+    },
+    {
+        id: 'diddy-kong-racing',
+        title: 'Diddy Kong Racing',
+        romIds: ['NDYE.1'],
+        capabilities: [...CAPABILITIES, 'inventory', 'objectives'],
+        locations: {
+            menus: { name: 'Menus' },
+            cutscene: { name: 'Cutscene' },
+            ...Object.fromEntries(DKR_PLACES.filter(p => p.kind !== 'scene').map(p => [p.slug, { name: p.name }])),
         },
     },
     {

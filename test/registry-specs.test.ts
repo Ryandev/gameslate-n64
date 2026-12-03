@@ -5,6 +5,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { levelId } from '../plugin/yoshis-story/source.js';
 import { LEVELS_PER_PAGE, PAGES } from '../plugin/yoshis-story/addresses.js';
+import { DKR_PLACES } from '../plugin/diddy-kong-racing/tracks.js';
 
 /* The spec writer runs under plain node (type stripping), which doesn't map a `.js` import to its
  * `.ts` file; vitest does, so only running it catches a data module that imports that way
@@ -22,6 +23,11 @@ describe('tools/registry-specs.ts', () => {
             }
         }
         expect(ys.locations).toHaveProperty('storybook');
+        /* Diddy Kong Racing reports a non-scene place's slug, and `cutscene` or `menus` otherwise */
+        const dkr = JSON.parse(fs.readFileSync(path.join(out, 'diddy-kong-racing.json'), 'utf8'));
+        for (const place of DKR_PLACES.filter(p => p.kind !== 'scene')) expect(dkr.locations).toHaveProperty(place.slug);
+        expect(dkr.locations).toHaveProperty('cutscene');
+        expect(dkr.locations).toHaveProperty('menus');
         /* Every game with ROM map extraction advertises map_2d so the web app offers its map */
         const fzx = JSON.parse(fs.readFileSync(path.join(out, 'f-zero-x.json'), 'utf8'));
         expect(fzx.capabilities).toContain('map_2d');

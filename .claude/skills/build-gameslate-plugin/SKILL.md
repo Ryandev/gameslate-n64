@@ -422,6 +422,14 @@ the plugin repos) in the same change as the fix. The next game should not have t
   IDO`) needs the probe's clang args to define what the guard asks for (`NON_MATCHING`,
   `AVOID_UB`): check the guarded headers change only macros, and let `expectSizes` and the
   decomp's own `/*0xA8*/` offset comments confirm the layout.
+  Some decomps also need a MIPS gcc (Diddy Kong Racing's `make setup` builds binutils from source
+  unless both `<prefix>-ld` and `<prefix>-gcc` exist): unpack `gcc-13-mips-linux-gnu`,
+  `cpp-13-mips-linux-gnu` and `gcc-13-mips-linux-gnu-base` the same way and link
+  `mips-linux-gnu-gcc` to `-gcc-13`. A tool that wants a missing `-dev` header (`pcre2.h`) takes
+  the unpacked dev package through `CPATH` and `LIBRARY_PATH`.
+- **Take level and map ids from the decomp's enums, not the ROM's tables.** Diddy Kong Racing's
+  `include/asset_enums.h` names all 65 level headers (`ASSET_LEVEL_*`), and `addresses` copies
+  them as constants: the place table is then source code, with nothing game-derived committed.
 - **Dump the real "empty" record before you write the empty check.** A review asked for Wave Race
   64's "no ground" to be "all eight header words zero"; Port Blue's header has zero extents but
   still names an 8 x 6 grid, so that check would have thrown on a real course. Match the empty
@@ -483,6 +491,22 @@ the plugin repos) in the same change as the fix. The next game should not have t
   phase that tested "Mario exists" first sent the ending to the title screen; the unit test fed
   the ending with Mario present, a state the game never makes. Read the level script of every
   screen you name, and test each row with the values the game really holds there.
+- **A mode without a file can still fill the save.** Diddy Kong Racing's Tracks mode merges every
+  save into the settings the adventure reads (`menu.c`), so tracks unlocked anywhere looked like
+  this file's progress. Find each mode that plays without a file and leave the save out there.
+- **Some "menus" are films.** Diddy Kong Racing runs the new adventure's opening and the credits
+  as menus (`MENU_NEWGAME_CINEMATIC`, `MENU_CREDITS`) under the same game mode as file select;
+  the live run caught the opening reading `menu`. Read the menu id too, and send films to
+  `cutscene`.
+- **A zero is a value too: check what BSS reads as before boot sets it.** Diddy Kong Racing's
+  `gGameMode` is 0 (`GAMEMODE_INGAME`) and `gMapId` 0 (Central Area) from the settings'
+  allocation until `thread3_main` sets the intro, so a "settings allocated" guard alone reported
+  the player in the hub during boot. For each mode or map variable, find where it is first set
+  and what its zero means.
+- **A count is often set before its list is filled.** Diddy Kong Racing's `spawn_racers` sets
+  `gNumRacers` and only then fills `gRacersByPort` (an unzeroed pool), so a poll mid-load sees
+  NULL or stale slots. Read such lists only in the state that owns them (a loaded level), treat a
+  NULL slot as not ready, and keep throwing on a non-NULL pointer outside RAM.
 - **Before a file is chosen, the save index is stale.** Super Mario 64's `gCurrSaveFileNum` starts
   at 1 and keeps the last file after Save & Quit, so file select showed file 1's stars as fact.
   Leave save-derived flags and counters out until a file is entered (an absent flag reads as
