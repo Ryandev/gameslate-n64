@@ -35,6 +35,7 @@ Built against `@gameslate/sdk` ^0.3.11.
 | [Diddy Kong Racing](plugin/diddy-kong-racing/README.md) | `NDYE.1` (live route) | _open_ | — | player (heading), rivals/players | — | items (full); missions (main+side) | ref (1), chips |
 | [Banjo-Kazooie](plugin/banjo-kazooie/README.md) | `NBKE.0` (live route) | _open_ | — | player (heading) | — | items (full); missions (main+side) | ref (1), chips |
 | [Mario Party](plugin/mario-party/README.md) | `CLBE.0` (live route) | _open_ | — | player (heading), rivals/players | — | counters; no missions | ref (2), chips |
+| [Conker's Bad Fur Day](plugin/conkers-bad-fur-day/README.md) | `NFUE.0` (live route) | _open_ | — | player (heading) | — | counters; no missions | chips |
 
 <!-- gameslate:support-table:end -->
 

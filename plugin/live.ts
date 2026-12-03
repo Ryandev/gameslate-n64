@@ -29,6 +29,8 @@ import { bkPack } from './banjo-kazooie/pack.js';
 import { bkSource } from './banjo-kazooie/source.js';
 import { mp1Pack } from './mario-party/pack.js';
 import { mp1Source } from './mario-party/source.js';
+import { conkerPack } from './conkers-bad-fur-day/pack.js';
+import { conkerSource } from './conkers-bad-fur-day/source.js';
 import { wr64Source } from './wave-race-64/source.js';
 import { wr64Pack } from './wave-race-64/pack.js';
 import { ysSource } from './yoshis-story/source.js';
@@ -40,7 +42,7 @@ import { ysPack } from './yoshis-story/pack.js';
  */
 const plugin: PluginModule = {
     id: 'n64',
-    packs: [mk64Pack, sf64Pack, pm64Pack, dm64Pack, ssbPack, hm64Pack, kirby64Pack, q64Pack, mp3Pack, fzxPack, wr64Pack, gePack, ysPack, sm64Pack, dkrPack, bkPack, mp1Pack],
-    sources: [mk64Source, sf64Source, sf64Rev1Source, pm64Source, dm64Source, ssbSource, hm64Source, kirby64Source, q64Source, mp3Source, fzxSource, wr64Source, geSource, ysSource, sm64Source, dkrSource, bkSource, mp1Source],
+    packs: [mk64Pack, sf64Pack, pm64Pack, dm64Pack, ssbPack, hm64Pack, kirby64Pack, q64Pack, mp3Pack, fzxPack, wr64Pack, gePack, ysPack, sm64Pack, dkrPack, bkPack, mp1Pack, conkerPack],
+    sources: [mk64Source, sf64Source, sf64Rev1Source, pm64Source, dm64Source, ssbSource, hm64Source, kirby64Source, q64Source, mp3Source, fzxSource, wr64Source, geSource, ysSource, sm64Source, dkrSource, bkSource, mp1Source, conkerSource],
 };
 export default plugin;

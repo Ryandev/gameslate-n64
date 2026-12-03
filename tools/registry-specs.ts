@@ -20,6 +20,7 @@ import { SSB_LOCATION_SPECS } from '../plugin/smash-bros-64/data.ts';
 import { SM64_COURSES } from '../plugin/super-mario-64/stars.ts';
 import { DKR_PLACES } from '../plugin/diddy-kong-racing/tracks.ts';
 import { BK_LOCATIONS } from '../plugin/banjo-kazooie/maps.ts';
+import { PLACES as CONKER_PLACES } from '../plugin/conkers-bad-fur-day/levels.ts';
 import { ALL_MINIGAMES as MP1_MINIGAMES, BOARDS as MP1_BOARDS } from '../plugin/mario-party/data.ts';
 import { COURSES as WR64_COURSES } from '../plugin/wave-race-64/data.ts';
 import { LEVELS_PER_PAGE, PAGES } from '../plugin/yoshis-story/addresses.ts';
@@ -183,6 +184,13 @@ const SPECS = [
             ...Object.fromEntries(MP1_BOARDS.map(b => [b.slug, { name: b.name }])),
             ...Object.fromEntries(MP1_MINIGAMES.map(m => [m.slug, { name: m.name }])),
         },
+    },
+    {
+        id: 'conkers-bad-fur-day',
+        title: "Conker's Bad Fur Day",
+        romIds: ['NFUE.0'],
+        capabilities: CAPABILITIES,
+        locations: Object.fromEntries(Object.entries(CONKER_PLACES).map(([id, name]) => [id, { name }])),
     },
     {
         id: 'goldeneye-007',

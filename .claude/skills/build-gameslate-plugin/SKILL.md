@@ -512,6 +512,14 @@ the plugin repos) in the same change as the fix. The next game should not have t
   and what its zero means. When the variable has no "not yet" value, gate on a neighbour that
   does: Mario Party's current overlay is BSS (0 is Memory Match), but `omovlhisidx` is `.data`
   initialised to -1 until boot's first `omOvlCallEx`, so a negative index is "no state".
+- **Show the number the HUD shows, by its draw call.** A stored count and the HUD's can differ:
+  Conker's US HUD draws the lives less the one in use, and draws a cash score of 0x7D00 as
+  1000000 (`hud_drawMain`). Find where the HUD draws each counter and apply the same transform,
+  citing it, so the phone agrees with the TV.
+- **Probe with the build's version define.** A decomp that builds several versions from one tree
+  changes struct layouts under `#if VERSION` (Conker's US `Actor` gained `ceilingY`: 0x32C, not
+  the debug build's 0x328). Pass the Makefile's `-DVERSION=…` to the probe and pin the size in
+  `expectSizes` against the header's own comment.
 - **A global the decomp doesn't name: read its setter from the ROM.** When the value you need is
   only stored inside a function still in asm (Mario Party's current overlay, in `omOvlGotoEx`),
   disassemble that function straight from the ROM: its ROM offset is `vram - segment vram +

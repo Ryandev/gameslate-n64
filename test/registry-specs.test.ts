@@ -10,6 +10,8 @@ import { BK_PLACES } from '../plugin/banjo-kazooie/maps.js';
 import { bkState, type BkRaw } from '../plugin/banjo-kazooie/source.js';
 import { CONSTANTS as BK } from '../plugin/banjo-kazooie/addresses.js';
 import { mp1State, overlayKind } from '../plugin/mario-party/source.js';
+import { LEVELS as CONKER_LEVELS } from '../plugin/conkers-bad-fur-day/levels.js';
+import { conkerState, type ConkerRaw } from '../plugin/conkers-bad-fur-day/source.js';
 
 /* The spec writer runs under plain node (type stripping), which doesn't map a `.js` import to its
  * `.ts` file; vitest does, so only running it catches a data module that imports that way
@@ -48,6 +50,15 @@ describe('tools/registry-specs.ts', () => {
         };
         for (const place of BK_PLACES) expect(bk.locations).toHaveProperty(bkState({ ...bkRaw, mapId: place.mapId }, 0).locationId);
         expect(bk.locations).toHaveProperty(bkState({ ...bkRaw, gameMode: BK.GAME_MODE_2_UNKNOWN }, 0).locationId);
+        /* Conker reports a level's slug, `cutscene` or `menus`, in play or loading */
+        const conker = JSON.parse(fs.readFileSync(path.join(out, 'conkers-bad-fur-day.json'), 'utf8'));
+        const conkerRaw: ConkerRaw = { playerMask: 1, level: 0, levelChange: 0, frontEndState: 0, cutsceneState: 0, paused: false, multiplayer: false, lives: 3, score: 0, energy: 6, position: { x: 0, y: 0, z: 0 }, facing: 0 };
+        for (const l of CONKER_LEVELS)
+            for (const [levelChange, frontEndState] of [[0, 0], [3, 0], [0, 6], [0, 8]] as const) {
+                const state = conkerState({ ...conkerRaw, level: l.id, levelChange, frontEndState }, 0);
+                if (!state) throw new Error(`no Conker state for level ${l.id}`);
+                expect(conker.locations).toHaveProperty(state.locationId);
+            }
         /* Mario Party reports a board or mini-game for every overlay the ROM has, `menus` otherwise */
         const mp1 = JSON.parse(fs.readFileSync(path.join(out, 'mario-party.json'), 'utf8'));
         const mp1Raw = { overlay: 0, board: 0, maxTurns: 20, turn: 1, currentPlayer: 0, players: [] };
