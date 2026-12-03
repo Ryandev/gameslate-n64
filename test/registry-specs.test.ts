@@ -12,6 +12,21 @@ import { CONSTANTS as BK } from '../plugin/banjo-kazooie/addresses.js';
 import { mp1State, overlayKind } from '../plugin/mario-party/source.js';
 import { LEVELS as CONKER_LEVELS } from '../plugin/conkers-bad-fur-day/levels.js';
 import { conkerState, type ConkerRaw } from '../plugin/conkers-bad-fur-day/source.js';
+import { MAP_COUNT as DK64_MAP_COUNT, WORLDS as DK64_WORLDS } from '../plugin/donkey-kong-64/maps.js';
+import { dk64State, type Dk64Raw } from '../plugin/donkey-kong-64/source.js';
+
+const DK64_RAW: Dk64Raw = {
+    map: 1,
+    world: 0,
+    gameMode: 0,
+    menuMode: 6,
+    pauseFlags: 0,
+    renderFlags: 0,
+    playerCount: 1,
+    character: 0,
+    inventory: { health: 4, melons: 1, ammo: 0, throwAmmo: 0, abilityEnergy: 0, cameraFilm: 0, coins: [0, 0, 0, 0, 0, 0, 0, 0], goldenBananas: Array.from({ length: 5 }, () => Array.from({ length: 14 }, () => 0)) },
+    player: null,
+};
 
 /* The spec writer runs under plain node (type stripping), which doesn't map a `.js` import to its
  * `.ts` file; vitest does, so only running it catches a data module that imports that way
@@ -58,6 +73,14 @@ describe('tools/registry-specs.ts', () => {
                 const state = conkerState({ ...conkerRaw, level: l.id, levelChange, frontEndState }, 0);
                 if (!state) throw new Error(`no Conker state for level ${l.id}`);
                 expect(conker.locations).toHaveProperty(state.locationId);
+            }
+        /* DK64 reports a named map's slug, its world's `-elsewhere`, `cutscene` or `menus` */
+        const dk64 = JSON.parse(fs.readFileSync(path.join(out, 'donkey-kong-64.json'), 'utf8'));
+        for (let map = 1; map < DK64_MAP_COUNT; map++)
+            for (const w of DK64_WORLDS) {
+                const state = dk64State({ ...DK64_RAW, map, world: w.index }, 0);
+                if (!state) throw new Error(`no DK64 state for map ${map}`);
+                expect(dk64.locations).toHaveProperty(state.locationId);
             }
         /* Mario Party reports a board or mini-game for every overlay the ROM has, `menus` otherwise */
         const mp1 = JSON.parse(fs.readFileSync(path.join(out, 'mario-party.json'), 'utf8'));

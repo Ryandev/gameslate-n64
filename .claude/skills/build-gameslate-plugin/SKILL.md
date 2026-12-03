@@ -481,6 +481,9 @@ the plugin repos) in the same change as the fix. The next game should not have t
   emulator's command line, and the game must have booted. CIC-6103 and 6106 games (Paper Mario,
   Banjo-Kazooie) load below their header's entry point; the core works that out from the boot
   code's CRC.
+  RetroArch's `SCREENSHOT` under WSLg can save a black frame while the game runs (Donkey Kong 64,
+  even with the pause menu up): judge the screen by RAM (the frame counter, the map, the
+  actor), not by the capture.
 - **A symbol may be a pointer, not the struct.** The gap to the next symbol in the map is its
   size: Super Smash Bros.' `gSCManagerBattleState` is 4 bytes, a pointer that the opening movies
   aim at their own staged fights. Read through it, and check the pointer lands in RAM.
@@ -494,6 +497,14 @@ the plugin repos) in the same change as the fix. The next game should not have t
   levels are the same trap (Super Mario 64: `gCurrDemoInput` marks the demos, which play real
   courses on file 1; `gCurrCreditsEntry` marks the credits flythrough). Grep the decomp for the
   checks the game itself makes before it saves or counts (`save_file.c` skips both).
+  Donkey Kong 64's demo runs under `GAME_MODE_PLAY` on real maps with a real kong actor; only
+  `gMenuCurrentMode == MENU_MODE_DEMO` marks it, and the live run caught it reading `in_stage`.
+  When the enum lives in a `.c` file the header probe can't reach, name the value in the source
+  with that citation.
+- **Read the game's own lookup tables live, don't copy them.** A per-map table in `.data` (Donkey
+  Kong 64's map → world `gMapHubWorldIndex`, 221 bytes) is in RAM from boot: read the one byte
+  for the current map each poll instead of committing a copy (it is game data, and a copy can
+  drift). Bound the index first, and refuse a value past the table's range.
 - **"No player" is not always "a menu".** Super Mario 64's cake ending spawns no Mario, so a
   phase that tested "Mario exists" first sent the ending to the title screen; the unit test fed
   the ending with Mario present, a state the game never makes. Read the level script of every
