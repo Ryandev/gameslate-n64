@@ -9,7 +9,7 @@ import { levelLayouts, sf64Extractor } from '../plugin/star-fox-64/assets.js';
 import { allRangeWorld, LEVEL_MAPS, onRailsWorld, readAssetFile, readList, readObjectInits, type ObjectInit } from '../plugin/star-fox-64/level.js';
 import { COLOURS, kindOf, levelToLocation, type ModeLayout } from '../plugin/star-fox-64/map.js';
 import { LEVELS } from '../plugin/star-fox-64/data.js';
-import { SF64_LEADS, sf64Source } from '../plugin/star-fox-64/source.js';
+import { SF64_LEADS, sf64Rev1Source, sf64Source } from '../plugin/star-fox-64/source.js';
 import { console64 } from './console.js';
 
 /* US 1.0 addresses: rev1 symbols less 0xA190 (plugin/star-fox-64/source.ts) */
@@ -85,20 +85,24 @@ describe('Star Fox 64 object lists', () => {
     });
 });
 
-/* a ROM with gDmaTable at 0xD9A90: entry 2 names the table itself, entry 18 (Corneria) a raw file */
-function syntheticRom(fileBytes: Uint8Array, tableAt = 0xd9a90) {
+/* a ROM with gDmaTable where its build keeps it (US 1.0 0xD9A90, US 1.1 0xDE480): entry 2 names
+ * the table itself (`tableAt`, to fake a wrong one), entry 18 (Corneria) a raw file */
+function syntheticRom(fileBytes: Uint8Array, opts: { tableAt?: number; version?: 0 | 1 } = {}) {
+    const version = opts.version ?? 0;
+    const table = version === 1 ? 0xde480 : 0xd9a90;
     const rom = new Uint8Array(0x100000);
     rom.set([0x80, 0x37, 0x12, 0x40]);
     rom.set([...'NFXE'].map(c => c.charCodeAt(0)), 0x3b);
+    rom[0x3f] = version;
     const v = new DataView(rom.buffer);
     const entry = (index: number, vrom: number, start: number, end: number) => {
-        v.setUint32(0xd9a90 + index * 0x10, vrom);
-        v.setUint32(0xd9a90 + index * 0x10 + 4, start);
-        v.setUint32(0xd9a90 + index * 0x10 + 8, end);
+        v.setUint32(table + index * 0x10, vrom);
+        v.setUint32(table + index * 0x10 + 4, start);
+        v.setUint32(table + index * 0x10 + 8, end);
     };
-    entry(2, tableAt, 0xd9a90, 0xd9a90 + 0x400);
-    entry(18, 0x200000, 0xe0000, 0xe0000 + fileBytes.length);
-    rom.set(fileBytes, 0xe0000);
+    entry(2, opts.tableAt ?? table, table, table + 0x400);
+    entry(18, 0x200000, 0xf0000, 0xf0000 + fileBytes.length);
+    rom.set(fileBytes, 0xf0000);
     return readRom(file('sf64.z64', rom));
 }
 
@@ -109,7 +113,15 @@ describe("a level's file in the ROM", () => {
     });
 
     it('is refused when the DMA table is not where US 1.0 keeps it', () => {
-        expect(() => readAssetFile(syntheticRom(new Uint8Array(4), 0x1234), 'ast_corneria')).toThrow(/DMA table/);
+        expect(() => readAssetFile(syntheticRom(new Uint8Array(4), { tableAt: 0x1234 }), 'ast_corneria')).toThrow(/DMA table/);
+    });
+
+    it("is read through US 1.1's DMA table at 0xDE480 (comptool.py)", () => {
+        const bytes = initBytes([{ zPos1: 100, id: 336 }]);
+        const rom = syntheticRom(bytes, { version: 1 });
+        expect(rom.buildId).toBe('NFXE.1');
+        expect(readAssetFile(rom, 'ast_corneria').subarray(0, bytes.length)).toEqual(bytes);
+        expect(() => readAssetFile(syntheticRom(bytes, { version: 1, tableAt: 0xd9a90 }), 'ast_corneria')).toThrow(/NFXE\.1\) DMA table at 0xDE480/);
     });
 });
 
@@ -245,6 +257,46 @@ function flying(c: ReturnType<typeof console64>, opts: { playState?: number; mod
     c.write(BOSSES, 1, 2);
     c.write(BOSSES + 2, 2, 292);
 }
+
+/* US 1.1 (NFXE.1): the decomp's own symbols (linker_scripts/us/rev1/symbol_addrs*.txt) */
+const REV1_SYMBOLS = {
+    gameState: 0x80177834 /* gGameState */,
+    level: 0x80178234 /* gCurrentLevel */,
+    lives: 0x80161aa0 /* gLifeCount[0] */,
+    hits: 0x80161a98 /* gHitCount */,
+    bombs: 0x80177da0 /* gBombCount[0] */,
+    goldRings: 0x80161a90 /* gGoldRingCount[0] */,
+    laser: 0x80161aa8 /* gLaserStrength[0] */,
+    falco: 0x801778b0 + 4 /* gTeamShields[1] */,
+    slippy: 0x801778b0 + 8 /* gTeamShields[2] */,
+    peppy: 0x801778b0 + 12 /* gTeamShields[3] */,
+    expert: 0x801779f8 /* gExpertMode */,
+    missionNumber: 0x80177b48 /* gMissionNumber */,
+} satisfies Record<keyof typeof SF64_LEADS, number>;
+const REV1_DELTA = 0xa190;
+
+/* writes to the game's globals land 0xA190 higher in US 1.1; the heap (Fox's Player at 0x80200000) doesn't move */
+const HEAP = 0x80200000;
+const asRev1 = (c: ReturnType<typeof console64>): ReturnType<typeof console64> => ({
+    memory: c.memory,
+    write: (guest, size, value) => c.write(guest < HEAP ? guest + REV1_DELTA : guest, size, value),
+    writeFloat: (guest, value) => c.writeFloat(guest < HEAP ? guest + REV1_DELTA : guest, value),
+});
+
+describe('Star Fox 64 US 1.1 (NFXE.1)', () => {
+    it.each(Object.entries(REV1_SYMBOLS))("puts the %s lead on its rev1 symbol, 0xA190 above US 1.0's", (key, symbol) => {
+        const lead = Object.entries(SF64_LEADS).find(([k]) => k === key)?.[1];
+        expect((lead?.guest ?? 0) + REV1_DELTA).toBe(symbol);
+    });
+
+    it("flies Fox at US 1.1's addresses, which US 1.0's source doesn't read", () => {
+        const c = console64('NFXE.1');
+        flying(asRev1(c), {});
+        expect(sf64Rev1Source.createSession(c.memory)?.poll()?.position).toEqual({ x: 100, y: 200, z: -5000, headingDeg: 30, roomId: 1 });
+        expect(sf64Rev1Source.supportedBuildIds.has('NFXE.1')).toBe(true);
+        expect(sf64Source.createSession(c.memory)?.poll()?.position).toBeNull();
+    });
+});
 
 describe('Fox on the map, read live', () => {
     const poll = (c: ReturnType<typeof console64>): GameState | null => sf64Source.createSession(c.memory)?.poll() ?? null;

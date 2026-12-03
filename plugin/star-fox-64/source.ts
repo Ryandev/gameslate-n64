@@ -12,6 +12,9 @@ import { LEVELS, PLANET_BITS, SAVE_SLOTS } from './data.js';
  * 1.0's: that delta holds for every lead (gGameState, gCurrentLevel, gHitCount, gLifeCount,
  * gGoldRingCount, gTeamShields), so the rest are rev1 symbols less 0xA190. Types come from the
  * decomp's declarations; struct offsets and bits from tools/probe-sf64.c.
+ *
+ * US 1.1 (NFXE.1) reads the same fields at 1.0's addresses plus that delta: the rev1 symbols
+ * themselves (linker_scripts/us/rev1; test/sf64-map.test.ts checks each lead lands on its symbol).
  */
 
 export const GAME_ID = 'star-fox-64';
@@ -47,10 +50,8 @@ export const SF64_LEADS = {
 } satisfies Record<string, Field>;
 
 /* s32 gMissionMedal[7]: a medal for each planet cleared this run */
-const MISSION_MEDALS = rev1(0x80177bb0, 4).guest;
 const MISSIONS_PER_RUN = 7;
 /* Player* gPlayer; Player.shields (s32) */
-const PLAYER_POINTER = rev1(0x80178280, 4).guest;
 const PLAYER_SHIELDS = 0x264;
 /* Player.pos (Vec3f; pos.z is along the path on rails), .rot (Vec3f), .yRot_114, .trueZpos */
 const PLAYER_POS = 0x74;
@@ -65,21 +66,15 @@ const IN_LEVEL_STATES: ReadonlySet<number> = new Set([2, 3, 4, 5, 9]);
 /* PlayState gPlayState: Play_Init runs at PLAY_INIT, so only PLAY_UPDATE and PLAY_PAUSE have a
  * Fox, a gLevelMode and actors of this level (at each stage start it reads PLAY_STANDBY while
  * gPlayer and gLevelMode still hold the last level's: TAS 7190 snapshots, 2026-12-01) */
-const PLAY_STATE = rev1(0x80177854, 4, true);
 const PLAY_UPDATE = 2;
 const PLAY_PAUSE = 100;
 /* LevelMode gLevelMode: 0 on rails, 1 all-range (the map's layers, by roomId) */
-const LEVEL_MODE = rev1(0x80177880, 4, true);
 /* s32 gLevelPhase: 1 in Meteo's and Sector X's warp zones (Object_LoadLevelObjects) */
-const LEVEL_PHASE = rev1(0x8017827c, 4, true);
 const WARP_PHASE = 1;
 /* the map's warp-zone layer (sf64-map LayoutRoom) */
 const WARP_ROOM = 2;
 /* Actor gActors[60], Boss gBosses[4] */
-const ACTORS = rev1(0x80163fe0, 4).guest;
-const BOSSES = rev1(0x8016f110, 4).guest;
 /* SaveFile gSaveFile: SaveData.planet[16] leads it */
-const SAVE_PLANETS = rev1(0x80178870, 1).guest;
 /* Play_GetMaxShields: more shield once three gold rings are collected */
 const MAX_SHIELDS = 255;
 const MAX_SHIELDS_RINGS = 383;
@@ -87,6 +82,24 @@ const RINGS_FOR_MORE_SHIELD = 3;
 /* KSEG0, where a live pointer into the console's 8 MB lands */
 const RAM_START = 0x80000000;
 const RAM_END = 0x80800000;
+
+/** Where each value lives in one build: US 1.0's addresses moved by `delta` */
+function sf64Addresses(delta: number) {
+    const at = (f: Field): Field => ({ ...f, guest: f.guest + delta });
+    return {
+        /* SF64_LEADS are read through this */
+        at,
+        missionMedals: rev1(0x80177bb0, 4).guest + delta,
+        playerPointer: rev1(0x80178280, 4).guest + delta,
+        playState: at(rev1(0x80177854, 4, true)),
+        levelMode: at(rev1(0x80177880, 4, true)),
+        levelPhase: at(rev1(0x8017827c, 4, true)),
+        actors: rev1(0x80163fe0, 4).guest + delta,
+        bosses: rev1(0x8016f110, 4).guest + delta,
+        savePlanets: rev1(0x80178870, 1).guest + delta,
+    };
+}
+type Sf64Addresses = ReturnType<typeof sf64Addresses>;
 
 const GAME_STATE = { menu: 3, map: 4, gameOver: 5, inGame: 7, credits: 8 } as const;
 
@@ -217,8 +230,8 @@ export function sf64State(raw: Sf64Raw, asOf: number): GameState {
 /* Fox's shield through gPlayer; nothing while it doesn't point into RAM (outside a level), or
  * while it points at something that isn't Fox yet: at a stage start the shield read 1122722366
  * (a TAS replay, 2026-12-01), so only a shield the game can hold (0..383) counts. */
-function readShields(memory: GameMemory): number | undefined {
-    const pointer = memory.read(BigInt(PLAYER_POINTER), 4)?.readUInt32BE(0);
+function readShields(memory: GameMemory, a: Sf64Addresses): number | undefined {
+    const pointer = memory.read(BigInt(a.playerPointer), 4)?.readUInt32BE(0);
     if (pointer === undefined || pointer < RAM_START || pointer >= RAM_END) return undefined;
     const shields = memory.read(BigInt(pointer + PLAYER_SHIELDS), 4)?.readInt32BE(0);
     return shields !== undefined && shields >= 0 && shields <= MAX_SHIELDS_RINGS ? shields : undefined;
@@ -228,12 +241,12 @@ const finite = (v: number) => Number.isFinite(v);
 
 /* Fox's position and heading, and the actors, while a level is played; nothing between levels,
  * when gPlayer still points at the last level's Fox. */
-function readFlight(memory: GameMemory): Sf64Flight | undefined {
-    const playState = readField(memory, PLAY_STATE);
-    const mode = readField(memory, LEVEL_MODE);
-    const phase = readField(memory, LEVEL_PHASE);
+function readFlight(memory: GameMemory, a: Sf64Addresses): Sf64Flight | undefined {
+    const playState = readField(memory, a.playState);
+    const mode = readField(memory, a.levelMode);
+    const phase = readField(memory, a.levelPhase);
     if ((playState !== PLAY_UPDATE && playState !== PLAY_PAUSE) || mode === null || phase === null) return undefined;
-    const pointer = memory.read(BigInt(PLAYER_POINTER), 4)?.readUInt32BE(0);
+    const pointer = memory.read(BigInt(a.playerPointer), 4)?.readUInt32BE(0);
     if (pointer === undefined || pointer < RAM_START || pointer >= RAM_END) return undefined;
     const player = memory.read(BigInt(pointer), PLAYER_STATE + 4);
     if (!player || !IN_LEVEL_STATES.has(player.readInt32BE(PLAYER_STATE))) return undefined;
@@ -244,7 +257,7 @@ function readFlight(memory: GameMemory): Sf64Flight | undefined {
     ];
     const headingDeg = player.readFloatBE(PLAYER_ROT_Y) + player.readFloatBE(PLAYER_YROT_114);
     if (!pos.every(finite) || !finite(headingDeg)) return undefined;
-    return { mode, phase, pos, headingDeg, actors: readActors(memory, ACTORS, BOSSES) };
+    return { mode, phase, pos, headingDeg, actors: readActors(memory, a.actors, a.bosses) };
 }
 
 const readWords = (memory: GameMemory, guest: number, count: number) => {
@@ -252,8 +265,8 @@ const readWords = (memory: GameMemory, guest: number, count: number) => {
     return buf ? Array.from({ length: count }, (_, i) => buf.readInt32BE(i * 4)) : undefined;
 };
 
-function readRaw(memory: GameMemory): Sf64Raw | null {
-    const r = (f: Field) => readField(memory, f);
+function readRaw(memory: GameMemory, a: Sf64Addresses): Sf64Raw | null {
+    const r = (f: Field) => readField(memory, a.at(f));
     const L = SF64_LEADS;
     const raw = {
         gameState: r(L.gameState),
@@ -271,10 +284,10 @@ function readRaw(memory: GameMemory): Sf64Raw | null {
     };
     /* a half-read state is no state */
     if (!isComplete(raw)) return null;
-    const planets = memory.read(BigInt(SAVE_PLANETS), SAVE_SLOTS.length);
-    const runMedals = readWords(memory, MISSION_MEDALS, MISSIONS_PER_RUN);
-    const shields = readShields(memory);
-    const flight = readFlight(memory);
+    const planets = memory.read(BigInt(a.savePlanets), SAVE_SLOTS.length);
+    const runMedals = readWords(memory, a.missionMedals, MISSIONS_PER_RUN);
+    const shields = readShields(memory, a);
+    const flight = readFlight(memory, a);
     return {
         ...raw,
         ...(planets ? { planets: SAVE_SLOTS.map((_, i) => planets.readUInt8(i)) } : {}),
@@ -284,20 +297,25 @@ function readRaw(memory: GameMemory): Sf64Raw | null {
     };
 }
 
-export const sf64Source: GamePlugin = {
-    gameId: GAME_ID,
-    stateSchemaVersion: 2,
-    capabilities: ['location', 'map_2d', 'objectives', 'stats', 'chat_chips'],
-    /* found by its ROM on an emulator's command line */
-    supportedBuildIds: new Map([
-        ['NFXE.0', { region: 'sf64-us-1.0 (leads and decomp; verified live 2026-11-30)' }],
-    ]),
-    executableHints: [],
-    createSession: memory => ({
-        poll: () => {
-            const raw = readRaw(memory);
-            return raw ? sf64State(raw, Date.now()) : null;
-        },
-        close: () => undefined,
-    }),
-};
+/** A source for one build, its addresses US 1.0's moved by `delta`. */
+function sf64SourceFor(buildId: string, region: string, delta: number): GamePlugin {
+    const addresses = sf64Addresses(delta);
+    return {
+        gameId: GAME_ID,
+        stateSchemaVersion: 2,
+        capabilities: ['location', 'map_2d', 'objectives', 'stats', 'chat_chips'],
+        /* found by its ROM on an emulator's command line */
+        supportedBuildIds: new Map([[buildId, { region }]]),
+        executableHints: [],
+        createSession: memory => ({
+            poll: () => {
+                const raw = readRaw(memory, addresses);
+                return raw ? sf64State(raw, Date.now()) : null;
+            },
+            close: () => undefined,
+        }),
+    };
+}
+
+export const sf64Source = sf64SourceFor('NFXE.0', 'sf64-us-1.0 (leads and decomp; verified live 2026-11-30)', 0);
+export const sf64Rev1Source = sf64SourceFor('NFXE.1', 'sf64-us-1.1 (the decomp\'s own symbols; not yet seen live)', REV1_DELTA);

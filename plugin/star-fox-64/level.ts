@@ -2,17 +2,18 @@ import { mio0Decode } from '../mio0.js';
 import type { Rom } from '../rom.js';
 
 /*
- * Star Fox 64's level layouts, read from the player's US 1.0 ROM the way the game reads them
+ * Star Fox 64's level layouts, read from the player's US 1.0 or 1.1 ROM the way the game reads them
  * (sonicdcer/sf64). The ROM's DMA table (gDmaTable, src/dmatable.c; tools/comptool.py names its
  * US 1.0 offset) lists every file, MIO0-compressed or raw; each level's ObjectInit list
  * (gLevelObjectInits, src/engine/fox_enmy.c) sits in its asset file at the offset the decomp's
- * asset yamls give (assets/yaml/us/rev1). Those offsets are rev1's: every list read from a US 1.0
+ * asset yamls give (assets/yaml/us/rev1). Those offsets are rev1's (US 1.1's): every list read from a US 1.0
  * ROM at them parsed as a sorted, terminated ObjectInit list (2026-12-01), and `readObjectInits`
  * refuses anything else, so a ROM that differs fails loud. Nothing from the ROM is in this file.
  */
 
-/* gDmaTable in the US 1.0 ROM: { vrom start, rom start, rom end, compressed } per file */
-const DMA_TABLE_ROM = 0xd9a90;
+/* gDmaTable by build (tools/comptool.py's file_table_dict): { vrom start, rom start, rom end,
+ * compressed } per file. US 1.0 and 1.1 list the same files in the same order (file_names_us). */
+const DMA_TABLES: Readonly<Record<string, number>> = { 'NFXE.0': 0xd9a90, 'NFXE.1': 0xde480 };
 const DMA_ENTRY_BYTES = 0x10;
 /* the table's own entry (index 2) names its offset: how a different ROM is caught */
 const DMA_TABLE_INDEX = 2;
@@ -147,8 +148,8 @@ interface DmaEntry {
     compressed: boolean;
 }
 
-function dmaEntry(rom: Rom, index: number): DmaEntry {
-    const at = DMA_TABLE_ROM + index * DMA_ENTRY_BYTES;
+function dmaEntry(rom: Rom, tableAt: number, index: number): DmaEntry {
+    const at = tableAt + index * DMA_ENTRY_BYTES;
     if (at + DMA_ENTRY_BYTES > rom.bytes.length) throw new Error(`no DMA entry ${index} in this ROM`);
     return {
         vrom: rom.view.getUint32(at),
@@ -160,11 +161,13 @@ function dmaEntry(rom: Rom, index: number): DmaEntry {
 
 /** One file of the ROM as the game loads it: decompressed when the DMA table says so. */
 export function readAssetFile(rom: Rom, file: AssetFile): Uint8Array {
-    const table = dmaEntry(rom, DMA_TABLE_INDEX);
-    if (table.vrom !== DMA_TABLE_ROM) throw new Error('no Star Fox 64 (US 1.0) DMA table at 0xD9A90');
+    const tableAt = DMA_TABLES[rom.buildId];
+    if (tableAt === undefined) throw new Error(`no Star Fox 64 DMA table known for ${rom.buildId}`);
+    const table = dmaEntry(rom, tableAt, DMA_TABLE_INDEX);
+    if (table.vrom !== tableAt) throw new Error(`no Star Fox 64 (${rom.buildId}) DMA table at 0x${tableAt.toString(16).toUpperCase()}`);
     const index = FILE_INDEX[file];
     if (index >= MAX_FILES) throw new Error(`no file ${file}`);
-    const entry = dmaEntry(rom, index);
+    const entry = dmaEntry(rom, tableAt, index);
     if (entry.end <= entry.start || entry.end > rom.bytes.length) throw new Error(`${file}: bad DMA entry`);
     const bytes = rom.bytes.subarray(entry.start, entry.end);
     return entry.compressed ? mio0Decode(bytes) : bytes;

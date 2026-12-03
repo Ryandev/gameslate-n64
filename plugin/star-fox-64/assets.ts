@@ -7,11 +7,14 @@ import { allRangeWorld, LEVEL_MAPS, onRailsWorld, readList, type LevelMapFacts, 
 import { kindOf, levelToLocation, type ModeLayout } from './map.js';
 
 /*
- * Star Fox 64's maps, built from the player's US 1.0 ROM on their PC: the Lylat route chart on
+ * Star Fox 64's maps, built from the player's US 1.0 or 1.1 ROM on their PC: the Lylat route chart on
  * the map screen, and each level's layout (sf64-level, sf64-map) for the levels.
  */
 
 export const SF64_US_1_0 = 'NFXE.0';
+/* the builds whose DMA table level.ts knows */
+const SF64_US_BUILDS: ReadonlySet<string> = new Set([SF64_US_1_0, 'NFXE.1']);
+const isUsRom = (f: InputFile) => SF64_US_BUILDS.has(peekBuildId(f) ?? '');
 
 /* level names the save slots don't give */
 const LEVEL_NAMES: Readonly<Record<string, string>> = {
@@ -50,14 +53,14 @@ function chartOutputs(): AssetOutput[] {
 export function sf64Extractor(): AssetExtractor {
     let cached: { file: InputFile; rom: Rom } | null = null;
     const romOf = (inputs: readonly InputFile[]): Rom => {
-        const file = inputs.find(f => peekBuildId(f) === SF64_US_1_0);
-        if (!file) throw new Error('no Star Fox 64 (US 1.0) ROM');
+        const file = inputs.find(isUsRom);
+        if (!file) throw new Error('no Star Fox 64 (US 1.0 or 1.1) ROM');
         if (cached?.file !== file) cached = { file, rom: readRom(file) };
         return cached.rom;
     };
     return {
         listAssets(inputs): AssetList {
-            return inputs.some(f => peekBuildId(f) === SF64_US_1_0)
+            return inputs.some(isUsRom)
                 ? {
                       assets: [
                           { id: CHART_ID, label: 'Lylat route chart' },
@@ -65,7 +68,7 @@ export function sf64Extractor(): AssetExtractor {
                       ],
                       notes: [],
                   }
-                : { assets: [], notes: ['No Star Fox 64 (US 1.0) ROM found: choose your dump (.z64, .v64 or .n64).'] };
+                : { assets: [], notes: ['No Star Fox 64 (US 1.0 or 1.1) ROM found: choose your dump (.z64, .v64 or .n64).'] };
         },
         buildAsset(id, inputs): AssetOutput[] {
             const rom = romOf(inputs);
