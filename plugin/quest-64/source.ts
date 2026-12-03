@@ -1,6 +1,7 @@
 import type { EnemyActor, GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
+import { BOSSES_BEATEN, bossFlag, Q64_BOSSES } from './bosses.js';
 import { Q64_MAPS } from './maps.js';
 
 /*
@@ -72,6 +73,8 @@ export interface Q64Raw {
     npcs: RawActor[];
     /** a battle's monsters */
     enemies: RawActor[];
+    /** D_8007D19C: bit i set once boss i is beaten (bosses.ts) */
+    bossesBeaten: number;
 }
 
 export interface RawActor {
@@ -115,7 +118,12 @@ export function q64State(raw: Q64Raw, asOf: number): GameState {
         ...actors,
         inventory: [],
         objectives: {},
-        flags: inGame ? { messageBox: (raw.state & STATE_MESSAGE) !== 0 } : {},
+        flags: inGame
+            ? {
+                  messageBox: (raw.state & STATE_MESSAGE) !== 0,
+                  ...Object.fromEntries(Q64_BOSSES.map(b => [bossFlag(b), (raw.bossesBeaten & (1 << b.index)) !== 0])),
+              }
+            : {},
         counters: inGame
             ? {
                   hp: raw.hp,
@@ -179,8 +187,9 @@ function readRaw(memory: GameMemory): Q64Raw | null {
     const heading = memory.read(addr(S.gPlayerData1 + O['PlayerPosData.posrot.rot.y']), 4);
     const npcs = readNpcs(memory);
     const enemies = readEnemies(memory);
+    const bosses = memory.read(addr(BOSSES_BEATEN), 1);
     /* a half-read state is no state */
-    if (!mode || !state || !map || !submap || !day || !p || !pos || !heading || !npcs || !enemies) return null;
+    if (!mode || !state || !map || !submap || !day || !p || !pos || !heading || !npcs || !enemies || !bosses) return null;
     return {
         mode: mode.readUInt16BE(0),
         state: state.readInt32BE(0),
@@ -199,6 +208,7 @@ function readRaw(memory: GameMemory): Q64Raw | null {
         heading: heading.readFloatBE(0),
         npcs,
         enemies,
+        bossesBeaten: bosses.readUInt8(0),
     };
 }
 

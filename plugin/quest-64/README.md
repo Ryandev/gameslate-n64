@@ -37,7 +37,7 @@ panels:
     counters: true
     icons: none
   missions:
-    main: false
+    main: true
     side: false
     collectibles: false
   reference: [places]
@@ -65,12 +65,14 @@ panels:
 ## Vitals, Inventory, Missions & Reference
 
 - **Vitals & Counters**: HP/maxHP, MP/maxMP, defense, agility, experience, combined spirit element levels, in-game day, and dialogue/message-box state.
+- **Boss Missions**: The eight bosses in `gBossData` order (`src/C120.c`), each a main mission named by its map (Connor Fortress, Windward Forest, Nepty, Baragoon Tunnel, Boil Hole, Brannoch Castle's first and second, Mammon) and done once its bit in `D_8007D19C` is set (the bit `func_8000B530` checks before loading the boss; `D_8004D740` makes boss *i* bit `1 << i`). The map/submap table is checked against the US ROM in `test/q64.test.ts` when `Q64_ROM` is set.
 - **Reference & AI**: Celtland locations directory, live stat/location facts, and next-step / low-HP prompt chips.
 
 ## Known Gaps
 
-- Individual Fire / Earth / Water / Wind element split and pouch item slots are not yet named in the decomp (element levels are summed as a single total).
-- Story boss flags / Spirit Ruby missions are not yet tracked.
+- The Fire / Earth / Water / Wind split is still summed as one total: the decomp leaves `PlayerMainData.elements[4]` unnamed, and two cheat-code lists disagree on the byte order (`8107BAA4..7` Fire, Earth, Water, Wind; the start table `80053D28..B` Fire, Water, Wind, Earth). Settling it needs a run that sets the four bytes to distinct values and reads the status screen.
+- Pouch items are not shown: `gInventory` (`0x8008CF78`, 150 bytes, searched by `func_80021240`) holds item ids that the decomp leaves unnamed, with no known empty-slot value.
+- Boss missions are named by place, not by boss, and the beaten bits are unit-tested only (not yet seen set live). The jewels and orbs the bosses guard are not tracked.
 
 ## Verification
 

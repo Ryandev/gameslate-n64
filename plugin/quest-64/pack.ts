@@ -1,4 +1,5 @@
 import type { GamePack } from '@gameslate/sdk';
+import { bossFlag, bossTitle, Q64_BOSSES } from './bosses.js';
 import { Q64_MAPS } from './maps.js';
 import { GAME_ID } from './source.js';
 
@@ -31,7 +32,13 @@ export const q64Pack: GamePack = {
             { kind: 'counters', id: 'brian', title: 'Brian', counters: ['hp', 'mp', 'agility', 'defense'] },
             { kind: 'counters', id: 'growth', title: 'Growth', counters: ['exp', 'spirits', 'day'] },
         ],
-        missions: [],
+        missions: Q64_BOSSES.map(b => ({
+            id: `boss-${b.index}`,
+            title: bossTitle(b),
+            group: 'main' as const,
+            location: Q64_MAPS.get(b.map)?.[0],
+            done: { flag: bossFlag(b) },
+        })),
         collectibles: [],
         reference: [
             {
@@ -61,8 +68,10 @@ export const q64Pack: GamePack = {
     describeState: state => {
         if (state.locationId === 'menus') return [];
         const c = state.counters ?? {};
+        const beaten = Q64_BOSSES.filter(b => state.flags[bossFlag(b)]).length;
         return [
             `at ${placeName(state.locationId)}, day ${c.day ?? '?'}`,
+            `${beaten} of ${Q64_BOSSES.length} bosses beaten`,
             `HP ${c.hp ?? '?'} of ${c.maxHp ?? '?'}, MP ${c.mp ?? '?'} of ${c.maxMp ?? '?'}, agility ${c.agility ?? '?'}, defence ${c.defense ?? '?'}`,
         ];
     },

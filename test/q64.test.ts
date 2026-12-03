@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from '../plugin/quest-64/addresses.js';
 import { q64Pack } from '../plugin/quest-64/pack.js';
 import { MODE, q64Source, q64State, type Q64Raw } from '../plugin/quest-64/source.js';
+import fs from 'node:fs';
+import { BOSSES_BEATEN, Q64_BOSSES } from '../plugin/quest-64/bosses.js';
 import { console64 } from './console.js';
 
 /* live, 2026-11-30: a new game in the Abbott's chamber; the status screen showed HP 50/50,
@@ -25,6 +27,7 @@ const RAW: Q64Raw = {
     heading: Math.PI / 2,
     npcs: [],
     enemies: [],
+    bossesBeaten: 0,
 };
 
 describe('Quest 64', () => {
@@ -118,7 +121,9 @@ describe('Quest 64', () => {
         c.write(p + O['PlayerMainData.elements'], 4, 0x02010301);
         c.writeFloat(S.gPlayerData1 + O['PlayerPosData.posrot'], 1.5);
         c.writeFloat(S.gPlayerData1 + O['PlayerPosData.posrot.rot.y'], Math.PI);
+        c.write(BOSSES_BEATEN, 1, 0b1000_0101);
         expect(q64Source.createSession(c.memory)?.poll()).toMatchObject({
+            flags: { boss0Beaten: true, boss1Beaten: false, boss2Beaten: true, boss6Beaten: false, boss7Beaten: true },
             phase: 'in_stage',
             locationId: 'holy-plain',
             position: { x: 1.5, headingDeg: expect.closeTo(180, 3), roomId: 3 },
@@ -163,5 +168,33 @@ describe('Quest 64', () => {
         const c = console64('NETE.0');
         c.write(0x8007c990, 4, 7);
         expect(() => q64Source.createSession(c.memory)?.poll()).toThrow(/7 monsters in 6 slots/);
+    });
+
+    it('turns each beaten-boss bit into its mission, named by its map', () => {
+        const state = q64State({ ...RAW, bossesBeaten: 0b0010_0001 }, 0);
+        const done = q64Pack.catalogue.missions.filter(m => m.done && 'flag' in m.done && state.flags[m.done.flag]);
+        expect(done.map(m => m.title)).toEqual(['Beat the boss of Connor Fortress', 'Beat the first boss of Brannoch Castle']);
+        expect(q64Pack.catalogue.missions.map(m => m.title)).toContain('Beat the second boss of Brannoch Castle');
+        expect(q64Pack.describeState?.(state)[1]).toBe('2 of 8 bosses beaten');
+    });
+
+    it('has no boss flags outside play', () => {
+        expect(q64State({ ...RAW, mode: MODE.TITLE, bossesBeaten: 0xff }, 0).flags).toEqual({});
+    });
+});
+
+const romPath = process.env['Q64_ROM'];
+
+/* the boss table in bosses.ts is gBossData as the US ROM holds it (0xD873A0: u16 map, u16 submap, u16 bossNumber, 0x18 bytes each), and D_8004D740 (ROM 0x4E340) gives boss i bit 1 << i */
+describe.skipIf(!romPath)('Quest 64 US ROM boss table', () => {
+    it('matches gBossData and the bit masks', () => {
+        if (!romPath) throw new Error('Q64_ROM is not set');
+        const rom = fs.readFileSync(romPath);
+        const GBOSSDATA_ROM = 0xd873a0;
+        const BOSS_BYTES = 0x18;
+        expect(Q64_BOSSES.map(b => [rom.readUInt16BE(GBOSSDATA_ROM + b.index * BOSS_BYTES), rom.readUInt16BE(GBOSSDATA_ROM + b.index * BOSS_BYTES + 2)])).toEqual(
+            Q64_BOSSES.map(b => [b.map, b.submap]),
+        );
+        expect([...rom.subarray(0x4e340, 0x4e348)]).toEqual(Q64_BOSSES.map(b => 1 << b.index));
     });
 });
