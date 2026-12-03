@@ -1,5 +1,6 @@
 import type { EnemyActor, GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
+import { ABILITY_BY_ID } from './abilities.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { buildRoomPath, projectToRoomMap, type RawPathNode, type RoomPath } from './path.js';
 import { LEVEL_NAMES, levelId, STAGES, WORLDS } from './stages.js';
@@ -40,6 +41,8 @@ export const ADDRESSES = {
     gKirbyLives: S.gKirbyLives,
     /** f32, symbol_addrs.txt; 6.0 is full (func_800A34C8) */
     gKirbyHp: S.gKirbyHp,
+    /** s32, persistent copy ability / power combo 0..35 (D_800D6E54, ovl1_13.c:144 & plylib.c:1374) */
+    gKirbyAbility: 0x800d6e54,
     /** s32, symbol_addrs.txt */
     gKirbyStars: S.gKirbyStars,
     /** s32, symbol_addrs.txt; the file's percentage */
@@ -159,6 +162,7 @@ export interface Kirby64Raw {
     stars: number;
     percent: number;
     shards: number[];
+    ability?: number;
     liveRoom?: Kirby64LiveRoom;
 }
 
@@ -229,18 +233,28 @@ export function kirby64State(raw: Kirby64Raw, asOf: number): GameState {
     const playing = phase === 'in_stage' || phase === 'paused';
     const level = playing ? levelId(raw.world, raw.level) : null;
     const entities = playing ? buildStageEntities(raw.liveRoom) : { position: null };
+    const abilityDef = playing && raw.ability !== undefined ? ABILITY_BY_ID.get(raw.ability) : undefined;
+    const inventory: string[] = abilityDef ? [`ability_${abilityDef.slug}`] : [];
+    const counters: Record<string, number> = {};
+    if (playing) {
+        counters.lives = raw.lives - HUD_LIVES_OFFSET;
+        counters.hp = raw.hp;
+        counters.stars = raw.stars;
+        if (raw.ability !== undefined && raw.ability >= 0 && raw.ability <= 35) counters.ability = raw.ability;
+    }
+    if (FILE_STATES.has(raw.state)) {
+        counters.percent = raw.percent;
+        Object.assign(counters, shardCounters(raw.shards));
+    }
     return {
         phase,
         provenance: { source: 'ram', asOf },
         locationId: playing ? (level ?? `world-${raw.world}-${raw.level}`) : 'menus',
         ...entities,
-        inventory: [],
+        inventory,
         objectives: {},
         flags: {},
-        counters: {
-            ...(playing ? { lives: raw.lives - HUD_LIVES_OFFSET, hp: raw.hp, stars: raw.stars } : {}),
-            ...(FILE_STATES.has(raw.state) ? { percent: raw.percent, ...shardCounters(raw.shards) } : {}),
-        },
+        counters,
     };
 }
 
@@ -466,9 +480,12 @@ function readRaw(
         a => memory.read(at(a), 4),
     );
     const hp = memory.read(at(A.gKirbyHp), 4);
+    const abilityBuf = memory.read(at(A.gKirbyAbility), 4);
     const shards = memory.read(at(A.shards), SHARD_BYTES);
     const [stateBuf, worldBuf, levelBuf, lives, stars, percent] = words;
     if (!stateBuf || !worldBuf || !levelBuf || !lives || !stars || !percent || !hp || !shards) return null;
+    const rawAbility = abilityBuf?.readInt32BE(0);
+    const ability = rawAbility !== undefined && rawAbility >= 0 && rawAbility <= 35 ? rawAbility : undefined;
 
     const state = stateBuf.readInt32BE(0);
     let world = worldBuf.readInt32BE(0);
@@ -497,6 +514,7 @@ function readRaw(
             stars: stars.readInt32BE(0),
             percent: percent.readInt32BE(0),
             shards: Array.from({ length: SHARD_BYTES }, (_, i) => shards.readUInt8(i)),
+            ...(ability !== undefined ? { ability } : {}),
             ...(liveRoom ? { liveRoom } : {}),
         },
         nextCache,
@@ -506,7 +524,7 @@ function readRaw(
 export const kirby64Source: GamePlugin = {
     gameId: GAME_ID,
     stateSchemaVersion: 2,
-    capabilities: ['location', 'map_2d', 'stats', 'chat_chips'],
+    capabilities: ['location', 'map_2d', 'inventory', 'stats', 'chat_chips'],
     /* found by its ROM on an emulator's command line */
     supportedBuildIds: new Map([['NK4E.0', { region: 'kirby64-us (decomp, matching sha1)' }]]),
     executableHints: [],

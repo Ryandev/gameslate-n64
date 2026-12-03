@@ -92,7 +92,7 @@ const SPECS = [
         id: 'kirby-64',
         title: 'Kirby 64: The Crystal Shards',
         romIds: ['NK4E.0'],
-        capabilities: [...CAPABILITIES, 'map_2d'],
+        capabilities: [...CAPABILITIES, 'map_2d', 'inventory'],
         locations: kirbyLocations(),
     },
     {

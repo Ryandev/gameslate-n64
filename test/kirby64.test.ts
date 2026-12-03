@@ -1,6 +1,7 @@
 import { evaluate } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { ADDRESSES as A, kirby64Source, kirby64State, levelId, STAGES, STATE, type Kirby64Raw } from '../plugin/kirby-64/source.js';
+import { ABILITY_BY_ID, comboId, K64_ABILITIES } from '../plugin/kirby-64/abilities.js';
 import { kirby64Pack } from '../plugin/kirby-64/pack.js';
 import { console64 } from './console.js';
 
@@ -89,13 +90,43 @@ describe('Kirby 64', () => {
         c.write(A.currentLevel, 4, 1);
         c.write(A.gKirbyLives, 4, 5);
         c.writeFloat(A.gKirbyHp, 4.5);
+        c.write(A.gKirbyAbility, 4, 14); // Burning + Cutter = Flaming Sword
         c.write(A.gKirbyStars, 4, 12);
         c.write(A.savePercentComplete, 4, 40);
         c.write(A.shards + 12, 1, 0b011);
-        expect(kirby64Source.createSession(c.memory)?.poll()).toMatchObject({
+        const state = kirby64Source.createSession(c.memory)?.poll();
+        expect(state).toMatchObject({
             phase: 'in_stage',
             locationId: 'neo-star-2',
-            counters: { lives: 4, hp: 4.5, stars: 12, percent: 40, 'shards_neo-star-1': 2, shards: 2 },
+            inventory: ['ability_burning-cutter'],
+            counters: { lives: 4, hp: 4.5, stars: 12, ability: 14, percent: 40, 'shards_neo-star-1': 2, shards: 2 },
         });
+        expect(kirby64Pack.describeState?.(state!)[0]).toContain('Flaming Sword (Burning + Cutter)');
+    });
+});
+
+describe('Kirby 64 copy abilities', () => {
+    /* D_80126EF8 rows 1..7, columns 0..7, as dumped from the US ROM at 0xAF968 (rows 0x90 apart) */
+    const MATRIX = [
+        [1, 8, 9, 10, 11, 12, 13, 14],
+        [2, 9, 15, 16, 17, 18, 19, 20],
+        [3, 10, 16, 21, 22, 23, 24, 25],
+        [4, 11, 17, 22, 26, 27, 28, 29],
+        [5, 12, 18, 23, 27, 30, 31, 32],
+        [6, 13, 19, 24, 28, 31, 33, 34],
+        [7, 14, 20, 25, 29, 32, 34, 35],
+    ];
+
+    it("numbers every combo as the ROM's combo matrix does", () => {
+        MATRIX.forEach((row, i) => row.slice(1).forEach((id, j) => expect(comboId(i + 1, j + 1)).toBe(id)));
+    });
+
+    it('names all 35 abilities once, in the base order seen on screen in the TAS', () => {
+        expect(K64_ABILITIES.map(a => a.id)).toEqual(Array.from({ length: 35 }, (_, i) => i + 1));
+        /* the HUD's ability box after each pickup (TASVideos 7288M) */
+        expect(ABILITY_BY_ID.get(1)?.name).toBe('Burning');
+        expect(ABILITY_BY_ID.get(3)?.name).toBe('Ice');
+        expect(ABILITY_BY_ID.get(16)?.recipe).toBe('Stone + Ice');
+        expect(ABILITY_BY_ID.get(35)?.recipe).toBe('Cutter + Cutter');
     });
 });

@@ -30,17 +30,17 @@ map:
     customNotes: true
     wayfinding: false
 panels:
-  vitals: [hp, lives, stars, completionPct]
+  vitals: [hp, lives, stars, ability, completionPct]
   inventory:
-    items: none
-    equipment: false
+    items: full
+    equipment: true
     counters: true
     icons: none
   missions:
     main: true
     side: false
     collectibles: false
-  reference: [worlds]
+  reference: [combos, worlds]
   timelines: false
   ai:
     stateFacts: true
@@ -63,15 +63,15 @@ panels:
 
 ## Vitals, Inventory, Missions & Reference
 
-- **Vitals & Counters**: Kirby's HP (`max 6`), lives, stars, save-file completion %, total Crystal Shards (`0..66`), and per-stage shard bitsets.
+- **Vitals, Abilities & Counters**: Kirby's HP (`max 6`), lives, stars, active Copy Ability / Power Combo (`D_800D6E54`, all 7 base abilities + 28 Power Combos highlighted in the ability grids), save-file completion %, total Crystal Shards (`0..66`), and per-stage shard bitsets.
 - **Missions**: One Crystal Shard mission per world (Pop Star through Ripple Star), with a step per stage. Shard bits and % update when the game saves at stage end.
-- **Reference & AI**: World directory, shard progress facts, and stage shard prompt chips (suppressed in boss stages that have no shards).
+- **Reference & AI**: Complete 28 Power Combo recipe guide, World directory, live ability/shard facts, and stage shard & combo prompt chips.
 
 ## Known Gaps
 
-- Current copy ability / power combo (`D_800D6E54`) is not yet surfaced in the inventory panel.
 - Mid-stage Crystal Shards appear in saved mission progress once the stage saves on exit (though live uncollected Crystal Shards in the current room appear on the map immediately).
 
 ## Verification
 
 - Verified live via `verify/kirby64-pop-star-1.json` and across all 29 stages (174 rooms) against the US ROM in `test/k64-map.test.ts`.
+- Copy abilities: the numbering (0 none, 1–7 base, 8–35 combos) is the ROM's combo matrix (`D_80126EF8`, pinned in `test/kirby64.test.ts`). The base order (Burning, Stone, Ice, Needle, Bomb, Spark, Cutter) was read off the HUD's ability box in 0xwas' all-shards TAS (TASVideos 7288M) replayed in BizHawk with `gameslate drive tas --watch 0x800d6e54:4`, which saw six of the seven bases (1 to 6, each on the HUD) and 15 combos; Cutter is 7 by elimination.
