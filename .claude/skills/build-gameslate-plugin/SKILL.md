@@ -206,6 +206,16 @@ or store each (docs/emulator-driving.md, "Finding an address from snapshots"). T
 values pin a count; a 0/1 flag needs the whole series. A hit is a lead: read those functions and
 confirm the width and sign there, as with any lead.
 
+**Naming a struct the decomp leaves `unkNN`:** when the address is known but the fields aren't
+(Mario Party 3's `GwStory`), print the struct's bytes at every snapshot of a TAS that plays that
+mode through, and keep only the frames where they change. A counter climbs once per stage, an
+array fills slot by slot, and the final screen fixes what the values mean (seven 4s and six 3s
+against seven S and six A). Name only the values a screen showed; count the rest together
+("below A") until a run shows them. Then:
+- **Count only the slots the progress index has reached.** The struct keeps the last game's bytes
+  until a new one overwrites them.
+- **Gate on the mode bit the game uses.** For example, `playMode & 4` for Story play.
+
 **Reading:** read whole blocks (the save struct in one read) where the values sit together.
 Sample with `seqlockSample(readFrameCounter, readPayload)` (from `@gameslate/sdk/plugin`) so a
 frame isn't half old and half new: it rereads until the game's frame counter is the same before
