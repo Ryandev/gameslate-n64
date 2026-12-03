@@ -493,7 +493,24 @@ the plugin repos) in the same change as the fix. The next game should not have t
   code's CRC.
   RetroArch's `SCREENSHOT` under WSLg can save a black frame while the game runs (Donkey Kong 64,
   even with the pause menu up): judge the screen by RAM (the frame counter, the map, the
-  actor), not by the capture.
+  actor), not by the capture. To see the screen, use the software renderer and draw the
+  framebuffer from a save state (Pokémon Puzzle League, 2026-12-03). In the `--appendconfig`
+  file:
+  - `core_options_path` names a file with `mupen64plus-rdp-plugin = "angrylion"`.
+  - `global_core_options = "true"` and `game_specific_options = "false"` are set. Without them,
+    the per-core `Mupen64Plus-Next.opt` wins and the option is ignored.
+  - `savestate_file_compression = "false"` is set.
+
+  Then send `SAVE_STATE` over the network port. The state lands in a `Mupen64Plus-Next/` folder
+  under `savestate_directory`. Draw it with `rdramFromState` (`packages/daemon/src/drive/retroarch-state.ts`)
+  and `readScreen`. GLideN64 doesn't write the framebuffer to RDRAM, so this needs angrylion.
+  Kill RetroArch by pid: `pkill -f <rom>` also matches the shell running it.
+- **A HUD slot can change meaning.** Before calling a read wrong because the HUD disagrees, read
+  the draw code. Puzzle League draws the stop timer where the speed level goes while "STOP"
+  shows (`text.c`), so a HUD "01" against a `currLevel` of 2 was right.
+- **A menu's type can name the mode through play.** Puzzle League's `geTypeMenu` keeps the
+  mode's own range of `enum_TypeMenu` while the round runs. Map ranges, not single values, and
+  play each mode you can to confirm it.
 - **A symbol may be a pointer, not the struct.** The gap to the next symbol in the map is its
   size: Super Smash Bros.' `gSCManagerBattleState` is 4 bytes, a pointer that the opening movies
   aim at their own staged fights. Read through it, and check the pointer lands in RAM.

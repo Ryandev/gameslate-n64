@@ -14,6 +14,8 @@ import { LEVELS as CONKER_LEVELS } from '../plugin/conkers-bad-fur-day/levels.js
 import { conkerState, type ConkerRaw } from '../plugin/conkers-bad-fur-day/source.js';
 import { MAP_COUNT as DK64_MAP_COUNT, WORLDS as DK64_WORLDS } from '../plugin/donkey-kong-64/maps.js';
 import { dk64State, type Dk64Raw } from '../plugin/donkey-kong-64/source.js';
+import { pplState, type PplRaw } from '../plugin/pokemon-puzzle-league/source.js';
+import { CONSTANTS as PPL } from '../plugin/pokemon-puzzle-league/addresses.js';
 
 const DK64_RAW: Dk64Raw = {
     map: 1,
@@ -83,6 +85,14 @@ describe('tools/registry-specs.ts', () => {
                 if (!state) throw new Error(`no DK64 state for map ${map}`);
                 expect(dk64.locations).toHaveProperty(state.locationId);
             }
+        /* Puzzle League reports a mode's slug in play, `menus` otherwise */
+        const ppl = JSON.parse(fs.readFileSync(path.join(out, 'pokemon-puzzle-league.json'), 'utf8'));
+        const pplRaw: PplRaw = { main: PPL.GMAIN_387, status: 0, typeMenu: 5, totalPlayer: 1, dimension: PPL.DIMENSION_2D, hour: 0, minute: 0, second: 0, wellGame: 1, stage: 1, stageStep: 1, score: 0, speedLevel: 1 };
+        for (const change of [{ main: PPL.GMAIN_TITLE, typeMenu: 0 }, ...Array.from({ length: 41 }, (_, i) => ({ main: PPL.GMAIN_387, typeMenu: 5 + i }))]) {
+            const state = pplState({ ...pplRaw, ...change }, 0);
+            if (!state) throw new Error(`no Puzzle League state for geTypeMenu ${change.typeMenu}`);
+            expect(ppl.locations).toHaveProperty(state.locationId);
+        }
         /* Mario Party reports a board or mini-game for every overlay the ROM has, `menus` otherwise */
         const mp1 = JSON.parse(fs.readFileSync(path.join(out, 'mario-party.json'), 'utf8'));
         const mp1Raw = { overlay: 0, board: 0, maxTurns: 20, turn: 1, currentPlayer: 0, players: [] };

@@ -22,6 +22,7 @@ import { DKR_PLACES } from '../plugin/diddy-kong-racing/tracks.ts';
 import { BK_LOCATIONS } from '../plugin/banjo-kazooie/maps.ts';
 import { PLACES as CONKER_PLACES } from '../plugin/conkers-bad-fur-day/levels.ts';
 import { PLACES as DK64_PLACES } from '../plugin/donkey-kong-64/maps.ts';
+import { PLACES as PPL_PLACES } from '../plugin/pokemon-puzzle-league/places.ts';
 import { ALL_MINIGAMES as MP1_MINIGAMES, BOARDS as MP1_BOARDS } from '../plugin/mario-party/data.ts';
 import { COURSES as WR64_COURSES } from '../plugin/wave-race-64/data.ts';
 import { LEVELS_PER_PAGE, PAGES } from '../plugin/yoshis-story/addresses.ts';
@@ -199,6 +200,13 @@ const SPECS = [
         romIds: ['NDOE.0'],
         capabilities: CAPABILITIES,
         locations: Object.fromEntries(Object.entries(DK64_PLACES).map(([id, name]) => [id, { name }])),
+    },
+    {
+        id: 'pokemon-puzzle-league',
+        title: 'Pokémon Puzzle League',
+        romIds: ['NPNE.0'],
+        capabilities: CAPABILITIES,
+        locations: Object.fromEntries(Object.entries(PPL_PLACES).map(([id, name]) => [id, { name }])),
     },
     {
         id: 'goldeneye-007',

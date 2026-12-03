@@ -1,0 +1,96 @@
+{
+  "decomp": "${PPL_DECOMP}",
+  "symbolFiles": [
+    "config/usa/symbol_addrs/symbol_addrs_main.txt"
+  ],
+  "includes": [
+    "the_game.h",
+    "main_variables.h",
+    "unknown_structs.h",
+    "game_status.h",
+    "dimension.h"
+  ],
+  "clang": {
+    "args": [
+      "--target=mips-unknown-linux-gnu",
+      "-mabi=32",
+      "-fno-pic",
+      "-std=gnu89",
+      "-fsigned-char",
+      "-DVERSION_USA=1",
+      "-D_LANGUAGE_C",
+      "-DF3DEX_GBI",
+      "-D_MIPS_SZLONG=32",
+      "-D__USE_ISOC99",
+      "-ffreestanding",
+      "-nostdinc",
+      "-isystem",
+      "${CLANG_INCLUDE}",
+      "-Ilib/ultralib/include",
+      "-Ilib/ultralib/include/PR",
+      "-Ilib/ultralib/include/compiler/gcc",
+      "-Ilib/libhvqm/include",
+      "-Iinclude",
+      "-Ibin/usa",
+      "-I.",
+      "-Wno-everything"
+    ]
+  },
+  "symbols": [
+    "gMain",
+    "gDemo",
+    "gWorld",
+    "gTheGame",
+    "gGameStatus",
+    "geTypeMenu"
+  ],
+  "offsets": [
+    "Game.tetrisWell",
+    "Game.totalPlayer",
+    "Game.dimension",
+    "Game.hour",
+    "Game.minute",
+    "Game.second",
+    "Game.menu",
+    "menu_t.game",
+    "menu_t.stage",
+    "menu_t.speed",
+    "tetWell.score",
+    "tetWell.menu",
+    "tetWell.state",
+    "state_t.currLevel"
+  ],
+  "sizes": [
+    "tetWell",
+    "menu_t",
+    "Game"
+  ],
+  "expectSizes": {
+    "menu_t": "0x10",
+    "Game": "0xDA28",
+    "tetWell": "0x4430"
+  },
+  "constants": {
+    "GAME_BUFFER_LEN": "GAME_BUFFER_LEN",
+    "GAME_PLAYER_COUNT": "GAME_PLAYER_COUNT",
+    "GMAIN_TITLE": "GMAIN_TITLE",
+    "GMAIN_MIMIC": "GMAIN_MIMIC",
+    "GMAIN_TUTORIAL": "GMAIN_TUTORIAL",
+    "GMAIN_STAGE_CLEAR_INTRO": "GMAIN_STAGE_CLEAR_INTRO",
+    "GMAIN_BONUS": "GMAIN_BONUS",
+    "GMAIN_EDITOR": "GMAIN_EDITOR",
+    "GMAIN_STORY": "GMAIN_STORY",
+    "GMAIN_14D": "GMAIN_14D",
+    "GMAIN_258": "GMAIN_258",
+    "GMAIN_28A": "GMAIN_28A",
+    "GMAIN_2BC": "GMAIN_2BC",
+    "GMAIN_384": "GMAIN_384",
+    "GMAIN_387": "GMAIN_387",
+    "GMAIN_388": "GMAIN_388",
+    "GMAIN_38E": "GMAIN_38E",
+    "GMAIN_395": "GMAIN_395",
+    "GAME_STATUS_FLAG_80": "GAME_STATUS_FLAG_80",
+    "DIMENSION_2D": "DIMENSION_2D",
+    "DIMENSION_3D": "DIMENSION_3D"
+  }
+}

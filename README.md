@@ -37,6 +37,7 @@ Built against `@gameslate/sdk` ^0.3.11.
 | [Mario Party](plugin/mario-party/README.md) | `CLBE.0` (live route) | _open_ | — | player (heading), rivals/players | — | counters; no missions | ref (2), chips |
 | [Conker's Bad Fur Day](plugin/conkers-bad-fur-day/README.md) | `NFUE.0` (live route) | _open_ | — | player (heading) | — | counters; no missions | chips |
 | [Donkey Kong 64](plugin/donkey-kong-64/README.md) | `NDOE.0` (live route) | _open_ | — | player (heading) | — | counters; no missions | chips |
+| [Pokémon Puzzle League](plugin/pokemon-puzzle-league/README.md) | `NPNE.0` (live route) | puzzle (n/a) | — | — | — | counters; no missions | ref (1), chips |
 
 <!-- gameslate:support-table:end -->
 
