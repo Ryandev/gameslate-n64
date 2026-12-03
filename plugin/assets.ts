@@ -7,6 +7,7 @@ import { mk64Extractor } from './mario-kart-64/assets.js';
 import { mp3Extractor } from './mario-party-3/assets.js';
 import { pm64Extractor } from './paper-mario-64/assets.js';
 import { q64Extractor } from './quest-64/assets.js';
+import { ssbExtractor } from './smash-bros-64/assets.js';
 import { sf64Extractor } from './star-fox-64/assets.js';
 import { wr64Extractor } from './wave-race-64/assets.js';
 import { ysExtractor } from './yoshis-story/assets.js';
@@ -23,6 +24,7 @@ const assets: PluginAssetsModule = {
         ['mario-party-3', mp3Extractor],
         ['paper-mario-64', pm64Extractor],
         ['quest-64', q64Extractor],
+        ['smash-bros-64', ssbExtractor],
         ['star-fox-64', sf64Extractor],
         ['wave-race-64', wr64Extractor],
         ['yoshis-story', ysExtractor],

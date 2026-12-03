@@ -16,6 +16,7 @@ import { levelId, WORLDS } from '../plugin/kirby-64/stages.ts';
 import { BOARDS, MINIGAME_NAMES, OVERLAYS } from '../plugin/mario-party-3/data.ts';
 import { Q64_MAPS } from '../plugin/quest-64/maps.ts';
 import { STAGES as GE_STAGES } from '../plugin/goldeneye-007/data.ts';
+import { SSB_LOCATION_SPECS } from '../plugin/smash-bros-64/data.ts';
 import { COURSES as WR64_COURSES } from '../plugin/wave-race-64/data.ts';
 import { LEVELS_PER_PAGE, PAGES } from '../plugin/yoshis-story/addresses.ts';
 
@@ -144,6 +145,14 @@ const SPECS = [
             credits: { name: 'Credits' },
             multiplayer: { name: 'Multiplayer' },
         },
+    },
+    {
+        id: 'smash-bros-64',
+        title: 'Super Smash Bros.',
+        romIds: ['NALE.0'],
+        /* stage maps come from the player's ROM (plugin/smash-bros-64/assets.ts) */
+        capabilities: [...CAPABILITIES, 'map_2d'],
+        locations: Object.fromEntries(SSB_LOCATION_SPECS.map(s => [s.id, { name: s.name }])),
     },
 ];
 

@@ -1,6 +1,7 @@
 import type { GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
+import { FIGHTERS, GAME_ID, PLATFORMS_FIRST, SSB_ITEMS, SSB_UNLOCKS, STAGES, TARGETS_FIRST } from './data.js';
 
 /*
  * Super Smash Bros., US (ROM header NALE, version 0). The VetriTheRetri/ssb-decomp-re decomp
@@ -10,47 +11,7 @@ import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.j
  * battle being played, which the opening movies also set: only a battle scene is play.
  */
 
-export const GAME_ID = 'smash-bros-64';
-
-/** FTKind, the playable fighters */
-export const FIGHTERS = [
-    'Mario',
-    'Fox',
-    'Donkey Kong',
-    'Samus',
-    'Luigi',
-    'Link',
-    'Yoshi',
-    'Captain Falcon',
-    'Kirby',
-    'Pikachu',
-    'Jigglypuff',
-    'Ness',
-] as const;
-
-/** GRKind: the stages a battle is on, by id (bonus stages after these) */
-export const STAGES = [
-    { id: 'peachs-castle', name: "Peach's Castle" },
-    { id: 'sector-z', name: 'Sector Z' },
-    { id: 'congo-jungle', name: 'Congo Jungle' },
-    { id: 'planet-zebes', name: 'Planet Zebes' },
-    { id: 'hyrule-castle', name: 'Hyrule Castle' },
-    { id: 'yoshis-island', name: "Yoshi's Island" },
-    { id: 'dream-land', name: 'Dream Land' },
-    { id: 'saffron-city', name: 'Saffron City' },
-    { id: 'mushroom-kingdom', name: 'Mushroom Kingdom' },
-    { id: 'dream-land-beta', name: 'Dream Land (beta)' },
-    { id: 'test-stage', name: 'Test stage' },
-    { id: 'how-to-play', name: 'How to Play' },
-    { id: 'yoshis-island-small', name: "Yoshi's Island (1P)" },
-    { id: 'meta-crystal', name: 'Meta Crystal' },
-    { id: 'duel-zone', name: 'Duel Zone' },
-    { id: 'race-to-the-finish', name: 'Race to the Finish' },
-    { id: 'final-destination', name: 'Final Destination' },
-] as const;
-/* GRKind: Break the Targets per fighter, then Board the Platforms per fighter */
-const TARGETS_FIRST = STAGES.length;
-const PLATFORMS_FIRST = TARGETS_FIRST + FIGHTERS.length;
+export { FIGHTERS, GAME_ID, STAGES } from './data.js';
 
 export function stageId(gkind: number): string {
     const stage = STAGES[gkind];
@@ -97,6 +58,21 @@ export interface SsbPlayer {
     falls: number;
     kos: number;
     damage: number;
+    /** where the fighter stands (stage units, +y up) and which way it faces, while it's on stage */
+    body?: SsbBody;
+}
+
+/** A fighter or item on the stage: DObj translate (x, y) and facing (lr: -1 left, 1 right). */
+export interface SsbBody {
+    x: number;
+    y: number;
+    lr: number;
+}
+
+/** A live item (ITKind) on the stage, keyed by its GObj's address while it lives. */
+export interface SsbItem extends SsbBody {
+    kind: number;
+    gobj: number;
 }
 
 /** What one poll reads. */
@@ -116,6 +92,10 @@ export interface SsbRaw {
     } | null;
     /** SCCommonData.player: the 1P game's human port */
     player: number;
+    /** items on the stage, from the item link list */
+    items?: SsbItem[];
+    /** LBBackupData.unlock_mask, once the save has loaded (its signature reads 666) */
+    unlockMask?: number;
 }
 
 /** Every FTKind a battle can hold, by kind: the playable fighters, then the 1P game's own. */
@@ -194,6 +174,56 @@ function portCounters(players: readonly SsbPlayer[], withStocks: boolean): Recor
     );
 }
 
+/* The map layer a stage is drawn on: each bonus stage location has one room per fighter */
+export function stageRoom(gkind: number): number {
+    if (gkind >= PLATFORMS_FIRST) return gkind - PLATFORMS_FIRST;
+    if (gkind >= TARGETS_FIRST) return gkind - TARGETS_FIRST;
+    return 0;
+}
+
+/* Smash's 2D (x, y), +y up, as the map's world (x, y, z): its maps draw world z downwards */
+function toWorld(b: SsbBody, roomId: number) {
+    return { x: b.x, y: b.y, z: -b.y, headingDeg: b.lr < 0 ? 270 : 90, roomId };
+}
+
+/* The port the companion follows: the 1P game's player, otherwise the first human port */
+function followedPort(raw: SsbRaw, kind: string): number {
+    const players = raw.battle?.players ?? [];
+    if (kind === '1p' || kind === 'bonus') return raw.player;
+    return players.findIndex(p => p.pkind === HUMAN);
+}
+
+const ITEM_NAMES = new Map(SSB_ITEMS.map(i => [i.kind, i.name]));
+
+function battleEntities(raw: SsbRaw, kind: string, gkind: number): Pick<GameState, 'position' | 'enemies' | 'npcs'> {
+    const roomId = stageRoom(gkind);
+    const players = raw.battle?.players ?? [];
+    const me = followedPort(raw, kind);
+    const myBody = players[me]?.body;
+    const enemies = players.flatMap((p, i) => {
+        const name = fighterName(p.fkind);
+        return i !== me && p.body && name && (p.pkind === HUMAN || p.pkind === COMPUTER)
+            ? [{ id: `p${i + 1}`, label: `P${i + 1} ${name}`, ...toWorld(p.body, roomId) }]
+            : [];
+    });
+    /* an ITKind outside the enum is a list read mid-update, not an item */
+    const npcs = (raw.items ?? []).flatMap(item => {
+        const label = ITEM_NAMES.get(item.kind);
+        return label ? [{ id: `item-${item.gobj.toString(16)}`, label, ...toWorld(item, roomId) }] : [];
+    });
+    return {
+        position: myBody ? toWorld(myBody, roomId) : null,
+        ...(enemies.length > 0 ? { enemies } : {}),
+        ...(npcs.length > 0 ? { npcs } : {}),
+    };
+}
+
+/* unlock_<id> per LBBackupUnlock bit, only once the save is loaded (unknown is not false) */
+function unlockFlags(mask: number | undefined): Record<string, boolean> {
+    if (mask === undefined) return {};
+    return Object.fromEntries(SSB_UNLOCKS.map(u => [u.flag, (mask & (1 << u.unlockBit)) !== 0]));
+}
+
 /** Raw values in, a GameState out (pure: the tests drive it). */
 export function ssbState(raw: SsbRaw, asOf: number): GameState {
     const phase = phaseOf(raw);
@@ -204,10 +234,13 @@ export function ssbState(raw: SsbRaw, asOf: number): GameState {
         provenance: { source: 'ram', asOf },
         locationId: battle ? stageId(battle.gkind) : 'menus',
         ...(battle && kind ? { variant: kind } : {}),
-        position: null,
+        ...(battle && kind ? battleEntities(raw, kind, battle.gkind) : { position: null }),
         inventory: [],
         objectives: {},
-        flags: battle ? Object.fromEntries(battle.players.map((p, i) => [`p${i + 1}Cpu`, p.pkind === COMPUTER])) : {},
+        flags: {
+            ...unlockFlags(raw.unlockMask),
+            ...(battle ? Object.fromEntries(battle.players.map((p, i) => [`p${i + 1}Cpu`, p.pkind === COMPUTER])) : {}),
+        },
         counters: battle
             ? {
                   ...portCounters(battle.players, (battle.rules & (RULE_STOCK | RULE_1P)) !== 0),
@@ -224,9 +257,51 @@ export function ssbState(raw: SsbRaw, asOf: number): GameState {
 const RAM_START = 0x80000000;
 const RAM_END = 0x80800000;
 const P = 'SCPlayerData';
+const inRam = (pointer: number | undefined): pointer is number =>
+    pointer !== undefined && pointer >= RAM_START && pointer < RAM_END;
+/* more items than a battle can hold: a cap against a list read mid-update looping */
+const ITEMS_MAX = 64;
+const BACKUP_SIGNATURE = 666;
+
+/* A GObj's DObj translate and its user struct's facing (FTStruct.lr or ITStruct.lr) */
+function readBody(memory: GameMemory, gobj: number, lrOffset: number): SsbBody | undefined {
+    const g = memory.read(BigInt(gobj), SIZES.GObj);
+    const dobj = g?.readUInt32BE(O['GObj.obj']);
+    const user = g?.readUInt32BE(O['GObj.user_data']);
+    if (!inRam(dobj) || !inRam(user)) return undefined;
+    const vec = memory.read(BigInt(dobj + O['DObj.translate.vec.f']), 8);
+    const lr = memory.read(BigInt(user + lrOffset), 4);
+    if (!vec || !lr) return undefined;
+    return { x: vec.readFloatBE(0), y: vec.readFloatBE(4), lr: lr.readInt32BE(0) };
+}
+
+/* gGCCommonLinks[nGCCommonLinkIDItem], followed by GObj.link_next */
+function readItems(memory: GameMemory): SsbItem[] {
+    const head = memory.read(BigInt(S.gGCCommonLinks + C.nGCCommonLinkIDItem * 4), 4)?.readUInt32BE(0);
+    const items: SsbItem[] = [];
+    for (let gobj = head; inRam(gobj) && items.length < ITEMS_MAX; ) {
+        const g = memory.read(BigInt(gobj), SIZES.GObj);
+        if (!g) break;
+        const user = g.readUInt32BE(O['GObj.user_data']);
+        const kind = inRam(user) ? memory.read(BigInt(user + O['ITStruct.kind']), 4)?.readInt32BE(0) : undefined;
+        const body = readBody(memory, gobj, O['ITStruct.lr']);
+        if (kind !== undefined && body && (g.readUInt32BE(O['GObj.flags']) & C.GOBJ_FLAG_HIDDEN) === 0) {
+            items.push({ kind, gobj, ...body });
+        }
+        gobj = g.readUInt32BE(O['GObj.link_next']);
+    }
+    return items;
+}
+
+function readUnlockMask(memory: GameMemory): number | undefined {
+    const at = S.gSCManagerBackupData;
+    const signature = memory.read(BigInt(at + O['LBBackupData.signature']), 2)?.readUInt16BE(0);
+    if (signature !== BACKUP_SIGNATURE) return undefined;
+    return memory.read(BigInt(at + O['LBBackupData.unlock_mask']), 1)?.readUInt8(0);
+}
 
 function readBattle(memory: GameMemory, pointer: number | undefined): SsbRaw['battle'] {
-    if (pointer === undefined || pointer < RAM_START || pointer >= RAM_END) return null;
+    if (!inRam(pointer)) return null;
     const b = memory.read(BigInt(pointer), SIZES.SCBattleState);
     if (!b) return null;
     const players = Array.from({ length: C.GMCOMMON_PLAYERS_MAX }, (_, i): SsbPlayer => {
@@ -234,7 +309,10 @@ function readBattle(memory: GameMemory, pointer: number | undefined): SsbRaw['ba
         const kos = Array.from({ length: C.GMCOMMON_PLAYERS_MAX }, (_, k) =>
             b.readInt32BE(at + O[`${P}.total_kos_players`] + k * 4),
         ).reduce((sum, n) => sum + n, 0);
+        const gobj = b.readUInt32BE(at + O[`${P}.fighter_gobj`]);
+        const body = inRam(gobj) ? readBody(memory, gobj, O['FTStruct.lr']) : undefined;
         return {
+            ...(body ? { body } : {}),
             pkind: b.readUInt8(at + O[`${P}.pkind`]),
             fkind: b.readUInt8(at + O[`${P}.fkind`]),
             stocks: b.readInt8(at + O[`${P}.stock_count`]),
@@ -256,19 +334,24 @@ function readRaw(memory: GameMemory): SsbRaw | null {
     const scene = memory.read(BigInt(S.gSCManagerSceneData), O['SCCommonData.player'] + 1);
     const pointer = memory.read(BigInt(S.gSCManagerBattleState), 4)?.readUInt32BE(0);
     if (!scene || pointer === undefined) return null;
+    const battle = readBattle(memory, pointer);
+    const unlockMask = readUnlockMask(memory);
+    const items = battle ? readItems(memory) : [];
     return {
+        ...(unlockMask !== undefined ? { unlockMask } : {}),
+        ...(items.length > 0 ? { items } : {}),
         scene: scene.readUInt8(O['SCCommonData.scene_curr']),
         scenePrev: scene.readUInt8(O['SCCommonData.scene_prev']),
         battlePointer: pointer,
         player: scene.readUInt8(O['SCCommonData.player']),
-        battle: readBattle(memory, pointer),
+        battle,
     };
 }
 
 export const ssbSource: GamePlugin = {
     gameId: GAME_ID,
     stateSchemaVersion: 2,
-    capabilities: ['location', 'stats', 'chat_chips'],
+    capabilities: ['location', 'map_2d', 'stats', 'chat_chips'],
     /* found by its ROM on an emulator's command line */
     supportedBuildIds: new Map([['NALE.0', { region: 'ssb64-us (decomp, matching sha1)' }]]),
     executableHints: [],

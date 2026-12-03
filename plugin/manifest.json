@@ -58,7 +58,19 @@
     },
     {
       "id": "smash-bros-64",
-      "title": "Super Smash Bros."
+      "title": "Super Smash Bros.",
+      "inputs": [
+        {
+          "label": "Your Super Smash Bros. (US) ROM: .z64, .v64 or .n64",
+          "folders": [
+            "~/ROMs/n64",
+            "~/roms/n64",
+            "~/Emulation/roms/n64",
+            "~/retrodeck/roms/n64",
+            "~/.local/share/chimera/content/n64"
+          ]
+        }
+      ]
     },
     {
       "id": "harvest-moon-64",

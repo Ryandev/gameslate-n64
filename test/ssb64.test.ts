@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fighterName, ssbSource, ssbState, stageId, type SsbPlayer, type SsbRaw } from '../plugin/smash-bros-64/source.js';
+import { fighterName, ssbSource, ssbState, stageId, stageRoom, type SsbPlayer, type SsbRaw } from '../plugin/smash-bros-64/source.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from '../plugin/smash-bros-64/addresses.js';
 import { console64 } from './console.js';
 
@@ -105,6 +105,87 @@ describe('Super Smash Bros.', () => {
         expect(ssbSource.createSession(c.memory)?.poll()).toMatchObject({
             locationId: 'dream-land',
             counters: { p2Fighter: 8, p2Damage: 77 },
+        });
+    });
+
+    describe('stage map', () => {
+        const ON = { ...MARIO, body: { x: 120, y: 300, lr: -1 } };
+        const FOX_ON = { ...CPU_FOX, body: { x: -400, y: 0, lr: 1 } };
+        const MAPPED: SsbRaw = { ...VS, battle: { ...BATTLE, players: [ON, FOX_ON, EMPTY, EMPTY] } };
+
+        it("follows the human port and shows the others as fighters on the map (+y up, so z is -y)", () => {
+            expect(ssbState(MAPPED, 0)).toMatchObject({
+                position: { x: 120, y: 300, z: -300, headingDeg: 270, roomId: 0 },
+                enemies: [{ id: 'p2', label: 'P2 Fox', x: -400, y: 0, z: -0, headingDeg: 90, roomId: 0 }],
+            });
+        });
+
+        it("follows the 1P game's own port, not the first human", () => {
+            const raw = { ...MAPPED, scene: C.nSCKind1PGame, player: 1 };
+            expect(ssbState(raw, 0)).toMatchObject({ position: { x: -400 }, enemies: [{ id: 'p1', label: 'P1 Mario' }] });
+        });
+
+        it.each([
+            [0, 0],
+            [16, 0],
+            [17, 0],
+            [20, 3],
+            [29, 0],
+            [40, 11],
+        ])('draws stage %i on map room %i (a bonus stage has a room per fighter)', (gkind, room) => {
+            expect(stageRoom(gkind)).toBe(room);
+        });
+
+        it('shows items by name, drops a kind outside ITKind, and has no position outside a battle', () => {
+            const raw = { ...MAPPED, items: [{ kind: 4, gobj: 0x80310000, x: 10, y: 20, lr: 1 }, { kind: 99, gobj: 0x80320000, x: 0, y: 0, lr: 1 }] };
+            expect(ssbState(raw, 0).npcs).toEqual([
+                { id: 'item-80310000', label: 'Maxim Tomato', x: 10, y: 20, z: -20, headingDeg: 90, roomId: 0 },
+            ]);
+            expect(ssbState({ ...raw, scene: C.nSCKindModeSelect }, 0)).toMatchObject({ position: null });
+            expect(ssbState({ ...raw, scene: C.nSCKindModeSelect }, 0)).not.toHaveProperty('npcs');
+        });
+    });
+
+    it('reads unlocks once the save has loaded, and leaves them untracked before', () => {
+        /* Luigi (bit 0) and Item Switch (bit 6), LBBackupUnlock in lbdef.h */
+        const flags = ssbState({ ...VS, scene: C.nSCKindModeSelect, unlockMask: 0x41 }, 0).flags;
+        expect(flags).toMatchObject({ unlock_luigi: true, unlock_ness: false, unlock_item_switch: true });
+        expect(ssbState({ ...VS, scene: C.nSCKindModeSelect }, 0).flags).not.toHaveProperty('unlock_luigi');
+    });
+
+    it('reads fighters, items and unlocks from memory', () => {
+        const c = console64('NALE.0');
+        const battle = 0x80200000;
+        c.write(S.gSCManagerSceneData + O['SCCommonData.scene_curr'], 1, C.nSCKindVSBattle);
+        c.write(S.gSCManagerBattleState, 4, battle);
+        const p1 = battle + O['SCBattleState.players'];
+        c.write(p1 + O['SCPlayerData.pkind'], 1, 0);
+        for (let i = 1; i < 4; i++) c.write(p1 + i * SIZES.SCPlayerData + O['SCPlayerData.pkind'], 1, 2);
+        /* fighter: SCPlayerData.fighter_gobj -> GObj.obj (DObj) and GObj.user_data (FTStruct) */
+        const [gobj, dobj, fighter] = [0x80300000, 0x80301000, 0x80302000];
+        c.write(p1 + O['SCPlayerData.fighter_gobj'], 4, gobj);
+        c.write(gobj + O['GObj.obj'], 4, dobj);
+        c.write(gobj + O['GObj.user_data'], 4, fighter);
+        c.writeFloat(dobj + O['DObj.translate.vec.f'], -250.5);
+        c.writeFloat(dobj + O['DObj.translate.vec.f'] + 4, 640);
+        c.write(fighter + O['FTStruct.lr'], 4, -1);
+        /* two items on the item link list; the second is hidden */
+        const [item1, item2] = [0x80310000, 0x80320000];
+        c.write(S.gGCCommonLinks + C.nGCCommonLinkIDItem * 4, 4, item1);
+        for (const [g, kind, next, hidden] of [[item1, 7, item2, 0], [item2, 6, 0, C.GOBJ_FLAG_HIDDEN]] as const) {
+            c.write(g + O['GObj.obj'], 4, g + 0x1000);
+            c.write(g + O['GObj.user_data'], 4, g + 0x2000);
+            c.write(g + O['GObj.link_next'], 4, next);
+            c.write(g + O['GObj.flags'], 4, hidden);
+            c.write(g + 0x2000 + O['ITStruct.kind'], 4, kind);
+            c.writeFloat(g + 0x1000 + O['DObj.translate.vec.f'], 32);
+        }
+        c.write(S.gSCManagerBackupData + O['LBBackupData.signature'], 2, 666);
+        c.write(S.gSCManagerBackupData + O['LBBackupData.unlock_mask'], 1, 0b1000);
+        expect(ssbSource.createSession(c.memory)?.poll()).toMatchObject({
+            position: { x: -250.5, y: 640, z: -640, headingDeg: 270 },
+            npcs: [{ id: 'item-80310000', label: 'Beam Sword', x: 32 }],
+            flags: { unlock_jigglypuff: true, unlock_luigi: false },
         });
     });
 });

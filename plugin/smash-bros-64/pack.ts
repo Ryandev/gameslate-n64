@@ -1,10 +1,12 @@
 import type { GamePack } from '@gameslate/sdk';
-import { FIGHTERS, fighterName, GAME_ID } from './source.js';
+import { FIGHTERS, GAME_ID, SSB_UNLOCKS } from './data.js';
+import { fighterName } from './source.js';
 
 /*
  * What Super Smash Bros. means to GameSlate: each port's fighter, damage, stocks, falls and KOs
- * during a battle, the time left, and the stage and kind of battle. Every condition names an id
- * this file declares.
+ * during a battle, the time left, the stage and kind of battle, where every fighter and item is on
+ * the stage map, and the save's unlocks (the four secret fighters, Mushroom Kingdom, Sound Test
+ * and Item Switch). Every condition names an id this file declares.
  */
 
 const PORTS = [1, 2, 3, 4] as const;
@@ -39,7 +41,14 @@ export const ssbPack: GamePack = {
             })),
             { kind: 'counters', id: 'match', title: 'Match', counters: ['timeLeft'] },
         ],
-        missions: [],
+        missions: SSB_UNLOCKS.map(u => ({
+            id: `unlock_${u.id}`,
+            title: u.title,
+            group: 'main' as const,
+            section: u.section,
+            detail: u.detail,
+            done: { flag: u.flag },
+        })),
         collectibles: [],
         reference: [
             {
