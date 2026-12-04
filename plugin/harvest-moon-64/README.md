@@ -66,11 +66,13 @@ panels:
 
 - **Vitals & Counters**: Season (`variant`), year, day, 24h clock, weather, gold, stamina vs `gMaximumStamina`, tool in hand, upgrades of all 5 upgradable tools (`sickle`..`watering_can`), item carried in hands, and affection (`0..255`) for Maria, Popuri, Elli, Ann, and Karen.
 - **Inventory**: the tools Pete owns, from the rucksack's `toolSlots` plus `currentTool` (the game's loops run `MAX_TOOL_SLOTS_RUCKSACK` = 9 over the 8-byte array, so the ninth is the tool in hand) and the house's `gToolboxSlots` (32), as `checkHaveTool` counts them; the 21 key items in `keyItemSlots` (24); and the rucksack's goods in the 8 `belongingsSlots`. `addItemToRucksack`'s ninth slot is `heldItem`, whatever is in Pete's hands (a baby, an animal, a tavern drink, ids `items.h` leaves unnamed), so it stays the Carrying counter; the goods slots hold only `ITEM_RUCKSACK_STORABLE` items (`items.c` `itemFlags`), all named. Every slot is an `items.h` id, 0 where empty (`acquireKeyItem`, `storeTool` and `addItemToRucksack` fill the first 0); an id `items.h` doesn't name throws. Tools and key items are slot grids; the AI gets all three lists. Names are `items.h`'s identifiers (`tools/gen-hm64-items.mjs`).
+- **Milestones as missions**: 16 bits of `lifeEventBits` (`gameStatus.h`'s life event bits, read as `checkLifeEventBit` does: bit *i* in word *i*/32): house extensions (kitchen, bathroom, stairs, log terrace, baby bed), the horse, marriage and a baby, wins at the Horse Race, Dog Race, Sea Festival and Cow Festival (set by `SET_SPECIAL_BIT` in each festival's cutscene bytecode), the stable (a Horse Race medal prize, `handleGetHorseRacePrize`), the mountain bridge, the hot springs and the mountain boulder. Each is set once and cleared only by a new game; `HAVE_GREENHOUSE` is left out because a typhoon clears it.
 - **Reference & AI**: Bachelorette directory, calendar/stamina/affection facts, and daily priority / low-stamina prompt chips.
 
 ## Known Gaps
 
-- Livestock counts and Evaluation/Party photo album flags are not yet read; heart events and festivals aren't missions yet.
+- Livestock counts and the photo album are not yet read. Heart events aren't missions: the decomp has no bit per event (Karen's yellow heart has a daily bit only), so they'd need the dialogue bits mapped first. Festivals with no win (Flower, Egg, Firefly…) aren't missions either.
+- The milestones are unit-tested at the decomp's address and bit layout but not yet seen live.
 - The inventory is unit-tested at the decomp's addresses but not yet seen live. Live check: open the rucksack and the toolbox on a save and compare the Tools and Key items grids.
 - How many of a good the rucksack holds isn't shown (the sdk has no item count yet).
 - Naming a horse, baby, or animal mid-game uses `NAMING_SCREEN` and reports `phase: 'menu'`.

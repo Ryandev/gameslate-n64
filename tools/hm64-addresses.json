@@ -9,6 +9,7 @@
     "system/entity.h",
     "game/player.h",
     "game/items.h",
+    "game/gameStatus.h",
     "game/npc.h",
     "game/cutscenes.h",
     "game/time.h",
@@ -60,7 +61,8 @@
     "entities",
     "gCutsceneFlags",
     "gCutsceneIndex",
-    "gToolboxSlots"
+    "gToolboxSlots",
+    "lifeEventBits"
   ],
   "offsets": [
     "Player.currentStamina",
@@ -144,6 +146,23 @@
     "MAX_KEY_ITEMS": "MAX_KEY_ITEMS",
     "MAX_TOOLBOX_SLOTS": "MAX_TOOLBOX_SLOTS",
     "MAX_RUCKSACK_SLOTS": "MAX_RUCKSACK_SLOTS",
-    "MAX_TOOL_SLOTS_RUCKSACK": "MAX_TOOL_SLOTS_RUCKSACK"
+    "MAX_TOOL_SLOTS_RUCKSACK": "MAX_TOOL_SLOTS_RUCKSACK",
+    "LIFE_EVENT_BYTES": "sizeof(lifeEventBits)",
+    "HAVE_KITCHEN": "HAVE_KITCHEN",
+    "HAVE_BATHROOM": "HAVE_BATHROOM",
+    "HAVE_STAIRS": "HAVE_STAIRS",
+    "HAVE_LOG_TERRACE": "HAVE_LOG_TERRACE",
+    "HAVE_BABY_BED": "HAVE_BABY_BED",
+    "HAVE_STABLE": "HAVE_STABLE",
+    "MARRIED": "MARRIED",
+    "HAVE_BABY": "HAVE_BABY",
+    "HAVE_HORSE": "HAVE_HORSE",
+    "BRIDGE_COMPLETED": "BRIDGE_COMPLETED",
+    "HOT_SPRINGS_COMPLETED": "HOT_SPRINGS_COMPLETED",
+    "SMASHED_MOUNTAIN_BOULDER": "SMASHED_MOUNTAIN_BOULDER",
+    "WON_HORSE_RACE": "WON_HORSE_RACE",
+    "WON_DOG_RACE": "WON_DOG_RACE",
+    "WON_SEA_FESTIVAL": "WON_SEA_FESTIVAL",
+    "COW_FESTIVAL_FIRST_PRIZE": "COW_FESTIVAL_FIRST_PRIZE"
   }
 }

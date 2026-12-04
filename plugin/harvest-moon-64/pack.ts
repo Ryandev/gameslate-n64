@@ -1,12 +1,13 @@
-import type { GamePack } from '@gameslate/sdk';
+import { evaluate, type GamePack } from '@gameslate/sdk';
 import { BACHELORETTES, GAME_ID, UPGRADABLE_TOOLS, WEATHER } from './source.js';
 import { HM64_ITEMS, KEY_ITEM_IDS, ownedNamesOf, TOOL_IDS } from './inventory.js';
 import { HM64_HELD_ITEMS, HM64_TOOLS } from './items.js';
 import { HM64_MAPS } from './maps.js';
+import { HM64_MISSIONS } from './milestones.js';
 
 /*
  * What Harvest Moon 64 means to GameSlate: the calendar and clock, weather, gold and stamina, and
- * how each bachelorette feels about you, and the tools, key items and goods Pete owns. Every condition names an id this file declares.
+ * how each bachelorette feels about you, the tools, key items and goods Pete owns, and his milestones. Every condition names an id this file declares.
  */
 
 /* npcAffection is a u8 per NPC */
@@ -54,7 +55,7 @@ export const hm64Pack: GamePack = {
                 counters: BACHELORETTES.map(b => `affection_${b.id}`),
             },
         ],
-        missions: [],
+        missions: HM64_MISSIONS,
         collectibles: [],
         reference: [
             {
@@ -94,6 +95,7 @@ export const hm64Pack: GamePack = {
         return [
             `${state.variant ?? '?'} ${c.day ?? '?'}, year ${c.year ?? '?'}, ${time}, at ${place}`,
             `${c.gold ?? '?'} gold, stamina ${c.stamina ?? '?'} of ${c.maxStamina ?? '?'}`,
+            `${HM64_MISSIONS.filter(m => evaluate(m.done, state) === 'met').length} of ${HM64_MISSIONS.length} milestones reached`,
             `tools: ${listOr(ownedNamesOf('tool', state.inventory), 'none')}`,
             `key items: ${listOr(ownedNamesOf('key', state.inventory), 'none')}`,
             `rucksack: ${listOr(ownedNamesOf('item', state.inventory), 'empty')}`,

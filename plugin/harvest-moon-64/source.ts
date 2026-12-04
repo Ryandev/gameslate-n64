@@ -3,6 +3,7 @@ import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { HM64_NPC_NAMES } from './exits.js';
 import { ownedOf } from './inventory.js';
+import { milestoneFlags } from './milestones.js';
 import { HM64_MAPS } from './maps.js';
 import { isComplete } from '../leads.js';
 
@@ -73,6 +74,8 @@ export interface Hm64Raw {
     toolbox: number[];
     /** gPlayer.keyItemSlots */
     keyItems: number[];
+    /** lifeEventBits, as u32 words (milestones.ts) */
+    lifeEvents: number[];
     /** gPlayer.belongingsSlots: the rucksack's goods (heldItem, what's in Pete's hands, isn't one) */
     rucksack: number[];
 }
@@ -152,7 +155,7 @@ export function hm64State(raw: Hm64Raw, asOf: number): GameState {
             ? [...new Set([...ownedOf('tool', [...raw.toolSlots, ...raw.toolbox]), ...ownedOf('key', raw.keyItems), ...ownedOf('item', raw.rucksack)])]
             : [],
         objectives: {},
-        flags: {},
+        flags: inGame ? milestoneFlags(raw.lifeEvents) : {},
         counters: inGame
             ? {
                   gold: raw.gold,
@@ -226,6 +229,7 @@ function readRaw(memory: GameMemory): Hm64Raw | null {
     const player = memory.read(at(S.gPlayer), SIZES.Player);
     const affection = memory.read(at(S.npcAffection), C.MAX_NPCS);
     const toolbox = memory.read(at(S.gToolboxSlots), C.MAX_TOOLBOX_SLOTS);
+    const lifeEvents = memory.read(at(S.lifeEventBits), C.LIFE_EVENT_BYTES);
     const bytes = {
         year: u8(memory, S.gYear) ?? null,
         season: u8(memory, S.gSeason) ?? null,
@@ -236,7 +240,7 @@ function readRaw(memory: GameMemory): Hm64Raw | null {
         maxStamina: u8(memory, S.gMaximumStamina) ?? null,
     };
     /* a half-read state is no state */
-    if (!mode || !flags || !index || !map || !gold || !player || !affection || !toolbox || !isComplete(bytes)) return null;
+    if (!mode || !flags || !index || !map || !gold || !player || !affection || !toolbox || !lifeEvents || !isComplete(bytes)) return null;
     const mapId = map.readUInt8(0);
     const entities = memory.read(at(S.entities), C.MAX_ENTITIES * SIZES.Entity);
     const entity0Flags = entities ? entities.readUInt16BE(O['Entity.flags']) : 0;
@@ -273,6 +277,7 @@ function readRaw(memory: GameMemory): Hm64Raw | null {
          * counter; only the 8 goods slots are the rucksack. Their ids are the items items.c's
          * itemFlags marks ITEM_RUCKSACK_STORABLE, all 57 or lower and all named. */
         rucksack: bytesAt(player, O['Player.belongingsSlots'], C.MAX_RUCKSACK_SLOTS - 1),
+        lifeEvents: Array.from({ length: C.LIFE_EVENT_BYTES / 4 }, (_, i) => lifeEvents.readUInt32BE(i * 4)),
     };
 }
 

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { directionToHeadingDeg, hm64Source, hm64State, type Hm64Raw } from './source.js';
 import { HM64_ITEMS, KEY_ITEM_IDS, ownedOf, TOOL_IDS } from './inventory.js';
 import { hm64Pack } from './pack.js';
+import { evaluate } from '@gameslate/sdk';
+import { HM64_MILESTONES } from './milestones.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { console64 } from '../fake-console.js';
 
@@ -29,6 +31,14 @@ const RAW: Hm64Raw = {
     toolbox: Array<number>(C.MAX_TOOLBOX_SLOTS).fill(0),
     keyItems: Array<number>(C.MAX_KEY_ITEMS).fill(0),
     rucksack: Array<number>(C.MAX_RUCKSACK_SLOTS - 1).fill(0),
+    lifeEvents: Array<number>(C.LIFE_EVENT_BYTES / 4).fill(0),
+};
+
+/** lifeEventBits words with these bits set (bit i in word i / 32, as checkLifeEventBit) */
+const lifeWith = (...bits: number[]) => {
+    const words = Array<number>(C.LIFE_EVENT_BYTES / 4).fill(0);
+    for (const b of bits) words[Math.floor(b / 32)] = ((words[Math.floor(b / 32)] ?? 0) | (1 << b % 32)) >>> 0;
+    return words;
 };
 
 const slots = (count: number, ...ids: number[]) => [...ids, ...Array<number>(count - ids.length).fill(0)];
@@ -138,6 +148,34 @@ describe('Harvest Moon 64', () => {
         expect(state.counters).toHaveProperty('heldItem', heldItem);
     });
 
+    /* one bit in each word the milestones use: MARRIED 0 (word 0), COW_FESTIVAL_FIRST_PRIZE 48
+     * (word 1, bit 16, as cowFestival.cutscene's SET_SPECIAL_BIT 16, lifeEventBits[1]), WON_DOG_RACE
+     * 85 (word 2, bit 21, as dogRace.cutscene's) */
+    it('marks each milestone done from its life event bit', () => {
+        const state = hm64State({ ...RAW, lifeEvents: lifeWith(C.MARRIED, C.COW_FESTIVAL_FIRST_PRIZE, C.WON_DOG_RACE) }, 0);
+        const done = hm64Pack.catalogue.missions.filter(m => evaluate(m.done, state) === 'met').map(m => m.id);
+        expect(done).toEqual(['married', 'won-dog-race', 'cow-festival-first-prize']);
+        expect(hm64Pack.describeState?.(state)[2]).toBe(`3 of ${HM64_MILESTONES.length} milestones reached`);
+    });
+
+    it('has no milestone flags outside the game', () => {
+        expect(hm64State({ ...RAW, mode: C.TITLE_SCREEN, lifeEvents: lifeWith(C.MARRIED) }, 0).flags).toEqual({});
+    });
+
+    it("reads lifeEventBits at the decomp's address", () => {
+        const c = console64('NYWE.0');
+        c.write(S.mainLoopCallbackCurrentIndex, 2, C.MAIN_GAME);
+        c.write(S.lifeEventBits + 8, 4, 1 << 19);
+        expect(hm64Source.createSession(c.memory)?.poll()?.flags).toMatchObject({ 'milestone_won-horse-race': true, milestone_married: false });
+    });
+
+    it('gives no state when lifeEventBits cannot be read', () => {
+        const c = console64('NYWE.0');
+        c.write(S.mainLoopCallbackCurrentIndex, 2, C.MAIN_GAME);
+        const memory = { ...c.memory, read: (address: bigint, n: number) => (address === BigInt(S.lifeEventBits) ? null : c.memory.read(address, n)) };
+        expect(hm64Source.createSession(memory)?.poll()).toBeNull();
+    });
+
     it('owns nothing on the title', () => {
         expect(hm64State({ ...RAW, mode: C.TITLE_SCREEN, keyItems: slots(C.MAX_KEY_ITEMS, 99) }, 0).inventory).toEqual([]);
     });
@@ -148,8 +186,8 @@ describe('Harvest Moon 64', () => {
         expect(KEY_ITEM_IDS).toHaveLength(21);
         expect(new Set(HM64_ITEMS.map(i => i.id)).size).toBe(HM64_ITEMS.length);
         const lines = hm64Pack.describeState?.(hm64State({ ...RAW, keyItems: slots(C.MAX_KEY_ITEMS, 8), rucksack: slots(8, 20, 13) }, 0)) ?? [];
-        expect(lines.slice(2)).toEqual(['tools: Hoe, Sickle, Ax, Hammer, Watering Can', 'key items: Gold Pendant', 'rucksack: Egg, Turnip']);
-        expect((hm64Pack.describeState?.(hm64State({ ...RAW, toolSlots: slots(9) }, 0)) ?? []).slice(2)).toEqual(['tools: none', 'key items: none', 'rucksack: empty']);
+        expect(lines.slice(3)).toEqual(['tools: Hoe, Sickle, Ax, Hammer, Watering Can', 'key items: Gold Pendant', 'rucksack: Egg, Turnip']);
+        expect((hm64Pack.describeState?.(hm64State({ ...RAW, toolSlots: slots(9) }, 0)) ?? []).slice(3)).toEqual(['tools: none', 'key items: none', 'rucksack: empty']);
     });
 
     it('refuses to describe an item the catalogue does not have', () => {

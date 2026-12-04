@@ -2,7 +2,7 @@
  * Addresses from the hm64 decompilation (commit 9824b88), by
  * gameslate-plugin addresses hm64-addresses.json:
  * - symbols from config/us/symbol_addrs.txt;
- * - offsets, sizes and constants from a probe of common.h, mainLoop.h, system/entity.h, game/player.h, game/items.h, game/npc.h, game/cutscenes.h, game/time.h, game/weather.h, assetIndices/cutscenes.h,
+ * - offsets, sizes and constants from a probe of common.h, mainLoop.h, system/entity.h, game/player.h, game/items.h, game/gameStatus.h, game/npc.h, game/cutscenes.h, game/time.h, game/weather.h, assetIndices/cutscenes.h,
  *   compiled by clang-18 --target=mips-unknown-linux-gnu -mabi=32 -fno-pic -std=gnu89 -D_LANGUAGE_C -DF3DEX_GBI_2 -D_MIPS_SZLONG=32 -DVERSION_US -ffreestanding -nostdinc -isystem /usr/lib/llvm-18/lib/clang/18/include -Wno-everything.
  * Generated: rerun `gameslate-plugin addresses` rather than editing.
  */
@@ -26,6 +26,7 @@ export const SYMBOLS = {
     gCutsceneFlags: 0x8016fe00,
     gCutsceneIndex: 0x801c3b66,
     gToolboxSlots: 0x801831d8,
+    lifeEventBits: 0x8013d1c8,
 } as const;
 
 export const OFFSETS = {
@@ -108,4 +109,21 @@ export const CONSTANTS = {
     MAX_TOOLBOX_SLOTS: 32,
     MAX_RUCKSACK_SLOTS: 9,
     MAX_TOOL_SLOTS_RUCKSACK: 9,
+    LIFE_EVENT_BYTES: 64,
+    HAVE_KITCHEN: 16,
+    HAVE_BATHROOM: 17,
+    HAVE_STAIRS: 18,
+    HAVE_LOG_TERRACE: 20,
+    HAVE_BABY_BED: 21,
+    HAVE_STABLE: 86,
+    MARRIED: 0,
+    HAVE_BABY: 1,
+    HAVE_HORSE: 5,
+    BRIDGE_COMPLETED: 72,
+    HOT_SPRINGS_COMPLETED: 76,
+    SMASHED_MOUNTAIN_BOULDER: 69,
+    WON_HORSE_RACE: 83,
+    WON_DOG_RACE: 85,
+    WON_SEA_FESTIVAL: 84,
+    COW_FESTIVAL_FIRST_PRIZE: 48,
 } as const;
