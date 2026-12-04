@@ -454,6 +454,22 @@ the plugin repos) in the same change as the fix. The next game should not have t
   games shipped map extractors and `map_2d` in `gameslate-registry` while omitting `'map_2d'` from
   `source.capabilities` in `source.ts`. `gameslate-plugin support` cross-checks `map.status`
   against `source.capabilities` so the two cannot drift.
+- **An unnamed id in a header can still be written: find every writer before you throw on it.**
+  Harvest Moon 64's rucksack loops run 9 times over 8-byte arrays, so its ninth slot is
+  `heldItem`, whatever Pete holds: a tavern beer (122, set in `shop.c`), a fox facing east (an id
+  inside an 8-wide block `items.h` names only by its first). Reading it as a rucksack slot and
+  throwing on unnamed ids would have dropped the whole state the moment he picked one up. Grep the
+  assignments (`= ` on the field, `SET_` in cutscene bytecode) and the flag table that limits what
+  a slot may hold (`itemFlags`' `ITEM_RUCKSACK_STORABLE`) before calling an id impossible.
+- **A bit that marks a mission done must never be cleared.** Check `clear…Bit` calls in C *and*
+  the cutscene bytecode's `CLEAR_SPECIAL_BIT n, array[w]` (numeric, so grep the word and bit, not
+  the name). HM64's `HAVE_GREENHOUSE` is cleared by a typhoon and `WON_VEGETABLE_FESTIVAL` after
+  Basil's visit, so neither can be a mission. Read where a bit is set, too: `HAVE_STABLE` reads like
+  a house extension but is a Horse Race medal prize.
+- **Use the item-name table the menu itself reads.** Quest 64's decomp leaves item ids unnamed;
+  disassembling the inventory menu's draw (`names[gInventory[i]]`, a pointer table in a
+  decompressed data blob) gave the id → name map and the empty value from the init loop. Pin the
+  names with a ROM-gated test that decodes the table, so a wrong index fails.
 - **A table the decomp hasn't split is still in the ROM.** Quest 64's `gBossData` (8 bosses,
   0x18 bytes each) lives in an unsplit data blob. Scanning the ROM for the struct's shape found
   it at 0xD873A0: plausible map ids, zero padding, RAM pointers, and a `bossNumber` that is a
