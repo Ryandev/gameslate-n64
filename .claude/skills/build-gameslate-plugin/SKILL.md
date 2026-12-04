@@ -187,7 +187,7 @@ first). Commit the spec and the generated table; the decomp and ROM stay local.
    unaligned big-endian bytes even though generated `.c` assets write reversed hex literals via
    `CharArrayFrom*Rev`.
 
-**Leads, from LiveSplit or RetroAchievements:**
+**Leads, from LiveSplit, RetroAchievements or GameShark lists:**
 
 - A lead is not a source. Verify every value live, across levels, menus and loads.
 - Record where it came from, and **never copy their code**: addresses are facts, scripts aren't.
@@ -195,6 +195,10 @@ first). Commit the spec and the generated table; the decomp and ROM stay local.
   console's big-endian address: byte = address ^ 3, 16-bit = address ^ 2, 32-bit as is.
 - RA notes are per game, not per revision. Struct offsets carry across revisions; absolute
   addresses don't.
+- **N64 GameShark / Action Replay codes** (`80AAAAAA 00VV`, `81AAAAAA VVVV`) are big-endian guest
+  addresses as written. `gameslate drive codes <snapshot dir> <cheats.txt>` reads every value a
+  list names across a TAS series. Lists are per revision, and a code writes the smallest width
+  that works (Banjo-Kazooie's health code is the low byte of an s32): find the field's start.
 - A byte-pattern lead stays a pattern: read it with `memory.scan({ pattern, kind, offset })`, so it
   survives patches. It must match exactly once.
 
