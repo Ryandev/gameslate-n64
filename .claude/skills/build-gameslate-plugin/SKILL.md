@@ -207,6 +207,11 @@ first). Commit the spec and the generated table; the decomp and ROM stay local.
   that works (Banjo-Kazooie's health code is the low byte of an s32): find the field's start.
   Project64's `Config/Cheats/*.cht` files are per revision; `drive codes` reads them with
   `--rom <rom>` and refuses a list whose header CRC isn't that ROM's.
+- **ScriptHawk** (github.com/Isotarge/ScriptHawk, MIT) names many games' addresses per release,
+  pointers and whole flag lists included (SSSV, Rayman 2, Conker, DK64, Banjo). `drive codes` reads
+  a module's `Game.Memory` table (`--version <release>`) and a flag list such as `dk64_flags.lua`
+  (`--flag-base <block address>`, which the module computes at run time: read its code for it).
+  DK64's 7165S snapshots set exactly the movie's 5 flags at slot 0's `0x807ECEA8`.
 - A byte-pattern lead stays a pattern: read it with `memory.scan({ pattern, kind, offset })`, so it
   survives patches. It must match exactly once.
 
