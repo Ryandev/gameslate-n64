@@ -443,6 +443,15 @@ plugin exactly as the core will before running it. Then bump `version`, tag `vX.
 game could repeat, add it here (in `@gameslate/sdk`'s `template/claude/skills`, then copy it into
 the plugin repos) in the same change as the fix. The next game should not have to find it again.
 
+- **Run the support check in `check` once the repo has a support table.** Add `"support":
+  "gameslate-plugin support plugin --built dist/<id>"` and `&& yarn support` to `check`. Without
+  it, gameslate-n64's README frontmatter said Harvest Moon 64 had no missions for a release after
+  it gained 16, and three hand-edited table rows drifted from what the generator writes (2026-12-04).
+  Change a pack's missions, items or map, then rerun it with `--write`.
+- **A save table copied at boot can be read half-copied.** The daemon reads memory between the
+  game's own steps, so a poll can land in the middle of a loop like F-Zero X's `Save_Load`. If
+  the copy runs in order, read "copied, then not yet" as still loading. Throw only on a shape no
+  copy leaves, such as a loaded entry after an unloaded one (2026-12-04 review).
 - **Write a different value at each address in a poll test.** Bomberman Hero's poll test wrote 3
   to both bombs and fire, so a swap of the two in `readRaw` still passed. Take a snapshot where
   the fields differ (frame 15000 had bombs 4 and fire 3 on the HUD).
