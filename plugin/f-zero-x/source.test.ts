@@ -227,4 +227,23 @@ describe('F-Zero X', () => {
             counters: { place: 3, lap: 2, energy: 43, maxEnergy: 100, raceTime: 95.5, cleared_king: 2 },
         });
     });
+
+    it("reads each course's Time Attack record from gCourseInfos once the save has loaded", () => {
+        const c = console64('CFZE.0');
+        c.write(S.gGameMode, 4, C.GAMEMODE_TITLE);
+        const poll = () => fzxSource.createSession(c.memory)?.poll();
+        /* the bss before Save_Load: no records yet */
+        expect(poll()?.counters).not.toHaveProperty('records_set');
+        const course = (i: number) => S.gCourseInfos + i * SIZES.CourseInfo;
+        for (let i = 0; i < 24; i++) {
+            for (let k = 0; k < 5; k++) c.write(course(i) + O['CourseInfo.timeRecord'] + k * 4, 4, C.MAX_TIMER);
+            c.write(course(i) + O['CourseInfo.bestTime'], 4, C.MAX_TIMER);
+        }
+        /* Big Blue (4): a record of 1'02"345 and a best lap of 20"500 */
+        c.write(course(4) + O['CourseInfo.timeRecord'], 4, 62_345);
+        c.write(course(4) + O['CourseInfo.bestTime'], 4, 20_500);
+        const counters = poll()?.counters;
+        expect(counters).toMatchObject({ records_set: 1, 'record_big-blue': 62_345, 'best_lap_big-blue': 20_500 });
+        expect(counters).not.toHaveProperty('record_silence');
+    });
 });

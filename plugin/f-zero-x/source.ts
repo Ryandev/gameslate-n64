@@ -4,6 +4,7 @@ import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.j
 import { CLASSES, COURSES, CUPS, MODES, PILOTS, SUPER_MACHINES } from './data.js';
 import type { Vec3 } from '../topdown.js';
 import { isComplete } from '../leads.js';
+import { loadedRecords, recordCounters, type FzxRecord } from './records.js';
 
 /*
  * F-Zero X, US (ROM header CFZE, version 0). The fzerox decompilation builds this ROM
@@ -61,6 +62,8 @@ export interface FzxRaw {
     players: number;
     /** gRacers[1 .. gTotalRacers) */
     rivals: FzxRival[];
+    /** gCourseInfos[0..23]'s Time Attack records, once the save has loaded */
+    records?: readonly FzxRecord[];
 }
 
 /** Another machine in the race. */
@@ -194,6 +197,7 @@ export function fzxState(raw: FzxRaw, asOf: number): GameState {
         counters: {
             ...(variant ? raceCounters(raw, variant) : {}),
             ...cupCounters(raw.cupsCleared),
+            ...recordCounters(raw.records),
         },
     };
 }
@@ -238,8 +242,15 @@ function readRaw(memory: GameMemory): FzxRaw | null {
     };
     const cleared = memory.read(at(S.gCupNumDifficultiesCleared), CUPS.length);
     const racer = memory.read(at(S.gRacers), SIZES.Racer);
+    const courses = memory.read(at(S.gCourseInfos), SIZES.CourseInfo * COURSES.length);
     /* a half-read state is no state */
-    if (!cleared || !racer || !isComplete(values)) return null;
+    if (!cleared || !racer || !courses || !isComplete(values)) return null;
+    const records = loadedRecords(
+        COURSES.map((_, i) => ({
+            raceMs: courses.readInt32BE(i * SIZES.CourseInfo + O['CourseInfo.timeRecord']),
+            lapMs: courses.readInt32BE(i * SIZES.CourseInfo + O['CourseInfo.bestTime']),
+        })),
+    );
     const { totalRacers, ...rest } = values;
     const racing = MODE_VARIANTS[values.gameMode & C.GAMEMODE_MODE_MASK] !== undefined;
     return {
@@ -258,6 +269,7 @@ function readRaw(memory: GameMemory): FzxRaw | null {
             forward: vec3(racer, O['Racer.trueBasis.x']),
         },
         rivals: racing ? readRivals(memory, totalRacers) : [],
+        ...(records ? { records } : {}),
     };
 }
 

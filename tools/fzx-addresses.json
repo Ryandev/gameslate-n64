@@ -9,7 +9,8 @@
     "fzx_racer.h",
     "fzx_game.h",
     "fzx_course.h",
-    "fzx_machine.h"
+    "fzx_machine.h",
+    "unk_structs.h"
   ],
   "clang": {
     "args": [
@@ -52,7 +53,8 @@
     "gCourseIndex",
     "gRacers",
     "gCupNumDifficultiesCleared",
-    "gTotalRacers"
+    "gTotalRacers",
+    "gCourseInfos"
   ],
   "offsets": [
     "Racer.stateFlags",
@@ -78,17 +80,21 @@
     "ControlPoint.pos",
     "ControlPoint.radiusLeft",
     "ControlPoint.radiusRight",
-    "ControlPoint.trackSegmentInfo"
+    "ControlPoint.trackSegmentInfo",
+    "CourseInfo.timeRecord",
+    "CourseInfo.bestTime"
   ],
   "sizes": [
     "Racer",
     "CourseData",
-    "ControlPoint"
+    "ControlPoint",
+    "CourseInfo"
   ],
   "expectSizes": {
     "Racer": "0x3A8",
     "CourseData": "0x7E0",
-    "ControlPoint": "0x14"
+    "ControlPoint": "0x14",
+    "CourseInfo": "0xF0"
   },
   "constants": {
     "GAMEMODE_TITLE": "GAMEMODE_TITLE",
@@ -161,6 +167,7 @@
     "LANDMINE_MIDDLE": "LANDMINE_MIDDLE",
     "LANDMINE_LEFT": "LANDMINE_LEFT",
     "LANDMINE_RIGHT": "LANDMINE_RIGHT",
-    "TRACK_TYPE_MASK": "TRACK_TYPE_MASK"
+    "TRACK_TYPE_MASK": "TRACK_TYPE_MASK",
+    "MAX_TIMER": "MAX_TIMER"
   }
 }

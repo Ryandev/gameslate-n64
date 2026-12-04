@@ -1,6 +1,7 @@
 import type { GamePack } from '@gameslate/sdk';
 import { GAME_ID } from './source.js';
 import { CLASSES, COURSES, CUPS, MODES, PILOTS, RACES_PER_CUP, SUPER_MACHINES } from './data.js';
+import { formatRecord, lapRecordCounter, raceRecordCounter, RECORDS_SET } from './records.js';
 
 /*
  * What F-Zero X means to GameSlate: the pilot and machine, race counters, the four cups as
@@ -32,6 +33,21 @@ const missions = CUPS.map((cup, c) => ({
     ask: `How do I win the ${cup.name} on the harder classes in F-Zero X?`,
 }));
 
+/* The Time Attack records: how many courses have one, and this course's, once the save has loaded */
+function recordFacts(locationId: string, c: Readonly<Record<string, number>>): string[] {
+    const set = c[RECORDS_SET];
+    if (set === undefined) return [];
+    const course = COURSES.find(k => k.id === locationId);
+    const race = course ? c[raceRecordCounter(course.id)] : undefined;
+    const lap = course ? c[lapRecordCounter(course.id)] : undefined;
+    return [
+        `Time Attack records on ${set} of ${COURSES.length} courses`,
+        ...(course && race !== undefined ? [`record on ${course.name}: ${formatRecord(race)}`] : []),
+        ...(course && lap !== undefined ? [`best lap on ${course.name}: ${formatRecord(lap)}`] : []),
+        ...(course && race === undefined && lap === undefined ? [`no Time Attack record on ${course.name} yet`] : []),
+    ];
+}
+
 export const fzxPack: GamePack = {
     id: GAME_ID,
     title: 'F-Zero X',
@@ -50,6 +66,12 @@ export const fzxPack: GamePack = {
             { id: 'maxEnergy', label: 'Max energy' },
             { id: 'raceTime', label: 'Race time (s)' },
             ...CUPS.map(cup => ({ id: `cleared_${cup.id}`, label: `${cup.name} won on`, display: CLEARED_DISPLAY })),
+            /* ms until the sdk can show a duration; the AI reads them formatted (describeState) */
+            ...COURSES.flatMap(course => [
+                { id: raceRecordCounter(course.id), label: `${course.name} record (ms)` },
+                { id: lapRecordCounter(course.id), label: `${course.name} best lap (ms)` },
+            ]),
+            { id: RECORDS_SET, label: 'Courses with a Time Attack record', max: COURSES.length },
         ],
         flagSets: [],
         inventoryLayouts: [
@@ -100,18 +122,26 @@ export const fzxPack: GamePack = {
                 prompt: 'Give me tips for {location} in F-Zero X: the racing line, boost spots and hazards.',
                 when: { any: MODES.map(m => ({ variant: m.id })) },
             },
+            {
+                id: 'beat_record',
+                label: 'Beat my record here',
+                prompt: 'In F-Zero X Time Attack on {location}, where can I take time off my record: shortcuts, boost use and the racing line?',
+                when: { variant: 'time_attack' },
+            },
         ],
         pinRules: [],
         variants: MODES.map(m => ({ id: m.id, label: m.name })),
     },
     describeState: state => {
-        if (state.phase !== 'in_stage') return [];
         const c = state.counters ?? {};
+        const records = recordFacts(state.locationId, c);
+        if (state.phase !== 'in_stage') return records;
         const pilot = state.inventory.find(id => id.startsWith('pilot_'));
         return [
             `racing ${state.locationId} (${state.variant ?? '?'}${state.difficulty ? `, ${state.difficulty}` : ''})`,
             `place ${c.place ?? '?'}, lap ${c.lap ?? '-'} of ${c.laps ?? '-'}, energy ${c.energy ?? '?'} of ${c.maxEnergy ?? '?'}`,
             ...(pilot ? [`piloting as ${pilot.slice('pilot_'.length).replaceAll('_', ' ')}`] : []),
+            ...records,
         ];
     },
 };

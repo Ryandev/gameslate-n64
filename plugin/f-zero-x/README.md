@@ -67,13 +67,18 @@ panels:
 - **Vitals**: Place, lap (`1/3`, omitted in Death Race), energy vs max energy, race timer, mode (GP, Practice, Time Attack, Death Race, VS), and difficulty class.
 - **Inventory**: Pilot and machine (`equipped`, including Super Falcon / Super Stingray / Super Cat).
 - **Missions**: Jack, Queen, King, and Joker Cup missions with Novice / Standard / Expert / Master steps (`gCupNumDifficultiesCleared`).
-- **Reference & AI**: Cups/courses and difficulty classes, live race telemetry facts, and course tips chips.
+- **Time Attack records**: each cup course's best race time and best lap (`gCourseInfos[course].timeRecord[0]` and `.bestTime`, ms, copied from the save by `Save_LoadCourseRecord` at boot), as counters, and how many courses have one. The AI gets them written as the records screen does (`1'23"456`): the count everywhere, and the course's own record while racing it. A "Beat my record here" chip shows in Time Attack. Untracked until the save has loaded (the bss reads 0 before, which no time can be); a table half zero throws.
+- **Reference & AI**: Cups/courses and difficulty classes, live race telemetry facts, and course tips and record chips.
 
 ## Known Gaps
 
 - Procedurally generated X Cup courses (`x-cup-1`..`6`) and 64DD edit courses have no static ROM track to extract.
 - X Cup completion is not stored in `gCupNumDifficultiesCleared`.
+- Which pilots have won each cup (the machine select's cup marks) lives only in the save (`CupSave.cupCompletion`) and in menu object buffers while a menu is open (`Save_UpdateCupSave`), never in fixed RAM, so it isn't read.
+- The records are counters in ms with no layout until the sdk can show a duration; only the AI sees them formatted.
 
 ## Verification
+
+- **Records, 2026-12-04**: a blank movie booted in BizHawk 2.9.1 (Mupen64Plus) with an empty save: from frame 60 through the attract race at 1799, all 24 courses read `MAX_TIMER` (3599999) for all five race times and the best lap, at the generated stride (`CourseInfo` 0xF0, the next symbol `gSegmentChunks` sitting 56 × 0xF0 on). A set record is tested against synthetic memory only (morning check: a Time Attack run).
 
 - Verified live in RetroArch on Mute City GP (472/472 sampled machine positions across all 30 racers landed inside the drawn ribbon, headings within 1° median; `map.test.ts`) and in Gopher64 attract races.

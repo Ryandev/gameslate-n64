@@ -2,7 +2,7 @@
  * Addresses from the fzerox decompilation (commit 4b00f36), by
  * gameslate-plugin addresses fzx-addresses.json:
  * - symbols from build/us/rev0/fzerox.us.rev0.map, linker_scripts/us/rev0/symbol_addrs.txt;
- * - offsets, sizes and constants from a probe of global.h, fzx_racer.h, fzx_game.h, fzx_course.h, fzx_machine.h,
+ * - offsets, sizes and constants from a probe of global.h, fzx_racer.h, fzx_game.h, fzx_course.h, fzx_machine.h, unk_structs.h,
  *   compiled by clang-18 --target=mips-unknown-linux-gnu -mabi=32 -fno-pic -std=gnu89 -funsigned-char -D_LANGUAGE_C -DLANGUAGE_C -DNDEBUG -DF3DEX_GBI_2 -D_MIPS_SZLONG=32 -DVERSION_US=1 -DBUILD_REVISION=REVISION_B -DLANGUAGE=LANGUAGE_ENG -DOS_TV_TYPE=OS_TV_TYPE_NTSC -DBUILD_VERSION=VERSION_I -DASSET_VERSION=us -DASSET_REVISION=rev0 -ffreestanding -nostdinc -isystem /usr/lib/llvm-18/lib/clang/18/include -Wno-everything.
  * Generated: rerun `gameslate-plugin addresses` rather than editing.
  */
@@ -20,6 +20,7 @@ export const SYMBOLS = {
     gRacers: 0x802c4920,
     gCupNumDifficultiesCleared: 0x800e4174,
     gTotalRacers: 0x800e5ec0,
+    gCourseInfos: 0x802a6b40,
 } as const;
 
 export const OFFSETS = {
@@ -47,12 +48,15 @@ export const OFFSETS = {
     "ControlPoint.radiusLeft": 0xc,
     "ControlPoint.radiusRight": 0xe,
     "ControlPoint.trackSegmentInfo": 0x10,
+    "CourseInfo.timeRecord": 0x20,
+    "CourseInfo.bestTime": 0xd8,
 } as const;
 
 export const SIZES = {
     Racer: 0x3a8,
     CourseData: 0x7e0,
     ControlPoint: 0x14,
+    CourseInfo: 0xf0,
 } as const;
 
 export const CONSTANTS = {
@@ -127,4 +131,5 @@ export const CONSTANTS = {
     LANDMINE_LEFT: 1,
     LANDMINE_RIGHT: 2,
     TRACK_TYPE_MASK: 63,
+    MAX_TIMER: 3599999,
 } as const;
