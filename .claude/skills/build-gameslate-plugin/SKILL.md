@@ -74,6 +74,9 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   counter out of `counters` rather than reporting 0.
 - Give counters a `role` (`health`, `magic`, `armor`, `keys`) so shared UI finds them.
 - Use `format: 'percent'` with a `max` for meters.
+- Use `format: 'duration'` for times kept in milliseconds (shown as 1'23"456), give an item
+  `count` (a counter id) when the player holds several, and set `hideMissing` on a `counters`
+  layout whose counters exist only in some modes (Dr. Mario's other bottles). Needs sdk 0.3.13.
 
 **What to put in a pack** (Mario Kart 64 and Star Fox 64 in gameslate-n64 are worked examples):
 

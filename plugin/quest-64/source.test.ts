@@ -2,7 +2,7 @@ import { evaluate } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { q64Pack } from './pack.js';
-import { EMPTY_SLOT, Q64_ITEMS } from './items.js';
+import { EMPTY_SLOT, heldCounter, Q64_ITEMS } from './items.js';
 import { MODE, q64Source, q64State, type Q64Raw } from './source.js';
 import fs from 'node:fs';
 import { BOSSES_BEATEN, Q64_BOSSES } from './bosses.js';
@@ -222,11 +222,30 @@ describe('Quest 64', () => {
     });
 
     it('lists the pouch for the AI in menu order and lays every item out in the grid', () => {
-        expect(q64Pack.describeState?.(q64State({ ...RAW, pouch: pouchWith(9, 4, 4) }, 0))[3]).toBe("pouch: Celine's bell, Dragon's potion");
+        expect(q64Pack.describeState?.(q64State({ ...RAW, pouch: pouchWith(9, 4, 4) }, 0))[3]).toBe("pouch: Celine's bell, Dragon's potion ×2");
         expect(q64Pack.describeState?.(q64State(RAW, 0))[3]).toBe('the pouch is empty');
         const grid = q64Pack.catalogue.inventoryLayouts.find(l => l.id === 'pouch');
         expect(grid).toMatchObject({ kind: 'slotGrid', slots: Q64_ITEMS.map(i => i.id) });
         expect(new Set(Q64_ITEMS.map(i => i.id)).size).toBe(26);
+    });
+
+    it('counts how many slots hold each held item, and nothing for an item not held', () => {
+        const counters = q64State({ ...RAW, pouch: pouchWith(3, 3, 1, 3) }, 0).counters ?? {};
+        expect(Object.fromEntries(Object.entries(counters).filter(([k]) => k.startsWith('held_')))).toEqual({
+            [heldCounter('healing-potion')]: 3,
+            [heldCounter('fresh-bread')]: 1,
+        });
+        expect(q64Pack.catalogue.items.every(i => i.count === heldCounter(i.id))).toBe(true);
+    });
+
+    it("refuses to describe a held item whose count wasn't read", () => {
+        const state = q64State({ ...RAW, pouch: pouchWith(3) }, 0);
+        const { [heldCounter('healing-potion')]: _, ...counters } = state.counters ?? {};
+        expect(() => q64Pack.describeState?.({ ...state, counters })).toThrow('holds healing-potion but not how many');
+    });
+
+    it("reads no counts outside a game, so a slot's count isn't a stale one", () => {
+        expect(q64State({ ...RAW, mode: MODE.TITLE, pouch: pouchWith(3) }, 0).counters).toEqual({});
     });
 
     it('refuses to describe an item it does not know', () => {

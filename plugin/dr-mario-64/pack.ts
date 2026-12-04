@@ -42,7 +42,7 @@ export const dm64Pack: GamePack = {
         flagSets: [],
         inventoryLayouts: [
             { kind: 'counters', id: 'bottle', title: 'Bottle', counters: ['viruses', 'level', 'speed', 'score'] },
-            { kind: 'counters', id: 'rivals', title: 'Other bottles', counters: RIVALS.map(p => `${p}Viruses`) },
+            { kind: 'counters', id: 'rivals', title: 'Other bottles', counters: RIVALS.map(p => `${p}Viruses`), hideMissing: true },
         ],
         missions: [],
         collectibles: [],

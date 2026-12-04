@@ -1,3 +1,4 @@
+import { layoutCounterIds } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { dm64Pack } from './pack.js';
@@ -39,6 +40,15 @@ describe('Dr. Mario 64', () => {
         ["the story ending's message", { ...RAW, mainNo: C.MAIN_TECHMES }, { phase: 'cutscene' }],
     ])('reads %s', (_, raw, expected) => {
         expect(dm64State(raw, 0)).toMatchObject(expected);
+    });
+
+    it('shows only the other bottles in play: none alone, one against the computer, three in 4P', () => {
+        const rivals = dm64Pack.catalogue.inventoryLayouts.find(l => l.id === 'rivals');
+        if (rivals?.kind !== 'counters') throw new Error('no rivals counters layout');
+        expect(layoutCounterIds(rivals, dm64State(RAW, 0))).toEqual([]);
+        expect(layoutCounterIds(rivals, dm64State(VS_COM, 0))).toEqual(['p2Viruses']);
+        const fourPlayers = { ...RAW, gamesel: 2, storyFlg: 1, playCount: 4, rivals: [COM, COM, COM] };
+        expect(layoutCounterIds(rivals, dm64State(fourPlayers, 0))).toEqual(['p2Viruses', 'p3Viruses', 'p4Viruses']);
     });
 
     it('counts the bottle and flags a clear or a game over', () => {

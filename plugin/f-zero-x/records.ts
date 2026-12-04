@@ -61,14 +61,3 @@ export function recordCounters(records: readonly FzxRecord[] | undefined): Recor
     });
     return { ...counters, [RECORDS_SET]: set };
 }
-
-const MS_PER_MINUTE = 60_000;
-const MS_PER_SECOND = 1000;
-
-/** As the records screen draws a time: 1'23"456 */
-export function formatRecord(ms: number): string {
-    const minutes = Math.floor(ms / MS_PER_MINUTE);
-    const seconds = Math.floor((ms % MS_PER_MINUTE) / MS_PER_SECOND);
-    const thousandths = ms % MS_PER_SECOND;
-    return `${minutes}'${String(seconds).padStart(2, '0')}"${String(thousandths).padStart(3, '0')}`;
-}

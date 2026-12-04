@@ -1,9 +1,9 @@
-import { evaluate } from '@gameslate/sdk';
+import { evaluate, getCounterView, type GameState } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C } from './addresses.js';
 import { COURSES } from './data.js';
 import { fzxPack } from './pack.js';
-import { formatRecord, loadedRecords, recordCounters, RECORDS_SET, type FzxRecord } from './records.js';
+import { lapRecordCounter, loadedRecords, raceRecordCounter, recordCounters, RECORDS_SET, type FzxRecord } from './records.js';
 import { fzxState, type FzxRaw } from './source.js';
 
 const NONE: FzxRecord = { raceMs: C.MAX_TIMER, lapMs: C.MAX_TIMER };
@@ -13,6 +13,26 @@ const SILENCE = COURSES.findIndex(c => c.id === 'silence');
 const withRecord = (index: number, record: FzxRecord) => blank().map((r, i) => (i === index ? record : r));
 
 describe("F-Zero X's Time Attack records", () => {
+    it("shows each record and best lap as a time, as the game's records screen does", () => {
+        const state: GameState = {
+            phase: 'menu',
+            provenance: { source: 'ram', asOf: 0 },
+            locationId: 'menus',
+            position: null,
+            inventory: [],
+            objectives: {},
+            flags: {},
+            counters: { [raceRecordCounter('silence')]: 83_456, [lapRecordCounter('silence')]: 27_012 },
+        };
+        const view = (id: string) => {
+            const counter = fzxPack.catalogue.counters.find(c => c.id === id);
+            if (!counter) throw new Error(`no counter ${id}`);
+            return getCounterView(counter, state)?.text;
+        };
+        expect(view(raceRecordCounter('silence'))).toBe(`1'23"456`);
+        expect(view(lapRecordCounter('silence'))).toBe(`0'27"012`);
+    });
+
     it.each([
         /* a blank save, as BizHawk booted it on 2026-12-04: every course MAX_TIMER */
         ['a save with no records', blank(), { [RECORDS_SET]: 0 }],
@@ -47,14 +67,6 @@ describe("F-Zero X's Time Attack records", () => {
         ['too few courses', blank().slice(1), /23 course records for 24 courses/],
     ])('refuses %s', (_, records, message) => {
         expect(() => recordCounters(records)).toThrow(message);
-    });
-
-    it.each([
-        [83_456, `1'23"456`],
-        [27_001, `0'27"001`],
-        [600_000, `10'00"000`],
-    ])('writes %i ms as %s', (ms, text) => {
-        expect(formatRecord(ms)).toBe(text);
     });
 });
 

@@ -63,7 +63,7 @@ panels:
 ## Vitals, Inventory, Missions & Reference
 
 - **Vitals & Counters**: Remaining viruses in Player 1's bottle, virus level, capsule speed (Low / Med / Hi), score, player mode (1P, 2P VS, 4P, VS COM, Story), rule set (Classic, Flash, Marathon, Score Attack), and win/loss flags.
-- **Other bottles**: in 2P, VS COM, 4P and story, each other bottle in play (`game_state_data[1..evs_playcnt-1]`): viruses left, virus level, whether it's the computer, and how its bottle ended ("Other bottles" in the inventory panel).
+- **Other bottles**: in 2P, VS COM, 4P and story, each other bottle in play (`game_state_data[1..evs_playcnt-1]`): viruses left, virus level, whether it's the computer, and how its bottle ended ("Other bottles" in the inventory panel, which leaves out bottles not in play: `hideMissing`, sdk 0.3.13).
 - **How a bottle ended**: `cnd_static` mapped for every value the game sets it to: cleared (a VS win, a Score Attack clear), out (a loss, a game over, a Score Attack time-up or top-out) or a 2P draw. Any other value throws. Attract demos and the How-to-Play manual report as `title` and `cutscene`.
 - **Reference & AI**: Game mode & combo rules, live bottle state facts, and strategy prompt chips.
 
@@ -71,7 +71,6 @@ panels:
 
 - **No bottle grid**: the 8×16 cells (`blk`) aren't drawn.
 - **Wins per match aren't read**: `win_count` and `vs_win_count` live in `struct_watchGame`, which the decomp defines in `dm_game_main.c` rather than a header, so the address probe can't reach it, and `watchGame` is a heap pointer.
-- **Empty cards outside VS**: the "Other bottles" group always lists P2–P4, so a 1-player game shows three "—" cards and VS COM two. The sdk's counters layout has no way to hide a counter the state doesn't have (the main repo's plan).
 - **4P teams aren't shown**: each bottle's `team_no` decides who plays with whom in 4P; it isn't read.
 - **The other bottles are unit-tested only**: their offsets are `offsetof` on the decomp's struct, one `0x3C4` stride apart, but no VS game has been checked live yet.
 

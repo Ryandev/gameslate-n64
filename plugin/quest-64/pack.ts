@@ -1,6 +1,6 @@
 import type { GamePack } from '@gameslate/sdk';
 import { bossFlag, bossTitle, Q64_BOSSES } from './bosses.js';
-import { Q64_ITEMS } from './items.js';
+import { heldCounter, Q64_ITEMS } from './items.js';
 import { Q64_MAPS } from './maps.js';
 import { GAME_ID } from './source.js';
 
@@ -22,7 +22,7 @@ export const q64Pack: GamePack = {
     title: 'Quest 64',
     world: { unitsPerMeter: 1 },
     catalogue: {
-        items: Q64_ITEMS.map(({ id, label }) => ({ id, label })),
+        items: Q64_ITEMS.map(({ id, label }) => ({ id, label, count: heldCounter(id) })),
         counters: [
             { id: 'hp', label: 'HP', role: 'health', max: 'maxHp' },
             { id: 'maxHp', label: 'Max HP' },
@@ -33,6 +33,7 @@ export const q64Pack: GamePack = {
             { id: 'exp', label: 'Experience' },
             { id: 'spirits', label: 'Spirit levels (all elements)' },
             { id: 'day', label: 'Day' },
+            ...Q64_ITEMS.map(({ id, label }) => ({ id: heldCounter(id), label: `${label} held` })),
         ],
         flagSets: [],
         inventoryLayouts: [
@@ -77,7 +78,12 @@ export const q64Pack: GamePack = {
         if (state.locationId === 'menus') return [];
         const c = state.counters ?? {};
         const beaten = Q64_BOSSES.filter(b => state.flags[bossFlag(b)]).length;
-        const pouch = state.inventory.map(itemLabel);
+        const pouch = state.inventory.map(id => {
+            const label = itemLabel(id);
+            const held = c[heldCounter(id)];
+            if (held === undefined) throw new Error(`Quest 64's pouch holds ${id} but not how many`);
+            return held > 1 ? `${label} ×${held}` : label;
+        });
         return [
             `at ${placeName(state.locationId)}, day ${c.day ?? '?'}`,
             `${beaten} of ${Q64_BOSSES.length} bosses beaten`,

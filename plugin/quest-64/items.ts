@@ -58,3 +58,13 @@ export function getItem(code: number): Q64Item {
     if (!item) throw new Error(`Quest 64's pouch holds item ${code}, which names no item`);
     return item;
 }
+
+/** the counter that says how many of an item the pouch holds (a slot each, as potions stack by slot) */
+export const heldCounter = (id: string): string => `held_${id}`;
+
+/** How many slots hold each held item (an item the pouch lacks has no count, so the AI isn't told
+ * 26 zeros; its slot is unlit anyway). */
+export function pouchCounts(slots: readonly number[]): Record<string, number> {
+    const held = slots.filter(code => code !== EMPTY_SLOT).map(code => getItem(code).id);
+    return Object.fromEntries([...new Set(held)].map(id => [heldCounter(id), held.filter(h => h === id).length]));
+}

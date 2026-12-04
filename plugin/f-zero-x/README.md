@@ -75,7 +75,7 @@ panels:
 - Procedurally generated X Cup courses (`x-cup-1`..`6`) and 64DD edit courses have no static ROM track to extract.
 - X Cup completion is not stored in `gCupNumDifficultiesCleared`.
 - Which pilots have won each cup (the machine select's cup marks) lives only in the save (`CupSave.cupCompletion`) and in menu object buffers while a menu is open (`Save_UpdateCupSave`), never in fixed RAM, so it isn't read.
-- The records are counters in ms with no layout until the sdk can show a duration; only the AI sees them formatted.
+- The records have no inventory layout: 48 cards would bury the race. They're duration counters (shown as 1'23"456, sdk 0.3.13) that the AI facts and a chip can read.
 
 ## Verification
 

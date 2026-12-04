@@ -2,7 +2,7 @@ import type { EnemyActor, GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { BOSSES_BEATEN, bossFlag, Q64_BOSSES } from './bosses.js';
-import { EMPTY_SLOT, getItem } from './items.js';
+import { EMPTY_SLOT, getItem, pouchCounts } from './items.js';
 import { Q64_MAPS } from './maps.js';
 
 /*
@@ -144,6 +144,7 @@ export function q64State(raw: Q64Raw, asOf: number): GameState {
                   exp: raw.exp,
                   spirits: raw.elements.reduce((sum, n) => sum + n, 0),
                   day: raw.day,
+                  ...pouchCounts(raw.pouch),
               }
             : {},
     };

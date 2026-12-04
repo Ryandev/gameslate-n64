@@ -1,7 +1,7 @@
-import type { GamePack } from '@gameslate/sdk';
+import { formatDuration, type GamePack } from '@gameslate/sdk';
 import { GAME_ID } from './source.js';
 import { CLASSES, COURSES, CUPS, MODES, PILOTS, RACES_PER_CUP, SUPER_MACHINES } from './data.js';
-import { formatRecord, lapRecordCounter, raceRecordCounter, RECORDS_SET } from './records.js';
+import { lapRecordCounter, raceRecordCounter, RECORDS_SET } from './records.js';
 
 /*
  * What F-Zero X means to GameSlate: the pilot and machine, race counters, the four cups as
@@ -42,8 +42,8 @@ function recordFacts(locationId: string, c: Readonly<Record<string, number>>): s
     const lap = course ? c[lapRecordCounter(course.id)] : undefined;
     return [
         `Time Attack records on ${set} of ${COURSES.length} courses`,
-        ...(course && race !== undefined ? [`record on ${course.name}: ${formatRecord(race)}`] : []),
-        ...(course && lap !== undefined ? [`best lap on ${course.name}: ${formatRecord(lap)}`] : []),
+        ...(course && race !== undefined ? [`record on ${course.name}: ${formatDuration(race)}`] : []),
+        ...(course && lap !== undefined ? [`best lap on ${course.name}: ${formatDuration(lap)}`] : []),
         ...(course && race === undefined && lap === undefined ? [`no Time Attack record on ${course.name} yet`] : []),
     ];
 }
@@ -66,10 +66,9 @@ export const fzxPack: GamePack = {
             { id: 'maxEnergy', label: 'Max energy' },
             { id: 'raceTime', label: 'Race time (s)' },
             ...CUPS.map(cup => ({ id: `cleared_${cup.id}`, label: `${cup.name} won on`, display: CLEARED_DISPLAY })),
-            /* ms until the sdk can show a duration; the AI reads them formatted (describeState) */
             ...COURSES.flatMap(course => [
-                { id: raceRecordCounter(course.id), label: `${course.name} record (ms)` },
-                { id: lapRecordCounter(course.id), label: `${course.name} best lap (ms)` },
+                { id: raceRecordCounter(course.id), label: `${course.name} record`, format: 'duration' as const },
+                { id: lapRecordCounter(course.id), label: `${course.name} best lap`, format: 'duration' as const },
             ]),
             { id: RECORDS_SET, label: 'Courses with a Time Attack record', max: COURSES.length },
         ],
