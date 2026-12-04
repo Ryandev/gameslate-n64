@@ -38,8 +38,11 @@ Then `yarn install && yarn check`. `check` runs the typecheck, the tests, the bu
   keep only `manifest.json`, `live.ts`, `assets.ts` and shared helpers at `plugin/` root. The
   bundler follows the imports.
 - optionally `plugin/assets.ts`: asset extractors (add `assets` to the manifest);
-- `test/live.test.ts`: builds the plugin, loads it in the core's own sandbox, reads a fake
+- `plugin/live.test.ts`: builds the plugin, loads it in the core's own sandbox, reads a fake
   memory, and runs the pack contract check (`checkCatalogue`). Keep it.
+- Tests sit beside the code they test (`plugin/<game-id>/source.ts` → `source.test.ts`), never in
+  a separate `test/` folder. The bundle takes only what `live.ts` and `assets.ts` import, so tests
+  and test helpers in `plugin/` never ship.
 - CI, and `.claude/skills/`: this skill and `verify-gameslate-plugin`.
 
 Each manifest game has:
@@ -211,6 +214,22 @@ screen showed (or `--changes changed,same`: moved, then held) and lists the func
 or store each (docs/emulator-driving.md, "Finding an address from snapshots"). Three distinct
 values pin a count; a 0/1 flag needs the whole series. A hit is a lead: read those functions and
 confirm the width and sign there, as with any lead.
+
+**A game with no decomp (Castlevania: Legacy of Darkness is the worked example):** the leads and
+the screen are all the evidence there is, so `addresses.ts` is hand-written with each address's
+frames and what the screen showed.
+- **Name stage ids from their title cards.** `--watch` on the map id snapshots the dark
+  transition. Replay again to 240 frames after each change, where the stage's name card shows,
+  and tile the screenshots (`ffmpeg -i %03d.png -vf tile=4x4`) to read them at once.
+- **Name only the ids the run visited.** Leave the rest as `area-0x..`, not the list's guess.
+- **A value seen in one stretch is not a phase flag.** A byte constant on the title and in play
+  can be a counter: LoD's 0x801CAA87 read 0 on the title and 6 in all 90 play snapshots, but a
+  `--watch` on it showed 0, 2, 6 in the first 2400 frames. Watch a candidate through its change
+  before using it, and leave the phase undetected (a Known Gap) when no candidate holds.
+- **`screen.png` can be blank** when the screen isn't drawn from RDRAM. Judge by BizHawk's own
+  `bizhawk.png` and say so in the README.
+- `--watch` also snapshots the movie's end, so a watched run plays the whole movie. Snapshot
+  folders are zero-padded (`024000/`).
 
 **Naming a struct the decomp leaves `unkNN`:** when the address is known but the fields aren't
 (Mario Party 3's `GwStory`), print the struct's bytes at every snapshot of a TAS that plays that
@@ -417,6 +436,13 @@ plugin exactly as the core will before running it. Then bump `version`, tag `vX.
 game could repeat, add it here (in `@gameslate/sdk`'s `template/claude/skills`, then copy it into
 the plugin repos) in the same change as the fix. The next game should not have to find it again.
 
+- **Write a different value at each address in a poll test.** Bomberman Hero's poll test wrote 3
+  to both bombs and fire, so a swap of the two in `readRaw` still passed. Take a snapshot where
+  the fields differ (frame 15000 had bombs 4 and fire 3 on the HUD).
+- **Bound what makes cleared memory impossible.** With no title byte found, Bomberman Hero's
+  all-zero RAM read as play with health 0 of 0, and the "one hit left" chip fired. The bar starts
+  at 4 segments and only grows, so a bar under 4 now throws; and a chip for "one left" says
+  `gte: 1, lte: 1`, since 0 is not one left.
 - **Declare `'map_2d'` on `source.capabilities`, not only in the registry manifest.** Five N64
   games shipped map extractors and `map_2d` in `gameslate-registry` while omitting `'map_2d'` from
   `source.capabilities` in `source.ts`. `gameslate-plugin support` cross-checks `map.status`

@@ -75,4 +75,4 @@ panels:
 
 ## Verification
 
-- Verified live in Gopher64 via `verify/pm64-peachs-castle.json` and against all 25 playable areas / 403 rooms in the US ROM (`test/pm64-map.test.ts`).
+- Verified live in Gopher64 via `verify/pm64-peachs-castle.json` and against all 25 playable areas / 403 rooms in the US ROM (`map.test.ts`).

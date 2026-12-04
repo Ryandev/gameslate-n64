@@ -75,4 +75,4 @@ panels:
 
 ## Verification
 
-- Verified live in RetroArch (`mupen64plus-next`) via `verify/ge-dam-start-retroarch.json` (passed twice unattended) and live Dam guard/Bond room samples across 3 of Dam's 4 floors (`test/ge-map.test.ts`), plus ROM-level verification of all 20 solo stage `stan` + `Usetup*Z` extractions.
+- Verified live in RetroArch (`mupen64plus-next`) via `verify/ge-dam-start-retroarch.json` (passed twice unattended) and live Dam guard/Bond room samples across 3 of Dam's 4 floors (`map.test.ts`), plus ROM-level verification of all 20 solo stage `stan` + `Usetup*Z` extractions.

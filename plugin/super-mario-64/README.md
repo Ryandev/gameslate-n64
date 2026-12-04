@@ -76,6 +76,6 @@ panels:
 
 ## Verification
 
-- `test/sm64.test.ts` drives the decoder with synthetic memory laid out by `addresses.ts`.
+- `source.test.ts` drives the decoder with synthetic memory laid out by `addresses.ts`.
 - **Run on 2026-12-03** (RetroArch 1.22.2 + mupen64plus-next on the dev machine, the US ROM, driven over the network RetroPad, RAM read with `READ_CORE_MEMORY`): the title and file select read `menu`; file A's start in the castle grounds read `in_stage` at (-1328, 260, 4664), the level script's `MARIO_POS` exactly, with 8 wedges, 4 lives and 0 coins; Start read `paused`. With known bits written into file A's save buffer at file select (BOB all 7, WF 1, CCM 1 and 2, Toad's first star, the Wing Cap switch), the game's own count on entering the file (`numStars`, and the HUD) was 11, and the decoder read the same 11 stars by name, 11 saved, and the Wing Cap switch.
 - No TAS covers it yet: TASVideos' only BizHawk `.bk2` (4490M) is for the Japanese ROM, and the US movies are Mupen `.m64`.

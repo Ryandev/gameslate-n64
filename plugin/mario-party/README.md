@@ -91,7 +91,7 @@ panels:
 
 ## Verification
 
-- `test/mp1.test.ts` drives the decoder with synthetic memory laid out by `addresses.ts`.
+- `source.test.ts` drives the decoder with synthetic memory laid out by `addresses.ts`.
 - **Run on 2026-12-03** (RetroArch 1.22.2 + mupen64plus-next on the dev machine, the US ROM, driven over the network RetroPad, RAM read with `READ_CORE_MEMORY`):
   - **Menus and setup**:
     - The opening (0x61) read `cutscene`.

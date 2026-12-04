@@ -80,7 +80,7 @@ panels:
 
 ## Verification
 
-- `test/bk.test.ts` drives the decoder with synthetic memory laid out by `addresses.ts`.
+- `source.test.ts` drives the decoder with synthetic memory laid out by `addresses.ts`.
 - **Run on 2026-12-03** (RetroArch 1.22.2 + mupen64plus-next on the dev machine, the US 1.0 ROM, driven over the network RetroPad, RAM read with `READ_CORE_MEMORY`):
   - The Nintendo/Rareware title read `title`, the attract demo (mode 7 on Mumbo's Mountain) `menu`, and file select `menu`.
   - A new file's intro (Gruntilda's lair, Banjo's house, Spiral Mountain flybys) read `cutscene` through every map.

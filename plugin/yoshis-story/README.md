@@ -73,4 +73,4 @@ panels:
 
 ## Verification
 
-- Verified offline against Bobmario511's 100% BizHawk TAS (`drive tas`) and across all 24 courses (`120` rooms) against the US ROM in `test/ys-map.test.ts`.
+- Verified offline against Bobmario511's 100% BizHawk TAS (`drive tas`) and across all 24 courses (`120` rooms) against the US ROM in `map.test.ts`.

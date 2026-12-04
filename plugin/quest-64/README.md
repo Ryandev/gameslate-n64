@@ -65,7 +65,7 @@ panels:
 ## Vitals, Inventory, Missions & Reference
 
 - **Vitals & Counters**: HP/maxHP, MP/maxMP, defense, agility, experience, combined spirit element levels, in-game day, and dialogue/message-box state.
-- **Boss Missions**: The eight bosses in `gBossData` order (`src/C120.c`), each a main mission named by its map (Connor Fortress, Windward Forest, Nepty, Baragoon Tunnel, Boil Hole, Brannoch Castle's first and second, Mammon) and done once its bit in `D_8007D19C` is set (the bit `func_8000B530` checks before loading the boss; `D_8004D740` makes boss *i* bit `1 << i`). The map/submap table is checked against the US ROM in `test/q64.test.ts` when `Q64_ROM` is set.
+- **Boss Missions**: The eight bosses in `gBossData` order (`src/C120.c`), each a main mission named by its map (Connor Fortress, Windward Forest, Nepty, Baragoon Tunnel, Boil Hole, Brannoch Castle's first and second, Mammon) and done once its bit in `D_8007D19C` is set (the bit `func_8000B530` checks before loading the boss; `D_8004D740` makes boss *i* bit `1 << i`). The map/submap table is checked against the US ROM in `source.test.ts` when `Q64_ROM` is set.
 - **Reference & AI**: Celtland locations directory, live stat/location facts, and next-step / low-HP prompt chips.
 
 ## Known Gaps
@@ -76,4 +76,4 @@ panels:
 
 ## Verification
 
-- Verified live via `verify/q64-new-game.json` (passed 4 consecutive runs), live RetroArch position samples walking out of Melrode Monastery, and all 17 `gSaveSpawnLocationTbl` inn spawns (`test/q64-map.test.ts`).
+- Verified live via `verify/q64-new-game.json` (passed 4 consecutive runs), live RetroArch position samples walking out of Melrode Monastery, and all 17 `gSaveSpawnLocationTbl` inn spawns (`map.test.ts`).

@@ -57,7 +57,7 @@ panels:
 ## Builds & Asset Extraction
 
 - **Supported Build (`NFXE.0`)**: US 1.0 N64 ROM (`md5 caf9a78d…`), verified from `sonicdcer/sf64` US 1.1 symbols shifted by `-0xA190` (`tools/probe-sf64.c`) and corroborated by `Save_Checksum` live.
-- **Supported Build (`NFXE.1`)**: US 1.1 N64 ROM (`md5 741a94ee…`), the build `sonicdcer/sf64` matches: the same fields at the decomp's own rev1 symbols (`linker_scripts/us/rev1`), a source of its own (`sf64Rev1Source`). Each 1.0 lead plus `0xA190` is checked against its rev1 symbol in `test/sf64-map.test.ts`.
+- **Supported Build (`NFXE.1`)**: US 1.1 N64 ROM (`md5 741a94ee…`), the build `sonicdcer/sf64` matches: the same fields at the decomp's own rev1 symbols (`linker_scripts/us/rev1`), a source of its own (`sf64Rev1Source`). Each 1.0 lead plus `0xA190` is checked against its rev1 symbol in `map.test.ts`.
 - **Asset Extraction (`gameslate extract-assets star-fox-64`)**: Reads the ROM DMA table (US 1.0 at `0xD9A90`, US 1.1 at `0xDE480`, from `tools/comptool.py`) and MIO0 blocks (`gLevelObjectInits`, `plugin/star-fox-64/level.ts`) to build every planet's on-rails strip, all-range arena, warp zone, and the Lylat system route chart.
 
 ## Map
@@ -79,4 +79,4 @@ panels:
 
 ## Verification
 
-- Verified live via `verify/sf64-corneria-start.json` and 15 mid-level TAS 7190 frames across Corneria (rails & all-range), Meteo, Katina, Sector X + warp, Sector Z, Area 6, and Venom (`test/sf64-map.test.ts`).
+- Verified live via `verify/sf64-corneria-start.json` and 15 mid-level TAS 7190 frames across Corneria (rails & all-range), Meteo, Katina, Sector X + warp, Sector Z, Area 6, and Venom (`map.test.ts`).

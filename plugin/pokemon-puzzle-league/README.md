@@ -91,7 +91,7 @@ panels:
 
 ## Verification
 
-- `test/ppl.test.ts` drives the decoder with synthetic memory laid out by `addresses.ts`.
+- `source.test.ts` drives the decoder with synthetic memory laid out by `addresses.ts`.
 - **Run on 2026-12-03** (RetroArch 1.22.2 + mupen64plus-next with the angrylion renderer on the dev machine, the US ROM, driven over the network RetroPad, RAM read with `READ_CORE_MEMORY`, screens drawn from save states' RDRAM):
   - **Attract**: the title read `GMAIN_TITLE`, then the rules demo (Professor Oak) `GMAIN_TUTORIAL` with `gGameStatus` 0x03800080. The title kept the 0x80 bit after the demo.
   - **Menus**: the Puzzle Village map (`GMAIN_258`, `geTypeMenu` 3), the name select and game settings.

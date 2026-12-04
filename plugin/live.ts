@@ -35,18 +35,23 @@ import { dk64Pack } from './donkey-kong-64/pack.js';
 import { dk64Source } from './donkey-kong-64/source.js';
 import { pplPack } from './pokemon-puzzle-league/pack.js';
 import { pplSource } from './pokemon-puzzle-league/source.js';
+import { cvlodPack } from './castlevania-legacy-of-darkness/pack.js';
+import { cvlodSource } from './castlevania-legacy-of-darkness/source.js';
+import { bhPack } from './bomberman-hero/pack.js';
+import { bhSource } from './bomberman-hero/source.js';
 import { wr64Source } from './wave-race-64/source.js';
 import { wr64Pack } from './wave-race-64/pack.js';
 import { ysSource } from './yoshis-story/source.js';
 import { ysPack } from './yoshis-story/pack.js';
 
 /*
- * N64 games in an emulator. Each game's reads come from its decompilation, or from
- * RetroAchievements code-note leads checked against one, and are verified live (README).
+ * N64 games in an emulator. Each game's reads come from its decompilation, from
+ * RetroAchievements code-note leads checked against one, or, for a game with no decomp, from
+ * addresses found and checked across a TAS replay (README).
  */
 const plugin: PluginModule = {
     id: 'n64',
-    packs: [mk64Pack, sf64Pack, pm64Pack, dm64Pack, ssbPack, hm64Pack, kirby64Pack, q64Pack, mp3Pack, fzxPack, wr64Pack, gePack, ysPack, sm64Pack, dkrPack, bkPack, mp1Pack, conkerPack, dk64Pack, pplPack],
-    sources: [mk64Source, sf64Source, sf64Rev1Source, pm64Source, dm64Source, ssbSource, hm64Source, kirby64Source, q64Source, mp3Source, fzxSource, wr64Source, geSource, ysSource, sm64Source, dkrSource, bkSource, mp1Source, conkerSource, dk64Source, pplSource],
+    packs: [mk64Pack, sf64Pack, pm64Pack, dm64Pack, ssbPack, hm64Pack, kirby64Pack, q64Pack, mp3Pack, fzxPack, wr64Pack, gePack, ysPack, sm64Pack, dkrPack, bkPack, mp1Pack, conkerPack, dk64Pack, pplPack, cvlodPack, bhPack],
+    sources: [mk64Source, sf64Source, sf64Rev1Source, pm64Source, dm64Source, ssbSource, hm64Source, kirby64Source, q64Source, mp3Source, fzxSource, wr64Source, geSource, ysSource, sm64Source, dkrSource, bkSource, mp1Source, conkerSource, dk64Source, pplSource, cvlodSource, bhSource],
 };
 export default plugin;

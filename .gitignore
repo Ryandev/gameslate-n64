@@ -5,3 +5,4 @@ dist/
 verify/*.png
 .pnp.*
 .yarn/install-state.gz
+coverage/

@@ -38,6 +38,8 @@ Built against `@gameslate/sdk` ^0.3.11.
 | [Conker's Bad Fur Day](plugin/conkers-bad-fur-day/README.md) | `NFUE.0` (live route) | _open_ | — | player (heading) | — | counters; no missions | chips |
 | [Donkey Kong 64](plugin/donkey-kong-64/README.md) | `NDOE.0` (live route) | _open_ | — | player (heading) | — | counters; no missions | chips |
 | [Pokémon Puzzle League](plugin/pokemon-puzzle-league/README.md) | `NPNE.0` (live route) | puzzle (n/a) | — | — | — | counters; no missions | ref (1), chips |
+| [Castlevania: Legacy of Darkness](plugin/castlevania-legacy-of-darkness/README.md) | `ND4E.0` (TAS) | _open_ | — | — | — | counters; no missions | ref (1), chips |
+| [Bomberman Hero](plugin/bomberman-hero/README.md) | `NBDE.0` (TAS) | _open_ | — | — | — | counters; no missions | chips |
 
 <!-- gameslate:support-table:end -->
 
@@ -64,7 +66,7 @@ PM64_ROM="/path/to/Paper Mario (U).z64" yarn test
 
 - **Addressing.** RA's N64 addresses are RDRAM offsets in the emulator's little-endian 32-bit
   words. The console's address is `0x80000000 | (ra ^ 3)` for a byte, `^ 2` for a 16-bit value,
-  and unchanged for 32 bits (`raToGuest` in the SDK; `test/games.test.ts` pins it against the
+  and unchanged for 32 bits (`raToGuest` in the SDK; `plugin/leads.test.ts` pins it against the
   MK64 decomp).
 - **Sizes & Meanings.** Sizes and struct offsets come from byte-identical decompilations wherever
   one exists (`gameslate-plugin addresses tools/<game>-addresses.json`, compiled with a C89 MIPS

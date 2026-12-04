@@ -75,4 +75,4 @@ panels:
 
 ## Verification
 
-- Verified live via `verify/hm64-new-game.json` (passed 3 consecutive runs) and against all 47 playable maps + all 113 ROM `spawnPointToPlayerCoordinates` (`test/hm64-map.test.ts`).
+- Verified live via `verify/hm64-new-game.json` (passed 3 consecutive runs) and against all 47 playable maps + all 113 ROM `spawnPointToPlayerCoordinates` (`map.test.ts`).

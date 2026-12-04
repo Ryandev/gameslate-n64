@@ -76,4 +76,4 @@ panels:
 
 ## Verification
 
-- Verified live in RetroArch on Mute City GP (472/472 sampled machine positions across all 30 racers landed inside the drawn ribbon, headings within 1° median; `test/fzx-map.test.ts`) and in Gopher64 attract races.
+- Verified live in RetroArch on Mute City GP (472/472 sampled machine positions across all 30 racers landed inside the drawn ribbon, headings within 1° median; `map.test.ts`) and in Gopher64 attract races.

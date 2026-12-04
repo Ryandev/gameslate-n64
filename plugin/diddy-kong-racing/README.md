@@ -78,7 +78,7 @@ panels:
 
 ## Verification
 
-- `test/dkr.test.ts` drives the decoder with synthetic memory laid out by `addresses.ts`.
+- `source.test.ts` drives the decoder with synthetic memory laid out by `addresses.ts`.
 - **Run on 2026-12-03** (RetroArch 1.22.2 + mupen64plus-next on the dev machine, the US 1.1 ROM, driven over the network RetroPad, RAM read with `READ_CORE_MEMORY`):
   - The title, its attract race on Greenwood Village, character, game and file select all read `menu`.
   - A new adventure's opening film read `menu` before `gCurrentMenuId` was read (now `cutscene`).

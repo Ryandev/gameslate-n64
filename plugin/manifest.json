@@ -231,6 +231,14 @@
     {
       "id": "pokemon-puzzle-league",
       "title": "Pokémon Puzzle League"
+    },
+    {
+      "id": "castlevania-legacy-of-darkness",
+      "title": "Castlevania: Legacy of Darkness"
+    },
+    {
+      "id": "bomberman-hero",
+      "title": "Bomberman Hero"
     }
   ]
 }

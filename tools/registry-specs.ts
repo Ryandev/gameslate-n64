@@ -237,7 +237,6 @@ fs.mkdirSync(out, { recursive: true });
 for (const spec of SPECS) {
     const full = {
         subtitle: SUBTITLE,
-        capabilities: CAPABILITIES,
         ...spec,
         locations: { ...spec.locations, menus: { name: 'Menus' } },
     };

@@ -73,5 +73,5 @@ panels:
 
 ## Verification
 
-- Verified live via `verify/kirby64-pop-star-1.json` and across all 29 stages (174 rooms) against the US ROM in `test/k64-map.test.ts`.
-- Copy abilities: the numbering (0 none, 1–7 base, 8–35 combos) is the ROM's combo matrix (`D_80126EF8`, pinned in `test/kirby64.test.ts`). The base order (Burning, Stone, Ice, Needle, Bomb, Spark, Cutter) was read off the HUD's ability box in 0xwas' all-shards TAS (TASVideos 7288M) replayed in BizHawk with `gameslate drive tas --watch 0x800d6e54:4`, which saw six of the seven bases (1 to 6, each on the HUD) and 15 combos; Cutter is 7 by elimination.
+- Verified live via `verify/kirby64-pop-star-1.json` and across all 29 stages (174 rooms) against the US ROM in `map.test.ts`.
+- Copy abilities: the numbering (0 none, 1–7 base, 8–35 combos) is the ROM's combo matrix (`D_80126EF8`, pinned in `source.test.ts`). The base order (Burning, Stone, Ice, Needle, Bomb, Spark, Cutter) was read off the HUD's ability box in 0xwas' all-shards TAS (TASVideos 7288M) replayed in BizHawk with `gameslate drive tas --watch 0x800d6e54:4`, which saw six of the seven bases (1 to 6, each on the HUD) and 15 combos; Cutter is 7 by elimination.

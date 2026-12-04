@@ -11,5 +11,5 @@
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["plugin/**/*", "test/**/*"]
+  "include": ["plugin/**/*", "tools/**/*.ts"]
 }

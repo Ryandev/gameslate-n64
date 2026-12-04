@@ -77,7 +77,7 @@ panels:
 
 ## Verification
 
-- Verified live on Chilly Waters, unattended via `verify/mp3-party-board.json`, and across all 14 Party and Duel boards in `test/mp3-map.test.ts`.
+- Verified live on Chilly Waters, unattended via `verify/mp3-party-board.json`, and across all 14 Party and Duel boards in `map.test.ts`.
 - **TAS replay on 2026-12-03** (g0goTBC, Lightmopp and dalerben61's "Story Mode", TASVideos 8696S, BizHawk 2.9.1 with its own settings and save RAM, replayed by `gameslate drive tas --emulator bizhawk` to the movie's end, frame 293217). 654 snapshots, taken every 1500 frames and at each overlay change. Nothing threw.
   - **Boards**: all six boards, Chilly Waters to Waluigi's Island, read `in_stage` there. At frame 16500 the board HUD and the pack agreed on every player's character, coins and stars (Luigi 39, DK 22, Yoshi 22, Peach 10).
   - **Duels**: all six duel maps read as such. At frame 43500 the HUD and the pack agreed on both players' coins and front partners: Luigi 6 coins with a Goomba (power 4, HP 2, cost 4), and Wario 10 coins with a Bob-omb (1, 1, 3).
