@@ -38,7 +38,7 @@ panels:
     icons: none
   missions:
     main: true
-    side: false
+    side: true
     collectibles: false
   reference: [fighters]
   timelines: false
@@ -65,6 +65,7 @@ panels:
 
 - **Vitals & Counters**: Active battle mode (VS, 1P Game, Bonus Stage, Training), current stage, match timer (when timed), and for all 4 ports: fighter (including 1P-only Polygon/Master Hand/Giant DK fighters), damage %, stocks (in stock modes), falls, KOs, and Human vs CPU status.
 - **Missions**: the save's seven unlocks (`LBBackupData.unlock_mask`, `LBBackupUnlock` in `src/lb/lbdef.h`): Luigi, Ness, Captain Falcon, Jigglypuff, Mushroom Kingdom, Sound Test and Item Switch, each with its condition as the game checks it (`sc1pmanager.c`, `sc1pbonusstage.c`, `mnvsresults.c`). Untracked until the save has loaded (its signature reads 666).
+- **1P records (side missions)**: per fighter, from `LBBackupData.spgame_records` (`LBBackup1PRecord`, 0x20 bytes each, in `FTKind` order): the 1P Game cleared (`is_spgame_complete`), and the targets broken and platforms boarded (`bonus1_task_count`, `bonus2_task_count`, out of `SCBATTLE_BONUSGAME_TASK_MAX` = 10, shown as progress). 36 missions in three sections. A count past 10 throws.
 - **Reference & AI**: Playable fighter roster, live matchup/stock/damage facts, and matchup prompt chips.
 
 ## Known Gaps
@@ -79,4 +80,5 @@ panels:
 - **TAS replay on 2026-12-03** (gibran and km's 1P Mode run as Kirby, TASVideos 6069M, BizHawk 2.9.1 with its own settings, replayed by `gameslate drive tas --emulator bizhawk` to the movie's end, frame 18739). 110 snapshots, taken every 300 frames and at each scene change (`--watch 0x800a4ad0:1`). Nothing threw.
   - **Every 1P stage** read `in_stage` at its place, in order: Hyrule Castle, Yoshi's Island, Sector Z, Break the Targets, Peach's Castle, Saffron City, Congo Jungle, Board the Platforms, Dream Land, Planet Zebes, Meta Crystal, Race to the Finish, Duel Zone and Final Destination.
   - **The HUD**: at frame 11100 (Planet Zebes, "GAME SET") the pack read Kirby at 21% with 2 stocks and Samus out, and the screen showed the same. At 13200 (Race to the Finish) it read 98%, 2 stocks and 49 seconds left, with the opponents at 0%, matching the HUD's 98% and 00:49.
+  - **1P records**: every fighter's record read clear and 0 targets / 0 platforms, with the default times of 216000 tics (one hour), until the movie's last frame (18739, the "GAME CLEAR" screen), where Kirby's (index 8) `is_spgame_complete` read 1. The bonus counts stayed 0 throughout, though the run plays both bonus stages, so a non-zero count is tested against synthetic memory only (needs a check: Bonus Practice from the 1P menu).
   - **The menus**: the scenes between stages read `cutscene` or `menu` in "the menus".

@@ -1,6 +1,7 @@
 import type { GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
+import { recordState, type SsbRecord } from './records.js';
 import { FIGHTERS, GAME_ID, PLATFORMS_FIRST, SSB_ITEMS, SSB_UNLOCKS, STAGES, TARGETS_FIRST } from './data.js';
 
 /*
@@ -96,6 +97,8 @@ export interface SsbRaw {
     items?: SsbItem[];
     /** LBBackupData.unlock_mask, once the save has loaded (its signature reads 666) */
     unlockMask?: number;
+    /** LBBackupData.spgame_records, by fighter, once the save has loaded */
+    records?: SsbRecord[];
 }
 
 /** Every FTKind a battle can hold, by kind: the playable fighters, then the 1P game's own. */
@@ -229,6 +232,7 @@ export function ssbState(raw: SsbRaw, asOf: number): GameState {
     const phase = phaseOf(raw);
     const battle = phase === 'in_stage' ? raw.battle : null;
     const kind = battleKind(raw);
+    const records = recordState(raw.records);
     return {
         phase,
         provenance: { source: 'ram', asOf },
@@ -239,17 +243,21 @@ export function ssbState(raw: SsbRaw, asOf: number): GameState {
         objectives: {},
         flags: {
             ...unlockFlags(raw.unlockMask),
+            ...records.flags,
             ...(battle ? Object.fromEntries(battle.players.map((p, i) => [`p${i + 1}Cpu`, p.pkind === COMPUTER])) : {}),
         },
-        counters: battle
-            ? {
-                  ...portCounters(battle.players, (battle.rules & (RULE_STOCK | RULE_1P)) !== 0),
-                  /* no timer when the time rule's limit is infinite (ifcommon.c draws none) */
-                  ...(battle.rules & RULE_TIME && battle.timeLimit !== C.SCBATTLE_TIMELIMIT_INFINITE
-                      ? { timeLeft: Math.ceil(battle.timeRemain / TICS_PER_SECOND) }
-                      : {}),
-              }
-            : {},
+        counters: {
+            ...records.counters,
+            ...(battle
+                ? {
+                      ...portCounters(battle.players, (battle.rules & (RULE_STOCK | RULE_1P)) !== 0),
+                      /* no timer when the time rule's limit is infinite (ifcommon.c draws none) */
+                      ...(battle.rules & RULE_TIME && battle.timeLimit !== C.SCBATTLE_TIMELIMIT_INFINITE
+                          ? { timeLeft: Math.ceil(battle.timeRemain / TICS_PER_SECOND) }
+                          : {}),
+                  }
+                : {}),
+        },
     };
 }
 
@@ -293,11 +301,29 @@ function readItems(memory: GameMemory): SsbItem[] {
     return items;
 }
 
-function readUnlockMask(memory: GameMemory): number | undefined {
+/** The save's unlocks and 1P records, once it has loaded (its signature reads 666). */
+function readBackup(memory: GameMemory): Pick<SsbRaw, 'unlockMask' | 'records'> {
     const at = S.gSCManagerBackupData;
     const signature = memory.read(BigInt(at + O['LBBackupData.signature']), 2)?.readUInt16BE(0);
-    if (signature !== BACKUP_SIGNATURE) return undefined;
-    return memory.read(BigInt(at + O['LBBackupData.unlock_mask']), 1)?.readUInt8(0);
+    if (signature !== BACKUP_SIGNATURE) return {};
+    const unlockMask = memory.read(BigInt(at + O['LBBackupData.unlock_mask']), 1)?.readUInt8(0);
+    const r = memory.read(BigInt(at + O['LBBackupData.spgame_records']), SIZES.LBBackup1PRecord * C.GMCOMMON_FIGHTERS_PLAYABLE_NUM);
+    const R = 'LBBackup1PRecord';
+    return {
+        ...(unlockMask !== undefined ? { unlockMask } : {}),
+        ...(r
+            ? {
+                  records: Array.from({ length: C.GMCOMMON_FIGHTERS_PLAYABLE_NUM }, (_, i) => {
+                      const o = i * SIZES.LBBackup1PRecord;
+                      return {
+                          complete: r.readUInt8(o + O[`${R}.is_spgame_complete`]) !== 0,
+                          targets: r.readUInt8(o + O[`${R}.bonus1_task_count`]),
+                          platforms: r.readUInt8(o + O[`${R}.bonus2_task_count`]),
+                      };
+                  }),
+              }
+            : {}),
+    };
 }
 
 function readBattle(memory: GameMemory, pointer: number | undefined): SsbRaw['battle'] {
@@ -335,10 +361,10 @@ function readRaw(memory: GameMemory): SsbRaw | null {
     const pointer = memory.read(BigInt(S.gSCManagerBattleState), 4)?.readUInt32BE(0);
     if (!scene || pointer === undefined) return null;
     const battle = readBattle(memory, pointer);
-    const unlockMask = readUnlockMask(memory);
+    const backup = readBackup(memory);
     const items = battle ? readItems(memory) : [];
     return {
-        ...(unlockMask !== undefined ? { unlockMask } : {}),
+        ...backup,
         ...(items.length > 0 ? { items } : {}),
         scene: scene.readUInt8(O['SCCommonData.scene_curr']),
         scenePrev: scene.readUInt8(O['SCCommonData.scene_prev']),

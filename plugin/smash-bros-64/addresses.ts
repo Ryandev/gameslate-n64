@@ -2,7 +2,7 @@
  * Addresses from the ssb64 decompilation (commit 572a747), by
  * gameslate-plugin addresses ssb64-addresses.json:
  * - symbols from symbols/symbols_us.txt;
- * - offsets, sizes and constants from a probe of ssb_types.h, sys/obj.h, mp/mptypes.h, sc/sctypes.h, ft/ftdef.h, gr/grdef.h, lb/lbtypes.h, it/ittypes.h, ft/fttypes.h,
+ * - offsets, sizes and constants from a probe of ssb_types.h, sys/obj.h, mp/mptypes.h, sc/sctypes.h, ft/ftdef.h, gr/grdef.h, lb/lbtypes.h, it/ittypes.h, ft/fttypes.h, sc/scdef.h, gm/gmdef.h,
  *   compiled by clang-18 --target=mips-unknown-linux-gnu -mabi=32 -fno-pic -std=gnu89 -D_LANGUAGE_C -DF3DEX_GBI_2 -D_MIPS_SZLONG=32 -DNDEBUG -DN_MICRO -D_FINALROM -DREGION_US -DdFTMarioMotionDescs=*dFTMarioMotionDescs -DdFTMarioSpecialStatusDescs=*dFTMarioSpecialStatusDescs -DdFTFoxSpecialStatusDescs=*dFTFoxSpecialStatusDescs -DdFTDonkeySpecialStatusDescs=*dFTDonkeySpecialStatusDescs -DdFTSamusSpecialStatusDescs=*dFTSamusSpecialStatusDescs -DdFTLuigiSpecialStatusDescs=*dFTLuigiSpecialStatusDescs -DdFTLinkSpecialStatusDescs=*dFTLinkSpecialStatusDescs -DdFTYoshiSpecialStatusDescs=*dFTYoshiSpecialStatusDescs -DdFTCaptainSpecialStatusDescs=*dFTCaptainSpecialStatusDescs -DdFTKirbySpecialStatusDescs=*dFTKirbySpecialStatusDescs -DdFTPikachuSpecialStatusDescs=*dFTPikachuSpecialStatusDescs -DdFTPurinSpecialStatusDescs=*dFTPurinSpecialStatusDescs -DdFTNessSpecialStatusDescs=*dFTNessSpecialStatusDescs -DdFTBossSpecialStatusDescs=*dFTBossSpecialStatusDescs -ffreestanding -nostdinc -isystem /usr/lib/llvm-18/lib/clang/18/include -Wno-everything.
  * Generated: rerun `gameslate-plugin addresses` rather than editing.
  */
@@ -67,6 +67,10 @@ export const OFFSETS = {
     "LBBackupData.vs_itemswitch_battles": 0x5de,
     "LBBackupData.vs_total_battles": 0x5e0,
     "LBBackupData.signature": 0x5e4,
+    "LBBackupData.spgame_records": 0x45c,
+    "LBBackup1PRecord.is_spgame_complete": 0x1d,
+    "LBBackup1PRecord.bonus1_task_count": 0x14,
+    "LBBackup1PRecord.bonus2_task_count": 0x1c,
 } as const;
 
 export const SIZES = {
@@ -78,6 +82,7 @@ export const SIZES = {
     FTStruct: 0xb50,
     ITStruct: 0x39c,
     LBBackupData: 0x5ec,
+    LBBackup1PRecord: 0x20,
 } as const;
 
 export const CONSTANTS = {
@@ -122,4 +127,7 @@ export const CONSTANTS = {
     nLBBackupUnlockInishie: 4,
     nLBBackupUnlockSoundTest: 5,
     nLBBackupUnlockItemSwitch: 6,
+    SCBATTLE_BONUSGAME_TASK_MAX: 10,
+    GMCOMMON_FIGHTERS_PLAYABLE_NUM: 12,
+    nFTKindPlayableStart: 0,
 } as const;

@@ -12,7 +12,9 @@
     "gr/grdef.h",
     "lb/lbtypes.h",
     "it/ittypes.h",
-    "ft/fttypes.h"
+    "ft/fttypes.h",
+    "sc/scdef.h",
+    "gm/gmdef.h"
   ],
   "stubHeaders": [],
   "clang": {
@@ -110,7 +112,11 @@
     "LBBackupData.ground_mask",
     "LBBackupData.vs_itemswitch_battles",
     "LBBackupData.vs_total_battles",
-    "LBBackupData.signature"
+    "LBBackupData.signature",
+    "LBBackupData.spgame_records",
+    "LBBackup1PRecord.is_spgame_complete",
+    "LBBackup1PRecord.bonus1_task_count",
+    "LBBackup1PRecord.bonus2_task_count"
   ],
   "sizes": [
     "SCCommonData",
@@ -120,7 +126,8 @@
     "DObj",
     "FTStruct",
     "ITStruct",
-    "LBBackupData"
+    "LBBackupData",
+    "LBBackup1PRecord"
   ],
   "constants": {
     "nSCKindTitle": "nSCKindTitle",
@@ -163,7 +170,10 @@
     "nLBBackupUnlockPurin": "nLBBackupUnlockPurin",
     "nLBBackupUnlockInishie": "nLBBackupUnlockInishie",
     "nLBBackupUnlockSoundTest": "nLBBackupUnlockSoundTest",
-    "nLBBackupUnlockItemSwitch": "nLBBackupUnlockItemSwitch"
+    "nLBBackupUnlockItemSwitch": "nLBBackupUnlockItemSwitch",
+    "SCBATTLE_BONUSGAME_TASK_MAX": "SCBATTLE_BONUSGAME_TASK_MAX",
+    "GMCOMMON_FIGHTERS_PLAYABLE_NUM": "GMCOMMON_FIGHTERS_PLAYABLE_NUM",
+    "nFTKindPlayableStart": "nFTKindPlayableStart"
   },
   "expectSizes": {
     "SCBattleState": "0x1F0",

@@ -153,6 +153,26 @@ describe('Super Smash Bros.', () => {
         expect(ssbState({ ...VS, scene: C.nSCKindModeSelect }, 0).flags).not.toHaveProperty('unlock_luigi');
     });
 
+    it("reads each fighter's 1P record from the save, and none before it has loaded", () => {
+        const c = console64('NALE.0');
+        c.write(S.gSCManagerSceneData + O['SCCommonData.scene_curr'], 1, C.nSCKindModeSelect);
+        c.write(S.gSCManagerBattleState, 4, 0);
+        const poll = () => ssbSource.createSession(c.memory)?.poll();
+        expect(poll()?.flags).not.toHaveProperty('cleared1p_kirby');
+        expect(poll()?.counters).not.toHaveProperty('targets_kirby');
+        c.write(S.gSCManagerBackupData + O['LBBackupData.signature'], 2, 666);
+        const record = (i: number) => S.gSCManagerBackupData + O['LBBackupData.spgame_records'] + i * SIZES.LBBackup1PRecord;
+        /* Kirby (8) cleared, 4 targets, 9 platforms; Fox (1) 10 targets only */
+        c.write(record(8) + O['LBBackup1PRecord.is_spgame_complete'], 1, 1);
+        c.write(record(8) + O['LBBackup1PRecord.bonus1_task_count'], 1, 4);
+        c.write(record(8) + O['LBBackup1PRecord.bonus2_task_count'], 1, 9);
+        c.write(record(1) + O['LBBackup1PRecord.bonus1_task_count'], 1, 10);
+        expect(poll()).toMatchObject({
+            flags: { cleared1p_kirby: true, cleared1p_fox: false },
+            counters: { targets_kirby: 4, platforms_kirby: 9, targets_fox: 10, platforms_fox: 0 },
+        });
+    });
+
     it('reads fighters, items and unlocks from memory', () => {
         const c = console64('NALE.0');
         const battle = 0x80200000;

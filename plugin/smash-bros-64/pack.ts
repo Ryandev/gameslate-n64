@@ -1,5 +1,6 @@
 import type { GamePack } from '@gameslate/sdk';
 import { FIGHTERS, GAME_ID, SSB_UNLOCKS } from './data.js';
+import { RECORD_COUNTERS, RECORD_MISSIONS } from './records.js';
 import { fighterName } from './source.js';
 
 /*
@@ -30,6 +31,7 @@ export const ssbPack: GamePack = {
                 { id: `p${p}Kos`, label: `P${p} KOs` },
             ]),
             { id: 'timeLeft', label: 'Time left (s)' },
+            ...RECORD_COUNTERS,
         ],
         flagSets: [],
         inventoryLayouts: [
@@ -41,7 +43,8 @@ export const ssbPack: GamePack = {
             })),
             { kind: 'counters', id: 'match', title: 'Match', counters: ['timeLeft'] },
         ],
-        missions: SSB_UNLOCKS.map(u => ({
+        missions: [
+            ...SSB_UNLOCKS.map(u => ({
             id: `unlock_${u.id}`,
             title: u.title,
             group: 'main' as const,
@@ -49,6 +52,8 @@ export const ssbPack: GamePack = {
             detail: u.detail,
             done: { flag: u.flag },
         })),
+            ...RECORD_MISSIONS,
+        ],
         collectibles: [],
         reference: [
             {
