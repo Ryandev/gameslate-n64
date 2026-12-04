@@ -215,6 +215,13 @@ or store each (docs/emulator-driving.md, "Finding an address from snapshots"). T
 values pin a count; a 0/1 flag needs the whole series. A hit is a lead: read those functions and
 confirm the width and sign there, as with any lead.
 
+**No movie, but a table the boot loads (save records, defaults):** copy any N64 `.bk2` made on the
+same BizHawk, set `GameName` and `SHA1` in its `Header.txt` to your ROM's, and replace its `Input
+Log.txt` with the `LogKey` lines, N neutral frames and `[/Input]`. `drive tas` boots it on an
+empty save, and the snapshots show the table holding its init values at every entry (F-Zero X's
+24 course records all read `MAX_TIMER` from frame 60, 2026-12-04). That pins the address and the
+stride, not a set value: say so, and leave the set case to synthetic memory and a live check.
+
 **A game with no decomp (Castlevania: Legacy of Darkness is the worked example):** the leads and
 the screen are all the evidence there is, so `addresses.ts` is hand-written with each address's
 frames and what the screen showed.
