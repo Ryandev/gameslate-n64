@@ -37,8 +37,8 @@ panels:
     counters: true
     icons: none
   missions:
-    main: false
-    side: false
+    main: true
+    side: true
     collectibles: false
   reference: [bachelorettes]
   timelines: false

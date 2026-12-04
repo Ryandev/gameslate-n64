@@ -9,7 +9,8 @@
     "test": "vitest run",
     "build": "gameslate-plugin build plugin --out dist/n64 --tested-with 2.3.0",
     "validate": "gameslate-plugin validate dist/n64",
-    "check": "yarn typecheck && yarn test && yarn build && yarn validate",
+    "support": "gameslate-plugin support plugin --built dist/n64",
+    "check": "yarn typecheck && yarn test && yarn build && yarn validate && yarn support",
     "postinstall": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
