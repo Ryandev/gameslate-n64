@@ -2,7 +2,7 @@
  * Addresses from the hm64 decompilation (commit 9824b88), by
  * gameslate-plugin addresses hm64-addresses.json:
  * - symbols from config/us/symbol_addrs.txt;
- * - offsets, sizes and constants from a probe of common.h, mainLoop.h, system/entity.h, game/player.h, game/npc.h, game/cutscenes.h, game/time.h, game/weather.h, assetIndices/cutscenes.h,
+ * - offsets, sizes and constants from a probe of common.h, mainLoop.h, system/entity.h, game/player.h, game/items.h, game/npc.h, game/cutscenes.h, game/time.h, game/weather.h, assetIndices/cutscenes.h,
  *   compiled by clang-18 --target=mips-unknown-linux-gnu -mabi=32 -fno-pic -std=gnu89 -D_LANGUAGE_C -DF3DEX_GBI_2 -D_MIPS_SZLONG=32 -DVERSION_US -ffreestanding -nostdinc -isystem /usr/lib/llvm-18/lib/clang/18/include -Wno-everything.
  * Generated: rerun `gameslate-plugin addresses` rather than editing.
  */
@@ -25,6 +25,7 @@ export const SYMBOLS = {
     entities: 0x801fc160,
     gCutsceneFlags: 0x8016fe00,
     gCutsceneIndex: 0x801c3b66,
+    gToolboxSlots: 0x801831d8,
 } as const;
 
 export const OFFSETS = {
@@ -40,6 +41,9 @@ export const OFFSETS = {
     "npcInfo.levelIndex": 0x1c,
     "npcInfo.direction": 0x1f,
     "npcInfo.flags": 0x26,
+    "Player.toolSlots": 0x15,
+    "Player.belongingsSlots": 0x24,
+    "Player.keyItemSlots": 0x2e,
 } as const;
 
 export const SIZES = {
@@ -100,4 +104,8 @@ export const CONSTANTS = {
     CUTSCENE_FUNERAL: 1450,
     CUTSCENE_FUNERAL_EPILOGUE: 1452,
     CUTSCENE_OPENING_LOGOS: 1456,
+    MAX_KEY_ITEMS: 24,
+    MAX_TOOLBOX_SLOTS: 32,
+    MAX_RUCKSACK_SLOTS: 9,
+    MAX_TOOL_SLOTS_RUCKSACK: 9,
 } as const;

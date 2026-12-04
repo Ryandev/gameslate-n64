@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { directionToHeadingDeg, hm64Source, hm64State, type Hm64Raw } from './source.js';
+import { HM64_ITEMS, KEY_ITEM_IDS, ownedOf, TOOL_IDS } from './inventory.js';
+import { hm64Pack } from './pack.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { console64 } from '../fake-console.js';
 
@@ -22,7 +24,14 @@ const RAW: Hm64Raw = {
     tool: 0,
     toolLevels: [0, 0, 0, 0, 0],
     heldItem: 0,
+    /* a new game (initialize.c): hoe, sickle, ax, hammer and watering can in the rucksack */
+    toolSlots: [2, 1, 3, 4, 5, 0, 0, 0, 0],
+    toolbox: Array<number>(C.MAX_TOOLBOX_SLOTS).fill(0),
+    keyItems: Array<number>(C.MAX_KEY_ITEMS).fill(0),
+    rucksack: Array<number>(C.MAX_RUCKSACK_SLOTS - 1).fill(0),
 };
+
+const slots = (count: number, ...ids: number[]) => [...ids, ...Array<number>(count - ids.length).fill(0)];
 
 describe('Harvest Moon 64', () => {
     it.each([
@@ -98,6 +107,79 @@ describe('Harvest Moon 64', () => {
         expect(counters).not.toHaveProperty('tool');
         expect(counters).not.toHaveProperty('heldItem');
         expect(counters).toHaveProperty('toolLevel_sickle', 0);
+    });
+
+    it.each([
+        ['a new game', RAW, ['tool-hoe', 'tool-sickle', 'tool-ax', 'tool-hammer', 'tool-watering-can']],
+        /* the toolbox counts: checkHaveTool looks in both */
+        ['a tool in the toolbox', { ...RAW, toolSlots: slots(9, 2), toolbox: slots(C.MAX_TOOLBOX_SLOTS, 0, 24, 2) }, ['tool-hoe', 'tool-fishing-pole']],
+        /* the ninth rucksack slot is currentTool: the tool in hand is still owned */
+        ['the tool in hand', { ...RAW, toolSlots: slots(9, 0, 0, 0, 0, 0, 0, 0, 0, 6) }, ['tool-milker']],
+        ['key items', { ...RAW, toolSlots: slots(9), keyItems: slots(C.MAX_KEY_ITEMS, 0, 1, 13, 0, 21) }, ['key-ocarina', 'key-medal-bag', 'key-stamina-carrot']],
+        ['goods in the rucksack', { ...RAW, toolSlots: slots(9), rucksack: slots(8, 13, 20, 13, 0, 0, 0, 0, 37) }, ['item-turnip', 'item-egg', 'item-small-fish']],
+    ])('owns %s', (_name, raw, inventory) => {
+        expect(hm64State(raw, 0).inventory).toEqual(inventory);
+    });
+
+    it.each([
+        ['tool', { toolSlots: slots(9, 23) }, /tool 23/],
+        ['key', { keyItems: slots(C.MAX_KEY_ITEMS, 22) }, /key 22/],
+        /* the rucksack holds only ITEM_RUCKSACK_STORABLE goods (1..57 in items.c's itemFlags) */
+        ['item', { rucksack: slots(8, 255) }, /item 255/],
+    ])('refuses a %s id items.h does not name', (_kind, over, message) => {
+        expect(() => hm64State({ ...RAW, ...over }, 0)).toThrow(message);
+    });
+
+    /* review 2026-12-04: heldItem was read as a ninth rucksack slot, and the tavern's beer (122,
+     * shop.c) or a fox facing east (an unnamed id in 139..146) threw away the whole state */
+    it.each([121, 122, 140, 186, 203])('keeps heldItem %i out of the rucksack', heldItem => {
+        const state = hm64State({ ...RAW, heldItem }, 0);
+        expect(state.inventory.filter(id => id.startsWith('item-'))).toEqual([]);
+        expect(state.counters).toHaveProperty('heldItem', heldItem);
+    });
+
+    it('owns nothing on the title', () => {
+        expect(hm64State({ ...RAW, mode: C.TITLE_SCREEN, keyItems: slots(C.MAX_KEY_ITEMS, 99) }, 0).inventory).toEqual([]);
+    });
+
+    it('lays out tools and key items and lists what Pete owns for the AI', () => {
+        expect(hm64Pack.catalogue.inventoryLayouts.find(l => l.id === 'owned-tools')).toMatchObject({ kind: 'slotGrid', slots: TOOL_IDS });
+        expect(hm64Pack.catalogue.inventoryLayouts.find(l => l.id === 'key-items')).toMatchObject({ kind: 'slotGrid', slots: KEY_ITEM_IDS });
+        expect(KEY_ITEM_IDS).toHaveLength(21);
+        expect(new Set(HM64_ITEMS.map(i => i.id)).size).toBe(HM64_ITEMS.length);
+        const lines = hm64Pack.describeState?.(hm64State({ ...RAW, keyItems: slots(C.MAX_KEY_ITEMS, 8), rucksack: slots(8, 20, 13) }, 0)) ?? [];
+        expect(lines.slice(2)).toEqual(['tools: Hoe, Sickle, Ax, Hammer, Watering Can', 'key items: Gold Pendant', 'rucksack: Egg, Turnip']);
+        expect((hm64Pack.describeState?.(hm64State({ ...RAW, toolSlots: slots(9) }, 0)) ?? []).slice(2)).toEqual(['tools: none', 'key items: none', 'rucksack: empty']);
+    });
+
+    it('refuses to describe an item the catalogue does not have', () => {
+        expect(() => hm64Pack.describeState?.({ ...hm64State(RAW, 0), inventory: ['item-moon-stone'] })).toThrow('unknown item "item-moon-stone"');
+    });
+
+    it('names each slot kind from its own table', () => {
+        /* 1 is the Sickle as a tool, the Ocarina as a key item and a Weed as goods */
+        expect([ownedOf('tool', [1]), ownedOf('key', [1]), ownedOf('item', [1])]).toEqual([['tool-sickle'], ['key-ocarina'], ['item-weed']]);
+    });
+
+    it("reads the slots at the decomp's addresses", () => {
+        const c = console64('NYWE.0');
+        c.write(S.mainLoopCallbackCurrentIndex, 2, C.MAIN_GAME);
+        c.write(S.gPlayer + O['Player.toolSlots'] + 7, 1, 9);
+        c.write(S.gPlayer + O['Player.currentTool'], 1, 24);
+        c.write(S.gToolboxSlots + C.MAX_TOOLBOX_SLOTS - 1, 1, 28);
+        c.write(S.gPlayer + O['Player.keyItemSlots'] + C.MAX_KEY_ITEMS - 1, 1, 10);
+        c.write(S.gPlayer + O['Player.belongingsSlots'], 1, 20);
+        c.write(S.gPlayer + O['Player.belongingsSlots'] + 7, 1, 3);
+        /* in Pete's hands, not in the rucksack: the tavern's beer, which items.h doesn't name */
+        c.write(S.gPlayer + O['Player.heldItem'], 1, 122);
+        expect(hm64Source.createSession(c.memory)?.poll()?.inventory).toEqual(['tool-clippers', 'tool-fishing-pole', 'tool-blue-feather', 'key-treasure-map', 'item-egg', 'item-log']);
+    });
+
+    it('gives no state when the toolbox cannot be read', () => {
+        const c = console64('NYWE.0');
+        c.write(S.mainLoopCallbackCurrentIndex, 2, C.MAIN_GAME);
+        const memory = { ...c.memory, read: (address: bigint, n: number) => (address === BigInt(S.gToolboxSlots) ? null : c.memory.read(address, n)) };
+        expect(hm64Source.createSession(memory)?.poll()).toBeNull();
     });
 
     it("reads the console at the decomp's addresses", () => {

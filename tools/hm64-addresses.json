@@ -8,6 +8,7 @@
     "mainLoop.h",
     "system/entity.h",
     "game/player.h",
+    "game/items.h",
     "game/npc.h",
     "game/cutscenes.h",
     "game/time.h",
@@ -58,7 +59,8 @@
     "npcs",
     "entities",
     "gCutsceneFlags",
-    "gCutsceneIndex"
+    "gCutsceneIndex",
+    "gToolboxSlots"
   ],
   "offsets": [
     "Player.currentStamina",
@@ -72,7 +74,10 @@
     "npcInfo.entityIndex",
     "npcInfo.levelIndex",
     "npcInfo.direction",
-    "npcInfo.flags"
+    "npcInfo.flags",
+    "Player.toolSlots",
+    "Player.belongingsSlots",
+    "Player.keyItemSlots"
   ],
   "sizes": [
     "Player",
@@ -135,6 +140,10 @@
     "KAREN": "KAREN",
     "CUTSCENE_FUNERAL": "CUTSCENE_FUNERAL",
     "CUTSCENE_FUNERAL_EPILOGUE": "CUTSCENE_FUNERAL_EPILOGUE",
-    "CUTSCENE_OPENING_LOGOS": "CUTSCENE_OPENING_LOGOS"
+    "CUTSCENE_OPENING_LOGOS": "CUTSCENE_OPENING_LOGOS",
+    "MAX_KEY_ITEMS": "MAX_KEY_ITEMS",
+    "MAX_TOOLBOX_SLOTS": "MAX_TOOLBOX_SLOTS",
+    "MAX_RUCKSACK_SLOTS": "MAX_RUCKSACK_SLOTS",
+    "MAX_TOOL_SLOTS_RUCKSACK": "MAX_TOOL_SLOTS_RUCKSACK"
   }
 }

@@ -1,23 +1,26 @@
 import type { GamePack } from '@gameslate/sdk';
 import { BACHELORETTES, GAME_ID, UPGRADABLE_TOOLS, WEATHER } from './source.js';
+import { HM64_ITEMS, KEY_ITEM_IDS, ownedNamesOf, TOOL_IDS } from './inventory.js';
 import { HM64_HELD_ITEMS, HM64_TOOLS } from './items.js';
 import { HM64_MAPS } from './maps.js';
 
 /*
  * What Harvest Moon 64 means to GameSlate: the calendar and clock, weather, gold and stamina, and
- * how each bachelorette feels about you. Every condition names an id this file declares.
+ * how each bachelorette feels about you, and the tools, key items and goods Pete owns. Every condition names an id this file declares.
  */
 
 /* npcAffection is a u8 per NPC */
 const toolName = (t: string) => t.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase());
 const MAX_AFFECTION = 255;
 
+const listOr = (names: string[], none: string) => (names.length > 0 ? names.join(', ') : none);
+
 export const hm64Pack: GamePack = {
     id: GAME_ID,
     title: 'Harvest Moon 64',
     world: { unitsPerMeter: 1 },
     catalogue: {
-        items: [],
+        items: [...HM64_ITEMS],
         counters: [
             { id: 'gold', label: 'Gold' },
             { id: 'stamina', label: 'Stamina', role: 'health', max: 'maxStamina' },
@@ -42,6 +45,8 @@ export const hm64Pack: GamePack = {
                 title: 'Tools',
                 counters: ['tool', 'heldItem', ...UPGRADABLE_TOOLS.map(t => `toolLevel_${t}`)],
             },
+            { kind: 'slotGrid', id: 'owned-tools', title: 'Tools owned (rucksack and toolbox)', columns: 6, slots: TOOL_IDS },
+            { kind: 'slotGrid', id: 'key-items', title: 'Key items', columns: 6, slots: KEY_ITEM_IDS },
             {
                 kind: 'counters',
                 id: 'hearts',
@@ -89,6 +94,9 @@ export const hm64Pack: GamePack = {
         return [
             `${state.variant ?? '?'} ${c.day ?? '?'}, year ${c.year ?? '?'}, ${time}, at ${place}`,
             `${c.gold ?? '?'} gold, stamina ${c.stamina ?? '?'} of ${c.maxStamina ?? '?'}`,
+            `tools: ${listOr(ownedNamesOf('tool', state.inventory), 'none')}`,
+            `key items: ${listOr(ownedNamesOf('key', state.inventory), 'none')}`,
+            `rucksack: ${listOr(ownedNamesOf('item', state.inventory), 'empty')}`,
         ];
     },
 };

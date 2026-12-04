@@ -2,6 +2,7 @@ import type { GameState, NpcActor } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { HM64_NPC_NAMES } from './exits.js';
+import { ownedOf } from './inventory.js';
 import { HM64_MAPS } from './maps.js';
 import { isComplete } from '../leads.js';
 
@@ -66,6 +67,14 @@ export interface Hm64Raw {
     toolLevels: number[];
     /** gPlayer.heldItem, 0 for nothing (items.h's held-item ids) */
     heldItem: number;
+    /** gPlayer.toolSlots then currentTool: the rucksack's MAX_TOOL_SLOTS_RUCKSACK tool slots */
+    toolSlots: number[];
+    /** gToolboxSlots: the house's toolbox */
+    toolbox: number[];
+    /** gPlayer.keyItemSlots */
+    keyItems: number[];
+    /** gPlayer.belongingsSlots: the rucksack's goods (heldItem, what's in Pete's hands, isn't one) */
+    rucksack: number[];
 }
 
 /** the tools whose upgrades gPlayer.toolLevels holds, in its order: tools 1-5
@@ -139,7 +148,9 @@ export function hm64State(raw: Hm64Raw, asOf: number): GameState {
                   }
                 : null,
         ...(phase === 'in_stage' && raw.npcs && raw.npcs.length > 0 ? { npcs: raw.npcs } : {}),
-        inventory: [],
+        inventory: inGame
+            ? [...new Set([...ownedOf('tool', [...raw.toolSlots, ...raw.toolbox]), ...ownedOf('key', raw.keyItems), ...ownedOf('item', raw.rucksack)])]
+            : [],
         objectives: {},
         flags: {},
         counters: inGame
@@ -166,6 +177,8 @@ const at = (address: number) => BigInt(address);
 const u8 = (memory: GameMemory, address: number) => memory.read(at(address), 1)?.readUInt8(0);
 
 type MemBytes = NonNullable<ReturnType<GameMemory['read']>>;
+
+const bytesAt = (buf: MemBytes, offset: number, count: number) => Array.from({ length: count }, (_, i) => buf.readUInt8(offset + i));
 
 function readCoords(buf: MemBytes, base: number): [number, number, number] {
     return [buf.readFloatBE(base), buf.readFloatBE(base + 4), buf.readFloatBE(base + 8)];
@@ -212,6 +225,7 @@ function readRaw(memory: GameMemory): Hm64Raw | null {
     const gold = memory.read(at(S.gGold), 4);
     const player = memory.read(at(S.gPlayer), SIZES.Player);
     const affection = memory.read(at(S.npcAffection), C.MAX_NPCS);
+    const toolbox = memory.read(at(S.gToolboxSlots), C.MAX_TOOLBOX_SLOTS);
     const bytes = {
         year: u8(memory, S.gYear) ?? null,
         season: u8(memory, S.gSeason) ?? null,
@@ -222,7 +236,7 @@ function readRaw(memory: GameMemory): Hm64Raw | null {
         maxStamina: u8(memory, S.gMaximumStamina) ?? null,
     };
     /* a half-read state is no state */
-    if (!mode || !flags || !index || !map || !gold || !player || !affection || !isComplete(bytes)) return null;
+    if (!mode || !flags || !index || !map || !gold || !player || !affection || !toolbox || !isComplete(bytes)) return null;
     const mapId = map.readUInt8(0);
     const entities = memory.read(at(S.entities), C.MAX_ENTITIES * SIZES.Entity);
     const entity0Flags = entities ? entities.readUInt16BE(O['Entity.flags']) : 0;
@@ -249,13 +263,23 @@ function readRaw(memory: GameMemory): Hm64Raw | null {
         tool: player.readUInt8(O['Player.currentTool']),
         toolLevels: UPGRADABLE_TOOLS.map((_, i) => player.readUInt8(O['Player.toolLevels'] + i)),
         heldItem: player.readUInt8(O['Player.heldItem']),
+        /* storeTool and checkHaveTool run MAX_TOOL_SLOTS_RUCKSACK (9) over the 8-byte toolSlots:
+         * the ninth is the byte after, currentTool, the tool in hand, which Pete still owns */
+        toolSlots: bytesAt(player, O['Player.toolSlots'], C.MAX_TOOL_SLOTS_RUCKSACK),
+        toolbox: bytesAt(toolbox, 0, C.MAX_TOOLBOX_SLOTS),
+        keyItems: bytesAt(player, O['Player.keyItemSlots'], C.MAX_KEY_ITEMS),
+        /* addItemToRucksack's ninth slot is heldItem, whatever is in Pete's hands: a baby, an animal
+         * facing any of 8 ways, a tavern drink, ids items.h leaves unnamed. It stays the heldItem
+         * counter; only the 8 goods slots are the rucksack. Their ids are the items items.c's
+         * itemFlags marks ITEM_RUCKSACK_STORABLE, all 57 or lower and all named. */
+        rucksack: bytesAt(player, O['Player.belongingsSlots'], C.MAX_RUCKSACK_SLOTS - 1),
     };
 }
 
 export const hm64Source: GamePlugin = {
     gameId: GAME_ID,
     stateSchemaVersion: 2,
-    capabilities: ['location', 'map_2d', 'stats', 'chat_chips'],
+    capabilities: ['location', 'map_2d', 'inventory', 'stats', 'chat_chips'],
     /* found by its ROM on an emulator's command line */
     supportedBuildIds: new Map([['NYWE.0', { region: 'hm64-us (decomp, matching sha1)' }]]),
     executableHints: [],
