@@ -1,7 +1,8 @@
 import type { EnemyActor, GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
-import { OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
+import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { BOSSES_BEATEN, bossFlag, Q64_BOSSES } from './bosses.js';
+import { EMPTY_SLOT, getItem } from './items.js';
 import { Q64_MAPS } from './maps.js';
 
 /*
@@ -75,6 +76,14 @@ export interface Q64Raw {
     enemies: RawActor[];
     /** D_8007D19C: bit i set once boss i is beaten (bosses.ts) */
     bossesBeaten: number;
+    /** gInventory: an item code per slot, EMPTY_SLOT where there is none (items.ts) */
+    pouch: number[];
+}
+
+/** The pouch's items, each once, in the order the menu lists them (first slot first). */
+export function pouchOf(slots: readonly number[]): string[] {
+    const ids = slots.filter(code => code !== EMPTY_SLOT).map(code => getItem(code).id);
+    return [...new Set(ids)];
 }
 
 export interface RawActor {
@@ -116,7 +125,7 @@ export function q64State(raw: Q64Raw, asOf: number): GameState {
         /* the submap is the room; GameState keeps a room only inside position */
         position: inGame ? { ...at(raw.pos, raw.heading), roomId: raw.submap } : null,
         ...actors,
-        inventory: [],
+        inventory: inGame ? pouchOf(raw.pouch) : [],
         objectives: {},
         flags: inGame
             ? {
@@ -188,8 +197,9 @@ function readRaw(memory: GameMemory): Q64Raw | null {
     const npcs = readNpcs(memory);
     const enemies = readEnemies(memory);
     const bosses = memory.read(addr(BOSSES_BEATEN), 1);
+    const pouch = memory.read(addr(S.gInventory), C.INVENTORY_BYTES);
     /* a half-read state is no state */
-    if (!mode || !state || !map || !submap || !day || !p || !pos || !heading || !npcs || !enemies || !bosses) return null;
+    if (!mode || !state || !map || !submap || !day || !p || !pos || !heading || !npcs || !enemies || !bosses || !pouch) return null;
     return {
         mode: mode.readUInt16BE(0),
         state: state.readInt32BE(0),
@@ -209,13 +219,14 @@ function readRaw(memory: GameMemory): Q64Raw | null {
         npcs,
         enemies,
         bossesBeaten: bosses.readUInt8(0),
+        pouch: Array.from({ length: C.INVENTORY_BYTES }, (_, i) => pouch.readUInt8(i)),
     };
 }
 
 export const q64Source: GamePlugin = {
     gameId: GAME_ID,
     stateSchemaVersion: 2,
-    capabilities: ['location', 'map_2d', 'stats', 'chat_chips'],
+    capabilities: ['location', 'map_2d', 'inventory', 'stats', 'chat_chips'],
     /* found by its ROM on an emulator's command line */
     supportedBuildIds: new Map([['NETE.0', { region: 'quest64-us (decomp, matching sha1)' }]]),
     executableHints: [],

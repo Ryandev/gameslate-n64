@@ -38,7 +38,8 @@
     "gNextMap",
     "gNextSubmap",
     "gCurrentDay",
-    "gNPCData"
+    "gNPCData",
+    "gInventory"
   ],
   "offsets": [
     "PlayerMainData.currHP",
@@ -78,6 +79,7 @@
   "constants": {
     "MAP_MONASTERY": "MAP_MONASTERY",
     "MAP_NEPTY": "MAP_NEPTY",
-    "SUBMAP_ABBOTS_CHAMBER": "SUBMAP_ABBOTS_CHAMBER"
+    "SUBMAP_ABBOTS_CHAMBER": "SUBMAP_ABBOTS_CHAMBER",
+    "INVENTORY_BYTES": "sizeof(gInventory)"
   }
 }

@@ -2,6 +2,7 @@ import { evaluate } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { q64Pack } from './pack.js';
+import { EMPTY_SLOT, Q64_ITEMS } from './items.js';
 import { MODE, q64Source, q64State, type Q64Raw } from './source.js';
 import fs from 'node:fs';
 import { BOSSES_BEATEN, Q64_BOSSES } from './bosses.js';
@@ -29,7 +30,11 @@ const RAW: Q64Raw = {
     npcs: [],
     enemies: [],
     bossesBeaten: 0,
+    /* func_80021170 fills gInventory with 0xFF for a new game */
+    pouch: Array<number>(C.INVENTORY_BYTES).fill(EMPTY_SLOT),
 };
+
+const pouchWith = (...codes: number[]) => [...codes, ...Array<number>(C.INVENTORY_BYTES - codes.length).fill(EMPTY_SLOT)];
 
 describe('Quest 64', () => {
     it.each([
@@ -186,6 +191,65 @@ describe('Quest 64', () => {
         expect(q64Source.createSession(memory)?.poll()).toBeNull();
     });
 
+    it.each([
+        ['an empty pouch', pouchWith(), []],
+        /* the menu lists slots in order, so the first held comes first; a stack shows once */
+        ['potions, bread and a key', pouchWith(3, 3, 1, 25), ['healing-potion', 'fresh-bread', 'dark-gaol-key']],
+        /* code 0 is Spirit light, not an empty slot */
+        ['Spirit light', pouchWith(0), ['spirit-light']],
+        ['a gap between items', [EMPTY_SLOT, 6, EMPTY_SLOT, 6, ...pouchWith()].slice(0, C.INVENTORY_BYTES), ['mint-leaves']],
+    ])('reads %s from gInventory', (_name, pouch, inventory) => {
+        expect(q64State({ ...RAW, pouch }, 0).inventory).toEqual(inventory);
+    });
+
+    /* codes 26..31 point at the name table's empty strings; nothing past 31 has a name at all */
+    it.each([26, 31, 32, 0xfe])('refuses pouch code %i, which names no item', code => {
+        expect(() => q64State({ ...RAW, pouch: pouchWith(code) }, 0)).toThrow(`holds item ${code}, which names no item`);
+    });
+
+    /* the pause menu is where the player opens the pouch */
+    it('shows the pouch while paused', () => {
+        expect(q64State({ ...RAW, mode: MODE.PAUSED, pouch: pouchWith(3) }, 0).inventory).toEqual(['healing-potion']);
+    });
+
+    it.each([
+        ['the title', { mode: MODE.TITLE }],
+        /* the title's Controller Pak menu runs before a save fills the pouch */
+        ['the title Controller Pak menu', { mode: MODE.PAUSED, state: 0x160, map: -1 }],
+        ['a map transition', { state: 0x40 }],
+    ])('reads no pouch on %s', (_name, over) => {
+        expect(q64State({ ...RAW, ...over, pouch: pouchWith(3, 0xfe) }, 0).inventory).toEqual([]);
+    });
+
+    it('lists the pouch for the AI in menu order and lays every item out in the grid', () => {
+        expect(q64Pack.describeState?.(q64State({ ...RAW, pouch: pouchWith(9, 4, 4) }, 0))[3]).toBe("pouch: Celine's bell, Dragon's potion");
+        expect(q64Pack.describeState?.(q64State(RAW, 0))[3]).toBe('the pouch is empty');
+        const grid = q64Pack.catalogue.inventoryLayouts.find(l => l.id === 'pouch');
+        expect(grid).toMatchObject({ kind: 'slotGrid', slots: Q64_ITEMS.map(i => i.id) });
+        expect(new Set(Q64_ITEMS.map(i => i.id)).size).toBe(26);
+    });
+
+    it('refuses to describe an item it does not know', () => {
+        expect(() => q64Pack.describeState?.({ ...q64State(RAW, 0), inventory: ['moon-stone'] })).toThrow('unknown item "moon-stone"');
+    });
+
+    it('reads the pouch from the console', () => {
+        const c = console64('NETE.0');
+        c.write(S.gGameMode, 2, MODE.GAMEPLAY);
+        for (let i = 0; i < C.INVENTORY_BYTES; i++) c.write(S.gInventory + i, 1, EMPTY_SLOT);
+        c.write(S.gInventory, 1, 5);
+        /* the last slot: func_80021214 calls the pouch full when it holds an item */
+        c.write(S.gInventory + C.INVENTORY_BYTES - 1, 1, 5);
+        expect(q64Source.createSession(c.memory)?.poll()?.inventory).toEqual(['dew-drop']);
+    });
+
+    it('gives no state when the pouch cannot be read', () => {
+        const c = console64('NETE.0');
+        c.write(S.gGameMode, 2, MODE.GAMEPLAY);
+        const memory = { ...c.memory, read: (address: bigint, n: number) => (address === BigInt(S.gInventory) ? null : c.memory.read(address, n)) };
+        expect(q64Source.createSession(memory)?.poll()).toBeNull();
+    });
+
     it('has no boss flags outside play', () => {
         expect(q64State({ ...RAW, mode: MODE.TITLE, bossesBeaten: 0xff }, 0).flags).toEqual({});
     });
@@ -204,5 +268,40 @@ describe.skipIf(!romPath)('Quest 64 US ROM boss table', () => {
             Q64_BOSSES.map(b => [b.map, b.submap]),
         );
         expect([...rom.subarray(0x4e340, 0x4e348)]).toEqual(Q64_BOSSES.map(b => 1 << b.index));
+    });
+});
+
+/* items.ts's names are the item-name table as the US ROM holds it: 32 pointers at 0x803A9954, in
+ * the block the boot copies from ROM 0xD77380 to 0x80399AB0. Each name is 0xA0 0xC0, then letters
+ * (0..25 small, 0x81 n a capital, 0x82 0x1A an apostrophe, 0x7F a space), then 0xFF. */
+describe.skipIf(!romPath)('Quest 64 US ROM item names', () => {
+    const BLOCK_ROM = 0xd77380;
+    const BLOCK_RAM = 0x80399ab0;
+    const NAMES_RAM = 0x803a9954;
+    const NAME_SLOTS = 32;
+    const toRom = (ram: number) => ram - BLOCK_RAM + BLOCK_ROM;
+    const A = 'a'.charCodeAt(0);
+
+    function nameAt(rom: Buffer, ram: number): string {
+        let o = toRom(ram);
+        expect([rom[o], rom[o + 1]]).toEqual([0xa0, 0xc0]);
+        o += 2;
+        let out = '';
+        for (let b = rom[o]; b !== 0xff; b = rom[++o]) {
+            if (b === undefined) throw new Error('name runs off the ROM');
+            if (b === 0x81) out += String.fromCharCode(A + (rom[++o] ?? 0)).toUpperCase();
+            else if (b === 0x82 && rom[o + 1] === 0x1a) (out += "'", o++);
+            else if (b === 0x7f) out += ' ';
+            else if (b < 26) out += String.fromCharCode(A + b);
+            else throw new Error(`unexpected text byte ${b.toString(16)}`);
+        }
+        return out;
+    }
+
+    it('matches the name table, then six empty names', () => {
+        if (!romPath) throw new Error('Q64_ROM is not set');
+        const rom = fs.readFileSync(romPath);
+        const names = Array.from({ length: NAME_SLOTS }, (_, i) => nameAt(rom, rom.readUInt32BE(toRom(NAMES_RAM) + i * 4)));
+        expect(names).toEqual([...Q64_ITEMS.map(i => i.label.replace("'s", "'S")), '', '', '', '', '', '']);
     });
 });

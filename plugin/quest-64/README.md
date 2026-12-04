@@ -32,7 +32,7 @@ map:
 panels:
   vitals: [hp, mp, defense, agility, elements, day]
   inventory:
-    items: none
+    items: full
     equipment: false
     counters: true
     icons: none
@@ -65,13 +65,15 @@ panels:
 ## Vitals, Inventory, Missions & Reference
 
 - **Vitals & Counters**: HP/maxHP, MP/maxMP, defense, agility, experience, combined spirit element levels, in-game day, and dialogue/message-box state.
+- **Pouch**: `gInventory` (`0x8008CF78`, 150 slots) holds an item code per slot, `0xFF` where empty (`func_80021170` fills it so for a new game). The code indexes the inventory menu's name table (the draw at `0x80022064` reads `names[code]` at `0x803A9954`), so `items.ts` names codes 0–25 from Spirit light to the Dark gaol key; 26–31 point at empty names and anything else names nothing, so the decoder throws on them. The pack shows a grid of all 26 items, lit when held, and lists the held items for the AI. How many of each item the pouch holds isn't shown: the sdk has no item count yet. The names are checked against the US ROM's table in `source.test.ts` when `Q64_ROM` is set.
 - **Boss Missions**: The eight bosses in `gBossData` order (`src/C120.c`), each a main mission named by its map (Connor Fortress, Windward Forest, Nepty, Baragoon Tunnel, Boil Hole, Brannoch Castle's first and second, Mammon) and done once its bit in `D_8007D19C` is set (the bit `func_8000B530` checks before loading the boss; `D_8004D740` makes boss *i* bit `1 << i`). The map/submap table is checked against the US ROM in `source.test.ts` when `Q64_ROM` is set.
 - **Reference & AI**: Celtland locations directory, live stat/location facts, and next-step / low-HP prompt chips.
 
 ## Known Gaps
 
 - The Fire / Earth / Water / Wind split is still summed as one total: the decomp leaves `PlayerMainData.elements[4]` unnamed, and two cheat-code lists disagree on the byte order (`8107BAA4..7` Fire, Earth, Water, Wind; the start table `80053D28..B` Fire, Water, Wind, Earth). Settling it needs a run that sets the four bytes to distinct values and reads the status screen.
-- Pouch items are not shown: `gInventory` (`0x8008CF78`, 150 bytes, searched by `func_80021240`) holds item ids that the decomp leaves unnamed, with no known empty-slot value.
+- The pouch is unit-tested and its names checked against the ROM, but not yet seen live: no movie of this ROM exists to replay. Live check: open the pouch on a save and compare which items the grid lights.
+- Spells aren't listed: they come from the element levels, whose byte order isn't settled (above).
 - Boss missions are named by place, not by boss, and the beaten bits are unit-tested only (not yet seen set live). The jewels and orbs the bosses guard are not tracked.
 
 ## Verification

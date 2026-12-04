@@ -1,12 +1,19 @@
 import type { GamePack } from '@gameslate/sdk';
 import { bossFlag, bossTitle, Q64_BOSSES } from './bosses.js';
+import { Q64_ITEMS } from './items.js';
 import { Q64_MAPS } from './maps.js';
 import { GAME_ID } from './source.js';
 
 /*
  * What Quest 64 means to GameSlate: Brian's health, magic, agility, defence, experience and spirit
- * total, where he is and the day. Every condition names an id this file declares.
+ * total, what his pouch holds, where he is and the day. Every condition names an id this file declares.
  */
+
+const itemLabel = (id: string) => {
+    const item = Q64_ITEMS.find(i => i.id === id);
+    if (!item) throw new Error(`Quest 64's inventory names an unknown item "${id}"`);
+    return item.label;
+};
 
 const placeName = (id: string) => [...Q64_MAPS.values()].find(([slug]) => slug === id)?.[1] ?? id;
 
@@ -15,7 +22,7 @@ export const q64Pack: GamePack = {
     title: 'Quest 64',
     world: { unitsPerMeter: 1 },
     catalogue: {
-        items: [],
+        items: Q64_ITEMS.map(({ id, label }) => ({ id, label })),
         counters: [
             { id: 'hp', label: 'HP', role: 'health', max: 'maxHp' },
             { id: 'maxHp', label: 'Max HP' },
@@ -31,6 +38,7 @@ export const q64Pack: GamePack = {
         inventoryLayouts: [
             { kind: 'counters', id: 'brian', title: 'Brian', counters: ['hp', 'mp', 'agility', 'defense'] },
             { kind: 'counters', id: 'growth', title: 'Growth', counters: ['exp', 'spirits', 'day'] },
+            { kind: 'slotGrid', id: 'pouch', title: 'Pouch', columns: 6, slots: Q64_ITEMS.map(item => item.id) },
         ],
         missions: Q64_BOSSES.map(b => ({
             id: `boss-${b.index}`,
@@ -69,10 +77,12 @@ export const q64Pack: GamePack = {
         if (state.locationId === 'menus') return [];
         const c = state.counters ?? {};
         const beaten = Q64_BOSSES.filter(b => state.flags[bossFlag(b)]).length;
+        const pouch = state.inventory.map(itemLabel);
         return [
             `at ${placeName(state.locationId)}, day ${c.day ?? '?'}`,
             `${beaten} of ${Q64_BOSSES.length} bosses beaten`,
             `HP ${c.hp ?? '?'} of ${c.maxHp ?? '?'}, MP ${c.mp ?? '?'} of ${c.maxMp ?? '?'}, agility ${c.agility ?? '?'}, defence ${c.defense ?? '?'}`,
+            pouch.length > 0 ? `pouch: ${pouch.join(', ')}` : 'the pouch is empty',
         ];
     },
 };

@@ -16,6 +16,7 @@ export const SYMBOLS = {
     gNextSubmap: 0x80084ee8,
     gCurrentDay: 0x800859e0,
     gNPCData: 0x8007bd30,
+    gInventory: 0x8008cf78,
 } as const;
 
 export const OFFSETS = {
@@ -53,4 +54,5 @@ export const CONSTANTS = {
     MAP_MONASTERY: 13,
     MAP_NEPTY: 35,
     SUBMAP_ABBOTS_CHAMBER: 17,
+    INVENTORY_BYTES: 150,
 } as const;
