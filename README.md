@@ -22,10 +22,10 @@ Built against `@gameslate/sdk` ^0.3.11.
 | [Star Fox 64](plugin/star-fox-64/README.md) | `NFXE.0` (live route), `NFXE.1` (unit) | 2D surfaces · per-mode | pan/zoom, 2D rotate | player (heading+room), enemies (dots), NPCs (dots) | items, objectives, auto-hide, notes | counters; missions (main+side) | ref (2), chips |
 | [Paper Mario](plugin/paper-mario-64/README.md) | `NMQE.0` (live route) | 2D surfaces · per-room | pan/zoom, 2D rotate | player (heading+room), enemies (dots), NPCs (dots) | exits, notes | items (full)+gear; missions (main+side+collectibles) | ref (2), chips |
 | [Dr. Mario 64](plugin/dr-mario-64/README.md) | `NN6E.0` (live route) | puzzle (n/a) | — | — | — | counters; no missions | ref (1), chips |
-| [Super Smash Bros.](plugin/smash-bros-64/README.md) | `NALE.0` (live route) | 2D surfaces · per-room | pan/zoom | player (heading+room), enemies (dots), NPCs (dots) | — | counters; missions (main, side) | ref (1), chips |
-| [Harvest Moon 64](plugin/harvest-moon-64/README.md) | `NYWE.0` (live route) | 2D surfaces · single | pan/zoom, 2D rotate | player (heading), NPCs (dots) | exits, notes | counters, tool & key-item grids; missions (16 milestones) | ref (1), chips |
+| [Super Smash Bros.](plugin/smash-bros-64/README.md) | `NALE.0` (live route) | 2D surfaces · per-room | pan/zoom | player (heading+room), enemies (dots), NPCs (dots) | — | counters; missions (main+side) | ref (1), chips |
+| [Harvest Moon 64](plugin/harvest-moon-64/README.md) | `NYWE.0` (live route) | 2D surfaces · single | pan/zoom, 2D rotate | player (heading), NPCs (dots) | exits, notes | items (full); missions (main+side) | ref (1), chips |
 | [Kirby 64: The Crystal Shards](plugin/kirby-64/README.md) | `NK4E.0` (live route) | 2D surfaces · per-room | pan/zoom, 2D rotate | player (heading+room), enemies (dots), NPCs (dots) | exits, items, notes | items (full)+gear; missions (main) | ref (2), chips |
-| [Quest 64](plugin/quest-64/README.md) | `NETE.0` (live route) | 2D surfaces · per-room | pan/zoom, 2D rotate | player (heading+room), enemies (dots), NPCs (dots) | exits, notes | counters, pouch grid; missions (main) | ref (1), chips |
+| [Quest 64](plugin/quest-64/README.md) | `NETE.0` (live route) | 2D surfaces · per-room | pan/zoom, 2D rotate | player (heading+room), enemies (dots), NPCs (dots) | exits, notes | items (full); missions (main) | ref (1), chips |
 | [Mario Party 3](plugin/mario-party-3/README.md) | `NMVE.0` (live route) | 2D surfaces · single | pan/zoom, 2D rotate | player (heading), NPCs (dots) | exits, items, notes | counters; no missions | ref (2), chips |
 | [F-Zero X](plugin/f-zero-x/README.md) | `CFZE.0` (live) | 2D surfaces · single | pan/zoom, 2D rotate | player (heading), rivals/players | items, notes | items (full)+gear; missions (main) | ref (2), chips |
 | [Wave Race 64](plugin/wave-race-64/README.md) | `NWRE.1` (live) | 2D surfaces · single | pan/zoom, 2D rotate | player (heading), rivals/players | items, notes | items (full)+gear; no missions | ref (2), chips |
@@ -42,6 +42,7 @@ Built against `@gameslate/sdk` ^0.3.11.
 | [Bomberman Hero](plugin/bomberman-hero/README.md) | `NBDE.0` (TAS) | _open_ | — | — | — | counters; no missions | chips |
 | [Doom 64](plugin/doom-64/README.md) | `NDME.0` (TAS) | _open_ | — | — | — | items (full); no missions | ref (1), chips |
 | [Space Station Silicon Valley](plugin/space-station-silicon-valley/README.md) | `NSVE.0` (TAS) | _open_ | — | — | — | counters; no missions | ref (1), chips |
+| [Mario Golf](plugin/mario-golf/README.md) | `NMFE.0` (unit) | _open_ | — | — | — | items (partial); no missions | ref (1), chips |
 
 <!-- gameslate:support-table:end -->
 
