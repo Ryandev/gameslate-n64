@@ -172,8 +172,7 @@
     "nLBBackupUnlockSoundTest": "nLBBackupUnlockSoundTest",
     "nLBBackupUnlockItemSwitch": "nLBBackupUnlockItemSwitch",
     "SCBATTLE_BONUSGAME_TASK_MAX": "SCBATTLE_BONUSGAME_TASK_MAX",
-    "GMCOMMON_FIGHTERS_PLAYABLE_NUM": "GMCOMMON_FIGHTERS_PLAYABLE_NUM",
-    "nFTKindPlayableStart": "nFTKindPlayableStart"
+    "GMCOMMON_FIGHTERS_PLAYABLE_NUM": "GMCOMMON_FIGHTERS_PLAYABLE_NUM"
   },
   "expectSizes": {
     "SCBattleState": "0x1F0",

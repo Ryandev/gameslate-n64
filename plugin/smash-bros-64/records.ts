@@ -1,6 +1,6 @@
 import type { CatalogueCounter, CatalogueMission } from '@gameslate/sdk';
 import { CONSTANTS as C } from './addresses.js';
-import { FIGHTERS } from './data.js';
+import { FIGHTER_SLUGS, FIGHTERS } from './data.js';
 
 /*
  * Each fighter's 1P records, from LBBackupData.spgame_records (LBBackup1PRecord, indexed by
@@ -16,13 +16,20 @@ export interface SsbRecord {
     platforms: number;
 }
 
-const slug = (fighter: string) => fighter.toLowerCase().replace(/ /g, '-');
+type Fighter = (typeof FIGHTERS)[number];
 
-export const clearedFlag = (fighter: string) => `cleared1p_${slug(fighter)}`;
-export const targetsCounter = (fighter: string) => `targets_${slug(fighter)}`;
-export const platformsCounter = (fighter: string) => `platforms_${slug(fighter)}`;
+/* the slug the bonus stages' rooms use too, so a fighter's ids agree everywhere */
+function slug(fighter: Fighter): string {
+    const s = FIGHTER_SLUGS[FIGHTERS.indexOf(fighter)];
+    if (s === undefined) throw new Error(`Smash 64 has no slug for ${fighter}`);
+    return s;
+}
 
-function taskCount(count: number, what: string, fighter: string): number {
+export const clearedFlag = (fighter: Fighter) => `cleared1p_${slug(fighter)}`;
+export const targetsCounter = (fighter: Fighter) => `targets_${slug(fighter)}`;
+export const platformsCounter = (fighter: Fighter) => `platforms_${slug(fighter)}`;
+
+function taskCount(count: number, what: string, fighter: Fighter): number {
     if (count > C.SCBATTLE_BONUSGAME_TASK_MAX) throw new Error(`Smash 64's save has ${count} ${what} for ${fighter}, past the ${C.SCBATTLE_BONUSGAME_TASK_MAX} there are`);
     return count;
 }

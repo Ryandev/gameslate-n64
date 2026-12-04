@@ -153,6 +153,21 @@ describe('Super Smash Bros.', () => {
         expect(ssbState({ ...VS, scene: C.nSCKindModeSelect }, 0).flags).not.toHaveProperty('unlock_luigi');
     });
 
+    /* review 2026-12-04: the save's records sit beside a battle's counters, not in place of them */
+    const KIRBY_RECORDS = Array.from({ length: 12 }, (_, i) => (i === 8 ? { complete: true, targets: 4, platforms: 0 } : { complete: false, targets: 0, platforms: 0 }));
+    it('keeps the 1P records during a battle, beside the battle counters', () => {
+        expect(ssbState({ ...VS, records: KIRBY_RECORDS }, 0)).toMatchObject({
+            flags: { cleared1p_kirby: true, p2Cpu: true },
+            counters: { targets_kirby: 4, p1Damage: 42 },
+        });
+    });
+
+    it('shows no battle counters off the stage, only the records', () => {
+        const counters = ssbState({ ...VS, scene: C.nSCKindModeSelect, records: KIRBY_RECORDS }, 0).counters;
+        expect(counters).toHaveProperty('targets_kirby', 4);
+        expect(Object.keys(counters ?? {}).filter(k => /^p\d|^timeLeft$/.test(k))).toEqual([]);
+    });
+
     it("reads each fighter's 1P record from the save, and none before it has loaded", () => {
         const c = console64('NALE.0');
         c.write(S.gSCManagerSceneData + O['SCCommonData.scene_curr'], 1, C.nSCKindModeSelect);
@@ -171,6 +186,15 @@ describe('Super Smash Bros.', () => {
             flags: { cleared1p_kirby: true, cleared1p_fox: false },
             counters: { targets_kirby: 4, platforms_kirby: 9, targets_fox: 10, platforms_fox: 0 },
         });
+    });
+
+    /* review 2026-12-04: a save whose signature reads but whose records don't is a bad mapping, not "not loaded" */
+    it("throws when the save's signature reads but its 1P records don't", () => {
+        const c = console64('NALE.0');
+        c.write(S.gSCManagerBackupData + O['LBBackupData.signature'], 2, 666);
+        const records = BigInt(S.gSCManagerBackupData + O['LBBackupData.spgame_records']);
+        const memory = { ...c.memory, read: (address: bigint, n: number) => (address === records ? null : c.memory.read(address, n)) };
+        expect(() => ssbSource.createSession(memory)?.poll()).toThrow(/signature read but its 1P records did not/);
     });
 
     it('reads fighters, items and unlocks from memory', () => {

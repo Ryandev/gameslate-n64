@@ -301,28 +301,30 @@ function readItems(memory: GameMemory): SsbItem[] {
     return items;
 }
 
+/* a field of the save that won't read once its signature has: the mapping is wrong, not the save */
+function readSaved(memory: GameMemory, offset: number, byteLength: number, what: string) {
+    const bytes = memory.read(BigInt(S.gSCManagerBackupData + offset), byteLength);
+    if (!bytes) throw new Error(`Smash 64's save signature read but its ${what} did not`);
+    return bytes;
+}
+
 /** The save's unlocks and 1P records, once it has loaded (its signature reads 666). */
 function readBackup(memory: GameMemory): Pick<SsbRaw, 'unlockMask' | 'records'> {
-    const at = S.gSCManagerBackupData;
-    const signature = memory.read(BigInt(at + O['LBBackupData.signature']), 2)?.readUInt16BE(0);
+    const signature = memory.read(BigInt(S.gSCManagerBackupData + O['LBBackupData.signature']), 2)?.readUInt16BE(0);
     if (signature !== BACKUP_SIGNATURE) return {};
-    const unlockMask = memory.read(BigInt(at + O['LBBackupData.unlock_mask']), 1)?.readUInt8(0);
-    const r = memory.read(BigInt(at + O['LBBackupData.spgame_records']), SIZES.LBBackup1PRecord * C.GMCOMMON_FIGHTERS_PLAYABLE_NUM);
+    const unlockMask = readSaved(memory, O['LBBackupData.unlock_mask'], 1, 'unlock mask').readUInt8(0);
+    const r = readSaved(memory, O['LBBackupData.spgame_records'], SIZES.LBBackup1PRecord * C.GMCOMMON_FIGHTERS_PLAYABLE_NUM, '1P records');
     const R = 'LBBackup1PRecord';
     return {
-        ...(unlockMask !== undefined ? { unlockMask } : {}),
-        ...(r
-            ? {
-                  records: Array.from({ length: C.GMCOMMON_FIGHTERS_PLAYABLE_NUM }, (_, i) => {
-                      const o = i * SIZES.LBBackup1PRecord;
-                      return {
-                          complete: r.readUInt8(o + O[`${R}.is_spgame_complete`]) !== 0,
-                          targets: r.readUInt8(o + O[`${R}.bonus1_task_count`]),
-                          platforms: r.readUInt8(o + O[`${R}.bonus2_task_count`]),
-                      };
-                  }),
-              }
-            : {}),
+        unlockMask,
+        records: Array.from({ length: C.GMCOMMON_FIGHTERS_PLAYABLE_NUM }, (_, i) => {
+            const o = i * SIZES.LBBackup1PRecord;
+            return {
+                complete: r.readUInt8(o + O[`${R}.is_spgame_complete`]) !== 0,
+                targets: r.readUInt8(o + O[`${R}.bonus1_task_count`]),
+                platforms: r.readUInt8(o + O[`${R}.bonus2_task_count`]),
+            };
+        }),
     };
 }
 

@@ -20,7 +20,7 @@ describe("Smash 64's 1P records", () => {
         /* TAS 6069M, frame 18739: Kirby's clear reads is_spgame_complete 1 */
         ['a 1P clear', KIRBY, { complete: true, targets: 0, platforms: 0 }, { cleared1p_kirby: true }, { targets_kirby: 0, platforms_kirby: 0 }],
         ['targets broken', DK, { complete: false, targets: 7, platforms: 0 }, { 'cleared1p_donkey-kong': false }, { 'targets_donkey-kong': 7 }],
-        ['platforms boarded', DK, { complete: false, targets: 0, platforms: 10 }, {}, { 'platforms_donkey-kong': 10 }],
+        ['platforms boarded', DK, { complete: false, targets: 0, platforms: 10 }, { 'cleared1p_donkey-kong': false }, { 'platforms_donkey-kong': 10 }],
     ])('reads %s', (_, index, record, flags, counters) => {
         const state = recordState(withRecord(index, record));
         expect(state.flags).toMatchObject(flags);

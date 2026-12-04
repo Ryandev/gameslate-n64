@@ -129,5 +129,4 @@ export const CONSTANTS = {
     nLBBackupUnlockItemSwitch: 6,
     SCBATTLE_BONUSGAME_TASK_MAX: 10,
     GMCOMMON_FIGHTERS_PLAYABLE_NUM: 12,
-    nFTKindPlayableStart: 0,
 } as const;
