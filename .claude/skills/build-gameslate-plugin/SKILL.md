@@ -199,6 +199,8 @@ first). Commit the spec and the generated table; the decomp and ROM stay local.
   addresses as written. `gameslate drive codes <snapshot dir> <cheats.txt>` reads every value a
   list names across a TAS series. Lists are per revision, and a code writes the smallest width
   that works (Banjo-Kazooie's health code is the low byte of an s32): find the field's start.
+  Project64's `Config/Cheats/*.cht` files are per revision; `drive codes` reads them with
+  `--rom <rom>` and refuses a list whose header CRC isn't that ROM's.
 - A byte-pattern lead stays a pattern: read it with `memory.scan({ pattern, kind, offset })`, so it
   survives patches. It must match exactly once.
 
@@ -228,6 +230,10 @@ per poll. Numbers are explicit about width, sign and byte order (`readUInt16BE` 
 `readInt32LE` for PC).
 
 ## 5. Assets (optional): maps, icons, meshes from the player's files
+
+**No space to map?** A single-screen puzzle (Dr. Mario's bottle, Puzzle League's stack) gets no
+map: set `panels: { map: false }` on the pack (sdk 0.3.12) and the app leaves the map panel out.
+Anything with a place to move through, a track or a board still gets one.
 
 `assets.ts` exports an extractor per game:
 
