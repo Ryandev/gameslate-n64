@@ -36,6 +36,8 @@ export const pplPack: GamePack = {
     id: GAME_ID,
     title: 'Pokémon Puzzle League',
     world: { unitsPerMeter: 1 },
+    /* play is a single screen (the bottle, the panel stack): a map wouldn't help */
+    panels: { map: false },
     catalogue: {
         items: [],
         counters: [

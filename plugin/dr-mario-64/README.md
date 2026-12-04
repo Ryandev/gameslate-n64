@@ -58,7 +58,7 @@ panels:
 
 ## Map
 
-- **Puzzle Game (`puzzle_panel`)**: Play takes place inside fixed 8×16 virus bottles rather than a navigable map, so `map_2d` is intentionally omitted and the companion focuses on live bottle telemetry, rules, and strategy.
+- **Puzzle Game (`puzzle_panel`)**: Play takes place inside fixed 8×16 virus bottles rather than a navigable map, so `map_2d` is intentionally omitted, the pack declares `panels: { map: false }` so the app leaves the map panel out, and the companion focuses on live bottle telemetry, rules, and strategy.
 
 ## Vitals, Inventory, Missions & Reference
 

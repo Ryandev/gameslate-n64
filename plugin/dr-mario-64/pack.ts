@@ -13,6 +13,8 @@ export const dm64Pack: GamePack = {
     id: GAME_ID,
     title: 'Dr. Mario 64',
     world: { unitsPerMeter: 1 },
+    /* play is a single screen (the bottle, the panel stack): a map wouldn't help */
+    panels: { map: false },
     catalogue: {
         items: [],
         counters: [

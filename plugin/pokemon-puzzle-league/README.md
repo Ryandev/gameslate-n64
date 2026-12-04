@@ -61,7 +61,7 @@ panels:
 
 ## Map
 
-- **Puzzle game (`puzzle_panel`)**: a round is a 6-wide panel stack (a cylinder in 3D), not a place to move through, so there is no map. As with Dr. Mario, the companion shows the round's counters, the rules and the chips instead. Drawing the stack itself in the map panel is an open decision in the main repo's `docs/maps-backlog.md`.
+- **Puzzle game (`puzzle_panel`)**: a round is a 6-wide panel stack (a cylinder in 3D), not a place to move through, so there is no map. As with Dr. Mario, the pack declares `panels: { map: false }` (Ryan's call, 2026-12-04), so the app leaves the map panel out and shows the round's counters, the rules and the chips instead.
 
 ## Vitals, Inventory, Missions & Reference
 

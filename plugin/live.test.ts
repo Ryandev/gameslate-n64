@@ -40,4 +40,17 @@ it('builds, passes the core checks, and reads a race in the sandbox', async () =
     });
     /* the pack contract: every condition, slot and counter names something the catalogue has */
     for (const pack of plugin.live.packs) expect(checkCatalogue(pack.catalogue)).toEqual([]);
+    /* a README's puzzle_panel map and the pack's missing map panel say the same thing */
+    const readmeMaps = new Map(
+        fs
+            .readdirSync(__dirname)
+            .map(dir => path.join(__dirname, dir, 'README.md'))
+            .filter(file => fs.existsSync(file))
+            .map(file => fs.readFileSync(file, 'utf8'))
+            .map(text => [/^gameId: (.+)$/m.exec(text)?.[1], /^map:\n {2}status: (\w+)$/m.exec(text)?.[1]]),
+    );
+    const noMapPanel = plugin.live.packs.filter(p => p.panels?.map === false).map(p => p.id);
+    const puzzles = plugin.live.packs.filter(p => readmeMaps.get(p.id) === 'puzzle_panel').map(p => p.id);
+    expect(noMapPanel).toEqual(puzzles);
+    expect(noMapPanel).toEqual(['dr-mario-64', 'pokemon-puzzle-league']);
 });
