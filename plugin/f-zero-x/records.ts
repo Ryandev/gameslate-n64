@@ -22,12 +22,18 @@ export const RECORDS_SET = 'records_set';
 
 const NOT_LOADED = 0;
 
-/** The records as read, or undefined while the save hasn't loaded; a half-loaded table throws. */
+/*
+ * The records as read, or undefined while the save hasn't loaded. Save_Load copies the courses in
+ * order, each one's race times before its best lap (Save_LoadCourseRecord), so a poll during the
+ * copy sees loaded courses, then one whose best lap still reads 0, then unloaded ones: that's still
+ * loading. A loaded course after an unloaded one means the read is wrong, and throws.
+ */
 export function loadedRecords(records: readonly FzxRecord[]): readonly FzxRecord[] | undefined {
-    const unloaded = records.filter(r => r.raceMs === NOT_LOADED && r.lapMs === NOT_LOADED).length;
-    if (unloaded === records.length) return undefined;
-    if (unloaded > 0) throw new Error(`F-Zero X's course records read ${unloaded} of ${records.length} courses as never loaded`);
-    return records;
+    const copying = records.findIndex(r => r.lapMs === NOT_LOADED);
+    if (copying === -1) return records;
+    const stray = records.slice(copying + 1).filter(r => r.raceMs !== NOT_LOADED || r.lapMs !== NOT_LOADED).length;
+    if (stray > 0) throw new Error(`F-Zero X's course records read course ${copying} as not yet loaded but ${stray} after it as loaded`);
+    return undefined;
 }
 
 function recordMs(ms: number, what: string, course: string): number | undefined {

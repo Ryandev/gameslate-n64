@@ -126,7 +126,13 @@ export const fzxPack: GamePack = {
                 id: 'beat_record',
                 label: 'Beat my record here',
                 prompt: 'In F-Zero X Time Attack on {location}, where can I take time off my record: shortcuts, boost use and the racing line?',
-                when: { variant: 'time_attack' },
+                /* only where there is a record to beat */
+                when: {
+                    all: [
+                        { variant: 'time_attack' },
+                        { any: COURSES.map(course => ({ all: [{ at: course.id }, { counter: raceRecordCounter(course.id), gte: 1 }] })) },
+                    ],
+                },
             },
         ],
         pinRules: [],

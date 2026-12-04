@@ -246,4 +246,16 @@ describe('F-Zero X', () => {
         expect(counters).toMatchObject({ records_set: 1, 'record_big-blue': 62_345, 'best_lap_big-blue': 20_500 });
         expect(counters).not.toHaveProperty('record_silence');
     });
+
+    it('reads no records while Save_Load is part way through copying them', () => {
+        const c = console64('CFZE.0');
+        c.write(S.gGameMode, 4, C.GAMEMODE_TITLE);
+        for (let i = 0; i < 12; i++) {
+            c.write(S.gCourseInfos + i * SIZES.CourseInfo + O['CourseInfo.timeRecord'], 4, C.MAX_TIMER);
+            c.write(S.gCourseInfos + i * SIZES.CourseInfo + O['CourseInfo.bestTime'], 4, C.MAX_TIMER);
+        }
+        const state = fzxSource.createSession(c.memory)?.poll();
+        expect(state?.phase).toBe('title');
+        expect(state?.counters).not.toHaveProperty('records_set');
+    });
 });

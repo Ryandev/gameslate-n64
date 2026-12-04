@@ -67,7 +67,7 @@ panels:
 - **Vitals**: Place, lap (`1/3`, omitted in Death Race), energy vs max energy, race timer, mode (GP, Practice, Time Attack, Death Race, VS), and difficulty class.
 - **Inventory**: Pilot and machine (`equipped`, including Super Falcon / Super Stingray / Super Cat).
 - **Missions**: Jack, Queen, King, and Joker Cup missions with Novice / Standard / Expert / Master steps (`gCupNumDifficultiesCleared`).
-- **Time Attack records**: each cup course's best race time and best lap (`gCourseInfos[course].timeRecord[0]` and `.bestTime`, ms, copied from the save by `Save_LoadCourseRecord` at boot), as counters, and how many courses have one. The AI gets them written as the records screen does (`1'23"456`): the count everywhere, and the course's own record while racing it. A "Beat my record here" chip shows in Time Attack. Untracked until the save has loaded (the bss reads 0 before, which no time can be); a table half zero throws.
+- **Time Attack records**: each cup course's best race time and best lap (`gCourseInfos[course].timeRecord[0]` and `.bestTime`, ms, copied from the save by `Save_LoadCourseRecord` at boot), as counters, and how many courses have one. The AI gets them written as the records screen does (`1'23"456`): the count everywhere, and the course's own record while racing it. A "Beat my record here" chip shows in Time Attack on a course with a record. Untracked until the save has loaded (the bss reads 0 before, which no time can be), and while `Save_Load` is part way through copying the courses in order; a never-loaded course with loaded ones after it throws.
 - **Reference & AI**: Cups/courses and difficulty classes, live race telemetry facts, and course tips and record chips.
 
 ## Known Gaps
