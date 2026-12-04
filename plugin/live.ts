@@ -41,6 +41,8 @@ import { bhPack } from './bomberman-hero/pack.js';
 import { bhSource } from './bomberman-hero/source.js';
 import { d64Pack } from './doom-64/pack.js';
 import { d64Source } from './doom-64/source.js';
+import { ssvPack } from './space-station-silicon-valley/pack.js';
+import { ssvSource } from './space-station-silicon-valley/source.js';
 import { wr64Source } from './wave-race-64/source.js';
 import { wr64Pack } from './wave-race-64/pack.js';
 import { ysSource } from './yoshis-story/source.js';
@@ -53,7 +55,7 @@ import { ysPack } from './yoshis-story/pack.js';
  */
 const plugin: PluginModule = {
     id: 'n64',
-    packs: [mk64Pack, sf64Pack, pm64Pack, dm64Pack, ssbPack, hm64Pack, kirby64Pack, q64Pack, mp3Pack, fzxPack, wr64Pack, gePack, ysPack, sm64Pack, dkrPack, bkPack, mp1Pack, conkerPack, dk64Pack, pplPack, cvlodPack, bhPack, d64Pack],
-    sources: [mk64Source, sf64Source, sf64Rev1Source, pm64Source, dm64Source, ssbSource, hm64Source, kirby64Source, q64Source, mp3Source, fzxSource, wr64Source, geSource, ysSource, sm64Source, dkrSource, bkSource, mp1Source, conkerSource, dk64Source, pplSource, cvlodSource, bhSource, d64Source],
+    packs: [mk64Pack, sf64Pack, pm64Pack, dm64Pack, ssbPack, hm64Pack, kirby64Pack, q64Pack, mp3Pack, fzxPack, wr64Pack, gePack, ysPack, sm64Pack, dkrPack, bkPack, mp1Pack, conkerPack, dk64Pack, pplPack, cvlodPack, bhPack, d64Pack, ssvPack],
+    sources: [mk64Source, sf64Source, sf64Rev1Source, pm64Source, dm64Source, ssbSource, hm64Source, kirby64Source, q64Source, mp3Source, fzxSource, wr64Source, geSource, ysSource, sm64Source, dkrSource, bkSource, mp1Source, conkerSource, dk64Source, pplSource, cvlodSource, bhSource, d64Source, ssvSource],
 };
 export default plugin;

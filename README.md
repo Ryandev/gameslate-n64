@@ -41,6 +41,7 @@ Built against `@gameslate/sdk` ^0.3.11.
 | [Castlevania: Legacy of Darkness](plugin/castlevania-legacy-of-darkness/README.md) | `ND4E.0` (TAS) | _open_ | — | — | — | counters; no missions | ref (1), chips |
 | [Bomberman Hero](plugin/bomberman-hero/README.md) | `NBDE.0` (TAS) | _open_ | — | — | — | counters; no missions | chips |
 | [Doom 64](plugin/doom-64/README.md) | `NDME.0` (TAS) | _open_ | — | — | — | items (full); no missions | ref (1), chips |
+| [Space Station Silicon Valley](plugin/space-station-silicon-valley/README.md) | `NSVE.0` (TAS) | _open_ | — | — | — | counters; no missions | ref (1), chips |
 
 <!-- gameslate:support-table:end -->
 
