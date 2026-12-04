@@ -452,6 +452,17 @@ the plugin repos) in the same change as the fix. The next game should not have t
   game's own steps, so a poll can land in the middle of a loop like F-Zero X's `Save_Load`. If
   the copy runs in order, read "copied, then not yet" as still loading. Throw only on a shape no
   copy leaves, such as a loaded entry after an unloaded one (2026-12-04 review).
+- **Read a round's fields only once the round is up.** Mario Golf's course select runs
+  `holeIndex--` and wraps the hole only at the end of the function, so a poll in the menus can see
+  hole -1. Its first cut range-checked the hole on every poll, so it could throw in a menu that
+  never shows one. Read the scene first, and read and check the round's fields only in a round
+  scene (2026-12-04 review).
+- **Follow the game's own lookup, not the field's name.** Mario Golf's Ring Shot reuses
+  `GameState.holeIndex` as a stage number. The game maps the stage through `f_RingShotHoles` in
+  `GetHoleRecordIndex`, and the driving range always uses hole 0. Before indexing a table by a
+  field, grep for the functions that read that field, and mirror their branches. Read the game's
+  tables from RAM rather than copying them. A file-static goes under the spec's `statics`; when
+  the decomp also builds with GCC, `nm` on its ELF confirms the offset.
 - **Write a different value at each address in a poll test.** Bomberman Hero's poll test wrote 3
   to both bombs and fire, so a swap of the two in `readRaw` still passed. Take a snapshot where
   the fields differ (frame 15000 had bombs 4 and fire 3 on the HUD).

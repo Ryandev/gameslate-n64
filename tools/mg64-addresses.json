@@ -63,17 +63,21 @@
     "Player.holes",
     "CourseRecord.holes",
     "HoleRecord.par",
-    "PlayerHole.strokeCount"
+    "PlayerHole.strokeCount",
+    "RingShotHole.courseRecordIndex",
+    "RingShotHole.holeIndex"
   ],
   "sizes": [
     "GameState",
     "Player",
     "CourseRecord",
     "HoleRecord",
-    "PlayerHole"
+    "PlayerHole",
+    "RingShotHole"
   ],
   "expectSizes": {
-    "PlayerHole": "0x2"
+    "PlayerHole": "0x2",
+    "RingShotHole": "0x2"
   },
   "constants": {
     "SCENE_PLAY_HOLE": "SCENE_PLAY_HOLE",
@@ -114,6 +118,16 @@
     "CHARACTER_COUNT": "CHARACTER_COUNT",
     "WORLD_TO_COURSE_SCALE": "WORLD_TO_COURSE_SCALE",
     "HOLE_STATUS_PLAYING": "HOLE_STATUS_PLAYING",
-    "POWER_SHOTS_UNLIMITED": "POWER_SHOTS_UNLIMITED"
+    "POWER_SHOTS_UNLIMITED": "POWER_SHOTS_UNLIMITED",
+    "RING_SHOT_COURSE_COUNT": "RING_SHOT_COURSE_COUNT",
+    "RING_SHOT_HOLE_COUNT": "RING_SHOT_HOLE_COUNT"
+  },
+  "statics": {
+    "f_RingShotHoles": {
+      "object": "build/src/course/course.c.o",
+      "section": ".data",
+      "offset": "0x7b8",
+      "evidence": "GetCourseRecordIndex/GetHoleRecordIndex (src/course/course.c) index it in Ring Shot; the GCC-built ELF's symbol table puts it at 0x800c1b28, .data base 0x800c1370 + 0x7b8, straight after g_CourseRecords"
+    }
   }
 }

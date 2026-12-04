@@ -15,15 +15,26 @@ function courseName(id: string): string {
     return course.name;
 }
 
+function golferName(state: GameState): string {
+    const golfer = GOLFERS.find(g => state.inventory.includes(`golfer_${g.id}`));
+    if (!golfer) throw new Error(`a Mario Golf round has its golfer on the tee, not ${state.inventory.join(', ')}`);
+    return golfer.name;
+}
+
+function variantLabel(variant: string | undefined): string {
+    const found = VARIANTS.find(v => v.id === variant);
+    if (!found) throw new Error(`${variant ?? 'no variant'} is not a Mario Golf mode`);
+    return found.label;
+}
+
 function describeRound(state: GameState): string[] {
     const { hole, par, strokes, players } = state.counters ?? {};
-    if (hole === undefined || par === undefined || strokes === undefined || players === undefined)
-        throw new Error('a Mario Golf round has its hole, par, strokes and players');
-    const golfer = state.inventory.find(id => id.startsWith('golfer_'));
-    const name = GOLFERS.find(g => `golfer_${g.id}` === golfer)?.name;
+    if (strokes === undefined || players === undefined) throw new Error('a Mario Golf round has its strokes and players');
+    /* the driving range has no hole, so no hole or par (source.ts) */
+    const where = hole === undefined || par === undefined ? '' : `, hole ${hole}, par ${par}`;
     return [
-        `playing ${courseName(state.locationId)} (${VARIANTS.find(v => v.id === state.variant)?.label ?? state.variant}), hole ${hole}, par ${par}`,
-        `${name ?? 'the golfer'}${state.flags?.cpuTurn ? ' (computer)' : ''} has taken ${strokes} stroke${strokes === 1 ? '' : 's'} on this hole`,
+        `playing ${courseName(state.locationId)} (${variantLabel(state.variant)})${where}`,
+        `${golferName(state)}${state.flags?.cpuTurn ? ' (computer)' : ''} has taken ${strokes} stroke${strokes === 1 ? '' : 's'} on this hole`,
         ...(players > 1 ? [`${players} golfers in the round`] : []),
     ];
 }
@@ -43,7 +54,7 @@ export const mgPack: GamePack = {
         flagSets: [],
         inventoryLayouts: [
             { kind: 'counters', id: 'hole', title: 'This hole', counters: ['hole', 'par', 'strokes'] },
-            { kind: 'slotGrid', id: 'golfer', title: 'Golfer', columns: 6, slots: GOLFERS.map(g => `golfer_${g.id}`) },
+            { kind: 'slotGrid', id: 'golfer', title: 'On the tee', columns: 6, slots: GOLFERS.map(g => `golfer_${g.id}`) },
         ],
         missions: [],
         collectibles: [],

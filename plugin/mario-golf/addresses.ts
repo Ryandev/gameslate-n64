@@ -12,6 +12,7 @@ export const SYMBOLS = {
     g_GameState: 0x801b6088,
     g_Players: 0x801b71d0,
     g_CourseRecords: 0x800c1420,
+    f_RingShotHoles: 0x800c1b28,
 } as const;
 
 export const OFFSETS = {
@@ -33,6 +34,8 @@ export const OFFSETS = {
     "CourseRecord.holes": 0x14,
     "HoleRecord.par": 0x0,
     "PlayerHole.strokeCount": 0x0,
+    "RingShotHole.courseRecordIndex": 0x0,
+    "RingShotHole.holeIndex": 0x1,
 } as const;
 
 export const SIZES = {
@@ -41,6 +44,7 @@ export const SIZES = {
     CourseRecord: 0xc8,
     HoleRecord: 0xa,
     PlayerHole: 0x2,
+    RingShotHole: 0x2,
 } as const;
 
 export const CONSTANTS = {
@@ -83,4 +87,6 @@ export const CONSTANTS = {
     WORLD_TO_COURSE_SCALE: 1024,
     HOLE_STATUS_PLAYING: 0,
     POWER_SHOTS_UNLIMITED: -1,
+    RING_SHOT_COURSE_COUNT: 6,
+    RING_SHOT_HOLE_COUNT: 6,
 } as const;
