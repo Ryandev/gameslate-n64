@@ -239,6 +239,10 @@
     {
       "id": "bomberman-hero",
       "title": "Bomberman Hero"
+    },
+    {
+      "id": "doom-64",
+      "title": "Doom 64"
     }
   ]
 }

@@ -443,6 +443,13 @@ the plugin repos) in the same change as the fix. The next game should not have t
   all-zero RAM read as play with health 0 of 0, and the "one hit left" chip fired. The bar starts
   at 4 segments and only grows, so a bar under 4 now throws; and a chip for "one left" says
   `gte: 1, lte: 1`, since 0 is not one left.
+- **Check each RE address note against a snapshot before using it.** DOOM64-RE's notes were right
+  for `gamemap` and `players[]`, but its `totalkills`/`totalitems`/`totalsecret` addresses read 0
+  all through MAP01, a level full of monsters. One note being right says nothing about the next.
+- **Don't take a threshold from a game message without reading its condition.** Doom 64's
+  "medikit that you REALLY need" tests health after the medikit is added, so it never shows; a
+  chip citing it as "the game's own 25" cited a bug. A health chip also wants `gte: 1`: a dead
+  player still lies in the level.
 - **Declare `'map_2d'` on `source.capabilities`, not only in the registry manifest.** Five N64
   games shipped map extractors and `map_2d` in `gameslate-registry` while omitting `'map_2d'` from
   `source.capabilities` in `source.ts`. `gameslate-plugin support` cross-checks `map.status`
