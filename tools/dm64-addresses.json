@@ -45,7 +45,8 @@
     "game_state_data",
     "evs_story_no",
     "evs_story_level",
-    "evs_story_flg"
+    "evs_story_flg",
+    "evs_playcnt"
   ],
   "offsets": [
     "struct_game_state_data.game_score",
@@ -54,7 +55,8 @@
     "struct_game_state_data.virus_level",
     "struct_game_state_data.cap_def_speed",
     "struct_game_state_data.flg_game_over",
-    "struct_game_state_data.cnd_static"
+    "struct_game_state_data.cnd_static",
+    "struct_game_state_data.player_type"
   ],
   "sizes": [
     "struct_game_state_data",
@@ -83,7 +85,21 @@
     "dm_mode_pause": "dm_mode_pause",
     "dm_mode_pause_retry": "dm_mode_pause_retry",
     "dm_cnd_win": "dm_cnd_win",
-    "dm_cnd_lose": "dm_cnd_lose"
+    "dm_cnd_lose": "dm_cnd_lose",
+    "MAX_PLAYERS": "MAX_PLAYERS",
+    "PLAYERTYPE_0": "PLAYERTYPE_0",
+    "PLAYERTYPE_1": "PLAYERTYPE_1",
+    "dm_cnd_clear_wait": "dm_cnd_clear_wait",
+    "dm_cnd_gover_wait": "dm_cnd_gover_wait",
+    "dm_cnd_retire_wait": "dm_cnd_retire_wait",
+    "dm_cnd_null": "dm_cnd_null",
+    "dm_cnd_wait": "dm_cnd_wait",
+    "dm_cnd_pause": "dm_cnd_pause",
+    "dm_cnd_draw": "dm_cnd_draw",
+    "dm_cnd_game_over": "dm_cnd_game_over",
+    "dm_cnd_clear_result": "dm_cnd_clear_result",
+    "dm_cnd_gover_result": "dm_cnd_gover_result",
+    "dm_cnd_retire_result": "dm_cnd_retire_result"
   },
   "expectSizes": {
     "struct_game_state_data": "0x3C4"

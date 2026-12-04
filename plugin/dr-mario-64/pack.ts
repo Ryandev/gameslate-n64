@@ -1,5 +1,5 @@
 import type { GamePack } from '@gameslate/sdk';
-import { GAME_ID, RULES, SPEEDS } from './source.js';
+import { GAME_ID, RIVALS, RULES, SPEEDS } from './source.js';
 
 /*
  * What Dr. Mario 64 means to GameSlate: the bottle being played (score, viruses left, virus level,
@@ -8,6 +8,17 @@ import { GAME_ID, RULES, SPEEDS } from './source.js';
  */
 
 const titleCase = (id: string) => id.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+
+function describeRival(p: string, counters: Record<string, number>, flags: Record<string, boolean>): string[] {
+    /* only the bottles in play are counted: a 2-player game has no p3 or p4 */
+    const viruses = counters[`${p}Viruses`];
+    if (viruses === undefined) return [];
+    const level = counters[`${p}Level`];
+    if (level === undefined) throw new Error(`Dr. Mario 64: ${p} has viruses but no level`);
+    const who = `${p.toUpperCase()}${flags[`${p}Com`] ? ' (COM)' : ''}`;
+    const outcome = flags[`${p}Cleared`] ? ', cleared' : flags[`${p}Out`] ? ', out' : flags[`${p}Draw`] ? ', a draw' : '';
+    return [`${who}: ${viruses} viruses left at virus level ${level}${outcome}`];
+}
 
 export const dm64Pack: GamePack = {
     id: GAME_ID,
@@ -23,10 +34,15 @@ export const dm64Pack: GamePack = {
             /* Classic keeps going past level 20, up to 99 (dm_game_main.c) */
             { id: 'level', label: 'Virus level', max: 99 },
             { id: 'speed', label: 'Speed', display: SPEEDS },
+            ...RIVALS.flatMap(p => [
+                { id: `${p}Viruses`, label: `${p.toUpperCase()} viruses left` },
+                { id: `${p}Level`, label: `${p.toUpperCase()} virus level`, max: 99 },
+            ]),
         ],
         flagSets: [],
         inventoryLayouts: [
             { kind: 'counters', id: 'bottle', title: 'Bottle', counters: ['viruses', 'level', 'speed', 'score'] },
+            { kind: 'counters', id: 'rivals', title: 'Other bottles', counters: RIVALS.map(p => `${p}Viruses`) },
         ],
         missions: [],
         collectibles: [],
@@ -71,6 +87,7 @@ export const dm64Pack: GamePack = {
             `virus level ${c.level ?? '?'}, ${c.viruses ?? '?'} viruses left, score ${c.score ?? '?'}`,
             ...(state.flags.stageClear ? ['bottle cleared'] : []),
             ...(state.flags.gameOver ? ['game over'] : []),
+            ...RIVALS.flatMap(p => describeRival(p, c, state.flags)),
         ];
     },
 };

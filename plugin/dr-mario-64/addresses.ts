@@ -15,6 +15,7 @@ export const SYMBOLS = {
     evs_story_no: 0x80088409,
     evs_story_level: 0x8008840a,
     evs_story_flg: 0x80088408,
+    evs_playcnt: 0x80088403,
 } as const;
 
 export const OFFSETS = {
@@ -25,6 +26,7 @@ export const OFFSETS = {
     "struct_game_state_data.cap_def_speed": 0x2c,
     "struct_game_state_data.flg_game_over": 0x49,
     "struct_game_state_data.cnd_static": 0x20,
+    "struct_game_state_data.player_type": 0x4c,
 } as const;
 
 export const SIZES = {
@@ -56,4 +58,18 @@ export const CONSTANTS = {
     dm_mode_pause_retry: 24,
     dm_cnd_win: 5,
     dm_cnd_lose: 8,
+    MAX_PLAYERS: 4,
+    PLAYERTYPE_0: 0,
+    PLAYERTYPE_1: 1,
+    dm_cnd_clear_wait: 19,
+    dm_cnd_gover_wait: 21,
+    dm_cnd_retire_wait: 23,
+    dm_cnd_null: 0,
+    dm_cnd_wait: 1,
+    dm_cnd_pause: 13,
+    dm_cnd_draw: 11,
+    dm_cnd_game_over: 4,
+    dm_cnd_clear_result: 20,
+    dm_cnd_gover_result: 22,
+    dm_cnd_retire_result: 24,
 } as const;
