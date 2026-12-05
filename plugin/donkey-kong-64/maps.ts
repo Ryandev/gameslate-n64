@@ -152,7 +152,6 @@ export type WorldKind = 'world' | 'bonus' | 'multiplayer' | 'cutscene' | 'specia
 export interface DkWorld {
     /* the value gMapHubWorldIndex holds for its maps */
     index: number;
-    slug: string;
     name: string;
     kind: WorldKind;
 }
@@ -163,20 +162,20 @@ export interface DkWorld {
  * the arcade games (12), and the shops with the main menu (13).
  */
 export const WORLDS: readonly DkWorld[] = [
-    { index: 0, slug: 'jungle-japes', name: 'Jungle Japes', kind: 'world' },
-    { index: 1, slug: 'angry-aztec', name: 'Angry Aztec', kind: 'world' },
-    { index: 2, slug: 'frantic-factory', name: 'Frantic Factory', kind: 'world' },
-    { index: 3, slug: 'gloomy-galleon', name: 'Gloomy Galleon', kind: 'world' },
-    { index: 4, slug: 'fungi-forest', name: 'Fungi Forest', kind: 'world' },
-    { index: 5, slug: 'crystal-caves', name: 'Crystal Caves', kind: 'world' },
-    { index: 6, slug: 'creepy-castle', name: 'Creepy Castle', kind: 'world' },
-    { index: 7, slug: 'dk-isles', name: 'DK Isles', kind: 'world' },
-    { index: 8, slug: 'hideout-helm', name: 'Hideout Helm', kind: 'world' },
-    { index: 9, slug: 'bonus', name: 'a bonus stage', kind: 'bonus' },
-    { index: 10, slug: 'multiplayer', name: 'a multiplayer arena', kind: 'multiplayer' },
-    { index: 11, slug: 'cutscene', name: 'a cutscene', kind: 'cutscene' },
-    { index: 12, slug: 'special', name: 'a special mode', kind: 'special' },
-    { index: 13, slug: 'shop', name: 'a shop', kind: 'shop' },
+    { index: 0, name: 'Jungle Japes', kind: 'world' },
+    { index: 1, name: 'Angry Aztec', kind: 'world' },
+    { index: 2, name: 'Frantic Factory', kind: 'world' },
+    { index: 3, name: 'Gloomy Galleon', kind: 'world' },
+    { index: 4, name: 'Fungi Forest', kind: 'world' },
+    { index: 5, name: 'Crystal Caves', kind: 'world' },
+    { index: 6, name: 'Creepy Castle', kind: 'world' },
+    { index: 7, name: 'DK Isles', kind: 'world' },
+    { index: 8, name: 'Hideout Helm', kind: 'world' },
+    { index: 9, name: 'a bonus stage', kind: 'bonus' },
+    { index: 10, name: 'a multiplayer arena', kind: 'multiplayer' },
+    { index: 11, name: 'a cutscene', kind: 'cutscene' },
+    { index: 12, name: 'a special mode', kind: 'special' },
+    { index: 13, name: 'a shop', kind: 'shop' },
 ];
 
 /** the world gMapHubWorldIndex gives; throws past its 14 values, as the read is wrong */
@@ -187,67 +186,56 @@ export function getWorld(index: number): DkWorld {
 }
 
 const hexId = (id: number) => `0x${id.toString(16).toUpperCase().padStart(2, '0')}`;
-/* slugged by id alone, so a slug never changes when a name improves */
+/** the slug of a map the enum doesn't name: by id alone, so it never changes when a name improves */
+export const ID_SLUG = /^map-[0-9a-f]{2}$/;
 const described = (id: number, name: string): DkMap => map(id, `map-${id.toString(16).padStart(2, '0')}`, name);
-/* a map no two sources agree on: its id, until a live run names it */
+/* a map no two sources agree on: its id, until they do */
 const undescribed = (id: number): DkMap => described(id, `map ${hexId(id)}`);
 
 /*
- * The maps the enum doesn't name. A map is described where two sources agree: the decomp's code
- * or tables, its emulator survey's note on a screenshot of each map (tools/emu/maps.tsv, "survey"
- * below), a live run, and the room's name as players know it. The survey's notes alone aren't
- * enough: they often name the wrong world (they call Frantic Factory's main map a Creepy Castle
- * tower). The game's map → world table (gMapHubWorldIndex) is the game's own data, not the
- * decomp's, so it is read live and never copied here.
+ * The maps the enum doesn't name. A map is described only where two written sources agree, and
+ * only as far as they agree: the decomp's code or tables, its emulator survey's note on a
+ * screenshot of each map (tools/emu/maps.tsv, "survey" below), and a recorded live run. The
+ * survey alone isn't enough: it often names the wrong world (it calls Frantic Factory's main map a
+ * Creepy Castle tower). The game's map → world table (gMapHubWorldIndex) is the game's own data,
+ * not the decomp's, so it is read live (describeState names the world) and never copied here.
  */
 const OTHER_MAPS: readonly DkMap[] = [
-    /* the map gCurrentMap holds before boot; the arcade and Jetpac borrow its file */
+    /* not a place: gCurrentMap holds it before boot loads the first map (BSS), and no state is sent there */
     described(0x00, 'the test map'),
-    /* the bonus maps bonusControllerUpdate starts with their own sound, 0_controller.c */
-    described(0x03, 'a Hideout Helm bonus barrel (map 0x03)'),
+    /* one of the maps bonusControllerUpdate starts with its own sound (src/bonus/0_controller.c); survey: "Bonus Minigame - Barrel Blast" */
+    described(0x03, 'a bonus stage (map 0x03)'),
     undescribed(0x04),
-    /* drawn with the Stealthy Snoop and Mad Maze Maul mazes' background, 109660_background.c */
-    described(0x0B, 'a Stealthy Snoop maze (map 0x0B)'),
+    /* drawn with the maze minigames' background (gfxDrawMapBackground, src/global/109660_background.c); survey: "Bonus Minigame - Arena" */
+    described(0x0B, 'a bonus stage (map 0x0B)'),
     undescribed(0x0C),
     undescribed(0x0D),
     undescribed(0x10),
-    /* survey */
-    described(0x13, 'a Five Door Temple room (map 0x13)'),
-    /* survey: the temple's cage room */
-    described(0x14, 'the Llama Temple'),
-    /* survey */
-    described(0x15, 'a Five Door Temple room (map 0x15)'),
-    /* survey */
-    described(0x16, 'a Five Door Temple room (map 0x16)'),
-    /* survey */
-    described(0x17, 'a Five Door Temple room (map 0x17)'),
-    /* survey */
-    described(0x18, 'a Five Door Temple room (map 0x18)'),
-    /* survey */
-    described(0x1D, 'the Frantic Factory power shed'),
-    /* survey; sways the camera, 8F4B0.c */
-    described(0x1F, 'a Gloomy Galleon ship (map 0x1F)'),
+    undescribed(0x13),
+    undescribed(0x14),
+    undescribed(0x15),
+    undescribed(0x16),
+    undescribed(0x17),
+    undescribed(0x18),
+    undescribed(0x1D),
+    undescribed(0x1F),
     undescribed(0x21),
-    /* the bonus maps bonusControllerUpdate starts with their own sound, 0_controller.c */
-    described(0x23, 'a Hideout Helm bonus barrel (map 0x23)'),
+    /* one of the maps bonusControllerUpdate starts with its own sound (src/bonus/0_controller.c); survey: "Bonus Minigame - Target Blast" */
+    described(0x23, 'a bonus stage (map 0x23)'),
     undescribed(0x24),
     undescribed(0x25),
-    /* survey */
-    described(0x29, 'a Barrel Blast course (map 0x29)'),
+    undescribed(0x29),
     undescribed(0x2B),
     undescribed(0x2C),
     undescribed(0x2D),
     undescribed(0x2E),
     undescribed(0x2F),
-    /* survey */
-    described(0x31, 'the Gloomy Galleon lighthouse'),
-    /* the bonus maps bonusControllerUpdate starts with their own sound, 0_controller.c */
-    described(0x32, 'a Hideout Helm bonus barrel (map 0x32)'),
-    /* survey: a hull; sways the camera like the ship, 8F4B0.c */
-    described(0x33, 'the Gloomy Galleon mechanical fish'),
+    undescribed(0x31),
+    /* one of the maps bonusControllerUpdate starts with its own sound (src/bonus/0_controller.c); survey: "Bonus Minigame - Mushroom Bounce" */
+    described(0x32, 'a bonus stage (map 0x32)'),
+    undescribed(0x33),
     undescribed(0x34),
-    /* survey */
-    described(0x36, 'the Gloomy Galleon Barrel Blast course'),
+    undescribed(0x36),
     undescribed(0x38),
     undescribed(0x39),
     undescribed(0x3A),
@@ -255,85 +243,64 @@ const OTHER_MAPS: readonly DkMap[] = [
     undescribed(0x3C),
     undescribed(0x3D),
     undescribed(0x3E),
-    /* survey */
-    described(0x3F, 'a room in the giant mushroom (map 0x3F)'),
+    undescribed(0x3F),
     undescribed(0x40),
-    /* survey */
-    described(0x46, 'a room in the giant mushroom (map 0x46)'),
-    /* survey */
-    described(0x47, 'a room in the giant mushroom (map 0x47)'),
+    undescribed(0x46),
+    undescribed(0x47),
     undescribed(0x51),
-    /* survey */
-    described(0x54, 'an igloo room in Crystal Caves (map 0x54)'),
-    /* survey */
-    described(0x55, 'an igloo room in Crystal Caves (map 0x55)'),
-    /* survey */
-    described(0x56, 'an igloo room in Crystal Caves (map 0x56)'),
+    undescribed(0x54),
+    undescribed(0x55),
+    undescribed(0x56),
     undescribed(0x58),
-    /* survey */
-    described(0x59, 'a cabin room in Crystal Caves (map 0x59)'),
-    /* survey */
-    described(0x5A, 'a cabin room in Crystal Caves (map 0x5A)'),
-    /* survey */
-    described(0x5B, 'a cabin room in Crystal Caves (map 0x5B)'),
-    /* survey */
-    described(0x5C, 'a cabin room in Crystal Caves (map 0x5C)'),
-    /* survey */
-    described(0x5D, 'a cabin room in Crystal Caves (map 0x5D)'),
-    /* survey */
-    described(0x5E, 'a cabin room in Crystal Caves (map 0x5E)'),
-    /* survey */
-    described(0x5F, 'an igloo room in Crystal Caves (map 0x5F)'),
-    /* survey */
-    described(0x61, "K. Lumsy's prison"),
+    undescribed(0x59),
+    undescribed(0x5A),
+    undescribed(0x5B),
+    undescribed(0x5C),
+    undescribed(0x5D),
+    undescribed(0x5E),
+    undescribed(0x5F),
+    undescribed(0x61),
     undescribed(0x62),
-    /* survey */
-    described(0x64, 'an igloo room in Crystal Caves (map 0x64)'),
+    undescribed(0x64),
     undescribed(0x69),
     undescribed(0x6C),
     undescribed(0x6E),
-    /* where the Creepy Castle minecart returns, gMapExitDestinations */
-    described(0x70, 'a crypt in Creepy Castle (map 0x70)'),
-    /* where the Creepy Castle race returns, gMapExitDestinations */
-    described(0x71, 'the Creepy Castle museum'),
+    undescribed(0x70),
+    undescribed(0x71),
     undescribed(0x72),
     undescribed(0x97),
-    /* played by a new game, live (README) */
-    described(0x98, 'an intro story scene (map 0x98)'),
+    /* its scripted kongs are set up as on the level intros (actorScriptedUpdate, src/global/C4620_npc_kongs.c); a new game played it as a cutscene, live (README) */
+    described(0x98, 'a cutscene (map 0x98)'),
     undescribed(0xA3),
     undescribed(0xA4),
-    /* the bonus maps bonusControllerUpdate starts with their own sound, 0_controller.c */
-    described(0xA5, 'a Hideout Helm bonus barrel (map 0xA5)'),
+    /* one of the maps bonusControllerUpdate starts with its own sound (src/bonus/0_controller.c); survey: "Battle Arena - Crown Rules minigame" */
+    described(0xA5, 'a bonus stage (map 0xA5)'),
     undescribed(0xA6),
     undescribed(0xA7),
     undescribed(0xA8),
-    /* where a new game puts DK, live (README) */
-    described(0xAB, "DK's treehouse"),
-    /* played by a new game, live (README) */
-    described(0xAC, 'an intro story scene (map 0xAC)'),
+    undescribed(0xAB),
+    undescribed(0xAC),
     undescribed(0xB3),
     undescribed(0xB7),
     undescribed(0xBA),
     undescribed(0xBB),
-    /* scrolls the Gloomy Galleon course's texture, 41090_env_texture.c */
-    described(0xBC, 'a Barrel Blast course (map 0xBC)'),
+    undescribed(0xBC),
     undescribed(0xBD),
     undescribed(0xC3),
     undescribed(0xC6),
     undescribed(0xC8),
-    /* the bonus maps bonusControllerUpdate starts with their own sound, 0_controller.c */
-    described(0xC9, 'a Hideout Helm bonus barrel (map 0xC9)'),
-    /* the bonus maps bonusControllerUpdate starts with their own sound, 0_controller.c */
-    described(0xCA, 'a Hideout Helm bonus barrel (map 0xCA)'),
+    undescribed(0xC9),
+    /* one of the maps bonusControllerUpdate starts with its own sound (src/bonus/0_controller.c); survey: "Bonus Minigame - Glowing Signs Hall" */
+    described(0xCA, 'a bonus stage (map 0xCA)'),
     undescribed(0xD0),
-    /* the bonus maps bonusControllerUpdate starts with their own sound, 0_controller.c */
-    described(0xD1, 'a Hideout Helm bonus barrel (map 0xD1)'),
-    /* the bonus maps bonusControllerUpdate starts with their own sound, 0_controller.c */
-    described(0xD2, 'a Hideout Helm bonus barrel (map 0xD2)'),
-    /* the bonus maps bonusControllerUpdate starts with their own sound, 0_controller.c */
-    described(0xD3, 'a Hideout Helm bonus barrel (map 0xD3)'),
-    /* the bonus maps bonusControllerUpdate starts with their own sound, 0_controller.c */
-    described(0xD4, 'a Hideout Helm bonus barrel (map 0xD4)'),
+    /* one of the maps bonusControllerUpdate starts with its own sound (src/bonus/0_controller.c); survey: "Bonus Minigame - Green Room Arena" */
+    described(0xD1, 'a bonus stage (map 0xD1)'),
+    /* one of the maps bonusControllerUpdate starts with its own sound (src/bonus/0_controller.c); survey: "Bonus Minigame - Red Floor DK Star" */
+    described(0xD2, 'a bonus stage (map 0xD2)'),
+    /* one of the maps bonusControllerUpdate starts with its own sound (src/bonus/0_controller.c); survey: "Bonus Minigame - Dark Platform Room" */
+    described(0xD3, 'a bonus stage (map 0xD3)'),
+    /* one of the maps bonusControllerUpdate starts with its own sound (src/bonus/0_controller.c); survey: "Bonus Minigame - Bright Burst Pink Arena" */
+    described(0xD4, 'a bonus stage (map 0xD4)'),
     undescribed(0xD5),
     undescribed(0xD7),
 ];
@@ -351,7 +318,7 @@ export const LOADABLE_MAP_COUNT = 0xd8;
 export function getMap(id: number): DkMap {
     /* MAPS holds every id from 0, in order (source.test.ts) */
     const found = MAPS[id];
-    if (!found) throw new Error(`DK64 map ${id} is not one the game loads (0 to ${LOADABLE_MAP_COUNT - 1})`);
+    if (!found || found.id !== id) throw new Error(`DK64 map ${id} is not one the game loads (0 to ${LOADABLE_MAP_COUNT - 1})`);
     return found;
 }
 

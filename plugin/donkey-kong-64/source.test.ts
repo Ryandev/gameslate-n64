@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dk64Source, dk64State, type Dk64Raw } from './source.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
-import { getMap, getWorld, LOADABLE_MAP_COUNT, MAP_COUNT, MAPS, PLACES, WORLDS } from './maps.js';
+import { getMap, getWorld, ID_SLUG, LOADABLE_MAP_COUNT, MAP_COUNT, MAPS, PLACES, WORLDS } from './maps.js';
 import { dk64Pack, kongName, placeName } from './pack.js';
 import { console64 } from '../fake-console.js';
 import { Bytes } from '@gameslate/sdk';
@@ -13,7 +13,6 @@ const CUTSCENES = 11;
 const SHOPS = 13;
 /* a map enum MapId doesn't name, in Jungle Japes (gMapHubWorldIndex[0x0C] is 0) */
 const UNNAMED_JAPES_MAP = 0x0c;
-const ID_SLUG = /^map-[0-9a-f]{2}$/;
 
 /* kong k's golden bananas in world w: DK 3 and Diddy 2 in Japes, Chunky 1 in the factory */
 const bananas = Array.from({ length: 5 }, (_, k) =>
@@ -59,7 +58,7 @@ describe('Donkey Kong 64', () => {
         expect(MAPS.filter(m => !ID_SLUG.test(m.slug))).toHaveLength(126);
         expect(getMap(C.MAP_JUNGLE_JAPES)).toEqual({ id: C.MAP_JUNGLE_JAPES, slug: 'jungle-japes', name: 'Jungle Japes' });
         expect(getMap(UNNAMED_JAPES_MAP)).toEqual({ id: UNNAMED_JAPES_MAP, slug: 'map-0c', name: 'map 0x0C' });
-        expect(getMap(0x14)).toEqual({ id: 0x14, slug: 'map-14', name: 'the Llama Temple' });
+        expect(getMap(0x0b)).toEqual({ id: 0x0b, slug: 'map-0b', name: 'a bonus stage (map 0x0B)' });
         /* the five slots past the loadable maps crash the game, so reading one is a wrong read */
         expect(() => getMap(LOADABLE_MAP_COUNT)).toThrow(/map 216 is not one the game loads/);
         expect(() => getMap(MAP_COUNT - 1)).toThrow(/map 220 is not one/);
@@ -99,7 +98,7 @@ describe('Donkey Kong 64', () => {
         for (const change of [{ gameMode: C.GAME_MODE_TRANSITION }, { map: C.MAP_INTRO_STORY, world: CUTSCENES }]) {
             const state = dk64State({ ...RAW, ...change }, 0);
             expect(state?.inventory).toEqual(['key-1', 'kong-diddy']);
-            expect(state?.counters).toEqual({ keys: 1, crowns: 0, medals: 2, fairies: 0, blueprints: 0 });
+            expect(state?.counters).toEqual({ world: 'world' in change ? change.world : JAPES, keys: 1, crowns: 0, medals: 2, fairies: 0, blueprints: 0 });
         }
         /* multiplayer plays on a scratch slot; the menus come before a file is chosen */
         const multi = dk64State({ ...RAW, map: C.MAP_BATTLE_ARENA, world: 10, playerCount: 2 }, 0);
@@ -107,7 +106,7 @@ describe('Donkey Kong 64', () => {
         expect(multi?.inventory).toEqual([]);
         const menu = dk64State({ ...RAW, map: C.MAP_MAIN_MENU, world: SHOPS }, 0);
         expect(menu?.inventory).toEqual([]);
-        expect(menu?.counters).toEqual({});
+        expect(menu?.counters).toEqual({ world: SHOPS });
         expect(dk64State({ ...RAW, menuMode: 3 }, 0)?.inventory).toEqual([]);
         /* the save isn't checked where it isn't shown: a sector table the game never holds goes unread before a file */
         expect(dk64State({ ...RAW, map: C.MAP_STARTUP, world: CUTSCENES, save: { ...SAVE, sectors: [0, 0, 0, 0] } }, 0)).toMatchObject({ phase: 'title' });
@@ -244,6 +243,22 @@ describe('Donkey Kong 64', () => {
         c.write(S.gCurrentMap, 4, C.MAP_DK_ISLES);
         c.write(S.gPrimaryPlayerActor, 4, 0x00001234);
         expect(() => dk64Source.createSession(c.memory)?.poll()).toThrow(/outside RDRAM/);
+    });
+
+    it('refuses a map slot past the maps the game loads, before reading its world', () => {
+        const c = console64('NDOE.0');
+        c.write(S.gCurrentMap, 4, LOADABLE_MAP_COUNT);
+        expect(() => dk64Source.createSession(c.memory)?.poll()).toThrow(/map 216 is not one/);
+    });
+
+    it.each([
+        ['a map known by its id, with the world the game reports', UNNAMED_JAPES_MAP, JAPES, 'map 0x0C, in Jungle Japes'],
+        ['an id-only map in the bonus world', 0x04, BONUS, 'map 0x04, in a bonus stage'],
+        ['a named map, which needs no world', C.MAP_JUNGLE_JAPES, JAPES, 'Jungle Japes'],
+    ] as const)('describes %s for the AI', (_, map, world, place) => {
+        const state = dk64State({ ...RAW, map, world }, 0);
+        if (!state) throw new Error('no state');
+        expect(dk64Pack.describeState?.(state)[0]).toBe(place);
     });
 
     it('reads no state from a console still at its zeros', () => {

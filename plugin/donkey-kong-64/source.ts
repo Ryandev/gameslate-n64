@@ -192,7 +192,8 @@ export function dk64State(raw: Dk64Raw, asOf: number): GameState | null {
         inventory: progress ? progress.items : [],
         objectives: {},
         flags: {},
-        counters: { ...(placed ? counters(raw, multiplayer) : {}), ...progress?.counters },
+        /* the world, read live, names the world of a map known only by its id (describeState) */
+        counters: { world: world.index, ...(placed ? counters(raw, multiplayer) : {}), ...progress?.counters },
     };
 }
 

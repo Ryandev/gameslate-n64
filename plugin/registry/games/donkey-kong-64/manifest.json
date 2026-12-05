@@ -20,7 +20,7 @@
       "name": "the Donkey Kong arcade game"
     },
     "map-03": {
-      "name": "a Hideout Helm bonus barrel (map 0x03)"
+      "name": "a bonus stage (map 0x03)"
     },
     "map-04": {
       "name": "map 0x04"
@@ -44,7 +44,7 @@
       "name": "Kremling Kosh (1)"
     },
     "map-0b": {
-      "name": "a Stealthy Snoop maze (map 0x0B)"
+      "name": "a bonus stage (map 0x0B)"
     },
     "map-0c": {
       "name": "map 0x0C"
@@ -68,22 +68,22 @@
       "name": "Teetering Turtle Trouble (1)"
     },
     "map-13": {
-      "name": "a Five Door Temple room (map 0x13)"
+      "name": "map 0x13"
     },
     "map-14": {
-      "name": "the Llama Temple"
+      "name": "map 0x14"
     },
     "map-15": {
-      "name": "a Five Door Temple room (map 0x15)"
+      "name": "map 0x15"
     },
     "map-16": {
-      "name": "a Five Door Temple room (map 0x16)"
+      "name": "map 0x16"
     },
     "map-17": {
-      "name": "a Five Door Temple room (map 0x17)"
+      "name": "map 0x17"
     },
     "map-18": {
-      "name": "a Five Door Temple room (map 0x18)"
+      "name": "map 0x18"
     },
     "candys-music-shop": {
       "name": "Candy's Music Shop"
@@ -98,13 +98,13 @@
       "name": "a level intro"
     },
     "map-1d": {
-      "name": "the Frantic Factory power shed"
+      "name": "map 0x1D"
     },
     "gloomy-galleon": {
       "name": "Gloomy Galleon"
     },
     "map-1f": {
-      "name": "a Gloomy Galleon ship (map 0x1F)"
+      "name": "map 0x1F"
     },
     "batty-barrel-bandit-1": {
       "name": "Batty Barrel Bandit (1)"
@@ -116,7 +116,7 @@
       "name": "DK Isles"
     },
     "map-23": {
-      "name": "a Hideout Helm bonus barrel (map 0x23)"
+      "name": "a bonus stage (map 0x23)"
     },
     "map-24": {
       "name": "map 0x24"
@@ -134,7 +134,7 @@
       "name": "the startup screens"
     },
     "map-29": {
-      "name": "a Barrel Blast course (map 0x29)"
+      "name": "map 0x29"
     },
     "troff-n-scoff": {
       "name": "Troff 'n' Scoff"
@@ -158,13 +158,13 @@
       "name": "Fungi Forest"
     },
     "map-31": {
-      "name": "the Gloomy Galleon lighthouse"
+      "name": "map 0x31"
     },
     "map-32": {
-      "name": "a Hideout Helm bonus barrel (map 0x32)"
+      "name": "a bonus stage (map 0x32)"
     },
     "map-33": {
-      "name": "the Gloomy Galleon mechanical fish"
+      "name": "map 0x33"
     },
     "map-34": {
       "name": "map 0x34"
@@ -173,7 +173,7 @@
       "name": "Beaver Brawl"
     },
     "map-36": {
-      "name": "the Gloomy Galleon Barrel Blast course"
+      "name": "map 0x36"
     },
     "fungi-forest-minecart": {
       "name": "the Fungi Forest minecart ride"
@@ -200,7 +200,7 @@
       "name": "map 0x3E"
     },
     "map-3f": {
-      "name": "a room in the giant mushroom (map 0x3F)"
+      "name": "map 0x3F"
     },
     "map-40": {
       "name": "map 0x40"
@@ -221,10 +221,10 @@
       "name": "Mad Maze Maul (3)"
     },
     "map-46": {
-      "name": "a room in the giant mushroom (map 0x46)"
+      "name": "map 0x46"
     },
     "map-47": {
-      "name": "a room in the giant mushroom (map 0x47)"
+      "name": "map 0x47"
     },
     "crystal-caves": {
       "name": "Crystal Caves"
@@ -263,13 +263,13 @@
       "name": "the Fungi Forest boss arena"
     },
     "map-54": {
-      "name": "an igloo room in Crystal Caves (map 0x54)"
+      "name": "map 0x54"
     },
     "map-55": {
-      "name": "an igloo room in Crystal Caves (map 0x55)"
+      "name": "map 0x55"
     },
     "map-56": {
-      "name": "an igloo room in Crystal Caves (map 0x56)"
+      "name": "map 0x56"
     },
     "creepy-castle": {
       "name": "Creepy Castle"
@@ -278,31 +278,31 @@
       "name": "map 0x58"
     },
     "map-59": {
-      "name": "a cabin room in Crystal Caves (map 0x59)"
+      "name": "map 0x59"
     },
     "map-5a": {
-      "name": "a cabin room in Crystal Caves (map 0x5A)"
+      "name": "map 0x5A"
     },
     "map-5b": {
-      "name": "a cabin room in Crystal Caves (map 0x5B)"
+      "name": "map 0x5B"
     },
     "map-5c": {
-      "name": "a cabin room in Crystal Caves (map 0x5C)"
+      "name": "map 0x5C"
     },
     "map-5d": {
-      "name": "a cabin room in Crystal Caves (map 0x5D)"
+      "name": "map 0x5D"
     },
     "map-5e": {
-      "name": "a cabin room in Crystal Caves (map 0x5E)"
+      "name": "map 0x5E"
     },
     "map-5f": {
-      "name": "an igloo room in Crystal Caves (map 0x5F)"
+      "name": "map 0x5F"
     },
     "splish-splash-salvage-1": {
       "name": "Splish-Splash Salvage (1)"
     },
     "map-61": {
-      "name": "K. Lumsy's prison"
+      "name": "map 0x61"
     },
     "map-62": {
       "name": "map 0x62"
@@ -311,7 +311,7 @@
       "name": "Speedy Swing Sortie (1)"
     },
     "map-64": {
-      "name": "an igloo room in Crystal Caves (map 0x64)"
+      "name": "map 0x64"
     },
     "krazy-kong-klamour-1": {
       "name": "Krazy Kong Klamour (1)"
@@ -347,10 +347,10 @@
       "name": "the Gloomy Galleon boss arena"
     },
     "map-70": {
-      "name": "a crypt in Creepy Castle (map 0x70)"
+      "name": "map 0x70"
     },
     "map-71": {
-      "name": "the Creepy Castle museum"
+      "name": "map 0x71"
     },
     "map-72": {
       "name": "map 0x72"
@@ -467,7 +467,7 @@
       "name": "map 0x97"
     },
     "map-98": {
-      "name": "an intro story scene (map 0x98)"
+      "name": "a cutscene (map 0x98)"
     },
     "intro-story": {
       "name": "the opening story"
@@ -506,7 +506,7 @@
       "name": "map 0xA4"
     },
     "map-a5": {
-      "name": "a Hideout Helm bonus barrel (map 0xA5)"
+      "name": "a bonus stage (map 0xA5)"
     },
     "map-a6": {
       "name": "map 0xA6"
@@ -524,10 +524,10 @@
       "name": "the Hideout Helm lobby"
     },
     "map-ab": {
-      "name": "DK's treehouse"
+      "name": "map 0xAB"
     },
     "map-ac": {
-      "name": "an intro story scene (map 0xAC)"
+      "name": "map 0xAC"
     },
     "angry-aztec-lobby": {
       "name": "the Angry Aztec lobby"
@@ -575,7 +575,7 @@
       "name": "map 0xBB"
     },
     "map-bc": {
-      "name": "a Barrel Blast course (map 0xBC)"
+      "name": "map 0xBC"
     },
     "map-bd": {
       "name": "map 0xBD"
@@ -614,10 +614,10 @@
       "name": "map 0xC8"
     },
     "map-c9": {
-      "name": "a Hideout Helm bonus barrel (map 0xC9)"
+      "name": "map 0xC9"
     },
     "map-ca": {
-      "name": "a Hideout Helm bonus barrel (map 0xCA)"
+      "name": "a bonus stage (map 0xCA)"
     },
     "krool-fight-donkey": {
       "name": "the K. Rool fight (Donkey)"
@@ -638,16 +638,16 @@
       "name": "map 0xD0"
     },
     "map-d1": {
-      "name": "a Hideout Helm bonus barrel (map 0xD1)"
+      "name": "a bonus stage (map 0xD1)"
     },
     "map-d2": {
-      "name": "a Hideout Helm bonus barrel (map 0xD2)"
+      "name": "a bonus stage (map 0xD2)"
     },
     "map-d3": {
-      "name": "a Hideout Helm bonus barrel (map 0xD3)"
+      "name": "a bonus stage (map 0xD3)"
     },
     "map-d4": {
-      "name": "a Hideout Helm bonus barrel (map 0xD4)"
+      "name": "a bonus stage (map 0xD4)"
     },
     "map-d5": {
       "name": "map 0xD5"

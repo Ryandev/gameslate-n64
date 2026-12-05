@@ -1,6 +1,6 @@
 import type { GamePack } from '@gameslate/sdk';
 import { CONSTANTS as C } from './addresses.js';
-import { PLACES } from './maps.js';
+import { getWorld, ID_SLUG, PLACES, WORLDS } from './maps.js';
 import { SAVE_ITEMS, SAVE_TOTALS } from './save.js';
 import { GAME_ID } from './source.js';
 
@@ -48,6 +48,7 @@ export const dk64Pack: GamePack = {
         items: ITEMS,
         counters: [
             { id: 'kong', label: 'Kong', display: KONG_NAMES },
+            { id: 'world', label: 'World', display: Object.fromEntries(WORLDS.map(w => [String(w.index), w.name])) },
             { id: 'health', label: 'Health', role: 'health', max: 'healthMax' },
             { id: 'healthMax', label: 'Most health' },
             { id: 'melons', label: 'Melons' },
@@ -93,7 +94,8 @@ export const dk64Pack: GamePack = {
     },
     describeState: state => {
         const c = state.counters ?? {};
-        const place = placeName(state.locationId);
+        /* a map known only by its id gets the world the game reports for it */
+        const place = ID_SLUG.test(state.locationId) && c.world !== undefined ? `${placeName(state.locationId)}, in ${getWorld(c.world).name}` : placeName(state.locationId);
         if (c.kong === undefined) return [place];
         if (c.health === undefined || c.healthMax === undefined || c.goldenBananas === undefined) {
             throw new Error("DK64's state has a kong but not its health and golden bananas");

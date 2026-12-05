@@ -9,7 +9,7 @@ import { DK64_US, dk64Extractor, MAPPED_MAPS } from './assets.js';
 import { floorKind, readFloors, readMapHeader, readSpawnPoints, readWalls, readWaterSurfaces, triangleOffsets, type Surface, type Vec3 } from './collision.js';
 import { mapReader, type DkMapData } from './map-reader.js';
 import { mapToLocation } from './map.js';
-import { MAP_COUNT, MAPS } from './maps.js';
+import { ID_SLUG, MAP_COUNT, MAPS } from './maps.js';
 
 /* ---------- hand-made bytes ---------- */
 
@@ -587,7 +587,8 @@ describe('the Donkey Kong 64 map (map.ts)', () => {
 /* ---------- the extractor ---------- */
 
 describe('the Donkey Kong 64 extractor', () => {
-    /* Funky's Store is map 1, which mapTables redirects to map 0 */
+    /* Funky's Store is map 1, which mapTables redirects to map 0; 0x0C is a map the enum doesn't name */
+    const UNNAMED = 0x0c;
     const romFor = (tables: Map<number, Entry[]>) => file('dk64.z64', romWith(segmentBytes(tables), 'NDOE', true));
 
     it('lists every map the kong walks on, and builds one from the ROM', () => {
@@ -596,10 +597,19 @@ describe('the Donkey Kong 64 extractor', () => {
         expect(extractor.listAssets([rom], 'files').assets.map(a => a.id)).toEqual(MAPPED_MAPS.map(m => m.slug));
         const slugs = MAPPED_MAPS.map(m => m.slug);
         /* maps the enum doesn't name are drawn too; menus, cutscenes and flat screens aren't */
-        expect(slugs).toEqual(expect.arrayContaining(['map-0c', 'map-14', 'map-03', 'map-d0']));
-        for (const left of ['startup', 'main-menu', 'map-51', 'intro-story', 'map-98', 'map-ac', 'dk-rap', 'level-intros', 'arcade', 'jetpac', 'map-00']) expect(slugs).not.toContain(left);
-        expect(MAPPED_MAPS).toHaveLength(MAPS.length - 11);
+        expect(slugs).toEqual(expect.arrayContaining(['map-0c', 'map-14', 'map-03', 'map-ac', 'map-d0']));
+        for (const left of ['startup', 'main-menu', 'map-51', 'intro-story', 'map-98', 'dk-rap', 'level-intros', 'arcade', 'jetpac', 'map-00']) expect(slugs).not.toContain(left);
+        expect(MAPPED_MAPS).toHaveLength(MAPS.length - 10);
         expect(() => extractor.buildAsset('map-98', [rom])).toThrow(/no Donkey Kong 64 place map-98/);
+        /* a map the enum doesn't name builds as any other: map 0x0C here shares map 0's data */
+        const upTo = (entries: readonly Entry[]) => [...entries, ...Array.from({ length: UNNAMED + 1 - entries.length }, (): Entry => ({ redirect: 0 }))];
+        const tables = new Map([...mapTables()].map(([t, entries]) => [t, t === 0x1a ? entries : upTo(entries)]));
+        const header = tables.get(1)?.[0];
+        if (!(header instanceof Uint8Array)) throw new Error('no map file');
+        tables.set(0x1a, [null, words(...Array.from({ length: UNNAMED + 1 }, () => zlib.gunzipSync(header).length))]);
+        const unnamed = extractor.buildAsset(`map-0${UNNAMED.toString(16)}`, [romFor(tables)]);
+        for (const o of unnamed) expect(AssetOutputSchema.safeParse(o).success).toBe(true);
+        expect(unnamed.map(o => o.id)).toEqual(['map-0c', 'map-0c']);
         const outputs = extractor.buildAsset('funkys-store', [rom]);
         for (const o of outputs) expect(AssetOutputSchema.safeParse(o).success).toBe(true);
         expect(outputs.map(o => [o.kind, o.id])).toEqual([
@@ -646,9 +656,10 @@ const ROM_PATH = process.env.DK64_ROM;
  * allowed them.
  */
 const MAX_NOTHING_UNDER_NAMED = 10;
+/* our own tolerance for the maps slugged by id, as tight as the named maps' */
+const MAX_NOTHING_UNDER_BY_ID = 5;
 const MAX_NOTHING_UNDER_SHARE = 0.03;
-/* the maps the enum doesn't name are slugged by id */
-const ID_SLUG = /^map-[0-9a-f]{2}$/;
+
 /* most spawns stand on the ground; some drop in from above or start under water */
 const ON_GROUND = 20;
 
@@ -698,6 +709,7 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         let grounded = 0;
         let nothingUnder = 0;
         let nothingUnderNamed = 0;
+        let nothingUnderById = 0;
         for (const place of MAPPED_MAPS) {
             const m = read(place.id);
             const map = locationOf(built.get(place.slug) ?? []);
@@ -709,12 +721,14 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
                 const drops = groundDrops(m.surfaces, e);
                 if (drops.length === 0) nothingUnder++;
                 if (drops.length === 0 && !ID_SLUG.test(place.slug)) nothingUnderNamed++;
+                if (drops.length === 0 && ID_SLUG.test(place.slug)) nothingUnderById++;
                 if (drops.some(dy => Math.abs(dy) <= ON_GROUND)) grounded++;
                 checked++;
             }
         }
         expect(checked).toBeGreaterThan(300);
         expect(nothingUnderNamed).toBeLessThanOrEqual(MAX_NOTHING_UNDER_NAMED);
+        expect(nothingUnderById).toBeLessThanOrEqual(MAX_NOTHING_UNDER_BY_ID);
         expect(nothingUnder / checked).toBeLessThanOrEqual(MAX_NOTHING_UNDER_SHARE);
         expect(grounded / checked).toBeGreaterThan(0.8);
     });
