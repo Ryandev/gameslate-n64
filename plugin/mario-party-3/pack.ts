@@ -1,0 +1,145 @@
+import type { GamePack } from '@gameslate/sdk';
+import { GAME_ID, PLAYERS, STORY_RANK_COUNTERS } from './source.js';
+import { BOARDS, CHARACTERS, ITEMS, MINIGAME_NAMES, PARTNERS } from './data.js';
+
+/*
+ * What Mario Party 3 means to GameSlate: on a board, the turn, whose go it is, and each player's
+ * character, coins, stars and items; in a minigame, which one. Every condition names an id this
+ * file declares.
+ */
+
+const ITEM_SLOTS = [1, 2, 3] as const;
+/* a duel has two players, each with a front and a back partner */
+const DUELLISTS = [1, 2] as const;
+const PARTNER_SLOTS = ['Front', 'Back'] as const;
+const partnerCounterIds = (p: number) =>
+    PARTNER_SLOTS.flatMap(s => [`p${p}${s}Partner`, `p${p}${s}PartnerHp`, `p${p}${s}PartnerPower`, `p${p}${s}PartnerCost`]);
+const RANK_LABELS: Readonly<Record<(typeof STORY_RANK_COUNTERS)[number], string>> = { S: 'S', A: 'A', BelowA: 'below A' };
+/** Story Mode's progress for the AI: whose story, the stages cleared and the ranks won */
+function describeStory(c: Readonly<Record<string, number>>): string[] {
+    const chr = c.storyCharacter;
+    if (chr === undefined) return [];
+    const ranks = STORY_RANK_COUNTERS.flatMap(r => (c[`storyRanks${r}`] ? [`${c[`storyRanks${r}`]} ${RANK_LABELS[r]}`] : []));
+    return [`Story Mode as ${CHARACTERS[String(chr)] ?? '?'}: ${c.storyStages ?? '?'} of ${c.storyStagesTotal ?? '?'} stages cleared${ranks.length ? `, ranked ${ranks.join(', ')}` : ''}`];
+}
+const placeName = (id: string): string =>
+    BOARDS.find(b => b.id === id)?.name ??
+    [...MINIGAME_NAMES].find(([overlay]) => overlay.replace(/_/g, '-') === id)?.[1] ??
+    (id === 'tutorial-board' ? 'the tutorial board' : id.replace(/^duel-map-/, 'Duel map ').replace(/^board-/, 'Board '));
+
+export const mp3Pack: GamePack = {
+    id: GAME_ID,
+    title: 'Mario Party 3',
+    world: { unitsPerMeter: 1 },
+    catalogue: {
+        items: [],
+        counters: [
+            { id: 'turn', label: 'Turn', max: 'totalTurns' },
+            { id: 'totalTurns', label: 'Turns' },
+            { id: 'currentPlayer', label: "Whose turn (player)" },
+            { id: 'bankCoins', label: 'Koopa Bank coins' },
+            ...PLAYERS.flatMap(p => [
+                { id: `p${p}Character`, label: `P${p}`, display: CHARACTERS },
+                { id: `p${p}Coins`, label: `P${p} coins` },
+                { id: `p${p}Stars`, label: `P${p} stars` },
+                ...ITEM_SLOTS.map(s => ({ id: `p${p}Item${s}`, label: `P${p} item ${s}`, display: ITEMS })),
+                { id: `p${p}MinigameCoins`, label: `P${p} minigame coins` },
+                { id: `p${p}MostCoins`, label: `P${p} most coins held` },
+                { id: `p${p}Happening`, label: `P${p} Happening spaces` },
+            ]),
+            ...DUELLISTS.flatMap(p =>
+                PARTNER_SLOTS.flatMap(s => [
+                    { id: `p${p}${s}Partner`, label: `P${p} ${s.toLowerCase()} partner`, display: PARTNERS },
+                    { id: `p${p}${s}PartnerHp`, label: `P${p} ${s.toLowerCase()} partner HP` },
+                    { id: `p${p}${s}PartnerPower`, label: `P${p} ${s.toLowerCase()} partner attack` },
+                    { id: `p${p}${s}PartnerCost`, label: `P${p} ${s.toLowerCase()} partner salary` },
+                ]),
+            ),
+            { id: 'storyCharacter', label: 'Story Mode character', display: CHARACTERS },
+            { id: 'storyStages', label: 'Story Mode stages cleared', max: 'storyStagesTotal' },
+            { id: 'storyStagesTotal', label: 'Story Mode stages' },
+            ...STORY_RANK_COUNTERS.map(r => ({ id: `storyRanks${r}`, label: `Stages ranked ${RANK_LABELS[r]}` })),
+        ],
+        flagSets: [],
+        inventoryLayouts: [
+            { kind: 'counters', id: 'turn', title: 'Turn', counters: ['turn', 'currentPlayer', 'bankCoins'] },
+            {
+                kind: 'counters',
+                id: 'bonus',
+                title: 'Bonus star races',
+                counters: PLAYERS.flatMap(p => [`p${p}MinigameCoins`, `p${p}MostCoins`, `p${p}Happening`]),
+            },
+            ...PLAYERS.map(p => ({
+                kind: 'counters' as const,
+                id: `p${p}`,
+                title: `Player ${p}`,
+                counters: [`p${p}Character`, `p${p}Coins`, `p${p}Stars`, ...ITEM_SLOTS.map(s => `p${p}Item${s}`)],
+            })),
+            ...DUELLISTS.map(p => ({
+                kind: 'counters' as const,
+                id: `p${p}-partners`,
+                title: `Player ${p} duel partners`,
+                counters: partnerCounterIds(p),
+            })),
+            {
+                kind: 'counters',
+                id: 'story',
+                title: 'Story Mode',
+                counters: ['storyCharacter', 'storyStages', ...STORY_RANK_COUNTERS.map(r => `storyRanks${r}`)],
+            },
+        ],
+        missions: [],
+        collectibles: [],
+        reference: [
+            { id: 'boards', title: 'Boards', defaultOpen: true, entries: BOARDS.map(b => ({ id: b.id, title: b.name })) },
+            {
+                id: 'items',
+                title: 'Items',
+                defaultOpen: false,
+                entries: Object.entries(ITEMS).map(([id, name]) => ({ id: `item-${id}`, title: name })),
+            },
+        ],
+        chips: [
+            {
+                id: 'strategy',
+                label: 'How do I catch up?',
+                prompt: 'In Mario Party 3 on {location}, it is turn {counter:turn} of {counter:totalTurns}. What should I do to win stars?',
+                when: { variant: 'board' },
+            },
+            {
+                id: 'minigame',
+                label: 'How do I win this minigame?',
+                prompt: 'In Mario Party 3, how do I win the minigame {location}?',
+                when: { variant: 'minigame' },
+            },
+        ],
+        pinRules: [],
+        variants: [
+            { id: 'board', label: 'Party board' },
+            { id: 'duel', label: 'Duel map' },
+            { id: 'minigame', label: 'Minigame' },
+        ],
+    },
+    describeState: state => {
+        const c = state.counters ?? {};
+        const story = describeStory(c);
+        if (state.locationId === 'menus') return story;
+        const place = placeName(state.locationId);
+        if (state.variant === 'minigame') return [`playing the minigame ${place}`, ...story];
+        const players = PLAYERS.flatMap(p => {
+            const chr = c[`p${p}Character`];
+            if (chr === undefined) return [];
+            const cpu = state.flags[`p${p}Cpu`] ? ' (CPU)' : '';
+            const stars = c[`p${p}Stars`];
+            const tally = `${stars === undefined ? '' : `${stars} stars, `}${c[`p${p}Coins`] ?? '?'} coins`;
+            const partners = PARTNER_SLOTS.flatMap(s => {
+                const id = c[`p${p}${s}Partner`];
+                if (id === undefined) return [];
+                const hp = c[`p${p}${s}PartnerHp`];
+                return [`${s.toLowerCase()} ${PARTNERS[String(id)] ?? '?'} (${hp ?? '?'} HP)`];
+            });
+            return [`P${p} ${CHARACTERS[String(chr)] ?? '?'}${cpu}: ${tally}${partners.length ? `; partners: ${partners.join(', ')}` : ''}`];
+        });
+        return [`${place}, turn ${c.turn ?? '?'} of ${c.totalTurns ?? '?'}, player ${c.currentPlayer ?? '?'} to go`, ...players, ...story];
+    },
+};

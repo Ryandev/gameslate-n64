@@ -1,0 +1,60 @@
+{
+  "game": "dr-mario-64",
+  "gameslate": "${GAMESLATE}",
+  "emulator": {
+    "command": [
+      "${GOPHER64}",
+      "${N64_ROMS}/Dr. Mario 64 (U) [!].v64"
+    ]
+  },
+  "steps": [
+    {
+      "waitFor": {
+        "peek": "0x800ebcf0:4",
+        "equals": 3
+      },
+      "timeoutMs": 90000,
+      "everyMs": 1000
+    },
+    {
+      "press": "Return",
+      "holdMs": 150,
+      "until": {
+        "peek": "0x800ebcf0:4",
+        "equals": 6
+      }
+    },
+    {
+      "press": "Shift_L",
+      "holdMs": 150,
+      "until": {
+        "peek": "0x800ebcf0:4",
+        "equals": 5
+      },
+      "maxTries": 12
+    },
+    {
+      "waitMs": 3000
+    },
+    {
+      "frame": "dm64-1p-level10.png"
+    }
+  ],
+  "ui": "http://localhost:4310/#token=${GAMESLATE_TOKEN}",
+  "settleMs": 0,
+  "expect": {
+    "phase": "in_stage",
+    "locationId": "1-player",
+    "variant": "classic",
+    "counters": {
+      "level": 10,
+      "viruses": 44,
+      "speed": 1,
+      "score": 0
+    },
+    "flags": {
+      "stageClear": false,
+      "gameOver": false
+    }
+  }
+}

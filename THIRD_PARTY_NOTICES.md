@@ -1,0 +1,57 @@
+# Third-party notices
+
+Parts of this repository are derived from other projects' source code. Their licences require
+the notices below to go with that code, including in the built plugin.
+
+## monde-lointain/mariogolf64
+
+The Mario Golf decompilation, <https://github.com/monde-lointain/mariogolf64>. Derived from it:
+
+- `plugin/mario-golf/lz.ts`: Mario Golf's LZ decoder, ported from `DecodeLzChunk`
+  (`src/course/lz_decoder.c`).
+- `plugin/mario-golf/hole.ts`: the hole reader, following `ReadHoleTriangles`
+  (`src/course/hole_builder.c`), `ShrinkMiniGolfHole` and `ShrinkMiniGolfHolePoints`
+  (`src/course/hole_loader.c`) and `ReadAssetFileBounds` (`src/system/asset.c`).
+
+```text
+MIT License
+
+Copyright (c) 2023 monde-lointain
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## mkst/sssv
+
+The Space Station Silicon Valley decompilation, <https://github.com/mkst/sssv> (commit d2690ef),
+by Mark Street and contributors, dedicated to the public domain under CC0 1.0 Universal
+(<https://creativecommons.org/publicdomain/zero/1.0/>). No notice is required; this one records
+where the code came from. Derived from it:
+
+- `plugin/space-station-silicon-valley/level.ts`: the level table and section walk of
+  `load_level_data` and `load_level_data_sections`, the terrain copy of `func_8029ACC8`, and the
+  ground height of `sample_ground_height_at_xz`.
+- `plugin/space-station-silicon-valley/animals.ts`: the animal names, from `include/animals.h`.
+
+The decomp's RNC ProPack unpacker (`rnc.c`, "All Rights Reserved") is not used:
+`plugin/space-station-silicon-valley/rnc.ts` was written in a clean room. One agent read `rnc.c`
+and wrote a prose spec of its behaviour, with no code; a separate agent that never opened any RNC
+source implemented it from the spec. No compiled reference was run against it (running one was
+blocked), so it is checked by RNC's own CRC-16s of the packed and unpacked bytes, which match on
+all 36 level files of the US ROM.

@@ -1,0 +1,85 @@
+{
+  "decomp": "${Q64_DECOMP}",
+  "symbolFiles": [
+    "symbol_addrs.txt"
+  ],
+  "includes": [
+    "common.h",
+    "33D0.h",
+    "1D160.h",
+    "monsters.h",
+    "map_ids.h"
+  ],
+  "clang": {
+    "args": [
+      "--target=mips-unknown-linux-gnu",
+      "-mabi=32",
+      "-fno-pic",
+      "-std=gnu89",
+      "-D_LANGUAGE_C",
+      "-D_MIPS_SZLONG=32",
+      "-ffreestanding",
+      "-nostdinc",
+      "-isystem",
+      "${CLANG_INCLUDE}",
+      "-I.",
+      "-Iinclude",
+      "-Iinclude/2.0H/",
+      "-Iinclude/2.0H/PR",
+      "-Isrc",
+      "-Wno-everything"
+    ]
+  },
+  "symbols": [
+    "gGameMode",
+    "gGameState",
+    "gPlayerMainData",
+    "gPlayerData1",
+    "gNextMap",
+    "gNextSubmap",
+    "gCurrentDay",
+    "gNPCData",
+    "gInventory"
+  ],
+  "offsets": [
+    "PlayerMainData.currHP",
+    "PlayerMainData.maxHP",
+    "PlayerMainData.currMP",
+    "PlayerMainData.maxMP",
+    "PlayerMainData.agi",
+    "PlayerMainData.def",
+    "PlayerMainData.exp",
+    "PlayerMainData.elements",
+    "PlayerPosData.posrot",
+    "PlayerPosData.posrot.rot.y",
+    "EnemyAction.battleData",
+    "MonsterBattleData.posrot",
+    "MonsterBattleData.monster_id",
+    "MapData.rom_start",
+    "MapData.rom_end",
+    "MapData.map_ram_ptr",
+    "MapData.submap_data",
+    "MapData.unk2C",
+    "MapData.num_submaps",
+    "unkSubmapData.unk4",
+    "unkSubmapData.unk8"
+  ],
+  "sizes": [
+    "PlayerMainData",
+    "EnemyAction",
+    "MapData",
+    "unkSubmapData"
+  ],
+  "expectSizes": {
+    "PlayerMainData": "0x4C",
+    "EnemyAction": "0x128",
+    "MapData": "0x44",
+    "unkSubmapData": "0x18"
+  },
+  "constants": {
+    "MAP_MONASTERY": "MAP_MONASTERY",
+    "MAP_NEPTY": "MAP_NEPTY",
+    "SUBMAP_ABBOTS_CHAMBER": "SUBMAP_ABBOTS_CHAMBER",
+    "INVENTORY_BYTES": "sizeof(gInventory)"
+  }
+}

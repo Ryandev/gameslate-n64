@@ -1,0 +1,84 @@
+---
+gameId: f-zero-x
+title: F-Zero X
+builds:
+  - id: CFZE.0
+    label: US N64 ROM (md5 753437d0…)
+    verification: live_played
+map:
+  status: done
+  assetSource: local_rom
+  geometry: vector_surfaces
+  layers: single
+  controls:
+    panZoom: true
+    rotate2d: true
+    tilt3d: false
+  player:
+    position: true
+    heading: true
+    roomOrFloor: false
+  actors:
+    enemies: none
+    npcs: none
+    rivalsOrPlayers: dots
+  pins:
+    exits: false
+    collectiblesOrItems: true
+    objectives: false
+    autoHideCollected: false
+    customNotes: true
+    wayfinding: false
+panels:
+  vitals: [place, lap, energy, raceTime]
+  inventory:
+    items: full
+    equipment: true
+    counters: true
+    icons: none
+  missions:
+    main: true
+    side: false
+    collectibles: false
+  reference: [cups, classes]
+  timelines: false
+  ai:
+    stateFacts: true
+    chips: true
+    curatedHints: false
+    wayfindNudges: false
+---
+
+# F-Zero X
+
+## Builds & Asset Extraction
+
+- **Supported Build (`CFZE.0`)**: US N64 ROM (`md5 753437d0…`), built byte-identically by the `fzerox` decomp (`tools/fzx-addresses.json`, `Racer` `0x3A8`).
+- **Asset Extraction (`gameslate extract-assets f-zero-x`)**: Evaluates each course's cardinal spline control points, per-point tensions, left/right track radii, banking, and shape (`course.c`, `plugin/f-zero-x/course.ts`) across all 24 cup courses + Death Race.
+
+## Map
+
+- **Geometry & Camera**: Top-down track ribbon (`vector_surfaces`) shaded by track cross-section (road, pipe/tunnel, cylinder/half-pipe, jump/air) and elevation, with rough dirt strips, ice slip zones, guardrail vs guardrail-less drop-off edges, green pit-zone edges, jump ramp plates, directional boost-pad chevrons (including on pipe/cylinder/half-pipe walls), and 6-mine landmine clusters (`course_gadgets.c`), recentered and started after the start-line segment exactly as the race engine lays it out. Supports pan/zoom and 2D rotation.
+- **Live Entities**: Player 1's machine (`segmentPositionInfo.pos`, heading from `trueBasis.x`) and all active rival/player machines (`gRacers`, named by pilot with `(P2)`..`(P4)` in VS; retired/destroyed machines omitted).
+- **Pins**: Start/finish line, pit recharge zones, and custom player map notes.
+
+## Vitals, Inventory, Missions & Reference
+
+- **Vitals**: Place, lap (`1/3`, omitted in Death Race), energy vs max energy, race timer, mode (GP, Practice, Time Attack, Death Race, VS), and difficulty class.
+- **Inventory**: Pilot and machine (`equipped`, including Super Falcon / Super Stingray / Super Cat).
+- **Missions**: Jack, Queen, King, and Joker Cup missions with Novice / Standard / Expert / Master steps (`gCupNumDifficultiesCleared`).
+- **Time Attack records**: each cup course's best race time and best lap (`gCourseInfos[course].timeRecord[0]` and `.bestTime`, ms, copied from the save by `Save_LoadCourseRecord` at boot), as counters, and how many courses have one. The AI gets them written as the records screen does (`1'23"456`): the count everywhere, and the course's own record while racing it. A "Beat my record here" chip shows in Time Attack on a course with a record. Untracked until the save has loaded (the bss reads 0 before, which no time can be), and while `Save_Load` is part way through copying the courses in order; a never-loaded course with loaded ones after it throws.
+- **Reference & AI**: Cups/courses and difficulty classes, live race telemetry facts, and course tips and record chips.
+
+## Known Gaps
+
+- Procedurally generated X Cup courses (`x-cup-1`..`6`) and 64DD edit courses have no static ROM track to extract.
+- X Cup completion is not stored in `gCupNumDifficultiesCleared`.
+- Which pilots have won each cup (the machine select's cup marks) lives only in the save (`CupSave.cupCompletion`) and in menu object buffers while a menu is open (`Save_UpdateCupSave`), never in fixed RAM, so it isn't read.
+- The records have no inventory layout: 48 cards would bury the race. They're duration counters (shown as 1'23"456, sdk 0.3.13) that the AI facts and a chip can read.
+
+## Verification
+
+- **Records, 2026-12-04**: a blank movie booted in BizHawk 2.9.1 (Mupen64Plus) with an empty save: from frame 60 through the attract race at 1799, all 24 courses read `MAX_TIMER` (3599999) for all five race times and the best lap, at the generated stride (`CourseInfo` 0xF0, the next symbol `gSegmentChunks` sitting 56 × 0xF0 on). A set record is tested against synthetic memory only (morning check: a Time Attack run).
+
+- Verified live in RetroArch on Mute City GP (472/472 sampled machine positions across all 30 racers landed inside the drawn ribbon, headings within 1° median; `map.test.ts`) and in Gopher64 attract races.

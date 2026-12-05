@@ -1,0 +1,103 @@
+---
+gameId: doom-64
+title: Doom 64
+builds:
+  - id: NDME.0
+    label: US N64 ROM (sha1 799a588d…)
+    verification: tas_verified
+map:
+  status: done
+  assetSource: local_rom
+  geometry: vector_surfaces
+  layers: single
+  controls:
+    panZoom: true
+    rotate2d: true
+    tilt3d: false
+  player:
+    position: true
+    heading: true
+    roomOrFloor: false
+  actors:
+    enemies: dots
+    npcs: none
+    rivalsOrPlayers: none
+  pins:
+    exits: true
+    collectiblesOrItems: true
+    objectives: false
+    autoHideCollected: true
+    customNotes: true
+    wayfinding: false
+panels:
+  vitals: [health, armor, bullets, shells, cells, rockets, kills, items, secrets]
+  inventory:
+    items: full
+    equipment: false
+    counters: true
+    icons: none
+  missions:
+    main: false
+    side: false
+    collectibles: false
+  reference: [levels]
+  timelines: false
+  ai:
+    stateFacts: true
+    chips: true
+    curatedHints: false
+    wayfindNudges: false
+---
+
+# Doom 64
+
+The level and skill, the status bar, the weapons, keys and artifacts held, the level's kills,
+items and secrets, and a map of each level built from the player's ROM, with the player and the
+monsters still alive on it.
+
+## Builds & Asset Extraction
+
+- **Supported Build (`NDME.0`)**: the US N64 ROM, version 1.0 (`sha1 799a588d…`).
+  - **Addresses** come from Erick194's DOOM64-RE, the reverse-engineered source for this ROM, which notes each global's address (`gameskill`, `gamemap`, `players[]`, `demoplayback`). The RE is GPL-3.0: only facts come from it (addresses, struct offsets, level names, the four base ammo limits), no code. The `player_t` offsets are `offsetof` on its struct. The ROM's own code agrees: `P_Start` reads `gamemap` and `players[0].cheats` at those addresses and sets `DrawerStatus` (0x8005A470, which the RE leaves unaddressed). The GameShark leads name the low byte of each word (`addresses.ts`).
+  - **Version 1.1** (`NDME.1`) moves the player block by +0xB0 (the leads' V1.1 list); it isn't supported yet.
+- **Asset Extraction** (`assets.ts`, from the player's US 1.0 ROM; nothing from it is committed): the ROM's WAD sits at ROM 0x63D10, the offset `W_Init` (0x8002BEC0) DMAs it from. Each level is a `MAPxx` lump packed with Doom 64's own compression (an adaptive Huffman code feeding a sliding-window copy, `DecodeD64` in the RE's `decodes.c`), holding a WAD of its own whose lumps are read as `P_SetupLevel` reads them (`p_setup.c`, layouts in `doomdata.h`). `decompress.ts` is a clean-room decoder: written from a prose description of the format by an agent that never saw the RE's code (the RE is GPL-3.0), and checked as a black box against the RE's C decoder built on the dev machine (not committed). On 2026-12-05 it unpacked all 33 `MAPxx` lumps byte-for-byte as that decoder did, and refused every corrupted lump it refused. Its tests use streams from a test-only encoder written from the same description (`decompress.encode.ts`). Its counts are shorts, as in the game: in MAP07 the root's count steps past the rescale point and wraps, and a decoder with wider counts unpacks MAP07 wrong.
+
+## Map
+
+- **Geometry & Camera**: each level from above as its automap draws it (`am_main.c`, `AM_DrawLine`): floors filled from each subsector's leaf outline (the LEAFS lump), secret sectors (`MS_SECRET`) and damaging floors in their own colours, and sectors flagged `MS_HIDESSECTOR` left out; walls, steps (two-sided lines between different heights), lines that do something (yellow), key-locked lines in their key's colour, exits green and secret exits purple (by the line's special or its macro's actions; an exit beats a key lock). Lines flagged `ML_DONTDRAW` aren't drawn, secret doors (`ML_SECRET`) draw as walls, and lines flagged `ML_HIDEAUTOMAPTRIGGER` draw as the wall or step they're built as, with no exit, key or trigger colour, as on the automap (so the map doesn't give a hidden secret exit away). One layer per level, Doom's +y up.
+- **Live Entities**: the player's body (`players[0].mo`): its position, height and heading (Doom's angle, anticlockwise from east). The monsters still alive (in the `mobjhead` ring, `MF_COUNTKILL` and `MF_SHOOTABLE` with health left), by name; in a level the list is always sent, empty when none is alive. A thing counted as a kill (`MF_COUNTKILL`) of a type the monster table lacks throws. The ring is walked while the emulator runs, so a walk that hits a broken link (out of RAM, or round a loop) is retried once from `mobjhead`; broken twice running, it throws. Both only in a level (`DrawerStatus` 1, no demo): in the menus `players[0].mo` can point at a freed body.
+- **Pins**: the player's start, each exit and secret exit, and each key with the skills it's placed on (a key thing's skill bits, as the ROM's `P_SpawnMapThing` tests them: `MTF_EASY` the two easiest skills, `MTF_NORMAL` I own Doom!, `MTF_HARD` Watch me die!). A key's pin is hidden on the skills it isn't placed on, and counts as collected once the key is held.
+## Vitals, Inventory, Missions & Reference
+
+- **Phase**: the title screen and the attract demos (both play as demos, `demoplayback`) read as the title; `DrawerStatus` tells a level (1) from the menus (0) and the story text or finale (2, 3). The pause and options menus inside a level keep it at 1, so they read as the level.
+- **Place**: the level, by the game's own name and number (Staging Area (MAP01) … Hectic (MAP32)).
+- **Skill**: Be Gentle!, Bring it on!, I own Doom!, Watch me die!
+- **Status bar**: health and armor (0–200), and the four ammo types with what can be carried (doubled by the backpack). A value outside the game's limits throws.
+- **Inventory**: the weapons, the six keys, the three artifacts and the backpack.
+- **This level**: kills, items and secrets found.
+- **Reference**: the levels by number.
+- **AI**: the level, skill, status bar and keys as facts; a chip at 25 health or less, one medikit's worth, while alive, and one asking where the level's secrets are.
+
+## Known Gaps
+
+- **The level totals** (how many kills, items and secrets a level has) aren't read, so the counts have no percentage. The RE's addresses for `totalkills`, `totalitems` and `totalsecret` (0x80077D4C, 0x80077D58, 0x80077E18) read 0 in every MAP01 snapshot, so they're wrong for this ROM. The totals can't bound the counts anyway: monsters a level spawns count as kills but not in the total.
+- **The counts have no upper bound**, so a wrong offset there would read as a large count rather than throw. Their offsets rest on `offsetof`; the HUD never shows them, and on MAP01 the replay read only 0–3.
+- **Between levels the inventory is empty**: the stats screen, the story text and the menus don't read `players[0]` (after Quit Game it still holds the last game's player), so the weapon and key grids show nothing held there.
+- **The stats screen after a level** reads as the menus (`DrawerStatus` is 0 there).
+- **Checked on MAP01 only**: the replay desynced (below), so the other levels' numbers rest on the source, not the screen.
+- **The title and attract demos are unchecked on screen**: no snapshot caught `demoplayback` at 1 (frame 501 was still loading the title), so the title phase rests on the RE's address.
+- **Not confirmed live**: confirmed against a TAS replay only (`tas_verified`). A live run on the PC makes it `live_route`.
+- **The map is checked on MAP01 only**: the other 31 levels unpack, parse and draw, but no snapshot stood in them.
+- **Items, weapons and secrets aren't pinned**: only the start, the exits and the keys.
+- **The stricter level checks (2026-12-05) haven't met the ROM yet**: MACROS' total word (read as the sum of the macros' action counts), a two-sided line needing a back sidedef, a seg side of 0 or 1, and a counted kill needing a known type all throw, and were checked on synthetic data only. The `D64_ROM` and `D64_SNAPSHOTS` runs above show whether real levels and monsters pass them.
+- **Monsters a level spawns later** (`MTF_SPAWN`) show once spawned, like any other; their pins aren't drawn beforehand.
+
+## Verification
+
+- `source.test.ts` drives the decoder with synthetic memory at `addresses.ts`, the body and the `mobjhead` ring included.
+- `decompress.test.ts` unpacks a stream the RE's own encoder made from bytes we wrote (`decompress.fixture.ts`: every offset range and a rescale); `wad.test.ts`, `level.test.ts` and `map.test.ts` read and draw a synthetic level (`synthetic-wad.ts`). `map.test.ts` also runs the extractor over a synthetic US 1.0 ROM (a WAD at 0x63D10 holding a plain MAP01), and tables each line colour and floor fill branch.
+- **Against the ROM** (`D64_ROM=<rom> yarn vitest run plugin/doom-64`): every level builds, schema-valid. With `D64_SNAPSHOTS=<the replay's snapshot folder>` too, the player and every live monster read by the plugin's own reader stand on a drawn floor in every snapshot taken in a level: 30 snapshots of MAP01 (frames 2500-86094), the player and 21-55 monsters each, on 2026-12-05.
+- **Heading**: the game's own code fixes the convention (`P_Thrust` moves along (cos, sin) of `mo->angle`; `AM_DrawThings` points the automap arrow that way with +y up). In the replay, frame 57500's momentum ran at 30.4° with the body's angle at 30.1° (straight forward); frame 2500 faces 99.6° (north) with a ledge running along the right of the screen, and the map draws that room's only step line along its east side.
+- **TAS replay, 2026-12-04**: TASVideos 3799M (submission 6051S; Headshot, made on BizHawk 1.11.5, the same ROM), replayed to its end (frame 86094) in BizHawk 2.2.1 by `gameslate drive tas --emulator bizhawk`, with a snapshot every 2500 frames and at each change of `gamemap`.
+  - **Desynced**: on the newer BizHawk the inputs fell into the menus (pause, Control Pad, Quit Game), so the run stayed on MAP01. It still showed the title loading (`gamemap` 33 at frame 501), MAP01 (`gamemap` 1), and the status bar.
+  - **Screens** (BizHawk's `bizhawk.png`): health matched the HUD at 63, 64, 100, 75, 48, 26, 12, 2 and 0 (dead); bullets at 43, 105 and 135; shells at 7; the shotgun's pickup message turned its `weaponowned` on. The pause and options menus read `DrawerStatus` 1.

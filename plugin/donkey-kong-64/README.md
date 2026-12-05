@@ -1,0 +1,119 @@
+---
+gameId: donkey-kong-64
+title: Donkey Kong 64
+builds:
+  - id: NDOE.0
+    label: US N64 ROM (sha1 cf806ff2…)
+    verification: live_route
+map:
+  status: open
+  assetSource: none
+  geometry: none
+  layers: none
+  controls:
+    panZoom: false
+    rotate2d: false
+    tilt3d: false
+  player:
+    position: true
+    heading: true
+    roomOrFloor: false
+  actors:
+    enemies: none
+    npcs: none
+    rivalsOrPlayers: none
+  pins:
+    exits: false
+    collectiblesOrItems: false
+    objectives: false
+    autoHideCollected: false
+    customNotes: false
+    wayfinding: false
+panels:
+  vitals: [health, coins, goldenBananas]
+  inventory:
+    items: partial
+    equipment: false
+    counters: true
+    icons: none
+  missions:
+    main: false
+    side: false
+    collectibles: false
+  reference: []
+  timelines: false
+  ai:
+    stateFacts: true
+    chips: true
+    curatedHints: false
+    wayfindNudges: false
+---
+
+# Donkey Kong 64
+
+## Builds & Asset Extraction
+
+- **Supported Build (`NDOE.0`)**: US N64 ROM (`sha1 cf806ff2…`), the ROM the Unstripped/decomp_dk64 decompilation rebuilds byte for byte.
+  - **Addresses** come from its `symbol_addrs.us.txt`.
+  - **Offsets, sizes, the map ids and the kong ids** come from a clang probe of `common.h` and `actor.h` (`tools/dk64-addresses.json`), with `expectSizes` pinning `Actor` (0x178), `PlayerInventory` (0x306) and `KongInventory` (0x5E).
+  - **`MENU_MODE_DEMO`** (3) is declared in `src/global/117190_menu_transition.c`, which the header probe can't reach, so `source.ts` names it with that citation.
+- **Asset Extraction**: None yet.
+
+## Map
+
+- **Open**: the kong's position (`*gPrimaryPlayerActor`) and facing (`Actor.yaw`, a 12-bit angle shown in degrees) are read, but no map is drawn yet (`docs/maps-backlog.md`).
+
+## Vitals, Inventory, Missions & Reference
+
+- **Place**: `gCurrentMap`.
+  - **Named maps**: the 126 maps `enum MapId` names keep their own location.
+  - **Named maps** keep their place through cutscenes and menus too (the DK Rap, the level intros, which also hold the game-over screen, the main menu); only the attract demo, on a borrowed map, reads "the menus".
+  - **Unnamed maps**: the other 95 of the 221 are placed in their world, "somewhere in Jungle Japes". The world comes from the game's own map → world table (`gMapHubWorldIndex`), read live from RAM so no game data is copied here.
+- **Phase**:
+  - **Loading**: a screen transition (`gGameMode` 6), and the frames a map loads behind a held black screen (`gScreenRenderFlags` bit 0 with `gScreenFadeProgress` at 31.0, the test the main loop makes before it draws nothing and counts `gMapLoadCountdown` down). The kong isn't placed yet on those frames.
+  - **Title**: the startup screens (`MAP_STARTUP`).
+  - **Menu**: the main menu, and the attract demo (`gMenuCurrentMode` 3), which plays a recorded run through a real map.
+  - **Cutscene**: the cutscene maps (world 11: the intro story, the DK Rap, the level intros), a camera path (`gGameMode` 1), or the cutscene render bit (`gScreenRenderFlags` 0x10), as `camIsCutsceneActive` tests.
+  - **Paused**: `gGlobalPauseFlags` bit 1.
+  - **Multiplayer**: variant `multiplayer` when `gPlayerCount` is 2 or more.
+  - **Before the first map**: no state. `gCurrentMap` is BSS and reads 0, the test map, until boot loads `MAP_STARTUP`.
+- **The kong**, in play (`gGameMode` 0, with a player actor), from P1's `gPlayerInventoryTable[0]`:
+  - **Kong**: `gPlayerCharacterId[0]`, including Krusha, Rambi and Enguarde.
+  - **Health**: the melon pips. The most is melons × 4, or × 10 in multiplayer (`healthGetPerMelon`).
+  - **Coins**: the kong's own coin row. As Rambi or Enguarde the row isn't the kong's, so coins are left out.
+  - **Ammo, oranges, film**: as stored.
+  - **Crystal coconuts**: the ability energy ÷ 150, rounded up, as the HUD shows it.
+  - **Golden bananas**: kongs 0–4 over all 14 world slots, the pause menu's total.
+- **The save file**, once a file is chosen (through its loads and cutscenes too, not on the startup screens, main menu or demo), counted as the pause menu counts it (`save.ts`, `hudPauseMenuRefreshTotals`):
+  - **Where**: file flag *n* is bit *n* & 7 of byte *n* >> 3 (`flagGet`) of the file's slot in `sEepromSlotBuffer`. The slot is the sector `gEepromSectorSlot` maps `gEepromCurrentSlot` to, each `EEPROM_SLOT_BITS` / 8 bytes long (0x1AC from `gModelCountTotal`). A save swaps sectors (`eepromCopySlot`), so the sector is looked up on every poll.
+  - **Keys 1–8** (`gWorldClearedFlags`), **kongs freed** (`sPauseKongTables`: Diddy, Lanky, Tiny, Chunky; DK is never caged), and the **Nintendo and Rareware Coins** (the pause menu's two single flags) are items, shown in slot grids.
+  - **Counts** against the pause menu's totals: battle crowns (`sPauseCrownFlags`, of 10), banana medals (40 from flag 0x225), Banana Fairies (20 from 0x24D) and blueprints turned in at Snide's (40 from 0x1FD, one bonus-barrel second each in `menuCalculateBonusDuration`).
+  - **Not in multiplayer**: the game plays it on a scratch slot (`eepromGetSectionBuffer`).
+  - **Flag ids** are the decomp's own tables. ScriptHawk's MIT `dk64_flags.lua` names the same ids (keys, kongs, crowns, medals, fairies, blueprints turned, coins), a cross-check only: no names are copied.
+- **AI**: chips for a hint in this place and for low health.
+
+## Known Gaps
+
+- No map yet (see above).
+- Colored bananas aren't read. The HUD's world for them resolves a shop or bonus map through the previous saved map (`mapGetHubWorldIndex`), which isn't followed yet.
+- The arcade game and Jetpac read `in_stage` at their place, with no counters.
+- No save flag past the Training Grounds has been seen set in a run (the one TAS desyncs there): the collectibles' ids rest on the decomp's tables, not a replay.
+- Blueprints picked up but not yet turned in aren't counted: the pause menu doesn't count them either.
+- A poll that lands inside a save's sector swap (`eepromCopySlot`'s three XORs, a few instructions) sees a sector repeated and throws for that poll.
+- Homing ammo isn't shown: the pause menu shows plain ammo.
+- In multiplayer only P1 is read.
+
+## Verification
+
+- `source.test.ts` drives the decoder with synthetic memory laid out by `addresses.ts`.
+- **Run on 2026-12-03** (RetroArch 1.22.2 + mupen64plus-next on the dev machine, the US ROM, driven over the network RetroPad, RAM read with `READ_CORE_MEMORY`):
+  - **Attract and menus**: the DK Rap read `cutscene`, the main menu read `menu`, and the attract demo in Jungle Japes read `menu` once `gMenuCurrentMode` was read. Before that the demo read `in_stage`, which is why the source reads it.
+  - **Demo movement**: during the attract demo, DK's actor (`actorType` 2) moved from x 1788 to 1635 and its yaw changed, read through `gPrimaryPlayerActor`.
+  - **A new game**: the intro story (maps 0x99, 0xAC, 0x98) read `cutscene`. The opening map, 0xAB (world 7), read `in_stage` at `dk-isles-elsewhere` with DK's actor, 4/4 health, 1 melon and no coins or bananas. Start read `paused`, and Start again read `in_stage`.
+  - **Not seen**: the stick didn't move DK on the opening map, with the stick mask open and the screen black in RetroArch's capture. Walking in real play is still to check.
+- **TAS replay on 2026-12-03** (theballaam96's "no levels early", TASVideos 7165S, made on BizHawk 1.12.1, replayed by `gameslate drive tas --emulator bizhawk` on 2.9.1 with the interpreter: its own dynarec setting sat at frame 0). The copy stayed in sync through the Training Grounds, Cranky's Lab and the dive and vine barrels, then lost a life and reached the game over at frame 10031. Of its 55 snapshots:
+  - **In play**: frame 8600 read `in_stage` in the Training Grounds, with DK walking there in BizHawk's screenshot.
+  - **Cutscenes**: the entry cutscenes (Cranky's Lab's title card, the vine barrel's letterboxed camera) read `cutscene`.
+  - **The menus**: the startup screens, the DK Rap, the demo and the main menu read as such. So did the game over on the level-intro map.
+  - **The save** (the 22 snapshots of a later replay of the same movie, 2026-12-05): in each, `gModelCountTotal` read 1700 (0x1AC-byte slots), and file 0 was in sector 0 or, after a save, sector 3 (`gEepromSectorSlot` 3,1,2,0). The file's set flags (0x17A, 0x17F, 0x182, 0x183, 0x309, 0x314) grew as the run went and stayed the same whichever sector held the file. No collectible flag was set, so every count read 0, as it should for a run that ends in the Training Grounds.
+  - **Map loads**: for the first 30 or more frames of every map, the screen was black and the kong sat at a placeholder (700, 0, 70) while the pack read `in_stage`. Those frames now read `loading`, which is the held-black test above.

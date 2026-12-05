@@ -1,0 +1,91 @@
+/*
+ * Castlevania: Legacy of Darkness, US (ROM header ND4E, version 0; sha1 879ead98…). No
+ * decompilation covers this game, so every address was found from a TAS replay
+ * (`memory-offsets.md`, "addresses found from TAS runs"): TASVideos 10360S, zggzdydp's "Cornell"
+ * run (BizHawk 2.9.1, the same ROM), replayed on 2026-12-04 by `gameslate drive tas --emulator
+ * bizhawk`, with snapshots every 3000 frames, at each change of the map id, and 240 frames after
+ * each change (when the stage's title card shows). The leads came from the GameShark codes at
+ * https://almarsguides.com/retro/walkthroughs/N64/Games/CastlevaniaLegacyOfDarkness/Gameshark/
+ * (read with `gameslate drive codes`); each value below was then checked against BizHawk's
+ * screenshot of the frame. Hand-written: each address carries its evidence.
+ */
+
+export const ADDRESSES = {
+    /*
+     * u16, 10000 when full. The health bar matched it: full at 10000 (frames 3000 onward), about
+     * 44% at 4445 (28518), two thirds at 6667 (42000), empty at 1 (15000, a low-health stretch
+     * of the run); it fell and refilled 10 times in the series. GameShark "Health" 811CAB3A.
+     */
+    health: 0x801cab3a,
+    /*
+     * u8. The HUD's jewel count matched it at 5 (3000), 0 (9000), 50 (24000), 53 (28518), 59
+     * (42000), 77 (33000) and 48 (57000); it changed in 22 of the series' steps. GameShark "Red
+     * jewels" 801CAB45.
+     */
+    jewels: 0x801cab45,
+    /*
+     * u8, the stage loaded (GameShark "Level modifier" 801CAE79). Each title card read 240 frames
+     * after a change named the stage the GameShark list gives for the id: Foggy Lake 0x10
+     * (1275), Forest of Silence 0x00 (7517), Castle Wall 0x02 (20320), Villa 0x03 (31910), The
+     * Outer Wall 0x2A (40188), Art Tower 0x25 (45555), Tower of Ruins 0x23 (53303), Tower of
+     * Science 0x21 (67229), Duel Tower 0x27 (77532), Tower of Execution 0x1E (83598), Tower of
+     * Sorcery 0x1D (92452), Room of Clocks 0x1B (98358), Clock Tower 0x17 (98715), Castle Keep
+     * 0x14 (114096). It changed in 45 of the series' steps.
+     * It is the map the game is going to: it changes when a transition starts, while the old room
+     * is still drawn (frames 5292, 31670, 39948 and 87808 show the old room with this byte already
+     * on the next map). `currentMap` changes when the new room is in.
+     */
+    map: 0x801cae79,
+    /*
+     * u8, the map the player is in. Found by a search of every byte for one that holds the
+     * previous map at the 37 snapshots taken as `map` changed (where BizHawk's screen still shows
+     * the old room, e.g. frames 5292, 31670, 39948, 87808) and `map`'s value at the 47 snapshots
+     * between changes with the same player model before and after: it is the only byte that does.
+     * It equals `map` at all 14 title-card frames above.
+     */
+    currentMap: 0x801cab91,
+    /*
+     * u32, a pointer to the player's model (the struct the game draws him from). In the 87 play
+     * snapshots with a room in (title byte 0, `map` = `currentMap`, not a story scene) it pointed
+     * into RAM, and the model's position at `PLAYER_MODEL.position` equalled:
+     * - the newest entry of the game's own 30-entry trail of the player's positions (f32 x, y, z
+     *   from 0x801CAC34, next-slot index s16 at 0x801CAC32) in 78 of them. The rest are the first
+     *   frame after a spawn (5532, the trail reset) and the final battle and ending (120000 on),
+     *   where the trail stops;
+     * - the translation row of the model's own matrix (+0xA8) in 71 (the matrix lags a frame while
+     *   he moves);
+     * - the height of a floor triangle under him in the map's own display lists (read from the
+     *   ROM on the dev machine, nothing committed), to the unit, in 18 of them away from the
+     *   origin (9000: y 0 on Forest of Silence's ground; 15000: y -250 in the forest's pit;
+     *   45000: y 710 on top of The Outer Wall; 70775: y 760 in the Tower of Science). The other
+     *   rooms place most of their floors at run time (README, Known Gaps).
+     * A new model is made for each room: the pointer changed at every room change.
+     */
+    playerModel: 0x801cac20,
+    /*
+     * u8, 0x2C from the Konami logo through the title and player select, 0 once a game starts.
+     * Found by a search of the series for a byte constant on the title (frames 157-1035) and
+     * different through play, then watched through the whole movie (`--watch 0x800C616B:1`): it
+     * changed twice, 0 to 0x2C at frame 26 (boot) and 0x2C to 0 at 1064 (Foggy Lake's start), and
+     * held 0 through all 116 play snapshots, the ending and its scenes to frame 155092. The run
+     * never returns to the title, so a return (after a game over) isn't confirmed.
+     */
+    titleScene: 0x800c616b,
+} as const;
+
+/* Fields of the model `playerModel` points to (TAS 10360S). */
+export const PLAYER_MODEL = {
+    /* f32 x, y, z (y up); the evidence is under `playerModel` */
+    position: 0x50,
+    /*
+     * u16 yaw θ, a full turn in 65536. It matched the rotation of the model's own matrix (row 0
+     * at +0x78 is (cos θ, 0, −sin θ) times the model's scale) within 1° in 85 of the 87 play
+     * snapshots; the other two (30000, 84000) caught him turning. In 36 of the 48 snapshots where
+     * the trail shows him moving 5 units or more over 5 entries, he moved along θ + 90° measured
+     * as atan2(dx, dz), within 2°: he faces (cos θ, −sin θ) in x and z. The other 12 caught him
+     * turning, knocked back or stepping back (117000: turned round, 180° off).
+     */
+    yaw: 0x5e,
+    /* bytes read from the model: up to the end of the yaw */
+    readBytes: 0x60,
+} as const;

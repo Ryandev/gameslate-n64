@@ -1,0 +1,79 @@
+---
+gameId: mario-kart-64
+title: Mario Kart 64
+builds:
+  - id: NKTE.0
+    label: US N64 ROM (sha1 579c48e2…)
+    verification: live_route
+map:
+  status: done
+  assetSource: local_rom
+  geometry: vector_surfaces
+  layers: single
+  controls:
+    panZoom: true
+    rotate2d: true
+    tilt3d: false
+  player:
+    position: true
+    heading: true
+    roomOrFloor: false
+  actors:
+    enemies: none
+    npcs: none
+    rivalsOrPlayers: dots
+  pins:
+    exits: false
+    collectiblesOrItems: true
+    objectives: false
+    autoHideCollected: false
+    customNotes: true
+    wayfinding: false
+panels:
+  vitals: [place, lap, raceTime]
+  inventory:
+    items: full
+    equipment: true
+    counters: true
+    icons: none
+  missions:
+    main: true
+    side: false
+    collectibles: false
+  reference: [cups, items, modes]
+  timelines: false
+  ai:
+    stateFacts: true
+    chips: true
+    curatedHints: false
+    wayfindNudges: false
+---
+
+# Mario Kart 64
+
+## Builds & Asset Extraction
+
+- **Supported Build (`NKTE.0`)**: US N64 ROM (`sha1 579c48e2…`), matched byte-for-byte by `n64decomp/mk64` (`tools/probe-mk64.c`).
+- **Asset Extraction (`gameslate extract-assets mario-kart-64`)**: Unpacks `gCourseTable` MIO0 segments and packed display lists (`displaylist_unpack`) to extract the exact collision mesh (`course_generate_collision_mesh`) for all 20 courses (16 Grand Prix + 4 Battle).
+
+## Map
+
+- **Geometry & Camera**: Top-down collision surfaces (`vector_surfaces`) filled by surface material (road, dirt, sand, grass, snow) and shaded lighter by elevation, with wall lines, racing splines, pan/zoom, and 2D rotation. Extra-mode mirrored courses render unmirrored with player/rival coordinates unmirrored to match.
+- **Live Entities**: Player 1's kart position and heading, plus all rival/player karts on the track.
+- **Pins**: Start/finish line, each row of item boxes, and custom player map notes.
+
+## Vitals, Inventory, Missions & Reference
+
+- **Vitals**: Current place, lap, race time, lap splits, CC class, and mode.
+- **Inventory**: Active driver, currently held item (`equipped`), and best 3-lap Time Trial records per course (`gSaveData`).
+- **Missions**: 16 Grand Prix cup missions across 50cc, 100cc, 150cc, and Extra (bronze/silver/gold steps; Extra unlocks once every 150cc cup has gold).
+- **Reference & AI**: Cups/courses, item table, classes/scoring rules, live race facts, and course/item prompt chips.
+
+## Known Gaps
+
+- Only the US ROM (`NKTE.0`) is supported.
+- 2P–4P splitscreen tracks Player 1's HUD/item state; other karts appear as map markers.
+
+## Verification
+
+- Verified live in Gopher64 and via `verify/mk64-gp-start.json` (passed unattended, matching HUD place, lap, race time, held Red Shell, and Luigi Raceway track positions).

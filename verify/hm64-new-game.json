@@ -1,0 +1,66 @@
+{
+  "game": "harvest-moon-64",
+  "gameslate": "${GAMESLATE}",
+  "emulator": {
+    "command": [
+      "${GOPHER64}",
+      "${N64_ROMS}/Harvest Moon 64 (U) [!].z64"
+    ]
+  },
+  "steps": [
+    {
+      "press": "Return",
+      "holdMs": 150,
+      "until": {
+        "peek": "0x8020564a:2",
+        "equals": 50,
+        "times": 2
+      },
+      "maxTries": 90
+    },
+    {
+      "press": [
+        "Shift_L",
+        "Up",
+        "Shift_L",
+        "Return",
+        "Shift_L"
+      ],
+      "holdMs": 150,
+      "until": {
+        "state": {
+          "phase": "in_stage"
+        },
+        "times": 3
+      },
+      "maxTries": 400
+    },
+    {
+      "waitMs": 2000
+    },
+    {
+      "frame": "hm64-new-game.png"
+    }
+  ],
+  "ui": "http://localhost:4310/#token=${GAMESLATE_TOKEN}",
+  "settleMs": 0,
+  "expect": {
+    "phase": "in_stage",
+    "locationId": "house",
+    "variant": "spring",
+    "counters": {
+      "gold": 300,
+      "year": 1,
+      "day": 3,
+      "hour": 6,
+      "stamina": 100,
+      "maxStamina": 100,
+      "affection_maria": 0,
+      "toolLevel_sickle": 0,
+      "toolLevel_hoe": 0,
+      "toolLevel_ax": 0,
+      "toolLevel_hammer": 0,
+      "toolLevel_watering_can": 0
+    }
+  }
+}

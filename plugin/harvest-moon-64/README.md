@@ -1,0 +1,83 @@
+---
+gameId: harvest-moon-64
+title: Harvest Moon 64
+builds:
+  - id: NYWE.0
+    label: US N64 ROM (sha1 90631460…)
+    verification: live_route
+map:
+  status: done
+  assetSource: local_rom
+  geometry: vector_surfaces
+  layers: single
+  controls:
+    panZoom: true
+    rotate2d: true
+    tilt3d: false
+  player:
+    position: true
+    heading: true
+    roomOrFloor: false
+  actors:
+    enemies: none
+    npcs: dots
+    rivalsOrPlayers: none
+  pins:
+    exits: true
+    collectiblesOrItems: false
+    objectives: false
+    autoHideCollected: false
+    customNotes: true
+    wayfinding: false
+panels:
+  vitals: [gold, stamina, year, day, hour, weather]
+  inventory:
+    items: full
+    equipment: false
+    counters: true
+    icons: none
+  missions:
+    main: true
+    side: true
+    collectibles: false
+  reference: [bachelorettes]
+  timelines: false
+  ai:
+    stateFacts: true
+    chips: true
+    curatedHints: false
+    wayfindNudges: false
+---
+
+# Harvest Moon 64
+
+## Builds & Asset Extraction
+
+- **Supported Build (`NYWE.0`)**: US N64 ROM (`sha1 90631460…`), matched by `harvestwhisperer/hm64-decomp` (`tools/hm64-addresses.json`, `Player` `0x78`, `Entity` `0x6C`, `npcInfo` `0x28`).
+- **Asset Extraction (`gameslate extract-assets harvest-moon-64`)**: Decodes `loadMapAddresses` (`0x8002CFD4`) and reads uncompressed `MapGrid`, mesh `yOffset`/`fallbackHeight`, `TerrainQuad` heights, and `gridToLevelInteractionIndex` across all 47 playable locations.
+
+## Map
+
+- **Geometry & Camera**: Tile-grid floorplans (`vector_surfaces`) shaded by modal ground baseline into water/barrier, ground, terrace, and structure bands, stroked with `entity.c`'s 24-unit collision-step walls, supporting pan/zoom and 2D rotation.
+- **Live Entities**: Pete's per-frame position from `entities[0].coordinates` (`ENTITY_PLAYER`), world-compass heading (`gPlayer.direction`, independent of L/R farm camera rotation), and all active loaded villagers (`npcs` + `entities` on `gBaseMapIndex`) with names and headings. Background cutscene watchers (`mine-2`, Winter Cave, 5 PM Farm) keep live map tracking active unless `ENTITY_MAP_SPACE_INDEPENDENT` is set.
+- **Pins**: Doorways/area exits (`levelInteractions.c`), Shipping Bins, and custom player map notes.
+
+## Vitals, Inventory, Missions & Reference
+
+- **Vitals & Counters**: Season (`variant`), year, day, 24h clock, weather, gold, stamina vs `gMaximumStamina`, tool in hand, upgrades of all 5 upgradable tools (`sickle`..`watering_can`), item carried in hands, and affection (`0..255`) for Maria, Popuri, Elli, Ann, and Karen.
+- **Inventory**: the tools Pete owns, from the rucksack's `toolSlots` plus `currentTool` (the game's loops run `MAX_TOOL_SLOTS_RUCKSACK` = 9 over the 8-byte array, so the ninth is the tool in hand) and the house's `gToolboxSlots` (32), as `checkHaveTool` counts them; the 21 key items in `keyItemSlots` (24); and the rucksack's goods in the 8 `belongingsSlots`. `addItemToRucksack`'s ninth slot is `heldItem`, whatever is in Pete's hands (a baby, an animal, a tavern drink, ids `items.h` leaves unnamed), so it stays the Carrying counter; the goods slots hold only `ITEM_RUCKSACK_STORABLE` items (`items.c` `itemFlags`), all named. Every slot is an `items.h` id, 0 where empty (`acquireKeyItem`, `storeTool` and `addItemToRucksack` fill the first 0); an id `items.h` doesn't name throws. Tools and key items are slot grids; the AI gets all three lists. Names are `items.h`'s identifiers (`tools/gen-hm64-items.mjs`).
+- **Milestones as missions**: 16 bits of `lifeEventBits` (`gameStatus.h`'s life event bits, read as `checkLifeEventBit` does: bit *i* in word *i*/32): house extensions (kitchen, bathroom, stairs, log terrace, baby bed), the horse, marriage and a baby, wins at the Horse Race, Dog Race, Sea Festival and Cow Festival (set by `SET_SPECIAL_BIT` in each festival's cutscene bytecode), the stable (a Horse Race medal prize, `handleGetHorseRacePrize`), the mountain bridge, the hot springs and the mountain boulder. Each is set once and cleared only by a new game; `HAVE_GREENHOUSE` is left out because a typhoon clears it.
+- **Reference & AI**: Bachelorette directory, calendar/stamina/affection facts, and daily priority / low-stamina prompt chips.
+
+## Known Gaps
+
+- Livestock counts and the photo album are not yet read. Heart events aren't missions: the decomp has no bit per event (Karen's yellow heart has a daily bit only), so they'd need the dialogue bits mapped first. Festivals with no win (Flower, Egg, Firefly…) aren't missions either.
+- The milestones are unit-tested at the decomp's address and bit layout but not yet seen live.
+- The inventory is unit-tested at the decomp's addresses but not yet seen live. Live check: open the rucksack and the toolbox on a save and compare the Tools and Key items grids.
+- How many of a good the rucksack holds isn't shown (the sdk has no item count yet).
+- Naming a horse, baby, or animal mid-game uses `NAMING_SCREEN` and reports `phase: 'menu'`.
+- Mountain 1's Winter frozen-lake geometry (`map 20`) uses the 3-season Spring base slice (`map 17`).
+
+## Verification
+
+- Verified live via `verify/hm64-new-game.json` (passed 3 consecutive runs) and against all 47 playable maps + all 113 ROM `spawnPointToPlayerCoordinates` (`map.test.ts`).

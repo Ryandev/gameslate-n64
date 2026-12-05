@@ -1,0 +1,137 @@
+import type { CatalogueMission, GamePack } from '@gameslate/sdk';
+import { GAME_ID, MAX_WEDGES, type Sm64SaveFlag } from './source.js';
+import { CASTLE_STARS, castleStarFlag, SM64_COURSES, starFlag, TOTAL_STARS } from './stars.js';
+
+/*
+ * What Super Mario 64 means to GameSlate: Mario's power meter, lives, coins and stars, the course
+ * and act he's in, the 120 Power Stars as missions (one per star, under its course), the cap
+ * switches and castle keys, and the doors stars open. Every condition names an id this file or
+ * source.ts declares.
+ */
+
+const MAIN_COURSE_COUNT = 15;
+
+const courseMissions: CatalogueMission[] = SM64_COURSES.flatMap(course =>
+    course.stars.map((title, bit) => ({
+        id: starFlag(course.slug, bit),
+        title,
+        group: course.num <= MAIN_COURSE_COUNT ? ('main' as const) : ('side' as const),
+        section: course.num <= MAIN_COURSE_COUNT ? `${course.num}. ${course.name}` : course.name,
+        location: course.slug,
+        done: { flag: starFlag(course.slug, bit) },
+    })),
+);
+
+const castleMissions: CatalogueMission[] = CASTLE_STARS.map((title, bit) => ({
+    id: castleStarFlag(bit),
+    title,
+    group: 'side',
+    section: 'Castle secret stars',
+    done: { flag: castleStarFlag(bit) },
+}));
+
+/* Star doors: the stars each needs (oBhvParams >> 24) and the save flag its unlocking sets, from
+ * get_door_save_file_flag and interact_door (interaction.c); the endless stairs set none */
+const DOORS: ReadonlyArray<{ id: string; stars: number; opens: string; flag?: Sm64SaveFlag }> = [
+    { id: 'pss', stars: 1, opens: "The Princess's Secret Slide", flag: 'pssDoorUnlocked' },
+    { id: 'wf', stars: 1, opens: "Whomp's Fortress", flag: 'wfDoorUnlocked' },
+    { id: 'jrb', stars: 3, opens: 'Jolly Roger Bay', flag: 'jrbDoorUnlocked' },
+    { id: 'ccm', stars: 3, opens: 'Cool, Cool Mountain', flag: 'ccmDoorUnlocked' },
+    { id: 'bitdw', stars: 8, opens: 'Bowser in the Dark World', flag: 'bitdwDoorUnlocked' },
+    { id: 'bitfs', stars: 30, opens: 'Dire, Dire Docks and Bowser in the Fire Sea', flag: 'bitfsDoorUnlocked' },
+    { id: 'third-floor', stars: 50, opens: 'The third floor', flag: 'fiftyStarDoor' },
+    { id: 'endless-stairs', stars: 70, opens: 'The endless stairs to Bowser in the Sky' },
+];
+
+const LOCATIONS: Readonly<Record<string, string>> = {
+    menus: 'the menus',
+    ending: 'the ending',
+    'castle-inside': 'inside the castle',
+    'castle-grounds': 'the castle grounds',
+    'castle-courtyard': 'the castle courtyard',
+    ...Object.fromEntries(SM64_COURSES.map(c => [c.slug, c.name])),
+};
+
+export const placeName = (locationId: string) => LOCATIONS[locationId] ?? locationId;
+
+export const sm64Pack: GamePack = {
+    id: GAME_ID,
+    title: 'Super Mario 64',
+    world: { unitsPerMeter: 100 },
+    catalogue: {
+        items: [
+            { id: 'wing-cap', label: 'Wing Cap switch', category: 'caps', short: 'Wing', source: 'Tower of the Wing Cap' },
+            { id: 'metal-cap', label: 'Metal Cap switch', category: 'caps', short: 'Metal', source: 'Cavern of the Metal Cap' },
+            { id: 'vanish-cap', label: 'Vanish Cap switch', category: 'caps', short: 'Vanish', source: 'Vanish Cap under the Moat' },
+            { id: 'basement-key', label: 'Basement key', category: 'keys', short: 'Key 1', source: 'Bowser in the Dark World' },
+            { id: 'upstairs-key', label: 'Upstairs key', category: 'keys', short: 'Key 2', source: 'Bowser in the Fire Sea' },
+        ],
+        counters: [
+            { id: 'wedges', label: 'Power', max: MAX_WEDGES, role: 'health' },
+            { id: 'lives', label: 'Lives' },
+            { id: 'coins', label: 'Coins' },
+            { id: 'stars', label: 'Stars', max: TOTAL_STARS },
+            { id: 'savedStars', label: 'Stars saved', max: TOTAL_STARS },
+            { id: 'act', label: 'Act', max: 6 },
+            { id: 'coinScore', label: 'Best coins here' },
+        ],
+        flagSets: [],
+        inventoryLayouts: [
+            { kind: 'counters', id: 'mario', title: 'Mario', counters: ['wedges', 'lives', 'coins', 'stars'] },
+            { kind: 'counters', id: 'course', title: 'This course', counters: ['act', 'coinScore'] },
+            { kind: 'slotGrid', id: 'switches', title: 'Cap switches and keys', columns: 5, slots: ['wing-cap', 'metal-cap', 'vanish-cap', 'basement-key', 'upstairs-key'] },
+        ],
+        missions: [...courseMissions, ...castleMissions],
+        collectibles: [],
+        reference: [
+            {
+                id: 'star-doors',
+                title: 'Star doors',
+                entries: DOORS.map(d => ({
+                    id: `door-${d.id}`,
+                    title: `${d.stars} ${d.stars === 1 ? 'star' : 'stars'}: ${d.opens}`,
+                    notes: [d.flag ? 'Unlocked once Mario opens it with enough stars.' : 'Mario can climb them only with this many stars.'],
+                })),
+            },
+            {
+                id: 'caps',
+                title: 'Caps',
+                entries: [
+                    { id: 'wing', title: 'Wing Cap', notes: ['Triple jump or fire from a cannon to fly.'], revealWhen: { has: 'wing-cap' } },
+                    { id: 'metal', title: 'Metal Cap', notes: ['Heavy and unhurt: walks under water and through gas and flames.'], revealWhen: { has: 'metal-cap' } },
+                    { id: 'vanish', title: 'Vanish Cap', notes: ['Passes through grates and some walls; enemies cannot touch Mario.'], revealWhen: { has: 'vanish-cap' } },
+                ],
+            },
+        ],
+        chips: [
+            {
+                id: 'star-hint',
+                label: 'Hint for this course',
+                prompt: 'In Super Mario 64 I am in {location} on act {counter:act}. Give me a spoiler-light hint for a star I still need here.',
+                when: { counter: 'act', gte: 1 },
+            },
+            {
+                id: 'low-power',
+                label: 'Where to heal?',
+                prompt: 'In Super Mario 64 I am in {location} with {counter:wedges} of 8 power wedges. Where can I refill nearby?',
+                when: { counter: 'wedges', lte: 3 },
+            },
+        ],
+        pinRules: [],
+    },
+    describeState: state => {
+        const c = state.counters ?? {};
+        /* no saved stars on the menus: no file has been chosen */
+        const facts = [placeName(state.locationId), ...(c.savedStars !== undefined ? [`${c.savedStars} of ${TOTAL_STARS} stars saved`] : [])];
+        if (state.phase !== 'in_stage' && state.phase !== 'paused') return facts;
+        const course = SM64_COURSES.find(k => k.slug === state.locationId);
+        const missing = course ? course.stars.filter((_, bit) => !state.flags[starFlag(course.slug, bit)]) : [];
+        return [
+            ...facts,
+            `power ${c.wedges ?? '?'}/8, ${c.lives ?? '?'} lives, ${c.coins ?? '?'} coins`,
+            ...(c.act !== undefined && course ? [`act ${c.act}: ${course.stars[c.act - 1] ?? '?'}`] : []),
+            ...(course && missing.length > 0 ? [`stars still to get here: ${missing.join('; ')}`] : []),
+            ...(['wing', 'metal', 'vanish'].filter(cap => state.flags[`${cap}CapOn`]).map(cap => `wearing the ${cap} cap`)),
+        ];
+    },
+};

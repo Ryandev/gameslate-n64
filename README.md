@@ -1,0 +1,93 @@
+# gameslate-n64
+
+A [GameSlate](https://www.npmjs.com/package/@gameslate/sdk) plugin for N64 games in an emulator.
+Each game's folder under `plugin/<game-id>/` carries its own `README.md` with YAML frontmatter
+validated against `GameSupportSchema` (builds, map geometry/layers/controls/actors/pins, vitals,
+inventory, missions, reference, AI, known gaps, and verification).
+
+```bash
+yarn install
+yarn check   # typecheck, tests (in the core's own sandbox), build, validate
+```
+
+Built against `@gameslate/sdk` ^0.3.11.
+
+## Support Matrix
+
+<!-- gameslate:support-table:start -->
+
+| Game | Builds | Map & Layers | Camera | Live on Map | Pins & Wayfind | Inventory & Missions | Ref & AI |
+|---|---|---|---|---|---|---|---|
+| [Mario Kart 64](plugin/mario-kart-64/README.md) | `NKTE.0` (live route) | 2D surfaces · single | pan/zoom, 2D rotate | player (heading), rivals/players | items, notes | items (full)+gear; missions (main) | ref (3), chips |
+| [Star Fox 64](plugin/star-fox-64/README.md) | `NFXE.0` (live route), `NFXE.1` (unit) | 2D surfaces · per-mode | pan/zoom, 2D rotate | player (heading+room), enemies (dots), NPCs (dots) | items, objectives, auto-hide, notes | counters; missions (main+side) | ref (2), chips |
+| [Paper Mario](plugin/paper-mario-64/README.md) | `NMQE.0` (live route) | 2D surfaces · per-room | pan/zoom, 2D rotate | player (heading+room), enemies (dots), NPCs (dots) | exits, notes | items (full)+gear; missions (main+side+collectibles) | ref (2), chips |
+| [Dr. Mario 64](plugin/dr-mario-64/README.md) | `NN6E.0` (live route) | puzzle (n/a) | — | — | — | counters; no missions | ref (1), chips |
+| [Super Smash Bros.](plugin/smash-bros-64/README.md) | `NALE.0` (live route) | 2D surfaces · per-room | pan/zoom | player (heading+room), enemies (dots), NPCs (dots) | — | counters; missions (main+side) | ref (1), chips |
+| [Harvest Moon 64](plugin/harvest-moon-64/README.md) | `NYWE.0` (live route) | 2D surfaces · single | pan/zoom, 2D rotate | player (heading), NPCs (dots) | exits, notes | items (full); missions (main+side) | ref (1), chips |
+| [Kirby 64: The Crystal Shards](plugin/kirby-64/README.md) | `NK4E.0` (live route) | 2D surfaces · per-room | pan/zoom, 2D rotate | player (heading+room), enemies (dots), NPCs (dots) | exits, items, notes | items (full)+gear; missions (main) | ref (2), chips |
+| [Quest 64](plugin/quest-64/README.md) | `NETE.0` (live route) | 2D surfaces · per-room | pan/zoom, 2D rotate | player (heading+room), enemies (dots), NPCs (dots) | exits, notes | items (full); missions (main) | ref (1), chips |
+| [Mario Party 3](plugin/mario-party-3/README.md) | `NMVE.0` (live route) | 2D surfaces · single | pan/zoom, 2D rotate | player (heading), NPCs (dots) | exits, items, notes | counters; no missions | ref (2), chips |
+| [F-Zero X](plugin/f-zero-x/README.md) | `CFZE.0` (live) | 2D surfaces · single | pan/zoom, 2D rotate | player (heading), rivals/players | items, notes | items (full)+gear; missions (main) | ref (2), chips |
+| [Wave Race 64](plugin/wave-race-64/README.md) | `NWRE.1` (live) | 2D surfaces · single | pan/zoom, 2D rotate | player (heading), rivals/players | items, notes | items (full)+gear; no missions | ref (2), chips |
+| [GoldenEye 007](plugin/goldeneye-007/README.md) | `NGEE.0` (live route) | 2D surfaces · multi-floor | pan/zoom, 2D rotate | player (heading+room), enemies (dots), NPCs (dots) | exits, items, objectives, wayfind, notes | items (full)+gear; missions (main) | ref (2), chips, wayfind UI |
+| [Yoshi's Story](plugin/yoshis-story/README.md) | `NYSE.0` (TAS) | 2D surfaces · per-room | pan/zoom, 2D rotate | player (heading+room), enemies (dots), NPCs (dots) | exits, items, notes | items (full)+gear; no missions | ref (2), chips |
+| [Super Mario 64](plugin/super-mario-64/README.md) | `NSME.0` (live route) | _open_ | — | player (heading) | — | items (full); missions (main+side) | ref (2), chips |
+| [Diddy Kong Racing](plugin/diddy-kong-racing/README.md) | `NDYE.1` (live route) | _open_ | — | player (heading), rivals/players | — | items (full); missions (main+side) | ref (1), chips |
+| [Banjo-Kazooie](plugin/banjo-kazooie/README.md) | `NBKE.0` (live route) | _open_ | — | player (heading) | — | items (full); missions (main+side) | ref (1), chips |
+| [Mario Party](plugin/mario-party/README.md) | `CLBE.0` (live route) | _open_ | — | player (heading), rivals/players | — | counters; no missions | ref (2), chips |
+| [Conker's Bad Fur Day](plugin/conkers-bad-fur-day/README.md) | `NFUE.0` (live route) | _open_ | — | player (heading) | — | counters; no missions | chips |
+| [Donkey Kong 64](plugin/donkey-kong-64/README.md) | `NDOE.0` (live route) | _open_ | — | player (heading) | — | items (partial); no missions | chips |
+| [Pokémon Puzzle League](plugin/pokemon-puzzle-league/README.md) | `NPNE.0` (live route) | puzzle (n/a) | — | — | — | counters; no missions | ref (1), chips |
+| [Castlevania: Legacy of Darkness](plugin/castlevania-legacy-of-darkness/README.md) | `ND4E.0` (TAS) | _open_ | — | player (heading+room) | — | counters; no missions | ref (1), chips |
+| [Bomberman Hero](plugin/bomberman-hero/README.md) | `NBDE.0` (TAS) | 2D surfaces · single | pan/zoom | player (heading) | — | counters; no missions | chips |
+| [Doom 64](plugin/doom-64/README.md) | `NDME.0` (TAS) | 2D surfaces · single | pan/zoom, 2D rotate | player (heading), enemies (dots) | exits, items, auto-hide, notes | items (full); no missions | ref (1), chips |
+| [Space Station Silicon Valley](plugin/space-station-silicon-valley/README.md) | `NSVE.0` (TAS) | 2D surfaces · single | pan/zoom | player (heading), NPCs (dots) | — | counters; no missions | ref (1), chips |
+| [Mario Golf](plugin/mario-golf/README.md) | `NMFE.0` (unit) | 2D surfaces · per-room | pan/zoom | player (heading+room), rivals/players | — | items (partial); no missions | ref (1), chips |
+| [Mario Tennis](plugin/mario-tennis/README.md) | `NM8E.0` (TAS) | _open_ | — | — | — | counters; no missions | chips |
+| [Pokémon Stadium](plugin/pokemon-stadium/README.md) | `NPOE.0` (TAS) | _open_ | — | — | — | —; no missions | chips |
+| [Body Harvest](plugin/body-harvest/README.md) | `NBHE.0` (TAS) | 2D surfaces · single | pan/zoom | player (heading), enemies (dots), NPCs (dots) | — | counters; no missions | chips |
+
+<!-- gameslate:support-table:end -->
+
+## Maps & Local Extraction
+
+Map floorplans and location manifests are extracted on the player's PC from their own US ROMs (via
+the cog's build button or `gameslate extract-assets <game-id>`) inside GameSlate's QuickJS asset
+sandbox. Nothing from a ROM is committed to this repository.
+
+Optional real-ROM decoder tests run when the corresponding ROM path is set:
+
+```sh
+MK64_ROM="/path/to/Mario Kart 64 (U).z64" yarn test
+FZX_ROM="/path/to/F-Zero X (U).z64" yarn test
+WR64_ROM="/path/to/Wave Race 64 (U) (V1.1).z64" yarn test
+SF64_ROM="/path/to/Star Fox 64 (U) (V1.0).z64" yarn test
+GE_ROM="/path/to/GoldenEye 007 (U).z64" yarn test
+Q64_ROM="/path/to/Quest 64 (U).z64" yarn test
+HM64_ROM="/path/to/Harvest Moon 64 (U).z64" yarn test
+PM64_ROM="/path/to/Paper Mario (U).z64" yarn test
+```
+
+## RetroAchievements Notes Are Leads
+
+- **Addressing.** RA's N64 addresses are RDRAM offsets in the emulator's little-endian 32-bit
+  words. The console's address is `0x80000000 | (ra ^ 3)` for a byte, `^ 2` for a 16-bit value,
+  and unchanged for 32 bits (`raToGuest` in the SDK; `plugin/leads.test.ts` pins it against the
+  MK64 decomp).
+- **Sizes & Meanings.** Sizes and struct offsets come from byte-identical decompilations wherever
+  one exists (`gameslate-plugin addresses tools/<game>-addresses.json`, compiled with a C89 MIPS
+  probe and checked against symbol sizes). Leads from [RetroAchievements](https://retroachievements.org)
+  community code notes are verified live before shipping; no note text is copied.
+
+## Running Verify Routes
+
+`verify/*.json` specs drive a game from boot to a known moment and check both GameSlate's live
+state and raw memory reads:
+
+```sh
+export GAMESLATE=/path/to/gameslate/dist/gameslate.mjs
+export GOPHER64=/path/to/gopher64
+export N64_ROMS=/path/to/your/roms
+GAMESLATE_PLUGINS_DIR=$PWD/dist node "$GAMESLATE" &
+yarn dlx -p @gameslate/sdk gameslate-plugin verify verify/mk64-gp-start.json
+```

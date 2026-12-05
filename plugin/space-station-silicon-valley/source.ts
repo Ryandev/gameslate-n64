@@ -1,0 +1,217 @@
+import type { GameState, NpcActor, Position3D } from '@gameslate/sdk';
+import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
+import { ADDRESSES as A, LEVELS_OPEN_BYTES } from './addresses.js';
+import { ANIMALS } from './animals.js';
+import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './decomp.js';
+import { LEVELS, levelId } from './levels.js';
+
+/*
+ * Space Station Silicon Valley, US (ROM header NSVE, version 0). The level, the score and the
+ * levels open come from a TAS replay (addresses.ts); Evo's animal and the others in the level come
+ * from the mkst/sssv decomp's structs (decomp.ts), checked against the same replay.
+ */
+
+export const GAME_ID = 'space-station-silicon-valley';
+
+/* the `level` byte's values outside play that the replay showed (addresses.ts) */
+const BANK_SELECT = 0x00;
+const INTRO = 0x24;
+/* gAnimalState.animals[50] (struct050 in the decomp's structs.h) */
+const ANIMAL_SLOTS = 50;
+/* an Animal's first bytes: position and yRotation */
+const ANIMAL_HEAD_BYTES = 0x30;
+/* Pos is 16.16 fixed point */
+const FIXED_ONE = 0x10000;
+/* SIN()/COS() index gSineTable256 with (s16)yRotation & 0xFF: 256 steps a turn */
+const ROTATION_MASK = 0xff;
+const ROTATION_STEPS = 256;
+/* the terrain grid D_803C0740 that sample_ground_height_at_xz reads: 72 x 128 cells of 64 units */
+export const WORLD_X_END = 72 * 64;
+export const WORLD_Z_END = 128 * 64;
+/*
+ * Evo's Escape: the replay's snapshots at frames 85000-95000 kept gCurrentAnimalIndex on the
+ * microchip at (288, 6624) while the screen showed Evo in a hyena or a piranha, so the slot
+ * doesn't follow the animal he's in there. His position and the other animals are left out
+ * rather than shown wrong.
+ */
+const EVOS_ESCAPE = 0x17;
+const RDRAM_START = 0x80000000;
+const RDRAM_END = 0x80800000;
+
+/** One animal slot of gAnimalState, as a poll reads it. */
+export interface SsvAnimal {
+    type: number;
+    /** world units: x and z across the ground, y up */
+    x: number;
+    z: number;
+    y: number;
+    yRotation: number;
+    movementMode: number;
+}
+
+/** What one poll reads. */
+export interface SsvRaw {
+    level: number;
+    score: number;
+    levelsOpen: number[];
+    /** D_80204280: the level init_level last loaded */
+    loadedLevel: number;
+    /** LevelConfig.ready: 1 once init_level has finished */
+    ready: number;
+    /** gCurrentAnimalIndex: the slot Evo controls */
+    current: number;
+    /** the first gNumAnimalsInLevel slots (null for one the game leaves empty), or null when the level isn't running */
+    animals: Array<SsvAnimal | null> | null;
+}
+
+const base = (asOf: number): Omit<GameState, 'phase' | 'locationId'> => ({
+    provenance: { source: 'ram', asOf },
+    position: null,
+    inventory: [],
+    objectives: {},
+    flags: {},
+    counters: {},
+});
+
+function openCount(bytes: readonly number[]): number {
+    const bad = bytes.findIndex(b => b !== 0 && b !== 1);
+    if (bad >= 0) throw new Error(`level-open byte ${bad} is ${bytes[bad]}, not 0 or 1`);
+    return bytes.filter(b => b === 1).length;
+}
+
+/** The level is loaded and its animals are placed: init_level sets both after load_level_data. */
+export const levelRunning = (raw: Pick<SsvRaw, 'level' | 'loadedLevel' | 'ready'>) =>
+    LEVELS.has(raw.level) && raw.loadedLevel === raw.level && raw.ready === 1;
+
+function place(a: SsvAnimal): { x: number; y: number; z: number; headingDeg: number } {
+    if (!(a.x >= 0 && a.x < WORLD_X_END && a.z >= 0 && a.z < WORLD_Z_END))
+        throw new Error(`an animal at (${a.x}, ${a.z}) is off the terrain grid`);
+    return { x: a.x, y: a.y, z: a.z, headingDeg: ((a.yRotation & ROTATION_MASK) * 360) / ROTATION_STEPS };
+}
+
+function animalName(type: number): string {
+    const name = ANIMALS.get(type);
+    if (name === undefined) throw new Error(`animal type ${type} isn't one the game defines`);
+    return name;
+}
+
+/** Every animal but Evo's, skipping those the game's own draw loop (func_802C8878) skips. */
+function others(animals: ReadonlyArray<SsvAnimal | null>, current: number): NpcActor[] {
+    const npcs: NpcActor[] = [];
+    animals.forEach((a, slot) => {
+        if (!a || slot === current || a.type === C.EVO_TRANSFER || a.movementMode === C.MOVEMENT_MODE_DELETED) return;
+        const off = a.movementMode === C.MOVEMENT_MODE_DEACTIVATED ? ' (switched off)' : '';
+        npcs.push({ id: `animal-${slot}`, label: `${animalName(a.type)}${off}`, ...place(a) });
+    });
+    return npcs;
+}
+
+/* npcs stay undefined (not tracked) unless the animals were read and Evo's slot is known */
+function actors(raw: SsvRaw): { position: Position3D | null; npcs?: NpcActor[] } | null {
+    if (!raw.animals) return null;
+    const evo = raw.animals[raw.current];
+    if (!evo) throw new Error(`Evo's slot ${raw.current} holds no animal (${raw.animals.length} in the level)`);
+    animalName(evo.type);
+    /* the slot isn't the animal Evo is in there, so the one he is in would show as an npc */
+    if (raw.level === EVOS_ESCAPE) return { position: null };
+    return { position: place(evo), npcs: others(raw.animals, raw.current) };
+}
+
+/** Raw values in, a GameState out (pure: the tests drive it). */
+export function ssvState(raw: SsvRaw, asOf: number): GameState {
+    if (raw.levelsOpen.length !== LEVELS_OPEN_BYTES)
+        throw new Error(`${raw.levelsOpen.length} level-open bytes, not ${LEVELS_OPEN_BYTES}`);
+    const levelsOpen = openCount(raw.levelsOpen);
+    if (raw.level === INTRO) return { ...base(asOf), phase: 'title', locationId: 'intro' };
+    if (raw.level === BANK_SELECT) return { ...base(asOf), phase: 'menu', locationId: 'bank-select' };
+    if (!LEVELS.has(raw.level)) throw new Error(`level byte 0x${raw.level.toString(16)} isn't a level`);
+    if (raw.animals && !levelRunning(raw)) throw new Error('animals read while the level is not running');
+    return {
+        ...base(asOf),
+        phase: 'in_stage',
+        locationId: levelId(raw.level),
+        counters: { score: raw.score, levelsOpen },
+        ...actors(raw),
+    };
+}
+
+const inRdram = (pointer: number) => pointer >= RDRAM_START && pointer < RDRAM_END;
+
+/** One slot: null when the game left it empty, undefined when a read failed. */
+function readAnimal(memory: GameMemory, info: number, animal: number): SsvAnimal | null | undefined {
+    if (info === 0 || animal === 0) return null;
+    if (!inRdram(info) || !inRdram(animal))
+        throw new Error(`an animal slot points outside RAM (0x${info.toString(16)}, 0x${animal.toString(16)})`);
+    const type = memory.read(BigInt(info + O['struct035.animalType']), 2);
+    const head = memory.read(BigInt(animal), ANIMAL_HEAD_BYTES);
+    const mode = memory.read(BigInt(animal + O['Animal.movementMode']), 1);
+    if (!type || !head || !mode) return undefined;
+    const pos = O['Animal.position'];
+    return {
+        type: type.readUInt16BE(0),
+        x: head.readInt32BE(pos + O['Position.xPos']) / FIXED_ONE,
+        z: head.readInt32BE(pos + O['Position.zPos']) / FIXED_ONE,
+        y: head.readInt32BE(pos + O['Position.yPos']) / FIXED_ONE,
+        yRotation: head.readInt16BE(O['Animal.yRotation']),
+        movementMode: mode.readUInt8(0),
+    };
+}
+
+/** The level's animal slots, or undefined when a read fails. */
+function readAnimals(memory: GameMemory): Array<SsvAnimal | null> | undefined {
+    const count = memory.read(BigInt(S.gNumAnimalsInLevel), 2)?.readInt16BE(0);
+    if (count === undefined) return undefined;
+    if (count < 1 || count > ANIMAL_SLOTS) throw new Error(`${count} animals in a running level`);
+    const slots = memory.read(BigInt(S.gAnimalState + O['struct050.animals']), count * SIZES.Animal2);
+    if (!slots) return undefined;
+    const animals: Array<SsvAnimal | null> = [];
+    for (let i = 0; i < count; i++) {
+        const at = i * SIZES.Animal2;
+        const a = readAnimal(memory, slots.readUInt32BE(at + O['Animal2.unk0']), slots.readUInt32BE(at + O['Animal2.animal']));
+        if (a === undefined) return undefined;
+        animals.push(a);
+    }
+    return animals;
+}
+
+/*
+ * Widths as the decomp declares them (d2690ef): s16 D_80204280, gCurrentAnimalIndex and
+ * gNumAnimalsInLevel (variables.us.h), u16 LevelConfig.ready and struct035.animalType (structs.h).
+ */
+function readRaw(memory: GameMemory): SsvRaw | null {
+    const level = memory.read(BigInt(A.level), 1);
+    const score = memory.read(BigInt(A.score), 4);
+    const open = memory.read(BigInt(A.levelsOpen), LEVELS_OPEN_BYTES);
+    const loaded = memory.read(BigInt(S.D_80204280), 2);
+    const ready = memory.read(BigInt(S.D_803F2D50 + O['LevelConfig.ready']), 2);
+    const current = memory.read(BigInt(S.gCurrentAnimalIndex), 2);
+    if (!level || !score || !open || !loaded || !ready || !current) return null;
+    const raw: SsvRaw = {
+        level: level.readUInt8(0),
+        score: score.readUInt32BE(0),
+        levelsOpen: Array.from({ length: LEVELS_OPEN_BYTES }, (_, i) => open.readUInt8(i)),
+        loadedLevel: loaded.readInt16BE(0),
+        ready: ready.readUInt16BE(0),
+        current: current.readInt16BE(0),
+        animals: null,
+    };
+    if (!levelRunning(raw)) return raw;
+    const animals = readAnimals(memory);
+    return animals ? { ...raw, animals } : null;
+}
+
+export const ssvSource: GamePlugin = {
+    gameId: GAME_ID,
+    stateSchemaVersion: 2,
+    capabilities: ['location', 'stats', 'chat_chips', 'map_2d'],
+    /* found by its ROM on an emulator's command line */
+    supportedBuildIds: new Map([['NSVE.0', { region: 'sssv-us (decomp mkst/sssv d2690ef, TAS-checked, 4012M)' }]]),
+    executableHints: [],
+    createSession: memory => ({
+        poll: () => {
+            const raw = readRaw(memory);
+            return raw ? ssvState(raw, Date.now()) : null;
+        },
+        close: () => undefined,
+    }),
+};

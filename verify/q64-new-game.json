@@ -1,0 +1,85 @@
+{
+  "game": "quest-64",
+  "gameslate": "${GAMESLATE}",
+  "emulator": {
+    "command": [
+      "${GOPHER64}",
+      "${N64_ROMS}/Quest 64 (U) [!].z64"
+    ]
+  },
+  "steps": [
+    {
+      "press": "Return",
+      "holdMs": 150,
+      "until": {
+        "peek": "0x8007b2e0:2",
+        "equals": 3
+      },
+      "maxTries": 60
+    },
+    {
+      "press": [
+        "Return",
+        "Shift_L"
+      ],
+      "holdMs": 150,
+      "until": {
+        "peek": "0x8007b2e0:2",
+        "equals": 1
+      },
+      "maxTries": 40
+    },
+    {
+      "waitFor": {
+        "state": {
+          "phase": "in_stage",
+          "flags": {
+            "messageBox": true
+          }
+        }
+      },
+      "timeoutMs": 30000,
+      "everyMs": 500
+    },
+    {
+      "press": "Shift_L",
+      "holdMs": 150,
+      "until": {
+        "state": {
+          "phase": "in_stage",
+          "flags": {
+            "messageBox": false
+          }
+        },
+        "times": 3
+      },
+      "maxTries": 80
+    },
+    {
+      "waitMs": 2000
+    },
+    {
+      "frame": "q64-new-game.png"
+    }
+  ],
+  "ui": "http://localhost:4310/#token=${GAMESLATE_TOKEN}",
+  "settleMs": 0,
+  "expect": {
+    "phase": "in_stage",
+    "locationId": "monastery",
+    "roomId": 17,
+    "counters": {
+      "hp": 50,
+      "maxHp": 50,
+      "mp": 15,
+      "maxMp": 15,
+      "agility": 5,
+      "defense": 4,
+      "exp": 0,
+      "spirits": 4
+    },
+    "flags": {
+      "messageBox": false
+    }
+  }
+}

@@ -1,0 +1,107 @@
+{
+  "decomp": "${DM64_DECOMP}",
+  "symbolFiles": [
+    "config/us/symbol_addrs/symbol_addrs_main_segment.txt"
+  ],
+  "includes": [
+    "ultra64.h",
+    "main.h",
+    "main1x.h",
+    "dm_game_main.h"
+  ],
+  "stubHeaders": [
+    "libaudio.h",
+    "mbi.h",
+    "gu.h"
+  ],
+  "clang": {
+    "args": [
+      "--target=mips-unknown-linux-gnu",
+      "-mabi=32",
+      "-fno-pic",
+      "-std=gnu89",
+      "-D_LANGUAGE_C",
+      "-D_MIPS_SZLONG=32",
+      "-DVERSION_US",
+      "-DBUILD_VERSION=VERSION_I",
+      "-ffreestanding",
+      "-nostdinc",
+      "-isystem",
+      "${CLANG_INCLUDE}",
+      "-Iinclude",
+      "-Iinclude/libc",
+      "-Ilib/ultralib/include",
+      "-Ilib/libmus/include",
+      "-Ibuild/us/include",
+      "-Isrc",
+      "-I.",
+      "-Wno-everything"
+    ]
+  },
+  "symbols": [
+    "main_no",
+    "evs_gamesel",
+    "evs_gamemode",
+    "game_state_data",
+    "evs_story_no",
+    "evs_story_level",
+    "evs_story_flg",
+    "evs_playcnt"
+  ],
+  "offsets": [
+    "struct_game_state_data.game_score",
+    "struct_game_state_data.mode_now",
+    "struct_game_state_data.virus_number",
+    "struct_game_state_data.virus_level",
+    "struct_game_state_data.cap_def_speed",
+    "struct_game_state_data.flg_game_over",
+    "struct_game_state_data.cnd_static",
+    "struct_game_state_data.player_type"
+  ],
+  "sizes": [
+    "struct_game_state_data",
+    "enum_main_no",
+    "enum_evs_gamesel",
+    "enum_evs_gamemode"
+  ],
+  "constants": {
+    "MAIN_GAME": "MAIN_GAME",
+    "MAIN_MENU": "MAIN_MENU",
+    "MAIN_TITLE": "MAIN_TITLE",
+    "MAIN_STORY": "MAIN_STORY",
+    "MAIN_MANUAL": "MAIN_MANUAL",
+    "MAIN_TECHMES": "MAIN_TECHMES",
+    "MAIN_11": "MAIN_11",
+    "MAIN_12": "MAIN_12",
+    "GSL_1PLAY": "GSL_1PLAY",
+    "GSL_1DEMO": "GSL_1DEMO",
+    "GSL_4DEMO": "GSL_4DEMO",
+    "GMD_NORMAL": "GMD_NORMAL",
+    "GMD_FLASH": "GMD_FLASH",
+    "GMD_TaiQ": "GMD_TaiQ",
+    "GMD_TIME_ATTACK": "GMD_TIME_ATTACK",
+    "dm_mode_stage_clear": "dm_mode_stage_clear",
+    "dm_mode_game_over": "dm_mode_game_over",
+    "dm_mode_pause": "dm_mode_pause",
+    "dm_mode_pause_retry": "dm_mode_pause_retry",
+    "dm_cnd_win": "dm_cnd_win",
+    "dm_cnd_lose": "dm_cnd_lose",
+    "MAX_PLAYERS": "MAX_PLAYERS",
+    "PLAYERTYPE_0": "PLAYERTYPE_0",
+    "PLAYERTYPE_1": "PLAYERTYPE_1",
+    "dm_cnd_clear_wait": "dm_cnd_clear_wait",
+    "dm_cnd_gover_wait": "dm_cnd_gover_wait",
+    "dm_cnd_retire_wait": "dm_cnd_retire_wait",
+    "dm_cnd_null": "dm_cnd_null",
+    "dm_cnd_wait": "dm_cnd_wait",
+    "dm_cnd_pause": "dm_cnd_pause",
+    "dm_cnd_draw": "dm_cnd_draw",
+    "dm_cnd_game_over": "dm_cnd_game_over",
+    "dm_cnd_clear_result": "dm_cnd_clear_result",
+    "dm_cnd_gover_result": "dm_cnd_gover_result",
+    "dm_cnd_retire_result": "dm_cnd_retire_result"
+  },
+  "expectSizes": {
+    "struct_game_state_data": "0x3C4"
+  }
+}

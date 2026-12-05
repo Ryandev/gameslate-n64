@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+.env.*
+verify/*.png
+.pnp.*
+.yarn/install-state.gz
+coverage/

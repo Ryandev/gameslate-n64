@@ -1,0 +1,88 @@
+{
+  "decomp": "${SSSV_DECOMP}",
+  "symbolFiles": [
+    "symbol_addrs.us.txt"
+  ],
+  "includes": [
+    "ultra64.h",
+    "common.h",
+    "animals.h",
+    "levels.h"
+  ],
+  "clang": {
+    "args": [
+      "--target=mips-unknown-linux-gnu",
+      "-mabi=32",
+      "-fno-pic",
+      "-std=gnu89",
+      "-fsigned-char",
+      "-D_LANGUAGE_C",
+      "-D_FINALROM",
+      "-DF3DEX_GBI",
+      "-DWIN32",
+      "-DSSSV",
+      "-DNDEBUG",
+      "-DVERSION_US",
+      "-D_MIPS_SZLONG=32",
+      "-ffreestanding",
+      "-nostdinc",
+      "-isystem",
+      "${CLANG_INCLUDE}",
+      "-I.",
+      "-Iinclude",
+      "-Iinclude/2.0",
+      "-Iinclude/2.0/PR",
+      "-Iinclude/libc",
+      "-Wno-everything"
+    ]
+  },
+  "symbols": [
+    "gGameState",
+    "gAnimalState",
+    "gCurrentAnimalIndex",
+    "gNumAnimalsInLevel",
+    "D_803F2D50",
+    "D_80204280"
+  ],
+  "offsets": [
+    "GameState.score",
+    "GameState.level",
+    "struct050.animals",
+    "Animal2.unk0",
+    "Animal2.animal",
+    "Animal.position",
+    "Animal.xVelocity",
+    "Animal.zVelocity",
+    "Animal.yRotation",
+    "Animal.Info.health",
+    "Position.xPos",
+    "Position.zPos",
+    "Position.yPos",
+    "struct035.animalType",
+    "LevelConfig.ready",
+    "Animal.movementMode"
+  ],
+  "sizes": [
+    "GameState",
+    "struct050",
+    "Animal2",
+    "Position"
+  ],
+  "expectSizes": {
+    "GameState": "0x20",
+    "struct050": "0xFFE0",
+    "Animal2": "0x8",
+    "Position": "0xC"
+  },
+  "constants": {
+    "BIG_CELEBRATION_PARADE": "BIG_CELEBRATION_PARADE",
+    "END_CREDITS": "END_CREDITS",
+    "DMA_INTRO": "DMA_INTRO",
+    "EVO_MICROCHIP": "EVO_MICROCHIP",
+    "EVO_TRANSFER": "EVO_TRANSFER",
+    "EVO": "EVO",
+    "EVO_SHELLSUIT": "EVO_SHELLSUIT",
+    "MOVEMENT_MODE_DEACTIVATED": "MOVEMENT_MODE_DEACTIVATED",
+    "MOVEMENT_MODE_DELETED": "MOVEMENT_MODE_DELETED"
+  }
+}

@@ -1,0 +1,315 @@
+#!/usr/bin/env node
+/*
+ * Writes a registry spec for each game whose locations come from this plugin's own data, for the
+ * main repo's tools/registry-add-game.ts to turn into its registry entry:
+ *
+ *   node tools/registry-specs.ts <out dir>
+ *   (in the gameslate repo) yarn vite-node tools/registry-add-game.ts <out dir>/<id>.json
+ *
+ * Imports only data modules (no package imports), so plain node runs it.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { COURSES } from '../plugin/f-zero-x/data.ts';
+import { HM64_MAPS } from '../plugin/harvest-moon-64/maps.ts';
+import { levelId, WORLDS } from '../plugin/kirby-64/stages.ts';
+import { BOARDS, MINIGAME_NAMES, OVERLAYS } from '../plugin/mario-party-3/data.ts';
+import { Q64_MAPS } from '../plugin/quest-64/maps.ts';
+import { STAGES as GE_STAGES } from '../plugin/goldeneye-007/data.ts';
+import { SSB_LOCATION_SPECS } from '../plugin/smash-bros-64/data.ts';
+import { SM64_COURSES } from '../plugin/super-mario-64/stars.ts';
+import { DKR_PLACES } from '../plugin/diddy-kong-racing/tracks.ts';
+import { BK_LOCATIONS } from '../plugin/banjo-kazooie/maps.ts';
+import { PLACES as CONKER_PLACES } from '../plugin/conkers-bad-fur-day/levels.ts';
+import { PLACES as DK64_PLACES } from '../plugin/donkey-kong-64/maps.ts';
+import { PLACES as PPL_PLACES } from '../plugin/pokemon-puzzle-league/places.ts';
+import { ALL_MINIGAMES as MP1_MINIGAMES, BOARDS as MP1_BOARDS } from '../plugin/mario-party/data.ts';
+import { COURSES as WR64_COURSES } from '../plugin/wave-race-64/data.ts';
+import { LEVELS_PER_PAGE, PAGES } from '../plugin/yoshis-story/addresses.ts';
+import { PLACES as CVLOD_PLACES } from '../plugin/castlevania-legacy-of-darkness/places.ts';
+import { PLACES as D64_PLACES } from '../plugin/doom-64/places.ts';
+import { PLACES as SSV_PLACES } from '../plugin/space-station-silicon-valley/levels.ts';
+import { COURSES as MG_COURSES } from '../plugin/mario-golf/data.ts';
+import { PLACES as MT_PLACES } from '../plugin/mario-tennis/places.ts';
+import { PLACES as STADIUM_PLACES } from '../plugin/pokemon-stadium/places.ts';
+import { PLACES as BH_PLACES } from '../plugin/body-harvest/places.ts';
+import { PLACES as BMH_PLACES } from '../plugin/bomberman-hero/places.ts';
+
+type Locations = Record<string, { name: string }>;
+const SUBTITLE = 'In an emulator, with your own US ROM';
+const CAPABILITIES = ['location', 'stats', 'chat_chips'];
+
+function fromMap(map: ReadonlyMap<number, readonly [string, string]>): Locations {
+    const out: Locations = {};
+    for (const [id, name] of map.values()) out[id] ??= { name };
+    return out;
+}
+
+function named(places: ReadonlyMap<string, string> | Readonly<Record<string, string>>): Locations {
+    const entries = places instanceof Map ? [...places] : Object.entries(places);
+    return Object.fromEntries(entries.map(([id, name]) => [id, { name }]));
+}
+
+function kirbyLocations(): Locations {
+    const out: Locations = {};
+    WORLDS.forEach((w, wi) => {
+        for (let l = 0; l < w.levels; l++) {
+            const id = levelId(wi, l);
+            if (!id) throw new Error(`no id for world ${wi} level ${l}`);
+            out[id] = { name: w.levels === 1 ? w.name : l === w.levels - 1 ? `${w.name} boss` : `${w.name} ${l + 1}` };
+        }
+    });
+    return out;
+}
+
+function fzxLocations(): Locations {
+    const out: Locations = {};
+    for (const c of COURSES) out[c.id] = { name: c.name };
+    /* the X Cup's six courses are generated per run; edit courses are the player's own */
+    for (let i = 1; i <= 6; i++) {
+        out[`x-cup-${i}`] = { name: `X Cup race ${i}` };
+        out[`edit-course-${i}`] = { name: `Edit course ${i}` };
+    }
+    out['death-race'] = { name: 'Death Race' };
+    return out;
+}
+
+/* the storybook's levels as yoshis-story.ts's levelId names them (`p1-1` … `p6-4`; a test checks
+ * they agree, as this file can't import the reader under plain node) */
+function ysLocations(): Locations {
+    const out: Locations = { storybook: { name: 'Storybook' } };
+    for (let page = 0; page < PAGES; page++) {
+        for (let level = 0; level < LEVELS_PER_PAGE; level++) {
+            out[`p${page + 1}-${level + 1}`] = { name: `Page ${page + 1}, level ${level + 1}` };
+        }
+    }
+    return out;
+}
+
+function mp3Locations(): Locations {
+    const out: Locations = {};
+    for (const b of BOARDS) out[b.id] = { name: b.name };
+    /* the w10 overlay, board index 6: the tutorial board */
+    out['tutorial-board'] = { name: 'Tutorial board' };
+    for (const o of OVERLAYS) {
+        const m = o.match(/^duel(\d\d)$/);
+        if (m) out[`duel-map-${Number(m[1])}`] = { name: `Duel map ${Number(m[1])}` };
+    }
+    for (const [o, name] of MINIGAME_NAMES) out[o.replace(/_/g, '-')] = { name };
+    return out;
+}
+
+const SPECS = [
+    {
+        id: 'harvest-moon-64',
+        title: 'Harvest Moon 64',
+        romIds: ['NYWE.0'],
+        /* tile-grid & collision maps come from the player's ROM (plugin/harvest-moon-64/assets.ts) */
+        capabilities: [...CAPABILITIES, 'map_2d'],
+        locations: fromMap(HM64_MAPS),
+    },
+    {
+        id: 'kirby-64',
+        title: 'Kirby 64: The Crystal Shards',
+        romIds: ['NK4E.0'],
+        capabilities: [...CAPABILITIES, 'map_2d', 'inventory'],
+        locations: kirbyLocations(),
+    },
+    {
+        id: 'quest-64',
+        title: 'Quest 64',
+        romIds: ['NETE.0'],
+        /* collision wall maps come from the player's ROM (plugin/quest-64/assets.ts) */
+        capabilities: [...CAPABILITIES, 'map_2d'],
+        locations: fromMap(Q64_MAPS),
+    },
+    {
+        id: 'mario-party-3',
+        title: 'Mario Party 3',
+        romIds: ['NMVE.0'],
+        capabilities: [...CAPABILITIES, 'map_2d'],
+        locations: mp3Locations(),
+    },
+    {
+        id: 'f-zero-x',
+        title: 'F-Zero X',
+        romIds: ['CFZE.0'],
+        locations: fzxLocations(),
+        /* course maps built from the player's ROM (fzx-assets.ts) */
+        capabilities: ['location', 'map_2d', 'stats', 'chat_chips'],
+    },
+    {
+        id: 'wave-race-64',
+        title: 'Wave Race 64',
+        romIds: ['NWRE.1'],
+        /* course maps come from the player's ROM (plugin/wave-race-64/assets.ts) */
+        capabilities: [...CAPABILITIES, 'map_2d'],
+        locations: Object.fromEntries(WR64_COURSES.map(c => [c.id, { name: c.name }])),
+    },
+    {
+        id: 'yoshis-story',
+        title: "Yoshi's Story",
+        romIds: ['NYSE.0'],
+        capabilities: [...CAPABILITIES, 'map_2d', 'inventory'],
+        locations: ysLocations(),
+    },
+    {
+        id: 'super-mario-64',
+        title: 'Super Mario 64',
+        romIds: ['NSME.0'],
+        capabilities: [...CAPABILITIES, 'inventory', 'objectives'],
+        locations: {
+            menus: { name: 'Menus' },
+            ending: { name: 'Ending' },
+            'castle-inside': { name: 'Inside the Castle' },
+            'castle-grounds': { name: 'Castle Grounds' },
+            'castle-courtyard': { name: 'Castle Courtyard' },
+            ...Object.fromEntries(SM64_COURSES.map(c => [c.slug, { name: c.name }])),
+        },
+    },
+    {
+        id: 'diddy-kong-racing',
+        title: 'Diddy Kong Racing',
+        romIds: ['NDYE.1'],
+        capabilities: [...CAPABILITIES, 'inventory', 'objectives'],
+        locations: {
+            menus: { name: 'Menus' },
+            cutscene: { name: 'Cutscene' },
+            ...Object.fromEntries(DKR_PLACES.filter(p => p.kind !== 'scene').map(p => [p.slug, { name: p.name }])),
+        },
+    },
+    {
+        id: 'banjo-kazooie',
+        title: 'Banjo-Kazooie',
+        romIds: ['NBKE.0'],
+        capabilities: [...CAPABILITIES, 'inventory', 'objectives'],
+        locations: {
+            menus: { name: 'Menus' },
+            cutscene: { name: 'Cutscene' },
+            ...Object.fromEntries(BK_LOCATIONS.map(p => [p.slug, { name: p.name }])),
+        },
+    },
+    {
+        id: 'mario-party',
+        title: 'Mario Party',
+        romIds: ['CLBE.0'],
+        capabilities: CAPABILITIES,
+        locations: {
+            menus: { name: 'Menus' },
+            ...Object.fromEntries(MP1_BOARDS.map(b => [b.slug, { name: b.name }])),
+            ...Object.fromEntries(MP1_MINIGAMES.map(m => [m.slug, { name: m.name }])),
+        },
+    },
+    {
+        id: 'conkers-bad-fur-day',
+        title: "Conker's Bad Fur Day",
+        romIds: ['NFUE.0'],
+        capabilities: CAPABILITIES,
+        locations: Object.fromEntries(Object.entries(CONKER_PLACES).map(([id, name]) => [id, { name }])),
+    },
+    {
+        id: 'donkey-kong-64',
+        title: 'Donkey Kong 64',
+        romIds: ['NDOE.0'],
+        capabilities: CAPABILITIES,
+        locations: Object.fromEntries(Object.entries(DK64_PLACES).map(([id, name]) => [id, { name }])),
+    },
+    {
+        id: 'pokemon-puzzle-league',
+        title: 'Pokémon Puzzle League',
+        romIds: ['NPNE.0'],
+        capabilities: CAPABILITIES,
+        locations: Object.fromEntries(Object.entries(PPL_PLACES).map(([id, name]) => [id, { name }])),
+    },
+    {
+        id: 'goldeneye-007',
+        title: 'GoldenEye 007',
+        romIds: ['NGEE.0'],
+        /* stage maps come from the player's ROM (plugin/goldeneye-007/assets.ts) */
+        capabilities: [...CAPABILITIES, 'map_2d'],
+        locations: {
+            ...Object.fromEntries(GE_STAGES.map(s => [s.id, { name: s.name }])),
+            /* the end credits (LEVELID_CUBA) and every multiplayer stage */
+            credits: { name: 'Credits' },
+            multiplayer: { name: 'Multiplayer' },
+        },
+    },
+    {
+        id: 'smash-bros-64',
+        title: 'Super Smash Bros.',
+        romIds: ['NALE.0'],
+        /* stage maps come from the player's ROM (plugin/smash-bros-64/assets.ts) */
+        capabilities: [...CAPABILITIES, 'map_2d'],
+        locations: Object.fromEntries(SSB_LOCATION_SPECS.map(s => [s.id, { name: s.name }])),
+    },
+    {
+        id: 'castlevania-legacy-of-darkness',
+        title: 'Castlevania: Legacy of Darkness',
+        romIds: ['ND4E.0'],
+        capabilities: CAPABILITIES,
+        locations: named(CVLOD_PLACES),
+    },
+    {
+        id: 'bomberman-hero',
+        title: 'Bomberman Hero',
+        romIds: ['NBDE.0'],
+        capabilities: ['location', 'map_2d', 'stats', 'chat_chips'],
+        /* one a map index; each map's planet, area and stage come from the player's ROM (plugin/bomberman-hero/places.ts) */
+        locations: named(BMH_PLACES),
+    },
+    {
+        id: 'doom-64',
+        title: 'Doom 64',
+        romIds: ['NDME.0'],
+        capabilities: ['location', 'map_2d', 'stats', 'inventory', 'chat_chips'],
+        locations: named(D64_PLACES),
+    },
+    {
+        id: 'space-station-silicon-valley',
+        title: 'Space Station Silicon Valley',
+        romIds: ['NSVE.0'],
+        capabilities: ['location', 'stats', 'chat_chips', 'map_2d'],
+        locations: named(SSV_PLACES),
+    },
+    {
+        id: 'mario-golf',
+        title: 'Mario Golf',
+        romIds: ['NMFE.0'],
+        capabilities: ['location', 'inventory', 'stats', 'chat_chips', 'map_2d'],
+        locations: Object.fromEntries(MG_COURSES.map(c => [c.id, { name: c.name }])),
+    },
+    {
+        id: 'mario-tennis',
+        title: 'Mario Tennis',
+        romIds: ['NM8E.0'],
+        capabilities: ['stats', 'chat_chips'],
+        locations: named(MT_PLACES),
+    },
+    {
+        id: 'pokemon-stadium',
+        title: 'Pokémon Stadium',
+        romIds: ['NPOE.0'],
+        capabilities: ['location', 'chat_chips'],
+        locations: named(STADIUM_PLACES),
+    },
+    {
+        id: 'body-harvest',
+        title: 'Body Harvest',
+        romIds: ['NBHE.0'],
+        capabilities: ['location', 'map_2d', 'chat_chips'],
+        locations: named(BH_PLACES),
+    },
+];
+
+const out = process.argv[2];
+if (!out) throw new Error('usage: registry-specs.ts <out dir>');
+fs.mkdirSync(out, { recursive: true });
+for (const spec of SPECS) {
+    const full = {
+        subtitle: SUBTITLE,
+        ...spec,
+        locations: { ...spec.locations, menus: { name: 'Menus' } },
+    };
+    fs.writeFileSync(path.join(out, `${spec.id}.json`), `${JSON.stringify(full, null, 2)}\n`);
+}
+console.log(`wrote ${SPECS.length} specs to ${out}`);

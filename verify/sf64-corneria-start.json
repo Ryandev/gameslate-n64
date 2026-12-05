@@ -1,0 +1,37 @@
+{
+  "game": "star-fox-64",
+  "gameslate": "${GAMESLATE}",
+  "emulator": {
+    "command": [
+      "${GOPHER64}",
+      "${N64_ROMS}/Star Fox 64 (U) [!].z64"
+    ]
+  },
+  "steps": [
+    { "waitFor": { "peek": "0x8016d6a4:4", "equals": 2 }, "timeoutMs": 60000, "everyMs": 2000 },
+    { "press": ["Return", "Shift_L"], "holdMs": 120, "until": { "peek": "0x8016d6a4:4", "equals": 3 } },
+    { "press": ["Shift_L", "Return"], "holdMs": 120, "until": { "peek": "0x8016d6a4:4", "equals": 4 } },
+    { "press": ["Return", "Shift_L"], "holdMs": 120, "until": { "peek": "0x8016d6a4:4", "equals": 7 } },
+    { "waitFor": { "peek": "0x8016d708:4", "equals": 4 }, "timeoutMs": 60000, "everyMs": 2000 },
+    { "frame": "sf64-corneria-start.png" }
+  ],
+  "settleMs": 0,
+  "expect": {
+    "phase": "in_stage",
+    "locationId": "corneria",
+    "difficulty": "normal",
+    "counters": {
+      "lives": 2,
+      "bombs": 3,
+      "goldRings": 0,
+      "laser": 0,
+      "shields": 255,
+      "shieldMax": 255,
+      "falco": 255,
+      "slippy": 255,
+      "peppy": 255,
+      "stage": 1,
+      "runMedals": 0
+    }
+  }
+}

@@ -1,0 +1,268 @@
+import { evaluate } from '@gameslate/sdk';
+import { describe, expect, it } from 'vitest';
+import { CONSTANTS as C, OFFSETS, SIZES, SYMBOLS } from './addresses.js';
+import { bodyHarvestPack, placeName, statusStrip } from './pack.js';
+import { ALIEN_TYPE_COUNT, bodyHarvestSource, bodyHarvestState, LEVELS, MODES, UNDESCRIBED, type BodyHarvestAlien, type BodyHarvestRaw } from './source.js';
+import { console64 } from '../fake-console.js';
+
+/* where a vehicle stands, for the tests about hit points */
+const SOMEWHERE = { x: 0, y: 0, z: 0, direction: 0 };
+const ADAM = { ...SOMEWHERE, typeIndex: C.VEHICLE_TYPE_ON_FOOT, hitPoints: 600 };
+const raw = (change: Partial<BodyHarvestRaw> = {}): BodyHarvestRaw => ({
+    mode: C.GAMEPLAY_MODE_NORMAL,
+    level: C.LEVEL_GREECE,
+    vehicle: ADAM,
+    aliens: [],
+    ...change,
+});
+const at = (r: BodyHarvestRaw) => {
+    const state = bodyHarvestState(r, 0);
+    return [state.phase, state.locationId];
+};
+
+/* where the fake console keeps the active vehicle */
+const VEHICLE_AT = 0x8004dcd0;
+
+describe('Body Harvest', () => {
+    it("follows the WMJ level-1 replay's modes: the frontend, loading Greece, its opening cutscene", () => {
+        /* the watch on gameplayMode and currentLevel: 13 at frame 126, level 1 at 458, 7 at 899, 3 at 1055 */
+        expect(at(raw({ mode: C.GAMEPLAY_MODE_FRONTEND, level: 0, vehicle: null }))).toEqual(['menu', 'frontend']);
+        expect(at(raw({ mode: C.GAMEPLAY_MODE_FRONTEND }))).toEqual(['menu', 'frontend']);
+        expect(at(raw({ mode: C.GAMEPLAY_MODE_LOADING_LEVEL }))).toEqual(['loading', 'greece']);
+        expect(at(raw({ mode: C.GAMEPLAY_MODE_LEVEL_START_CUTSCENE }))).toEqual(['cutscene', 'greece']);
+    });
+
+    it("follows the rest of Greece in the replay: dialogue, a building, the score screen and the beacon launch", () => {
+        /* modes read at frames whose screens show them: a signpost (2401), a building's door (46014),
+         * the bonus screen (15700), the beacon cutscene (16400) */
+        expect(at(raw({ mode: C.GAMEPLAY_MODE_DIALOGUE }))).toEqual(['in_stage', 'greece']);
+        expect(at(raw({ mode: C.GAMEPLAY_MODE_INSIDE }))).toEqual(['in_stage', 'greece']);
+        expect(at(raw({ mode: C.GAMEPLAY_MODE_END_OF_LEVEL }))).toEqual(['cutscene', 'greece']);
+        expect(at(raw({ mode: C.GAMEPLAY_MODE_UNKB }))).toEqual(['cutscene', 'greece']);
+        /* vehicles the replay drove: type 1 at 186 hit points (14732), type 4 at 640 (22961) */
+        expect(bodyHarvestState(raw({ vehicle: { ...SOMEWHERE, typeIndex: 1, hitPoints: 186 } }), 0).counters).toEqual({ hitPoints: 186, onFoot: 0 });
+    });
+
+    it.each([
+        [C.GAMEPLAY_MODE_LEVEL_MAP, 'paused'],
+        [C.GAMEPLAY_MODE_NORMAL, 'in_stage'],
+        [C.GAMEPLAY_MODE_PAUSE_MENU, 'paused'],
+        [C.GAMEPLAY_MODE_SAVE_BEACON, 'paused'],
+        [C.GAMEPLAY_MODE_INSIDE, 'in_stage'],
+        [C.GAMEPLAY_MODE_DIALOGUE, 'in_stage'],
+        [C.GAMEPLAY_MODE_END_OF_LEVEL, 'cutscene'],
+        [C.GAMEPLAY_MODE_UNKB, 'cutscene'],
+        [C.GAMEPLAY_MODE_LEVEL_ENDING, 'cutscene'],
+        [C.GAMEPLAY_MODE_LEVEL_ENDED, 'loading'],
+        [C.GAMEPLAY_MODE_INVENTORY, 'paused'],
+    ])('reads mode %s as %s', (mode, phase) => {
+        expect(bodyHarvestState(raw({ mode }), 0).phase).toBe(phase);
+    });
+
+    it.each([
+        [C.LEVEL_GREECE, 'greece'],
+        [C.LEVEL_JAVA, 'java'],
+        [C.LEVEL_AMERICA, 'america'],
+        [C.LEVEL_SIBERIA, 'siberia'],
+        [C.LEVEL_COMET, 'comet'],
+    ])('places level %s at %s', (level, place) => {
+        expect(bodyHarvestState(raw({ level }), 0).locationId).toBe(place);
+    });
+
+    it('describes every GAMEPLAY_MODE the decomp names, or names it as one no one has described', () => {
+        for (const [name, value] of Object.entries(C).filter(([n]) => n.startsWith('GAMEPLAY_MODE_'))) {
+            expect(MODES.has(value) || UNDESCRIBED.includes(value), name).toBe(true);
+        }
+        for (const [name, value] of Object.entries(C).filter(([n]) => n.startsWith('LEVEL_'))) {
+            expect(LEVELS.has(value), name).toBe(true);
+        }
+    });
+
+    it("refuses a mode or level it can't place, as the read is wrong or the decomp has news", () => {
+        expect(() => bodyHarvestState(raw({ mode: C.GAMEPLAY_MODE_UNK5 }), 0)).toThrow(/gameplayMode is 5: a mode the decomp names but no one has described/);
+        expect(() => bodyHarvestState(raw({ mode: C.GAMEPLAY_MODE_UNKE }), 0)).toThrow(/is 14: a mode the decomp names/);
+        expect(() => bodyHarvestState(raw({ mode: 0x11 }), 0)).toThrow(/is 17: not a mode the decomp names/);
+        expect(() => bodyHarvestState(raw({ level: 6 }), 0)).toThrow(/currentLevel is 6/);
+        /* in a level, level 0 is no level: only the frontend reads before one is chosen */
+        expect(() => bodyHarvestState(raw({ level: 0 }), 0)).toThrow(/currentLevel is 0/);
+    });
+
+    it("counts the hit points of Adam or his vehicle, in a level only", () => {
+        expect(bodyHarvestState(raw(), 0).counters).toEqual({ hitPoints: 600, onFoot: 1 });
+        expect(bodyHarvestState(raw({ vehicle: { ...SOMEWHERE, typeIndex: 3, hitPoints: 250 } }), 0).counters).toEqual({ hitPoints: 250, onFoot: 0 });
+        /* the frontend keeps the last level's vehicle pointer: not Adam's health now */
+        expect(bodyHarvestState(raw({ mode: C.GAMEPLAY_MODE_FRONTEND }), 0).counters).toEqual({});
+        /* the pointer outlives a level: only live play and its pauses vouch for it */
+        for (const mode of [C.GAMEPLAY_MODE_LOADING_LEVEL, C.GAMEPLAY_MODE_LEVEL_ENDED, C.GAMEPLAY_MODE_LEVEL_ENDING, C.GAMEPLAY_MODE_END_OF_LEVEL]) {
+            expect(bodyHarvestState(raw({ mode }), 0).counters, `mode ${mode}`).toEqual({});
+        }
+        expect(bodyHarvestState(raw({ mode: C.GAMEPLAY_MODE_PAUSE_MENU }), 0).counters).toEqual({ hitPoints: 600, onFoot: 1 });
+        expect(bodyHarvestState(raw({ vehicle: null }), 0).counters).toEqual({});
+    });
+
+    it('polls NBHE.0 memory: big-endian words, the vehicle through D_80052B34', () => {
+        const c = console64('NBHE.0');
+        c.write(SYMBOLS.gameplayMode, 4, C.GAMEPLAY_MODE_INSIDE);
+        c.write(SYMBOLS.currentLevel, 4, C.LEVEL_JAVA);
+        c.write(SYMBOLS.D_80052B34, 4, VEHICLE_AT | 0);
+        c.write(VEHICLE_AT + OFFSETS['VehicleInstance.typeIndex'], 1, 2);
+        c.write(VEHICLE_AT + OFFSETS['VehicleInstance.hitPoints'], 2, 0x123);
+        const state = bodyHarvestSource.createSession(c.memory)?.poll();
+        expect([state?.phase, state?.locationId, state?.counters]).toEqual(['in_stage', 'java', { hitPoints: 0x123, onFoot: 0 }]);
+        /* a stray high byte: read as one byte, this would pass as Java */
+        c.write(SYMBOLS.currentLevel, 4, 0x01000002);
+        expect(() => bodyHarvestSource.createSession(c.memory)?.poll()).toThrow(/currentLevel is 16777218/);
+    });
+
+    it('places Adam or his vehicle where it stands, heading the way the game moves it', () => {
+        /* frame 3003: Adam at -6277, 574, -9335, direction -22501 (moving along (cos, sin) of it) */
+        const position = bodyHarvestState(raw({ vehicle: { ...ADAM, x: -6277, y: 574, z: -9335, direction: -22501 } }), 0).position;
+        expect(position?.x).toBe(-6277);
+        expect(position?.y).toBe(574);
+        expect(position?.z).toBe(-9335);
+        expect(position?.headingDeg).toBeCloseTo(236.4, 1);
+        for (const [direction, degrees] of [[0, 0], [0x4000, 90], [-0x4000, 270], [-0x8000, 180]] as const) {
+            expect(bodyHarvestState(raw({ vehicle: { ...ADAM, direction } }), 0).position?.headingDeg).toBe(degrees);
+        }
+        /* only where the vehicle pointer is vouched for */
+        expect(bodyHarvestState(raw({ mode: C.GAMEPLAY_MODE_LOADING_LEVEL }), 0).position).toBeNull();
+        expect(bodyHarvestState(raw({ mode: C.GAMEPLAY_MODE_PAUSE_MENU }), 0).position).not.toBeNull();
+        expect(bodyHarvestState(raw({ vehicle: null }), 0).position).toBeNull();
+    });
+
+    it('shows live aliens as enemies and humans as npcs, leaving out the killed', () => {
+        const alien = (slot: number, typeIndex: number, change: Partial<BodyHarvestAlien> = {}): BodyHarvestAlien => ({ slot, typeIndex, hitPoints: 30, flags: 0, x: slot * 10, y: 600, z: -slot, ...change });
+        const aliens = [
+            alien(0, C.ALIEN_TYPE_HUMAN),
+            alien(1, 13),
+            alien(3, C.ALIEN_TYPE_HARVESTER),
+            alien(4, C.ALIEN_TYPE_PROCESSOR),
+            alien(5, C.ALIEN_TYPE_HCU),
+            /* killed: hit points kept, ALIEN_FLAG_DEAD set */
+            alien(6, 13, { flags: C.ALIEN_FLAG_DEAD }),
+            alien(7, C.ALIEN_TYPE_HUMAN, { hitPoints: 0 }),
+            alien(8, C.ALIEN_TYPE_BLACK_ADAM),
+            alien(9, C.ALIEN_TYPE_BOSS),
+        ];
+        const state = bodyHarvestState(raw({ aliens }), 0);
+        expect(state.npcs).toEqual([{ id: 'alien-0', label: 'Human', x: 0, y: 600, z: -0 }]);
+        expect(state.enemies?.map(e => [e.id, e.label, e.x, e.z])).toEqual([
+            ['alien-1', 'Alien', 10, -1],
+            ['alien-3', 'Harvester', 30, -3],
+            ['alien-4', 'Processor', 40, -4],
+            ['alien-5', 'Human Capture Unit', 50, -5],
+            ['alien-8', 'Black Adam', 80, -8],
+            ['alien-9', 'Boss', 90, -9],
+        ]);
+        /* none outside play: the frontend keeps the last level's slots */
+        const menu = bodyHarvestState(raw({ mode: C.GAMEPLAY_MODE_FRONTEND, aliens }), 0);
+        expect([menu.enemies, menu.npcs]).toEqual([undefined, undefined]);
+    });
+
+    it('polls the position and the alien slots from NBHE.0 memory', () => {
+        const c = console64('NBHE.0');
+        c.write(SYMBOLS.gameplayMode, 4, C.GAMEPLAY_MODE_NORMAL);
+        c.write(SYMBOLS.currentLevel, 4, C.LEVEL_GREECE);
+        c.write(SYMBOLS.D_80052B34, 4, VEHICLE_AT | 0);
+        c.write(VEHICLE_AT + OFFSETS['VehicleInstance.unk0'], 2, -5273);
+        c.write(VEHICLE_AT + OFFSETS['VehicleInstance.unk2'], 2, 620);
+        c.write(VEHICLE_AT + OFFSETS['VehicleInstance.unk4'], 2, -7936);
+        c.write(VEHICLE_AT + OFFSETS['VehicleInstance.unkE'], 2, 0x4000);
+        c.write(VEHICLE_AT + OFFSETS['VehicleInstance.hitPoints'], 2, 600);
+        /* slot 2: a Processor; slot 254, the last the game walks: a human */
+        const slot = (n: number) => SYMBOLS.alienInstances + n * SIZES.AlienInstance;
+        c.write(slot(2) + OFFSETS['AlienInstance.typeIndex'], 1, C.ALIEN_TYPE_PROCESSOR);
+        c.write(slot(2) + OFFSETS['AlienInstance.hitPoints'], 2, 1200);
+        c.write(slot(2) + OFFSETS['AlienInstance.unk0'], 2, -3456);
+        c.write(slot(2) + OFFSETS['AlienInstance.unk2'], 2, 768);
+        c.write(slot(2) + OFFSETS['AlienInstance.unk4'], 2, 11648);
+        c.write(slot(254) + OFFSETS['AlienInstance.typeIndex'], 1, C.ALIEN_TYPE_HUMAN);
+        c.write(slot(254) + OFFSETS['AlienInstance.hitPoints'], 2, 30);
+        c.write(slot(254) + OFFSETS['AlienInstance.unk0'], 2, -15345);
+        c.write(slot(254) + OFFSETS['AlienInstance.unk2'], 2, 960);
+        c.write(slot(254) + OFFSETS['AlienInstance.unk4'], 2, -18289);
+        /* slot 255 is past the array: whatever is there isn't an alien */
+        c.write(slot(255) + OFFSETS['AlienInstance.typeIndex'], 1, C.ALIEN_TYPE_HUMAN);
+        c.write(slot(255) + OFFSETS['AlienInstance.hitPoints'], 2, 30);
+        const state = bodyHarvestSource.createSession(c.memory)?.poll();
+        expect(state?.position).toEqual({ x: -5273, y: 620, z: -7936, headingDeg: 90 });
+        expect(state?.enemies).toEqual([{ id: 'alien-2', label: 'Processor', x: -3456, y: 768, z: 11648 }]);
+        expect(state?.npcs).toEqual([{ id: 'alien-254', label: 'Human', x: -15345, y: 960, z: -18289 }]);
+        /* a dead alien keeps its hit points: the flag word is read whole */
+        c.write(slot(2) + OFFSETS['AlienInstance.flags'], 4, C.ALIEN_FLAG_DEAD);
+        expect(bodyHarvestSource.createSession(c.memory)?.poll()?.enemies).toEqual([]);
+        /* a type past alienTypes is a wrong read */
+        c.write(slot(7) + OFFSETS['AlienInstance.typeIndex'], 1, ALIEN_TYPE_COUNT);
+        expect(() => bodyHarvestSource.createSession(c.memory)?.poll()).toThrow(/alien slot 7 has type 48/);
+    });
+
+    it('refuses a vehicle pointer it cannot follow, as the read is wrong', () => {
+        const c = console64('NBHE.0');
+        c.write(SYMBOLS.gameplayMode, 4, C.GAMEPLAY_MODE_NORMAL);
+        c.write(SYMBOLS.currentLevel, 4, C.LEVEL_GREECE);
+        /* past the fake console's 8 MB */
+        c.write(SYMBOLS.D_80052B34, 4, 0x80fffff0 | 0);
+        expect(() => bodyHarvestSource.createSession(c.memory)?.poll()).toThrow(/D_80052B34 is 0x80fffff0, not a readable VehicleInstance/);
+    });
+
+    it("refuses alienInstances that don't read in a mode that vouches for them", () => {
+        const c = console64('NBHE.0');
+        c.write(SYMBOLS.gameplayMode, 4, C.GAMEPLAY_MODE_NORMAL);
+        c.write(SYMBOLS.currentLevel, 4, C.LEVEL_GREECE);
+        const memory = { ...c.memory, read: (address: bigint, n: number) => (address === BigInt(SYMBOLS.alienInstances) ? null : c.memory.read(address, n)) };
+        expect(() => bodyHarvestSource.createSession(memory)?.poll()).toThrow(/alienInstances .* doesn't read/);
+    });
+
+    it("doesn't follow the pointer the frontend keeps from the last level", () => {
+        const c = console64('NBHE.0');
+        c.write(SYMBOLS.gameplayMode, 4, C.GAMEPLAY_MODE_FRONTEND);
+        c.write(SYMBOLS.currentLevel, 4, C.LEVEL_GREECE);
+        c.write(SYMBOLS.D_80052B34, 4, 0x80fffff0 | 0);
+        const state = bodyHarvestSource.createSession(c.memory)?.poll();
+        expect([state?.phase, state?.locationId, state?.counters]).toEqual(['menu', 'frontend', {}]);
+    });
+
+    it('polls nothing while memory cannot be read, or before the boot code sets the mode', () => {
+        const memory = { ...console64('NBHE.0').memory, read: () => null };
+        expect(bodyHarvestSource.createSession(memory)?.poll()).toBeNull();
+        /* frame 23 of the replay: both words still 0 */
+        expect(bodyHarvestSource.createSession(console64('NBHE.0').memory)?.poll()).toBeNull();
+    });
+
+    it('names every place the source reports, for the AI', () => {
+        expect(bodyHarvestPack.describeState?.(bodyHarvestState(raw(), 0))).toEqual(['Greece, 1916', 'Adam on foot: 600 hit points']);
+        expect(bodyHarvestPack.describeState?.(bodyHarvestState(raw({ mode: C.GAMEPLAY_MODE_FRONTEND }), 0))).toEqual(['The title and file select']);
+        expect(bodyHarvestPack.describeState?.(bodyHarvestState(raw({ vehicle: { ...SOMEWHERE, typeIndex: 3, hitPoints: 250 } }), 0))).toEqual(['Greece, 1916', 'In a vehicle: 250 hit points']);
+        expect(() => placeName('mars')).toThrow(/not a Body Harvest place/);
+    });
+
+    it.each([
+        ['Adam at full health', raw(), { label: 'Greece, 1916', detail: 'Adam on foot', right: '600 HP', progressPct: 100, tone: 'normal' }],
+        ['Adam low', raw({ vehicle: { ...ADAM, hitPoints: 150 } }), { label: 'Greece, 1916', detail: 'Adam on foot', right: '150 HP', progressPct: 25, tone: 'warning' }],
+        /* a death's overshoot below 0 still draws an empty bar */
+        ['Adam past dead', raw({ vehicle: { ...ADAM, hitPoints: -20 } }), { label: 'Greece, 1916', detail: 'Adam on foot', right: '-20 HP', progressPct: 0, tone: 'warning' }],
+        /* a vehicle's full hit points aren't known: no bar, no warning */
+        ['a vehicle', raw({ vehicle: { ...SOMEWHERE, typeIndex: 3, hitPoints: 100 } }), { label: 'Greece, 1916', detail: 'In a vehicle', right: '100 HP' }],
+        ['a loading level', raw({ mode: C.GAMEPLAY_MODE_LOADING_LEVEL, level: C.LEVEL_JAVA }), { label: 'Java, 1941' }],
+        ['the frontend', raw({ mode: C.GAMEPLAY_MODE_FRONTEND }), null],
+    ])('shows %s in the status strip', (_what, r, view) => {
+        expect(statusStrip(bodyHarvestState(r, 0))).toEqual(view);
+    });
+
+    it.each([
+        ['where-next', raw(), raw({ mode: C.GAMEPLAY_MODE_FRONTEND })],
+        ['low-hit-points', raw({ vehicle: { ...ADAM, hitPoints: 150 } }), raw({ vehicle: { ...ADAM, hitPoints: 151 } })],
+        /* 0 hit points, as Adam dies: still in the level, and low */
+        ['where-next', raw({ vehicle: { ...ADAM, hitPoints: 0 } }), raw({ mode: C.GAMEPLAY_MODE_LOADING_LEVEL })],
+        ['low-hit-points', raw({ vehicle: { ...ADAM, hitPoints: 0 } }), raw()],
+        /* a death's overshoot: still in the level */
+        ['where-next', raw({ vehicle: { ...ADAM, hitPoints: -20 } }), raw({ mode: C.GAMEPLAY_MODE_FRONTEND })],
+        /* a vehicle low in hit points isn't Adam low on health */
+        ['low-hit-points', raw({ vehicle: { ...ADAM, hitPoints: 100 } }), raw({ vehicle: { ...SOMEWHERE, typeIndex: 1, hitPoints: 100 } })],
+    ])('offers %s only when it applies', (id, applies, doesnt) => {
+        const chip = bodyHarvestPack.catalogue.chips.find(c => c.id === id);
+        if (!chip?.when) throw new Error(`the pack has a ${id} chip`);
+        expect(evaluate(chip.when, bodyHarvestState(applies, 0))).toBe('met');
+        expect(evaluate(chip.when, bodyHarvestState(doesnt, 0))).not.toBe('met');
+    });
+});

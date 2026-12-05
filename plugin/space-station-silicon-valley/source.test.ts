@@ -1,0 +1,241 @@
+import { evaluate } from '@gameslate/sdk';
+import { describe, expect, it } from 'vitest';
+import { console64 } from '../fake-console.js';
+import { ADDRESSES as A, LEVELS_OPEN_BYTES } from './addresses.js';
+import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './decomp.js';
+import { placeName, ssvPack } from './pack.js';
+import { ssvSource, ssvState, type SsvAnimal, type SsvRaw } from './source.js';
+
+/* the replay at frame 62500: Jungle Doldrums, 4750 on the HUD, these 14 levels' bytes on */
+const OPEN_AT_62500 = [0, 1, 2, 3, 4, 5, 6, 7, 0x0a, 0x0b, 0x0c, 0x0d, 0x11, 0x12];
+const openBytes = (on: readonly number[]) => Array.from({ length: LEVELS_OPEN_BYTES }, (_, i) => (on.includes(i) ? 1 : 0));
+const LEVEL: SsvRaw = { level: 0x13, score: 4750, levelsOpen: openBytes(OPEN_AT_62500), loadedLevel: 0x13, ready: 1, current: 0, animals: null };
+/* the replay at frame 15000: Evo in a dog (31) on Smashing Start, facing 0x40 steps (90°) */
+const DOG: SsvAnimal = { type: 31, x: 1820.5, z: 2470.25, y: 425, yRotation: 0x40, movementMode: 0 };
+const RAM: SsvAnimal = { type: 36, x: 900, z: 1200, y: 600, yRotation: 0, movementMode: 0 };
+const RUNNING: SsvRaw = { ...LEVEL, level: 0x01, loadedLevel: 0x01, current: 1, animals: [RAM, DOG] };
+
+describe('Space Station Silicon Valley', () => {
+    it('reads a level: its place, score and the levels open', () => {
+        expect(ssvState(LEVEL, 0)).toEqual({
+            phase: 'in_stage',
+            provenance: { source: 'ram', asOf: 0 },
+            locationId: 'level-19',
+            position: null,
+            inventory: [],
+            objectives: {},
+            flags: {},
+            counters: { score: 4750, levelsOpen: 14 },
+        });
+    });
+
+    /* the animals aren't read outside a running level: none shown would claim the level is empty */
+    it('leaves the animals untracked unless they were read', () => {
+        for (const level of [0x24, 0x00]) expect(ssvState({ ...LEVEL, level }, 0)).not.toHaveProperty('npcs');
+        expect(ssvState(LEVEL, 0)).not.toHaveProperty('npcs');
+        expect(ssvState({ ...LEVEL, loadedLevel: 0x02 }, 0)).not.toHaveProperty('npcs');
+        expect(ssvState({ ...LEVEL, ready: 0 }, 0)).not.toHaveProperty('npcs');
+    });
+
+    it("places Evo's animal with its heading, and the others as npcs", () => {
+        const state = ssvState(RUNNING, 0);
+        expect(state.position).toEqual({ x: 1820.5, y: 425, z: 2470.25, headingDeg: 90 });
+        expect(state.npcs).toEqual([{ id: 'animal-0', label: 'Springy ram', x: 900, y: 600, z: 1200, headingDeg: 0 }]);
+        expect(state.enemies).toBeUndefined();
+    });
+
+    it.each([
+        [0, 0],
+        [0x80, 180],
+        [0xc0, 270],
+        [0x100, 0],
+        [-0x40, 270],
+        [0x1a0, 225],
+    ])('turns yRotation %s into %s°, a turn every 256 steps', (yRotation, headingDeg) => {
+        expect(ssvState({ ...RUNNING, animals: [RAM, { ...DOG, yRotation }] }, 0).position?.headingDeg).toBe(headingDeg);
+    });
+
+    it('leaves out the slots the game does not draw, and names a switched-off animal', () => {
+        const animals = [RAM, DOG, null, { ...RAM, type: C.EVO_TRANSFER }, { ...RAM, movementMode: C.MOVEMENT_MODE_DELETED }, { ...RAM, type: 52, movementMode: C.MOVEMENT_MODE_DEACTIVATED }];
+        expect(ssvState({ ...RUNNING, animals }, 0).npcs?.map(n => [n.id, n.label])).toEqual([
+            ['animal-0', 'Springy ram'],
+            ['animal-5', 'Armed desert fox (switched off)'],
+        ]);
+    });
+
+    it("leaves Evo's place and the animals out in Evo's Escape, where the slot stays on the microchip", () => {
+        const state = ssvState({ ...RUNNING, level: 0x17, loadedLevel: 0x17 }, 0);
+        expect(state.position).toBeNull();
+        expect(state).not.toHaveProperty('npcs');
+        const next = ssvState({ ...RUNNING, level: 0x16, loadedLevel: 0x16 }, 0);
+        expect(next.position).not.toBeNull();
+        expect(next.npcs).toHaveLength(1);
+    });
+
+    it.each([
+        ['an empty slot for Evo', { current: 2, animals: [RAM, DOG, null] }, /slot 2 holds no animal/],
+        ['Evo off the terrain grid', { animals: [RAM, { ...DOG, x: -1 }] }, /\(-1, 2470.25\) is off the terrain grid/],
+        ['Evo past the grid', { animals: [RAM, { ...DOG, z: 128 * 64 }] }, /off the terrain grid/],
+        ['an animal past the grid', { animals: [{ ...RAM, x: 72 * 64 }, DOG] }, /off the terrain grid/],
+        ['an animal type the game has not', { animals: [{ ...RAM, type: 68 }, DOG] }, /animal type 68/],
+        ['Evo as an animal type the game has not', { animals: [RAM, { ...DOG, type: 68 }] }, /animal type 68/],
+        ['animals while the level is loading', { loadedLevel: 0x02 }, /not running/],
+        ['animals before the level is ready', { ready: 0 }, /not running/],
+    ])('refuses %s', (_, change, message) => {
+        expect(() => ssvState({ ...RUNNING, ...change }, 0)).toThrow(message);
+    });
+
+    it.each([
+        ['the intro', 0x24, 'title', 'intro'],
+        ['bank select', 0x00, 'menu', 'bank-select'],
+    ])('reads %s', (_, level, phase, locationId) => {
+        const state = ssvState({ ...LEVEL, level }, 0);
+        expect(state).toMatchObject({ phase, locationId });
+        expect(state.counters).toEqual({});
+    });
+
+    it.each([
+        ['a level byte with no level (0x20)', { level: 0x20 }, /level byte 0x20/],
+        ['a glitch level (0x21)', { level: 0x21 }, /level byte 0x21/],
+        ['the credits, which the replay ended before (0x23 in the leads)', { level: 0x23 }, /level byte 0x23/],
+        ['a level-open byte that is not 0 or 1', { levelsOpen: openBytes([]).map((b, i) => (i === 5 ? 2 : b)) }, /byte 5 is 2/],
+        ['a short level-open table', { levelsOpen: [1, 1] }, /2 level-open bytes/],
+    ])('refuses %s', (_, change, message) => {
+        expect(() => ssvState({ ...LEVEL, ...change }, 0)).toThrow(message);
+    });
+
+    /* gAnimalState's slots point at an info struct (the type) and an Animal (place and turn) */
+    function writeAnimal(c: ReturnType<typeof console64>, slot: number, a: SsvAnimal, at: number) {
+        const slotAt = S.gAnimalState + O['struct050.animals'] + slot * SIZES.Animal2;
+        c.write(slotAt + O['Animal2.unk0'], 4, at);
+        c.write(slotAt + O['Animal2.animal'], 4, at + 0x100);
+        c.write(at + O['struct035.animalType'], 2, a.type);
+        const pos = at + 0x100 + O['Animal.position'];
+        c.write(pos + O['Position.xPos'], 4, a.x * 0x10000);
+        c.write(pos + O['Position.zPos'], 4, a.z * 0x10000);
+        c.write(pos + O['Position.yPos'], 4, a.y * 0x10000);
+        c.write(at + 0x100 + O['Animal.yRotation'], 2, a.yRotation);
+        c.write(at + 0x100 + O['Animal.movementMode'], 1, a.movementMode);
+    }
+    function runningLevel() {
+        const c = console64('NSVE.0');
+        c.write(A.level, 1, 0x01);
+        c.write(S.D_80204280, 2, 0x01);
+        c.write(S.D_803F2D50 + O['LevelConfig.ready'], 2, 1);
+        c.write(S.gCurrentAnimalIndex, 2, 1);
+        c.write(S.gNumAnimalsInLevel, 2, 3);
+        writeAnimal(c, 0, RAM, 0x80300000);
+        writeAnimal(c, 1, DOG, 0x80310000);
+        writeAnimal(c, 2, { ...RAM, type: 52, x: 10, z: 20, y: 30, yRotation: 0x20, movementMode: C.MOVEMENT_MODE_DEACTIVATED }, 0x80320000);
+        return c;
+    }
+
+    it("polls Evo and the level's animals through gAnimalState", () => {
+        expect(ssvSource.createSession(runningLevel().memory)?.poll()).toMatchObject({
+            locationId: 'level-01',
+            position: { x: 1820.5, y: 425, z: 2470.25, headingDeg: 90 },
+            npcs: [
+                { id: 'animal-0', label: 'Springy ram', x: 900, y: 600, z: 1200, headingDeg: 0 },
+                { id: 'animal-2', label: 'Armed desert fox (switched off)', x: 10, y: 30, z: 20, headingDeg: 45 },
+            ],
+        });
+    });
+
+    it.each([
+        ['the level is still loading', S.D_80204280, 0x02],
+        ['the level is not ready', S.D_803F2D50 + O['LevelConfig.ready'], 0],
+    ])('reads no animals while %s', (_, address, value) => {
+        const c = runningLevel();
+        c.write(address, 2, value);
+        const state = ssvSource.createSession(c.memory)?.poll();
+        expect(state?.position).toBeNull();
+        expect(state).not.toHaveProperty('npcs');
+    });
+
+    it('reads an empty slot as no animal, and refuses a slot pointing outside RAM or a bad count', () => {
+        const c = runningLevel();
+        c.write(S.gAnimalState + O['struct050.animals'] + 2 * SIZES.Animal2 + O['Animal2.animal'], 4, 0);
+        expect(ssvSource.createSession(c.memory)?.poll()?.npcs).toHaveLength(1);
+        c.write(S.gAnimalState + O['struct050.animals'] + O['Animal2.animal'], 4, 0x00300000);
+        expect(() => ssvSource.createSession(c.memory)?.poll()).toThrow(/points outside RAM/);
+        for (const count of [0, 51]) {
+            const d = runningLevel();
+            d.write(S.gNumAnimalsInLevel, 2, count);
+            expect(() => ssvSource.createSession(d.memory)?.poll()).toThrow(`${count} animals in a running level`);
+        }
+    });
+
+    it.each([
+        ['gNumAnimalsInLevel', S.gNumAnimalsInLevel],
+        ['the slots', S.gAnimalState + O['struct050.animals']],
+        ["an animal's type", 0x80310000 + O['struct035.animalType']],
+        ["an animal's place", 0x80310100],
+        ["an animal's movement mode", 0x80310100 + O['Animal.movementMode']],
+    ])('polls nothing while %s cannot be read in a running level', (_, address) => {
+        const { memory } = runningLevel();
+        const partial = { ...memory, read: (at: bigint, n: number) => (at === BigInt(address) ? null : memory.read(at, n)) };
+        expect(ssvSource.createSession(partial)?.poll()).toBeNull();
+    });
+
+    it('polls NSVE.0 memory at the addresses', () => {
+        const c = console64('NSVE.0');
+        c.write(A.level, 1, 0x0c);
+        c.write(A.score, 4, 2850);
+        [0, 1, 2, 3, 4, 5, 6, 7, 0x0a, 0x0b, 0x15].forEach(i => c.write(A.levelsOpen + i, 1, 1));
+        expect(ssvSource.createSession(c.memory)?.poll()).toMatchObject({
+            phase: 'in_stage',
+            locationId: 'level-12',
+            counters: { score: 2850, levelsOpen: 11 },
+        });
+    });
+
+    it('reads the score unsigned, as the HUD counts it', () => {
+        const c = console64('NSVE.0');
+        c.write(A.level, 1, 0x01);
+        c.write(A.score, 4, -1);
+        expect(ssvSource.createSession(c.memory)?.poll()?.counters?.score).toBe(0xffffffff);
+    });
+
+    it('polls the last level\'s open byte, and not the GameShark code\'s byte past it', () => {
+        const c = console64('NSVE.0');
+        c.write(A.level, 1, 0x1f);
+        c.write(A.levelsOpen + LEVELS_OPEN_BYTES - 1, 1, 1);
+        c.write(A.levelsOpen + LEVELS_OPEN_BYTES, 1, 7);
+        expect(ssvSource.createSession(c.memory)?.poll()?.counters).toEqual({ score: 0, levelsOpen: 1 });
+    });
+
+    it.each([...Object.entries(A), ['D_80204280', S.D_80204280], ['LevelConfig.ready', S.D_803F2D50 + O['LevelConfig.ready']], ['gCurrentAnimalIndex', S.gCurrentAnimalIndex]])('polls nothing while %s cannot be read', (_, address) => {
+        const { memory } = console64('NSVE.0');
+        const partial = { ...memory, read: (at: bigint, n: number) => (at === BigInt(address) ? null : memory.read(at, n)) };
+        expect(ssvSource.createSession(partial)?.poll()).toBeNull();
+    });
+
+    it.each([
+        ['in a level', 0x13, 'met'],
+        ['not on the intro', 0x24, 'unknown'],
+        ['not on bank select', 0x00, 'unknown'],
+    ])('offers the level chip %s', (_, level, expected) => {
+        const chip = ssvPack.catalogue.chips.find(c => c.id === 'level-help');
+        if (!chip?.when) throw new Error('the pack has a level chip');
+        expect(evaluate(chip.when, ssvState({ ...LEVEL, level }, 0))).toBe(expected);
+    });
+
+    it('refuses a bad level-open table outside a level too', () => {
+        const levelsOpen = openBytes([]).map((b, i) => (i === 5 ? 2 : b));
+        expect(() => ssvState({ ...LEVEL, level: 0x24, levelsOpen }, 0)).toThrow(/byte 5 is 2/);
+    });
+
+    it('names places, and refuses one it does not know', () => {
+        expect(placeName('level-01')).toBe('Smashing Start');
+        expect(placeName('level-31')).toBe('Big Celebration Parade');
+        expect(placeName('bank-select')).toBe('Bank select');
+        expect(() => placeName('level-32')).toThrow(/not a Space Station Silicon Valley place/);
+    });
+
+    it('describes a level and the menus for the AI', () => {
+        expect(ssvPack.describeState?.(ssvState(LEVEL, 0))).toEqual(['Jungle Doldrums', 'score 4750', '14 levels open']);
+        expect(ssvPack.describeState?.(ssvState({ ...LEVEL, level: 0x24 }, 0))).toEqual(['The intro']);
+        const state = ssvState(LEVEL, 0);
+        expect(() => ssvPack.describeState?.({ ...state, counters: { score: 1 } })).toThrow(/open levels/);
+    });
+});

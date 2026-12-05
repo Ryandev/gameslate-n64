@@ -1,0 +1,105 @@
+{
+  "game": "smash-bros-64",
+  "gameslate": "${GAMESLATE}",
+  "emulator": {
+    "command": [
+      "${GOPHER64}",
+      "${N64_ROMS}/Super Smash Bros. (U) [!].z64"
+    ]
+  },
+  "steps": [
+    {
+      "press": "Return",
+      "holdMs": 150,
+      "everyMs": 2500,
+      "until": {
+        "peek": "0x800a4ad0:1",
+        "equals": 7
+      },
+      "maxTries": 60
+    },
+    {
+      "press": "Return",
+      "holdMs": 150,
+      "everyMs": 2500,
+      "until": {
+        "peek": "0x800a4ad0:1",
+        "equals": 8
+      }
+    },
+    {
+      "press": "Shift_L",
+      "holdMs": 150,
+      "everyMs": 2500,
+      "until": {
+        "peek": "0x800a4ad0:1",
+        "equals": 17
+      }
+    },
+    {
+      "waitMs": 1500
+    },
+    {
+      "press": "Up",
+      "holdMs": 700
+    },
+    {
+      "press": "Down",
+      "holdMs": 200
+    },
+    {
+      "press": "Right",
+      "holdMs": 150
+    },
+    {
+      "press": "Shift_L",
+      "holdMs": 150
+    },
+    {
+      "waitMs": 1500
+    },
+    {
+      "press": "Return",
+      "holdMs": 150,
+      "everyMs": 2500,
+      "until": {
+        "state": {
+          "phase": "in_stage",
+          "variant": "1p"
+        },
+        "times": 3
+      },
+      "maxTries": 20
+    },
+    {
+      "waitMs": 3000
+    },
+    {
+      "frame": "ssb64-1p-link.png"
+    }
+  ],
+  "ui": "http://localhost:4310/#token=${GAMESLATE_TOKEN}",
+  "settleMs": 0,
+  "expect": {
+    "phase": "in_stage",
+    "variant": "1p",
+    "locationId": "hyrule-castle",
+    "counters": {
+      "p1Fighter": 2,
+      "p2Fighter": 5,
+      "p1Stocks": {
+        "min": 1,
+        "max": 3
+      },
+      "p2Stocks": 1,
+      "timeLeft": {
+        "min": 200,
+        "max": 300
+      }
+    },
+    "flags": {
+      "p1Cpu": false,
+      "p2Cpu": true
+    }
+  }
+}

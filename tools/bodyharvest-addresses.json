@@ -1,0 +1,97 @@
+{
+  "decomp": "${BODYHARVEST_DECOMP}",
+  "symbolFiles": [
+    "symbol_addrs.us.txt",
+    "undefined_syms.us.txt"
+  ],
+  "includes": [
+    "structs.h"
+  ],
+  "clang": {
+    "args": [
+      "--target=mips-unknown-linux-gnu",
+      "-mabi=32",
+      "-fno-pic",
+      "-std=gnu89",
+      "-fsigned-char",
+      "-D_LANGUAGE_C",
+      "-DF3DEX_GBI_2",
+      "-ffreestanding",
+      "-nostdinc",
+      "-isystem",
+      "${CLANG_INCLUDE}",
+      "-Iinclude",
+      "-Iinclude/2.0I",
+      "-Iinclude/2.0I/PR",
+      "-Isrc",
+      "-Wno-everything"
+    ]
+  },
+  "symbols": [
+    "currentLevel",
+    "gameplayMode",
+    "D_80052B34",
+    "alienInstances",
+    "waterLevel"
+  ],
+  "offsets": [
+    "VehicleInstance.typeIndex",
+    "VehicleInstance.hitPoints",
+    "VehicleInstance.unk0",
+    "VehicleInstance.unk2",
+    "VehicleInstance.unk4",
+    "VehicleInstance.unkE",
+    "VehicleInstance.flags",
+    "AlienInstance.unk0",
+    "AlienInstance.unk2",
+    "AlienInstance.unk4",
+    "AlienInstance.typeIndex",
+    "AlienInstance.hitPoints",
+    "AlienInstance.flags"
+  ],
+  "constants": {
+    "GAMEPLAY_MODE_LEVEL_MAP": "GAMEPLAY_MODE_LEVEL_MAP",
+    "GAMEPLAY_MODE_NORMAL": "GAMEPLAY_MODE_NORMAL",
+    "GAMEPLAY_MODE_PAUSE_MENU": "GAMEPLAY_MODE_PAUSE_MENU",
+    "GAMEPLAY_MODE_LEVEL_START_CUTSCENE": "GAMEPLAY_MODE_LEVEL_START_CUTSCENE",
+    "GAMEPLAY_MODE_SAVE_BEACON": "GAMEPLAY_MODE_SAVE_BEACON",
+    "GAMEPLAY_MODE_UNK5": "GAMEPLAY_MODE_UNK5",
+    "GAMEPLAY_MODE_INSIDE": "GAMEPLAY_MODE_INSIDE",
+    "GAMEPLAY_MODE_LOADING_LEVEL": "GAMEPLAY_MODE_LOADING_LEVEL",
+    "GAMEPLAY_MODE_UNK8": "GAMEPLAY_MODE_UNK8",
+    "GAMEPLAY_MODE_DIALOGUE": "GAMEPLAY_MODE_DIALOGUE",
+    "GAMEPLAY_MODE_END_OF_LEVEL": "GAMEPLAY_MODE_END_OF_LEVEL",
+    "GAMEPLAY_MODE_UNKB": "GAMEPLAY_MODE_UNKB",
+    "GAMEPLAY_MODE_LEVEL_ENDING": "GAMEPLAY_MODE_LEVEL_ENDING",
+    "GAMEPLAY_MODE_FRONTEND": "GAMEPLAY_MODE_FRONTEND",
+    "GAMEPLAY_MODE_UNKE": "GAMEPLAY_MODE_UNKE",
+    "GAMEPLAY_MODE_LEVEL_ENDED": "GAMEPLAY_MODE_LEVEL_ENDED",
+    "GAMEPLAY_MODE_INVENTORY": "GAMEPLAY_MODE_INVENTORY",
+    "LEVEL_GREECE": "LEVEL_GREECE",
+    "LEVEL_JAVA": "LEVEL_JAVA",
+    "LEVEL_AMERICA": "LEVEL_AMERICA",
+    "LEVEL_SIBERIA": "LEVEL_SIBERIA",
+    "LEVEL_COMET": "LEVEL_COMET",
+    "VEHICLE_TYPE_ON_FOOT": "VEHICLE_TYPE_ON_FOOT",
+    "ALIEN_TYPE_NOTHING": "ALIEN_TYPE_NOTHING",
+    "ALIEN_TYPE_HUMAN": "ALIEN_TYPE_HUMAN",
+    "ALIEN_TYPE_HCU": "ALIEN_TYPE_HCU",
+    "ALIEN_TYPE_BLACK_ADAM": "ALIEN_TYPE_BLACK_ADAM",
+    "ALIEN_TYPE_HARVESTER": "ALIEN_TYPE_HARVESTER",
+    "ALIEN_TYPE_PROCESSOR": "ALIEN_TYPE_PROCESSOR",
+    "ALIEN_TYPE_BOSS": "ALIEN_TYPE_BOSS",
+    "ALIEN_FLAG_DEAD": "ALIEN_FLAG_DEAD",
+    "VEHICLE_FLAG_AIRBORNE": "VEHICLE_FLAG_AIRBORNE"
+  },
+  "sizes": [
+    "VehicleInstance",
+    "AlienInstance",
+    "AlienType",
+    "TerrainCell"
+  ],
+  "expectSizes": {
+    "VehicleInstance": "0x5C",
+    "AlienInstance": "0x50",
+    "AlienType": "0x68"
+  }
+}

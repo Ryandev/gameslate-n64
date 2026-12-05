@@ -1,0 +1,86 @@
+import type { MapLandmark } from '@gameslate/sdk';
+
+/*
+ * A course seen from above, shared by the racing games' maps: world x runs right and z down, scaled
+ * to fit a drawing VIEW_WIDTH wide, and the layer's affine is exactly the mapping the drawing used.
+ */
+
+export type Vec3 = [number, number, number];
+
+const VIEW_WIDTH = 1000;
+export const PADDING = 24;
+const MIN_LANDMARKS = 3;
+
+export interface Projection {
+    scale: number;
+    minX: number;
+    minZ: number;
+    width: number;
+    height: number;
+}
+
+/** The projection that fits these points into the drawing. */
+export function projectionFor(points: readonly Vec3[]): Projection {
+    const xs = points.map(p => p[0]);
+    const zs = points.map(p => p[2]);
+    const minX = Math.min(...xs);
+    const minZ = Math.min(...zs);
+    const scale = (VIEW_WIDTH - 2 * PADDING) / Math.max(1, Math.max(...xs) - minX);
+    const height = Math.ceil((Math.max(...zs) - minZ) * scale + 2 * PADDING);
+    return { scale, minX, minZ, width: VIEW_WIDTH, height };
+}
+
+const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
+
+/** A world point as SVG path coordinates. */
+export const svgAt = (p: Projection, v: Vec3) =>
+    `${fmt(PADDING + (v[0] - p.minX) * p.scale)} ${fmt(PADDING + (v[2] - p.minZ) * p.scale)}`;
+
+/** The layer's affine: world x/z to drawing x/y, as svgAt draws them. */
+export const affineOf = (p: Projection): [number, number, number, number, number, number] => [
+    p.scale,
+    0,
+    PADDING - p.scale * p.minX,
+    0,
+    p.scale,
+    PADDING - p.scale * p.minZ,
+];
+
+/** A colour moved towards white by `amount` (0..1). */
+export function lighten(hex: string, amount: number): string {
+    const channel = (i: number) => {
+        const c = Number.parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
+        return Math.round(c + (255 - c) * amount)
+            .toString(16)
+            .padStart(2, '0');
+    };
+    return `#${channel(0)}${channel(1)}${channel(2)}`;
+}
+
+/** The schema wants three landmarks a layer: pins short of that get calibration pins at these world points. */
+export function padWithCorners(pins: MapLandmark[], corners: readonly Vec3[], idOf: (i: number) => string): MapLandmark[] {
+    const missing = Math.max(0, MIN_LANDMARKS - pins.length);
+    return [
+        ...pins,
+        ...corners.slice(0, missing).map(
+            (world, i): MapLandmark => ({
+                id: idOf(i),
+                label: 'Map corner',
+                world,
+                kind: 'calibration',
+            }),
+        ),
+    ];
+}
+
+/* A course with fewer than three pins gets its corners. */
+export function padWithCalibration(p: Projection, pins: MapLandmark[]): MapLandmark[] {
+    const maxX = p.minX + (p.width - 2 * PADDING) / p.scale;
+    const maxZ = p.minZ + (p.height - 2 * PADDING) / p.scale;
+    const corners: Vec3[] = [
+        [p.minX, 0, p.minZ],
+        [maxX, 0, p.minZ],
+        [p.minX, 0, maxZ],
+    ];
+    return padWithCorners(pins, corners, i => `corner_${i}`);
+}

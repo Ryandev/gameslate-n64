@@ -1,0 +1,148 @@
+import type { CatalogueMission, GamePack } from '@gameslate/sdk';
+import {
+    bossFlag,
+    GAME_ID,
+    keyFlag,
+    raceFlag,
+    rematchFlag,
+    silverFlag,
+    TAJ_CHALLENGES,
+    TOTAL_BALLOONS,
+    trophyCounter,
+    WORLD_BALLOONS,
+} from './source.js';
+import { DKR_PLACES, DKR_RACES, DOOR_WORLDS, TROPHY_WORLDS, WORLD_NAMES, type DkrWorld } from './tracks.js';
+
+/*
+ * What Diddy Kong Racing means to GameSlate: the adventure's balloons, keys, trophies, bosses and
+ * amulet pieces, each track's win and silver-coin challenge as missions, and the racer's lap,
+ * place and bananas. Every condition names an id this file or source.ts declares.
+ */
+
+/* the trophy value for first place (Settings.trophies: empty, 3rd, 2nd, 1st) */
+const FIRST_PLACE = 3;
+const AMULET_PIECES = 4;
+const RACE_LAPS_MAX = 5;
+const RACERS_MAX = 8;
+
+const BOSSES: Readonly<Record<DkrWorld, string>> = {
+    central: 'Wizpig',
+    dino: 'Tricky',
+    sherbet: 'Bubbler',
+    snowflake: 'Bluey',
+    dragon: 'Smokey',
+    future: 'Wizpig',
+};
+
+const raceMissions: CatalogueMission[] = DKR_RACES.flatMap(race => {
+    const section = race.world ? WORLD_NAMES[race.world] : race.name;
+    return [
+        { id: raceFlag(race.slug), title: `${race.name}: win the race`, group: 'main', section, location: race.slug, done: { flag: raceFlag(race.slug) } },
+        {
+            id: silverFlag(race.slug),
+            title: `${race.name}: silver coin challenge`,
+            group: 'side',
+            section,
+            location: race.slug,
+            done: { flag: silverFlag(race.slug) },
+        },
+    ];
+});
+
+const worldMissions: CatalogueMission[] = DOOR_WORLDS.flatMap(world => {
+    const section = WORLD_NAMES[world];
+    return [
+        { id: bossFlag(world), title: `Beat ${BOSSES[world]}`, group: 'main', section, done: { flag: bossFlag(world) } },
+        { id: keyFlag(world), title: `Find the ${section} key`, group: 'side', section, done: { flag: keyFlag(world) } },
+        { id: rematchFlag(world), title: `Beat ${BOSSES[world]} again`, group: 'main', section, done: { flag: rematchFlag(world) } },
+    ];
+});
+
+const trophyMissions: CatalogueMission[] = TROPHY_WORLDS.map(world => ({
+    id: trophyCounter(world),
+    title: `Win the ${WORLD_NAMES[world]} trophy race`,
+    group: 'main',
+    section: WORLD_NAMES[world],
+    done: { counter: trophyCounter(world), gte: FIRST_PLACE },
+}));
+
+const finalMissions: CatalogueMission[] = [
+    { id: 'wizpig_1', title: 'Beat Wizpig', group: 'main', section: 'Wizpig', location: 'wizpig-1', done: { flag: 'wizpig_1' } },
+    { id: 'wizpig_2', title: 'Beat Wizpig in Future Fun Land', group: 'main', section: 'Wizpig', location: 'wizpig-2', done: { flag: 'wizpig_2' } },
+    ...TAJ_CHALLENGES.map(t => ({ id: t.id, title: t.title, group: 'side' as const, section: 'Taj', location: 'central-area', done: { flag: t.id } })),
+];
+
+const LOCATIONS: Readonly<Record<string, string>> = {
+    menus: 'the menus',
+    cutscene: 'a cutscene',
+    ...Object.fromEntries(DKR_PLACES.map(p => [p.slug, p.name])),
+};
+
+export function placeName(locationId: string): string {
+    const name = LOCATIONS[locationId];
+    if (name === undefined) throw new Error(`Diddy Kong Racing location ${locationId} is not a place`);
+    return name;
+}
+
+export const dkrPack: GamePack = {
+    id: GAME_ID,
+    title: 'Diddy Kong Racing',
+    world: { unitsPerMeter: 1 },
+    catalogue: {
+        items: DOOR_WORLDS.map(w => ({ id: `key-${w}`, label: `${WORLD_NAMES[w]} key`, category: 'keys', short: WORLD_NAMES[w].split(' ')[0], source: `${WORLD_NAMES[w]}'s hub` })),
+        counters: [
+            { id: 'balloons', label: 'Balloons', max: TOTAL_BALLOONS },
+            { id: 'worldBalloons', label: 'Balloons here', max: WORLD_BALLOONS },
+            { id: 'keys', label: 'Keys', max: DOOR_WORLDS.length, role: 'keys' },
+            { id: 'ttAmulet', label: 'T.T. amulet pieces', max: AMULET_PIECES },
+            { id: 'wizpigAmulet', label: 'Wizpig amulet pieces', max: AMULET_PIECES },
+            ...TROPHY_WORLDS.map(w => ({ id: trophyCounter(w), label: `${WORLD_NAMES[w]} trophy`, max: FIRST_PLACE })),
+            { id: 'bananas', label: 'Bananas' },
+            { id: 'lap', label: 'Lap', max: RACE_LAPS_MAX },
+            { id: 'position', label: 'Place', max: RACERS_MAX },
+        ],
+        flagSets: [],
+        inventoryLayouts: [
+            { kind: 'counters', id: 'race', title: 'This race', counters: ['position', 'lap', 'bananas'] },
+            { kind: 'counters', id: 'adventure', title: 'Adventure', counters: ['balloons', 'worldBalloons', 'ttAmulet', 'wizpigAmulet'] },
+            { kind: 'slotGrid', id: 'keys', title: 'Keys', columns: 4, slots: DOOR_WORLDS.map(w => `key-${w}`) },
+        ],
+        missions: [...raceMissions, ...worldMissions, ...trophyMissions, ...finalMissions],
+        collectibles: [],
+        reference: [
+            {
+                id: 'balloon-doors',
+                title: 'Balloon doors',
+                entries: [
+                    { id: 'boss', title: `${WORLD_BALLOONS} balloons in a world`, notes: ["Opens the race against the world's boss."] },
+                    { id: 'all', title: `${TOTAL_BALLOONS} balloons`, notes: ['Every balloon in the adventure.'] },
+                ],
+            },
+        ],
+        chips: [
+            {
+                id: 'race-tip',
+                label: 'Tip for this race',
+                prompt: 'In Diddy Kong Racing I am racing {location}, lap {counter:lap}, in place {counter:position}. Give me a short tip for this track.',
+                when: { counter: 'lap', gte: 1 },
+            },
+            {
+                id: 'balloons-here',
+                label: 'Balloons left here?',
+                prompt: `In Diddy Kong Racing I am in {location} with {counter:worldBalloons} of ${WORLD_BALLOONS} balloons for this world. Which races or challenges give the rest?`,
+                when: { counter: 'worldBalloons', lte: WORLD_BALLOONS - 1 },
+            },
+        ],
+        pinRules: [],
+    },
+    describeState: state => {
+        const c = state.counters ?? {};
+        return [
+            placeName(state.locationId),
+            ...(c.balloons !== undefined ? [`${c.balloons} of ${TOTAL_BALLOONS} balloons`] : []),
+            ...(c.lap !== undefined ? [`lap ${c.lap}, place ${c.position ?? '?'}`] : []),
+            ...(c.bananas !== undefined ? [`${c.bananas} bananas`] : []),
+            ...(state.flags.tracksMode ? ['Tracks mode (no adventure file)'] : []),
+        ];
+    },
+};

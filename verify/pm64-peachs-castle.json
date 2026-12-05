@@ -1,0 +1,84 @@
+{
+  "game": "paper-mario-64",
+  "gameslate": "${GAMESLATE}",
+  "emulator": {
+    "command": [
+      "${GOPHER64}",
+      "${N64_ROMS}/Paper Mario (U) [!].z64"
+    ]
+  },
+  "steps": [
+    {
+      "waitFor": {
+        "peek": "0x80151708:4",
+        "equals": -2147260332
+      },
+      "timeoutMs": 60000,
+      "everyMs": 2000
+    },
+    {
+      "press": "Return",
+      "holdMs": 150,
+      "until": {
+        "peek": "0x80151708:4",
+        "equals": -2147265300
+      }
+    },
+    {
+      "press": [
+        "Shift_L",
+        "Shift_L",
+        "Return"
+      ],
+      "holdMs": 150,
+      "until": {
+        "peek": "0x800dbd70:1",
+        "equals": -128
+      },
+      "maxTries": 30
+    },
+    {
+      "press": "Shift_L",
+      "holdMs": 120,
+      "everyMs": 1500,
+      "until": {
+        "peek": "0x800740aa:2",
+        "equals": 4
+      },
+      "maxTries": 120
+    },
+    {
+      "waitMs": 3000
+    },
+    {
+      "frame": "pm64-peachs-castle.png"
+    }
+  ],
+  "ui": "http://localhost:4310/#token=${GAMESLATE_TOKEN}",
+  "settleMs": 0,
+  "expect": {
+    "phase": "in_stage",
+    "locationId": "peachs-castle",
+    "variant": "field",
+    "counters": {
+      "hp": 10,
+      "maxHp": 10,
+      "fp": 5,
+      "maxFp": 5,
+      "bp": 3,
+      "level": 1,
+      "coins": 0,
+      "starPoints": 0,
+      "boots": 0,
+      "hammer": -1,
+      "story": -128,
+      "bpUsed": 0,
+      "chapter0": 0,
+      "chapter1": 0
+    },
+    "inventory": {
+      "exactly": []
+    },
+    "equipped": null
+  }
+}
