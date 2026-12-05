@@ -2,7 +2,7 @@
  * Addresses from the dk64 decompilation (commit e4e5d28), by
  * gameslate-plugin addresses dk64-addresses.json:
  * - symbols from symbol_addrs.us.txt;
- * - offsets, sizes and constants from a probe of common.h, actor.h,
+ * - offsets, sizes and constants from a probe of common.h, actor.h, map.h, water.h,
  *   compiled by clang-18 --target=mips-unknown-linux-gnu -mabi=32 -fno-pic -std=gnu89 -fsigned-char -D_LANGUAGE_C -D_FINALROM -DF3DEX_GBI_2 -DTARGET_N64 -D_MIPS_SZLONG=32 -ffreestanding -nostdinc -isystem /usr/lib/llvm-18/lib/clang/18/include -Wno-everything.
  * Generated: rerun `gameslate-plugin addresses` rather than editing.
  */
@@ -42,12 +42,34 @@ export const OFFSETS = {
     "KongInventory.coloredBananas": 0xa,
     "KongInventory.goldenBananas": 0x42,
     "KongInventory.weaponFlags": 0x2,
+    "MapFileHeader.staticCollisionSize": 0x0,
+    "MapFileHeader.collisionMeshSize": 0x4,
+    "MapFileHeader.gzipFlags": 0x9,
+    "MapFileHeader.staticCellsX": 0x10,
+    "MapFileHeader.staticCellsZ": 0x12,
+    "MapFileHeader.meshCellsX": 0x18,
+    "MapFileHeader.meshCellsZ": 0x1a,
+    "MapFileHeader.waterSurfacesOff": 0x4c,
+    "WaterSurfaceDef.minX": 0x46,
+    "WaterSurfaceDef.minZ": 0x48,
+    "WaterSurfaceDef.maxX": 0x4a,
+    "WaterSurfaceDef.maxZ": 0x4c,
+    "WaterSurfaceDef.surfaceY": 0x4e,
+    "WaterSurfaceDef.collisionKind": 0x60,
+    "SpawnPoint.x": 0x0,
+    "SpawnPoint.y": 0x2,
+    "SpawnPoint.z": 0x4,
+    "SpawnPoint.yaw": 0x6,
+    "SpawnPoint.spawnKind": 0x8,
 } as const;
 
 export const SIZES = {
     Actor: 0x178,
     PlayerInventory: 0x306,
     KongInventory: 0x5e,
+    MapFileHeader: 0x74,
+    SpawnPoint: 0xa,
+    WaterSurfaceDef: 0x6c,
 } as const;
 
 export const CONSTANTS = {
@@ -190,4 +212,7 @@ export const CONSTANTS = {
     MAP_KROOL_FIGHT_TINY: 206,
     MAP_KROOL_FIGHT_CHUNKY: 207,
     MAP_KROOL_FIGHT_TINY_SHRUNK: 214,
+    SPAWN_POINT_PLACE: 0,
+    SPAWN_POINT_WAYPOINT_PATH: 1,
+    SPAWN_POINT_UNDERWATER: 2,
 } as const;

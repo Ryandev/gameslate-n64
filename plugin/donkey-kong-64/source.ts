@@ -277,7 +277,7 @@ function readRaw(memory: GameMemory): Dk64Raw | null {
 export const dk64Source: GamePlugin = {
     gameId: GAME_ID,
     stateSchemaVersion: 2,
-    capabilities: ['location', 'inventory', 'stats', 'chat_chips'],
+    capabilities: ['location', 'inventory', 'stats', 'chat_chips', 'map_2d'],
     /* found by its ROM on an emulator's command line */
     supportedBuildIds: new Map([['NDOE.0', { region: 'dk64-us (decomp, matching sha1)' }]]),
     executableHints: [],

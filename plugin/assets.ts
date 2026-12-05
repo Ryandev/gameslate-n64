@@ -4,6 +4,7 @@ import { bhExtractor } from './body-harvest/assets.js';
 import { bmhExtractor } from './bomberman-hero/assets.js';
 import { conkerExtractor } from './conkers-bad-fur-day/assets.js';
 import { dkrExtractor } from './diddy-kong-racing/assets.js';
+import { dk64Extractor } from './donkey-kong-64/assets.js';
 import { d64Extractor } from './doom-64/assets.js';
 import { fzxExtractor } from './f-zero-x/assets.js';
 import { geExtractor } from './goldeneye-007/assets.js';
@@ -31,6 +32,7 @@ const assets: PluginAssetsModule = {
         ['bomberman-hero', bmhExtractor],
         ['conkers-bad-fur-day', conkerExtractor],
         ['diddy-kong-racing', dkrExtractor],
+        ['donkey-kong-64', dk64Extractor],
         ['doom-64', d64Extractor],
         ['f-zero-x', fzxExtractor],
         ['goldeneye-007', geExtractor],

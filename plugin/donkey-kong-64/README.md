@@ -6,13 +6,13 @@ builds:
     label: US N64 ROM (sha1 cf806ff2…)
     verification: live_route
 map:
-  status: open
-  assetSource: none
-  geometry: none
-  layers: none
+  status: partial
+  assetSource: local_rom
+  geometry: vector_surfaces
+  layers: single
   controls:
-    panZoom: false
-    rotate2d: false
+    panZoom: true
+    rotate2d: true
     tilt3d: false
   player:
     position: true
@@ -23,7 +23,7 @@ map:
     npcs: none
     rivalsOrPlayers: none
   pins:
-    exits: false
+    exits: true
     collectiblesOrItems: false
     objectives: false
     autoHideCollected: false
@@ -57,11 +57,16 @@ panels:
   - **Addresses** come from its `symbol_addrs.us.txt`.
   - **Offsets, sizes, the map ids and the kong ids** come from a clang probe of `common.h` and `actor.h` (`tools/dk64-addresses.json`), with `expectSizes` pinning `Actor` (0x178), `PlayerInventory` (0x306) and `KongInventory` (0x5E).
   - **`MENU_MODE_DEMO`** (3) is declared in `src/global/117190_menu_transition.c`, which the header probe can't reach, so `source.ts` names it with that citation.
-- **Asset Extraction**: None yet.
+  - **The map's formats**: `MapFileHeader` (`map.h`, 0x74), `WaterSurfaceDef` (`water.h`, 0x6C) and `SpawnPoint` (`actor.h`, 0xA) come from the same probe. The floor and wall triangles (`CollisionStaticTri`, `CollisionStaticTriIn`, 0x18 each) and `enum SurfaceKind` are declared in `.c` files, so `collision.ts` names their layout with those citations; a census of all 216 map files in the ROM (every cell whole 24-byte records, every list's count equal to its cells' triangles, every list ending at its last cell) backs them.
+- **Asset Extraction**: `assets.ts` builds a map per named place from the player's US ROM (`NDOE.0`) in the cog's sandbox: 119 places, in about 2 seconds on the dev machine. Other regions get a note saying only the US ROM is read.
 
 ## Map
 
-- **Open**: the kong's position (`*gPrimaryPlayerActor`) and facing (`Actor.yaw`, a 12-bit angle shown in degrees) are read, but no map is drawn yet (`docs/maps-backlog.md`).
+- **Assets**: the asset segment (ROM 0x101C50, `seg11` in the decomp's `undefined_syms.us.txt`) holds 32 tables; a map's file is table 1 (gzipped, its size in table 0x1A), its walls table 2, its floors table 3 (each gzipped when the header's `gzipFlags` says) and its spawn points table 0x17, all indexed by map id, an entry with bit 31 set sharing another map's data (`assetResolveRomRange`). Minigame maps that share an arena (Kremling Kosh, Stash Snatch and the rest) draw the same arena.
+- **Geometry & Layers**: each map's collision, drawn from above (world x right, z down) in `Actor.x`/`z`'s own units. Floors are sorted as `collisionTestStaticMeshFloor` treats them: stored × 6; flag 1 is water; flags 0x4850 are never stood on (0x4000 void planes and 0x800 markers are left out, 0x10 and 0x40 hazards are drawn red); the rest are floors when wound to face up, undersides otherwise. The map file's water surfaces (`WaterSurfaceDef`, the rectangles `collisionTestGridMeshHeight` reads: solid, water, lethal or damaging) are drawn too. Floors, water and hazards are shaded in eight bands of height rank, drawn low to high; walls as lines. The game tracks no room within a map, so each map is one layer (`single`).
+- **Live Entities**: the kong's position (`*gPrimaryPlayerActor`) and heading (`Actor.yaw`, 12-bit): `actorApplyVelocity` moves along (`mathSinF`(yaw), `mathCosF`(yaw)), and `mathSinF` is a quarter-wave sine table over 4096 steps a turn, so `headingSign` −1, offset 180.
+- **Pins**: every spawn point of the map (`playerLoadSpawnerAsset`), labelled "Entrance *n*" by the exit number other maps send the kong to. All three kinds start the kong at the point (`playerWarpToSpawnPoint`; a waypoint-path one then walks him in).
+- **Places**: the 126 maps `enum MapId` names, less seven the kong never walks on as a map: the startup screens and main menu (title and menu), the intro story, the DK Rap and the level intros (cutscene maps), and the arcade game and Jetpac (drawn flat, over the test map's file).
 
 ## Vitals, Inventory, Missions & Reference
 
@@ -94,7 +99,12 @@ panels:
 
 ## Known Gaps
 
-- No map yet (see above).
+- **Unnamed maps have no map**: the 95 maps `enum MapId` doesn't name (most level interiors, such as the opening map 0xAB) report their world's `-elsewhere` place, which covers several maps, so no single drawing can be chosen for it. Drawing them needs a place per map from the live reader.
+- The map has not been seen live: the drawings and spawn points are checked against the ROM only.
+- Objects the kong stands on (model and actor floors: platforms, boats, lifts, doors) aren't in the map's collision and aren't drawn. Ten spawn points have nothing drawn under them for that reason, pinned by name in `map.test.ts` (Jungle Japes 9 and 12, Frantic Factory 9, Gloomy Galleon 13 and 14, Fungi Forest 21, Crystal Caves 23, 24, 26 and 27).
+- Water surfaces are drawn as the game's rectangles at their resting height: they can overrun the walls round a pool, and Gloomy Galleon's moving water level isn't followed.
+- Entrance pins are labelled by number, not by where they lead: the loading zones that send the kong to each aren't read.
+- No other actor is shown.
 - Colored bananas aren't read. The HUD's world for them resolves a shop or bonus map through the previous saved map (`mapGetHubWorldIndex`), which isn't followed yet.
 - The arcade game and Jetpac read `in_stage` at their place, with no counters.
 - No save flag past the Training Grounds has been seen set in a run (the one TAS desyncs there): the collectibles' ids rest on the decomp's tables, not a replay.
@@ -106,6 +116,7 @@ panels:
 ## Verification
 
 - `source.test.ts` drives the decoder with synthetic memory laid out by `addresses.ts`.
+- `map.test.ts`: the asset tables (redirects, empty entries, loops), gzip streams (gzip 1.2.4's header fields and the byte before the magic), map headers, collision lists, water surfaces and spawn points on hand-made bytes, each malformed one refused; a table of every floor-flag branch of `collisionTestStaticMeshFloor`; the drawing's single layer for any room, the heading walked through the affine, and the draw order. Before the flags were trusted, a census of all 216 map files settled which floor flags occur (and that the void, hazard and marker bits never combine), the water surfaces' kinds, and the three spawn kinds. With `DK64_ROM` set to the US ROM, it reads every map file, builds the 119 places schema-valid, checks DK Isles, Gloomy Galleon and the Training Grounds have water, and checks all 306 spawn points: each lands inside its drawing, over a drawn floor or water but for the ten named above, and more than 80% within 20 units of it (244 within 5).
 - **Run on 2026-12-03** (RetroArch 1.22.2 + mupen64plus-next on the dev machine, the US ROM, driven over the network RetroPad, RAM read with `READ_CORE_MEMORY`):
   - **Attract and menus**: the DK Rap read `cutscene`, the main menu read `menu`, and the attract demo in Jungle Japes read `menu` once `gMenuCurrentMode` was read. Before that the demo read `in_stage`, which is why the source reads it.
   - **Demo movement**: during the attract demo, DK's actor (`actorType` 2) moved from x 1788 to 1635 and its yaw changed, read through `gPrimaryPlayerActor`.

@@ -5,7 +5,9 @@
   ],
   "includes": [
     "common.h",
-    "actor.h"
+    "actor.h",
+    "map.h",
+    "water.h"
   ],
   "clang": {
     "args": [
@@ -65,17 +67,42 @@
     "KongInventory.coins",
     "KongInventory.coloredBananas",
     "KongInventory.goldenBananas",
-    "KongInventory.weaponFlags"
+    "KongInventory.weaponFlags",
+    "MapFileHeader.staticCollisionSize",
+    "MapFileHeader.collisionMeshSize",
+    "MapFileHeader.gzipFlags",
+    "MapFileHeader.staticCellsX",
+    "MapFileHeader.staticCellsZ",
+    "MapFileHeader.meshCellsX",
+    "MapFileHeader.meshCellsZ",
+    "MapFileHeader.waterSurfacesOff",
+    "WaterSurfaceDef.minX",
+    "WaterSurfaceDef.minZ",
+    "WaterSurfaceDef.maxX",
+    "WaterSurfaceDef.maxZ",
+    "WaterSurfaceDef.surfaceY",
+    "WaterSurfaceDef.collisionKind",
+    "SpawnPoint.x",
+    "SpawnPoint.y",
+    "SpawnPoint.z",
+    "SpawnPoint.yaw",
+    "SpawnPoint.spawnKind"
   ],
   "sizes": [
     "Actor",
     "PlayerInventory",
-    "KongInventory"
+    "KongInventory",
+    "MapFileHeader",
+    "SpawnPoint",
+    "WaterSurfaceDef"
   ],
   "expectSizes": {
     "Actor": "0x178",
     "PlayerInventory": "0x306",
-    "KongInventory": "0x5E"
+    "KongInventory": "0x5E",
+    "MapFileHeader": "0x74",
+    "SpawnPoint": "0xA",
+    "WaterSurfaceDef": "0x6C"
   },
   "constants": {
     "GAME_MODE_PLAY": "GAME_MODE_PLAY",
@@ -216,6 +243,9 @@
     "MAP_KROOL_FIGHT_LANKY": "MAP_KROOL_FIGHT_LANKY",
     "MAP_KROOL_FIGHT_TINY": "MAP_KROOL_FIGHT_TINY",
     "MAP_KROOL_FIGHT_CHUNKY": "MAP_KROOL_FIGHT_CHUNKY",
-    "MAP_KROOL_FIGHT_TINY_SHRUNK": "MAP_KROOL_FIGHT_TINY_SHRUNK"
+    "MAP_KROOL_FIGHT_TINY_SHRUNK": "MAP_KROOL_FIGHT_TINY_SHRUNK",
+    "SPAWN_POINT_PLACE": "SPAWN_POINT_PLACE",
+    "SPAWN_POINT_WAYPOINT_PATH": "SPAWN_POINT_WAYPOINT_PATH",
+    "SPAWN_POINT_UNDERWATER": "SPAWN_POINT_UNDERWATER"
   }
 }

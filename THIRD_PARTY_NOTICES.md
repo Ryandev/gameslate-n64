@@ -134,6 +134,24 @@ where the code came from. Derived from it:
 - `plugin/banjo-kazooie/map-models.ts`: each map's models, from `sMapModelDescriptions`
   (`src/core2/mapModel.c`).
 
+## Unstripped/decomp_dk64
+
+The Donkey Kong 64 decompilation, <https://github.com/Unstripped/decomp_dk64> (commit e4e5d28),
+by its contributors, dedicated to the public domain under CC0 1.0 Universal
+(<https://creativecommons.org/publicdomain/zero/1.0/>); its libultra files, which are excluded,
+aren't used. No notice is required; this one records where the code came from. Derived from it:
+
+- `plugin/donkey-kong-64/asset-table.ts`: the asset tables as `assetInitTables`,
+  `assetEnsureTableLoaded` and `assetResolveRomRange` read them
+  (`src/global/6AD90_collision.c`), and the gzip header `gunzip` steps over
+  (`src/boot/30E0_gunzip.c`).
+- `plugin/donkey-kong-64/collision.ts`: the map header (`include/map.h`), the floor and wall
+  lists as `collisionBuildCellTable` and `collisionInitStaticCache` read them, the floor flags
+  of `collisionTestStaticMeshFloor`, the water surfaces of `effectWaterInitNodes`
+  (`include/water.h`) and the spawn points of `playerLoadSpawnerAsset` (`include/actor.h`).
+- `plugin/donkey-kong-64/map-reader.ts`: the map load path of `mapLoadLevel`
+  (`src/global/450_main_loop.c`).
+
 ## n64decomp/sm64
 
 The Super Mario 64 decompilation, <https://github.com/n64decomp/sm64> (commit 9921382), by the

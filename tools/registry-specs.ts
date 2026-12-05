@@ -208,7 +208,8 @@ const SPECS = [
     {
         id: 'donkey-kong-64',
         title: 'Donkey Kong 64',
-        capabilities: CAPABILITIES,
+        /* maps come from the player's ROM (plugin/donkey-kong-64/assets.ts) */
+        capabilities: [...CAPABILITIES, 'map_2d'],
         locations: Object.fromEntries(Object.entries(DK64_PLACES).map(([id, name]) => [id, { name }])),
     },
     {
