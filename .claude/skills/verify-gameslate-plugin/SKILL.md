@@ -93,7 +93,11 @@ Script the route per game as inputs plus checks, such as "Start until game state
   for sync steps. On Windows 11 24H2 old Mupen64Plus code fails (the dynarec,
   Glide64mk2): a movie that sits at frame 0 or crashes may run with `Core` 1 (interpreter) in a
   copy of its `SyncSettings.json`, but such a copy is a deviation: prove sync (menu picks, counts
-  rising steadily, no lost health, level clears) before trusting any frame of it.
+  rising steadily, no lost health, level clears) before trusting any frame of it. A movie asking
+  for Jabo (`VideoPlugin` 3, gone in 2.x) needs another plugin in that copy: when GLideN64 (4)
+  leaves BizHawk's screenshots stale and `screen.png` comes out as noise (a framebuffer it
+  misreads), use Angrylion (5), the software renderer: slower, but every screenshot is the frame
+  (Mario Tennis, 2026-12-05).
 - **Only a `.m64` (mupen64-rr)?** `drive m64 <movie.m64> <rom> --out movie.bk2` converts it with
   one BizHawk pass that hands each pad read the next sample. It syncs where the game reads the pad
   as it did under mupen64-rr: check the samples-per-VI first (Yoshi's Story 1982M, ~1 a VI,

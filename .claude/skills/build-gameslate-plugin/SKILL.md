@@ -230,6 +230,16 @@ empty save, and the snapshots show the table holding its init values at every en
 24 course records all read `MAX_TIMER` from frame 60, 2026-12-04). That pins the address and the
 stride, not a set value: say so, and leave the set case to synthetic memory and a live check.
 
+**A phase byte no lead names** (the title, menus and attract demos keep the last match's
+score, so the score alone can't say when it's live): list the snapshots by what their screens
+show, then search every byte for one value through the phase and another at every frame outside
+it (a short Node script over the `rdram.bin`s; keep values small and the outside values few, or
+you get thousands of heap bytes). Then run the ROM idle (a copy of the movie with N neutral
+frames, framed exactly as the original's `Input Log.txt`: adding an `[Input]` line to a BizHawk
+1.9.1 log made 2.9.1 quit before the script ran) through the attract demos: a byte that holds in
+the demos too means "a match is on", not "the player is playing". Mario Tennis needed both: one
+byte for any match on court, another for the player's own.
+
 **A game with no decomp (Castlevania: Legacy of Darkness is the worked example):** the leads and
 the screen are all the evidence there is, so `addresses.ts` is hand-written with each address's
 frames and what the screen showed.
