@@ -33,8 +33,9 @@ export const HM64_MILESTONES: readonly Hm64Milestone[] = [
     { bit: C.WON_HORSE_RACE, id: 'won-horse-race', title: 'Win the Horse Race', section: 'Festivals' },
     { bit: C.WON_DOG_RACE, id: 'won-dog-race', title: 'Win the Dog Race', section: 'Festivals' },
     { bit: C.WON_SEA_FESTIVAL, id: 'won-sea-festival', title: 'Win the Sea Festival', section: 'Festivals' },
-    /* overlayScreens.c's handleGetHorseRacePrize: prize 0 of the Horse Race medal exchange */
-    { bit: C.HAVE_STABLE, id: 'stable', title: 'Trade Horse Race medals for the stable', section: 'Festivals' },
+    /* overlayScreens.c's handleGetHorseRacePrize: prize 0 of the Horse Race medal exchange, which
+     * replaces the farm's stable with a new one (a different roof), not a first stable */
+    { bit: C.HAVE_STABLE, id: 'stable', title: 'Trade Horse Race medals for the new stable', section: 'Festivals' },
     { bit: C.COW_FESTIVAL_FIRST_PRIZE, id: 'cow-festival-first-prize', title: 'Take first prize at the Cow Festival', section: 'Festivals' },
     { bit: C.BRIDGE_COMPLETED, id: 'bridge', title: 'The mountain bridge is finished', section: 'Village' },
     { bit: C.HOT_SPRINGS_COMPLETED, id: 'hot-springs', title: 'The hot springs are built', section: 'Village' },
