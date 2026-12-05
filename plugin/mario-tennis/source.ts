@@ -1,6 +1,6 @@
 import type { GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
-import { ADDRESSES as A } from './addresses.js';
+import { ADDRESSES as A, RAM_ANCHOR } from './addresses.js';
 
 /*
  * Mario Tennis, US (ROM header NM8E, version 0). Addresses from TAS replays, each with its evidence
@@ -130,7 +130,7 @@ export const mtSource: GamePlugin = {
     stateSchemaVersion: 2,
     capabilities: ['stats', 'chat_chips'],
     /* found by its ROM on an emulator's command line */
-    supportedBuildIds: new Map([['NM8E.0', { region: 'mario-tennis-us (TAS-found addresses)' }]]),
+    supportedBuildIds: new Map([['NM8E.0', { region: 'mario-tennis-us (TAS-found addresses)', ramAnchor: RAM_ANCHOR }]]),
     executableHints: [],
     createSession: memory => ({
         poll: () => {

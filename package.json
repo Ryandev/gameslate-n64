@@ -1,6 +1,6 @@
 {
   "name": "gameslate-n64",
-  "version": "0.39.0",
+  "version": "0.40.0",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -14,7 +14,7 @@
     "postinstall": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
-    "@gameslate/sdk": "^0.3.13"
+    "@gameslate/sdk": "^0.3.14"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

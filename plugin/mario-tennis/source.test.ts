@@ -1,6 +1,6 @@
 import { evaluate } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { ADDRESSES as A } from './addresses.js';
+import { ADDRESSES as A, RAM_ANCHOR } from './addresses.js';
 import { characterName, mtPack, placeName } from './pack.js';
 import { mtSource, mtState, type MtRaw } from './source.js';
 import { console64 } from '../fake-console.js';
@@ -125,6 +125,11 @@ describe('Mario Tennis', () => {
             p1Character: 2,
             p2Character: 10,
         });
+    });
+
+    /* its boot code is drawn over: without the anchor the core never finds its RAM (2026-12-05) */
+    it('names code that stays in RAM, so the core can find it', () => {
+        expect(mtSource.supportedBuildIds.get('NM8E.0')?.ramAnchor).toEqual(RAM_ANCHOR);
     });
 
     it('polls nothing while memory cannot be read', () => {

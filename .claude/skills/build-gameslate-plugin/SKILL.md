@@ -725,3 +725,11 @@ the plugin repos) in the same change as the fix. The next game should not have t
   lands somewhere else next time. Pin each choice with the game's own menu variables.
 - **Prove it on real data before writing to a player's files.** Back up what's there before the
   first run on a real machine.
+- **Check the core can find the game's RAM before you ship.** The core finds an N64 game's RAM
+  by the code its boot chip copies from ROM 0x1000 (and 0x2000). A game that boots a
+  decompressor there and then draws over it is never found: no error, the game just never
+  attaches (Mario Tennis, found live on 2026-12-05, after the TAS work had passed). Check every
+  `rdram.bin` of your replays for the ROM's bytes at 0x1000 and 0x2000 at the entry point. If
+  they're gone, find 64 bytes of ROM code that sit at one RAM address in every snapshot, once,
+  and declare them on the build: `supportedBuildIds: new Map([['NM8E.0', { region, ramAnchor:
+  { romOffset: 0x1300, ramAddress: 0x80042f50 } }]])` (sdk 0.3.14).

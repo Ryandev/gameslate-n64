@@ -16,6 +16,15 @@
  * P1 is the near court's player, P2 the far one's.
  */
 
+/*
+ * Where the core finds the console's RAM. Mario Tennis boots a decompressor at its entry point
+ * (0x80300000) and then draws over it, and over the code 4 KB in, so neither boot anchor is in RAM
+ * once it runs (it never attached on the PC, 2026-12-05). The 64 bytes at ROM 0x1300 (libultra's
+ * cache code) sit at 0x80042F50, exactly once, in all 171 rdram.bin snapshots of the three replays
+ * above (frames 65 to 36000).
+ */
+export const RAM_ANCHOR = { romOffset: 0x1300, ramAddress: 0x80042f50 };
+
 export const ADDRESSES = {
     /*
      * u8, 1 in the player's own match and its results screen, 0 everywhere else: frames 1500–6800
