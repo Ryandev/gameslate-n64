@@ -12,7 +12,7 @@ import { mapReader, type BkMap } from './map-reader.js';
 import { mapToLocation } from './map.js';
 import { MAP_MODELS } from './map-models.js';
 import { BK_LOCATIONS } from './maps.js';
-import { readSetupExits, SETUP_ASSET_BASE, type BkExit } from './setup.js';
+import { EXIT_ACTORS, readSetupExits, SETUP_ASSET_BASE, type BkExit } from './setup.js';
 
 /* ---------- hand-made bytes ---------- */
 
@@ -158,8 +158,8 @@ const props = (...nodes: Uint8Array[]) => bytes(3, 0x0a, nodes.length, 0x0b, ...
 const SM_SETUP = oneCell(props(nodeBytes(EXIT_CATEGORY, C.ACTOR_1CD_UNKNOWN, [100, 0, 900]), nodeBytes(EXIT_CATEGORY, C.ACTOR_1_UNKNOWN, [500, 20, 400])));
 
 /** A ROM whose Spiral Mountain is the test model (opaque) and a translucent one, every other asset empty. */
-function syntheticRom(opts: { xlu?: Uint8Array; setup?: Uint8Array; full?: boolean } = {}): { rom: Uint8Array; segment: AssetSegment } {
-    const opaque = modelBytes(VERTICES, [[{ v: UP_A }, { v: UP_B }]]);
+function syntheticRom(opts: { opaque?: Uint8Array; xlu?: Uint8Array; setup?: Uint8Array; full?: boolean } = {}): { rom: Uint8Array; segment: AssetSegment } {
+    const opaque = opts.opaque ?? modelBytes(VERTICES, [[{ v: UP_A }, { v: UP_B }]]);
     const xlu = opts.xlu ?? modelBytes(VERTICES, [[{ v: RAISED, flags: WATER_FLAG }]]);
     const assets = new Map<number, { bytes: Uint8Array; flags?: number }>([
         [C.ASSET_14CF_MODEL_SM_SPIRAL_MOUNTAIN_OPA, { bytes: zipped(opaque), flags: 1 }],
@@ -189,6 +189,11 @@ describe('the assets segment (assetcache_get)', () => {
         expect(() => asset(0)).toThrow(/asset 0 is empty/);
         expect(() => asset(2)).toThrow(/no asset 2 \(the table has 2\)/);
         expect(() => assetReader(rom, { ...segment, size: segment.size + 1 })).toThrow(/ends at \d+, past the ROM/);
+    });
+
+    it('refuses a table with no asset in it: the segment is elsewhere', () => {
+        expect(() => assetReader(...romArgs(segmentBytes([])))).toThrow(/an asset table of 1 entries/);
+        expect(() => assetReader(...romArgs(new Uint8Array(SIZES.AssetROMHead)))).toThrow(/an asset table of 0 entries/);
     });
 
     it('refuses a table going backwards, an unknown flag, and assets or a table past the segment', () => {
@@ -238,6 +243,9 @@ describe('map models (mapModel.c collision)', () => {
         /* Banjo's wall and ceiling queries pass through water: nothing to draw */
         ['upright water', [[0, 0, 0], [1, 0, 0], [0, 1, 0]], WATER_FLAG, null],
         ['water facing down', [[0, 0, 0], [1, 0, 0], [0, 0, 1]], WATER_FLAG, null],
+        ['water facing down, two-sided', [[0, 0, 0], [1, 0, 0], [0, 0, 1]], WATER_FLAG | TWO_SIDED, 'water'],
+        /* ny ≈ −0.43, just short of a ceiling */
+        ['just too steep to be a ceiling', [[0, 0, 0], [10, 21, 0], [0, 0, 10]], 0, 'wall'],
     ])('calls a triangle %s a %s', (_, corners, flags, kind) => {
         const t: readonly [Vec3, Vec3, Vec3] = [
             [corners[0]?.[0] ?? 0, corners[0]?.[1] ?? 0, corners[0]?.[2] ?? 0],
@@ -322,6 +330,18 @@ describe('setup files (gsworld_load, the cube code)', () => {
         ]);
     });
 
+    /* nodeprop_getExitActorId (gccube.c), case by case: exit, actor */
+    it("maps each exit to the actor the game's table gives, one actor per exit", () => {
+        expect([...EXIT_ACTORS]).toEqual([
+            [0x1, 0x1], [0x2, 0x2], [0x3, 0x15], [0x4, 0x76], [0x5, 0x77], [0x6, 0x78], [0x7, 0x79], [0x8, 0x7a],
+            [0x9, 0x7b], [0xa, 0x7c], [0xb, 0x7d], [0xc, 0x7e], [0xd, 0x7f], [0xe, 0x75], [0xf, 0x74], [0x10, 0x73],
+            [0x11, 0x72], [0x12, 0x103], [0x13, 0x104], [0x14, 0x105], [0x15, 0x106], [0x16, 0x107], [0x17, 0x158],
+            [0x18, 0x15a], [0x19, 0x15c], [0x5b, 0x1cd], [0x5c, 0x1ce], [0x5d, 0x1cf], [0x5e, 0x1d0], [0x5f, 0x1d1],
+            [0x60, 0x1d2], [0x61, 0x1d3], [0x62, 0x1d4],
+        ]);
+        expect(new Set(EXIT_ACTORS.values()).size).toBe(EXIT_ACTORS.size);
+    });
+
     it('reads category as bits 1–6 whatever the radius above it', () => {
         expect(readSetupExits(oneCell(props(nodeBytes(EXIT_CATEGORY, C.ACTOR_1_UNKNOWN, [0, 0, 0], 0))))).toHaveLength(1);
         expect(readSetupExits(oneCell(props(nodeBytes(EXIT_CATEGORY | 0x20, C.ACTOR_1_UNKNOWN, [0, 0, 0], 0))))).toHaveLength(0);
@@ -368,11 +388,24 @@ describe('maps from the ROM (mapModel_init, gsworld_load)', () => {
         ]);
     });
 
-    it('takes a translucent model without collision as nothing, and refuses an opaque one without it or a map with no model', () => {
+    const noCollision = () => {
         const none = modelBytes(VERTICES, [[{ v: UP_A }]]);
         new DataView(none.buffer).setInt32(O['BKModelBin.collision_list_offset'], 0);
-        const { rom, segment } = syntheticRom({ xlu: none });
+        return none;
+    };
+
+    it('takes a translucent model without collision as nothing', () => {
+        const { rom, segment } = syntheticRom({ xlu: noCollision() });
         expect(mapReader(rom, segment)(C.MAP_1_SM_SPIRAL_MOUNTAIN).surfaces).toHaveLength(2);
+    });
+
+    it('refuses an opaque model without collision', () => {
+        const { rom, segment } = syntheticRom({ opaque: noCollision() });
+        expect(() => mapReader(rom, segment)(C.MAP_1_SM_SPIRAL_MOUNTAIN)).toThrow(/map 1's model \d+ has no collision/);
+    });
+
+    it('refuses a map with no model, and one whose model asset is empty', () => {
+        const { rom, segment } = syntheticRom();
         expect(() => mapReader(rom, segment)(C.MAP_91_FILE_SELECT)).toThrow(/map 145 has no map model/);
         expect(() => mapReader(rom, segment)(C.MAP_2_MM_MUMBOS_MOUNTAIN)).toThrow(/is empty/);
     });

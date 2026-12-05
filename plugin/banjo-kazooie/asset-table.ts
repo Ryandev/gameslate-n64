@@ -51,7 +51,9 @@ export function assetReader(rom: Uint8Array, segment: AssetSegment): (id: number
         offsets.push(offset);
         compressed.push((flags & COMPRESSED) !== 0);
     }
-    if (data + (offsets.at(-1) ?? 0) > end) throw new Error('the assets run past their segment');
+    const dataEnd = offsets.at(-1);
+    if (dataEnd === undefined) throw new Error('the asset table has no entries');
+    if (data + dataEnd > end) throw new Error('the assets run past their segment');
     return id => {
         const start = offsets[id];
         const next = offsets[id + 1];

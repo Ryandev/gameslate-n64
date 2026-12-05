@@ -63,7 +63,7 @@ function cellCount(s: Stream, what: string): number {
  * player_spawnAtMapExit returns before placing the player for exit 0x65, so those nodes are
  * never where Banjo comes in.
  */
-const EXIT_ACTORS: ReadonlyMap<number, number> = new Map([
+export const EXIT_ACTORS: ReadonlyMap<number, number> = new Map([
     [0x1, C.ACTOR_1_UNKNOWN],
     [0x2, C.ACTOR_2_UNKNOWN],
     [0x3, C.ACTOR_15_UNKNOWN],
