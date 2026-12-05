@@ -8,8 +8,7 @@ import { behaviourLookup, readSetupPoints, type SetupPoint } from './object-map.
  * A level from the ROM, along the game's load path (level_load, game.c → init_track, tracks.c):
  * the level header (ASSET_LEVEL_HEADERS, by map id) names its geometry (an index into
  * ASSET_LEVEL_MODELS, unpacked by generate_track) and its first object map (unkBA, spawned by
- * track_spawn_objects(…, 0), which holds the setup points). The header's race_type decides
- * gIsInRace: a plain or boss race, the only levels the game can mirror.
+ * track_spawn_objects(…, 0), which holds the setup points).
  *
  * generate_track and load_level_game fall back to model 0 or Central Area for an index out of
  * range; here that throws, since it means the ROM isn't the one these formats were read from.
@@ -17,8 +16,6 @@ import { behaviourLookup, readSetupPoints, type SetupPoint } from './object-map.
 
 export interface DkrLevel {
     surfaces: DkrSurface[];
-    /** gIsInRace for this level */
-    race: boolean;
     /** setup points for player 1 (racer 0), one per entrance */
     starts: SetupPoint[];
 }
@@ -46,14 +43,12 @@ export function levelReader(rom: Uint8Array): (mapId: number) => DkrLevel {
         const header = tableItem(headers, headerOffsets, mapId, 'level header');
         if (header.length < SIZES[H]) throw new Error(`level header ${mapId} is ${header.length} bytes, not ${SIZES[H]}`);
         const view = new DataView(header.buffer, header.byteOffset, header.byteLength);
-        const raceType = view.getInt8(O[`${H}.race_type`]);
         const model = unzipAsset(tableItem(models, modelOffsets, view.getInt16(O[`${H}.geometry`]), 'level model'), `level ${mapId}'s model`);
         const packedMap = tableItem(maps, mapOffsets, view.getInt16(O[`${H}.unkBA`]), 'object map');
         /* track_spawn_objects spawns nothing from an empty map */
         const points = packedMap.length === 0 ? [] : readSetupPoints(unzipAsset(packedMap, `level ${mapId}'s object map`), behaviourOf);
         return {
             surfaces: readLevelModel(model),
-            race: raceType === C.RACETYPE_DEFAULT || raceType === C.RACETYPE_BOSS,
             starts: points
                 .filter(p => p.racer === 0)
                 .sort((a, b) => a.entrance - b.entrance),

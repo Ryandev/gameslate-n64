@@ -1,7 +1,7 @@
 import type { EnemyActor, GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
-import { DKR_RACES, DOOR_WORLDS, placeByMapId, ROOM_AS_BUILT, ROOM_MIRRORED, TROPHY_WORLDS, WORLD_IDS, type DkrPlace, type DkrWorld } from './tracks.js';
+import { DKR_RACES, DOOR_WORLDS, placeByMapId, TROPHY_WORLDS, WORLD_IDS, type DkrPlace, type DkrWorld } from './tracks.js';
 
 /*
  * Diddy Kong Racing, US 1.1 (ROM header NDYE, version 1). The triage Diddy-Kong-Racing decomp
@@ -20,9 +20,6 @@ import { DKR_RACES, DOOR_WORLDS, placeByMapId, ROOM_AS_BUILT, ROOM_MIRRORED, TRO
  *   save is read only in an adventure's level.
  * - The racers are gRacersByPort[0..gNumRacers) (objects.c, get_racer_object_by_port): port 0 is
  *   player 1, the rest are rivals; each Object points at its Object_Racer (Object.racer).
- * - A race can be drawn mirrored (get_filtered_cheats, menu.c): the world is the same, only the
- *   viewport is flipped (camera.c), so the position stays and the reader reports which drawing
- *   matches the screen as roomId (tracks.ts ROOM_*).
  */
 
 export const GAME_ID = 'diddy-kong-racing';
@@ -96,8 +93,6 @@ export interface DkrRaw {
     paused: boolean;
     mapId: number;
     tracksMode: boolean;
-    /** the screen is drawn mirrored (isMirrored) */
-    mirrored: boolean;
     /** port 0's racer, when the level has racers */
     player?: DkrRacer;
     rivals: readonly DkrRacer[];
@@ -117,30 +112,6 @@ export const TAJ_CHALLENGES: ReadonlyArray<{ id: string; title: string; mask: nu
     { id: 'taj_hover', title: "Taj's hovercraft challenge", mask: C.TAJ_FLAGS_HOVER_CHAL_COMPLETED },
     { id: 'taj_plane', title: "Taj's plane challenge", mask: C.TAJ_FLAGS_PLANE_CHAL_COMPLETED },
 ];
-
-/** What get_filtered_cheats (menu.c) reads to decide CHEAT_MIRRORED_TRACKS. */
-export interface MirrorInputs {
-    /** gIsInRace: the level's race type is a plain race or a boss race (level_load, game.c) */
-    inRace: boolean;
-    adventureTwo: boolean;
-    tracksMode: boolean;
-    /** gTimeTrialEnabled */
-    timeTrial: boolean;
-    /** gActiveMagicCodes, the cheats entered on the magic codes menu */
-    magicCodes: number;
-}
-
-/**
- * get_filtered_cheats: outside a race nothing is mirrored; in one, Adventure Two always is, and
- * the mirror cheat counts only in Tracks mode without time trial (in an adventure or a time trial
- * the cheats are masked to CHEATS_ALLOWED_IN_ADVENTURE_AND_TIME_TRIAL, which leaves it out; the
- * challenge mask keeps it).
- */
-export function isMirrored(m: MirrorInputs): boolean {
-    if (!m.inRace) return false;
-    if (m.adventureTwo) return true;
-    return m.tracksMode && !m.timeTrial && (m.magicCodes & C.CHEAT_MIRRORED_TRACKS) !== 0;
-}
 
 const FILM_MENUS: ReadonlySet<number> = new Set([C.MENU_NEWGAME_CINEMATIC, C.MENU_CREDITS]);
 
@@ -256,9 +227,7 @@ export function dkrState(raw: DkrRaw, asOf: number): GameState {
         phase,
         provenance: { source: 'ram', asOf },
         locationId: locationOf(place, phase),
-        position: player
-            ? { x: player.x, y: player.y, z: player.z, headingDeg: (player.yaw / FULL_TURN) * 360, roomId: raw.mirrored ? ROOM_MIRRORED : ROOM_AS_BUILT }
-            : null,
+        position: player ? { x: player.x, y: player.y, z: player.z, headingDeg: (player.yaw / FULL_TURN) * 360 } : null,
         ...(player ? { enemies: raw.rivals.map((r, i) => rivalActor(r, i, place)) } : {}),
         inventory: fileChosen ? DOOR_WORLDS.filter(w => bit(raw.save.keys, WORLD_IDS[w])).map(w => `key-${w}`) : [],
         objectives: {},
@@ -361,12 +330,7 @@ function readRaw(memory: GameMemory): DkrRaw | null {
     const pausedByte = memory.read(at(S.gIsPaused), 1);
     const mapIdWord = memory.read(at(S.gMapId), 4);
     const tracksMode = memory.read(at(S.gIsInTracksMode), 4);
-    const inRace = memory.read(at(S.gIsInRace), 4);
-    const adventureTwo = memory.read(at(S.gIsInAdventureTwo), 4);
-    const magicCodes = memory.read(at(S.gActiveMagicCodes), 4);
-    const timeTrial = memory.read(at(S.gTimeTrialEnabled), 1);
     if (!settingsWord || !gameModeWord || !menuId || !loadingByte || !pausedByte || !mapIdWord || !tracksMode) return null;
-    if (!inRace || !adventureTwo || !magicCodes || !timeTrial) return null;
     /* boot allocates the settings (calc_and_alloc_heap_for_settings); before that there is no game */
     if (settingsWord.readUInt32BE(0) === 0) return null;
     const settings = pointerAt(memory, S.gSettingsPtr, 'settings');
@@ -393,13 +357,6 @@ function readRaw(memory: GameMemory): DkrRaw | null {
         paused: pausedByte.readInt8(0) !== 0,
         mapId,
         tracksMode: tracksMode.readInt32BE(0) !== 0,
-        mirrored: isMirrored({
-            inRace: inRace.readInt32BE(0) !== 0,
-            adventureTwo: adventureTwo.readInt32BE(0) !== 0,
-            tracksMode: tracksMode.readInt32BE(0) !== 0,
-            timeTrial: timeTrial.readUInt8(0) !== 0,
-            magicCodes: magicCodes.readInt32BE(0),
-        }),
         ...(player ? { player } : {}),
         rivals,
         save,

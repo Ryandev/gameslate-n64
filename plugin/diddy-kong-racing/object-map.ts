@@ -9,8 +9,9 @@ import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
  * the entry's length in bytes) whose top bit is the id's ninth bit, then s16 x, y, z.
  *
  * What an entry is comes from its object header: spawn_object maps the id through the
- * translation table (s16 header indices; an index past the header table reads as header 0, as
- * the game does), and the header's behaviorId names the behaviour. A setup point
+ * translation table (s16 header indices) and the header's behaviorId names the behaviour.
+ * spawn_object loads header 0 for an index past the header table; no object map in the US ROM
+ * has one, so here it throws, as another ROM would need checking. A setup point
  * (BHV_SETUP_POINT, LevelObjectEntry_SetupPoint) is where racer racerIndex starts when the level
  * is entered by entrance entranceID (spawn_racers reads them that way).
  */
@@ -68,13 +69,11 @@ export function behaviourLookup(translation: Uint8Array, headerOffsets: readonly
     return objectId => {
         if ((objectId + 1) * 2 > translation.length) throw new Error(`object id ${objectId} is past the translation table`);
         const translated = view.getInt16(objectId * 2);
-        if (translated < 0) throw new Error(`object id ${objectId} translates to header ${translated}`);
-        /* spawn_object: a header index past the table loads header 0 */
-        const index = translated < headerCount ? translated : 0;
-        const start = headerOffsets[index];
-        const end = headerOffsets[index + 1];
+        if (translated < 0 || translated >= headerCount) throw new Error(`object id ${objectId} translates to header ${translated} of ${headerCount}`);
+        const start = headerOffsets[translated];
+        const end = headerOffsets[translated + 1];
         const at = O['struct ObjectHeader.behaviorId'];
-        if (start === undefined || end === undefined || end - start <= at || end > headers.length) throw new Error(`object header ${index} is too short for its behaviour`);
+        if (start === undefined || end === undefined || end - start <= at || end > headers.length) throw new Error(`object header ${translated} is too short for its behaviour`);
         return new DataView(headers.buffer, headers.byteOffset + start, end - start).getInt8(at);
     };
 }

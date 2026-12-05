@@ -66,11 +66,7 @@
     "gIsInTracksMode",
     "gNumberOfLevelHeaders",
     "gNumberOfWorlds",
-    "gCurrentMenuId",
-    "gIsInRace",
-    "gIsInAdventureTwo",
-    "gActiveMagicCodes",
-    "gTimeTrialEnabled"
+    "gCurrentMenuId"
   ],
   "offsets": [
     "struct Settings.balloonsPtr",
@@ -96,7 +92,6 @@
     "struct Object_Racer.finishPosition",
     "struct Object_Racer.vehicleID",
     "struct Object_Racer.raceFinished",
-    "struct LevelHeader.race_type",
     "struct LevelHeader.geometry",
     "struct LevelHeader.unkBA",
     "struct LevelModel.textures",
@@ -265,10 +260,7 @@
     "SURFACE_WATER_WAVY": "SURFACE_WATER_WAVY",
     "SURFACE_WATER_UNK_F": "SURFACE_WATER_UNK_F",
     "SURFACE_NONE": "SURFACE_NONE",
-    "BHV_SETUP_POINT": "BHV_SETUP_POINT",
-    "RACETYPE_DEFAULT": "RACETYPE_DEFAULT",
-    "RACETYPE_BOSS": "RACETYPE_BOSS",
-    "CHEAT_MIRRORED_TRACKS": "CHEAT_MIRRORED_TRACKS"
+    "BHV_SETUP_POINT": "BHV_SETUP_POINT"
   },
   "expectSizes": {
     "struct Settings": "0x118"

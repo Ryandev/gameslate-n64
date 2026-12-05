@@ -132,13 +132,6 @@ export const DKR_PLACES: readonly DkrPlace[] = [
     scene(C.ASSET_LEVEL_LASTBITB, 'scene-ending-b', 'Ending (alternate)'),
 ];
 
-/*
- * The room the reader reports for the player, which picks the map layer (map.ts): a race the game
- * draws mirrored (source.ts isMirrored) gets the mirrored drawing, everything else the level as built.
- */
-export const ROOM_AS_BUILT = 0;
-export const ROOM_MIRRORED = 1;
-
 export const placeByMapId = (mapId: number) => DKR_PLACES.find(p => p.mapId === mapId);
 
 /** The 20 tracks that each give a balloon for a win and one for their silver coins. */

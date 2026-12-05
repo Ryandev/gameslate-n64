@@ -9,7 +9,7 @@ map:
   status: partial
   assetSource: local_rom
   geometry: vector_surfaces
-  layers: per_room
+  layers: single
   controls:
     panZoom: true
     rotate2d: true
@@ -17,7 +17,7 @@ map:
   player:
     position: true
     heading: true
-    roomOrFloor: true
+    roomOrFloor: false
   actors:
     enemies: none
     npcs: none
@@ -54,12 +54,12 @@ panels:
 ## Builds & Asset Extraction
 
 - **Supported Build (`NDYE.1`)**: US N64 ROM 1.1 (`sha1 6d96743d…`), the ROM the triage `Diddy-Kong-Racing` decomp rebuilds byte for byte (`make REGION=us VERSION=v80`). Every address comes from that build's linker map (`build/dkr.us.v80.map`), and every offset, size and constant from a clang probe of the decomp's headers (`tools/dkr-addresses.json`, with the build's own `-D` flags; `Settings` is checked at 0x118). The map ids are the decomp's committed `ASSET_LEVEL_*` enum (`include/asset_enums.h`), so no level table is read from the ROM.
-- **Asset Extraction**: `diddy-kong-racing/assets.ts` builds the maps from the player's US 1.1 ROM (`.z64`, `.v64` or `.n64`) on their PC: 41 places (every level but the cutscene ones), with a mirrored floorplan for each race. Nothing derived from the ROM is committed. The levels are read the way the game loads them: the asset lookup table (found by its shape, since no symbol names it), each level header (by map id) naming its model (`geometry`) and its first object map (`unkBA`), both DEFLATE-packed. The decomp (DavidSM64/Diddy-Kong-Racing) is CC0; the readers follow its `asset_loading.c`, `tracks.c` and `objects.c` (`THIRD_PARTY_NOTICES.md`).
+- **Asset Extraction**: `diddy-kong-racing/assets.ts` builds the maps from the player's US 1.1 ROM (`.z64`, `.v64` or `.n64`) on their PC: 41 places (every level but the cutscene ones), one floorplan each. Nothing derived from the ROM is committed. The levels are read the way the game loads them: the asset lookup table (found by its shape, since no symbol names it), each level header (by map id) naming its model (`geometry`) and its first object map (`unkBA`), both DEFLATE-packed. The decomp (DavidSM64/Diddy-Kong-Racing) is CC0; the readers follow its `asset_loading.c`, `tracks.c` and `objects.c` (`THIRD_PARTY_NOTICES.md`).
 
 ## Map
 
-- **Geometry & Layers**: Each level's model (`level-model.ts`), drawn from above (world x right, z down) from what a racer touches: ground from batches without `RENDER_NO_COLLISION` and triangles without `TRI_FLAG_80` (what `track_init_collision` builds collision from), and water from `RENDER_WATER` batches or calm/wavy water textures, which are often flagged no-collision. Faces are sorted by the game's own normal: floor and water (unit normal y above 0.5) are shaded in four height bands by rank (water blue) and drawn low to high, walls drawn as lines, ceilings left out. Each race (`race_type` plain or boss, the levels with `gIsInRace`) has a second, mirrored layer (`per_room`): mirroring flips only the screen, so the reader reports `roomId` 1 when `get_filtered_cheats` would mirror the race (Adventure Two, or the mirror magic code in a Tracks race that isn't a time trial), and that layer draws the world with x negated.
-- **Live Entities**: The racer's position and heading (`gRacersByPort[0]`'s transform; a racer moves along −(sin θ, cos θ), so `headingSign` −1, offset 0, and +1 on the mirrored layer), and every rival as a dot.
+- **Geometry & Layers**: Each level's model (`level-model.ts`), drawn from above (world x right, z down) from what a racer touches: ground from batches without `RENDER_NO_COLLISION` and triangles without `TRI_FLAG_80` (what `track_init_collision` builds collision from), and water as `get_wave_properties` counts it (calm or wavy water textures, and `RENDER_WATER` batches, which draw each segment's wave level). Calm water and `RENDER_WATER` batches are kept though most are flagged no-collision, as `get_level_segment_waves` finds them; `SURFACE_WATER_UNK_F` batches are left out, since racer.c only uses them to lower the height racers are held under (`gCurrentCourseHeight`). Faces are sorted by the game's own normal: floor and water (unit normal y above 0.5) are shaded in four height bands by rank (water blue, under ground at the same height) and drawn low to high, walls drawn as lines, ceilings left out. One layer per level (`single`).
+- **Live Entities**: The racer's position and heading (`gRacersByPort[0]`'s transform; a racer moves along −(sin θ, cos θ), so `headingSign` −1, offset 0), and every rival as a dot.
 - **Pins**: Player 1's start for each entrance (the level's setup points, `BHV_SETUP_POINT` objects with racer index 0).
 
 ## Vitals, Inventory, Missions & Reference
@@ -72,7 +72,8 @@ panels:
 
 ## Known Gaps
 
-- The map and the mirror read have not been seen live: `gIsInRace`, `gIsInAdventureTwo`, `gActiveMagicCodes` and `gTimeTrialEnabled` come from the build's linker map, like the rest, but no run has shown the mirrored layer.
+- The map has not been seen live: the drawing and the starts are checked against the ROM only.
+- A mirrored race (Adventure Two, the mirror code) is shown on the course as built, as Mario Kart 64 does; the screen is mirrored, the map isn't.
 - Object-made scenery (doors, bridges and platforms spawned from the object maps) isn't drawn, only the level model.
 - Bluey's two races and Darkwater Beach have no setup points for player 1 in their first object map, so no start pin. Smokey's two races start him in the air, above nothing drawn.
 - Central Area's map takes in the sea around the island, so the hub itself is small in the frame.
@@ -83,8 +84,8 @@ panels:
 
 ## Verification
 
-- `source.test.ts` drives the decoder with synthetic memory laid out by `addresses.ts`, including each branch of the mirror rule (`isMirrored`) and the room it reports.
-- `map.test.ts`: the asset table, level model and object map readers on hand-made bytes (a synthetic ROM with a full lookup table, 65 level headers and DEFLATE-packed items, and each malformed table it refuses), the drawing's affine, heading on both layers, draw order, and the layer each room picks. With `DKR_ROM` set to the US 1.1 ROM, it builds all 41 places schema-valid with a mirrored layer for every race, and checks every player-1 start the ROM's object maps give: each lands inside the drawing on the layer each room picks, and just above a drawn floor or water triangle (Smokey's two airborne starts named as the exceptions).
+- `source.test.ts` drives the decoder with synthetic memory laid out by `addresses.ts`.
+- `map.test.ts`: the asset table, level model and object map readers on hand-made bytes (a synthetic ROM with a full lookup table, 65 level headers and DEFLATE-packed items, and each malformed table it refuses), which batches are kept and which are water, the drawing's affine, heading, and draw order (low to high, water under ground at the same height, runs of one colour merged). With `DKR_ROM` set to the US 1.1 ROM, it builds all 41 places schema-valid, checks that the lakes have water, and checks every player-1 start the ROM's object maps give: each lands inside the drawing, and just above a drawn floor or water triangle (Smokey's two airborne starts named as the exceptions).
 - **Run on 2026-12-03** (RetroArch 1.22.2 + mupen64plus-next on the dev machine, the US 1.1 ROM, driven over the network RetroPad, RAM read with `READ_CORE_MEMORY`):
   - The title, its attract race on Greenwood Village, character, game and file select all read `menu`.
   - A new adventure's opening film read `menu` before `gCurrentMenuId` was read (now `cutscene`).

@@ -67,7 +67,8 @@ where the code came from. Derived from it:
   `asset_table_load` reads them (`src/asset_loading.c`), and the compressed item header of
   `rzipUncompress` (`src/gzip.c`).
 - `plugin/diddy-kong-racing/level-model.ts`: the level model as `generate_track` and
-  `track_init_collision` read it (`src/tracks.c`), with the flags of
+  `track_init_collision` read it, and its water as `get_level_segment_waves` and
+  `get_wave_properties` find it (`src/tracks.c`), with the flags of
   `include/structs.h` and the surface types of `src/textures_sprites.h`.
 - `plugin/diddy-kong-racing/object-map.ts`: the object map as `track_spawn_objects` and
   `spawn_object` read it (`src/objects.c`), with `include/level_object_entries.h`.

@@ -11,9 +11,13 @@ import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
  * What the racers touch, as the game's collision sees it:
  * - ground: track_init_collision builds collision only for triangles without TRI_FLAG_80 in
  *   batches without RENDER_NO_COLLISION;
- * - water: get_level_segment_waves finds calm water (SURFACE_WATER_CALM, _UNK_F) even in hidden
- *   or no-collision batches, and the wave height comes from RENDER_WATER batches
- *   (func_8002C71C); TRI_FLAG_80 triangles never count (their spatial bits are 0).
+ * - water: get_wave_properties takes SURFACE_WATER_CALM and _WAVY as water.
+ *   get_level_segment_waves finds calm water even in no-collision batches, and adds the
+ *   segment's wave level as wavy water, which RENDER_WATER batches draw (wave blocks are built
+ *   from them, waves.c); both are kept whatever their flags. TRI_FLAG_80 triangles never count.
+ * - SURFACE_WATER_UNK_F is left out like any other no-collision batch, though
+ *   get_level_segment_waves finds it: racer.c only lowers gCurrentCourseHeight to it, the
+ *   height racers are held under, so it is an invisible cap, not something to drive on.
  *
  * The world is y up. A triangle faces along the game's own normal (track_init_collision's nx,
  * ny, nz); it is a floor when the unit normal's y is above 0.5, the slope get_wave_properties
@@ -31,7 +35,7 @@ export interface DkrSurface {
 
 const UP_NORMAL_Y = 0.5;
 const NO_TEXTURE = 0xff;
-const WATER_SURFACES: ReadonlySet<number> = new Set([C.SURFACE_WATER_CALM, C.SURFACE_WATER_WAVY, C.SURFACE_WATER_UNK_F]);
+const WATER_SURFACES: ReadonlySet<number> = new Set([C.SURFACE_WATER_CALM, C.SURFACE_WATER_WAVY]);
 
 const M = 'struct LevelModel';
 const SEG = 'struct LevelModelSegment';
@@ -104,8 +108,10 @@ function readSegment(r: ModelReader, segment: number, surfaceOf: (texture: numbe
         const next = batches[i + 1]?.faces ?? triangles;
         if (batch.faces < 0 || next < batch.faces) throw new Error(`level model: batch ${i} runs from triangle ${batch.faces} to ${next}`);
         const surface = surfaceOf(batch.texture);
-        const water = (batch.flags & C.RENDER_WATER) !== 0 || (surface !== null && WATER_SURFACES.has(surface));
-        if (!water && (batch.flags & C.RENDER_NO_COLLISION) !== 0) return;
+        const waveLevel = (batch.flags & C.RENDER_WATER) !== 0;
+        const water = waveLevel || (surface !== null && WATER_SURFACES.has(surface));
+        const keptWithoutCollision = waveLevel || surface === C.SURFACE_WATER_CALM;
+        if (!keptWithoutCollision && (batch.flags & C.RENDER_NO_COLLISION) !== 0) return;
         for (let t = batch.faces; t < next; t++) {
             const tri = tris + t * SIZES['struct Triangle'];
             if ((r.view.getUint8(tri + O['struct Triangle.flags']) & C.TRI_FLAG_80) !== 0) continue;

@@ -7,7 +7,7 @@ import { DKR_PLACES } from './tracks.js';
 
 /*
  * Diddy Kong Racing's maps, built from the player's own ROM on their PC: one location per place
- * the reader reports (every level but the cutscene ones), with a mirrored layer for races. Only
+ * the reader reports (every level but the cutscene ones). Only
  * the US 1.1 ROM: the formats and asset indices are the decomp's, which builds that one.
  */
 
@@ -44,9 +44,9 @@ export function dkrExtractor(): AssetExtractor {
         buildAsset(id, inputs): AssetOutput[] {
             const place = MAPPED_PLACES.find(p => p.slug === id);
             if (!place) throw new Error(`no Diddy Kong Racing place ${id}`);
-            const { drawings, location } = levelToLocation({ id, name: place.name }, levelOf(inputs)(place.mapId));
+            const { drawing, location } = levelToLocation({ id, name: place.name }, levelOf(inputs)(place.mapId));
             return [
-                ...drawings.map(({ id: drawingId, drawing }): AssetOutput => ({ kind: 'floorplan', id: drawingId, drawing })),
+                { kind: 'floorplan', id, drawing },
                 { kind: 'location', id, location },
             ];
         },

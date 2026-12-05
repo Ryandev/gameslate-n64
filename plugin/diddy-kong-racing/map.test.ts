@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { AssetOutputSchema, LocationMetaSchema, selectMapLayer, worldToMapPoint, type AssetOutput, type MapLayer } from '@gameslate/sdk';
+import { AssetOutputSchema, LocationMetaSchema, selectMapLayer, worldToMapPoint, type AssetOutput } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readRom } from '../rom.js';
+import { projectionFor, svgAt } from '../topdown.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
 import { assetSection, findAssetTable, offsetTable, tableItem, unzipAsset } from './asset-table.js';
 import { dkrExtractor, MAPPED_PLACES } from './assets.js';
@@ -10,7 +11,6 @@ import { levelReader, type DkrLevel } from './level.js';
 import { readLevelModel, surfaceKind, type DkrSurface, type Vec3 } from './level-model.js';
 import { levelToLocation } from './map.js';
 import { behaviourLookup, readSetupPoints } from './object-map.js';
-import { ROOM_AS_BUILT, ROOM_MIRRORED } from './tracks.js';
 
 /* ---------- hand-made bytes ---------- */
 
@@ -187,18 +187,20 @@ function objectTables() {
 
 const START_ENTRY = { id: SETUP_ID, xyz: [500, 20, 400] as Vec3, extra: [0, 0, 0, 0] };
 
-/** A ROM whose level `mapId` is a race on the test model with one start; every other level is level 0's blank. */
-function syntheticRom(opts: { mapId: number; raceType?: number; headerCount?: number; geometry?: number; model?: Uint8Array } = { mapId: C.ASSET_LEVEL_ANCIENTLAKE }): Uint8Array {
+/** A ROM whose level `mapId` is the test model with player 1's starts; every other level is level 0's blank. */
+function syntheticRom(opts: { mapId: number; headerCount?: number; geometry?: number; model?: Uint8Array } = { mapId: C.ASSET_LEVEL_ANCIENTLAKE }): Uint8Array {
     const blankModel = modelBytes([[0, 0, 0], [0, 0, 10], [10, 0, 0]], [{ tris: [[0, ...UP_A]] }]);
     const model = opts.model ?? modelBytes(VERTICES, [{ tris: [[0, ...UP_A], [0, ...UP_B], [0, ...RAISED]] }]);
     const models = [zipped(blankModel), zipped(model)];
-    const maps = [new Uint8Array(), zipped(objectMapBytes([START_ENTRY, { id: SETUP_ID, xyz: [1, 2, 3], extra: [1, 0, 0, 0] }, { id: OTHER_ID, xyz: [9, 9, 9] }]))];
+    /* entrance 2 before entrance 0, and racer 1's start, which are left out */
+    const maps = [
+        new Uint8Array(),
+        zipped(objectMapBytes([{ ...START_ENTRY, xyz: [7, 8, 9], extra: [0, 2, 0, 0] }, START_ENTRY, { id: SETUP_ID, xyz: [1, 2, 3], extra: [1, 0, 0, 0] }, { id: OTHER_ID, xyz: [9, 9, 9] }])),
+    ];
     const count = opts.headerCount ?? C.ASSET_LEVEL_HEADERS_COUNT;
     const headers = Array.from({ length: count }, (_, i) => {
         const h = new Uint8Array(SIZES['struct LevelHeader']);
         const v = new DataView(h.buffer);
-        /* level 0 is a hub: not a race */
-        v.setInt8(O['struct LevelHeader.race_type'], i === opts.mapId ? (opts.raceType ?? C.RACETYPE_DEFAULT) : 5);
         v.setInt16(O['struct LevelHeader.geometry'], i === opts.mapId ? (opts.geometry ?? 1) : 0);
         v.setInt16(O['struct LevelHeader.unkBA'], i === opts.mapId ? 1 : 0);
         return h;
@@ -237,6 +239,14 @@ describe('the asset table (asset_loading.c)', () => {
         expect(() => findAssetTable(romWith(new Uint8Array(64)))).toThrow(/no Diddy Kong Racing asset table/);
         const one = lut(new Map([[0, new Uint8Array(4)]]));
         expect(() => findAssetTable(romWith(concat([one, one])))).toThrow(/2 places in the ROM look like the asset table/);
+    });
+
+    it('refuses a table whose sections go backwards', () => {
+        const table = lut(new Map([[0, new Uint8Array(8)], [1, new Uint8Array(8)]]));
+        /* section 1 starts before section 0 */
+        new DataView(table.buffer).setUint32(4 * 3, 0);
+        new DataView(table.buffer).setUint32(4 * 2, 4);
+        expect(() => findAssetTable(romWith(table))).toThrow(/no Diddy Kong Racing asset table/);
     });
 
     it('refuses a table whose last section ends past the ROM', () => {
@@ -308,6 +318,17 @@ describe('level models (generate_track, track_init_collision)', () => {
         ]);
     });
 
+    it.each([
+        ['wavy water a racer can touch', C.SURFACE_WATER_WAVY, 0, 'water'],
+        ['wavy water without collision (get_level_segment_waves skips it)', C.SURFACE_WATER_WAVY, C.RENDER_NO_COLLISION, null],
+        ['the course-height cap, hidden without collision', C.SURFACE_WATER_UNK_F, C.RENDER_NO_COLLISION | C.RENDER_HIDDEN, null],
+        ['the course-height cap with collision, as ground', C.SURFACE_WATER_UNK_F, 0, 'floor'],
+        ['calm water without collision', C.SURFACE_WATER_CALM, C.RENDER_NO_COLLISION, 'water'],
+    ])('reads a batch of %s', (_, surface, flags, kind) => {
+        const model = modelBytes(VERTICES, [{ flags, texture: 0, tris: [[0, ...UP_A]] }], [surface]);
+        expect(readLevelModel(model).map(t => t.kind)).toEqual(kind ? [kind] : []);
+    });
+
     it('counts vertices from the batch offset', () => {
         const model = modelBytes(VERTICES, [{ tris: [[0, 0, 1, 2]] }]);
         const view = new DataView(model.buffer);
@@ -349,14 +370,15 @@ describe('object maps (track_spawn_objects, spawn_object)', () => {
         expect(readSetupPoints(map, behaviourOf)).toHaveLength(1);
     });
 
-    it('reads a header index past the table as header 0, as spawn_object does', () => {
+    it('refuses a header index past the table, which spawn_object would read as header 0', () => {
         const far = new Uint8Array(translation);
-        new DataView(far.buffer).setInt16(OTHER_ID * 2, 99);
-        expect(behaviourLookup(far, offsetTable(headerTable), headers)(OTHER_ID)).toBe(SCENERY);
+        new DataView(far.buffer).setInt16(OTHER_ID * 2, 2);
+        expect(() => behaviourLookup(far, offsetTable(headerTable), headers)(OTHER_ID)).toThrow(/translates to header 2 of 2/);
     });
 
-    it('refuses an entry too short to be one, one past the map, and a negative header index', () => {
+    it('refuses an entry too short to be one, a setup point too short for its racer, one past the map, and a negative header index', () => {
         expect(() => readSetupPoints(objectMapBytes([{ id: OTHER_ID, length: 0, xyz: [0, 0, 0] }]), behaviourOf)).toThrow(/is 0 bytes long/);
+        expect(() => readSetupPoints(objectMapBytes([{ id: SETUP_ID, length: 8, xyz: [0, 0, 0] }]), behaviourOf)).toThrow(/setup point at 16 is 8 bytes long/);
         const cut = objectMapBytes([START_ENTRY]);
         new DataView(cut.buffer).setInt32(0, 40);
         expect(() => readSetupPoints(cut, behaviourOf)).toThrow(/runs past the map/);
@@ -369,22 +391,15 @@ describe('object maps (track_spawn_objects, spawn_object)', () => {
 describe('levels from the ROM (level_load, init_track)', () => {
     it("follows the header to its model and first object map, and keeps player 1's starts", () => {
         const level = levelReader(syntheticRom())(C.ASSET_LEVEL_ANCIENTLAKE);
-        expect(level.race).toBe(true);
         expect(level.surfaces.map(s => s.kind)).toEqual(['floor', 'floor', 'floor']);
-        expect(level.starts).toEqual([{ racer: 0, entrance: 0, x: 500, y: 20, z: 400 }]);
+        expect(level.starts).toEqual([
+            { racer: 0, entrance: 0, x: 500, y: 20, z: 400 },
+            { racer: 0, entrance: 2, x: 7, y: 8, z: 9 },
+        ]);
     });
 
     it('reads an empty object map as no objects', () => {
-        expect(levelReader(syntheticRom())(C.ASSET_LEVEL_CENTRALAREAHUB)).toMatchObject({ race: false, starts: [] });
-    });
-
-    it.each([
-        ['a plain race', C.RACETYPE_DEFAULT, true],
-        ['a boss race', C.RACETYPE_BOSS, true],
-        ['a challenge', 64, false],
-        ['a hub', 5, false],
-    ])('calls %s a race (gIsInRace) or not', (_, raceType, race) => {
-        expect(levelReader(syntheticRom({ mapId: C.ASSET_LEVEL_FIREMOUNTAIN, raceType }))(C.ASSET_LEVEL_FIREMOUNTAIN).race).toBe(race);
+        expect(levelReader(syntheticRom())(C.ASSET_LEVEL_CENTRALAREAHUB).starts).toEqual([]);
     });
 
     it("refuses a ROM with another number of level headers, and a header naming a model the table lacks", () => {
@@ -395,112 +410,95 @@ describe('levels from the ROM (level_load, init_track)', () => {
 
 /* ---------- the map ---------- */
 
-const RACE: DkrLevel = {
-    surfaces: readLevelModel(modelBytes(VERTICES, [{ tris: [[0, ...UP_A], [0, ...UP_B], [0, ...RAISED], [0, ...UPRIGHT], [0, ...DOWN]] }])),
-    race: true,
+const LEVEL: DkrLevel = {
+    /* the raised floor first, so only sorting draws it last */
+    surfaces: readLevelModel(modelBytes(VERTICES, [{ tris: [[0, ...RAISED], [0, ...UP_A], [0, ...UP_B], [0, ...UPRIGHT], [0, ...DOWN]] }])),
     starts: [
         { racer: 0, entrance: 0, x: 500, y: 20, z: 400 },
         { racer: 0, entrance: 2, x: 100, y: 0, z: 900 },
     ],
 };
 
-const layerOf = (map: { layers: MapLayer[] }, roomId: number) => {
-    const { layerId } = selectMapLayer({ viewBox: [1, 1], hysteresisMs: 0, layers: map.layers }, { x: 0, y: 0, z: 0, headingDeg: 0, roomId }, null, 0);
-    const layer = map.layers.find(l => l.id === layerId);
-    if (!layer) throw new Error(`no layer ${layerId}`);
-    return layer;
-};
-
 /* the direction a projected heading points, clockwise from up, as the drawing shows it */
 const drawnAngle = (du: number, dv: number) => (((Math.atan2(du, -dv) * 180) / Math.PI) % 360 + 360) % 360;
 
+/** A flat triangle at height y, `at` along x. */
+const flat = (kind: DkrSurface['kind'], y: number, at = 0): DkrSurface => ({ kind, corners: [[at, y, 0], [at, y, 100], [at + 100, y, 0]] });
+
+const BANDS = ['#3a3328', '#4f4535', '#675a43', '#827255'];
+const WATER = '#2f6f9f';
+
 describe('the Diddy Kong Racing map (map.ts)', () => {
-    const { drawings, location } = levelToLocation({ id: 'ancient-lake', name: 'Ancient Lake' }, RACE);
+    const { drawing, location } = levelToLocation({ id: 'ancient-lake', name: 'Ancient Lake' }, LEVEL);
     const map = location.map;
-    if (!map) throw new Error('no map');
+    const layer = map?.layers[0];
+    if (!map || !layer) throw new Error('no map');
 
-    it('gives a race a layer as built and a mirrored one, each picked by the room the reader reports', () => {
+    it('draws the level as built on one layer, for every room (a mirrored race included)', () => {
         expect(LocationMetaSchema.safeParse(location).success).toBe(true);
-        expect(map.layers.map(l => [l.id, l.rooms, l.svg])).toEqual([
-            ['ancient-lake', [ROOM_AS_BUILT], 'maps/ancient-lake.svg'],
-            ['ancient-lake-mirrored', [ROOM_MIRRORED], 'maps/ancient-lake-mirrored.svg'],
-        ]);
-        expect(drawings.map(d => d.id)).toEqual(['ancient-lake', 'ancient-lake-mirrored']);
-        expect(layerOf(map, ROOM_AS_BUILT).id).toBe('ancient-lake');
-        expect(layerOf(map, ROOM_MIRRORED).id).toBe('ancient-lake-mirrored');
-    });
-
-    it('gives a level the game never mirrors one layer', () => {
-        const hub = levelToLocation({ id: 'dino-domain', name: 'Dino Domain' }, { ...RACE, race: false });
-        expect(hub.location.map?.layers.map(l => l.id)).toEqual(['dino-domain']);
-        expect(hub.drawings).toHaveLength(1);
-    });
-
-    it('puts a point on the mirrored layer where the as-built one puts it, flipped left to right', () => {
-        const built = worldToMapPoint(layerOf(map, ROOM_AS_BUILT), { x: 500, y: 20, z: 400, headingDeg: 0 });
-        const mirrored = worldToMapPoint(layerOf(map, ROOM_MIRRORED), { x: 500, y: 20, z: 400, headingDeg: 0 });
-        expect(mirrored.u).toBeCloseTo(map.viewBox[0] - built.u, 6);
-        expect(mirrored.v).toBeCloseTo(built.v, 6);
-        /* x grows to the right as built, to the left mirrored */
-        const east = worldToMapPoint(layerOf(map, ROOM_AS_BUILT), { x: 600, y: 20, z: 400, headingDeg: 0 });
-        const eastMirrored = worldToMapPoint(layerOf(map, ROOM_MIRRORED), { x: 600, y: 20, z: 400, headingDeg: 0 });
-        expect([east.u > built.u, eastMirrored.u < mirrored.u]).toEqual([true, true]);
+        expect(map.layers.map(l => [l.id, l.rooms, l.svg])).toEqual([['ancient-lake', [], 'maps/ancient-lake.svg']]);
+        const picked = selectMapLayer(map, { x: 0, y: 0, z: 0, headingDeg: 0 }, null, 0);
+        expect(picked.layerId).toBe('ancient-lake');
     });
 
     /* a racer at yaw θ moves along −(sin θ, cos θ): the drawn heading must point where it goes */
-    it.each([0, 30, 90, 200, 315])('points the arrow where a racer at %i° drives, on both layers', deg => {
+    it.each([0, 30, 90, 200, 315])('points the arrow where a racer at %i° drives', deg => {
         const rad = (deg * Math.PI) / 180;
         const from = { x: 500, y: 0, z: 500, headingDeg: deg };
         const to = { ...from, x: from.x - 100 * Math.sin(rad), z: from.z - 100 * Math.cos(rad) };
-        for (const room of [ROOM_AS_BUILT, ROOM_MIRRORED]) {
-            const layer = layerOf(map, room);
-            const a = worldToMapPoint(layer, from);
-            const b = worldToMapPoint(layer, to);
-            expect(a.screenHeadingDeg).toBeCloseTo(drawnAngle(b.u - a.u, b.v - a.v) % 360, 6);
-        }
+        const a = worldToMapPoint(layer, from);
+        const b = worldToMapPoint(layer, to);
+        expect(a.screenHeadingDeg).toBeCloseTo(drawnAngle(b.u - a.u, b.v - a.v) % 360, 6);
     });
 
-    it("pins each of player 1's starts, and frames the rest with corners that land on each drawing", () => {
-        for (const room of [ROOM_AS_BUILT, ROOM_MIRRORED]) {
-            const layer = layerOf(map, room);
-            expect(layer.landmarks.map(l => [l.id, l.label])).toEqual([
-                ['start-0', 'Start'],
-                ['start-2', 'Start from entrance 2'],
-                ['corner_0', 'Map corner'],
-            ]);
-            for (const l of layer.landmarks) {
-                const p = worldToMapPoint(layer, { x: l.world[0], y: l.world[1], z: l.world[2], headingDeg: 0 });
-                expect([p.u >= 0 && p.u <= map.viewBox[0] + 1e-6, p.v >= 0 && p.v <= map.viewBox[1] + 1e-6]).toEqual([true, true]);
-            }
+    it("pins each of player 1's starts, and frames the rest with corners that land on the drawing", () => {
+        expect(layer.landmarks.map(l => [l.id, l.label])).toEqual([
+            ['start-0', 'Start'],
+            ['start-2', 'Start from entrance 2'],
+            ['corner_0', 'Map corner'],
+        ]);
+        for (const l of layer.landmarks) {
+            const p = worldToMapPoint(layer, { x: l.world[0], y: l.world[1], z: l.world[2], headingDeg: 0 });
+            expect([p.u >= 0 && p.u <= map.viewBox[0] + 1e-6, p.v >= 0 && p.v <= map.viewBox[1] + 1e-6]).toEqual([true, true]);
         }
     });
 
     it('draws ground low to high, walls as lines over it, and leaves ceilings out of the drawing', () => {
-        const drawing = drawings[0]?.drawing;
-        if (!drawing) throw new Error('no drawing');
         const fills = drawing.layers.filter(l => l.fill);
-        expect(fills.flatMap(l => l.paths)).toHaveLength(3);
-        /* the raised floor is drawn last, in the highest band's colour */
-        expect(fills.at(-1)?.paths).toHaveLength(1);
+        expect(fills.map(l => [l.fill, l.paths.length])).toEqual([
+            [BANDS[0], 1],
+            [BANDS[1], 1],
+            [BANDS[2], 1],
+        ]);
+        /* the raised floor, given first, is drawn last */
+        const plane = (v: Vec3): [number, number, number] => [v[0], v[1], v[2]];
+        const p = projectionFor(LEVEL.surfaces.filter(t => t.kind !== 'ceiling').flatMap(t => t.corners.map(plane)));
+        const raised = `M${RAISED.map(i => svgAt(p, plane(VERTICES[i] ?? [0, 0, 0]))).join('L')}Z`;
+        expect(fills.at(-1)?.paths).toEqual([raised]);
         expect(drawing.layers.at(-1)).toMatchObject({ stroke: expect.any(String), paths: [expect.any(String)] });
         expect(drawing.layers).toHaveLength(fills.length + 1);
     });
 
-    it('draws water in its own colour among the floors, by height', () => {
-        const surfaces: DkrSurface[] = [
-            { kind: 'floor', corners: [VERTICES[0] ?? [0, 0, 0], VERTICES[1] ?? [0, 0, 0], VERTICES[2] ?? [0, 0, 0]] },
-            { kind: 'water', corners: [VERTICES[4] ?? [0, 0, 0], VERTICES[5] ?? [0, 0, 0], VERTICES[6] ?? [0, 0, 0]] },
-        ];
-        const { drawings: [water] } = levelToLocation({ id: 'x', name: 'X' }, { surfaces, race: false, starts: [] });
-        const fills = water?.drawing.layers.map(l => l.fill) ?? [];
-        expect(fills).toHaveLength(2);
-        expect(fills[1]).toBe('#2f6f9f');
-        expect(fills[0]).not.toBe('#2f6f9f');
+    it('draws water in its own colour among the floors by height, under ground at the same height', () => {
+        const { drawing: d } = levelToLocation({ id: 'x', name: 'X' }, { surfaces: [flat('water', 200), flat('floor', 0), flat('floor', 200, 300)], starts: [] });
+        expect(d.layers.map(l => l.fill)).toEqual([BANDS[0], WATER, BANDS[2]]);
     });
 
-    it('refuses a level with nothing but ceilings', () => {
+    it('draws a run of one colour as one layer', () => {
+        const surfaces = [flat('floor', 0), flat('water', 100), flat('water', 150, 300), flat('floor', 200)];
+        const { drawing: d } = levelToLocation({ id: 'x', name: 'X' }, { surfaces, starts: [] });
+        expect(d.layers.map(l => [l.fill, l.paths.length])).toEqual([
+            [BANDS[0], 1],
+            [WATER, 2],
+            [BANDS[3], 1],
+        ]);
+    });
+
+    it('refuses more colour runs than a drawing holds, and a level with nothing but ceilings', () => {
+        const striped = Array.from({ length: 100 }, (_, i) => flat(i % 2 === 0 ? 'water' : 'floor', i));
+        expect(() => levelToLocation({ id: 'x', name: 'X' }, { surfaces: striped, starts: [] })).toThrow(/100 floor layers: more than the drawing holds/);
         const ceiling: DkrSurface = { kind: 'ceiling', corners: [VERTICES[0] ?? [0, 0, 0], VERTICES[2] ?? [0, 0, 0], VERTICES[1] ?? [0, 0, 0]] };
-        expect(() => levelToLocation({ id: 'x', name: 'X' }, { surfaces: [ceiling], race: true, starts: [] })).toThrow(/x: nothing to draw/);
+        expect(() => levelToLocation({ id: 'x', name: 'X' }, { surfaces: [ceiling], starts: [] })).toThrow(/x: nothing to draw/);
     });
 });
 
@@ -513,7 +511,6 @@ describe('the Diddy Kong Racing extractor', () => {
         for (const o of outputs) expect(AssetOutputSchema.safeParse(o).success).toBe(true);
         expect(outputs.map(o => [o.kind, o.id])).toEqual([
             ['floorplan', 'ancient-lake'],
-            ['floorplan', 'ancient-lake-mirrored'],
             ['location', 'ancient-lake'],
         ]);
     });
@@ -537,6 +534,8 @@ const ROM_PATH = process.env.DKR_ROM;
 const AIRBORNE_STARTS: ReadonlySet<string> = new Set(['smokey-1', 'smokey-2']);
 /* setup points sit on or just above the ground (their racers drop onto it) */
 const START_ABOVE_GROUND = 50;
+/* lakes whose water is the segments' wave level (RENDER_WATER batches without collision) */
+const LAKES = ['ancient-lake', 'whale-bay', 'crescent-island'];
 
 describe.runIf(ROM_PATH)('a US 1.1 ROM', () => {
     let built = new Map<string, AssetOutput[]>();
@@ -550,30 +549,30 @@ describe.runIf(ROM_PATH)('a US 1.1 ROM', () => {
         level = levelReader(readRom(file('dkr', bytes)).bytes);
     });
 
-    it('builds every place, schema-valid, with a mirrored layer for each race', () => {
+    it('builds every place, schema-valid, with water on the lakes', () => {
         expect(built.size).toBe(MAPPED_PLACES.length);
         for (const outputs of built.values()) for (const o of outputs) expect(AssetOutputSchema.safeParse(o).success).toBe(true);
-        const mirroredPlaces = [...built.entries()].filter(([, outputs]) => outputs.some(o => o.kind === 'floorplan' && o.id.endsWith('-mirrored'))).map(([id]) => id);
-        const races = MAPPED_PLACES.filter(p => p.kind === 'race' && p.world !== undefined).map(p => p.slug);
-        expect(races.every(r => mirroredPlaces.includes(r))).toBe(true);
-        expect(mirroredPlaces).not.toContain('central-area');
+        for (const lake of LAKES) {
+            const floorplan = built.get(lake)?.find(o => o.kind === 'floorplan');
+            const fills = floorplan?.kind === 'floorplan' ? floorplan.drawing.layers.map(l => l.fill) : [];
+            expect([lake, fills.includes(WATER)]).toEqual([lake, true]);
+        }
     });
 
     /*
      * The projection check: each place's start for player 1, read from its object map, must land
-     * inside the drawing on the layer each room picks, over a drawn floor or water triangle at
-     * most START_ABOVE_GROUND below it.
+     * inside the drawing, over a drawn floor or water triangle at most START_ABOVE_GROUND below it.
      */
     it("puts every start for player 1 on the drawing, just above a drawn floor or water", () => {
         let checked = 0;
         for (const place of MAPPED_PLACES) {
             const l = level(place.mapId);
             const map = locationOf(built.get(place.slug) ?? []);
+            const only = map.layers[0];
+            if (!only) throw new Error(`${place.slug}: no layer`);
             for (const s of l.starts) {
-                for (const room of l.race ? [ROOM_AS_BUILT, ROOM_MIRRORED] : [ROOM_AS_BUILT]) {
-                    const p = worldToMapPoint(layerOf(map, room), { x: s.x, y: s.y, z: s.z, headingDeg: 0 });
-                    expect([place.slug, p.u > 0 && p.u < map.viewBox[0] && p.v > 0 && p.v < map.viewBox[1]]).toEqual([place.slug, true]);
-                }
+                const p = worldToMapPoint(only, { x: s.x, y: s.y, z: s.z, headingDeg: 0 });
+                expect([place.slug, p.u > 0 && p.u < map.viewBox[0] && p.v > 0 && p.v < map.viewBox[1]]).toEqual([place.slug, true]);
                 const drops = groundDrops(l.surfaces, s);
                 const onGround = drops.some(dy => dy >= -1 && dy <= START_ABOVE_GROUND);
                 expect([place.slug, s.entrance, onGround]).toEqual([place.slug, s.entrance, !AIRBORNE_STARTS.has(place.slug)]);

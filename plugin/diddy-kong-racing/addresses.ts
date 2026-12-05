@@ -20,10 +20,6 @@ export const SYMBOLS = {
     gNumberOfLevelHeaders: 0x801216f0,
     gNumberOfWorlds: 0x801216f4,
     gCurrentMenuId: 0x800df9f0,
-    gIsInRace: 0x800dd88c,
-    gIsInAdventureTwo: 0x800dfa14,
-    gActiveMagicCodes: 0x800e0318,
-    gTimeTrialEnabled: 0x8011b474,
 } as const;
 
 export const OFFSETS = {
@@ -50,7 +46,6 @@ export const OFFSETS = {
     "struct Object_Racer.finishPosition": 0x1ac,
     "struct Object_Racer.vehicleID": 0x1d6,
     "struct Object_Racer.raceFinished": 0x1d8,
-    "struct LevelHeader.race_type": 0x4c,
     "struct LevelHeader.geometry": 0x34,
     "struct LevelHeader.unkBA": 0xba,
     "struct LevelModel.textures": 0x0,
@@ -222,7 +217,4 @@ export const CONSTANTS = {
     SURFACE_WATER_UNK_F: 15,
     SURFACE_NONE: 255,
     BHV_SETUP_POINT: 11,
-    RACETYPE_DEFAULT: 0,
-    RACETYPE_BOSS: 8,
-    CHEAT_MIRRORED_TRACKS: 4,
 } as const;
