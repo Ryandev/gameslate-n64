@@ -1,7 +1,7 @@
 import type { Bytes, GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
-import { elsewhereIn, findMap, getWorld, type DkWorld } from './maps.js';
+import { getMap, getWorld, TEST_MAP, type DkWorld } from './maps.js';
 import { fileFlags, saveProgress, SLOT_BUFFER_BYTES, type Dk64SaveRaw } from './save.js';
 
 /*
@@ -132,9 +132,9 @@ function phaseOf(raw: Dk64Raw, world: DkWorld): GameState['phase'] {
 
 /* review: a named cutscene or menu map keeps its own place (the DK Rap, the level intros, which
  * also hold the game-over screen); only the attract demo, on a borrowed map, reads the menus */
-function locationOf(raw: Dk64Raw, world: DkWorld): string {
+function locationOf(raw: Dk64Raw): string {
     if (raw.menuMode === MENU_MODE_DEMO) return 'menus';
-    return findMap(raw.map)?.slug ?? elsewhereIn(world);
+    return getMap(raw.map).slug;
 }
 
 const sum = (values: readonly number[]): number => values.reduce((a, b) => a + b, 0);
@@ -166,8 +166,8 @@ function counters(raw: Dk64Raw, multiplayer: boolean): Record<string, number> {
 /** Raw values in, a GameState out (pure: the tests drive it); null before the first map loads. */
 export function dk64State(raw: Dk64Raw, asOf: number): GameState | null {
     /* gCurrentMap is BSS: 0, the test map no play reaches, until boot loads MAP_STARTUP */
-    if (raw.map === 0) return null;
-    findMap(raw.map);
+    if (raw.map === TEST_MAP) return null;
+    getMap(raw.map);
     const world = getWorld(raw.world);
     checkGameMode(raw.gameMode);
     checkCharacter(raw.character);
@@ -183,7 +183,7 @@ export function dk64State(raw: Dk64Raw, asOf: number): GameState | null {
     return {
         phase,
         provenance: { source: 'ram', asOf },
-        locationId: locationOf(raw, world),
+        locationId: locationOf(raw),
         ...(multiplayer ? { variant: 'multiplayer' } : {}),
         position:
             placed && raw.player
@@ -247,7 +247,7 @@ function readRaw(memory: GameMemory): Dk64Raw | null {
     if (!map || !mode || !menu || !pause || !render || !fade || !count || !character || !inventory || !pointer) return null;
     const mapId = map.readInt32BE(0);
     /* bounds the table read below; dk64State refuses the same id */
-    findMap(mapId);
+    getMap(mapId);
     const world = memory.read(at(S.gMapHubWorldIndex + mapId), 1);
     const player = readPlayer(memory, pointer.readUInt32BE(0));
     /* an unreadable actor is an unreadable poll, as every other failed read here: a position

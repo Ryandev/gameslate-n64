@@ -12,7 +12,7 @@ import { CONSTANTS as BK } from '../plugin/banjo-kazooie/addresses.js';
 import { mp1State, overlayKind } from '../plugin/mario-party/source.js';
 import { LEVELS as CONKER_LEVELS } from '../plugin/conkers-bad-fur-day/levels.js';
 import { conkerState, type ConkerRaw } from '../plugin/conkers-bad-fur-day/source.js';
-import { MAP_COUNT as DK64_MAP_COUNT, WORLDS as DK64_WORLDS } from '../plugin/donkey-kong-64/maps.js';
+import { LOADABLE_MAP_COUNT as DK64_MAP_COUNT, WORLDS as DK64_WORLDS } from '../plugin/donkey-kong-64/maps.js';
 import { dk64State, type Dk64Raw } from '../plugin/donkey-kong-64/source.js';
 import { SLOT_BUFFER_BYTES } from '../plugin/donkey-kong-64/save.js';
 import { Bytes } from '@gameslate/sdk';
@@ -157,7 +157,7 @@ describe('tools/registry-specs.ts', () => {
                 if (!state) throw new Error(`no Conker state for level ${l.id}`);
                 expect(conker.locations).toHaveProperty(state.locationId);
             }
-        /* DK64 reports a named map's slug, its world's `-elsewhere`, `cutscene` or `menus` */
+        /* DK64 reports its map's own slug, or `menus` in the attract demo */
         const dk64 = readSpec(out, 'donkey-kong-64');
         for (let map = 1; map < DK64_MAP_COUNT; map++)
             for (const w of DK64_WORLDS) {

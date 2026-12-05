@@ -8,8 +8,8 @@ import { mapToLocation } from './map.js';
 import { MAPS } from './maps.js';
 
 /*
- * Donkey Kong 64's maps, built from the player's own ROM on their PC: one location per named map
- * the kong walks on. Only the US ROM: the formats, the asset tables and the asset segment's place
+ * Donkey Kong 64's maps, built from the player's own ROM on their PC: one location per map the
+ * kong walks on. Only the US ROM: the formats, the asset tables and the asset segment's place
  * are the decomp's, which builds that one.
  */
 
@@ -18,22 +18,30 @@ export const DK64_US = 'NDOE.0';
 const DK64_CODE = /^NDO.\./;
 
 /*
- * Named maps with no map drawn: the startup screens and the main menu read as title and menu, and
- * the intro story, the DK Rap and the level intros are cutscene maps, so none places the kong; the
- * arcade game and Jetpac are drawn flat on the screen, over the test map's file (their map file
- * entries redirect to map 0).
+ * Maps with no map drawn, each because the kong is never placed on it:
+ * - the startup screens, the main menu and map 0x51, where the kong is parked as on the startup
+ *   screens (playerSpawnMapHelpers' MAP_STARTUP case, src/global/CC800_player_setup.c);
+ * - the cutscene maps: the intro story and the two scenes a new game played with it live (0x98,
+ *   0xAC, README), the DK Rap and the level intros;
+ * - the arcade game and Jetpac, drawn flat on the screen over the test map's file (their map
+ *   file entries redirect to map 0), and the test map itself, which no play reaches.
+ * The five ids past the loadable maps have no place at all (maps.ts).
  */
 const UNMAPPED: ReadonlySet<number> = new Set([
     C.MAP_STARTUP,
     C.MAP_MAIN_MENU,
+    0x51,
     C.MAP_INTRO_STORY,
+    0x98,
+    0xac,
     C.MAP_DK_RAP,
     C.MAP_LEVEL_INTROS,
     C.MAP_ARCADE,
     C.MAP_JETPAC,
+    0x00,
 ]);
 
-/** The places with a map: the named maps the kong walks on. */
+/** The places with a map: the maps the kong walks on. */
 export const MAPPED_MAPS = MAPS.filter(m => !UNMAPPED.has(m.id));
 
 /** One extractor per run: it keeps the ROM's asset tables between places. */
@@ -48,7 +56,7 @@ export function dk64Extractor(): AssetExtractor {
     return {
         listAssets(inputs): AssetList {
             const ids = inputs.map(f => ({ name: f.name, id: peekBuildId(f) }));
-            if (ids.some(f => f.id === DK64_US)) return { assets: MAPPED_MAPS.map(m => ({ id: m.slug, label: `${m.name} map` })), notes: [] };
+            if (ids.some(f => f.id === DK64_US)) return { assets: MAPPED_MAPS.map(m => ({ id: m.slug, label: `Map: ${m.name}` })), notes: [] };
             const other = ids.find(f => f.id && DK64_CODE.test(f.id));
             return {
                 assets: [],

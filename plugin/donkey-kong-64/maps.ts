@@ -1,10 +1,11 @@
+/*! Derived from Unstripped/decomp_dk64 (CC0 1.0, its contributors); see THIRD_PARTY_NOTICES.md */
 import { CONSTANTS as C } from './addresses.ts';
 
 /*
- * Donkey Kong 64's maps, by the decomp's `enum MapId` (include/actor.h): the 126 of its 221 maps
- * (gMapLevelSettings[221], src/global/3C10_map_transition.c) it names, written as a player would
- * say them. The minigame maps keep the enum's numbering. A map the enum doesn't name is placed by
- * its world: the game's own map → world table (gMapHubWorldIndex), read live from RAM.
+ * Donkey Kong 64's maps, each a place of its own: the 216 the game can load of the 221 in
+ * gMapLevelSettings (src/global/3C10_map_transition.c in the decomp). The 126 the decomp's
+ * `enum MapId` (include/actor.h) names are written as a player would say them; the minigame maps
+ * keep the enum's numbering. The other 90 are slugged by id.
  */
 
 export const MAP_COUNT = 221;
@@ -17,7 +18,7 @@ export interface DkMap {
 
 const map = (id: number, slug: string, name: string): DkMap => ({ id, slug, name });
 
-export const MAPS: readonly DkMap[] = [
+const ENUM_MAPS: readonly DkMap[] = [
     map(C.MAP_FUNKYS_STORE, 'funkys-store', "Funky's Store"),
     map(C.MAP_ARCADE, 'arcade', "the Donkey Kong arcade game"),
     map(C.MAP_CRANKYS_LAB, 'crankys-lab', "Cranky's Lab"),
@@ -185,18 +186,180 @@ export function getWorld(index: number): DkWorld {
     return found;
 }
 
-/** the enum's name for a map, if it has one; throws past the 221 maps, as the read is wrong */
-export function findMap(id: number): DkMap | undefined {
-    if (!Number.isInteger(id) || id < 0 || id >= MAP_COUNT) throw new Error(`DK64 map ${id} is past gMapLevelSettings`);
-    return MAPS.find(m => m.id === id);
+const hexId = (id: number) => `0x${id.toString(16).toUpperCase().padStart(2, '0')}`;
+/* slugged by id alone, so a slug never changes when a name improves */
+const described = (id: number, name: string): DkMap => map(id, `map-${id.toString(16).padStart(2, '0')}`, name);
+/* a map no two sources agree on: its id, until a live run names it */
+const undescribed = (id: number): DkMap => described(id, `map ${hexId(id)}`);
+
+/*
+ * The maps the enum doesn't name. A map is described where two sources agree: the decomp's code
+ * or tables, its emulator survey's note on a screenshot of each map (tools/emu/maps.tsv, "survey"
+ * below), a live run, and the room's name as players know it. The survey's notes alone aren't
+ * enough: they often name the wrong world (they call Frantic Factory's main map a Creepy Castle
+ * tower). The game's map → world table (gMapHubWorldIndex) is the game's own data, not the
+ * decomp's, so it is read live and never copied here.
+ */
+const OTHER_MAPS: readonly DkMap[] = [
+    /* the map gCurrentMap holds before boot; the arcade and Jetpac borrow its file */
+    described(0x00, 'the test map'),
+    /* the bonus maps bonusControllerUpdate starts with their own sound, 0_controller.c */
+    described(0x03, 'a Hideout Helm bonus barrel (map 0x03)'),
+    undescribed(0x04),
+    /* drawn with the Stealthy Snoop and Mad Maze Maul mazes' background, 109660_background.c */
+    described(0x0B, 'a Stealthy Snoop maze (map 0x0B)'),
+    undescribed(0x0C),
+    undescribed(0x0D),
+    undescribed(0x10),
+    /* survey */
+    described(0x13, 'a Five Door Temple room (map 0x13)'),
+    /* survey: the temple's cage room */
+    described(0x14, 'the Llama Temple'),
+    /* survey */
+    described(0x15, 'a Five Door Temple room (map 0x15)'),
+    /* survey */
+    described(0x16, 'a Five Door Temple room (map 0x16)'),
+    /* survey */
+    described(0x17, 'a Five Door Temple room (map 0x17)'),
+    /* survey */
+    described(0x18, 'a Five Door Temple room (map 0x18)'),
+    /* survey */
+    described(0x1D, 'the Frantic Factory power shed'),
+    /* survey; sways the camera, 8F4B0.c */
+    described(0x1F, 'a Gloomy Galleon ship (map 0x1F)'),
+    undescribed(0x21),
+    /* the bonus maps bonusControllerUpdate starts with their own sound, 0_controller.c */
+    described(0x23, 'a Hideout Helm bonus barrel (map 0x23)'),
+    undescribed(0x24),
+    undescribed(0x25),
+    /* survey */
+    described(0x29, 'a Barrel Blast course (map 0x29)'),
+    undescribed(0x2B),
+    undescribed(0x2C),
+    undescribed(0x2D),
+    undescribed(0x2E),
+    undescribed(0x2F),
+    /* survey */
+    described(0x31, 'the Gloomy Galleon lighthouse'),
+    /* the bonus maps bonusControllerUpdate starts with their own sound, 0_controller.c */
+    described(0x32, 'a Hideout Helm bonus barrel (map 0x32)'),
+    /* survey: a hull; sways the camera like the ship, 8F4B0.c */
+    described(0x33, 'the Gloomy Galleon mechanical fish'),
+    undescribed(0x34),
+    /* survey */
+    described(0x36, 'the Gloomy Galleon Barrel Blast course'),
+    undescribed(0x38),
+    undescribed(0x39),
+    undescribed(0x3A),
+    undescribed(0x3B),
+    undescribed(0x3C),
+    undescribed(0x3D),
+    undescribed(0x3E),
+    /* survey */
+    described(0x3F, 'a room in the giant mushroom (map 0x3F)'),
+    undescribed(0x40),
+    /* survey */
+    described(0x46, 'a room in the giant mushroom (map 0x46)'),
+    /* survey */
+    described(0x47, 'a room in the giant mushroom (map 0x47)'),
+    undescribed(0x51),
+    /* survey */
+    described(0x54, 'an igloo room in Crystal Caves (map 0x54)'),
+    /* survey */
+    described(0x55, 'an igloo room in Crystal Caves (map 0x55)'),
+    /* survey */
+    described(0x56, 'an igloo room in Crystal Caves (map 0x56)'),
+    undescribed(0x58),
+    /* survey */
+    described(0x59, 'a cabin room in Crystal Caves (map 0x59)'),
+    /* survey */
+    described(0x5A, 'a cabin room in Crystal Caves (map 0x5A)'),
+    /* survey */
+    described(0x5B, 'a cabin room in Crystal Caves (map 0x5B)'),
+    /* survey */
+    described(0x5C, 'a cabin room in Crystal Caves (map 0x5C)'),
+    /* survey */
+    described(0x5D, 'a cabin room in Crystal Caves (map 0x5D)'),
+    /* survey */
+    described(0x5E, 'a cabin room in Crystal Caves (map 0x5E)'),
+    /* survey */
+    described(0x5F, 'an igloo room in Crystal Caves (map 0x5F)'),
+    /* survey */
+    described(0x61, "K. Lumsy's prison"),
+    undescribed(0x62),
+    /* survey */
+    described(0x64, 'an igloo room in Crystal Caves (map 0x64)'),
+    undescribed(0x69),
+    undescribed(0x6C),
+    undescribed(0x6E),
+    /* where the Creepy Castle minecart returns, gMapExitDestinations */
+    described(0x70, 'a crypt in Creepy Castle (map 0x70)'),
+    /* where the Creepy Castle race returns, gMapExitDestinations */
+    described(0x71, 'the Creepy Castle museum'),
+    undescribed(0x72),
+    undescribed(0x97),
+    /* played by a new game, live (README) */
+    described(0x98, 'an intro story scene (map 0x98)'),
+    undescribed(0xA3),
+    undescribed(0xA4),
+    /* the bonus maps bonusControllerUpdate starts with their own sound, 0_controller.c */
+    described(0xA5, 'a Hideout Helm bonus barrel (map 0xA5)'),
+    undescribed(0xA6),
+    undescribed(0xA7),
+    undescribed(0xA8),
+    /* where a new game puts DK, live (README) */
+    described(0xAB, "DK's treehouse"),
+    /* played by a new game, live (README) */
+    described(0xAC, 'an intro story scene (map 0xAC)'),
+    undescribed(0xB3),
+    undescribed(0xB7),
+    undescribed(0xBA),
+    undescribed(0xBB),
+    /* scrolls the Gloomy Galleon course's texture, 41090_env_texture.c */
+    described(0xBC, 'a Barrel Blast course (map 0xBC)'),
+    undescribed(0xBD),
+    undescribed(0xC3),
+    undescribed(0xC6),
+    undescribed(0xC8),
+    /* the bonus maps bonusControllerUpdate starts with their own sound, 0_controller.c */
+    described(0xC9, 'a Hideout Helm bonus barrel (map 0xC9)'),
+    /* the bonus maps bonusControllerUpdate starts with their own sound, 0_controller.c */
+    described(0xCA, 'a Hideout Helm bonus barrel (map 0xCA)'),
+    undescribed(0xD0),
+    /* the bonus maps bonusControllerUpdate starts with their own sound, 0_controller.c */
+    described(0xD1, 'a Hideout Helm bonus barrel (map 0xD1)'),
+    /* the bonus maps bonusControllerUpdate starts with their own sound, 0_controller.c */
+    described(0xD2, 'a Hideout Helm bonus barrel (map 0xD2)'),
+    /* the bonus maps bonusControllerUpdate starts with their own sound, 0_controller.c */
+    described(0xD3, 'a Hideout Helm bonus barrel (map 0xD3)'),
+    /* the bonus maps bonusControllerUpdate starts with their own sound, 0_controller.c */
+    described(0xD4, 'a Hideout Helm bonus barrel (map 0xD4)'),
+    undescribed(0xD5),
+    undescribed(0xD7),
+];
+
+/** every map, by id */
+export const MAPS: readonly DkMap[] = [...ENUM_MAPS, ...OTHER_MAPS].sort((a, b) => a.id - b.id);
+
+/*
+ * gMapLevelSettings has 221 maps, but the last five (0xD8-0xDC) aren't maps the game can load:
+ * the decomp's emulator survey finds the game crashes on them (tools/emu/README.md).
+ */
+export const LOADABLE_MAP_COUNT = 0xd8;
+
+/** a map by id; throws past the maps the game can load, as the read is wrong */
+export function getMap(id: number): DkMap {
+    /* MAPS holds every id from 0, in order (source.test.ts) */
+    const found = MAPS[id];
+    if (!found) throw new Error(`DK64 map ${id} is not one the game loads (0 to ${LOADABLE_MAP_COUNT - 1})`);
+    return found;
 }
 
-/** where a map the enum doesn't name sends the phone: somewhere in its world */
-export const elsewhereIn = (world: DkWorld): string => `${world.slug}-elsewhere`;
+/* the map gCurrentMap holds until boot loads the first: no play reaches it, so no state is sent */
+export const TEST_MAP = 0;
 
 /** every location id the source sends, with its name */
 export const PLACES: Readonly<Record<string, string>> = {
     menus: 'the menus',
-    ...Object.fromEntries(MAPS.map(m => [m.slug, m.name])),
-    ...Object.fromEntries(WORLDS.map(w => [elsewhereIn(w), w.kind === 'world' ? `somewhere in ${w.name}` : w.name])),
+    ...Object.fromEntries(MAPS.filter(m => m.id !== TEST_MAP).map(m => [m.slug, m.name])),
 };

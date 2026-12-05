@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dk64Source, dk64State, type Dk64Raw } from './source.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
-import { findMap, getWorld, MAP_COUNT, MAPS, PLACES, WORLDS } from './maps.js';
+import { getMap, getWorld, LOADABLE_MAP_COUNT, MAP_COUNT, MAPS, PLACES, WORLDS } from './maps.js';
 import { dk64Pack, kongName, placeName } from './pack.js';
 import { console64 } from '../fake-console.js';
 import { Bytes } from '@gameslate/sdk';
@@ -13,6 +13,7 @@ const CUTSCENES = 11;
 const SHOPS = 13;
 /* a map enum MapId doesn't name, in Jungle Japes (gMapHubWorldIndex[0x0C] is 0) */
 const UNNAMED_JAPES_MAP = 0x0c;
+const ID_SLUG = /^map-[0-9a-f]{2}$/;
 
 /* kong k's golden bananas in world w: DK 3 and Diddy 2 in Japes, Chunky 1 in the factory */
 const bananas = Array.from({ length: 5 }, (_, k) =>
@@ -51,13 +52,19 @@ const RAW: Dk64Raw = {
 };
 
 describe('Donkey Kong 64', () => {
-    it('names 126 of the 221 maps, each once, and refuses a map past them', () => {
-        expect(MAPS).toHaveLength(126);
-        expect(new Set(MAPS.map(m => m.id)).size).toBe(MAPS.length);
-        expect(new Set(MAPS.map(m => m.slug)).size).toBe(MAPS.length);
-        expect(MAPS.every(m => m.id < MAP_COUNT)).toBe(true);
-        expect(findMap(UNNAMED_JAPES_MAP)).toBeUndefined();
-        expect(() => findMap(MAP_COUNT)).toThrow(/past gMapLevelSettings/);
+    it('gives each map the game loads a place of its own, and refuses any other id', () => {
+        expect(MAPS.map(m => m.id)).toEqual(Array.from({ length: LOADABLE_MAP_COUNT }, (_, i) => i));
+        expect(new Set(MAPS.map(m => m.slug)).size).toBe(LOADABLE_MAP_COUNT);
+        /* the 126 the enum names keep their slugs; the rest are slugged by id */
+        expect(MAPS.filter(m => !ID_SLUG.test(m.slug))).toHaveLength(126);
+        expect(getMap(C.MAP_JUNGLE_JAPES)).toEqual({ id: C.MAP_JUNGLE_JAPES, slug: 'jungle-japes', name: 'Jungle Japes' });
+        expect(getMap(UNNAMED_JAPES_MAP)).toEqual({ id: UNNAMED_JAPES_MAP, slug: 'map-0c', name: 'map 0x0C' });
+        expect(getMap(0x14)).toEqual({ id: 0x14, slug: 'map-14', name: 'the Llama Temple' });
+        /* the five slots past the loadable maps crash the game, so reading one is a wrong read */
+        expect(() => getMap(LOADABLE_MAP_COUNT)).toThrow(/map 216 is not one the game loads/);
+        expect(() => getMap(MAP_COUNT - 1)).toThrow(/map 220 is not one/);
+        expect(() => getMap(-1)).toThrow(/map -1 is not one/);
+        expect(() => getMap(1.5)).toThrow(/map 1.5 is not one/);
         expect(() => getWorld(14)).toThrow(/world index 14/);
     });
 
@@ -119,11 +126,11 @@ describe('Donkey Kong 64', () => {
         ['the main menu', { map: C.MAP_MAIN_MENU, world: SHOPS }, { phase: 'menu', locationId: 'main-menu', position: null }],
         /* review: a named cutscene map keeps its own place */
         ['the opening story', { map: C.MAP_INTRO_STORY, world: CUTSCENES }, { phase: 'cutscene', locationId: 'intro-story', position: null }],
-        ['an unnamed cutscene map', { map: 0x98, world: CUTSCENES }, { phase: 'cutscene', locationId: 'cutscene-elsewhere', position: null }],
+        ['a cutscene map the enum does not name', { map: 0x98, world: CUTSCENES }, { phase: 'cutscene', locationId: 'map-98', position: null }],
         ['a camera path in the level', { gameMode: C.GAME_MODE_CAM_PATH }, { phase: 'cutscene', locationId: 'jungle-japes', position: null }],
         ['a cutscene holding the screen', { renderFlags: 0x10 }, { phase: 'cutscene', locationId: 'jungle-japes', position: null }],
         ['the pause menu', { pauseFlags: 0x3 }, { phase: 'paused', locationId: 'jungle-japes', counters: { health: 3 } }],
-        ['a map the enum does not name', { map: UNNAMED_JAPES_MAP }, { phase: 'in_stage', locationId: 'jungle-japes-elsewhere' }],
+        ['a map the enum does not name, at its own place', { map: UNNAMED_JAPES_MAP }, { phase: 'in_stage', locationId: 'map-0c' }],
         ['a bonus barrel', { map: C.MAP_BIG_BUG_BASH_1, world: BONUS }, { locationId: 'big-bug-bash-1' }],
         ['a shop', { map: C.MAP_FUNKYS_STORE, world: SHOPS }, { phase: 'in_stage', locationId: 'funkys-store' }],
         ['the arcade game', { map: C.MAP_ARCADE, world: 12, gameMode: C.GAME_MODE_ARCADE }, { phase: 'in_stage', locationId: 'arcade', position: null, counters: {} }],
@@ -152,6 +159,7 @@ describe('Donkey Kong 64', () => {
 
     it('refuses values the game never holds, as the read is wrong', () => {
         expect(() => dk64State({ ...RAW, map: MAP_COUNT }, 0)).toThrow(/map 221/);
+        expect(() => dk64State({ ...RAW, map: LOADABLE_MAP_COUNT }, 0)).toThrow(/map 216/);
         expect(() => dk64State({ ...RAW, world: 14 }, 0)).toThrow(/world index 14/);
         expect(() => dk64State({ ...RAW, gameMode: 2 }, 0)).toThrow(/gGameMode 2/);
         expect(() => dk64State({ ...RAW, character: 8 }, 0)).toThrow(/character 8/);
@@ -163,7 +171,7 @@ describe('Donkey Kong 64', () => {
     });
 
     it('names every place the source can emit, and describes it for the AI', () => {
-        for (let map = 1; map < MAP_COUNT; map++)
+        for (let map = 1; map < LOADABLE_MAP_COUNT; map++)
             for (const w of WORLDS) {
                 const state = dk64State({ ...RAW, map, world: w.index }, 0);
                 if (!state) throw new Error('no state');
@@ -172,7 +180,7 @@ describe('Donkey Kong 64', () => {
         expect(() => placeName('nowhere')).toThrow(/not a place/);
         /* review: every place the pack names is one the source can send */
         const sent = new Set<string>();
-        for (let map = 1; map < MAP_COUNT; map++)
+        for (let map = 1; map < LOADABLE_MAP_COUNT; map++)
             for (const w of WORLDS)
                 for (const menuMode of [6, 3]) sent.add(dk64State({ ...RAW, map, world: w.index, menuMode }, 0)?.locationId ?? '');
         expect([...sent].sort()).toEqual(Object.keys(PLACES).sort());

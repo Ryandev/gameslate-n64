@@ -151,6 +151,11 @@ aren't used. No notice is required; this one records where the code came from. D
   (`include/water.h`) and the spawn points of `playerLoadSpawnerAsset` (`include/actor.h`).
 - `plugin/donkey-kong-64/map-reader.ts`: the map load path of `mapLoadLevel`
   (`src/global/450_main_loop.c`).
+- `plugin/donkey-kong-64/maps.ts`: the map ids of `enum MapId` (`include/actor.h`), the count of
+  `gMapLevelSettings`, and the maps its code singles out (`bonusControllerUpdate`,
+  `gMapExitDestinations`, the camera sway in `src/global/8F4B0.c`, the scrolling textures in
+  `src/global/41090_env_texture.c`, the mazes' background in `src/global/109660_background.c`),
+  with its emulator survey's notes (`tools/emu/maps.tsv`) as a second source for names.
 
 ## n64decomp/sm64
 
