@@ -248,6 +248,10 @@ frames, framed exactly as the original's `Input Log.txt`: adding an `[Input]` li
 1.9.1 log made 2.9.1 quit before the script ran) through the attract demos: a byte that holds in
 the demos too means "a match is on", not "the player is playing". Mario Tennis needed both: one
 byte for any match on court, another for the player's own.
+Before releasing, replay once more with `--watch` on the phase bytes: snapshots every 100 frames
+missed Mario Tennis's black screen (court byte 6) and its 24-frame walk-on (player byte 1 with
+the menu court byte), so 0.34.0 threw for the three seconds before every match. Give every pair
+the watch log shows a phase, and keep throwing on the rest.
 
 **A game with no decomp (Castlevania: Legacy of Darkness is the worked example):** the leads and
 the screen are all the evidence there is, so `addresses.ts` is hand-written with each address's
