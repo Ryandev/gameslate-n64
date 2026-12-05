@@ -255,6 +255,10 @@
     {
       "id": "mario-tennis",
       "title": "Mario Tennis"
+    },
+    {
+      "id": "pokemon-stadium",
+      "title": "Pokémon Stadium"
     }
   ]
 }
