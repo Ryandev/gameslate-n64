@@ -44,3 +44,26 @@ export const SCENES: ReadonlySet<number> = new Set([0x2c, 0x2d]);
 
 /* the list's last id (0x2E, "Black Room"); a larger byte isn't a map */
 export const MAP_MAX = 0x2e;
+
+export const stageId = (name: string) => name.toLowerCase().replace(/[^a-z]+/g, '-').replace(/-$/, '');
+
+const hex = (n: number) => `0x${n.toString(16).padStart(2, '0')}`;
+
+/** The location id for a map id: a named stage, or `area-0x..` for one the run never visited. */
+export function locationOf(map: number): string {
+    if (map > MAP_MAX) throw new Error(`map id ${hex(map)} is past the last stage (${hex(MAP_MAX)})`);
+    if (SCENES.has(map)) return 'scene';
+    const stage = STAGES.get(map);
+    return stage === undefined ? `area-${hex(map)}` : stageId(stage);
+}
+
+function mapName(map: number): string {
+    if (SCENES.has(map)) return 'A story scene';
+    return STAGES.get(map) ?? `An area not named yet (map ${hex(map)})`;
+}
+
+/** Every place the source reports, with its name (tools/registry-specs.ts lists them all). */
+export const PLACES: ReadonlyMap<string, string> = new Map([
+    ['menus', 'Menus'],
+    ...Array.from({ length: MAP_MAX + 1 }, (_, map): [string, string] => [locationOf(map), mapName(map)]),
+]);

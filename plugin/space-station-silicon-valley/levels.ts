@@ -41,3 +41,10 @@ export const LEVELS: ReadonlyMap<number, string> = new Map([
 
 /** `level-01` .. `level-31`, the location id for a level byte. */
 export const levelId = (level: number) => `level-${String(level).padStart(2, '0')}`;
+
+/** Every place the source reports, with its name (tools/registry-specs.ts lists them all). */
+export const PLACES: ReadonlyMap<string, string> = new Map([
+    ['intro', 'The intro'],
+    ['bank-select', 'Bank select'],
+    ...[...LEVELS].map(([level, name]): [string, string] => [levelId(level), name]),
+]);

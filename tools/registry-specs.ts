@@ -26,6 +26,13 @@ import { PLACES as PPL_PLACES } from '../plugin/pokemon-puzzle-league/places.ts'
 import { ALL_MINIGAMES as MP1_MINIGAMES, BOARDS as MP1_BOARDS } from '../plugin/mario-party/data.ts';
 import { COURSES as WR64_COURSES } from '../plugin/wave-race-64/data.ts';
 import { LEVELS_PER_PAGE, PAGES } from '../plugin/yoshis-story/addresses.ts';
+import { PLACES as CVLOD_PLACES } from '../plugin/castlevania-legacy-of-darkness/places.ts';
+import { PLACES as D64_PLACES } from '../plugin/doom-64/places.ts';
+import { PLACES as SSV_PLACES } from '../plugin/space-station-silicon-valley/levels.ts';
+import { COURSES as MG_COURSES } from '../plugin/mario-golf/data.ts';
+import { PLACES as MT_PLACES } from '../plugin/mario-tennis/places.ts';
+import { PLACES as STADIUM_PLACES } from '../plugin/pokemon-stadium/places.ts';
+import { PLACES as BH_PLACES } from '../plugin/body-harvest/places.ts';
 
 type Locations = Record<string, { name: string }>;
 const SUBTITLE = 'In an emulator, with your own US ROM';
@@ -35,6 +42,11 @@ function fromMap(map: ReadonlyMap<number, readonly [string, string]>): Locations
     const out: Locations = {};
     for (const [id, name] of map.values()) out[id] ??= { name };
     return out;
+}
+
+function named(places: ReadonlyMap<string, string> | Readonly<Record<string, string>>): Locations {
+    const entries = places instanceof Map ? [...places] : Object.entries(places);
+    return Object.fromEntries(entries.map(([id, name]) => [id, { name }]));
 }
 
 function kirbyLocations(): Locations {
@@ -228,6 +240,63 @@ const SPECS = [
         /* stage maps come from the player's ROM (plugin/smash-bros-64/assets.ts) */
         capabilities: [...CAPABILITIES, 'map_2d'],
         locations: Object.fromEntries(SSB_LOCATION_SPECS.map(s => [s.id, { name: s.name }])),
+    },
+    {
+        id: 'castlevania-legacy-of-darkness',
+        title: 'Castlevania: Legacy of Darkness',
+        romIds: ['ND4E.0'],
+        capabilities: CAPABILITIES,
+        locations: named(CVLOD_PLACES),
+    },
+    {
+        id: 'bomberman-hero',
+        title: 'Bomberman Hero',
+        romIds: ['NBDE.0'],
+        capabilities: ['stats', 'chat_chips'],
+        /* the source doesn't read the stage yet, so every poll is `playing` (plugin/bomberman-hero/source.ts) */
+        locations: { playing: { name: "Playing (the stage isn't read yet)" } },
+    },
+    {
+        id: 'doom-64',
+        title: 'Doom 64',
+        romIds: ['NDME.0'],
+        capabilities: ['location', 'stats', 'inventory', 'chat_chips'],
+        locations: named(D64_PLACES),
+    },
+    {
+        id: 'space-station-silicon-valley',
+        title: 'Space Station Silicon Valley',
+        romIds: ['NSVE.0'],
+        capabilities: CAPABILITIES,
+        locations: named(SSV_PLACES),
+    },
+    {
+        id: 'mario-golf',
+        title: 'Mario Golf',
+        romIds: ['NMFE.0'],
+        capabilities: ['location', 'inventory', 'stats', 'chat_chips'],
+        locations: Object.fromEntries(MG_COURSES.map(c => [c.id, { name: c.name }])),
+    },
+    {
+        id: 'mario-tennis',
+        title: 'Mario Tennis',
+        romIds: ['NM8E.0'],
+        capabilities: ['stats', 'chat_chips'],
+        locations: named(MT_PLACES),
+    },
+    {
+        id: 'pokemon-stadium',
+        title: 'Pokémon Stadium',
+        romIds: ['NPOE.0'],
+        capabilities: ['location', 'chat_chips'],
+        locations: named(STADIUM_PLACES),
+    },
+    {
+        id: 'body-harvest',
+        title: 'Body Harvest',
+        romIds: ['NBHE.0'],
+        capabilities: ['location', 'chat_chips'],
+        locations: named(BH_PLACES),
     },
 ];
 

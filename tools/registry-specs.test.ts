@@ -18,6 +18,21 @@ import { SLOT_BUFFER_BYTES } from '../plugin/donkey-kong-64/save.js';
 import { Bytes } from '@gameslate/sdk';
 import { pplState, type PplRaw } from '../plugin/pokemon-puzzle-league/source.js';
 import { CONSTANTS as PPL } from '../plugin/pokemon-puzzle-league/addresses.js';
+import { cvlodSource, cvlodState } from '../plugin/castlevania-legacy-of-darkness/source.js';
+import { MAP_MAX as CVLOD_MAP_MAX } from '../plugin/castlevania-legacy-of-darkness/places.js';
+import { bhSource, bhState } from '../plugin/bomberman-hero/source.js';
+import { d64Source, d64State, type D64Raw } from '../plugin/doom-64/source.js';
+import { MAPS as D64_MAPS } from '../plugin/doom-64/places.js';
+import { ssvSource, ssvState } from '../plugin/space-station-silicon-valley/source.js';
+import { LEVELS as SSV_LEVELS } from '../plugin/space-station-silicon-valley/levels.js';
+import { LEVELS_OPEN_BYTES } from '../plugin/space-station-silicon-valley/addresses.js';
+import { mgSource, mgState, type MgRaw } from '../plugin/mario-golf/source.js';
+import { COURSES as MG_COURSES } from '../plugin/mario-golf/data.js';
+import { CONSTANTS as MG } from '../plugin/mario-golf/addresses.js';
+import { mtSource, mtState, type MtRaw } from '../plugin/mario-tennis/source.js';
+import { MODES as STADIUM_MODES, stadiumSource, stadiumState } from '../plugin/pokemon-stadium/source.js';
+import { bodyHarvestSource, bodyHarvestState, LEVELS as BH_LEVELS, MODES as BH_MODES } from '../plugin/body-harvest/source.js';
+import type { GamePlugin } from '@gameslate/sdk/plugin';
 
 const DK64_RAW: Dk64Raw = {
     map: 1,
@@ -35,13 +50,68 @@ const DK64_RAW: Dk64Raw = {
     save: { modelCount: 1700, currentSlot: 0, sectors: [0, 1, 2, 3], buffer: new Bytes(new Uint8Array(SLOT_BUFFER_BYTES)) },
 };
 
+/* listed in the registry by hand before this spec writer existed (gameslate-registry e3d225c,
+ * 2244ade, fba1f2e); every later game takes its entry from a spec here */
+const HAND_LISTED = ['mario-kart-64', 'star-fox-64', 'paper-mario-64', 'dr-mario-64'];
+
+function writeSpecs(): string {
+    const out = fs.mkdtempSync(path.join(os.tmpdir(), 'specs-'));
+    execFileSync(process.execPath, ['tools/registry-specs.ts', out], { stdio: 'pipe' });
+    return out;
+}
+
+interface Spec {
+    capabilities: string[];
+    locations: Record<string, { name: string }>;
+}
+
+function readSpec(out: string, id: string): Spec {
+    return JSON.parse(fs.readFileSync(path.join(out, `${id}.json`), 'utf8'));
+}
+
+/* every location id a source reports from these inputs is in its spec, and the spec advertises
+ * what the source declares */
+function expectCovers(out: string, source: GamePlugin, locationIds: readonly string[]): void {
+    const spec = readSpec(out, source.gameId);
+    expect([...spec.capabilities].sort()).toEqual([...source.capabilities].sort());
+    expect(locationIds.length).toBeGreaterThan(0);
+    for (const id of locationIds) expect(spec.locations, `${source.gameId} reports ${id}`).toHaveProperty(id);
+}
+
+const D64_LEVEL: D64Raw = {
+    drawerStatus: 1,
+    demoPlayback: 0,
+    skill: 1,
+    map: 1,
+    player: {
+        health: 100,
+        armor: 0,
+        cards: [0, 0, 0, 0, 0, 0],
+        artifacts: 0,
+        backpack: 0,
+        weapons: [0, 1, 1, 0, 0, 0, 0, 0, 0, 0],
+        ammo: { bullets: 50, shells: 0, cells: 0, rockets: 0 },
+        maxAmmo: { bullets: 200, shells: 50, cells: 300, rockets: 50 },
+        kills: 0,
+        items: 0,
+        secrets: 0,
+    },
+};
+
+const MT_RAW: MtRaw = { playerMatch: 0, onCourt: 5, p1Points: 0, p2Points: 0, p1Games: 0, p2Games: 0, p1Sets: 0, p2Sets: 0, p1Aces: 0, p2Aces: 0, p1Character: 2, p2Character: 10 };
+
+const MG_ROUND: MgRaw = {
+    scene: MG.SCENE_PLAY_ROUND,
+    gameMode: MG.GAME_MODE_STROKE,
+    round: { courseIndex: 0, hole: 0, par: 4, playerCount: 1, currentPlayer: 0, players: [{ character: 9, isComputer: false, strokes: 0 }] },
+};
+
 /* The spec writer runs under plain node (type stripping), which doesn't map a `.js` import to its
  * `.ts` file; vitest does, so only running it catches a data module that imports that way
  * (GoldenEye's ge-data.ts, 2026-12-01). */
 describe('tools/registry-specs.ts', () => {
     it('runs under plain node and writes a spec per game', () => {
-        const out = fs.mkdtempSync(path.join(os.tmpdir(), 'specs-'));
-        execFileSync(process.execPath, ['tools/registry-specs.ts', out], { stdio: 'pipe' });
+        const out = writeSpecs();
         expect(fs.readdirSync(out)).toContain('goldeneye-007.json');
         /* every level id the Yoshi's Story reader can report is a registry location */
         const ys = JSON.parse(fs.readFileSync(path.join(out, 'yoshis-story.json'), 'utf8'));
@@ -121,5 +191,54 @@ describe('tools/registry-specs.ts', () => {
         expect(q64.capabilities).toContain('map_2d');
         const hm64 = JSON.parse(fs.readFileSync(path.join(out, 'harvest-moon-64.json'), 'utf8'));
         expect(hm64.capabilities).toContain('map_2d');
+    });
+
+    /* 2026-12-05: eight packs shipped with no registry entry, so the web app kept the last game's
+     * title (F-Zero X) beside Doom 64's state */
+    it('writes a spec for every game the plugin ships', () => {
+        const manifest: { games: { id: string }[] } = JSON.parse(fs.readFileSync('plugin/manifest.json', 'utf8'));
+        const written = fs.readdirSync(writeSpecs()).map(f => f.replace(/\.json$/, ''));
+        const missing = manifest.games.map(g => g.id).filter(id => !written.includes(id) && !HAND_LISTED.includes(id));
+        expect(missing).toEqual([]);
+    });
+
+    it('lists every place the later packs report, with the capabilities their sources declare', () => {
+        const out = writeSpecs();
+        const cvlodMaps = Array.from({ length: CVLOD_MAP_MAX + 1 }, (_, map) => map);
+        expectCovers(out, cvlodSource, [
+            cvlodState({ titleScene: 0x2c, map: 0, health: 0, jewels: 0 }, 0).locationId,
+            ...cvlodMaps.map(map => cvlodState({ titleScene: 0, map, health: 0, jewels: 0 }, 0).locationId),
+        ]);
+        expectCovers(out, bhSource, [bhState({ health: 4, healthMax: 4, bombs: 0, fire: 0, gems: 0, scoreTenths: 0 }, 0).locationId]);
+        expectCovers(out, d64Source, [
+            d64State({ ...D64_LEVEL, demoPlayback: 1 }, 0).locationId,
+            ...[0, 2, 3].map(drawerStatus => d64State({ ...D64_LEVEL, drawerStatus }, 0).locationId),
+            ...D64_MAPS.map((_, i) => d64State({ ...D64_LEVEL, map: i + 1 }, 0).locationId),
+        ]);
+        const levelsOpen = Array.from({ length: LEVELS_OPEN_BYTES }, () => 0);
+        expectCovers(
+            out,
+            ssvSource,
+            [0x00, 0x24, ...SSV_LEVELS.keys()].map(level => ssvState({ level, score: 0, levelsOpen }, 0).locationId),
+        );
+        expectCovers(out, mgSource, [
+            mgState({ scene: MG.SCENE_SWAPPING_MODULES, gameMode: MG.GAME_MODE_STROKE }, 0).locationId,
+            mgState({ scene: MG.SCENE_STAFF_ROLL, gameMode: MG.GAME_MODE_STROKE }, 0).locationId,
+            ...MG_COURSES.map((_, courseIndex) => {
+                if (!MG_ROUND.round) throw new Error('the round fixture has its round');
+                return mgState({ ...MG_ROUND, round: { ...MG_ROUND.round, courseIndex } }, 0).locationId;
+            }),
+        ]);
+        expectCovers(
+            out,
+            mtSource,
+            [0, 1].flatMap(playerMatch => [0, 3, 5, 6].map(onCourt => mtState({ ...MT_RAW, playerMatch, onCourt }, 0).locationId)),
+        );
+        expectCovers(out, stadiumSource, [...STADIUM_MODES.keys()].map(mode => stadiumState(mode, 0).locationId));
+        expectCovers(
+            out,
+            bodyHarvestSource,
+            [...BH_MODES.keys()].flatMap(mode => [...BH_LEVELS.keys()].map(level => bodyHarvestState({ mode, level, vehicle: null }, 0).locationId)),
+        );
     });
 });

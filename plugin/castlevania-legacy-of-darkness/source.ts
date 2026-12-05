@@ -1,7 +1,7 @@
 import type { GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { ADDRESSES as A } from './addresses.js';
-import { MAP_MAX, SCENES, STAGES } from './places.js';
+import { locationOf } from './places.js';
 
 /*
  * Castlevania: Legacy of Darkness, US (ROM header ND4E, version 0). Addresses from a TAS replay,
@@ -10,6 +10,8 @@ import { MAP_MAX, SCENES, STAGES } from './places.js';
  */
 
 export const GAME_ID = 'castlevania-legacy-of-darkness';
+
+export { locationOf } from './places.js';
 
 /* the health bar is full at 10000 (addresses.ts) */
 export const HEALTH_MAX = 10000;
@@ -24,18 +26,6 @@ export interface CvlodRaw {
     health: number;
     jewels: number;
 }
-
-const hex = (n: number) => `0x${n.toString(16).padStart(2, '0')}`;
-
-/** The location id for a map id: a named stage, or `area-0x..` for one the run never visited. */
-export function locationOf(map: number): string {
-    if (map > MAP_MAX) throw new Error(`map id ${hex(map)} is past the last stage (${hex(MAP_MAX)})`);
-    if (SCENES.has(map)) return 'scene';
-    const stage = STAGES.get(map);
-    return stage === undefined ? `area-${hex(map)}` : stageId(stage);
-}
-
-export const stageId = (name: string) => name.toLowerCase().replace(/[^a-z]+/g, '-').replace(/-$/, '');
 
 /** Raw values in, a GameState out (pure: the tests drive it). */
 export function cvlodState(raw: CvlodRaw, asOf: number): GameState {

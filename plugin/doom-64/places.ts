@@ -40,3 +40,10 @@ export const MAPS: readonly string[] = [
 
 /** `map-01` .. `map-32`, the location id for a level number. */
 export const mapId = (map: number) => `map-${String(map).padStart(2, '0')}`;
+
+/** Every place the source reports, with its name (tools/registry-specs.ts lists them all). */
+export const PLACES: ReadonlyMap<string, string> = new Map([
+    ['menus', 'Menus'],
+    ['story', 'The story text'],
+    ...MAPS.map((name, i): [string, string] => [mapId(i + 1), `${name} (MAP${String(i + 1).padStart(2, '0')})`]),
+]);

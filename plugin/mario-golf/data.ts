@@ -1,4 +1,4 @@
-import { CONSTANTS as C } from './addresses.js';
+import { CONSTANTS as C } from './addresses.ts';
 
 /*
  * Mario Golf's tables, as the mariogolf64 decompilation numbers them: GameState.courseIndex's

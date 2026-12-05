@@ -1,21 +1,12 @@
 import type { GamePack } from '@gameslate/sdk';
-import { GAME_ID, type PlaceId } from './source.js';
+import { PLACES, type PlaceId } from './places.js';
+import { GAME_ID } from './source.js';
 
 /*
  * What Body Harvest means to GameSlate in its first cut: the level, what the game is doing, and
  * the hit points of Adam or the vehicle he's in (source.ts). Every condition names an id this
  * file declares.
  */
-
-/* typed by the source's place ids: a place without a name doesn't compile */
-const PLACES: Readonly<Record<PlaceId, string>> = {
-    frontend: 'The title and file select',
-    greece: 'Greece, 1916',
-    java: 'Java, 1941',
-    america: 'America, 1966',
-    siberia: 'Siberia, 1991',
-    comet: 'The Comet',
-};
 
 /* Adam at full health, as the decomp measured (VehicleInstance.hitPoints) */
 const ADAM_FULL_HIT_POINTS = 600;

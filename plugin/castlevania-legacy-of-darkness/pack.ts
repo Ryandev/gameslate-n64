@@ -1,22 +1,16 @@
 import type { GamePack, GameState } from '@gameslate/sdk';
-import { STAGES } from './places.js';
-import { GAME_ID, HEALTH_MAX, stageId } from './source.js';
+import { PLACES, STAGES } from './places.js';
+import { GAME_ID, HEALTH_MAX } from './source.js';
 
 /*
  * What Castlevania: Legacy of Darkness means to GameSlate in its first cut: the stage, health and
  * red jewels (source.ts). Every condition names an id this file declares.
  */
 
-const NAMES: ReadonlyMap<string, string> = new Map([...STAGES.values()].map(name => [stageId(name), name]));
-
 export function placeName(id: string): string {
-    if (id === 'scene') return 'A story scene';
-    if (id === 'menus') return 'Menus';
-    const name = NAMES.get(id);
-    if (name !== undefined) return name;
-    const area = /^area-(0x[0-9a-f]{2})$/.exec(id);
-    if (area?.[1]) return `An area not named yet (map ${area[1]})`;
-    throw new Error(`${id} is not a Legacy of Darkness place`);
+    const name = PLACES.get(id);
+    if (name === undefined) throw new Error(`${id} is not a Legacy of Darkness place`);
+    return name;
 }
 
 /* the chip's threshold: a third of the bar */

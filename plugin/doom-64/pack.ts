@@ -1,5 +1,5 @@
 import type { CatalogueItem, GamePack, GameState } from '@gameslate/sdk';
-import { MAPS, mapId } from './places.js';
+import { MAPS, PLACES } from './places.js';
 import { AMMO, ARMOR_MAX, CARDS, GAME_ID, HEALTH_MAX, SKILLS, WEAPONS } from './source.js';
 
 type Labelled = (typeof WEAPONS)[number] | (typeof CARDS)[number];
@@ -49,12 +49,9 @@ const ITEMS: CatalogueItem[] = [
 ];
 
 export function placeName(id: string): string {
-    if (id === 'menus') return 'Menus';
-    if (id === 'story') return 'The story text';
-    const level = MAPS.findIndex((_, i) => mapId(i + 1) === id);
-    const name = MAPS[level];
+    const name = PLACES.get(id);
     if (name === undefined) throw new Error(`${id} is not a Doom 64 place`);
-    return `${name} (MAP${String(level + 1).padStart(2, '0')})`;
+    return name;
 }
 
 /* one medikit's worth (p_inter.c gives 25). Not the game's "REALLY need" line: it tests health

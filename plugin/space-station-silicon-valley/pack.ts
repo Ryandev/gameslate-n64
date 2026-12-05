@@ -1,17 +1,11 @@
 import type { GamePack, GameState } from '@gameslate/sdk';
-import { LEVELS, levelId } from './levels.js';
+import { LEVELS, PLACES } from './levels.js';
 import { GAME_ID } from './source.js';
 
 /*
  * What Space Station Silicon Valley means to GameSlate in its first cut: the level, the score and
  * how many levels are open (source.ts). Every condition names an id this file declares.
  */
-
-const PLACES: ReadonlyMap<string, string> = new Map([
-    ['intro', 'The intro'],
-    ['bank-select', 'Bank select'],
-    ...[...LEVELS].map(([level, name]): [string, string] => [levelId(level), name]),
-]);
 
 export function placeName(id: string): string {
     const name = PLACES.get(id);

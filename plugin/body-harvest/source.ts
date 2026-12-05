@@ -1,6 +1,7 @@
 import type { GamePhase, GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS, SYMBOLS } from './addresses.js';
+import type { PlaceId } from './places.js';
 
 /*
  * Body Harvest, US (ROM header NBHE, version 0). A first cut from the bodyharvest-decomp
@@ -10,10 +11,6 @@ import { CONSTANTS as C, OFFSETS, SYMBOLS } from './addresses.js';
  */
 
 export const GAME_ID = 'body-harvest';
-
-/** The pack's places: the frontend, then each level the Level enum names. */
-export const PLACE_IDS = ['frontend', 'greece', 'java', 'america', 'siberia', 'comet'] as const;
-export type PlaceId = (typeof PLACE_IDS)[number];
 
 export const LEVELS: ReadonlyMap<number, PlaceId> = new Map([
     [C.LEVEL_GREECE, 'greece'],

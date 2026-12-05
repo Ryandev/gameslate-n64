@@ -1,6 +1,7 @@
 import type { GamePhase, GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, SYMBOLS } from './addresses.js';
+import type { PlaceId } from './places.js';
 
 /*
  * Pokémon Stadium, US (ROM header NPOE, version 0). A first cut: the mode the player is in, from
@@ -13,27 +14,6 @@ export const GAME_ID = 'pokemon-stadium';
 /* gCurrentGameState is .data, 1 from the ROM: it reads 0 only before IPL3 copies the segment
  * (power-on, a reset). The game never writes 0, so a 0 is "nothing readable yet", not a place */
 const BEFORE_BOOT = 0;
-
-/** The pack's places: every mode below is one, and pack.ts names each. */
-export const PLACE_IDS = [
-    'intro',
-    'title',
-    'menu-select',
-    'area-select',
-    'options',
-    'gallery',
-    'event-battle',
-    'stadium',
-    'free-battle',
-    'vs-mewtwo',
-    'kids-club',
-    'victory-palace',
-    'pokemon-lab',
-    'gb-tower',
-    'gym-leader-castle',
-    'battle-now',
-] as const;
-export type PlaceId = (typeof PLACE_IDS)[number];
 
 /** Each state the retail game reaches: its phase and the pack's place id. */
 export const MODES: ReadonlyMap<number, { phase: GamePhase; place: PlaceId }> = new Map([

@@ -1,30 +1,11 @@
 import type { GamePack } from '@gameslate/sdk';
-import { GAME_ID, type PlaceId } from './source.js';
+import { PLACES, type PlaceId } from './places.js';
+import { GAME_ID } from './source.js';
 
 /*
  * What Pokémon Stadium means to GameSlate in its first cut: the mode the player is in
  * (source.ts). Every condition names an id this file declares.
  */
-
-/* typed by the source's place ids: a place without a name doesn't compile */
-const PLACES: Readonly<Record<PlaceId, string>> = {
-    intro: 'The N64 logo and intro',
-    title: 'The title screen',
-    'menu-select': 'The main menu',
-    'area-select': 'Choosing an area',
-    options: 'Options',
-    gallery: 'The Gallery',
-    'event-battle': 'Event Battle',
-    stadium: 'Stadium (the cups)',
-    'free-battle': 'Free Battle',
-    'vs-mewtwo': 'VS Mewtwo',
-    'kids-club': 'Kids Club',
-    'victory-palace': 'Victory Palace',
-    'pokemon-lab': 'Pokémon Lab',
-    'gb-tower': 'GB Tower',
-    'gym-leader-castle': 'Gym Leader Castle',
-    'battle-now': 'Battle Now!',
-};
 
 function isPlaceId(id: string): id is PlaceId {
     return Object.hasOwn(PLACES, id);

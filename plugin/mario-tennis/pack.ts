@@ -1,4 +1,5 @@
 import type { GamePack, GameState } from '@gameslate/sdk';
+import { PLACES } from './places.js';
 import { GAME_ID } from './source.js';
 
 /*
@@ -17,13 +18,6 @@ const CHARACTER_NAMES: Readonly<Record<string, string>> = {
 export function characterName(id: number): string {
     return CHARACTER_NAMES[String(id)] ?? `character ${id}`;
 }
-
-const PLACES: ReadonlyMap<string, string> = new Map([
-    ['match', 'A match'],
-    ['demo', 'An attract demo'],
-    ['menus', 'The title or a menu'],
-    ['loading', 'Loading'],
-]);
 
 export function placeName(id: string): string {
     const name = PLACES.get(id);
