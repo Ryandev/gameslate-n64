@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "gameId": "dr-mario-64",
+  "requiresStateSchema": 2,
+  "title": "Dr. Mario 64",
+  "capabilities": [
+    "location",
+    "stats",
+    "chat_chips"
+  ],
+  "locations": {
+    "1-player": {
+      "name": "1 player"
+    },
+    "2-player": {
+      "name": "2 players"
+    },
+    "4-player": {
+      "name": "4 players"
+    },
+    "vs-com": {
+      "name": "VS COM"
+    },
+    "menus": {
+      "name": "Menus"
+    },
+    "story": {
+      "name": "Story"
+    }
+  },
+  "items": {}
+}

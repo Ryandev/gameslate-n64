@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "gameId": "smash-bros-64",
+  "requiresStateSchema": 2,
+  "title": "Super Smash Bros.",
+  "capabilities": [
+    "location",
+    "stats",
+    "chat_chips",
+    "map_2d"
+  ],
+  "locations": {
+    "peachs-castle": {
+      "name": "Peach's Castle"
+    },
+    "sector-z": {
+      "name": "Sector Z"
+    },
+    "congo-jungle": {
+      "name": "Congo Jungle"
+    },
+    "planet-zebes": {
+      "name": "Planet Zebes"
+    },
+    "hyrule-castle": {
+      "name": "Hyrule Castle"
+    },
+    "yoshis-island": {
+      "name": "Yoshi's Island"
+    },
+    "dream-land": {
+      "name": "Dream Land"
+    },
+    "saffron-city": {
+      "name": "Saffron City"
+    },
+    "mushroom-kingdom": {
+      "name": "Mushroom Kingdom"
+    },
+    "dream-land-beta": {
+      "name": "Dream Land (beta)"
+    },
+    "test-stage": {
+      "name": "Test stage"
+    },
+    "how-to-play": {
+      "name": "How to Play"
+    },
+    "yoshis-island-small": {
+      "name": "Yoshi's Island (1P)"
+    },
+    "meta-crystal": {
+      "name": "Meta Crystal"
+    },
+    "duel-zone": {
+      "name": "Duel Zone"
+    },
+    "race-to-the-finish": {
+      "name": "Race to the Finish"
+    },
+    "final-destination": {
+      "name": "Final Destination"
+    },
+    "break-the-targets": {
+      "name": "Break the Targets"
+    },
+    "board-the-platforms": {
+      "name": "Board the Platforms"
+    },
+    "menus": {
+      "name": "Menus"
+    }
+  },
+  "items": {}
+}

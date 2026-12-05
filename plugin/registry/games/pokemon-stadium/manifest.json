@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "gameId": "pokemon-stadium",
+  "requiresStateSchema": 2,
+  "title": "Pokémon Stadium",
+  "capabilities": [
+    "location",
+    "chat_chips"
+  ],
+  "locations": {
+    "intro": {
+      "name": "The N64 logo and intro"
+    },
+    "title": {
+      "name": "The title screen"
+    },
+    "menu-select": {
+      "name": "The main menu"
+    },
+    "area-select": {
+      "name": "Choosing an area"
+    },
+    "options": {
+      "name": "Options"
+    },
+    "gallery": {
+      "name": "The Gallery"
+    },
+    "event-battle": {
+      "name": "Event Battle"
+    },
+    "stadium": {
+      "name": "Stadium (the cups)"
+    },
+    "free-battle": {
+      "name": "Free Battle"
+    },
+    "vs-mewtwo": {
+      "name": "VS Mewtwo"
+    },
+    "kids-club": {
+      "name": "Kids Club"
+    },
+    "victory-palace": {
+      "name": "Victory Palace"
+    },
+    "pokemon-lab": {
+      "name": "Pokémon Lab"
+    },
+    "gb-tower": {
+      "name": "GB Tower"
+    },
+    "gym-leader-castle": {
+      "name": "Gym Leader Castle"
+    },
+    "battle-now": {
+      "name": "Battle Now!"
+    },
+    "menus": {
+      "name": "Menus"
+    }
+  },
+  "items": {}
+}

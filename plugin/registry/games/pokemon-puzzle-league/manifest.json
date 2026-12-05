@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "gameId": "pokemon-puzzle-league",
+  "requiresStateSchema": 2,
+  "title": "Pokémon Puzzle League",
+  "capabilities": [
+    "location",
+    "stats",
+    "chat_chips"
+  ],
+  "locations": {
+    "endless": {
+      "name": "Endless (Marathon)"
+    },
+    "vs": {
+      "name": "1P VS"
+    },
+    "time-attack": {
+      "name": "Time Attack"
+    },
+    "line-clear": {
+      "name": "Line Clear (Spa Service)"
+    },
+    "puzzle": {
+      "name": "Puzzle"
+    },
+    "2p": {
+      "name": "2-player"
+    },
+    "4p": {
+      "name": "4-player"
+    },
+    "how-to-play": {
+      "name": "How to Play (Prof. Oak's Labs)"
+    },
+    "practice": {
+      "name": "Practice"
+    },
+    "menus": {
+      "name": "Menus"
+    }
+  },
+  "items": {}
+}

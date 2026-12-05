@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "gameId": "space-station-silicon-valley",
+  "requiresStateSchema": 2,
+  "title": "Space Station Silicon Valley",
+  "capabilities": [
+    "location",
+    "stats",
+    "chat_chips",
+    "map_2d"
+  ],
+  "locations": {
+    "intro": {
+      "name": "The intro"
+    },
+    "bank-select": {
+      "name": "Bank select"
+    },
+    "level-01": {
+      "name": "Smashing Start"
+    },
+    "level-02": {
+      "name": "Have A Nice Day"
+    },
+    "level-03": {
+      "name": "Honeymoon Lagoon"
+    },
+    "level-04": {
+      "name": "The Battery Farm"
+    },
+    "level-05": {
+      "name": "The Engine Room"
+    },
+    "level-06": {
+      "name": "Fat Bear Mountain"
+    },
+    "level-07": {
+      "name": "Rocky Hard Place"
+    },
+    "level-08": {
+      "name": "Stinky Sewer"
+    },
+    "level-09": {
+      "name": "Rat-O-Matic"
+    },
+    "level-10": {
+      "name": "Give A Dog A Bonus"
+    },
+    "level-11": {
+      "name": "Snow Joke"
+    },
+    "level-12": {
+      "name": "Ice 'n' Easy Does It"
+    },
+    "level-13": {
+      "name": "Penguin Playpen"
+    },
+    "level-14": {
+      "name": "Pinball Blizzard"
+    },
+    "level-15": {
+      "name": "Hoppa Choppa"
+    },
+    "level-16": {
+      "name": "Something Fishy"
+    },
+    "level-17": {
+      "name": "Walrace 64"
+    },
+    "level-18": {
+      "name": "Jungle Japes"
+    },
+    "level-19": {
+      "name": "Jungle Doldrums"
+    },
+    "level-20": {
+      "name": "Swamp Of Eternal Stench"
+    },
+    "level-21": {
+      "name": "Weight For It!"
+    },
+    "level-22": {
+      "name": "Jungle Jumps"
+    },
+    "level-23": {
+      "name": "Evo's Escape"
+    },
+    "level-24": {
+      "name": "Fun In The Sun"
+    },
+    "level-25": {
+      "name": "Hot Cross Buns"
+    },
+    "level-26": {
+      "name": "Sting In The Tail"
+    },
+    "level-27": {
+      "name": "Borassic Park"
+    },
+    "level-28": {
+      "name": "Whirlwind Tour"
+    },
+    "level-29": {
+      "name": "Shifting Sands"
+    },
+    "level-30": {
+      "name": "Punch up Pyramid"
+    },
+    "level-31": {
+      "name": "Big Celebration Parade"
+    },
+    "menus": {
+      "name": "Menus"
+    }
+  },
+  "items": {}
+}

@@ -50,8 +50,8 @@ const DK64_RAW: Dk64Raw = {
     save: { modelCount: 1700, currentSlot: 0, sectors: [0, 1, 2, 3], buffer: new Bytes(new Uint8Array(SLOT_BUFFER_BYTES)) },
 };
 
-/* listed in the registry by hand before this spec writer existed (gameslate-registry e3d225c,
- * 2244ade, fba1f2e); every later game takes its entry from a spec here */
+/* registry entries written by hand before this spec writer existed (their items, difficulties and
+ * hints are richer than a spec); every later game takes its entry from a spec here */
 const HAND_LISTED = ['mario-kart-64', 'star-fox-64', 'paper-mario-64', 'dr-mario-64'];
 
 function writeSpecs(): string {
@@ -66,7 +66,7 @@ interface Spec {
 }
 
 function readSpec(out: string, id: string): Spec {
-    return JSON.parse(fs.readFileSync(path.join(out, `${id}.json`), 'utf8'));
+    return JSON.parse(fs.readFileSync(path.join(out, 'games', id, 'manifest.json'), 'utf8'));
 }
 
 /* every location id a source reports from these inputs is in its spec, and the spec advertises
@@ -118,9 +118,9 @@ const MG_ROUND: MgRaw = {
 describe('tools/registry-specs.ts', () => {
     it('runs under plain node and writes a spec per game', () => {
         const out = writeSpecs();
-        expect(fs.readdirSync(out)).toContain('goldeneye-007.json');
+        expect(fs.readdirSync(path.join(out, 'games'))).toContain('goldeneye-007');
         /* every level id the Yoshi's Story reader can report is a registry location */
-        const ys = JSON.parse(fs.readFileSync(path.join(out, 'yoshis-story.json'), 'utf8'));
+        const ys = readSpec(out, 'yoshis-story');
         for (let page = 0; page < PAGES; page++) {
             for (let level = 0; level < LEVELS_PER_PAGE; level++) {
                 expect(ys.locations).toHaveProperty(levelId(page, level));
@@ -128,12 +128,12 @@ describe('tools/registry-specs.ts', () => {
         }
         expect(ys.locations).toHaveProperty('storybook');
         /* Diddy Kong Racing reports a non-scene place's slug, and `cutscene` or `menus` otherwise */
-        const dkr = JSON.parse(fs.readFileSync(path.join(out, 'diddy-kong-racing.json'), 'utf8'));
+        const dkr = readSpec(out, 'diddy-kong-racing');
         for (const place of DKR_PLACES.filter(p => p.kind !== 'scene')) expect(dkr.locations).toHaveProperty(place.slug);
         expect(dkr.locations).toHaveProperty('cutscene');
         expect(dkr.locations).toHaveProperty('menus');
         /* Banjo-Kazooie reports a playable map's slug, and `cutscene` or `menus` otherwise */
-        const bk = JSON.parse(fs.readFileSync(path.join(out, 'banjo-kazooie.json'), 'utf8'));
+        const bk = readSpec(out, 'banjo-kazooie');
         const bkRaw: BkRaw = {
             gameMode: BK.GAME_MODE_3_NORMAL,
             mapId: 0,
@@ -149,7 +149,7 @@ describe('tools/registry-specs.ts', () => {
         for (const place of BK_PLACES) expect(bk.locations).toHaveProperty(bkState({ ...bkRaw, mapId: place.mapId }, 0).locationId);
         expect(bk.locations).toHaveProperty(bkState({ ...bkRaw, gameMode: BK.GAME_MODE_2_UNKNOWN }, 0).locationId);
         /* Conker reports a level's slug, `cutscene` or `menus`, in play or loading */
-        const conker = JSON.parse(fs.readFileSync(path.join(out, 'conkers-bad-fur-day.json'), 'utf8'));
+        const conker = readSpec(out, 'conkers-bad-fur-day');
         const conkerRaw: ConkerRaw = { playerMask: 1, level: 0, levelChange: 0, frontEndState: 0, cutsceneState: 0, paused: false, multiplayer: false, lives: 3, score: 0, energy: 6, position: { x: 0, y: 0, z: 0 }, facing: 0 };
         for (const l of CONKER_LEVELS)
             for (const [levelChange, frontEndState] of [[0, 0], [3, 0], [0, 6], [0, 8]] as const) {
@@ -158,7 +158,7 @@ describe('tools/registry-specs.ts', () => {
                 expect(conker.locations).toHaveProperty(state.locationId);
             }
         /* DK64 reports a named map's slug, its world's `-elsewhere`, `cutscene` or `menus` */
-        const dk64 = JSON.parse(fs.readFileSync(path.join(out, 'donkey-kong-64.json'), 'utf8'));
+        const dk64 = readSpec(out, 'donkey-kong-64');
         for (let map = 1; map < DK64_MAP_COUNT; map++)
             for (const w of DK64_WORLDS) {
                 const state = dk64State({ ...DK64_RAW, map, world: w.index }, 0);
@@ -166,7 +166,7 @@ describe('tools/registry-specs.ts', () => {
                 expect(dk64.locations).toHaveProperty(state.locationId);
             }
         /* Puzzle League reports a mode's slug in play, `menus` otherwise */
-        const ppl = JSON.parse(fs.readFileSync(path.join(out, 'pokemon-puzzle-league.json'), 'utf8'));
+        const ppl = readSpec(out, 'pokemon-puzzle-league');
         const pplRaw: PplRaw = { main: PPL.GMAIN_387, status: 0, typeMenu: 5, totalPlayer: 1, dimension: PPL.DIMENSION_2D, hour: 0, minute: 0, second: 0, wellGame: 1, stage: 1, stageStep: 1, score: 0, speedLevel: 1 };
         for (const change of [{ main: PPL.GMAIN_TITLE, typeMenu: 0 }, ...Array.from({ length: 41 }, (_, i) => ({ main: PPL.GMAIN_387, typeMenu: 5 + i }))]) {
             const state = pplState({ ...pplRaw, ...change }, 0);
@@ -174,7 +174,7 @@ describe('tools/registry-specs.ts', () => {
             expect(ppl.locations).toHaveProperty(state.locationId);
         }
         /* Mario Party reports a board or mini-game for every overlay the ROM has, `menus` otherwise */
-        const mp1 = JSON.parse(fs.readFileSync(path.join(out, 'mario-party.json'), 'utf8'));
+        const mp1 = readSpec(out, 'mario-party');
         const mp1Raw = { overlay: 0, board: 0, maxTurns: 20, turn: 1, currentPlayer: 0, players: [] };
         for (let overlay = 0; overlay <= 0x83; overlay++) {
             /* the ROM has no ovl_58 */
@@ -184,18 +184,18 @@ describe('tools/registry-specs.ts', () => {
             for (const board of boards) expect(mp1.locations).toHaveProperty(mp1State({ ...mp1Raw, overlay, board }, 0).locationId);
         }
         /* Every game with ROM map extraction advertises map_2d so the web app offers its map */
-        const fzx = JSON.parse(fs.readFileSync(path.join(out, 'f-zero-x.json'), 'utf8'));
+        const fzx = readSpec(out, 'f-zero-x');
         expect(fzx.capabilities).toContain('map_2d');
         expect(ys.capabilities).toContain('map_2d');
-        const k64 = JSON.parse(fs.readFileSync(path.join(out, 'kirby-64.json'), 'utf8'));
+        const k64 = readSpec(out, 'kirby-64');
         expect(k64.capabilities).toContain('map_2d');
-        const mp3 = JSON.parse(fs.readFileSync(path.join(out, 'mario-party-3.json'), 'utf8'));
+        const mp3 = readSpec(out, 'mario-party-3');
         expect(mp3.capabilities).toContain('map_2d');
-        const ge = JSON.parse(fs.readFileSync(path.join(out, 'goldeneye-007.json'), 'utf8'));
+        const ge = readSpec(out, 'goldeneye-007');
         expect(ge.capabilities).toContain('map_2d');
-        const q64 = JSON.parse(fs.readFileSync(path.join(out, 'quest-64.json'), 'utf8'));
+        const q64 = readSpec(out, 'quest-64');
         expect(q64.capabilities).toContain('map_2d');
-        const hm64 = JSON.parse(fs.readFileSync(path.join(out, 'harvest-moon-64.json'), 'utf8'));
+        const hm64 = readSpec(out, 'harvest-moon-64');
         expect(hm64.capabilities).toContain('map_2d');
     });
 
@@ -203,9 +203,22 @@ describe('tools/registry-specs.ts', () => {
      * title (F-Zero X) beside Doom 64's state */
     it('writes a spec for every game the plugin ships', () => {
         const manifest: { games: { id: string }[] } = JSON.parse(fs.readFileSync('plugin/manifest.json', 'utf8'));
-        const written = fs.readdirSync(writeSpecs()).map(f => f.replace(/\.json$/, ''));
+        const written = fs.readdirSync(path.join(writeSpecs(), 'games'));
         const missing = manifest.games.map(g => g.id).filter(id => !written.includes(id) && !HAND_LISTED.includes(id));
         expect(missing).toEqual([]);
+        /* and the plugin carries an entry for each of them, the hand-listed ones included */
+        expect(fs.readdirSync('plugin/registry/games').sort()).toEqual(manifest.games.map(g => g.id).sort());
+    });
+
+    /* the registry ships what the spec writer writes: rerun it after changing a game's places */
+    it('matches the committed registry entries', () => {
+        const out = writeSpecs();
+        for (const id of fs.readdirSync(path.join(out, 'games'))) {
+            const committed = path.join('plugin/registry/games', id);
+            expect(fs.readFileSync(path.join(committed, 'manifest.json'), 'utf8'), id).toBe(fs.readFileSync(path.join(out, 'games', id, 'manifest.json'), 'utf8'));
+            /* hints are the plugin's own (by hand); the writer only starts an empty graph */
+            expect(fs.existsSync(path.join(committed, 'hints.json')), id).toBe(true);
+        }
     });
 
     it('lists every place the later packs report, with the capabilities their sources declare', () => {

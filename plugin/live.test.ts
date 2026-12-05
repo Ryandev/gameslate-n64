@@ -24,6 +24,8 @@ it('builds, passes the core checks, and reads a race in the sandbox', async () =
     });
     if (typeof plugin === 'string') throw new Error(plugin);
     expect(plugin.warnings).toEqual([]);
+    /* every game ships its registry entry (plugin/registry, written by tools/registry-specs.ts) */
+    expect(plugin.registryGames).toEqual(read.manifest.games.map(g => g.id).sort());
     const c = console64('NKTE.0');
     const F = MK64_FIELDS;
     c.write(F.gameState.guest, 4, 4);

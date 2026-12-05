@@ -1,0 +1,270 @@
+{
+  "schemaVersion": 1,
+  "gameId": "mario-party-3",
+  "requiresStateSchema": 2,
+  "title": "Mario Party 3",
+  "capabilities": [
+    "location",
+    "stats",
+    "chat_chips",
+    "map_2d"
+  ],
+  "locations": {
+    "chilly-waters": {
+      "name": "Chilly Waters"
+    },
+    "deep-bloober-sea": {
+      "name": "Deep Bloober Sea"
+    },
+    "spiny-desert": {
+      "name": "Spiny Desert"
+    },
+    "woody-woods": {
+      "name": "Woody Woods"
+    },
+    "creepy-cavern": {
+      "name": "Creepy Cavern"
+    },
+    "waluigis-island": {
+      "name": "Waluigis Island"
+    },
+    "tutorial-board": {
+      "name": "Tutorial board"
+    },
+    "duel-map-1": {
+      "name": "Duel map 1"
+    },
+    "duel-map-2": {
+      "name": "Duel map 2"
+    },
+    "duel-map-3": {
+      "name": "Duel map 3"
+    },
+    "duel-map-4": {
+      "name": "Duel map 4"
+    },
+    "duel-map-5": {
+      "name": "Duel map 5"
+    },
+    "duel-map-6": {
+      "name": "Duel map 6"
+    },
+    "duel-map-10": {
+      "name": "Duel map 10"
+    },
+    "hand-line-sinker": {
+      "name": "Hand Line Sinker"
+    },
+    "coconut-conk": {
+      "name": "Coconut Conk"
+    },
+    "spotlight-swim": {
+      "name": "Spotlight Swim"
+    },
+    "boulder-ball": {
+      "name": "Boulder Ball"
+    },
+    "crazy-cogs": {
+      "name": "Crazy Cogs"
+    },
+    "hide-and-sneak": {
+      "name": "Hide And Sneak"
+    },
+    "ridiculous-relay": {
+      "name": "Ridiculous Relay"
+    },
+    "thwomp-pull": {
+      "name": "Thwomp Pull"
+    },
+    "river-raiders": {
+      "name": "River Raiders"
+    },
+    "tidal-toss": {
+      "name": "Tidal Toss"
+    },
+    "eatsa-pizza": {
+      "name": "Eatsa Pizza"
+    },
+    "baby-bowser-broadside": {
+      "name": "Baby Bowser Broadside"
+    },
+    "pump-pump-away": {
+      "name": "Pump Pump Away"
+    },
+    "hyper-hydrants": {
+      "name": "Hyper Hydrants"
+    },
+    "picking-panic": {
+      "name": "Picking Panic"
+    },
+    "cosmic-coaster": {
+      "name": "Cosmic Coaster"
+    },
+    "puddle-paddle": {
+      "name": "Puddle Paddle"
+    },
+    "etch-n-catch": {
+      "name": "Etch N Catch"
+    },
+    "log-jam": {
+      "name": "Log Jam"
+    },
+    "slot-synch": {
+      "name": "Slot Synch"
+    },
+    "treadmill-grill": {
+      "name": "Treadmill Grill"
+    },
+    "toadstool-titan": {
+      "name": "Toadstool Titan"
+    },
+    "aces-high": {
+      "name": "Aces High"
+    },
+    "bounce-n-trounce": {
+      "name": "Bounce N Trounce"
+    },
+    "ice-rink-risk": {
+      "name": "Ice Rink Risk"
+    },
+    "locked-out": {
+      "name": "Locked Out"
+    },
+    "chip-shot-challenge": {
+      "name": "Chip Shot Challenge"
+    },
+    "parasol-plummet": {
+      "name": "Parasol Plummet"
+    },
+    "messy-memory": {
+      "name": "Messy Memory"
+    },
+    "picture-imperfect": {
+      "name": "Picture Imperfect"
+    },
+    "marios-puzzle-party": {
+      "name": "Marios Puzzle Party"
+    },
+    "the-beat-goes-on": {
+      "name": "The Beat Goes On"
+    },
+    "mpiq": {
+      "name": "Mpiq"
+    },
+    "curtain-call": {
+      "name": "Curtain Call"
+    },
+    "water-whirled": {
+      "name": "Water Whirled"
+    },
+    "fridged-bridges": {
+      "name": "Fridged Bridges"
+    },
+    "awful-tower": {
+      "name": "Awful Tower"
+    },
+    "cheep-cheep-chase": {
+      "name": "Cheep Cheep Chase"
+    },
+    "pipe-cleaners": {
+      "name": "Pipe Cleaners"
+    },
+    "snowball-summit": {
+      "name": "Snowball Summit"
+    },
+    "all-fired-up": {
+      "name": "All Fired Up"
+    },
+    "stacked-deck": {
+      "name": "Stacked Deck"
+    },
+    "three-door-monty": {
+      "name": "Three Door Monty"
+    },
+    "rockin-raceway": {
+      "name": "Rockin Raceway"
+    },
+    "merry-go-chomp": {
+      "name": "Merry Go Chomp"
+    },
+    "slapdown": {
+      "name": "Slapdown"
+    },
+    "storm-chasers": {
+      "name": "Storm Chasers"
+    },
+    "eye-sore": {
+      "name": "Eye Sore"
+    },
+    "vine-with-me": {
+      "name": "Vine With Me"
+    },
+    "popgun-pickoff": {
+      "name": "Popgun Pickoff"
+    },
+    "end-of-the-line": {
+      "name": "End Of The Line"
+    },
+    "bowser-toss": {
+      "name": "Bowser Toss"
+    },
+    "baby-bowser-bonkers": {
+      "name": "Baby Bowser Bonkers"
+    },
+    "motor-rooter": {
+      "name": "Motor Rooter"
+    },
+    "silly-screws": {
+      "name": "Silly Screws"
+    },
+    "crowd-cover": {
+      "name": "Crowd Cover"
+    },
+    "tick-tock-hop": {
+      "name": "Tick Tock Hop"
+    },
+    "fowl-play": {
+      "name": "Fowl Play"
+    },
+    "winners-wheel": {
+      "name": "Winners Wheel"
+    },
+    "hey-batter-batter": {
+      "name": "Hey Batter Batter"
+    },
+    "bobbing-bow-loons": {
+      "name": "Bobbing Bow Loons"
+    },
+    "dorrie-dip": {
+      "name": "Dorrie Dip"
+    },
+    "swinging-with-sharks": {
+      "name": "Swinging With Sharks"
+    },
+    "swing-n-swipe": {
+      "name": "Swing N Swipe"
+    },
+    "stardust-battle": {
+      "name": "Stardust Battle"
+    },
+    "game-guys-roulette": {
+      "name": "Game Guys Roulette"
+    },
+    "game-guys-lucky-7": {
+      "name": "Game Guys Lucky 7"
+    },
+    "game-guys-magic-boxes": {
+      "name": "Game Guys Magic Boxes"
+    },
+    "game-guys-sweet-surprise": {
+      "name": "Game Guys Sweet Surprise"
+    },
+    "dizzy-dinghies": {
+      "name": "Dizzy Dinghies"
+    },
+    "menus": {
+      "name": "Menus"
+    }
+  },
+  "items": {}
+}

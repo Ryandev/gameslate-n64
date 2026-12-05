@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "gameId": "castlevania-legacy-of-darkness",
+  "requiresStateSchema": 2,
+  "title": "Castlevania: Legacy of Darkness",
+  "capabilities": [
+    "location",
+    "stats",
+    "chat_chips"
+  ],
+  "locations": {
+    "menus": {
+      "name": "Menus"
+    },
+    "forest-of-silence": {
+      "name": "Forest of Silence"
+    },
+    "castle-wall": {
+      "name": "Castle Wall"
+    },
+    "villa": {
+      "name": "Villa"
+    },
+    "area-0x05": {
+      "name": "An area not named yet (map 0x05)"
+    },
+    "area-0x07": {
+      "name": "An area not named yet (map 0x07)"
+    },
+    "area-0x08": {
+      "name": "An area not named yet (map 0x08)"
+    },
+    "area-0x09": {
+      "name": "An area not named yet (map 0x09)"
+    },
+    "area-0x0a": {
+      "name": "An area not named yet (map 0x0a)"
+    },
+    "area-0x0b": {
+      "name": "An area not named yet (map 0x0b)"
+    },
+    "area-0x0c": {
+      "name": "An area not named yet (map 0x0c)"
+    },
+    "area-0x0d": {
+      "name": "An area not named yet (map 0x0d)"
+    },
+    "area-0x0e": {
+      "name": "An area not named yet (map 0x0e)"
+    },
+    "area-0x0f": {
+      "name": "An area not named yet (map 0x0f)"
+    },
+    "foggy-lake": {
+      "name": "Foggy Lake"
+    },
+    "area-0x13": {
+      "name": "An area not named yet (map 0x13)"
+    },
+    "castle-keep": {
+      "name": "Castle Keep"
+    },
+    "area-0x16": {
+      "name": "An area not named yet (map 0x16)"
+    },
+    "clock-tower": {
+      "name": "Clock Tower"
+    },
+    "area-0x18": {
+      "name": "An area not named yet (map 0x18)"
+    },
+    "area-0x19": {
+      "name": "An area not named yet (map 0x19)"
+    },
+    "room-of-clocks": {
+      "name": "Room of Clocks"
+    },
+    "area-0x1c": {
+      "name": "An area not named yet (map 0x1c)"
+    },
+    "tower-of-sorcery": {
+      "name": "Tower of Sorcery"
+    },
+    "tower-of-execution": {
+      "name": "Tower of Execution"
+    },
+    "tower-of-science": {
+      "name": "Tower of Science"
+    },
+    "tower-of-ruins": {
+      "name": "Tower of Ruins"
+    },
+    "art-tower": {
+      "name": "Art Tower"
+    },
+    "duel-tower": {
+      "name": "Duel Tower"
+    },
+    "the-outer-wall": {
+      "name": "The Outer Wall"
+    },
+    "area-0x2b": {
+      "name": "An area not named yet (map 0x2b)"
+    },
+    "scene": {
+      "name": "A story scene"
+    },
+    "castle-keep-final-battle": {
+      "name": "Castle Keep (final battle)"
+    }
+  },
+  "items": {}
+}

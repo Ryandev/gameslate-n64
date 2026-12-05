@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "gameId": "yoshis-story",
+  "requiresStateSchema": 2,
+  "title": "Yoshi's Story",
+  "capabilities": [
+    "location",
+    "stats",
+    "chat_chips",
+    "map_2d",
+    "inventory"
+  ],
+  "locations": {
+    "storybook": {
+      "name": "Storybook"
+    },
+    "p1-1": {
+      "name": "Page 1, level 1"
+    },
+    "p1-2": {
+      "name": "Page 1, level 2"
+    },
+    "p1-3": {
+      "name": "Page 1, level 3"
+    },
+    "p1-4": {
+      "name": "Page 1, level 4"
+    },
+    "p2-1": {
+      "name": "Page 2, level 1"
+    },
+    "p2-2": {
+      "name": "Page 2, level 2"
+    },
+    "p2-3": {
+      "name": "Page 2, level 3"
+    },
+    "p2-4": {
+      "name": "Page 2, level 4"
+    },
+    "p3-1": {
+      "name": "Page 3, level 1"
+    },
+    "p3-2": {
+      "name": "Page 3, level 2"
+    },
+    "p3-3": {
+      "name": "Page 3, level 3"
+    },
+    "p3-4": {
+      "name": "Page 3, level 4"
+    },
+    "p4-1": {
+      "name": "Page 4, level 1"
+    },
+    "p4-2": {
+      "name": "Page 4, level 2"
+    },
+    "p4-3": {
+      "name": "Page 4, level 3"
+    },
+    "p4-4": {
+      "name": "Page 4, level 4"
+    },
+    "p5-1": {
+      "name": "Page 5, level 1"
+    },
+    "p5-2": {
+      "name": "Page 5, level 2"
+    },
+    "p5-3": {
+      "name": "Page 5, level 3"
+    },
+    "p5-4": {
+      "name": "Page 5, level 4"
+    },
+    "p6-1": {
+      "name": "Page 6, level 1"
+    },
+    "p6-2": {
+      "name": "Page 6, level 2"
+    },
+    "p6-3": {
+      "name": "Page 6, level 3"
+    },
+    "p6-4": {
+      "name": "Page 6, level 4"
+    },
+    "menus": {
+      "name": "Menus"
+    }
+  },
+  "items": {}
+}

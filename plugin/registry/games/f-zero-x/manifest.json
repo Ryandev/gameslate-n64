@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "gameId": "f-zero-x",
+  "requiresStateSchema": 2,
+  "title": "F-Zero X",
+  "capabilities": [
+    "location",
+    "map_2d",
+    "stats",
+    "chat_chips"
+  ],
+  "locations": {
+    "mute-city": {
+      "name": "Mute City"
+    },
+    "silence": {
+      "name": "Silence"
+    },
+    "sand-ocean": {
+      "name": "Sand Ocean"
+    },
+    "devils-forest": {
+      "name": "Devil's Forest"
+    },
+    "big-blue": {
+      "name": "Big Blue"
+    },
+    "port-town": {
+      "name": "Port Town"
+    },
+    "sector-alpha": {
+      "name": "Sector Alpha"
+    },
+    "red-canyon": {
+      "name": "Red Canyon"
+    },
+    "devils-forest-2": {
+      "name": "Devil's Forest 2"
+    },
+    "mute-city-2": {
+      "name": "Mute City 2"
+    },
+    "big-blue-2": {
+      "name": "Big Blue 2"
+    },
+    "white-land": {
+      "name": "White Land"
+    },
+    "fire-field": {
+      "name": "Fire Field"
+    },
+    "silence-2": {
+      "name": "Silence 2"
+    },
+    "sector-beta": {
+      "name": "Sector Beta"
+    },
+    "red-canyon-2": {
+      "name": "Red Canyon 2"
+    },
+    "white-land-2": {
+      "name": "White Land 2"
+    },
+    "mute-city-3": {
+      "name": "Mute City 3"
+    },
+    "rainbow-road": {
+      "name": "Rainbow Road"
+    },
+    "devils-forest-3": {
+      "name": "Devil's Forest 3"
+    },
+    "space-plant": {
+      "name": "Space Plant"
+    },
+    "sand-ocean-2": {
+      "name": "Sand Ocean 2"
+    },
+    "port-town-2": {
+      "name": "Port Town 2"
+    },
+    "big-hand": {
+      "name": "Big Hand"
+    },
+    "x-cup-1": {
+      "name": "X Cup race 1"
+    },
+    "edit-course-1": {
+      "name": "Edit course 1"
+    },
+    "x-cup-2": {
+      "name": "X Cup race 2"
+    },
+    "edit-course-2": {
+      "name": "Edit course 2"
+    },
+    "x-cup-3": {
+      "name": "X Cup race 3"
+    },
+    "edit-course-3": {
+      "name": "Edit course 3"
+    },
+    "x-cup-4": {
+      "name": "X Cup race 4"
+    },
+    "edit-course-4": {
+      "name": "Edit course 4"
+    },
+    "x-cup-5": {
+      "name": "X Cup race 5"
+    },
+    "edit-course-5": {
+      "name": "Edit course 5"
+    },
+    "x-cup-6": {
+      "name": "X Cup race 6"
+    },
+    "edit-course-6": {
+      "name": "Edit course 6"
+    },
+    "death-race": {
+      "name": "Death Race"
+    },
+    "menus": {
+      "name": "Menus"
+    }
+  },
+  "items": {}
+}

@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "gameId": "mario-golf",
+  "requiresStateSchema": 2,
+  "title": "Mario Golf",
+  "capabilities": [
+    "location",
+    "inventory",
+    "stats",
+    "chat_chips",
+    "map_2d"
+  ],
+  "locations": {
+    "toad-highlands": {
+      "name": "Toad Highlands"
+    },
+    "koopa-park": {
+      "name": "Koopa Park"
+    },
+    "shy-guy-desert": {
+      "name": "Shy Guy Desert"
+    },
+    "yoshis-island": {
+      "name": "Yoshi's Island"
+    },
+    "boo-valley": {
+      "name": "Boo Valley"
+    },
+    "marios-star": {
+      "name": "Mario's Star"
+    },
+    "luigis-garden-1": {
+      "name": "Luigi's Garden (1)"
+    },
+    "luigis-garden-2": {
+      "name": "Luigi's Garden (2)"
+    },
+    "luigis-garden-3": {
+      "name": "Luigi's Garden (3)"
+    },
+    "peachs-castle-1": {
+      "name": "Peach's Castle (1)"
+    },
+    "peachs-castle-2": {
+      "name": "Peach's Castle (2)"
+    },
+    "peachs-castle-3": {
+      "name": "Peach's Castle (3)"
+    },
+    "driving-range": {
+      "name": "Driving range"
+    },
+    "menus": {
+      "name": "Menus"
+    }
+  },
+  "items": {}
+}

@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "gameId": "diddy-kong-racing",
+  "requiresStateSchema": 2,
+  "title": "Diddy Kong Racing",
+  "capabilities": [
+    "location",
+    "stats",
+    "chat_chips",
+    "inventory",
+    "objectives"
+  ],
+  "locations": {
+    "menus": {
+      "name": "Menus"
+    },
+    "cutscene": {
+      "name": "Cutscene"
+    },
+    "central-area": {
+      "name": "Central Area"
+    },
+    "wizpig-1": {
+      "name": "Wizpig"
+    },
+    "dino-domain": {
+      "name": "Dino Domain"
+    },
+    "ancient-lake": {
+      "name": "Ancient Lake"
+    },
+    "fossil-canyon": {
+      "name": "Fossil Canyon"
+    },
+    "jungle-falls": {
+      "name": "Jungle Falls"
+    },
+    "hot-top-volcano": {
+      "name": "Hot Top Volcano"
+    },
+    "fire-mountain": {
+      "name": "Fire Mountain"
+    },
+    "tricky-1": {
+      "name": "Tricky"
+    },
+    "tricky-2": {
+      "name": "Tricky (rematch)"
+    },
+    "sherbet-island": {
+      "name": "Sherbet Island"
+    },
+    "whale-bay": {
+      "name": "Whale Bay"
+    },
+    "crescent-island": {
+      "name": "Crescent Island"
+    },
+    "pirate-lagoon": {
+      "name": "Pirate Lagoon"
+    },
+    "treasure-caves": {
+      "name": "Treasure Caves"
+    },
+    "darkwater-beach": {
+      "name": "Darkwater Beach"
+    },
+    "bubbler-1": {
+      "name": "Bubbler"
+    },
+    "bubbler-2": {
+      "name": "Bubbler (rematch)"
+    },
+    "snowflake-mountain": {
+      "name": "Snowflake Mountain"
+    },
+    "everfrost-peak": {
+      "name": "Everfrost Peak"
+    },
+    "walrus-cove": {
+      "name": "Walrus Cove"
+    },
+    "snowball-valley": {
+      "name": "Snowball Valley"
+    },
+    "frosty-village": {
+      "name": "Frosty Village"
+    },
+    "icicle-pyramid": {
+      "name": "Icicle Pyramid"
+    },
+    "bluey-1": {
+      "name": "Bluey"
+    },
+    "bluey-2": {
+      "name": "Bluey (rematch)"
+    },
+    "dragon-forest": {
+      "name": "Dragon Forest"
+    },
+    "boulder-canyon": {
+      "name": "Boulder Canyon"
+    },
+    "greenwood-village": {
+      "name": "Greenwood Village"
+    },
+    "windmill-plains": {
+      "name": "Windmill Plains"
+    },
+    "haunted-woods": {
+      "name": "Haunted Woods"
+    },
+    "smokey-castle": {
+      "name": "Smokey Castle"
+    },
+    "smokey-1": {
+      "name": "Smokey"
+    },
+    "smokey-2": {
+      "name": "Smokey (rematch)"
+    },
+    "future-fun-land": {
+      "name": "Future Fun Land"
+    },
+    "spacedust-alley": {
+      "name": "Spacedust Alley"
+    },
+    "darkmoon-caverns": {
+      "name": "Darkmoon Caverns"
+    },
+    "spaceport-alpha": {
+      "name": "Spaceport Alpha"
+    },
+    "star-city": {
+      "name": "Star City"
+    },
+    "wizpig-2": {
+      "name": "Wizpig (final race)"
+    },
+    "horseshoe-gulch": {
+      "name": "Horseshoe Gulch"
+    }
+  },
+  "items": {}
+}

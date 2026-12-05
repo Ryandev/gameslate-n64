@@ -1,0 +1,168 @@
+{
+  "schemaVersion": 1,
+  "gameId": "harvest-moon-64",
+  "requiresStateSchema": 2,
+  "title": "Harvest Moon 64",
+  "capabilities": [
+    "location",
+    "stats",
+    "chat_chips",
+    "map_2d"
+  ],
+  "locations": {
+    "ranch": {
+      "name": "Ranch"
+    },
+    "ann-room": {
+      "name": "Ann Room"
+    },
+    "ranch-barn": {
+      "name": "Ranch Barn"
+    },
+    "ranch-store": {
+      "name": "Ranch Store"
+    },
+    "ranch-house": {
+      "name": "Ranch House"
+    },
+    "empty-map-1": {
+      "name": "Empty Map 1"
+    },
+    "beach": {
+      "name": "Beach"
+    },
+    "race-track": {
+      "name": "Race Track"
+    },
+    "mountain-1": {
+      "name": "Mountain 1"
+    },
+    "mountain-2": {
+      "name": "Mountain 2"
+    },
+    "top-of-mountain-1": {
+      "name": "Top of Mountain 1"
+    },
+    "moon-mountain": {
+      "name": "Moon Mountain"
+    },
+    "carpenter-hut": {
+      "name": "Carpenter Hut"
+    },
+    "dumpling-house": {
+      "name": "Dumpling House"
+    },
+    "pond": {
+      "name": "Pond"
+    },
+    "elli-room": {
+      "name": "Elli Room"
+    },
+    "bakery": {
+      "name": "Bakery"
+    },
+    "village-1": {
+      "name": "Village 1"
+    },
+    "village-2": {
+      "name": "Village 2"
+    },
+    "popuri-room": {
+      "name": "Popuri Room"
+    },
+    "flower-shop": {
+      "name": "Flower Shop"
+    },
+    "church": {
+      "name": "Church"
+    },
+    "souvenir-shop": {
+      "name": "Souvenir Shop"
+    },
+    "square": {
+      "name": "Square"
+    },
+    "rick-store": {
+      "name": "Rick Store"
+    },
+    "midwife-house": {
+      "name": "Midwife House"
+    },
+    "tavern": {
+      "name": "Tavern"
+    },
+    "library": {
+      "name": "Library"
+    },
+    "maria-room": {
+      "name": "Maria Room"
+    },
+    "mayor-house": {
+      "name": "Mayor House"
+    },
+    "potion-shop-bedroom": {
+      "name": "Potion Shop Bedroom"
+    },
+    "potion-shop": {
+      "name": "Potion Shop"
+    },
+    "empty-map-2": {
+      "name": "Empty Map 2"
+    },
+    "harvest-sprite-cave": {
+      "name": "Harvest Sprite Cave"
+    },
+    "cave": {
+      "name": "Cave"
+    },
+    "mine": {
+      "name": "Mine"
+    },
+    "mine-2": {
+      "name": "Mine 2"
+    },
+    "karen-room": {
+      "name": "Karen Room"
+    },
+    "vineyard": {
+      "name": "Vineyard"
+    },
+    "vineyard-house": {
+      "name": "Vineyard House"
+    },
+    "vineyard-cellar": {
+      "name": "Vineyard Cellar"
+    },
+    "vineyard-cellar-basement": {
+      "name": "Vineyard Cellar Basement"
+    },
+    "road": {
+      "name": "Road"
+    },
+    "farm": {
+      "name": "Farm"
+    },
+    "greenhouse": {
+      "name": "Greenhouse"
+    },
+    "house": {
+      "name": "House"
+    },
+    "barn": {
+      "name": "Barn"
+    },
+    "coop": {
+      "name": "Coop"
+    },
+    "kitchen": {
+      "name": "Kitchen"
+    },
+    "bathroom": {
+      "name": "Bathroom"
+    },
+    "menus": {
+      "name": "Menus"
+    }
+  },
+  "items": {}
+}

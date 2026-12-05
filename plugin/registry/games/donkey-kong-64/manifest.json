@@ -1,0 +1,437 @@
+{
+  "schemaVersion": 1,
+  "gameId": "donkey-kong-64",
+  "requiresStateSchema": 2,
+  "title": "Donkey Kong 64",
+  "capabilities": [
+    "location",
+    "stats",
+    "chat_chips"
+  ],
+  "locations": {
+    "menus": {
+      "name": "Menus"
+    },
+    "funkys-store": {
+      "name": "Funky's Store"
+    },
+    "arcade": {
+      "name": "the Donkey Kong arcade game"
+    },
+    "crankys-lab": {
+      "name": "Cranky's Lab"
+    },
+    "jungle-japes-minecart": {
+      "name": "the Jungle Japes minecart ride"
+    },
+    "jungle-japes": {
+      "name": "Jungle Japes"
+    },
+    "jungle-japes-boss": {
+      "name": "the Jungle Japes boss arena"
+    },
+    "jetpac": {
+      "name": "Jetpac"
+    },
+    "kremling-kosh-1": {
+      "name": "Kremling Kosh (1)"
+    },
+    "angry-aztec-race": {
+      "name": "the Angry Aztec race"
+    },
+    "snides-hq": {
+      "name": "Snide's H.Q."
+    },
+    "hideout-helm": {
+      "name": "Hideout Helm"
+    },
+    "teetering-turtle-trouble-1": {
+      "name": "Teetering Turtle Trouble (1)"
+    },
+    "candys-music-shop": {
+      "name": "Candy's Music Shop"
+    },
+    "frantic-factory": {
+      "name": "Frantic Factory"
+    },
+    "frantic-factory-race": {
+      "name": "the Frantic Factory race"
+    },
+    "level-intros": {
+      "name": "a level intro"
+    },
+    "gloomy-galleon": {
+      "name": "Gloomy Galleon"
+    },
+    "batty-barrel-bandit-1": {
+      "name": "Batty Barrel Bandit (1)"
+    },
+    "dk-isles": {
+      "name": "DK Isles"
+    },
+    "angry-aztec": {
+      "name": "Angry Aztec"
+    },
+    "gloomy-galleon-race": {
+      "name": "the Gloomy Galleon race"
+    },
+    "startup": {
+      "name": "the startup screens"
+    },
+    "troff-n-scoff": {
+      "name": "Troff 'n' Scoff"
+    },
+    "fungi-forest": {
+      "name": "Fungi Forest"
+    },
+    "beaver-brawl": {
+      "name": "Beaver Brawl"
+    },
+    "fungi-forest-minecart": {
+      "name": "the Fungi Forest minecart ride"
+    },
+    "stealthy-snoop-4": {
+      "name": "Stealthy Snoop (4)"
+    },
+    "mad-maze-maul-1": {
+      "name": "Mad Maze Maul (1)"
+    },
+    "stash-snatch-1": {
+      "name": "Stash Snatch (1)"
+    },
+    "mad-maze-maul-2": {
+      "name": "Mad Maze Maul (2)"
+    },
+    "mad-maze-maul-3": {
+      "name": "Mad Maze Maul (3)"
+    },
+    "crystal-caves": {
+      "name": "Crystal Caves"
+    },
+    "kritter-karnage": {
+      "name": "Kritter Karnage"
+    },
+    "stash-snatch-2": {
+      "name": "Stash Snatch (2)"
+    },
+    "stash-snatch-3": {
+      "name": "Stash Snatch (3)"
+    },
+    "dk-rap": {
+      "name": "the DK Rap"
+    },
+    "minecart-mayhem-1": {
+      "name": "Minecart Mayhem (1)"
+    },
+    "busy-barrel-barrage-1": {
+      "name": "Busy Barrel Barrage (1)"
+    },
+    "busy-barrel-barrage-2": {
+      "name": "Busy Barrel Barrage (2)"
+    },
+    "main-menu": {
+      "name": "the main menu"
+    },
+    "crystal-caves-race": {
+      "name": "the Crystal Caves race"
+    },
+    "fungi-forest-boss": {
+      "name": "the Fungi Forest boss arena"
+    },
+    "creepy-castle": {
+      "name": "Creepy Castle"
+    },
+    "splish-splash-salvage-1": {
+      "name": "Splish-Splash Salvage (1)"
+    },
+    "speedy-swing-sortie-1": {
+      "name": "Speedy Swing Sortie (1)"
+    },
+    "krazy-kong-klamour-1": {
+      "name": "Krazy Kong Klamour (1)"
+    },
+    "big-bug-bash-1": {
+      "name": "Big Bug Bash (1)"
+    },
+    "searchlight-seek-1": {
+      "name": "Searchlight Seek (1)"
+    },
+    "beaver-bother-1": {
+      "name": "Beaver Bother (1)"
+    },
+    "creepy-castle-minecart": {
+      "name": "the Creepy Castle minecart ride"
+    },
+    "battle-arena": {
+      "name": "the battle arena"
+    },
+    "monkey-smash-arena-1": {
+      "name": "Monkey Smash Arena (1)"
+    },
+    "gloomy-galleon-boss": {
+      "name": "the Gloomy Galleon boss arena"
+    },
+    "kremling-kosh-2": {
+      "name": "Kremling Kosh (2)"
+    },
+    "kremling-kosh-3": {
+      "name": "Kremling Kosh (3)"
+    },
+    "kremling-kosh-4": {
+      "name": "Kremling Kosh (4)"
+    },
+    "teetering-turtle-trouble-2": {
+      "name": "Teetering Turtle Trouble (2)"
+    },
+    "teetering-turtle-trouble-3": {
+      "name": "Teetering Turtle Trouble (3)"
+    },
+    "teetering-turtle-trouble-4": {
+      "name": "Teetering Turtle Trouble (4)"
+    },
+    "batty-barrel-bandit-2": {
+      "name": "Batty Barrel Bandit (2)"
+    },
+    "batty-barrel-bandit-3": {
+      "name": "Batty Barrel Bandit (3)"
+    },
+    "batty-barrel-bandit-4": {
+      "name": "Batty Barrel Bandit (4)"
+    },
+    "mad-maze-maul-4": {
+      "name": "Mad Maze Maul (4)"
+    },
+    "stash-snatch-4": {
+      "name": "Stash Snatch (4)"
+    },
+    "stealthy-snoop-1": {
+      "name": "Stealthy Snoop (1)"
+    },
+    "stealthy-snoop-2": {
+      "name": "Stealthy Snoop (2)"
+    },
+    "stealthy-snoop-3": {
+      "name": "Stealthy Snoop (3)"
+    },
+    "minecart-mayhem-2": {
+      "name": "Minecart Mayhem (2)"
+    },
+    "minecart-mayhem-3": {
+      "name": "Minecart Mayhem (3)"
+    },
+    "busy-barrel-barrage-3": {
+      "name": "Busy Barrel Barrage (3)"
+    },
+    "splish-splash-salvage-2": {
+      "name": "Splish-Splash Salvage (2)"
+    },
+    "splish-splash-salvage-3": {
+      "name": "Splish-Splash Salvage (3)"
+    },
+    "speedy-swing-sortie-2": {
+      "name": "Speedy Swing Sortie (2)"
+    },
+    "speedy-swing-sortie-3": {
+      "name": "Speedy Swing Sortie (3)"
+    },
+    "beaver-bother-2": {
+      "name": "Beaver Bother (2)"
+    },
+    "beaver-bother-3": {
+      "name": "Beaver Bother (3)"
+    },
+    "searchlight-seek-2": {
+      "name": "Searchlight Seek (2)"
+    },
+    "searchlight-seek-3": {
+      "name": "Searchlight Seek (3)"
+    },
+    "searchlight-seek-4": {
+      "name": "Searchlight Seek (4)"
+    },
+    "krazy-kong-klamour-2": {
+      "name": "Krazy Kong Klamour (2)"
+    },
+    "krazy-kong-klamour-3": {
+      "name": "Krazy Kong Klamour (3)"
+    },
+    "krazy-kong-klamour-4": {
+      "name": "Krazy Kong Klamour (4)"
+    },
+    "peril-path-panic-1": {
+      "name": "Peril Path Panic (1)"
+    },
+    "peril-path-panic-2": {
+      "name": "Peril Path Panic (2)"
+    },
+    "peril-path-panic-3": {
+      "name": "Peril Path Panic (3)"
+    },
+    "peril-path-panic-4": {
+      "name": "Peril Path Panic (4)"
+    },
+    "big-bug-bash-2": {
+      "name": "Big Bug Bash (2)"
+    },
+    "big-bug-bash-3": {
+      "name": "Big Bug Bash (3)"
+    },
+    "big-bug-bash-4": {
+      "name": "Big Bug Bash (4)"
+    },
+    "intro-story": {
+      "name": "the opening story"
+    },
+    "frantic-factory-boss": {
+      "name": "the Frantic Factory boss arena"
+    },
+    "arena-ambush": {
+      "name": "Arena Ambush"
+    },
+    "more-kritter-karnage": {
+      "name": "More Kritter Karnage"
+    },
+    "forest-fracas": {
+      "name": "Forest Fracas"
+    },
+    "bish-bash-brawl": {
+      "name": "Bish Bash Brawl"
+    },
+    "kamikaze-kremlings": {
+      "name": "Kamikaze Kremlings"
+    },
+    "plinth-panic": {
+      "name": "Plinth Panic"
+    },
+    "pinnacle-palaver": {
+      "name": "Pinnacle Palaver"
+    },
+    "shockwave-showdown": {
+      "name": "Shockwave Showdown"
+    },
+    "jungle-japes-lobby": {
+      "name": "the Jungle Japes lobby"
+    },
+    "hideout-helm-lobby": {
+      "name": "the Hideout Helm lobby"
+    },
+    "angry-aztec-lobby": {
+      "name": "the Angry Aztec lobby"
+    },
+    "gloomy-galleon-lobby": {
+      "name": "the Gloomy Galleon lobby"
+    },
+    "frantic-factory-lobby": {
+      "name": "the Frantic Factory lobby"
+    },
+    "training-grounds": {
+      "name": "the Training Grounds"
+    },
+    "dive-challenge": {
+      "name": "Dive Challenge"
+    },
+    "fungi-forest-lobby": {
+      "name": "the Fungi Forest lobby"
+    },
+    "orange-challenge": {
+      "name": "Orange Challenge"
+    },
+    "barrel-challenge": {
+      "name": "Barrel Challenge"
+    },
+    "vine-challenge": {
+      "name": "Vine Challenge"
+    },
+    "enguarde-bonus": {
+      "name": "the Enguarde bonus stage"
+    },
+    "creepy-castle-race": {
+      "name": "the Creepy Castle race"
+    },
+    "monkey-smash-arena-2": {
+      "name": "Monkey Smash Arena (2)"
+    },
+    "rambi-bonus": {
+      "name": "the Rambi bonus stage"
+    },
+    "monkey-smash-arena-3": {
+      "name": "Monkey Smash Arena (3)"
+    },
+    "creepy-castle-lobby": {
+      "name": "the Creepy Castle lobby"
+    },
+    "crystal-caves-lobby": {
+      "name": "the Crystal Caves lobby"
+    },
+    "crystal-caves-boss": {
+      "name": "the Crystal Caves boss arena"
+    },
+    "angry-aztec-boss": {
+      "name": "the Angry Aztec boss arena"
+    },
+    "creepy-castle-boss": {
+      "name": "the Creepy Castle boss arena"
+    },
+    "krool-fight-donkey": {
+      "name": "the K. Rool fight (Donkey)"
+    },
+    "krool-fight-diddy": {
+      "name": "the K. Rool fight (Diddy)"
+    },
+    "krool-fight-lanky": {
+      "name": "the K. Rool fight (Lanky)"
+    },
+    "krool-fight-tiny": {
+      "name": "the K. Rool fight (Tiny)"
+    },
+    "krool-fight-chunky": {
+      "name": "the K. Rool fight (Chunky)"
+    },
+    "krool-fight-tiny-shrunk": {
+      "name": "the K. Rool fight (Tiny, shrunk)"
+    },
+    "jungle-japes-elsewhere": {
+      "name": "somewhere in Jungle Japes"
+    },
+    "angry-aztec-elsewhere": {
+      "name": "somewhere in Angry Aztec"
+    },
+    "frantic-factory-elsewhere": {
+      "name": "somewhere in Frantic Factory"
+    },
+    "gloomy-galleon-elsewhere": {
+      "name": "somewhere in Gloomy Galleon"
+    },
+    "fungi-forest-elsewhere": {
+      "name": "somewhere in Fungi Forest"
+    },
+    "crystal-caves-elsewhere": {
+      "name": "somewhere in Crystal Caves"
+    },
+    "creepy-castle-elsewhere": {
+      "name": "somewhere in Creepy Castle"
+    },
+    "dk-isles-elsewhere": {
+      "name": "somewhere in DK Isles"
+    },
+    "hideout-helm-elsewhere": {
+      "name": "somewhere in Hideout Helm"
+    },
+    "bonus-elsewhere": {
+      "name": "a bonus stage"
+    },
+    "multiplayer-elsewhere": {
+      "name": "a multiplayer arena"
+    },
+    "cutscene-elsewhere": {
+      "name": "a cutscene"
+    },
+    "special-elsewhere": {
+      "name": "a special mode"
+    },
+    "shop-elsewhere": {
+      "name": "a shop"
+    }
+  },
+  "items": {}
+}

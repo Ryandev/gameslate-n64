@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 1,
+  "gameId": "mario-kart-64",
+  "requiresStateSchema": 2,
+  "title": "Mario Kart 64",
+  "capabilities": [
+    "location",
+    "map_2d",
+    "inventory",
+    "objectives",
+    "stats",
+    "chat_chips"
+  ],
+  "difficulties": {
+    "50cc": {
+      "label": "50cc",
+      "rank": 0
+    },
+    "100cc": {
+      "label": "100cc",
+      "rank": 1
+    },
+    "150cc": {
+      "label": "150cc",
+      "rank": 2
+    },
+    "extra": {
+      "label": "Extra",
+      "rank": 3
+    }
+  },
+  "locations": {},
+  "items": {
+    "driver_mario": {
+      "name": "Mario",
+      "category": "Driver"
+    },
+    "driver_luigi": {
+      "name": "Luigi",
+      "category": "Driver"
+    },
+    "driver_yoshi": {
+      "name": "Yoshi",
+      "category": "Driver"
+    },
+    "driver_toad": {
+      "name": "Toad",
+      "category": "Driver"
+    },
+    "driver_dk": {
+      "name": "Donkey Kong",
+      "category": "Driver"
+    },
+    "driver_wario": {
+      "name": "Wario",
+      "category": "Driver"
+    },
+    "driver_peach": {
+      "name": "Peach",
+      "category": "Driver"
+    },
+    "driver_bowser": {
+      "name": "Bowser",
+      "category": "Driver"
+    },
+    "item_banana": {
+      "name": "Banana",
+      "category": "Item"
+    },
+    "item_banana_bunch": {
+      "name": "Banana Bunch",
+      "category": "Item"
+    },
+    "item_green_shell": {
+      "name": "Green Shell",
+      "category": "Item"
+    },
+    "item_triple_green_shell": {
+      "name": "Triple Green Shells",
+      "category": "Item"
+    },
+    "item_red_shell": {
+      "name": "Red Shell",
+      "category": "Item"
+    },
+    "item_triple_red_shell": {
+      "name": "Triple Red Shells",
+      "category": "Item"
+    },
+    "item_spiny_shell": {
+      "name": "Spiny Shell",
+      "category": "Item"
+    },
+    "item_lightning": {
+      "name": "Lightning",
+      "category": "Item"
+    },
+    "item_fake_item_box": {
+      "name": "Fake Item Box",
+      "category": "Item"
+    },
+    "item_star": {
+      "name": "Star",
+      "category": "Item"
+    },
+    "item_boo": {
+      "name": "Boo",
+      "category": "Item"
+    },
+    "item_mushroom": {
+      "name": "Mushroom",
+      "category": "Item"
+    },
+    "item_double_mushroom": {
+      "name": "Double Mushroom",
+      "category": "Item"
+    },
+    "item_triple_mushroom": {
+      "name": "Triple Mushroom",
+      "category": "Item"
+    },
+    "item_golden_mushroom": {
+      "name": "Golden Mushroom",
+      "category": "Item"
+    }
+  }
+}

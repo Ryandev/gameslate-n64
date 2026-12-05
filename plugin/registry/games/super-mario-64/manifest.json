@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "gameId": "super-mario-64",
+  "requiresStateSchema": 2,
+  "title": "Super Mario 64",
+  "capabilities": [
+    "location",
+    "stats",
+    "chat_chips",
+    "inventory",
+    "objectives"
+  ],
+  "locations": {
+    "menus": {
+      "name": "Menus"
+    },
+    "ending": {
+      "name": "Ending"
+    },
+    "castle-inside": {
+      "name": "Inside the Castle"
+    },
+    "castle-grounds": {
+      "name": "Castle Grounds"
+    },
+    "castle-courtyard": {
+      "name": "Castle Courtyard"
+    },
+    "bob": {
+      "name": "Bob-omb Battlefield"
+    },
+    "wf": {
+      "name": "Whomp's Fortress"
+    },
+    "jrb": {
+      "name": "Jolly Roger Bay"
+    },
+    "ccm": {
+      "name": "Cool, Cool Mountain"
+    },
+    "bbh": {
+      "name": "Big Boo's Haunt"
+    },
+    "hmc": {
+      "name": "Hazy Maze Cave"
+    },
+    "lll": {
+      "name": "Lethal Lava Land"
+    },
+    "ssl": {
+      "name": "Shifting Sand Land"
+    },
+    "ddd": {
+      "name": "Dire, Dire Docks"
+    },
+    "sl": {
+      "name": "Snowman's Land"
+    },
+    "wdw": {
+      "name": "Wet-Dry World"
+    },
+    "ttm": {
+      "name": "Tall, Tall Mountain"
+    },
+    "thi": {
+      "name": "Tiny-Huge Island"
+    },
+    "ttc": {
+      "name": "Tick Tock Clock"
+    },
+    "rr": {
+      "name": "Rainbow Ride"
+    },
+    "bitdw": {
+      "name": "Bowser in the Dark World"
+    },
+    "bitfs": {
+      "name": "Bowser in the Fire Sea"
+    },
+    "bits": {
+      "name": "Bowser in the Sky"
+    },
+    "pss": {
+      "name": "The Princess's Secret Slide"
+    },
+    "cotmc": {
+      "name": "Cavern of the Metal Cap"
+    },
+    "totwc": {
+      "name": "Tower of the Wing Cap"
+    },
+    "vcutm": {
+      "name": "Vanish Cap under the Moat"
+    },
+    "wmotr": {
+      "name": "Wing Mario over the Rainbow"
+    },
+    "sa": {
+      "name": "The Secret Aquarium"
+    }
+  },
+  "items": {}
+}

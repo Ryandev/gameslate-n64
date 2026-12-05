@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "gameId": "wave-race-64",
+  "requiresStateSchema": 2,
+  "title": "Wave Race 64",
+  "capabilities": [
+    "location",
+    "stats",
+    "chat_chips",
+    "map_2d"
+  ],
+  "locations": {
+    "dolphin-park": {
+      "name": "Dolphin Park"
+    },
+    "sunny-beach": {
+      "name": "Sunny Beach"
+    },
+    "sunset-bay": {
+      "name": "Sunset Bay"
+    },
+    "marine-fortress": {
+      "name": "Marine Fortress"
+    },
+    "drake-lake": {
+      "name": "Drake Lake"
+    },
+    "port-blue": {
+      "name": "Port Blue"
+    },
+    "twilight-city": {
+      "name": "Twilight City"
+    },
+    "glacier-coast": {
+      "name": "Glacier Coast"
+    },
+    "southern-island": {
+      "name": "Southern Island"
+    },
+    "menus": {
+      "name": "Menus"
+    }
+  },
+  "items": {}
+}

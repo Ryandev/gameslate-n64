@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "gameId": "mario-tennis",
+  "requiresStateSchema": 2,
+  "title": "Mario Tennis",
+  "capabilities": [
+    "stats",
+    "chat_chips"
+  ],
+  "locations": {
+    "match": {
+      "name": "A match"
+    },
+    "demo": {
+      "name": "An attract demo"
+    },
+    "menus": {
+      "name": "Menus"
+    },
+    "loading": {
+      "name": "Loading"
+    }
+  },
+  "items": {}
+}

@@ -1,0 +1,1521 @@
+{
+  "schemaVersion": 1,
+  "gameId": "paper-mario-64",
+  "requiresStateSchema": 2,
+  "title": "Paper Mario",
+  "capabilities": [
+    "location",
+    "map_2d",
+    "inventory",
+    "objectives",
+    "stats",
+    "chat_chips"
+  ],
+  "locations": {
+    "goomba-region": {
+      "name": "Goomba Region"
+    },
+    "toad-town": {
+      "name": "Toad Town"
+    },
+    "toad-town-tunnels": {
+      "name": "Toad Town Tunnels"
+    },
+    "inside-the-whale": {
+      "name": "Inside the Whale"
+    },
+    "peachs-castle": {
+      "name": "Peach's Castle"
+    },
+    "shooting-star-summit": {
+      "name": "Shooting Star Summit"
+    },
+    "koopa-village": {
+      "name": "Koopa Village"
+    },
+    "koopa-bros-fortress": {
+      "name": "Koopa Bros. Fortress"
+    },
+    "mt-rugged": {
+      "name": "Mt. Rugged"
+    },
+    "dry-dry-outpost": {
+      "name": "Dry Dry Outpost"
+    },
+    "dry-dry-desert": {
+      "name": "Dry Dry Desert"
+    },
+    "dry-dry-ruins": {
+      "name": "Dry Dry Ruins"
+    },
+    "forever-forest": {
+      "name": "Forever Forest"
+    },
+    "boos-mansion": {
+      "name": "Boo's Mansion"
+    },
+    "gusty-gulch": {
+      "name": "Gusty Gulch"
+    },
+    "tubba-blubbas-castle": {
+      "name": "Tubba Blubba's Castle"
+    },
+    "shy-guys-toy-box": {
+      "name": "Shy Guy's Toy Box"
+    },
+    "jade-jungle": {
+      "name": "Jade Jungle"
+    },
+    "mt-lavalava": {
+      "name": "Mt. Lavalava"
+    },
+    "flower-fields": {
+      "name": "Flower Fields"
+    },
+    "shiver-region": {
+      "name": "Shiver Region"
+    },
+    "crystal-palace": {
+      "name": "Crystal Palace"
+    },
+    "bowsers-castle": {
+      "name": "Bowser's Castle"
+    },
+    "outside-peachs-castle": {
+      "name": "Outside Peach's Castle"
+    },
+    "ending": {
+      "name": "Ending"
+    },
+    "minigames": {
+      "name": "Minigames"
+    },
+    "game-over": {
+      "name": "Game Over"
+    },
+    "test-map": {
+      "name": "Test map"
+    },
+    "menus": {
+      "name": "Menus"
+    }
+  },
+  "items": {
+    "partner_goombario": {
+      "name": "Goombario",
+      "category": "Partner"
+    },
+    "partner_kooper": {
+      "name": "Kooper",
+      "category": "Partner"
+    },
+    "partner_bombette": {
+      "name": "Bombette",
+      "category": "Partner"
+    },
+    "partner_parakarry": {
+      "name": "Parakarry",
+      "category": "Partner"
+    },
+    "partner_goompa": {
+      "name": "Goompa",
+      "category": "Partner"
+    },
+    "partner_watt": {
+      "name": "Watt",
+      "category": "Partner"
+    },
+    "partner_sushie": {
+      "name": "Sushie",
+      "category": "Partner"
+    },
+    "partner_lakilester": {
+      "name": "Lakilester",
+      "category": "Partner"
+    },
+    "partner_bow": {
+      "name": "Bow",
+      "category": "Partner"
+    },
+    "partner_goombaria": {
+      "name": "Goombaria",
+      "category": "Partner"
+    },
+    "partner_twink": {
+      "name": "Twink",
+      "category": "Partner"
+    },
+    "item_Boots": {
+      "name": "Boots",
+      "category": "Gear"
+    },
+    "item_SuperBoots": {
+      "name": "Super Boots",
+      "category": "Gear"
+    },
+    "item_UltraBoots": {
+      "name": "Ultra Boots",
+      "category": "Gear"
+    },
+    "item_Hammer": {
+      "name": "Hammer",
+      "category": "Gear"
+    },
+    "item_SuperHammer": {
+      "name": "Super Hammer",
+      "category": "Gear"
+    },
+    "item_UltraHammer": {
+      "name": "Ultra Hammer",
+      "category": "Gear"
+    },
+    "item_LuckyStar": {
+      "name": "Lucky Star",
+      "category": "Key item"
+    },
+    "item_Map": {
+      "name": "Map",
+      "category": "Key item"
+    },
+    "item_BigMap": {
+      "name": "Big Map",
+      "category": "Key item"
+    },
+    "item_FirstDegreeCard": {
+      "name": "First Degree Card",
+      "category": "Key item"
+    },
+    "item_SecondDegreeCard": {
+      "name": "Second Degree Card",
+      "category": "Key item"
+    },
+    "item_ThirdDegreeCard": {
+      "name": "Third Degree Card",
+      "category": "Key item"
+    },
+    "item_FourthDegreeCard": {
+      "name": "Fourth Degree Card",
+      "category": "Key item"
+    },
+    "item_Diploma": {
+      "name": "Diploma",
+      "category": "Key item"
+    },
+    "item_UltraStone": {
+      "name": "Ultra Stone",
+      "category": "Key item"
+    },
+    "item_KoopaFortressKey": {
+      "name": "Koopa Fortress Key",
+      "category": "Key item"
+    },
+    "item_RuinsKey": {
+      "name": "Ruins Key",
+      "category": "Key item"
+    },
+    "item_PulseStone": {
+      "name": "Pulse Stone",
+      "category": "Key item"
+    },
+    "item_TubbaCastleKey": {
+      "name": "Tubba Castle Key",
+      "category": "Key item"
+    },
+    "item_CrystalPalaceKey": {
+      "name": "Crystal Palace Key",
+      "category": "Key item"
+    },
+    "item_LunarStone": {
+      "name": "Lunar Stone",
+      "category": "Key item"
+    },
+    "item_PyramidStone": {
+      "name": "Pyramid Stone",
+      "category": "Key item"
+    },
+    "item_DiamondStone": {
+      "name": "Diamond Stone",
+      "category": "Key item"
+    },
+    "item_GoldenJar": {
+      "name": "Golden Jar",
+      "category": "Key item"
+    },
+    "item_KooperShell": {
+      "name": "Kooper Shell",
+      "category": "Key item"
+    },
+    "item_BowserCastleKey": {
+      "name": "Bowser Castle Key",
+      "category": "Key item"
+    },
+    "item_ForestPass": {
+      "name": "Forest Pass",
+      "category": "Key item"
+    },
+    "item_BooWeight": {
+      "name": "Boo Weight",
+      "category": "Key item"
+    },
+    "item_BooPortrait": {
+      "name": "Boo Portrait",
+      "category": "Key item"
+    },
+    "item_CrystalBerry": {
+      "name": "Crystal Berry",
+      "category": "Key item"
+    },
+    "item_MysticalKey": {
+      "name": "Mystical Key",
+      "category": "Key item"
+    },
+    "item_StoreroomKey": {
+      "name": "Storeroom Key",
+      "category": "Key item"
+    },
+    "item_ToyTrain": {
+      "name": "Toy Train",
+      "category": "Key item"
+    },
+    "item_BooRecord": {
+      "name": "Boo Record",
+      "category": "Key item"
+    },
+    "item_FryingPan": {
+      "name": "Frying Pan",
+      "category": "Key item"
+    },
+    "item_Dictionary": {
+      "name": "Dictionary",
+      "category": "Key item"
+    },
+    "item_MysteryNote": {
+      "name": "Mystery Note",
+      "category": "Key item"
+    },
+    "item_SuspiciousNote": {
+      "name": "Suspicious Note",
+      "category": "Key item"
+    },
+    "item_CrystalBall": {
+      "name": "Crystal Ball",
+      "category": "Key item"
+    },
+    "item_Screwdriver": {
+      "name": "Screwdriver",
+      "category": "Key item"
+    },
+    "item_Cookbook": {
+      "name": "Cookbook",
+      "category": "Key item"
+    },
+    "item_JadeRaven": {
+      "name": "Jade Raven",
+      "category": "Key item"
+    },
+    "item_MagicalSeed1": {
+      "name": "Magical Seed1",
+      "category": "Key item"
+    },
+    "item_MagicalSeed2": {
+      "name": "Magical Seed2",
+      "category": "Key item"
+    },
+    "item_MagicalSeed3": {
+      "name": "Magical Seed3",
+      "category": "Key item"
+    },
+    "item_MagicalSeed4": {
+      "name": "Magical Seed4",
+      "category": "Key item"
+    },
+    "item_ToadDoll": {
+      "name": "Toad Doll",
+      "category": "Key item"
+    },
+    "item_Calculator": {
+      "name": "Calculator",
+      "category": "Key item"
+    },
+    "item_SnowmanBucket": {
+      "name": "Snowman Bucket",
+      "category": "Key item"
+    },
+    "item_SnowmanScarf": {
+      "name": "Snowman Scarf",
+      "category": "Key item"
+    },
+    "item_RedKey": {
+      "name": "Red Key",
+      "category": "Key item"
+    },
+    "item_BlueKey": {
+      "name": "Blue Key",
+      "category": "Key item"
+    },
+    "item_UnusedLetter_1": {
+      "name": "Unused Letter 1",
+      "category": "Key item"
+    },
+    "item_LetterToMerlon": {
+      "name": "Letter To Merlon",
+      "category": "Key item"
+    },
+    "item_LetterToGoompa": {
+      "name": "Letter To Goompa",
+      "category": "Key item"
+    },
+    "item_LetterToMortT": {
+      "name": "Letter To Mort T",
+      "category": "Key item"
+    },
+    "item_LetterToRussT": {
+      "name": "Letter To Russ T",
+      "category": "Key item"
+    },
+    "item_LetterToMayorPenguin": {
+      "name": "Letter To Mayor Penguin",
+      "category": "Key item"
+    },
+    "item_LetterToMerlow": {
+      "name": "Letter To Merlow",
+      "category": "Key item"
+    },
+    "item_LetterToFiceT": {
+      "name": "Letter To Fice T",
+      "category": "Key item"
+    },
+    "item_LetterToNomadimouse": {
+      "name": "Letter To Nomadimouse",
+      "category": "Key item"
+    },
+    "item_LetterToMinhT": {
+      "name": "Letter To Minh T",
+      "category": "Key item"
+    },
+    "item_UnusedLetter_2": {
+      "name": "Unused Letter 2",
+      "category": "Key item"
+    },
+    "item_LetterChainGoompapa_1": {
+      "name": "Letter Chain Goompapa 1",
+      "category": "Key item"
+    },
+    "item_LetterToIgor": {
+      "name": "Letter To Igor",
+      "category": "Key item"
+    },
+    "item_UnusedLetter_3": {
+      "name": "Unused Letter 3",
+      "category": "Key item"
+    },
+    "item_UnusedLetter_4": {
+      "name": "Unused Letter 4",
+      "category": "Key item"
+    },
+    "item_UnusedLetter_5": {
+      "name": "Unused Letter 5",
+      "category": "Key item"
+    },
+    "item_LetterChainFranky": {
+      "name": "Letter Chain Franky",
+      "category": "Key item"
+    },
+    "item_LetterChainMussT": {
+      "name": "Letter Chain Muss T",
+      "category": "Key item"
+    },
+    "item_LetterChainKoover_1": {
+      "name": "Letter Chain Koover 1",
+      "category": "Key item"
+    },
+    "item_LetterChainFishmael": {
+      "name": "Letter Chain Fishmael",
+      "category": "Key item"
+    },
+    "item_LetterChainKoover_2": {
+      "name": "Letter Chain Koover 2",
+      "category": "Key item"
+    },
+    "item_LetterChainMrE": {
+      "name": "Letter Chain Mr E",
+      "category": "Key item"
+    },
+    "item_LetterChainMissT": {
+      "name": "Letter Chain Miss T",
+      "category": "Key item"
+    },
+    "item_LetterChainLittleMouser": {
+      "name": "Letter Chain Little Mouser",
+      "category": "Key item"
+    },
+    "item_UnusedLetter_6": {
+      "name": "Unused Letter 6",
+      "category": "Key item"
+    },
+    "item_LetterChainDaneT_1": {
+      "name": "Letter Chain Dane T 1",
+      "category": "Key item"
+    },
+    "item_LetterChainYoshiKid": {
+      "name": "Letter Chain Yoshi Kid",
+      "category": "Key item"
+    },
+    "item_LetterChainDaneT_2": {
+      "name": "Letter Chain Dane T 2",
+      "category": "Key item"
+    },
+    "item_LetterChainFrostT": {
+      "name": "Letter Chain Frost T",
+      "category": "Key item"
+    },
+    "item_LetterChainGoompapa_2": {
+      "name": "Letter Chain Goompapa 2",
+      "category": "Key item"
+    },
+    "item_Artifact": {
+      "name": "Artifact",
+      "category": "Key item"
+    },
+    "item_LetterToKolorado": {
+      "name": "Letter To Kolorado",
+      "category": "Key item"
+    },
+    "item_UnusedLetter_7": {
+      "name": "Unused Letter 7",
+      "category": "Key item"
+    },
+    "item_Dolly": {
+      "name": "Dolly",
+      "category": "Key item"
+    },
+    "item_WaterStone": {
+      "name": "Water Stone",
+      "category": "Key item"
+    },
+    "item_MagicalBean": {
+      "name": "Magical Bean",
+      "category": "Key item"
+    },
+    "item_FertileSoil": {
+      "name": "Fertile Soil",
+      "category": "Key item"
+    },
+    "item_MiracleWater": {
+      "name": "Miracle Water",
+      "category": "Key item"
+    },
+    "item_VolcanoVase": {
+      "name": "Volcano Vase",
+      "category": "Key item"
+    },
+    "item_KootTheTape": {
+      "name": "Koot The Tape",
+      "category": "Key item"
+    },
+    "item_BakingSugar": {
+      "name": "Baking Sugar",
+      "category": "Key item"
+    },
+    "item_BakingSalt": {
+      "name": "Baking Salt",
+      "category": "Key item"
+    },
+    "item_BakingEgg": {
+      "name": "Baking Egg",
+      "category": "Key item"
+    },
+    "item_BakingCream": {
+      "name": "Baking Cream",
+      "category": "Key item"
+    },
+    "item_BakingStrawberry": {
+      "name": "Baking Strawberry",
+      "category": "Key item"
+    },
+    "item_BakingButter": {
+      "name": "Baking Butter",
+      "category": "Key item"
+    },
+    "item_BakingCleanser": {
+      "name": "Baking Cleanser",
+      "category": "Key item"
+    },
+    "item_BakingWater": {
+      "name": "Baking Water",
+      "category": "Key item"
+    },
+    "item_BakingFlour": {
+      "name": "Baking Flour",
+      "category": "Key item"
+    },
+    "item_BakingMilk": {
+      "name": "Baking Milk",
+      "category": "Key item"
+    },
+    "item_Lyrics": {
+      "name": "Lyrics",
+      "category": "Key item"
+    },
+    "item_Melody": {
+      "name": "Melody",
+      "category": "Key item"
+    },
+    "item_Mailbag": {
+      "name": "Mailbag",
+      "category": "Key item"
+    },
+    "item_PeachKey": {
+      "name": "Peach Key",
+      "category": "Key item"
+    },
+    "item_OddKey": {
+      "name": "Odd Key",
+      "category": "Key item"
+    },
+    "item_StarStone": {
+      "name": "Star Stone",
+      "category": "Key item"
+    },
+    "item_SneakyParasol": {
+      "name": "Sneaky Parasol",
+      "category": "Key item"
+    },
+    "item_KootKoopaLegends": {
+      "name": "Koot Koopa Legends",
+      "category": "Key item"
+    },
+    "item_KootLuigiAutograph": {
+      "name": "Koot Luigi Autograph",
+      "category": "Key item"
+    },
+    "item_KootEmptyWallet": {
+      "name": "Koot Empty Wallet",
+      "category": "Key item"
+    },
+    "item_KootMerluvleeAutograph": {
+      "name": "Koot Merluvlee Autograph",
+      "category": "Key item"
+    },
+    "item_KootShell": {
+      "name": "Koot Shell",
+      "category": "Key item"
+    },
+    "item_KootOldPhoto": {
+      "name": "Koot Old Photo",
+      "category": "Key item"
+    },
+    "item_KootGlasses": {
+      "name": "Koot Glasses",
+      "category": "Key item"
+    },
+    "item_KootAltPhoto": {
+      "name": "Koot Alt Photo",
+      "category": "Key item"
+    },
+    "item_KootPackage": {
+      "name": "Koot Package",
+      "category": "Key item"
+    },
+    "item_KootRedJar": {
+      "name": "Koot Red Jar",
+      "category": "Key item"
+    },
+    "item_UnusedPeachKey": {
+      "name": "Unused Peach Key",
+      "category": "Key item"
+    },
+    "item_WarehouseKey": {
+      "name": "Warehouse Key",
+      "category": "Key item"
+    },
+    "item_PrisonKey": {
+      "name": "Prison Key",
+      "category": "Key item"
+    },
+    "item_SilverCredit": {
+      "name": "Silver Credit",
+      "category": "Key item"
+    },
+    "item_GoldCredit": {
+      "name": "Gold Credit",
+      "category": "Key item"
+    },
+    "item_UnusedPrisonKey1": {
+      "name": "Unused Prison Key1",
+      "category": "Key item"
+    },
+    "item_UnusedPrisonKey2": {
+      "name": "Unused Prison Key2",
+      "category": "Key item"
+    },
+    "item_UnusedPrisonKey3": {
+      "name": "Unused Prison Key3",
+      "category": "Key item"
+    },
+    "item_FireFlower": {
+      "name": "Fire Flower",
+      "category": "Item"
+    },
+    "item_SnowmanDoll": {
+      "name": "Snowman Doll",
+      "category": "Item"
+    },
+    "item_ThunderRage": {
+      "name": "Thunder Rage",
+      "category": "Item"
+    },
+    "item_ShootingStar": {
+      "name": "Shooting Star",
+      "category": "Item"
+    },
+    "item_ThunderBolt": {
+      "name": "Thunder Bolt",
+      "category": "Item"
+    },
+    "item_Pebble": {
+      "name": "Pebble",
+      "category": "Item"
+    },
+    "item_DustyHammer": {
+      "name": "Dusty Hammer",
+      "category": "Item"
+    },
+    "item_InsecticideHerb": {
+      "name": "Insecticide Herb",
+      "category": "Item"
+    },
+    "item_StoneCap": {
+      "name": "Stone Cap",
+      "category": "Item"
+    },
+    "item_TastyTonic": {
+      "name": "Tasty Tonic",
+      "category": "Item"
+    },
+    "item_Mushroom": {
+      "name": "Mushroom",
+      "category": "Item"
+    },
+    "item_VoltShroom": {
+      "name": "Volt Shroom",
+      "category": "Item"
+    },
+    "item_SuperShroom": {
+      "name": "Super Shroom",
+      "category": "Item"
+    },
+    "item_DriedShroom": {
+      "name": "Dried Shroom",
+      "category": "Item"
+    },
+    "item_UltraShroom": {
+      "name": "Ultra Shroom",
+      "category": "Item"
+    },
+    "item_SleepySheep": {
+      "name": "Sleepy Sheep",
+      "category": "Item"
+    },
+    "item_POWBlock": {
+      "name": "POW Block",
+      "category": "Item"
+    },
+    "item_HustleDrink": {
+      "name": "Hustle Drink",
+      "category": "Item"
+    },
+    "item_StopWatch": {
+      "name": "Stop Watch",
+      "category": "Item"
+    },
+    "item_WhackasBump": {
+      "name": "Whackas Bump",
+      "category": "Item"
+    },
+    "item_Apple": {
+      "name": "Apple",
+      "category": "Item"
+    },
+    "item_LifeShroom": {
+      "name": "Life Shroom",
+      "category": "Item"
+    },
+    "item_Mystery": {
+      "name": "Mystery",
+      "category": "Item"
+    },
+    "item_RepelGel": {
+      "name": "Repel Gel",
+      "category": "Item"
+    },
+    "item_FrightJar": {
+      "name": "Fright Jar",
+      "category": "Item"
+    },
+    "item_PleaseComeBack": {
+      "name": "Please Come Back",
+      "category": "Item"
+    },
+    "item_DizzyDial": {
+      "name": "Dizzy Dial",
+      "category": "Item"
+    },
+    "item_SuperSoda": {
+      "name": "Super Soda",
+      "category": "Item"
+    },
+    "item_Lemon": {
+      "name": "Lemon",
+      "category": "Item"
+    },
+    "item_Lime": {
+      "name": "Lime",
+      "category": "Item"
+    },
+    "item_BlueBerry": {
+      "name": "Blue Berry",
+      "category": "Item"
+    },
+    "item_RedBerry": {
+      "name": "Red Berry",
+      "category": "Item"
+    },
+    "item_YellowBerry": {
+      "name": "Yellow Berry",
+      "category": "Item"
+    },
+    "item_BubbleBerry": {
+      "name": "Bubble Berry",
+      "category": "Item"
+    },
+    "item_JamminJelly": {
+      "name": "Jammin Jelly",
+      "category": "Item"
+    },
+    "item_MapleSyrup": {
+      "name": "Maple Syrup",
+      "category": "Item"
+    },
+    "item_HoneySyrup": {
+      "name": "Honey Syrup",
+      "category": "Item"
+    },
+    "item_Goomnut": {
+      "name": "Goomnut",
+      "category": "Item"
+    },
+    "item_KoopaLeaf": {
+      "name": "Koopa Leaf",
+      "category": "Item"
+    },
+    "item_DriedPasta": {
+      "name": "Dried Pasta",
+      "category": "Item"
+    },
+    "item_DriedFruit": {
+      "name": "Dried Fruit",
+      "category": "Item"
+    },
+    "item_StrangeLeaf": {
+      "name": "Strange Leaf",
+      "category": "Item"
+    },
+    "item_CakeMix": {
+      "name": "Cake Mix",
+      "category": "Item"
+    },
+    "item_Egg": {
+      "name": "Egg",
+      "category": "Item"
+    },
+    "item_Coconut": {
+      "name": "Coconut",
+      "category": "Item"
+    },
+    "item_Melon": {
+      "name": "Melon",
+      "category": "Item"
+    },
+    "item_StinkyHerb": {
+      "name": "Stinky Herb",
+      "category": "Item"
+    },
+    "item_IcedPotato": {
+      "name": "Iced Potato",
+      "category": "Item"
+    },
+    "item_SpicySoup": {
+      "name": "Spicy Soup",
+      "category": "Item"
+    },
+    "item_ApplePie": {
+      "name": "Apple Pie",
+      "category": "Item"
+    },
+    "item_HoneyUltra": {
+      "name": "Honey Ultra",
+      "category": "Item"
+    },
+    "item_MapleUltra": {
+      "name": "Maple Ultra",
+      "category": "Item"
+    },
+    "item_JellyUltra": {
+      "name": "Jelly Ultra",
+      "category": "Item"
+    },
+    "item_Koopasta": {
+      "name": "Koopasta",
+      "category": "Item"
+    },
+    "item_FriedShroom": {
+      "name": "Fried Shroom",
+      "category": "Item"
+    },
+    "item_ShroomCake": {
+      "name": "Shroom Cake",
+      "category": "Item"
+    },
+    "item_ShroomSteak": {
+      "name": "Shroom Steak",
+      "category": "Item"
+    },
+    "item_HotShroom": {
+      "name": "Hot Shroom",
+      "category": "Item"
+    },
+    "item_SweetShroom": {
+      "name": "Sweet Shroom",
+      "category": "Item"
+    },
+    "item_YummyMeal": {
+      "name": "Yummy Meal",
+      "category": "Item"
+    },
+    "item_HealthyJuice": {
+      "name": "Healthy Juice",
+      "category": "Item"
+    },
+    "item_BlandMeal": {
+      "name": "Bland Meal",
+      "category": "Item"
+    },
+    "item_DeluxeFeast": {
+      "name": "Deluxe Feast",
+      "category": "Item"
+    },
+    "item_SpecialShake": {
+      "name": "Special Shake",
+      "category": "Item"
+    },
+    "item_BigCookie": {
+      "name": "Big Cookie",
+      "category": "Item"
+    },
+    "item_Cake": {
+      "name": "Cake",
+      "category": "Item"
+    },
+    "item_Mistake": {
+      "name": "Mistake",
+      "category": "Item"
+    },
+    "item_KoopaTea": {
+      "name": "Koopa Tea",
+      "category": "Item"
+    },
+    "item_HoneySuper": {
+      "name": "Honey Super",
+      "category": "Item"
+    },
+    "item_MapleSuper": {
+      "name": "Maple Super",
+      "category": "Item"
+    },
+    "item_JellySuper": {
+      "name": "Jelly Super",
+      "category": "Item"
+    },
+    "item_Spaghetti": {
+      "name": "Spaghetti",
+      "category": "Item"
+    },
+    "item_EggMissile": {
+      "name": "Egg Missile",
+      "category": "Item"
+    },
+    "item_FriedEgg": {
+      "name": "Fried Egg",
+      "category": "Item"
+    },
+    "item_HoneyShroom": {
+      "name": "Honey Shroom",
+      "category": "Item"
+    },
+    "item_HoneyCandy": {
+      "name": "Honey Candy",
+      "category": "Item"
+    },
+    "item_ElectroPop": {
+      "name": "Electro Pop",
+      "category": "Item"
+    },
+    "item_FirePop": {
+      "name": "Fire Pop",
+      "category": "Item"
+    },
+    "item_LimeCandy": {
+      "name": "Lime Candy",
+      "category": "Item"
+    },
+    "item_CocoPop": {
+      "name": "Coco Pop",
+      "category": "Item"
+    },
+    "item_LemonCandy": {
+      "name": "Lemon Candy",
+      "category": "Item"
+    },
+    "item_JellyPop": {
+      "name": "Jelly Pop",
+      "category": "Item"
+    },
+    "item_StrangeCake": {
+      "name": "Strange Cake",
+      "category": "Item"
+    },
+    "item_KookyCookie": {
+      "name": "Kooky Cookie",
+      "category": "Item"
+    },
+    "item_FrozenFries": {
+      "name": "Frozen Fries",
+      "category": "Item"
+    },
+    "item_PotatoSalad": {
+      "name": "Potato Salad",
+      "category": "Item"
+    },
+    "item_NuttyCake": {
+      "name": "Nutty Cake",
+      "category": "Item"
+    },
+    "item_MapleShroom": {
+      "name": "Maple Shroom",
+      "category": "Item"
+    },
+    "item_BoiledEgg": {
+      "name": "Boiled Egg",
+      "category": "Item"
+    },
+    "item_YoshiCookie": {
+      "name": "Yoshi Cookie",
+      "category": "Item"
+    },
+    "item_JellyShroom": {
+      "name": "Jelly Shroom",
+      "category": "Item"
+    },
+    "item_SpinSmash": {
+      "name": "Spin Smash",
+      "category": "Badge"
+    },
+    "item_Multibounce": {
+      "name": "Multibounce",
+      "category": "Badge"
+    },
+    "item_PowerPlusA": {
+      "name": "Power Plus A",
+      "category": "Badge"
+    },
+    "item_DodgeMaster": {
+      "name": "Dodge Master",
+      "category": "Badge"
+    },
+    "item_PowerBounce": {
+      "name": "Power Bounce",
+      "category": "Badge"
+    },
+    "item_SpikeShield": {
+      "name": "Spike Shield",
+      "category": "Badge"
+    },
+    "item_FirstAttack": {
+      "name": "First Attack",
+      "category": "Badge"
+    },
+    "item_HPPlusA": {
+      "name": "HP Plus A",
+      "category": "Badge"
+    },
+    "item_QuakeHammer": {
+      "name": "Quake Hammer",
+      "category": "Badge"
+    },
+    "item_DoubleDip": {
+      "name": "Double Dip",
+      "category": "Badge"
+    },
+    "item_MysteryScroll": {
+      "name": "Mystery Scroll",
+      "category": "Badge"
+    },
+    "item_SleepStomp": {
+      "name": "Sleep Stomp",
+      "category": "Badge"
+    },
+    "item_FireShield": {
+      "name": "Fire Shield",
+      "category": "Badge"
+    },
+    "item_QuickChange": {
+      "name": "Quick Change",
+      "category": "Badge"
+    },
+    "item_DDownPound": {
+      "name": "D Down Pound",
+      "category": "Badge"
+    },
+    "item_DizzyStomp": {
+      "name": "Dizzy Stomp",
+      "category": "Badge"
+    },
+    "item_SmashCharge0": {
+      "name": "Smash Charge0",
+      "category": "Badge"
+    },
+    "item_PrettyLucky": {
+      "name": "Pretty Lucky",
+      "category": "Badge"
+    },
+    "item_FeelingFine": {
+      "name": "Feeling Fine",
+      "category": "Badge"
+    },
+    "item_AttackFX_A": {
+      "name": "Attack FX A",
+      "category": "Badge"
+    },
+    "item_AllorNothing": {
+      "name": "Allor Nothing",
+      "category": "Badge"
+    },
+    "item_HPDrain": {
+      "name": "HP Drain",
+      "category": "Badge"
+    },
+    "item_JumpCharge0": {
+      "name": "Jump Charge0",
+      "category": "Badge"
+    },
+    "item_SlowGo": {
+      "name": "Slow Go",
+      "category": "Badge"
+    },
+    "item_FPPlusA": {
+      "name": "FP Plus A",
+      "category": "Badge"
+    },
+    "item_MegaRush": {
+      "name": "Mega Rush",
+      "category": "Badge"
+    },
+    "item_IcePower": {
+      "name": "Ice Power",
+      "category": "Badge"
+    },
+    "item_DefendPlusA": {
+      "name": "Defend Plus A",
+      "category": "Badge"
+    },
+    "item_PayOff": {
+      "name": "Pay Off",
+      "category": "Badge"
+    },
+    "item_MoneyMoney": {
+      "name": "Money Money",
+      "category": "Badge"
+    },
+    "item_ChillOut": {
+      "name": "Chill Out",
+      "category": "Badge"
+    },
+    "item_HappyHeartA": {
+      "name": "Happy Heart A",
+      "category": "Badge"
+    },
+    "item_ZapTap": {
+      "name": "Zap Tap",
+      "category": "Badge"
+    },
+    "item_Berserker": {
+      "name": "Berserker",
+      "category": "Badge"
+    },
+    "item_RightOn": {
+      "name": "Right On",
+      "category": "Badge"
+    },
+    "item_RunawayPay": {
+      "name": "Runaway Pay",
+      "category": "Badge"
+    },
+    "item_Refund": {
+      "name": "Refund",
+      "category": "Badge"
+    },
+    "item_FlowerSaverA": {
+      "name": "Flower Saver A",
+      "category": "Badge"
+    },
+    "item_TripleDip": {
+      "name": "Triple Dip",
+      "category": "Badge"
+    },
+    "item_HammerThrow": {
+      "name": "Hammer Throw",
+      "category": "Badge"
+    },
+    "item_MegaQuake": {
+      "name": "Mega Quake",
+      "category": "Badge"
+    },
+    "item_SmashCharge": {
+      "name": "Smash Charge",
+      "category": "Badge"
+    },
+    "item_JumpCharge": {
+      "name": "Jump Charge",
+      "category": "Badge"
+    },
+    "item_SSmashChg": {
+      "name": "S Smash Chg",
+      "category": "Badge"
+    },
+    "item_SJumpChg": {
+      "name": "S Jump Chg",
+      "category": "Badge"
+    },
+    "item_PowerRush": {
+      "name": "Power Rush",
+      "category": "Badge"
+    },
+    "item_AutoJump": {
+      "name": "Auto Jump",
+      "category": "Badge"
+    },
+    "item_AutoSmash": {
+      "name": "Auto Smash",
+      "category": "Badge"
+    },
+    "item_CrazyHeart": {
+      "name": "Crazy Heart",
+      "category": "Badge"
+    },
+    "item_LastStand": {
+      "name": "Last Stand",
+      "category": "Badge"
+    },
+    "item_CloseCall": {
+      "name": "Close Call",
+      "category": "Badge"
+    },
+    "item_PUpDDown": {
+      "name": "P Up D Down",
+      "category": "Badge"
+    },
+    "item_LuckyDay": {
+      "name": "Lucky Day",
+      "category": "Badge"
+    },
+    "item_MegaHPDrain": {
+      "name": "Mega HP Drain",
+      "category": "Badge"
+    },
+    "item_PDownDUp": {
+      "name": "P Down D Up",
+      "category": "Badge"
+    },
+    "item_PowerQuake": {
+      "name": "Power Quake",
+      "category": "Badge"
+    },
+    "item_AutoMultibounce": {
+      "name": "Auto Multibounce",
+      "category": "Badge"
+    },
+    "item_FlowerFanatic": {
+      "name": "Flower Fanatic",
+      "category": "Badge"
+    },
+    "item_HeartFinder": {
+      "name": "Heart Finder",
+      "category": "Badge"
+    },
+    "item_FlowerFinder": {
+      "name": "Flower Finder",
+      "category": "Badge"
+    },
+    "item_SpinAttack": {
+      "name": "Spin Attack",
+      "category": "Badge"
+    },
+    "item_DizzyAttack": {
+      "name": "Dizzy Attack",
+      "category": "Badge"
+    },
+    "item_ISpy": {
+      "name": "I Spy",
+      "category": "Badge"
+    },
+    "item_SpeedySpin": {
+      "name": "Speedy Spin",
+      "category": "Badge"
+    },
+    "item_BumpAttack": {
+      "name": "Bump Attack",
+      "category": "Badge"
+    },
+    "item_PowerJump": {
+      "name": "Power Jump",
+      "category": "Badge"
+    },
+    "item_SuperJump": {
+      "name": "Super Jump",
+      "category": "Badge"
+    },
+    "item_MegaJump": {
+      "name": "Mega Jump",
+      "category": "Badge"
+    },
+    "item_PowerSmash": {
+      "name": "Power Smash",
+      "category": "Badge"
+    },
+    "item_SuperSmash": {
+      "name": "Super Smash",
+      "category": "Badge"
+    },
+    "item_MegaSmash": {
+      "name": "Mega Smash",
+      "category": "Badge"
+    },
+    "item_UnusedPowerSmash1": {
+      "name": "Unused Power Smash1",
+      "category": "Badge"
+    },
+    "item_UnusedPowerSmash2": {
+      "name": "Unused Power Smash2",
+      "category": "Badge"
+    },
+    "item_DeepFocusA": {
+      "name": "Deep Focus A",
+      "category": "Badge"
+    },
+    "item_SuperFocus": {
+      "name": "Super Focus",
+      "category": "Badge"
+    },
+    "item_ShrinkSmash": {
+      "name": "Shrink Smash",
+      "category": "Badge"
+    },
+    "item_ShellCrack": {
+      "name": "Shell Crack",
+      "category": "Badge"
+    },
+    "item_Kaiden": {
+      "name": "Kaiden",
+      "category": "Badge"
+    },
+    "item_DDownJump": {
+      "name": "D Down Jump",
+      "category": "Badge"
+    },
+    "item_ShrinkStomp": {
+      "name": "Shrink Stomp",
+      "category": "Badge"
+    },
+    "item_DamageDodgeA": {
+      "name": "Damage Dodge A",
+      "category": "Badge"
+    },
+    "item_EarthquakeJump": {
+      "name": "Earthquake Jump",
+      "category": "Badge"
+    },
+    "item_DeepFocusB": {
+      "name": "Deep Focus B",
+      "category": "Badge"
+    },
+    "item_DeepFocusC": {
+      "name": "Deep Focus C",
+      "category": "Badge"
+    },
+    "item_HPPlusB": {
+      "name": "HP Plus B",
+      "category": "Badge"
+    },
+    "item_FPPlusB": {
+      "name": "FP Plus B",
+      "category": "Badge"
+    },
+    "item_HappyHeartB": {
+      "name": "Happy Heart B",
+      "category": "Badge"
+    },
+    "item_HappyHeartX": {
+      "name": "Happy Heart X",
+      "category": "Badge"
+    },
+    "item_FlowerSaverB": {
+      "name": "Flower Saver B",
+      "category": "Badge"
+    },
+    "item_FlowerSaverX": {
+      "name": "Flower Saver X",
+      "category": "Badge"
+    },
+    "item_DamageDodgeB": {
+      "name": "Damage Dodge B",
+      "category": "Badge"
+    },
+    "item_DamageDodgeX": {
+      "name": "Damage Dodge X",
+      "category": "Badge"
+    },
+    "item_PowerPlusB": {
+      "name": "Power Plus B",
+      "category": "Badge"
+    },
+    "item_PowerPlusX": {
+      "name": "Power Plus X",
+      "category": "Badge"
+    },
+    "item_DefendPlusX": {
+      "name": "Defend Plus X",
+      "category": "Badge"
+    },
+    "item_DefendPlusY": {
+      "name": "Defend Plus Y",
+      "category": "Badge"
+    },
+    "item_HappyFlowerA": {
+      "name": "Happy Flower A",
+      "category": "Badge"
+    },
+    "item_HappyFlowerB": {
+      "name": "Happy Flower B",
+      "category": "Badge"
+    },
+    "item_HappyFlowerX": {
+      "name": "Happy Flower X",
+      "category": "Badge"
+    },
+    "item_GroupFocus": {
+      "name": "Group Focus",
+      "category": "Badge"
+    },
+    "item_Peekaboo": {
+      "name": "Peekaboo",
+      "category": "Badge"
+    },
+    "item_AttackFX_D": {
+      "name": "Attack FX D",
+      "category": "Badge"
+    },
+    "item_AttackFX_B": {
+      "name": "Attack FX B",
+      "category": "Badge"
+    },
+    "item_AttackFX_E": {
+      "name": "Attack FX E",
+      "category": "Badge"
+    },
+    "item_AttackFX_C": {
+      "name": "Attack FX C",
+      "category": "Badge"
+    },
+    "item_AttackFX_F": {
+      "name": "Attack FX F",
+      "category": "Badge"
+    },
+    "item_HPPlusC": {
+      "name": "HP Plus C",
+      "category": "Badge"
+    },
+    "item_HPPlusX": {
+      "name": "HP Plus X",
+      "category": "Badge"
+    },
+    "item_HPPlusY": {
+      "name": "HP Plus Y",
+      "category": "Badge"
+    },
+    "item_FPPlusC": {
+      "name": "FP Plus C",
+      "category": "Badge"
+    },
+    "item_FPPlusX": {
+      "name": "FP Plus X",
+      "category": "Badge"
+    },
+    "item_FPPlusY": {
+      "name": "FP Plus Y",
+      "category": "Badge"
+    },
+    "item_HealthyHealthy": {
+      "name": "Healthy Healthy",
+      "category": "Badge"
+    },
+    "item_UnusedAttackFX_1": {
+      "name": "Unused Attack FX 1",
+      "category": "Badge"
+    },
+    "item_UnusedAttackFX_2": {
+      "name": "Unused Attack FX 2",
+      "category": "Badge"
+    },
+    "item_UnusedAttackFX_3": {
+      "name": "Unused Attack FX 3",
+      "category": "Badge"
+    },
+    "item_UnusedAttackFX_4": {
+      "name": "Unused Attack FX 4",
+      "category": "Badge"
+    },
+    "item_PartnerAttack": {
+      "name": "Partner Attack",
+      "category": "Key item"
+    },
+    "item_Heart": {
+      "name": "Heart",
+      "category": "Key item"
+    },
+    "item_Coin": {
+      "name": "Coin",
+      "category": "Key item"
+    },
+    "item_HeartPiece": {
+      "name": "Heart Piece",
+      "category": "Key item"
+    },
+    "item_StarPoint": {
+      "name": "Star Point",
+      "category": "Key item"
+    },
+    "item_HeartPoint": {
+      "name": "Heart Point",
+      "category": "Key item"
+    },
+    "item_FlowerPoint": {
+      "name": "Flower Point",
+      "category": "Key item"
+    },
+    "item_StarPiece": {
+      "name": "Star Piece",
+      "category": "Key item"
+    }
+  }
+}

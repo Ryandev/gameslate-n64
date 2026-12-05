@@ -1,0 +1,203 @@
+{
+  "schemaVersion": 1,
+  "gameId": "mario-party",
+  "requiresStateSchema": 2,
+  "title": "Mario Party",
+  "capabilities": [
+    "location",
+    "stats",
+    "chat_chips"
+  ],
+  "locations": {
+    "menus": {
+      "name": "Menus"
+    },
+    "dks-jungle-adventure": {
+      "name": "DK's Jungle Adventure"
+    },
+    "peachs-birthday-cake": {
+      "name": "Peach's Birthday Cake"
+    },
+    "yoshis-tropical-island": {
+      "name": "Yoshi's Tropical Island"
+    },
+    "warios-battle-canyon": {
+      "name": "Wario's Battle Canyon"
+    },
+    "luigis-engine-room": {
+      "name": "Luigi's Engine Room"
+    },
+    "marios-rainbow-castle": {
+      "name": "Mario's Rainbow Castle"
+    },
+    "bowsers-magma-mountain": {
+      "name": "Bowser's Magma Mountain"
+    },
+    "eternal-star": {
+      "name": "Eternal Star"
+    },
+    "tutorial-board": {
+      "name": "the tutorial board"
+    },
+    "mini-game-stadium": {
+      "name": "Mini-Game Stadium"
+    },
+    "memory-match": {
+      "name": "Memory Match"
+    },
+    "slot-machine": {
+      "name": "Slot Machine"
+    },
+    "buried-treasure": {
+      "name": "Buried Treasure"
+    },
+    "treasure-divers": {
+      "name": "Treasure Divers"
+    },
+    "shell-game": {
+      "name": "Shell Game"
+    },
+    "hot-bob-omb": {
+      "name": "Hot Bob-omb"
+    },
+    "pipe-maze": {
+      "name": "Pipe Maze"
+    },
+    "ghost-guess": {
+      "name": "Ghost Guess"
+    },
+    "musical-mushroom": {
+      "name": "Musical Mushroom"
+    },
+    "pedal-power": {
+      "name": "Pedal Power"
+    },
+    "crazy-cutter": {
+      "name": "Crazy Cutter"
+    },
+    "face-lift": {
+      "name": "Face Lift"
+    },
+    "whack-a-plant": {
+      "name": "Whack-a-Plant"
+    },
+    "bash-n-cash": {
+      "name": "Bash 'n' Cash"
+    },
+    "bowl-over": {
+      "name": "Bowl Over"
+    },
+    "ground-pound": {
+      "name": "Ground Pound"
+    },
+    "balloon-burst": {
+      "name": "Balloon Burst"
+    },
+    "coin-block-blitz": {
+      "name": "Coin Block Blitz"
+    },
+    "coin-block-bash": {
+      "name": "Coin Block Bash"
+    },
+    "skateboard-scamper": {
+      "name": "Skateboard Scamper"
+    },
+    "box-mountain-mayhem": {
+      "name": "Box Mountain Mayhem"
+    },
+    "platform-peril": {
+      "name": "Platform Peril"
+    },
+    "teetering-towers": {
+      "name": "Teetering Towers"
+    },
+    "mushroom-mix-up": {
+      "name": "Mushroom Mix-up"
+    },
+    "hammer-drop": {
+      "name": "Hammer Drop"
+    },
+    "grab-bag": {
+      "name": "Grab Bag"
+    },
+    "bobsled-run": {
+      "name": "Bobsled Run"
+    },
+    "bumper-balls": {
+      "name": "Bumper Balls"
+    },
+    "tightrope-treachery": {
+      "name": "Tightrope Treachery"
+    },
+    "knock-block-tower": {
+      "name": "Knock Block Tower"
+    },
+    "tipsy-tourney": {
+      "name": "Tipsy Tourney"
+    },
+    "bombs-away": {
+      "name": "Bombs Away"
+    },
+    "crane-game": {
+      "name": "Crane Game"
+    },
+    "coin-shower-flower": {
+      "name": "Coin Shower Flower"
+    },
+    "slot-car-derby": {
+      "name": "Slot Car Derby"
+    },
+    "mario-bandstand": {
+      "name": "Mario Bandstand"
+    },
+    "desert-dash": {
+      "name": "Desert Dash"
+    },
+    "shy-guy-says": {
+      "name": "Shy Guy Says"
+    },
+    "limbo-dance": {
+      "name": "Limbo Dance"
+    },
+    "cast-aways": {
+      "name": "Cast Aways"
+    },
+    "key-pa-way": {
+      "name": "Key-pa-Way"
+    },
+    "running-of-the-bulb": {
+      "name": "Running of the Bulb"
+    },
+    "hot-rope-jump": {
+      "name": "Hot Rope Jump"
+    },
+    "handcar-havoc": {
+      "name": "Handcar Havoc"
+    },
+    "deep-sea-divers": {
+      "name": "Deep Sea Divers"
+    },
+    "piranha-s-pursuit": {
+      "name": "Piranha's Pursuit"
+    },
+    "tug-o-war": {
+      "name": "Tug o' War"
+    },
+    "paddle-battle": {
+      "name": "Paddle Battle"
+    },
+    "bumper-ball-maze": {
+      "name": "Bumper Ball Maze"
+    },
+    "minigame-06": {
+      "name": "An unused mini-game"
+    },
+    "minigame-08": {
+      "name": "An unused mini-game"
+    },
+    "minigame-2a": {
+      "name": "A mini-game"
+    }
+  },
+  "items": {}
+}

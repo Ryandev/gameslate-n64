@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "gameId": "quest-64",
+  "requiresStateSchema": 2,
+  "title": "Quest 64",
+  "capabilities": [
+    "location",
+    "stats",
+    "chat_chips",
+    "map_2d"
+  ],
+  "locations": {
+    "melrode": {
+      "name": "Melrode"
+    },
+    "dondoran": {
+      "name": "Dondoran"
+    },
+    "holy-plain": {
+      "name": "Holy Plain"
+    },
+    "dondoran-flats": {
+      "name": "Dondoran Flats"
+    },
+    "larapool": {
+      "name": "Larapool"
+    },
+    "west-carmagh": {
+      "name": "West Carmagh"
+    },
+    "normoon": {
+      "name": "Normoon"
+    },
+    "east-limelin": {
+      "name": "East Limelin"
+    },
+    "limelin-castle": {
+      "name": "Limelin Castle"
+    },
+    "dindom-dries": {
+      "name": "Dindom Dries"
+    },
+    "shamwood": {
+      "name": "Shamwood"
+    },
+    "brannoch": {
+      "name": "Brannoch"
+    },
+    "isle-of-skye": {
+      "name": "Isle of Skye"
+    },
+    "monastery": {
+      "name": "Monastery"
+    },
+    "dondoran-castle": {
+      "name": "Dondoran Castle"
+    },
+    "houses-melrode": {
+      "name": "Houses Melrode"
+    },
+    "houses-dondoran": {
+      "name": "Houses Dondoran"
+    },
+    "houses-larapool": {
+      "name": "Houses Larapool"
+    },
+    "houses4": {
+      "name": "Houses4"
+    },
+    "windmills": {
+      "name": "Windmills"
+    },
+    "houses-normoon": {
+      "name": "Houses Normoon"
+    },
+    "houses-limelin": {
+      "name": "Houses Limelin"
+    },
+    "houses7": {
+      "name": "Houses7"
+    },
+    "houses-brannoch": {
+      "name": "Houses Brannoch"
+    },
+    "shamwood-interior": {
+      "name": "Shamwood Interior"
+    },
+    "houses-skye": {
+      "name": "Houses Skye"
+    },
+    "blue-cave": {
+      "name": "Blue Cave"
+    },
+    "cull-hazard": {
+      "name": "Cull Hazard"
+    },
+    "baragoon-tunnel": {
+      "name": "Baragoon Tunnel"
+    },
+    "boil-hole": {
+      "name": "Boil Hole"
+    },
+    "brannoch-castle": {
+      "name": "Brannoch Castle"
+    },
+    "connor-fortress": {
+      "name": "Connor Fortress"
+    },
+    "glencoe-forest": {
+      "name": "Glencoe Forest"
+    },
+    "windward-forest": {
+      "name": "Windward Forest"
+    },
+    "mammon": {
+      "name": "Mammon"
+    },
+    "nepty": {
+      "name": "Nepty"
+    },
+    "menus": {
+      "name": "Menus"
+    }
+  },
+  "items": {}
+}

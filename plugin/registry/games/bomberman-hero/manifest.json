@@ -1,0 +1,594 @@
+{
+  "schemaVersion": 1,
+  "gameId": "bomberman-hero",
+  "requiresStateSchema": 2,
+  "title": "Bomberman Hero",
+  "capabilities": [
+    "location",
+    "map_2d",
+    "stats",
+    "chat_chips"
+  ],
+  "locations": {
+    "map-00": {
+      "name": "Map 00"
+    },
+    "map-01": {
+      "name": "Map 01"
+    },
+    "map-02": {
+      "name": "Map 02"
+    },
+    "map-03": {
+      "name": "Map 03"
+    },
+    "map-04": {
+      "name": "Map 04"
+    },
+    "map-05": {
+      "name": "Map 05"
+    },
+    "map-06": {
+      "name": "Map 06"
+    },
+    "map-07": {
+      "name": "Map 07"
+    },
+    "map-08": {
+      "name": "Map 08"
+    },
+    "map-09": {
+      "name": "Map 09"
+    },
+    "map-0a": {
+      "name": "Map 0A"
+    },
+    "map-0b": {
+      "name": "Map 0B"
+    },
+    "map-0c": {
+      "name": "Map 0C"
+    },
+    "map-0d": {
+      "name": "Map 0D"
+    },
+    "map-0e": {
+      "name": "Map 0E"
+    },
+    "map-0f": {
+      "name": "Map 0F"
+    },
+    "map-10": {
+      "name": "Map 10"
+    },
+    "map-11": {
+      "name": "Map 11"
+    },
+    "map-12": {
+      "name": "Map 12"
+    },
+    "map-13": {
+      "name": "Map 13"
+    },
+    "map-14": {
+      "name": "Map 14"
+    },
+    "map-15": {
+      "name": "Map 15"
+    },
+    "map-16": {
+      "name": "Map 16"
+    },
+    "map-17": {
+      "name": "Map 17"
+    },
+    "map-18": {
+      "name": "Map 18"
+    },
+    "map-19": {
+      "name": "Map 19"
+    },
+    "map-1a": {
+      "name": "Map 1A"
+    },
+    "map-1b": {
+      "name": "Map 1B"
+    },
+    "map-1c": {
+      "name": "Map 1C"
+    },
+    "map-1d": {
+      "name": "Map 1D"
+    },
+    "map-1e": {
+      "name": "Map 1E"
+    },
+    "map-1f": {
+      "name": "Map 1F"
+    },
+    "map-20": {
+      "name": "Map 20"
+    },
+    "map-21": {
+      "name": "Map 21"
+    },
+    "map-22": {
+      "name": "Map 22"
+    },
+    "map-23": {
+      "name": "Map 23"
+    },
+    "map-24": {
+      "name": "Map 24"
+    },
+    "map-25": {
+      "name": "Map 25"
+    },
+    "map-26": {
+      "name": "Map 26"
+    },
+    "map-27": {
+      "name": "Map 27"
+    },
+    "map-28": {
+      "name": "Map 28"
+    },
+    "map-29": {
+      "name": "Map 29"
+    },
+    "map-2a": {
+      "name": "Map 2A"
+    },
+    "map-2b": {
+      "name": "Map 2B"
+    },
+    "map-2c": {
+      "name": "Map 2C"
+    },
+    "map-2d": {
+      "name": "Map 2D"
+    },
+    "map-2e": {
+      "name": "Map 2E"
+    },
+    "map-2f": {
+      "name": "Map 2F"
+    },
+    "map-30": {
+      "name": "Map 30"
+    },
+    "map-31": {
+      "name": "Map 31"
+    },
+    "map-32": {
+      "name": "Map 32"
+    },
+    "map-33": {
+      "name": "Map 33"
+    },
+    "map-34": {
+      "name": "Map 34"
+    },
+    "map-35": {
+      "name": "Map 35"
+    },
+    "map-36": {
+      "name": "Map 36"
+    },
+    "map-37": {
+      "name": "Map 37"
+    },
+    "map-38": {
+      "name": "Map 38"
+    },
+    "map-39": {
+      "name": "Map 39"
+    },
+    "map-3a": {
+      "name": "Map 3A"
+    },
+    "map-3b": {
+      "name": "Map 3B"
+    },
+    "map-3c": {
+      "name": "Map 3C"
+    },
+    "map-3d": {
+      "name": "Map 3D"
+    },
+    "map-3e": {
+      "name": "Map 3E"
+    },
+    "map-3f": {
+      "name": "Map 3F"
+    },
+    "map-40": {
+      "name": "Map 40"
+    },
+    "map-41": {
+      "name": "Map 41"
+    },
+    "map-42": {
+      "name": "Map 42"
+    },
+    "map-43": {
+      "name": "Map 43"
+    },
+    "map-44": {
+      "name": "Map 44"
+    },
+    "map-45": {
+      "name": "Map 45"
+    },
+    "map-46": {
+      "name": "Map 46"
+    },
+    "map-47": {
+      "name": "Map 47"
+    },
+    "map-48": {
+      "name": "Map 48"
+    },
+    "map-49": {
+      "name": "Map 49"
+    },
+    "map-4a": {
+      "name": "Map 4A"
+    },
+    "map-4b": {
+      "name": "Map 4B"
+    },
+    "map-4c": {
+      "name": "Map 4C"
+    },
+    "map-4d": {
+      "name": "Map 4D"
+    },
+    "map-4e": {
+      "name": "Map 4E"
+    },
+    "map-4f": {
+      "name": "Map 4F"
+    },
+    "map-50": {
+      "name": "Map 50"
+    },
+    "map-51": {
+      "name": "Map 51"
+    },
+    "map-52": {
+      "name": "Map 52"
+    },
+    "map-53": {
+      "name": "Map 53"
+    },
+    "map-54": {
+      "name": "Map 54"
+    },
+    "map-55": {
+      "name": "Map 55"
+    },
+    "map-56": {
+      "name": "Map 56"
+    },
+    "map-57": {
+      "name": "Map 57"
+    },
+    "map-58": {
+      "name": "Map 58"
+    },
+    "map-59": {
+      "name": "Map 59"
+    },
+    "map-5a": {
+      "name": "Map 5A"
+    },
+    "map-5b": {
+      "name": "Map 5B"
+    },
+    "map-5c": {
+      "name": "Map 5C"
+    },
+    "map-5d": {
+      "name": "Map 5D"
+    },
+    "map-5e": {
+      "name": "Map 5E"
+    },
+    "map-5f": {
+      "name": "Map 5F"
+    },
+    "map-60": {
+      "name": "Map 60"
+    },
+    "map-61": {
+      "name": "Map 61"
+    },
+    "map-62": {
+      "name": "Map 62"
+    },
+    "map-63": {
+      "name": "Map 63"
+    },
+    "map-64": {
+      "name": "Map 64"
+    },
+    "map-65": {
+      "name": "Map 65"
+    },
+    "map-66": {
+      "name": "Map 66"
+    },
+    "map-67": {
+      "name": "Map 67"
+    },
+    "map-68": {
+      "name": "Map 68"
+    },
+    "map-69": {
+      "name": "Map 69"
+    },
+    "map-6a": {
+      "name": "Map 6A"
+    },
+    "map-6b": {
+      "name": "Map 6B"
+    },
+    "map-6c": {
+      "name": "Map 6C"
+    },
+    "map-6d": {
+      "name": "Map 6D"
+    },
+    "map-6e": {
+      "name": "Map 6E"
+    },
+    "map-6f": {
+      "name": "Map 6F"
+    },
+    "map-70": {
+      "name": "Map 70"
+    },
+    "map-71": {
+      "name": "Map 71"
+    },
+    "map-72": {
+      "name": "Map 72"
+    },
+    "map-73": {
+      "name": "Map 73"
+    },
+    "map-74": {
+      "name": "Map 74"
+    },
+    "map-75": {
+      "name": "Map 75"
+    },
+    "map-76": {
+      "name": "Map 76"
+    },
+    "map-77": {
+      "name": "Map 77"
+    },
+    "map-78": {
+      "name": "Map 78"
+    },
+    "map-79": {
+      "name": "Map 79"
+    },
+    "map-7a": {
+      "name": "Map 7A"
+    },
+    "map-7b": {
+      "name": "Map 7B"
+    },
+    "map-7c": {
+      "name": "Map 7C"
+    },
+    "map-7d": {
+      "name": "Map 7D"
+    },
+    "map-7e": {
+      "name": "Map 7E"
+    },
+    "map-7f": {
+      "name": "Map 7F"
+    },
+    "map-80": {
+      "name": "Map 80"
+    },
+    "map-81": {
+      "name": "Map 81"
+    },
+    "map-82": {
+      "name": "Map 82"
+    },
+    "map-83": {
+      "name": "Map 83"
+    },
+    "map-84": {
+      "name": "Map 84"
+    },
+    "map-85": {
+      "name": "Map 85"
+    },
+    "map-86": {
+      "name": "Map 86"
+    },
+    "map-87": {
+      "name": "Map 87"
+    },
+    "map-88": {
+      "name": "Map 88"
+    },
+    "map-89": {
+      "name": "Map 89"
+    },
+    "map-8a": {
+      "name": "Map 8A"
+    },
+    "map-8b": {
+      "name": "Map 8B"
+    },
+    "map-8c": {
+      "name": "Map 8C"
+    },
+    "map-8d": {
+      "name": "Map 8D"
+    },
+    "map-8e": {
+      "name": "Map 8E"
+    },
+    "map-8f": {
+      "name": "Map 8F"
+    },
+    "map-90": {
+      "name": "Map 90"
+    },
+    "map-91": {
+      "name": "Map 91"
+    },
+    "map-92": {
+      "name": "Map 92"
+    },
+    "map-93": {
+      "name": "Map 93"
+    },
+    "map-94": {
+      "name": "Map 94"
+    },
+    "map-95": {
+      "name": "Map 95"
+    },
+    "map-96": {
+      "name": "Map 96"
+    },
+    "map-97": {
+      "name": "Map 97"
+    },
+    "map-98": {
+      "name": "Map 98"
+    },
+    "map-99": {
+      "name": "Map 99"
+    },
+    "map-9a": {
+      "name": "Map 9A"
+    },
+    "map-9b": {
+      "name": "Map 9B"
+    },
+    "map-9c": {
+      "name": "Map 9C"
+    },
+    "map-9d": {
+      "name": "Map 9D"
+    },
+    "map-9e": {
+      "name": "Map 9E"
+    },
+    "map-9f": {
+      "name": "Map 9F"
+    },
+    "map-a0": {
+      "name": "Map A0"
+    },
+    "map-a1": {
+      "name": "Map A1"
+    },
+    "map-a2": {
+      "name": "Map A2"
+    },
+    "map-a3": {
+      "name": "Map A3"
+    },
+    "map-a4": {
+      "name": "Map A4"
+    },
+    "map-a5": {
+      "name": "Map A5"
+    },
+    "map-a6": {
+      "name": "Map A6"
+    },
+    "map-a7": {
+      "name": "Map A7"
+    },
+    "map-a8": {
+      "name": "Map A8"
+    },
+    "map-a9": {
+      "name": "Map A9"
+    },
+    "map-aa": {
+      "name": "Map AA"
+    },
+    "map-ab": {
+      "name": "Map AB"
+    },
+    "map-ac": {
+      "name": "Map AC"
+    },
+    "map-ad": {
+      "name": "Map AD"
+    },
+    "map-ae": {
+      "name": "Map AE"
+    },
+    "map-af": {
+      "name": "Map AF"
+    },
+    "map-b0": {
+      "name": "Map B0"
+    },
+    "map-b1": {
+      "name": "Map B1"
+    },
+    "map-b2": {
+      "name": "Map B2"
+    },
+    "map-b3": {
+      "name": "Map B3"
+    },
+    "map-b4": {
+      "name": "Map B4"
+    },
+    "map-b5": {
+      "name": "Map B5"
+    },
+    "map-b6": {
+      "name": "Map B6"
+    },
+    "map-b7": {
+      "name": "Map B7"
+    },
+    "map-b8": {
+      "name": "Map B8"
+    },
+    "map-b9": {
+      "name": "Map B9"
+    },
+    "map-ba": {
+      "name": "Map BA"
+    },
+    "map-bb": {
+      "name": "Map BB"
+    },
+    "map-bc": {
+      "name": "Map BC"
+    },
+    "map-bd": {
+      "name": "Map BD"
+    },
+    "map-be": {
+      "name": "Map BE"
+    },
+    "map-bf": {
+      "name": "Map BF"
+    },
+    "menus": {
+      "name": "Menus"
+    }
+  },
+  "items": {}
+}

@@ -1,0 +1,259 @@
+{
+  "schemaVersion": 1,
+  "gameId": "mario-kart-64",
+  "hints": [
+    {
+      "id": "mk64-racecraft",
+      "locationIds": [
+        "luigi-raceway",
+        "moo-moo-farm",
+        "koopa-troopa-beach",
+        "kalimari-desert",
+        "toads-turnpike",
+        "frappe-snowland",
+        "choco-mountain",
+        "mario-raceway",
+        "wario-stadium",
+        "sherbet-land",
+        "royal-raceway",
+        "bowsers-castle",
+        "dks-jungle-parkway",
+        "yoshi-valley",
+        "banshee-boardwalk",
+        "rainbow-road"
+      ],
+      "requires": {},
+      "excludes": {},
+      "reveals": [],
+      "isPlotSpoiler": false,
+      "tiers": {
+        "1": "Speed comes from the start line and from sliding through corners, not just from the straights.",
+        "2": "For a rocket start, press accelerate just after the second light comes on. In long corners, hop with R and hold it, then steer against the slide a few times: when the sparks change colour, let go of R for a short boost."
+      }
+    },
+    {
+      "id": "mk64-luigi-raceway",
+      "locationIds": [
+        "luigi-raceway"
+      ],
+      "requires": {},
+      "excludes": {},
+      "reveals": [],
+      "isPlotSpoiler": false,
+      "tiers": {
+        "1": "Watch the sky near the tunnel: something floating there carries an item.",
+        "2": "A hot-air balloon with an item box drifts around the tunnel; it's worth grabbing if you're behind. Save a mushroom for the long final curve, where cutting across the grass pays off."
+      }
+    },
+    {
+      "id": "mk64-moo-moo-farm",
+      "locationIds": [
+        "moo-moo-farm"
+      ],
+      "requires": {},
+      "excludes": {},
+      "reveals": [],
+      "isPlotSpoiler": false,
+      "tiers": {
+        "1": "The farmland has residents that don't like being driven over.",
+        "2": "Moles pop out of the holes in the track and bump you off course: steer around the dirt mounds, and keep to the inside lines on the wide, gentle bends."
+      }
+    },
+    {
+      "id": "mk64-koopa-troopa-beach",
+      "locationIds": [
+        "koopa-troopa-beach"
+      ],
+      "requires": {},
+      "excludes": {},
+      "reveals": [],
+      "isPlotSpoiler": false,
+      "tiers": {
+        "1": "The sea isn't always where you left it, and the ramps are there for a reason.",
+        "2": "The tide rises and falls, changing how much beach you can drive on. Crabs wander the sand and spin you out. Hit the ramps at full speed (a mushroom helps) to fly through the gap in the rock island."
+      }
+    },
+    {
+      "id": "mk64-kalimari-desert",
+      "locationIds": [
+        "kalimari-desert"
+      ],
+      "requires": {},
+      "excludes": {},
+      "reveals": [],
+      "isPlotSpoiler": false,
+      "tiers": {
+        "1": "The railway is part of the course in more ways than one.",
+        "2": "Don't race the train to a crossing: it wins. The tracks themselves run through the tunnel, and driving along them is a quicker line than the road when the train isn't coming."
+      }
+    },
+    {
+      "id": "mk64-toads-turnpike",
+      "locationIds": [
+        "toads-turnpike"
+      ],
+      "requires": {},
+      "excludes": {},
+      "reveals": [],
+      "isPlotSpoiler": false,
+      "tiers": {
+        "1": "You're sharing the road with commuters; pick your gaps early.",
+        "2": "Cars, buses and lorries spin or flatten you on contact. Read the traffic ahead and slot into the gaps between lanes; a star lets you plough straight through it."
+      }
+    },
+    {
+      "id": "mk64-frappe-snowland",
+      "locationIds": [
+        "frappe-snowland"
+      ],
+      "requires": {},
+      "excludes": {},
+      "reveals": [],
+      "isPlotSpoiler": false,
+      "tiers": {
+        "1": "Not everything standing on the snow is scenery.",
+        "2": "The snowmen burst and spin you out if you hit them, so steer between them. Deep snow off the track slows you a lot: keep to the packed road."
+      }
+    },
+    {
+      "id": "mk64-choco-mountain",
+      "locationIds": [
+        "choco-mountain"
+      ],
+      "requires": {},
+      "excludes": {},
+      "reveals": [],
+      "isPlotSpoiler": false,
+      "tiers": {
+        "1": "Keep an eye up the cliff in the walled section.",
+        "2": "Boulders tumble down the slope partway round: watch for their shadows and pass between them. The walls are high, so hug the inside of the bends without fear of falling."
+      }
+    },
+    {
+      "id": "mk64-mario-raceway",
+      "locationIds": [
+        "mario-raceway"
+      ],
+      "requires": {},
+      "excludes": {},
+      "reveals": [],
+      "isPlotSpoiler": false,
+      "tiers": {
+        "1": "The flowerbeds at the edges bite back.",
+        "2": "Piranha plants sit at the track edges and knock you aside if you brush them. The hairpins are tight: slide through them, and use a mushroom to cut across the grass."
+      }
+    },
+    {
+      "id": "mk64-wario-stadium",
+      "locationIds": [
+        "wario-stadium"
+      ],
+      "requires": {},
+      "excludes": {},
+      "reveals": [],
+      "isPlotSpoiler": false,
+      "tiers": {
+        "1": "Time spent in the air is time not accelerating.",
+        "2": "The dirt mounds launch you if you take them fast; you can't steer while airborne, so line up before each bump. Don't fall off the raised sections: Lakitu puts you back but you lose seconds."
+      }
+    },
+    {
+      "id": "mk64-sherbet-land",
+      "locationIds": [
+        "sherbet-land"
+      ],
+      "requires": {},
+      "excludes": {},
+      "reveals": [],
+      "isPlotSpoiler": false,
+      "tiers": {
+        "1": "Grip is scarce and so is open water.",
+        "2": "The ice makes you slide wide, so turn in early. Falling into the icy water freezes you until Lakitu fishes you out, and penguins wander across the route."
+      }
+    },
+    {
+      "id": "mk64-royal-raceway",
+      "locationIds": [
+        "royal-raceway"
+      ],
+      "requires": {},
+      "excludes": {},
+      "reveals": [],
+      "isPlotSpoiler": false,
+      "tiers": {
+        "1": "The big jump needs all your speed.",
+        "2": "Hit the huge ramp at full speed, ideally with a mushroom, or you'll drop into the water. The wide sweeping bends reward long slides and mini-turbos."
+      }
+    },
+    {
+      "id": "mk64-bowsers-castle",
+      "locationIds": [
+        "bowsers-castle"
+      ],
+      "requires": {},
+      "excludes": {},
+      "reveals": [],
+      "isPlotSpoiler": false,
+      "tiers": {
+        "1": "Inside the castle, watch the ceiling as much as the floor.",
+        "2": "Thwomps slam down in the corridors: their shadows show where they'll land, and some slide sideways. In the garden section, keep off the edges of the narrow bridge over the lava."
+      }
+    },
+    {
+      "id": "mk64-dks-jungle-parkway",
+      "locationIds": [
+        "dks-jungle-parkway"
+      ],
+      "requires": {},
+      "excludes": {},
+      "reveals": [],
+      "isPlotSpoiler": false,
+      "tiers": {
+        "1": "The jungle doesn't welcome tourists who leave the path.",
+        "2": "Drive into the jungle off the track and coconuts or rocks are thrown at you. Take the river jump at full speed, and watch out for the paddle steamer on the water."
+      }
+    },
+    {
+      "id": "mk64-yoshi-valley",
+      "locationIds": [
+        "yoshi-valley"
+      ],
+      "requires": {},
+      "excludes": {},
+      "reveals": [],
+      "isPlotSpoiler": false,
+      "tiers": {
+        "1": "The maze has more than one way through; the race places won't tell you who's ahead.",
+        "2": "Positions show as ? here until the finish, so race your own line. The canyon's paths split and rejoin; the edges have no rails in places. Watch for the giant egg rolling around the summit."
+      }
+    },
+    {
+      "id": "mk64-banshee-boardwalk",
+      "locationIds": [
+        "banshee-boardwalk"
+      ],
+      "requires": {},
+      "excludes": {},
+      "reveals": [],
+      "isPlotSpoiler": false,
+      "tiers": {
+        "1": "Mind the gaps in the railings.",
+        "2": "Long stretches have no barrier, and a fall into the water costs seconds. Bats swoop inside the building and a fish leaps over the boardwalk: hold a steady line through the middle."
+      }
+    },
+    {
+      "id": "mk64-rainbow-road",
+      "locationIds": [
+        "rainbow-road"
+      ],
+      "requires": {},
+      "excludes": {},
+      "reveals": [],
+      "isPlotSpoiler": false,
+      "tiers": {
+        "1": "It's a long race: patience wins here more than risk.",
+        "2": "The barriers keep you on through most of it, so slide every bend and save items for later laps. Rolling Chain Chomps come toward you on the road: move aside early rather than late."
+      }
+    }
+  ]
+}

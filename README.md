@@ -10,7 +10,14 @@ yarn install
 yarn check   # typecheck, tests (in the core's own sandbox), build, validate
 ```
 
-Built against `@gameslate/sdk` ^0.3.11.
+Built against `@gameslate/sdk` ^0.3.17.
+
+Each game's registry entry (title, capabilities, location and item names, hints) is committed in
+`plugin/registry/games/<game-id>/` and ships in the build; the core serves it at
+`/registry/games/<game-id>/`. Games whose places come from the plugin's own tables take theirs
+from `node tools/registry-specs.ts`: rerun it after changing a game's places and commit the
+result (`tools/registry-specs.test.ts` fails while they differ). Maps are never committed: they
+are built from the player's own ROM.
 
 ## Support Matrix
 

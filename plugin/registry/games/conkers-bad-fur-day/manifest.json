@@ -1,0 +1,209 @@
+{
+  "schemaVersion": 1,
+  "gameId": "conkers-bad-fur-day",
+  "requiresStateSchema": 2,
+  "title": "Conker's Bad Fur Day",
+  "capabilities": [
+    "location",
+    "stats",
+    "chat_chips"
+  ],
+  "locations": {
+    "menus": {
+      "name": "Menus"
+    },
+    "cutscene": {
+      "name": "a cutscene"
+    },
+    "bull-paddock": {
+      "name": "the bull paddock"
+    },
+    "barn-inside": {
+      "name": "inside the barn"
+    },
+    "bronto-cavern": {
+      "name": "the bronto cavern"
+    },
+    "molehole": {
+      "name": "the molehole (cut)"
+    },
+    "outside-molehole": {
+      "name": "outside the molehole"
+    },
+    "the-windmill": {
+      "name": "the windmill"
+    },
+    "dog-fish": {
+      "name": "the dog fish"
+    },
+    "animtest": {
+      "name": "an animation test level"
+    },
+    "hits-test": {
+      "name": "a hits test level"
+    },
+    "boiler-room": {
+      "name": "the boiler room"
+    },
+    "cog-land": {
+      "name": "cog land"
+    },
+    "barn-outside": {
+      "name": "outside the barn"
+    },
+    "warzone": {
+      "name": "the war zone (cut)"
+    },
+    "tank-factory": {
+      "name": "the tank factory"
+    },
+    "missile-silo": {
+      "name": "the missile silo (cut)"
+    },
+    "barn-arena": {
+      "name": "the barn arena"
+    },
+    "dog-fish-nursery-cut": {
+      "name": "the dog fish nursery (cut)"
+    },
+    "inside-safe": {
+      "name": "inside the safe"
+    },
+    "harbour": {
+      "name": "the harbour"
+    },
+    "dino-arena": {
+      "name": "the dino arena"
+    },
+    "ed-test": {
+      "name": "Ed's test level"
+    },
+    "mark-test": {
+      "name": "Mark's test level"
+    },
+    "dog-fish-nursery": {
+      "name": "the dog fish nursery"
+    },
+    "throne-room": {
+      "name": "the throne room"
+    },
+    "volcano-inside": {
+      "name": "inside the volcano"
+    },
+    "mp-heist": {
+      "name": "Heist (multiplayer)"
+    },
+    "lift-tunnel": {
+      "name": "the lift tunnel"
+    },
+    "canyon": {
+      "name": "the canyon"
+    },
+    "flame-tunnel": {
+      "name": "the flame tunnel"
+    },
+    "present-cutscene": {
+      "name": "a cut present cutscene"
+    },
+    "war-boss": {
+      "name": "the war boss"
+    },
+    "mp-tank": {
+      "name": "Tank (multiplayer)"
+    },
+    "machine-gun-nest": {
+      "name": "the machine gun nest"
+    },
+    "bee-cavern": {
+      "name": "the bee cavern"
+    },
+    "tank-tunnel": {
+      "name": "the tank tunnel"
+    },
+    "training": {
+      "name": "the training area"
+    },
+    "mp-arena": {
+      "name": "Arena (multiplayer)"
+    },
+    "mp-beach": {
+      "name": "Beach (multiplayer)"
+    },
+    "poo-cabin": {
+      "name": "the poo cabin"
+    },
+    "mp-total-war": {
+      "name": "Total War (multiplayer)"
+    },
+    "training-cave": {
+      "name": "the training cave"
+    },
+    "lab": {
+      "name": "the lab"
+    },
+    "mp-beach-war": {
+      "name": "Beach war (multiplayer)"
+    },
+    "rock-solid": {
+      "name": "Rock Solid"
+    },
+    "volcano-race": {
+      "name": "the volcano race"
+    },
+    "mp-race": {
+      "name": "Race (multiplayer)"
+    },
+    "mp-tunnels": {
+      "name": "Tunnels (multiplayer)"
+    },
+    "poo-boss": {
+      "name": "the poo boss"
+    },
+    "bank": {
+      "name": "the bank"
+    },
+    "u-bend": {
+      "name": "the U-bend"
+    },
+    "blade-boardroom": {
+      "name": "the blade boardroom"
+    },
+    "bank-entrance": {
+      "name": "the bank entrance"
+    },
+    "bank-end": {
+      "name": "the bank's end"
+    },
+    "windmill-exploded": {
+      "name": "the exploded windmill"
+    },
+    "haunted-house": {
+      "name": "the haunted house"
+    },
+    "haunted-outhouse": {
+      "name": "the haunted outhouse"
+    },
+    "mp-haunted-house": {
+      "name": "a cut multiplayer haunted house"
+    },
+    "mp-raptor": {
+      "name": "Raptor (multiplayer)"
+    },
+    "end-arena": {
+      "name": "the end arena"
+    },
+    "horror-intro": {
+      "name": "the horror intro"
+    },
+    "bronto-throat": {
+      "name": "the bronto's throat"
+    },
+    "raptor-nest": {
+      "name": "the raptor nest"
+    },
+    "raptor-nest-flooded": {
+      "name": "the flooded raptor nest"
+    }
+  },
+  "items": {}
+}

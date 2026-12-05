@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "gameId": "body-harvest",
+  "requiresStateSchema": 2,
+  "title": "Body Harvest",
+  "capabilities": [
+    "location",
+    "map_2d",
+    "chat_chips"
+  ],
+  "locations": {
+    "frontend": {
+      "name": "The title and file select"
+    },
+    "greece": {
+      "name": "Greece, 1916"
+    },
+    "java": {
+      "name": "Java, 1941"
+    },
+    "america": {
+      "name": "America, 1966"
+    },
+    "siberia": {
+      "name": "Siberia, 1991"
+    },
+    "comet": {
+      "name": "The Comet"
+    },
+    "menus": {
+      "name": "Menus"
+    }
+  },
+  "items": {}
+}

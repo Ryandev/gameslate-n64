@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "gameId": "star-fox-64",
+  "requiresStateSchema": 2,
+  "title": "Star Fox 64",
+  "capabilities": [
+    "location",
+    "map_2d",
+    "objectives",
+    "stats",
+    "chat_chips"
+  ],
+  "difficulties": {
+    "normal": {
+      "label": "Normal",
+      "rank": 0
+    },
+    "expert": {
+      "label": "Expert",
+      "rank": 1
+    }
+  },
+  "locations": {},
+  "items": {}
+}

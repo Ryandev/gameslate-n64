@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "gameId": "goldeneye-007",
+  "requiresStateSchema": 2,
+  "title": "GoldenEye 007",
+  "capabilities": [
+    "location",
+    "stats",
+    "chat_chips",
+    "map_2d"
+  ],
+  "locations": {
+    "dam": {
+      "name": "Dam"
+    },
+    "facility": {
+      "name": "Facility"
+    },
+    "runway": {
+      "name": "Runway"
+    },
+    "surface-1": {
+      "name": "Surface 1"
+    },
+    "bunker-1": {
+      "name": "Bunker 1"
+    },
+    "silo": {
+      "name": "Silo"
+    },
+    "frigate": {
+      "name": "Frigate"
+    },
+    "surface-2": {
+      "name": "Surface 2"
+    },
+    "bunker-2": {
+      "name": "Bunker 2"
+    },
+    "statue": {
+      "name": "Statue"
+    },
+    "archives": {
+      "name": "Archives"
+    },
+    "streets": {
+      "name": "Streets"
+    },
+    "depot": {
+      "name": "Depot"
+    },
+    "train": {
+      "name": "Train"
+    },
+    "jungle": {
+      "name": "Jungle"
+    },
+    "control": {
+      "name": "Control"
+    },
+    "caverns": {
+      "name": "Caverns"
+    },
+    "cradle": {
+      "name": "Cradle"
+    },
+    "aztec": {
+      "name": "Aztec"
+    },
+    "egypt": {
+      "name": "Egypt"
+    },
+    "credits": {
+      "name": "Credits"
+    },
+    "multiplayer": {
+      "name": "Multiplayer"
+    },
+    "menus": {
+      "name": "Menus"
+    }
+  },
+  "items": {}
+}

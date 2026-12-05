@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /*
- * Writes a registry spec for each game whose locations come from this plugin's own data, for the
- * main repo's tools/registry-add-game.ts to turn into its registry entry:
+ * Writes the registry entry (plugin/registry/games/<id>/manifest.json, and an empty hints.json
+ * when there is none) of each game whose locations come from this plugin's own data. The build
+ * ships plugin/registry, and the core serves it at /registry/games/<id>/. Run it after changing a
+ * game's places, and commit what it writes (registry-specs.test.ts fails while they differ):
  *
- *   node tools/registry-specs.ts <out dir>
- *   (in the gameslate repo) yarn vite-node tools/registry-add-game.ts <out dir>/<id>.json
+ *   node tools/registry-specs.ts [registry dir, default plugin/registry]
  *
  * Imports only data modules (no package imports), so plain node runs it.
  */
@@ -36,7 +37,6 @@ import { PLACES as BH_PLACES } from '../plugin/body-harvest/places.ts';
 import { PLACES as BMH_PLACES } from '../plugin/bomberman-hero/places.ts';
 
 type Locations = Record<string, { name: string }>;
-const SUBTITLE = 'In an emulator, with your own US ROM';
 const CAPABILITIES = ['location', 'stats', 'chat_chips'];
 
 function fromMap(map: ReadonlyMap<number, readonly [string, string]>): Locations {
@@ -103,7 +103,6 @@ const SPECS = [
     {
         id: 'harvest-moon-64',
         title: 'Harvest Moon 64',
-        romIds: ['NYWE.0'],
         /* tile-grid & collision maps come from the player's ROM (plugin/harvest-moon-64/assets.ts) */
         capabilities: [...CAPABILITIES, 'map_2d'],
         locations: fromMap(HM64_MAPS),
@@ -111,14 +110,12 @@ const SPECS = [
     {
         id: 'kirby-64',
         title: 'Kirby 64: The Crystal Shards',
-        romIds: ['NK4E.0'],
         capabilities: [...CAPABILITIES, 'map_2d', 'inventory'],
         locations: kirbyLocations(),
     },
     {
         id: 'quest-64',
         title: 'Quest 64',
-        romIds: ['NETE.0'],
         /* collision wall maps come from the player's ROM (plugin/quest-64/assets.ts) */
         capabilities: [...CAPABILITIES, 'map_2d'],
         locations: fromMap(Q64_MAPS),
@@ -126,14 +123,12 @@ const SPECS = [
     {
         id: 'mario-party-3',
         title: 'Mario Party 3',
-        romIds: ['NMVE.0'],
         capabilities: [...CAPABILITIES, 'map_2d'],
         locations: mp3Locations(),
     },
     {
         id: 'f-zero-x',
         title: 'F-Zero X',
-        romIds: ['CFZE.0'],
         locations: fzxLocations(),
         /* course maps built from the player's ROM (fzx-assets.ts) */
         capabilities: ['location', 'map_2d', 'stats', 'chat_chips'],
@@ -141,7 +136,6 @@ const SPECS = [
     {
         id: 'wave-race-64',
         title: 'Wave Race 64',
-        romIds: ['NWRE.1'],
         /* course maps come from the player's ROM (plugin/wave-race-64/assets.ts) */
         capabilities: [...CAPABILITIES, 'map_2d'],
         locations: Object.fromEntries(WR64_COURSES.map(c => [c.id, { name: c.name }])),
@@ -149,14 +143,12 @@ const SPECS = [
     {
         id: 'yoshis-story',
         title: "Yoshi's Story",
-        romIds: ['NYSE.0'],
         capabilities: [...CAPABILITIES, 'map_2d', 'inventory'],
         locations: ysLocations(),
     },
     {
         id: 'super-mario-64',
         title: 'Super Mario 64',
-        romIds: ['NSME.0'],
         capabilities: [...CAPABILITIES, 'inventory', 'objectives'],
         locations: {
             menus: { name: 'Menus' },
@@ -170,7 +162,6 @@ const SPECS = [
     {
         id: 'diddy-kong-racing',
         title: 'Diddy Kong Racing',
-        romIds: ['NDYE.1'],
         capabilities: [...CAPABILITIES, 'inventory', 'objectives'],
         locations: {
             menus: { name: 'Menus' },
@@ -181,7 +172,6 @@ const SPECS = [
     {
         id: 'banjo-kazooie',
         title: 'Banjo-Kazooie',
-        romIds: ['NBKE.0'],
         capabilities: [...CAPABILITIES, 'inventory', 'objectives'],
         locations: {
             menus: { name: 'Menus' },
@@ -192,7 +182,6 @@ const SPECS = [
     {
         id: 'mario-party',
         title: 'Mario Party',
-        romIds: ['CLBE.0'],
         capabilities: CAPABILITIES,
         locations: {
             menus: { name: 'Menus' },
@@ -203,28 +192,24 @@ const SPECS = [
     {
         id: 'conkers-bad-fur-day',
         title: "Conker's Bad Fur Day",
-        romIds: ['NFUE.0'],
         capabilities: CAPABILITIES,
         locations: Object.fromEntries(Object.entries(CONKER_PLACES).map(([id, name]) => [id, { name }])),
     },
     {
         id: 'donkey-kong-64',
         title: 'Donkey Kong 64',
-        romIds: ['NDOE.0'],
         capabilities: CAPABILITIES,
         locations: Object.fromEntries(Object.entries(DK64_PLACES).map(([id, name]) => [id, { name }])),
     },
     {
         id: 'pokemon-puzzle-league',
         title: 'Pokémon Puzzle League',
-        romIds: ['NPNE.0'],
         capabilities: CAPABILITIES,
         locations: Object.fromEntries(Object.entries(PPL_PLACES).map(([id, name]) => [id, { name }])),
     },
     {
         id: 'goldeneye-007',
         title: 'GoldenEye 007',
-        romIds: ['NGEE.0'],
         /* stage maps come from the player's ROM (plugin/goldeneye-007/assets.ts) */
         capabilities: [...CAPABILITIES, 'map_2d'],
         locations: {
@@ -237,7 +222,6 @@ const SPECS = [
     {
         id: 'smash-bros-64',
         title: 'Super Smash Bros.',
-        romIds: ['NALE.0'],
         /* stage maps come from the player's ROM (plugin/smash-bros-64/assets.ts) */
         capabilities: [...CAPABILITIES, 'map_2d'],
         locations: Object.fromEntries(SSB_LOCATION_SPECS.map(s => [s.id, { name: s.name }])),
@@ -245,14 +229,12 @@ const SPECS = [
     {
         id: 'castlevania-legacy-of-darkness',
         title: 'Castlevania: Legacy of Darkness',
-        romIds: ['ND4E.0'],
         capabilities: CAPABILITIES,
         locations: named(CVLOD_PLACES),
     },
     {
         id: 'bomberman-hero',
         title: 'Bomberman Hero',
-        romIds: ['NBDE.0'],
         capabilities: ['location', 'map_2d', 'stats', 'chat_chips'],
         /* one a map index; each map's planet, area and stage come from the player's ROM (plugin/bomberman-hero/places.ts) */
         locations: named(BMH_PLACES),
@@ -260,56 +242,59 @@ const SPECS = [
     {
         id: 'doom-64',
         title: 'Doom 64',
-        romIds: ['NDME.0'],
         capabilities: ['location', 'map_2d', 'stats', 'inventory', 'chat_chips'],
         locations: named(D64_PLACES),
     },
     {
         id: 'space-station-silicon-valley',
         title: 'Space Station Silicon Valley',
-        romIds: ['NSVE.0'],
         capabilities: ['location', 'stats', 'chat_chips', 'map_2d'],
         locations: named(SSV_PLACES),
     },
     {
         id: 'mario-golf',
         title: 'Mario Golf',
-        romIds: ['NMFE.0'],
         capabilities: ['location', 'inventory', 'stats', 'chat_chips', 'map_2d'],
         locations: Object.fromEntries(MG_COURSES.map(c => [c.id, { name: c.name }])),
     },
     {
         id: 'mario-tennis',
         title: 'Mario Tennis',
-        romIds: ['NM8E.0'],
         capabilities: ['stats', 'chat_chips'],
         locations: named(MT_PLACES),
     },
     {
         id: 'pokemon-stadium',
         title: 'Pokémon Stadium',
-        romIds: ['NPOE.0'],
         capabilities: ['location', 'chat_chips'],
         locations: named(STADIUM_PLACES),
     },
     {
         id: 'body-harvest',
         title: 'Body Harvest',
-        romIds: ['NBHE.0'],
         capabilities: ['location', 'map_2d', 'chat_chips'],
         locations: named(BH_PLACES),
     },
 ];
 
-const out = process.argv[2];
-if (!out) throw new Error('usage: registry-specs.ts <out dir>');
-fs.mkdirSync(out, { recursive: true });
+const out = process.argv[2] ?? 'plugin/registry';
 for (const spec of SPECS) {
-    const full = {
-        subtitle: SUBTITLE,
-        ...spec,
+    const dir = path.join(out, 'games', spec.id);
+    fs.mkdirSync(dir, { recursive: true });
+    const manifest = {
+        schemaVersion: 1,
+        gameId: spec.id,
+        requiresStateSchema: 2,
+        title: spec.title,
+        capabilities: spec.capabilities,
         locations: { ...spec.locations, menus: { name: 'Menus' } },
+        items: {},
     };
-    fs.writeFileSync(path.join(out, `${spec.id}.json`), `${JSON.stringify(full, null, 2)}\n`);
+    fs.writeFileSync(path.join(dir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+    /* hints are written by hand; never overwrite them */
+    const hints = path.join(dir, 'hints.json');
+    if (!fs.existsSync(hints)) {
+        fs.writeFileSync(hints, `${JSON.stringify({ schemaVersion: 1, gameId: spec.id, hints: [] }, null, 2)}\n`);
+    }
 }
-console.log(`wrote ${SPECS.length} specs to ${out}`);
+console.log(`wrote ${SPECS.length} registry entries to ${out}`);

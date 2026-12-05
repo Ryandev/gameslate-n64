@@ -1,0 +1,334 @@
+{
+  "schemaVersion": 1,
+  "gameId": "banjo-kazooie",
+  "requiresStateSchema": 2,
+  "title": "Banjo-Kazooie",
+  "capabilities": [
+    "location",
+    "stats",
+    "chat_chips",
+    "inventory",
+    "objectives"
+  ],
+  "locations": {
+    "menus": {
+      "name": "Menus"
+    },
+    "cutscene": {
+      "name": "Cutscene"
+    },
+    "sm-spiral-mountain": {
+      "name": "Spiral Mountain"
+    },
+    "mm-mumbos-mountain": {
+      "name": "Mumbo's Mountain"
+    },
+    "ttc-blubbers-ship": {
+      "name": "Blubber's Ship"
+    },
+    "ttc-nippers-shell": {
+      "name": "Nipper's Shell"
+    },
+    "ttc-treasure-trove-cove": {
+      "name": "Treasure Trove Cove"
+    },
+    "ttc-sharkfood-island": {
+      "name": "Sharkfood Island"
+    },
+    "ttc-sandcastle": {
+      "name": "Sandcastle"
+    },
+    "cc-clankers-cavern": {
+      "name": "Clanker's Cavern"
+    },
+    "mm-tickers-tower": {
+      "name": "Ticker's Tower"
+    },
+    "bgs-bubblegloop-swamp": {
+      "name": "Bubblegloop Swamp"
+    },
+    "mm-mumbos-skull": {
+      "name": "Mumbo's Skull"
+    },
+    "bgs-mr-vile": {
+      "name": "Mr. Vile's lair"
+    },
+    "bgs-tiptup": {
+      "name": "Tiptup's choir"
+    },
+    "gv-gobis-valley": {
+      "name": "Gobi's Valley"
+    },
+    "gv-memory-game": {
+      "name": "Memory Game"
+    },
+    "gv-sandybutts-maze": {
+      "name": "Sandybutt's Maze"
+    },
+    "gv-water-pyramid": {
+      "name": "Water Pyramid"
+    },
+    "gv-rubees-chamber": {
+      "name": "Rubee's Chamber"
+    },
+    "gv-inside-jinxy": {
+      "name": "Inside Jinxy"
+    },
+    "gv-sns-chamber": {
+      "name": "Stop n Swop Chamber"
+    },
+    "mmm-mad-monster-mansion": {
+      "name": "Mad Monster Mansion"
+    },
+    "mmm-church": {
+      "name": "Church"
+    },
+    "mmm-cellar": {
+      "name": "Cellar"
+    },
+    "cc-witch-switch-room": {
+      "name": "Witch Switch Room"
+    },
+    "cc-inside-clanker": {
+      "name": "Inside Clanker"
+    },
+    "cc-goldfeather-room": {
+      "name": "Gold Feather Room"
+    },
+    "mmm-tumblars-shed": {
+      "name": "Tumblar's Shed"
+    },
+    "mmm-well": {
+      "name": "Well"
+    },
+    "mmm-nappers-room": {
+      "name": "Napper's Room"
+    },
+    "mmm-egg-room": {
+      "name": "Egg Room"
+    },
+    "mmm-note-room": {
+      "name": "Note Room"
+    },
+    "mmm-feather-room": {
+      "name": "Feather Room"
+    },
+    "mmm-secret-church-room": {
+      "name": "Secret Church Room"
+    },
+    "mmm-bathroom": {
+      "name": "Bathroom"
+    },
+    "mmm-bedroom": {
+      "name": "Bedroom"
+    },
+    "mmm-honeycomb-room": {
+      "name": "Honeycomb Room"
+    },
+    "mmm-waterdrain-barrel": {
+      "name": "Water Drain Barrel"
+    },
+    "mmm-mumbos-skull": {
+      "name": "Mumbo's Skull"
+    },
+    "mmm-inside-loggo": {
+      "name": "Inside Loggo"
+    },
+    "rbb-rusty-bucket-bay": {
+      "name": "Rusty Bucket Bay"
+    },
+    "rbb-anchor-room": {
+      "name": "Anchor Room"
+    },
+    "rbb-engine-room": {
+      "name": "Engine Room"
+    },
+    "rbb-warehouse": {
+      "name": "Warehouse"
+    },
+    "rbb-boathouse": {
+      "name": "Boathouse"
+    },
+    "rbb-container-1": {
+      "name": "Container 1"
+    },
+    "rbb-container-3": {
+      "name": "Container 3"
+    },
+    "rbb-crew-cabin": {
+      "name": "Crew Cabin"
+    },
+    "rbb-boss-boom-box": {
+      "name": "Boss Boom Box"
+    },
+    "rbb-storage-room": {
+      "name": "Storage Room"
+    },
+    "rbb-kitchen": {
+      "name": "Kitchen"
+    },
+    "rbb-navigation-room": {
+      "name": "Navigation Room"
+    },
+    "rbb-container-2": {
+      "name": "Container 2"
+    },
+    "rbb-captains-cabin": {
+      "name": "Captain's Cabin"
+    },
+    "ccw-hub": {
+      "name": "Click Clock Wood"
+    },
+    "ccw-spring": {
+      "name": "Click Clock Wood (Spring)"
+    },
+    "ccw-summer": {
+      "name": "Click Clock Wood (Summer)"
+    },
+    "ccw-autumn": {
+      "name": "Click Clock Wood (Autumn)"
+    },
+    "ccw-winter": {
+      "name": "Click Clock Wood (Winter)"
+    },
+    "bgs-mumbos-skull": {
+      "name": "Mumbo's Skull"
+    },
+    "ccw-spring-mumbos-skull": {
+      "name": "Spring Mumbo's Skull"
+    },
+    "ccw-summer-mumbos-skull": {
+      "name": "Summer Mumbo's Skull"
+    },
+    "ccw-autumn-mumbos-skull": {
+      "name": "Autumn Mumbo's Skull"
+    },
+    "ccw-winter-mumbos-skull": {
+      "name": "Winter Mumbo's Skull"
+    },
+    "fp-christmas-tree": {
+      "name": "Christmas Tree"
+    },
+    "fp-boggys-igloo": {
+      "name": "Boggy's Igloo"
+    },
+    "fp-freezeezy-peak": {
+      "name": "Freezeezy Peak"
+    },
+    "fp-mumbos-skull": {
+      "name": "Mumbo's Skull"
+    },
+    "ccw-summer-zubba-hive": {
+      "name": "Summer Zubba Hive"
+    },
+    "ccw-spring-zubba-hive": {
+      "name": "Spring Zubba Hive"
+    },
+    "ccw-autumn-zubba-hive": {
+      "name": "Autumn Zubba Hive"
+    },
+    "ccw-spring-nabnuts-house": {
+      "name": "Spring Nabnut's House"
+    },
+    "ccw-summer-nabnuts-house": {
+      "name": "Summer Nabnut's House"
+    },
+    "ccw-autumn-nabnuts-house": {
+      "name": "Autumn Nabnut's House"
+    },
+    "ccw-winter-nabnuts-house": {
+      "name": "Winter Nabnut's House"
+    },
+    "ccw-winter-honeycomb-room": {
+      "name": "Winter Honeycomb Room"
+    },
+    "ccw-autumn-nabnuts-water-supply": {
+      "name": "Autumn Nabnut's Water Supply"
+    },
+    "ccw-winter-nabnuts-water-supply": {
+      "name": "Winter Nabnut's Water Supply"
+    },
+    "ccw-spring-whipcrack-room": {
+      "name": "Spring Whipcrack Room"
+    },
+    "ccw-summer-whipcrack-room": {
+      "name": "Summer Whipcrack Room"
+    },
+    "ccw-autumn-whipcrack-room": {
+      "name": "Autumn Whipcrack Room"
+    },
+    "ccw-winter-whipcrack-room": {
+      "name": "Winter Whipcrack Room"
+    },
+    "gl-mm-lobby": {
+      "name": "Mumbo's Mountain Lobby"
+    },
+    "gl-ttc-and-cc-puzzle": {
+      "name": "Treasure Trove Cove and Clanker's Cavern Puzzle"
+    },
+    "gl-180-note-door": {
+      "name": "180 Note Door"
+    },
+    "gl-red-cauldron-room": {
+      "name": "Red Cauldron Room"
+    },
+    "gl-ttc-lobby": {
+      "name": "Treasure Trove Cove Lobby"
+    },
+    "gl-cc-lobby": {
+      "name": "Clanker's Cavern Lobby"
+    },
+    "gl-statue-room": {
+      "name": "Statue Room"
+    },
+    "gl-bgs-lobby": {
+      "name": "Bubblegloop Swamp Lobby"
+    },
+    "gl-gv-lobby": {
+      "name": "Gobi's Valley Lobby"
+    },
+    "gl-fp-lobby": {
+      "name": "Freezeezy Peak Lobby"
+    },
+    "gl-gv-puzzle": {
+      "name": "Gobi's Valley Puzzle"
+    },
+    "gl-mmm-lobby": {
+      "name": "Mad Monster Mansion Lobby"
+    },
+    "gl-crypt": {
+      "name": "Crypt"
+    },
+    "gl-640-note-door": {
+      "name": "640 Note Door"
+    },
+    "gl-rbb-lobby": {
+      "name": "Rusty Bucket Bay Lobby"
+    },
+    "gl-rbb-and-mmm-puzzle": {
+      "name": "Rusty Bucket Bay and Mad Monster Mansion Puzzle"
+    },
+    "gl-ccw-lobby": {
+      "name": "Click Clock Wood Lobby"
+    },
+    "gl-ff-entrance": {
+      "name": "Furnace Fun Entrance"
+    },
+    "gl-furnace-fun": {
+      "name": "Furnace Fun"
+    },
+    "gl-dingpot": {
+      "name": "Dingpot's room"
+    },
+    "gl-battlements": {
+      "name": "Battlements (Gruntilda)"
+    },
+    "fp-wozzas-cave": {
+      "name": "Wozza's Cave"
+    },
+    "sm-banjos-house": {
+      "name": "Banjo's House"
+    }
+  },
+  "items": {}
+}

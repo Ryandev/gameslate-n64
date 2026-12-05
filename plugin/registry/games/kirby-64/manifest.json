@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "gameId": "kirby-64",
+  "requiresStateSchema": 2,
+  "title": "Kirby 64: The Crystal Shards",
+  "capabilities": [
+    "location",
+    "stats",
+    "chat_chips",
+    "map_2d",
+    "inventory"
+  ],
+  "locations": {
+    "pop-star-1": {
+      "name": "Pop Star 1"
+    },
+    "pop-star-2": {
+      "name": "Pop Star 2"
+    },
+    "pop-star-3": {
+      "name": "Pop Star 3"
+    },
+    "pop-star-boss": {
+      "name": "Pop Star boss"
+    },
+    "rock-star-1": {
+      "name": "Rock Star 1"
+    },
+    "rock-star-2": {
+      "name": "Rock Star 2"
+    },
+    "rock-star-3": {
+      "name": "Rock Star 3"
+    },
+    "rock-star-4": {
+      "name": "Rock Star 4"
+    },
+    "rock-star-boss": {
+      "name": "Rock Star boss"
+    },
+    "aqua-star-1": {
+      "name": "Aqua Star 1"
+    },
+    "aqua-star-2": {
+      "name": "Aqua Star 2"
+    },
+    "aqua-star-3": {
+      "name": "Aqua Star 3"
+    },
+    "aqua-star-4": {
+      "name": "Aqua Star 4"
+    },
+    "aqua-star-boss": {
+      "name": "Aqua Star boss"
+    },
+    "neo-star-1": {
+      "name": "Neo Star 1"
+    },
+    "neo-star-2": {
+      "name": "Neo Star 2"
+    },
+    "neo-star-3": {
+      "name": "Neo Star 3"
+    },
+    "neo-star-4": {
+      "name": "Neo Star 4"
+    },
+    "neo-star-boss": {
+      "name": "Neo Star boss"
+    },
+    "shiver-star-1": {
+      "name": "Shiver Star 1"
+    },
+    "shiver-star-2": {
+      "name": "Shiver Star 2"
+    },
+    "shiver-star-3": {
+      "name": "Shiver Star 3"
+    },
+    "shiver-star-4": {
+      "name": "Shiver Star 4"
+    },
+    "shiver-star-boss": {
+      "name": "Shiver Star boss"
+    },
+    "ripple-star-1": {
+      "name": "Ripple Star 1"
+    },
+    "ripple-star-2": {
+      "name": "Ripple Star 2"
+    },
+    "ripple-star-3": {
+      "name": "Ripple Star 3"
+    },
+    "ripple-star-boss": {
+      "name": "Ripple Star boss"
+    },
+    "dark-star": {
+      "name": "Dark Star"
+    },
+    "menus": {
+      "name": "Menus"
+    }
+  },
+  "items": {}
+}
