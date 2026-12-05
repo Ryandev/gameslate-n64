@@ -6,13 +6,13 @@ builds:
     label: US N64 ROM 1.0 (sha1 1fe16320…)
     verification: live_route
 map:
-  status: open
-  assetSource: none
-  geometry: none
-  layers: none
+  status: partial
+  assetSource: local_rom
+  geometry: vector_surfaces
+  layers: single
   controls:
-    panZoom: false
-    rotate2d: false
+    panZoom: true
+    rotate2d: true
     tilt3d: false
   player:
     position: true
@@ -23,7 +23,7 @@ map:
     npcs: none
     rivalsOrPlayers: none
   pins:
-    exits: false
+    exits: true
     collectiblesOrItems: false
     objectives: false
     autoHideCollected: false
@@ -56,11 +56,13 @@ panels:
 - **Supported Build (`NBKE.0`)**: US N64 ROM 1.0 (`sha1 1fe16320…`), the ROM the banjo-kazooie decomp rebuilds byte for byte (`make`, `banjo.us.v10.z64: OK`). Addresses come from that build's linker map (`build/us.v10/banjo.us.v10.map`), constants from a clang probe of `enums.h` and `abilityprogress.h` (`tools/bk-addresses.json`). Two kinds of value the map can't give were taken from the build's compiled objects (`objdump -dr`):
   - `sPlayerPosition` is a file-static, which IDO leaves out of the map and the object's symbols: `playerPosition_get` reads it at `playerposition.c`'s `.bss` + 0, given to `addresses` as a `statics` entry. Regenerating `addresses.ts` needs an sdk with `statics` (after 0.3.11, see the sdk README); an older one drops the key and with it `sPlayerPosition`.
   - The game-state structs are declared inside `.c` files, so clang can't `offsetof` them: each field is the one its accessor reads (`getGameMode`: `lw 4(sGameState)`; `gsworld_getMap`: `lw 4(sGsWorldData)`; `item_getCount`: a ×4 stride over `D_80385F30`).
-- **Asset Extraction**: None yet.
+- **Asset Extraction**: `banjo-kazooie/assets.ts` builds the maps from the player's US 1.0 ROM (`.z64`, `.v64` or `.n64`; a file named `.v64` may hold either byte order, and the first word decides) on their PC: 104 places (every map but the cutscene ones and file select), one floorplan each. Nothing derived from the ROM is committed. The maps are read the way the game loads them: the assets segment (its place in the ROM from the build's linker map, `.assets` at 0x5E90, checked as it is read), each map's opaque and translucent models (`sMapModelDescriptions`, copied into `map-models.ts`) and its setup file (asset 0x71C + map id). The probe also takes the model, collision and node-prop structs and their sizes (`tools/bk-addresses.json`). The decomp (banjo.decomp/banjo-kazooie) is CC0; the readers follow its `code_B3A80.c`, `mapModel.c`, `gsworld.c` and `gccube.c` (`THIRD_PARTY_NOTICES.md`).
 
 ## Map
 
-- **Open**: Banjo's position (`sPlayerPosition`) and heading (`yaw_deg`, in degrees) are read, but no map is drawn yet. A map from each level's collision data in the player's ROM is the next step (`docs/maps-backlog.md`).
+- **Geometry & Layers**: Each map's collision (`collision.ts`), from both its models, drawn from above (world x right, z down) in `sPlayerPosition`'s own units. A triangle spanning collision cells is stored once per cell and read once; triangles flagged 0x400000 are left out, since every one of the player's collision filters skips them (`baMarker_8028D694`). Water is the 0x1E0000 flags (`mapModel_getWaterSurfaceY`), drawn only where it faces up: the player's wall and ceiling queries pass through water, so its other faces are left out; two-sided triangles (0x10000) face whichever way is up. A face is floor when its unit normal's y is at least 0.432 (the slope Banjo is snapped to the floor on, `func_8029350C`), a ceiling as far the other way, and a wall between. Floors and water are shaded in four height bands by rank (water blue, under ground at the same height) and drawn low to high, walls drawn as lines, ceilings left out. The game tracks no room within a map, so each map is one layer (`single`).
+- **Live Entities**: Banjo's position and heading (`yaw_deg`; Banjo walks along (sin θ, cos θ), `__baphysics_update_normal` through `func_80256D0C`, so `headingSign` −1, offset 180).
+- **Pins**: Every exit the map's setup file places (exits 0x01–0x62) (node props of category 6 whose actor is the exit's, `nodeprop_getExitActorId`), labelled by exit number. Exit 0x65's markers are left out: `player_spawnAtMapExit` returns for it before placing Banjo. An exit marked more than once (exit 91 in Mumbo's Mountain and Gobi's Valley) gets a pin per marker.
 
 ## Vitals, Inventory, Missions & Reference
 
@@ -72,7 +74,10 @@ panels:
 
 ## Known Gaps
 
-- No map yet (see above).
+- The map has not been seen live: the drawing and the exits are checked against the ROM and the one live position below only.
+- Object-made scenery (props, platforms and doors spawned from the setup file) isn't drawn, only the map's models, and no other actor is shown.
+- Exit pins are labelled by number, not by where they lead. Exits 0x80 and up take Banjo to positions written in the code (`game_getHardcodedExitX`), not in the setup file, and have no pin.
+- Inside Clanker, exit 7 has no drawn floor or water under it; where Banjo lands from it hasn't been looked at.
 - The save counts (jiggies, honeycomb pieces, Mumbo tokens, notes) were checked against a TAS's played file, below, through seven worlds to Freezeezy Peak: Rusty Bucket Bay and Click Clock Wood weren't reached in sync.
 - Jinjos per world, the note doors and puzzles opened (`fileProgressFlag`), Cheato's codes and the Mumbo transformations are not read.
 - On the title, file select and in the demos the moves show none learned: the save is unknown there, but an inventory has no "unknown" (the save counters are left out, so they do read as unknown).
@@ -81,6 +86,7 @@ panels:
 ## Verification
 
 - `source.test.ts` drives the decoder with synthetic memory laid out by `addresses.ts`.
+- `map.test.ts`: the assets segment, model collision and setup-file readers on hand-made bytes (a synthetic ROM with a full asset table and a DEFLATE-packed model, and each malformed table, model and setup file it refuses), which triangles are kept and what kind each is (the 0.432 floor slope on both sides), the setup stream's held-back byte and its empty lists without an indicator, the drawing's single layer for any room, heading and draw order. Before the flags were trusted, a census of every map's triangles and exits against the ROM settled which flag bits occur, that the cubes section comes first, and the exit actors. With `BK_ROM` set to the US 1.0 ROM, it builds all 104 places schema-valid, checks that Spiral Mountain, Treasure Trove Cove and Clanker's Cavern have water, puts the live Spiral Mountain read below on a drawn floor, and checks every exit the setup files give: each lands inside the drawing over a drawn floor or water (Clanker's insides' exit 7 the named exception), and most stand on it (the rest stand well above or below the nearest drawn surface, mostly drop-ins from above like Mad Monster Mansion's rooms).
 - **Run on 2026-12-03** (RetroArch 1.22.2 + mupen64plus-next on the dev machine, the US 1.0 ROM, driven over the network RetroPad, RAM read with `READ_CORE_MEMORY`):
   - The Nintendo/Rareware title read `title`, the attract demo (mode 7 on Mumbo's Mountain) `menu`, and file select `menu`.
   - A new file's intro (Gruntilda's lair, Banjo's house, Spiral Mountain flybys) read `cutscene` through every map.

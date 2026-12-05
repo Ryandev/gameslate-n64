@@ -1,0 +1,634 @@
+import fs from 'node:fs';
+import zlib from 'node:zlib';
+import { AssetOutputSchema, LocationMetaSchema, selectMapLayer, worldToMapPoint, type AssetOutput } from '@gameslate/sdk';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { readRom } from '../rom.js';
+import { projectionFor, svgAt } from '../topdown.js';
+import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
+import { assetReader, unzipAsset, US_ASSETS, type AssetSegment } from './asset-table.js';
+import { bkExtractor } from './assets.js';
+import { readModelCollision, surfaceKind, type BkSurface, type Vec3 } from './collision.js';
+import { mapReader, type BkMap } from './map-reader.js';
+import { mapToLocation } from './map.js';
+import { MAP_MODELS } from './map-models.js';
+import { BK_LOCATIONS } from './maps.js';
+import { readSetupExits, SETUP_ASSET_BASE, type BkExit } from './setup.js';
+
+/* ---------- hand-made bytes ---------- */
+
+const file = (name: string, bytes: Uint8Array) => ({
+    name,
+    size: bytes.length,
+    read: (offset: number, length: number) => bytes.subarray(offset, offset + length),
+});
+
+const concat = (parts: readonly Uint8Array[]) => {
+    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let at = 0;
+    for (const p of parts) {
+        out.set(p, at);
+        at += p.length;
+    }
+    return out;
+};
+
+const s32s = (...ws: number[]) => {
+    const out = new Uint8Array(ws.length * 4);
+    ws.forEach((w, i) => new DataView(out.buffer).setInt32(i * 4, w));
+    return out;
+};
+
+/** A compressed asset as the game stores it: 0x11 0x72, the unpacked size (BE), raw DEFLATE. */
+const zipped = (bytes: Uint8Array) => {
+    const head = new Uint8Array(6);
+    new DataView(head.buffer).setUint16(0, 0x1172);
+    new DataView(head.buffer).setUint32(2, bytes.length);
+    return concat([head, new Uint8Array(zlib.deflateRawSync(bytes))]);
+};
+
+/** An assets segment: the count, the table (offset, flags) with one entry past the last asset, the data. */
+function segmentBytes(assets: ReadonlyArray<{ bytes: Uint8Array; flags?: number }>): Uint8Array {
+    const count = assets.length + 1;
+    const table = new Uint8Array(SIZES.AssetROMHead + count * SIZES.AssetFileMeta);
+    const v = new DataView(table.buffer);
+    v.setUint32(O['AssetROMHead.count'], count);
+    let offset = 0;
+    for (let i = 0; i < count; i++) {
+        const at = SIZES.AssetROMHead + i * SIZES.AssetFileMeta;
+        v.setUint32(at + O['AssetFileMeta.offset'], offset);
+        v.setUint16(at + O['AssetFileMeta.compFlag'], assets[i]?.flags ?? 0);
+        offset += assets[i]?.bytes.length ?? 0;
+    }
+    return concat([table, ...assets.map(a => a.bytes)]);
+}
+
+/**
+ * A z64 ROM with this game code: the header, then an assets segment where the US 1.0 ROM has
+ * it; padded to the US segment's end when `full`, so the extractor can read it there.
+ */
+function romWith(segment: Uint8Array, code = 'NBKE', version = 0, full = false): { rom: Uint8Array; segment: AssetSegment } {
+    const head = new Uint8Array(US_ASSETS.start);
+    new DataView(head.buffer).setUint32(0, 0x80371240);
+    head.set([...code].map(c => c.charCodeAt(0)), 0x3b);
+    head[0x3f] = version;
+    const rom = new Uint8Array(full ? US_ASSETS.start + US_ASSETS.size : US_ASSETS.start + segment.length);
+    rom.set(concat([head, segment]));
+    return { rom, segment: { start: US_ASSETS.start, size: segment.length } };
+}
+
+interface TriSpec {
+    v: [number, number, number];
+    flags?: number;
+}
+
+/** A BKModelBin: the header, its vertex list, then a collision list whose cells name these runs of triangles. */
+function modelBytes(vertices: readonly Vec3[], cells: ReadonlyArray<readonly TriSpec[]>): Uint8Array {
+    const vtx = SIZES.BKModelBin;
+    const list = vtx + SIZES.BKVertexList + vertices.length * SIZES.Vtx;
+    const cellsAt = list + O['BKCollisionList.data'];
+    const tris = cells.flat();
+    const trisAt = cellsAt + cells.length * SIZES.BKCollisionGeometry;
+    const out = new Uint8Array(trisAt + tris.length * SIZES.BKCollisionTriangle);
+    const v = new DataView(out.buffer);
+    v.setInt32(O['BKModelBin.vtx_list_offset'], vtx);
+    v.setInt32(O['BKModelBin.collision_list_offset'], list);
+    v.setInt16(vtx + O['BKVertexList.count'], vertices.length);
+    vertices.forEach(([x, y, z], i) => {
+        const at = vtx + O['BKVertexList.vertices'] + i * SIZES.Vtx + O['Vtx_t.ob'];
+        v.setInt16(at, x);
+        v.setInt16(at + 2, y);
+        v.setInt16(at + 4, z);
+    });
+    v.setInt16(list + O['BKCollisionList.geo_count'], cells.length);
+    v.setInt16(list + O['BKCollisionList.tri_count'], tris.length);
+    let first = 0;
+    cells.forEach((cell, i) => {
+        const at = cellsAt + i * SIZES.BKCollisionGeometry;
+        v.setInt16(at + O['BKCollisionGeometry.start_tri_index'], first);
+        v.setInt16(at + O['BKCollisionGeometry.tri_count'], cell.length);
+        first += cell.length;
+    });
+    tris.forEach((t, i) => {
+        const at = trisAt + i * SIZES.BKCollisionTriangle;
+        t.v.forEach((index, k) => v.setInt16(at + O['BKCollisionTriangle.unk0'] + k * 2, index));
+        v.setUint32(at + O['BKCollisionTriangle.flags'], t.flags ?? 0);
+    });
+    return out;
+}
+
+/* a ground square at y 0 from (0, 0) to (1000, 1000), wound to face up, a raised floor and an upright */
+const VERTICES: Vec3[] = [
+    [0, 0, 0],
+    [0, 0, 1000],
+    [1000, 0, 0],
+    [1000, 0, 1000],
+    [0, 200, 0],
+    [0, 200, 300],
+    [300, 200, 0],
+    [0, 300, 0],
+];
+const UP_A: [number, number, number] = [0, 1, 2];
+const UP_B: [number, number, number] = [1, 3, 2];
+const RAISED: [number, number, number] = [4, 5, 6];
+const UPRIGHT: [number, number, number] = [0, 2, 7];
+const DOWN: [number, number, number] = [0, 2, 1];
+
+const WATER_FLAG = 0x20000;
+const TWO_SIDED = 0x10000;
+const PLAYER_PASSES = 0x400000;
+
+/** A node prop: position, the category in bits 1–6 of the u16 at +6 (under a 9-bit radius), the actor. */
+function nodeBytes(category: number, actor: number, xyz: Vec3, radius = 0x1ff): Uint8Array {
+    const out = new Uint8Array(SIZES.NodeProp);
+    const v = new DataView(out.buffer);
+    xyz.forEach((c, i) => v.setInt16(O['NodeProp.position'] + i * 2, c));
+    v.setUint16(6, (radius << 7) | (category << 1) | 1);
+    v.setUint16(O['NodeProp.actorId'], actor);
+    return out;
+}
+
+const bytes = (...parts: ReadonlyArray<number | Uint8Array>) => concat(parts.map(p => (typeof p === 'number' ? new Uint8Array([p]) : p)));
+
+const EXIT_CATEGORY = 6;
+/** The cubes section with one cell (bounds 0..0) holding `cell`, then the end. */
+const oneCell = (...cell: ReadonlyArray<number | Uint8Array>) => bytes(1, 1, s32s(0, 0, 0, 0, 0, 0), ...cell, 1, 0);
+/** A cell's props: these node props, and no other props. */
+const props = (...nodes: Uint8Array[]) => bytes(3, 0x0a, nodes.length, 0x0b, ...nodes, 0x08, 0, 0x09);
+
+const SM_SETUP = oneCell(props(nodeBytes(EXIT_CATEGORY, C.ACTOR_1CD_UNKNOWN, [100, 0, 900]), nodeBytes(EXIT_CATEGORY, C.ACTOR_1_UNKNOWN, [500, 20, 400])));
+
+/** A ROM whose Spiral Mountain is the test model (opaque) and a translucent one, every other asset empty. */
+function syntheticRom(opts: { xlu?: Uint8Array; setup?: Uint8Array; full?: boolean } = {}): { rom: Uint8Array; segment: AssetSegment } {
+    const opaque = modelBytes(VERTICES, [[{ v: UP_A }, { v: UP_B }]]);
+    const xlu = opts.xlu ?? modelBytes(VERTICES, [[{ v: RAISED, flags: WATER_FLAG }]]);
+    const assets = new Map<number, { bytes: Uint8Array; flags?: number }>([
+        [C.ASSET_14CF_MODEL_SM_SPIRAL_MOUNTAIN_OPA, { bytes: zipped(opaque), flags: 1 }],
+        [C.ASSET_14D0_MODEL_SM_SPIRAL_MOUNTAIN_XLU, { bytes: xlu }],
+        [SETUP_ASSET_BASE + C.MAP_1_SM_SPIRAL_MOUNTAIN, { bytes: opts.setup ?? SM_SETUP }],
+        /* a map with no translucent model */
+        [C.ASSET_1473_MODEL_TTC_SHARKFOOD_ISLAND_OPA, { bytes: modelBytes(VERTICES, [[{ v: UP_A }]]) }],
+        [SETUP_ASSET_BASE + C.MAP_8F_TTC_SHARKFOOD_ISLAND, { bytes: oneCell(props()) }],
+    ]);
+    const last = Math.max(...assets.keys());
+    return romWith(segmentBytes(Array.from({ length: last + 1 }, (_, i) => assets.get(i) ?? { bytes: new Uint8Array() })), 'NBKE', 0, opts.full);
+}
+
+/* ---------- the readers ---------- */
+
+describe('the assets segment (assetcache_get)', () => {
+    it('reads asset i from entry i to i + 1, unpacking a compressed one', () => {
+        const { rom, segment } = romWith(segmentBytes([{ bytes: new Uint8Array([1, 2]) }, { bytes: zipped(new Uint8Array([7, 8, 9])), flags: 1 }]));
+        const asset = assetReader(rom, segment);
+        expect([...asset(0)]).toEqual([1, 2]);
+        expect([...asset(1)]).toEqual([7, 8, 9]);
+    });
+
+    it('refuses an empty asset, one past the table, and a segment past the ROM', () => {
+        const { rom, segment } = romWith(segmentBytes([{ bytes: new Uint8Array() }, { bytes: new Uint8Array([1]) }]));
+        const asset = assetReader(rom, segment);
+        expect(() => asset(0)).toThrow(/asset 0 is empty/);
+        expect(() => asset(2)).toThrow(/no asset 2 \(the table has 2\)/);
+        expect(() => assetReader(rom, { ...segment, size: segment.size + 1 })).toThrow(/ends at \d+, past the ROM/);
+    });
+
+    it('refuses a table going backwards, an unknown flag, and assets or a table past the segment', () => {
+        const backwards = segmentBytes([{ bytes: new Uint8Array([1]) }, { bytes: new Uint8Array([2]) }]);
+        new DataView(backwards.buffer).setUint32(SIZES.AssetROMHead + SIZES.AssetFileMeta + O['AssetFileMeta.offset'], 5);
+        expect(() => assetReader(...romArgs(backwards))).toThrow(/asset 2 starts at 2, before asset 1/);
+        expect(() => assetReader(...romArgs(segmentBytes([{ bytes: new Uint8Array([1]), flags: 2 }])))).toThrow(/asset 0 has flags 2/);
+        const short = segmentBytes([{ bytes: new Uint8Array([1, 2, 3]) }]);
+        expect(() => assetReader(...romArgs(short, short.length - 1))).toThrow(/the assets run past their segment/);
+        expect(() => assetReader(...romArgs(short, SIZES.AssetROMHead))).toThrow(/an asset table of 2 entries runs past/);
+    });
+
+    it('unpacks a compressed asset, and refuses one without the magic or with another size', () => {
+        expect([...unzipAsset(zipped(new Uint8Array([4, 5, 6])), 'it')]).toEqual([4, 5, 6]);
+        const wrong = zipped(new Uint8Array([4, 5, 6]));
+        wrong[5] = 4;
+        expect(() => unzipAsset(wrong, 'it')).toThrow(/it unpacks to 3 bytes, its header says 4/);
+        const magic = zipped(new Uint8Array([4]));
+        magic[1] = 0x73;
+        expect(() => unzipAsset(magic, 'it')).toThrow(/doesn't start with the compression magic/);
+        expect(() => unzipAsset(new Uint8Array(3), 'it')).toThrow(/too short/);
+    });
+});
+
+/** A ROM around a segment, its size cut to `size` when given. */
+function romArgs(segment: Uint8Array, size?: number): [Uint8Array, AssetSegment] {
+    const { rom, segment: s } = romWith(segment);
+    return [rom, { ...s, size: size ?? s.size }];
+}
+
+describe('map models (mapModel.c collision)', () => {
+    it.each([
+        ['wound to face up', [[0, 0, 0], [0, 0, 1], [1, 0, 0]], 0, 'floor'],
+        ['the same, with a water bit', [[0, 0, 0], [0, 0, 1], [1, 0, 0]], WATER_FLAG, 'water'],
+        ['wound the other way', [[0, 0, 0], [1, 0, 0], [0, 0, 1]], 0, 'ceiling'],
+        ['wound the other way, two-sided', [[0, 0, 0], [1, 0, 0], [0, 0, 1]], TWO_SIDED, 'floor'],
+        ['upright', [[0, 0, 0], [1, 0, 0], [0, 1, 0]], 0, 'wall'],
+        /* ny = 1/hypot(1, 2.1) ≈ 0.43, just under the 0.432 floor normal */
+        ['just too steep to stand on', [[0, 0, 0], [0, 0, 10], [10, 21, 0]], 0, 'wall'],
+        /* ny = 1/hypot(1, 2.08) ≈ 0.433 */
+        ['just shallow enough to stand on', [[0, 0, 0], [0, 0, 100], [100, 208, 0]], 0, 'floor'],
+        ['with no area', [[0, 0, 0], [1, 1, 1], [2, 2, 2]], 0, null],
+        ['facing up with water bit 0x40000', [[0, 0, 0], [0, 0, 1], [1, 0, 0]], 0x40000, 'water'],
+        ['facing up with water bit 0x80000', [[0, 0, 0], [0, 0, 1], [1, 0, 0]], 0x80000, 'water'],
+        ['facing up with water bit 0x100000', [[0, 0, 0], [0, 0, 1], [1, 0, 0]], 0x100000, 'water'],
+        ['facing up with 0x200000, outside the water bits', [[0, 0, 0], [0, 0, 1], [1, 0, 0]], 0x200000, 'floor'],
+        /* Banjo's wall and ceiling queries pass through water: nothing to draw */
+        ['upright water', [[0, 0, 0], [1, 0, 0], [0, 1, 0]], WATER_FLAG, null],
+        ['water facing down', [[0, 0, 0], [1, 0, 0], [0, 0, 1]], WATER_FLAG, null],
+    ])('calls a triangle %s a %s', (_, corners, flags, kind) => {
+        const t: readonly [Vec3, Vec3, Vec3] = [
+            [corners[0]?.[0] ?? 0, corners[0]?.[1] ?? 0, corners[0]?.[2] ?? 0],
+            [corners[1]?.[0] ?? 0, corners[1]?.[1] ?? 0, corners[1]?.[2] ?? 0],
+            [corners[2]?.[0] ?? 0, corners[2]?.[1] ?? 0, corners[2]?.[2] ?? 0],
+        ];
+        expect(surfaceKind(t, flags)).toBe(kind);
+    });
+
+    it("reads each triangle once though cells repeat it, and leaves out what the player passes through", () => {
+        const model = modelBytes(VERTICES, [
+            [{ v: UP_A }, { v: UPRIGHT }],
+            [{ v: UP_A }, { v: UP_B, flags: PLAYER_PASSES }, { v: DOWN }, { v: RAISED, flags: WATER_FLAG }],
+        ]);
+        expect(readModelCollision(model)?.map(s => [s.kind, s.corners[0]])).toEqual([
+            ['floor', VERTICES[0]],
+            ['wall', VERTICES[0]],
+            ['ceiling', VERTICES[0]],
+            ['water', VERTICES[4]],
+        ]);
+    });
+
+    it('keeps two triangles on the same corners with other flags', () => {
+        const model = modelBytes(VERTICES, [[{ v: UP_A }, { v: UP_A, flags: WATER_FLAG }]]);
+        expect(readModelCollision(model)?.map(s => s.kind)).toEqual(['floor', 'water']);
+    });
+
+    it('reads a model with no collision list as none', () => {
+        const model = modelBytes(VERTICES, [[{ v: UP_A }]]);
+        new DataView(model.buffer).setInt32(O['BKModelBin.collision_list_offset'], 0);
+        expect(readModelCollision(model)).toBeNull();
+    });
+
+    it('refuses a vertex past the list, a cell naming triangles past the list, and lists past the model', () => {
+        expect(() => readModelCollision(modelBytes(VERTICES, [[{ v: [0, 1, 8] }]]))).toThrow(/vertex 8 of 8/);
+        const cell = modelBytes(VERTICES, [[{ v: UP_A }]]);
+        const list = new DataView(cell.buffer).getInt32(O['BKModelBin.collision_list_offset']);
+        new DataView(cell.buffer).setInt16(list + O['BKCollisionList.data'] + O['BKCollisionGeometry.tri_count'], 2);
+        expect(() => readModelCollision(cell)).toThrow(/collision cell 0 names triangles 0\.\.2 of 1/);
+        const cut = modelBytes(VERTICES, [[{ v: UP_A }]]);
+        expect(() => readModelCollision(cut.subarray(0, cut.length - 1))).toThrow(/triangles \(12 bytes at \d+\) runs past the model/);
+        expect(() => readModelCollision(new Uint8Array(8))).toThrow(/header/);
+    });
+});
+
+describe('setup files (gsworld_load, the cube code)', () => {
+    it('finds exits by category and actor, in file order, across cells and their skipped records', () => {
+        const setup = bytes(
+            1,
+            1,
+            /* four cells: 1 in x, 2 in y, 2 in z */
+            s32s(0, 0, 0, 0, 1, 1),
+            /* cell 0: a 6-word record, a 3-word record, props with no node list and two props */
+            0,
+            s32s(1, 2, 3, 4, 5, 6),
+            2,
+            s32s(1, 2, 3),
+            3,
+            0x08,
+            2,
+            0x09,
+            new Uint8Array(2 * SIZES.Prop),
+            1,
+            /* cell 1: other nodes: an exit, another category with an exit's actor, and a node of another actor */
+            3,
+            0x06,
+            3,
+            0x07,
+            nodeBytes(EXIT_CATEGORY, C.ACTOR_15_UNKNOWN, [-5, 6, -7]),
+            nodeBytes(EXIT_CATEGORY + 1, C.ACTOR_1_UNKNOWN, [1, 1, 1]),
+            nodeBytes(EXIT_CATEGORY, C.ACTOR_2_UNKNOWN + 0x40, [2, 2, 2]),
+            1,
+            /* cell 2: empty; cell 3: an exit */
+            1,
+            props(nodeBytes(EXIT_CATEGORY, C.ACTOR_1_UNKNOWN, [8, 9, 10])),
+            1,
+            0,
+        );
+        expect(readSetupExits(setup)).toEqual([
+            { exit: 3, x: -5, y: 6, z: -7 },
+            { exit: 1, x: 8, y: 9, z: 10 },
+        ]);
+    });
+
+    it('reads category as bits 1–6 whatever the radius above it', () => {
+        expect(readSetupExits(oneCell(props(nodeBytes(EXIT_CATEGORY, C.ACTOR_1_UNKNOWN, [0, 0, 0], 0))))).toHaveLength(1);
+        expect(readSetupExits(oneCell(props(nodeBytes(EXIT_CATEGORY | 0x20, C.ACTOR_1_UNKNOWN, [0, 0, 0], 0))))).toHaveLength(0);
+    });
+
+    /* player_spawnAtMapExit returns for exit 0x65 before placing the player */
+    it("leaves out exit 0x65's marker, which never places Banjo", () => {
+        expect(readSetupExits(oneCell(props(nodeBytes(EXIT_CATEGORY, C.ACTOR_379_UNKNOWN, [0, 0, 0]))))).toEqual([]);
+    });
+
+    it('skips sections 2 before the cubes, and allows a missing list indicator only for an empty list', () => {
+        const empty = bytes(2, 1, 1, s32s(0, 0, 0, 0, 0, 0), 3, 0x0a, 0, 0x08, 0, 1, 0);
+        expect(readSetupExits(empty)).toEqual([]);
+        expect(() => readSetupExits(bytes(1, 1, s32s(0, 0, 0, 0, 0, 0), 3, 0x0a, 1, 0x08, 0, 1, 0))).toThrow(/1 node props without their list/);
+        expect(() => readSetupExits(bytes(1, 1, s32s(0, 0, 0, 0, 0, 0), 3, 0x08, 2, 1, 0))).toThrow(/2 props without their list/);
+    });
+
+    it("refuses a count past a cell's 6-bit field", () => {
+        expect(() => readSetupExits(bytes(1, 1, s32s(0, 0, 0, 0, 0, 0), 3, 0x0a, 64, 0x0b))).toThrow(/64 node props in a cell, more than its 63 hold/);
+        expect(() => readSetupExits(bytes(1, 1, s32s(0, 0, 0, 0, 0, 0), 3, 0x08, 64, 0x09))).toThrow(/64 props in a cell/);
+        const full = bytes(1, 1, s32s(0, 0, 0, 0, 0, 0), 3, 0x08, 63, 0x09, new Uint8Array(63 * SIZES.Prop), 1, 0);
+        expect(readSetupExits(full)).toEqual([]);
+    });
+
+    it('refuses a file with no cubes, a stray byte, cubes without bounds, and one cut short', () => {
+        expect(() => readSetupExits(bytes(0))).toThrow(/no cubes section/);
+        expect(() => readSetupExits(bytes(4))).toThrow(/a section before the cubes starts with byte 4/);
+        expect(() => readSetupExits(bytes(1, 2))).toThrow(/the cubes have no bounds/);
+        expect(() => readSetupExits(bytes(1, 1, s32s(0, 0, 0, 0, 0, 0), 9))).toThrow(/a cell record starts with byte 9/);
+        expect(() => readSetupExits(bytes(1, 1, s32s(0, 0, 0, -1, 0, 0)))).toThrow(/cubes from 0,0,0 to -1,0,0/);
+        expect(() => readSetupExits(bytes(1, 1, s32s(0, 0, 0, 0, 0, 0), 1, 5))).toThrow(/the cubes don't end where they should/);
+        expect(() => readSetupExits(SM_SETUP.subarray(0, 40))).toThrow(/run past its end|mid-record/);
+    });
+});
+
+describe('maps from the ROM (mapModel_init, gsworld_load)', () => {
+    it("collides with both of the map's models and reads its exits", () => {
+        const { rom, segment } = syntheticRom();
+        const map = mapReader(rom, segment)(C.MAP_1_SM_SPIRAL_MOUNTAIN);
+        expect(map.surfaces.map(s => s.kind)).toEqual(['floor', 'floor', 'water']);
+        expect(map.exits).toEqual([
+            { exit: 0x5b, x: 100, y: 0, z: 900 },
+            { exit: 1, x: 500, y: 20, z: 400 },
+        ]);
+    });
+
+    it('takes a translucent model without collision as nothing, and refuses an opaque one without it or a map with no model', () => {
+        const none = modelBytes(VERTICES, [[{ v: UP_A }]]);
+        new DataView(none.buffer).setInt32(O['BKModelBin.collision_list_offset'], 0);
+        const { rom, segment } = syntheticRom({ xlu: none });
+        expect(mapReader(rom, segment)(C.MAP_1_SM_SPIRAL_MOUNTAIN).surfaces).toHaveLength(2);
+        expect(() => mapReader(rom, segment)(C.MAP_91_FILE_SELECT)).toThrow(/map 145 has no map model/);
+        expect(() => mapReader(rom, segment)(C.MAP_2_MM_MUMBOS_MOUNTAIN)).toThrow(/is empty/);
+    });
+
+    it('reads a map with no translucent model from its opaque one', () => {
+        const { rom, segment } = syntheticRom();
+        expect(mapReader(rom, segment)(C.MAP_8F_TTC_SHARKFOOD_ISLAND)).toEqual({ surfaces: [{ kind: 'floor', corners: UP_A.map(i => VERTICES[i]) }], exits: [] });
+    });
+
+    it('has the models of every place the extractor lists', () => {
+        for (const p of BK_LOCATIONS) expect([p.slug, MAP_MODELS.has(p.mapId)]).toEqual([p.slug, true]);
+    });
+});
+
+/* ---------- the map ---------- */
+
+const MAP: BkMap = {
+    /* the raised floor first, so only sorting draws it last */
+    surfaces: [RAISED, UP_A, UP_B, UPRIGHT, DOWN].flatMap(v => readModelCollision(modelBytes(VERTICES, [[{ v }]])) ?? []),
+    exits: [
+        { exit: 0x5b, x: 100, y: 0, z: 900 },
+        { exit: 1, x: 500, y: 20, z: 400 },
+        { exit: 0x5b, x: 900, y: 0, z: 100 },
+    ],
+};
+
+/* the direction a projected heading points, clockwise from up, as the drawing shows it */
+const drawnAngle = (du: number, dv: number) => ((((Math.atan2(du, -dv) * 180) / Math.PI) % 360) + 360) % 360;
+
+/** A flat triangle at height y, `at` along x. */
+const flat = (kind: BkSurface['kind'], y: number, at = 0): BkSurface => ({
+    kind,
+    corners: [
+        [at, y, 0],
+        [at, y, 100],
+        [at + 100, y, 0],
+    ],
+});
+
+const BANDS = ['#33402c', '#46583b', '#5c714c', '#768d61'];
+const WATER = '#2f6f9f';
+
+describe('the Banjo-Kazooie map (map.ts)', () => {
+    const { drawing, location } = mapToLocation({ id: 'sm-spiral-mountain', name: 'Spiral Mountain' }, MAP);
+    const map = location.map;
+    const layer = map?.layers[0];
+    if (!map || !layer) throw new Error('no map');
+
+    it('draws the map on one layer, whatever room is reported', () => {
+        expect(LocationMetaSchema.safeParse(location).success).toBe(true);
+        expect(map.layers.map(l => [l.id, l.rooms, l.svg])).toEqual([['sm-spiral-mountain', [], 'maps/sm-spiral-mountain.svg']]);
+        expect(selectMapLayer(map, { x: 0, y: 0, z: 0, headingDeg: 0 }, null, 0).layerId).toBe('sm-spiral-mountain');
+        for (const roomId of [0, 7]) expect(selectMapLayer(map, { x: 0, y: 0, z: 0, headingDeg: 0, roomId }, null, 0).layerId).toBe('sm-spiral-mountain');
+    });
+
+    /* Banjo at yaw θ moves along (sin θ, cos θ): the drawn heading must point where he goes */
+    it.each([0, 30, 90, 183, 315])('points the arrow where Banjo at %i° walks', deg => {
+        const rad = (deg * Math.PI) / 180;
+        const from = { x: 500, y: 0, z: 500, headingDeg: deg };
+        const to = { ...from, x: from.x + 100 * Math.sin(rad), z: from.z + 100 * Math.cos(rad) };
+        const a = worldToMapPoint(layer, from);
+        const b = worldToMapPoint(layer, to);
+        expect(a.screenHeadingDeg).toBeCloseTo(drawnAngle(b.u - a.u, b.v - a.v) % 360, 6);
+    });
+
+    it('pins every exit node by exit, a repeated exit included, on the drawing', () => {
+        expect(layer.landmarks.map(l => [l.id, l.label, l.world])).toEqual([
+            ['exit-1', 'Entrance 1', [500, 20, 400]],
+            ['exit-91', 'Entrance 91', [100, 0, 900]],
+            ['exit-91-2', 'Entrance 91', [900, 0, 100]],
+        ]);
+        for (const l of layer.landmarks) {
+            const p = worldToMapPoint(layer, { x: l.world[0], y: l.world[1], z: l.world[2], headingDeg: 0 });
+            expect([p.u >= 0 && p.u <= map.viewBox[0] + 1e-6, p.v >= 0 && p.v <= map.viewBox[1] + 1e-6]).toEqual([true, true]);
+        }
+    });
+
+    it('adds corners on the drawing to a map with fewer than three exits', () => {
+        const one = mapToLocation({ id: 'x', name: 'X' }, { ...MAP, exits: [{ exit: 2, x: 500, y: 0, z: 500 }] }).location.map?.layers[0];
+        expect(one?.landmarks.map(l => l.id)).toEqual(['exit-2', 'corner_0', 'corner_1']);
+    });
+
+    it('draws ground low to high, walls as lines over it, and leaves ceilings out of the drawing', () => {
+        const fills = drawing.layers.filter(l => l.fill);
+        expect(fills.map(l => [l.fill, l.paths.length])).toEqual([
+            [BANDS[0], 1],
+            [BANDS[1], 1],
+            [BANDS[2], 1],
+        ]);
+        const plane = (v: Vec3): [number, number, number] => [v[0], v[1], v[2]];
+        const p = projectionFor(MAP.surfaces.filter(t => t.kind !== 'ceiling').flatMap(t => t.corners.map(plane)));
+        const raised = `M${RAISED.map(i => svgAt(p, plane(VERTICES[i] ?? [0, 0, 0]))).join('L')}Z`;
+        expect(fills.at(-1)?.paths).toEqual([raised]);
+        const upright = `M${UPRIGHT.map(i => svgAt(p, plane(VERTICES[i] ?? [0, 0, 0]))).join('L')}Z`;
+        expect(drawing.layers.at(-1)).toMatchObject({ stroke: expect.any(String), paths: [upright] });
+        expect(drawing.layers).toHaveLength(fills.length + 1);
+    });
+
+    it('draws water in its own colour among the floors by height, under ground at the same height', () => {
+        const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces: [flat('floor', 200, 300), flat('water', 200), flat('floor', 0)], exits: [] });
+        expect(d.layers.map(l => l.fill)).toEqual([BANDS[0], WATER, BANDS[2]]);
+    });
+
+    it('draws a run of one colour as one layer', () => {
+        const surfaces = [flat('floor', 0), flat('water', 100), flat('water', 150, 300), flat('floor', 200)];
+        const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces, exits: [] });
+        expect(d.layers.map(l => [l.fill, l.paths.length])).toEqual([
+            [BANDS[0], 1],
+            [WATER, 2],
+            [BANDS[3], 1],
+        ]);
+    });
+
+    it('draws as many colour runs as a drawing holds, with the walls', () => {
+        const striped = Array.from({ length: 99 }, (_, i) => flat(i % 2 === 0 ? 'water' : 'floor', i));
+        const wall: BkSurface = { kind: 'wall', corners: [[0, 0, 0], [100, 0, 0], [0, 100, 0]] };
+        const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces: [...striped, wall], exits: [] });
+        expect(AssetOutputSchema.safeParse({ kind: 'floorplan', id: 'x', drawing: d }).success).toBe(true);
+        expect(d.layers).toHaveLength(100);
+    });
+
+    it('refuses more colour runs than a drawing holds, and a map with nothing but ceilings', () => {
+        const striped = Array.from({ length: 100 }, (_, i) => flat(i % 2 === 0 ? 'water' : 'floor', i));
+        expect(() => mapToLocation({ id: 'x', name: 'X' }, { surfaces: striped, exits: [] })).toThrow(/100 floor layers: more than the drawing holds/);
+        expect(() => mapToLocation({ id: 'x', name: 'X' }, { surfaces: [{ ...flat('ceiling', 0) }], exits: [] })).toThrow(/x: nothing to draw/);
+    });
+});
+
+describe('the Banjo-Kazooie extractor', () => {
+    const rom = () => file('bk.z64', syntheticRom({ full: true }).rom);
+
+    it('lists every place the game draws, and builds one from the ROM', () => {
+        const extractor = bkExtractor();
+        expect(extractor.listAssets([rom()], 'files').assets.map(a => a.id)).toEqual(BK_LOCATIONS.map(p => p.slug));
+        const outputs = extractor.buildAsset('sm-spiral-mountain', [rom()]);
+        for (const o of outputs) expect(AssetOutputSchema.safeParse(o).success).toBe(true);
+        expect(outputs.map(o => [o.kind, o.id])).toEqual([
+            ['floorplan', 'sm-spiral-mountain'],
+            ['location', 'sm-spiral-mountain'],
+        ]);
+    });
+
+    it('reads a second ROM given to the same extractor, not the first one again', () => {
+        const extractor = bkExtractor();
+        const exitsOf = (outputs: AssetOutput[]) => locationOf(outputs).layers[0]?.landmarks.filter(l => l.kind === 'entry').map(l => l.id);
+        expect(exitsOf(extractor.buildAsset('sm-spiral-mountain', [rom()]))).toEqual(['exit-1', 'exit-91']);
+        const other = file('other.z64', syntheticRom({ full: true, setup: oneCell(props(nodeBytes(EXIT_CATEGORY, C.ACTOR_2_UNKNOWN, [1, 2, 3]))) }).rom);
+        expect(exitsOf(extractor.buildAsset('sm-spiral-mountain', [other]))).toEqual(['exit-2']);
+    });
+
+    it('refuses a ROM too short to hold the assets segment', () => {
+        expect(() => bkExtractor().buildAsset('sm-spiral-mountain', [file('bk.z64', syntheticRom().rom)])).toThrow(/past the ROM/);
+    });
+
+    it('says why it has nothing to build without the US 1.0 ROM, and refuses a place it does not map', () => {
+        const extractor = bkExtractor();
+        expect(extractor.listAssets([file('pal.z64', romWith(new Uint8Array(), 'NBKP', 0).rom)], 'files').notes[0]).toMatch(/NBKP\.0; maps are built from the US 1\.0 ROM/);
+        expect(extractor.listAssets([], 'files').notes[0]).toMatch(/No Banjo-Kazooie ROM found/);
+        expect(extractor.listAssets([file('sm64.z64', romWith(new Uint8Array(), 'NSME', 0).rom)], 'files').notes[0]).toMatch(/No Banjo-Kazooie ROM found/);
+        expect(() => extractor.buildAsset('file-select', [rom()])).toThrow(/no Banjo-Kazooie place file-select/);
+        expect(() => extractor.buildAsset('sm-spiral-mountain', [file('pal.z64', romWith(new Uint8Array(), 'NBKP', 0).rom)])).toThrow(/no Banjo-Kazooie \(US 1\.0\) ROM/);
+    });
+});
+
+/* ---------- the player's ROM ---------- */
+
+/*
+ * Against the player's own US 1.0 ROM, when given: BK_ROM=<.z64>. Nothing read from it is
+ * committed: the exits and heights below are read from the ROM in the test.
+ */
+const ROM_PATH = process.env.BK_ROM;
+/* inside Clanker, exit 7 has nothing drawn under it (README, Known Gaps) */
+const NOTHING_UNDER: ReadonlySet<string> = new Set(['cc-inside-clanker:7']);
+/*
+ * Most exits stand on the ground, a few units into it at most (Banjo is put on the floor he is
+ * over); some are drop-ins well above it (MMM's rooms, RBB's cabins), so only most are held to this.
+ */
+const EXIT_INTO_GROUND = 10;
+const EXIT_ABOVE_GROUND = 60;
+/* the 2026-12-03 live read in Spiral Mountain (README, Verification): Banjo standing */
+const LIVE_SM = { x: 3955, y: -490, z: 6484 };
+
+describe.runIf(ROM_PATH)('a US 1.0 ROM', () => {
+    let built = new Map<string, AssetOutput[]>();
+    let read: (mapId: number) => BkMap = () => {
+        throw new Error('not read');
+    };
+    beforeAll(() => {
+        const rom = new Uint8Array(fs.readFileSync(ROM_PATH ?? ''));
+        const extractor = bkExtractor();
+        built = new Map(BK_LOCATIONS.map(p => [p.slug, extractor.buildAsset(p.slug, [file('bk', rom)])]));
+        read = mapReader(readRom(file('bk', rom)).bytes, US_ASSETS);
+    }, 120_000);
+
+    it('builds every place, schema-valid, with water where Banjo swims', () => {
+        expect(built.size).toBe(BK_LOCATIONS.length);
+        for (const outputs of built.values()) for (const o of outputs) expect(AssetOutputSchema.safeParse(o).success).toBe(true);
+        for (const lake of ['sm-spiral-mountain', 'ttc-treasure-trove-cove', 'cc-clankers-cavern']) {
+            const floorplan = built.get(lake)?.find(o => o.kind === 'floorplan');
+            const fills = floorplan?.kind === 'floorplan' ? floorplan.drawing.layers.map(l => l.fill) : [];
+            expect([lake, fills.includes(WATER)]).toEqual([lake, true]);
+        }
+    });
+
+    it('puts the live Spiral Mountain read on the drawing, standing on a drawn floor', () => {
+        const map = locationOf(built.get('sm-spiral-mountain') ?? []);
+        const only = map.layers[0];
+        if (!only) throw new Error('no layer');
+        const p = worldToMapPoint(only, { ...LIVE_SM, headingDeg: 0 });
+        expect(p.u > 0 && p.u < map.viewBox[0] && p.v > 0 && p.v < map.viewBox[1]).toBe(true);
+        expect(groundDrops(read(C.MAP_1_SM_SPIRAL_MOUNTAIN).surfaces, LIVE_SM).some(dy => Math.abs(dy) <= 1)).toBe(true);
+    });
+
+    /*
+     * The projection check: each exit, read from its map's setup file, lands inside the drawing over
+     * a drawn floor or water; most stand on it (some are drop-ins well above it).
+     */
+    it('puts every exit on the drawing, over a drawn floor or water, and most on it', () => {
+        let checked = 0;
+        let grounded = 0;
+        for (const place of BK_LOCATIONS) {
+            const m = read(place.mapId);
+            const map = locationOf(built.get(place.slug) ?? []);
+            const only = map.layers[0];
+            if (!only) throw new Error(`${place.slug}: no layer`);
+            for (const e of m.exits) {
+                const p = worldToMapPoint(only, { ...e, headingDeg: 0 });
+                expect([place.slug, p.u > 0 && p.u < map.viewBox[0] && p.v > 0 && p.v < map.viewBox[1]]).toEqual([place.slug, true]);
+                const drops = groundDrops(m.surfaces, e);
+                const key = `${place.slug}:${e.exit}`;
+                expect([key, drops.length > 0]).toEqual([key, !NOTHING_UNDER.has(key)]);
+                if (drops.some(dy => dy >= -EXIT_INTO_GROUND && dy <= EXIT_ABOVE_GROUND)) grounded++;
+                checked++;
+            }
+        }
+        expect(checked).toBeGreaterThan(BK_LOCATIONS.length);
+        expect(grounded / checked).toBeGreaterThan(0.7);
+    });
+});
+
+function locationOf(outputs: readonly AssetOutput[]) {
+    const location = outputs.find(o => o.kind === 'location');
+    if (location?.kind !== 'location' || !location.location.map) throw new Error('no location map');
+    return location.location.map;
+}
+
+/** How far a point is above each floor or water triangle under it. */
+function groundDrops(surfaces: readonly BkSurface[], s: Pick<BkExit, 'x' | 'y' | 'z'>): number[] {
+    return surfaces
+        .filter(t => t.kind === 'floor' || t.kind === 'water')
+        .flatMap(({ corners: [a, b, c] }) => {
+            const d = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
+            if (d === 0) return [];
+            const u = ((s.x - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (s.z - a[2])) / d;
+            const v = ((b[0] - a[0]) * (s.z - a[2]) - (s.x - a[0]) * (b[2] - a[2])) / d;
+            if (u < 0 || v < 0 || u + v > 1) return [];
+            return [s.y - (a[1] + u * (b[1] - a[1]) + v * (c[1] - a[1]))];
+        });
+}

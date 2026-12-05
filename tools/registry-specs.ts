@@ -179,7 +179,8 @@ const SPECS = [
     {
         id: 'banjo-kazooie',
         title: 'Banjo-Kazooie',
-        capabilities: [...CAPABILITIES, 'inventory', 'objectives'],
+        /* maps come from the player's ROM (plugin/banjo-kazooie/assets.ts) */
+        capabilities: [...CAPABILITIES, 'map_2d', 'inventory', 'objectives'],
         locations: {
             menus: { name: 'Menus' },
             cutscene: { name: 'Cutscene' },

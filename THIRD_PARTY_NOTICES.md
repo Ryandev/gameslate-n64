@@ -75,6 +75,25 @@ where the code came from. Derived from it:
 - `plugin/diddy-kong-racing/level.ts`: the level header's fields as `level_load` and `init_track`
   use them.
 
+## banjo.decomp/banjo-kazooie
+
+The Banjo-Kazooie decompilation, <https://gitlab.com/banjo.decomp/banjo-kazooie> (commit
+7b6a4c4), by its contributors, dedicated to the public domain under CC0 1.0 Universal
+(<https://creativecommons.org/publicdomain/zero/1.0/>). No notice is required; this one records
+where the code came from. Derived from it:
+
+- `plugin/banjo-kazooie/asset-table.ts`: the assets segment as `assetcache_get` reads it
+  (`src/core2/code_B3A80.c`, `include/assets.h`), and the compressed asset header of
+  `rarezip_get_uncompressed_size` (`src/core1/code_660.c`).
+- `plugin/banjo-kazooie/collision.ts`: the model's collision list as `src/core2/mapModel.c` and
+  `src/core2/code_C4B0.c` read it (`include/core2/model.h`), with the flags the player's queries
+  test (`src/core2/ba/marker.c`) and the floor normal of `func_8029350C`.
+- `plugin/banjo-kazooie/setup.ts`: the setup file as `gsworld_load` (`src/core2/gsworld.c`) and
+  the cube code (`src/core2/gccube.c`, `src/core2/code_A5BC0.c`) read it, with `include/prop.h`,
+  and the exit actors of `nodeprop_getExitActorId`.
+- `plugin/banjo-kazooie/map-models.ts`: each map's models, from `sMapModelDescriptions`
+  (`src/core2/mapModel.c`).
+
 ## n64decomp/sm64
 
 The Super Mario 64 decompilation, <https://github.com/n64decomp/sm64> (commit 9921382), by the

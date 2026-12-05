@@ -244,7 +244,7 @@ function readRaw(memory: GameMemory): BkRaw | null {
 export const bkSource: GamePlugin = {
     gameId: GAME_ID,
     stateSchemaVersion: 2,
-    capabilities: ['location', 'inventory', 'objectives', 'stats', 'chat_chips'],
+    capabilities: ['location', 'inventory', 'objectives', 'stats', 'chat_chips', 'map_2d'],
     /* found by its ROM on an emulator's command line */
     supportedBuildIds: new Map([['NBKE.0', { region: 'bk-us-1.0 (decomp, matching sha1)' }]]),
     executableHints: [],
