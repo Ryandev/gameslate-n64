@@ -1,7 +1,7 @@
 {
   "id": "n64",
   "name": "N64 games in an emulator",
-  "version": "0.37.0",
+  "version": "0.38.0",
   "sdkApi": 3,
   "games": [
     {
@@ -259,6 +259,10 @@
     {
       "id": "pokemon-stadium",
       "title": "Pokémon Stadium"
+    },
+    {
+      "id": "body-harvest",
+      "title": "Body Harvest"
     }
   ]
 }
