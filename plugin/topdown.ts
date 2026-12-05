@@ -32,9 +32,14 @@ export function projectionFor(points: readonly Vec3[]): Projection {
 
 const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
 
+/** A world point in drawing coordinates. */
+export const pxAt = (p: Projection, v: Vec3): [number, number] => [PADDING + (v[0] - p.minX) * p.scale, PADDING + (v[2] - p.minZ) * p.scale];
+
 /** A world point as SVG path coordinates. */
-export const svgAt = (p: Projection, v: Vec3) =>
-    `${fmt(PADDING + (v[0] - p.minX) * p.scale)} ${fmt(PADDING + (v[2] - p.minZ) * p.scale)}`;
+export const svgAt = (p: Projection, v: Vec3) => {
+    const [x, y] = pxAt(p, v);
+    return `${fmt(x)} ${fmt(y)}`;
+};
 
 /** The layer's affine: world x/z to drawing x/y, as svgAt draws them. */
 export const affineOf = (p: Projection): [number, number, number, number, number, number] => [

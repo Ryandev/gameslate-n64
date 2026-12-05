@@ -88,20 +88,24 @@ export interface Mp1Board {
     name: string;
     /** the board-spaces file its overlay passes to `func_80056A08` (`LoadBoardSpaces(0xA, file)`) */
     spacesFile: number;
+    /** the chains in that file that are lists of spaces, not paths players walk */
+    listChains: readonly number[];
+    /** what the map calls the place's mode */
+    act: 'Party board' | 'Mini-Game Stadium';
 }
 
 export const BOARDS: readonly Mp1Board[] = [
-    { index: 0, overlay: 0x36, slug: 'dks-jungle-adventure', name: "DK's Jungle Adventure", spacesFile: 0x45 },
-    { index: 1, overlay: 0x37, slug: 'peachs-birthday-cake', name: "Peach's Birthday Cake", spacesFile: 0x46 },
-    { index: 2, overlay: 0x38, slug: 'yoshis-tropical-island', name: "Yoshi's Tropical Island", spacesFile: 0x47 },
-    { index: 3, overlay: 0x39, slug: 'warios-battle-canyon', name: "Wario's Battle Canyon", spacesFile: 0x48 },
-    { index: 4, overlay: 0x3a, slug: 'luigis-engine-room', name: "Luigi's Engine Room", spacesFile: 0x49 },
-    { index: 5, overlay: 0x3b, slug: 'marios-rainbow-castle', name: "Mario's Rainbow Castle", spacesFile: 0x4a },
-    { index: 6, overlay: 0x3c, slug: 'bowsers-magma-mountain', name: "Bowser's Magma Mountain", spacesFile: 0x4b },
-    { index: 7, overlay: 0x3d, slug: 'eternal-star', name: 'Eternal Star', spacesFile: 0x4c },
+    { index: 0, overlay: 0x36, slug: 'dks-jungle-adventure', name: "DK's Jungle Adventure", spacesFile: 0x45, listChains: [12], act: 'Party board' },
+    { index: 1, overlay: 0x37, slug: 'peachs-birthday-cake', name: "Peach's Birthday Cake", spacesFile: 0x46, listChains: [], act: 'Party board' },
+    { index: 2, overlay: 0x38, slug: 'yoshis-tropical-island', name: "Yoshi's Tropical Island", spacesFile: 0x47, listChains: [], act: 'Party board' },
+    { index: 3, overlay: 0x39, slug: 'warios-battle-canyon', name: "Wario's Battle Canyon", spacesFile: 0x48, listChains: [], act: 'Party board' },
+    { index: 4, overlay: 0x3a, slug: 'luigis-engine-room', name: "Luigi's Engine Room", spacesFile: 0x49, listChains: [], act: 'Party board' },
+    { index: 5, overlay: 0x3b, slug: 'marios-rainbow-castle', name: "Mario's Rainbow Castle", spacesFile: 0x4a, listChains: [], act: 'Party board' },
+    { index: 6, overlay: 0x3c, slug: 'bowsers-magma-mountain', name: "Bowser's Magma Mountain", spacesFile: 0x4b, listChains: [9, 10], act: 'Party board' },
+    { index: 7, overlay: 0x3d, slug: 'eternal-star', name: 'Eternal Star', spacesFile: 0x4c, listChains: [], act: 'Party board' },
     /* ovl_3E_FirstMap (index 8, by way of ovl_35): live, a new file's how-to-play, four CPUs */
-    { index: 8, overlay: 0x3e, slug: 'tutorial-board', name: 'the tutorial board', spacesFile: 0x4d },
-    { index: 9, overlay: 0x7f, slug: 'mini-game-stadium', name: 'Mini-Game Stadium', spacesFile: 0x53 },
+    { index: 8, overlay: 0x3e, slug: 'tutorial-board', name: 'the tutorial board', spacesFile: 0x4d, listChains: [], act: 'Party board' },
+    { index: 9, overlay: 0x7f, slug: 'mini-game-stadium', name: 'Mini-Game Stadium', spacesFile: 0x53, listChains: [], act: 'Mini-Game Stadium' },
 ];
 
 /** the board whose index the game holds; throws on one the board table doesn't have */

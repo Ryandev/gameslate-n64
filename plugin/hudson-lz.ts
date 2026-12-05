@@ -1,4 +1,8 @@
 /* Written from a format description (no reference implementation consulted); MIT. Mario Party 3 archive codec 1: byte-oriented LZSS, 1 KiB ring window, LSB-first flag bytes, absolute match positions. */
+/* It also unpacks Mario Party's (CLBE.0) codec-1 files: that game's routine (func_800171EC) is
+ * Mario Party 3's HuDecodeLZ instruction for instruction, apart from the addresses of its globals
+ * and the ROM-reading helper it calls (compared word by word in the two ROMs; no code was read
+ * into this file, which stays the clean-room implementation). */
 
 const WINDOW_BYTES = 1024;
 const WINDOW_MASK = WINDOW_BYTES - 1;
@@ -22,7 +26,7 @@ export class HuLzError extends Error {
     readonly reason: HuLzErrorReason;
 
     constructor(reason: HuLzErrorReason, message: string) {
-        super(`mp3lz: ${message}`);
+        super(`hudson-lz: ${message}`);
         this.name = 'HuLzError';
         this.reason = reason;
     }
@@ -75,7 +79,7 @@ class Sink {
         for (let k = 0; k < count; k += 1) {
             const byte = this.window[(position + k) & WINDOW_MASK];
             if (byte === undefined) {
-                throw new Error('mp3lz: window index out of range');
+                throw new Error('hudson-lz: window index out of range');
             }
             this.push(byte);
         }
@@ -102,7 +106,7 @@ export function huDecodeLZ(src: Uint8Array, srcOffset: number, outLen: number): 
         throw new HuLzError('limit', `output length ${outLen} is outside 1..${MAX_OUTPUT_BYTES}`);
     }
     if (!Number.isInteger(srcOffset) || srcOffset < 0 || srcOffset > src.length) {
-        throw new RangeError(`mp3lz: source offset ${srcOffset} is outside 0..${src.length}`);
+        throw new RangeError(`hudson-lz: source offset ${srcOffset} is outside 0..${src.length}`);
     }
     const cursor = new ByteCursor(src, srcOffset);
     const sink = new Sink(outLen);
@@ -137,7 +141,7 @@ function readU32BE(src: Uint8Array, offset: number): number {
  */
 export function huDecodeRecord(src: Uint8Array, recordOffset = 0): Uint8Array {
     if (!Number.isInteger(recordOffset) || recordOffset < 0 || recordOffset > src.length) {
-        throw new RangeError(`mp3lz: record offset ${recordOffset} is outside 0..${src.length}`);
+        throw new RangeError(`hudson-lz: record offset ${recordOffset} is outside 0..${src.length}`);
     }
     if (src.length - recordOffset < RECORD_HEADER_BYTES) {
         throw new HuLzError('truncated', 'record shorter than its 8-byte header');

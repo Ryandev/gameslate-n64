@@ -38,7 +38,13 @@ export function readMainfsFile(rom: Rom, layout: MainfsLayout, dir: number, file
     const header = dirBase + u32(rom, dirBase + HEADER_BYTES + file * 4, label);
     const size = u32(rom, header, label);
     const codec = u32(rom, header + 4, label);
-    if (codec === CODEC_LZ) return huDecodeRecord(rom.bytes, header);
+    if (codec === CODEC_LZ) {
+        try {
+            return huDecodeRecord(rom.bytes, header);
+        } catch (e) {
+            throw new Error(`${label}: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
+        }
+    }
     if (codec !== CODEC_STORED) throw new Error(`${label}: unsupported mainfs codec ${codec}`);
     const start = header + FILE_HEADER_BYTES;
     if (start + size > rom.bytes.length) throw new Error(`${label}: stored file runs past the ROM`);

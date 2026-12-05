@@ -44,5 +44,9 @@ describe('readMainfsFile', () => {
         expect(() => readMainfsFile(rom, layout, 1, 3, 'x')).toThrow(/file 0x3 >= 3/);
         expect(() => readMainfsFile(rom, layout, 1, 2, 'x')).toThrow(/unsupported mainfs codec 2/);
         expect(() => readMainfsFile(rom, { ...layout, romOffset: 0x1fe }, 1, 0, 'x')).toThrow(/outside the ROM/);
+        rom.view.setUint32(0x30 + 0x10, 0x200);
+        expect(() => readMainfsFile(rom, layout, 1, 0, 'big')).toThrow(/big: stored file runs past the ROM/);
+        rom.view.setUint32(0x30 + 0x20, 70000);
+        expect(() => readMainfsFile(rom, layout, 1, 1, 'board 0x45')).toThrow(/^board 0x45: hudson-lz: output length 70000/);
     });
 });

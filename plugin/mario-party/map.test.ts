@@ -3,7 +3,7 @@ import { AssetOutputSchema, LocationMetaSchema, worldToMapPoint, type LocationMa
 import { beforeAll, describe, expect, it } from 'vitest';
 import { mp1Extractor } from './assets.js';
 import { BOARDS, getBoard } from './data.js';
-import { boardToLocation, chainJoins, chainSteps, PLAYER_STANDOFF_WORLD, SPACE_FILLS, walkedChains } from './map.js';
+import { boardLandmarks, boardToLocation, chainSteps, COLOURS, looseEnds, PLAYER_STANDOFF_WORLD, SPACE_FILLS, walkedChains } from './map.js';
 import { encodeBoardSpaces, type TestSpace } from './spaces.encode.js';
 import { MP1_MAINFS, parseBoardSpaces, readBoardSpaces, SPACE_TYPE, type Mp1BoardSpaces } from './spaces.js';
 import { readMainfsFile } from '../hudson-mainfs.js';
@@ -44,50 +44,83 @@ const CHAINS = [
     [3, 7, 1],
 ];
 
+const spec = { ...getBoard(0), listChains: [2] };
+const walked = (b: Mp1BoardSpaces) => walkedChains(b, spec.listChains);
+
+/* A straight path of blue spaces `gap` raw units apart, as a board's only chain. */
+const straight = (gap: number) =>
+    board(
+        [0, gap, 2 * gap].map((x): TestSpace => ({ type: SPACE_TYPE.blue, raw: [x, 0, 0] })),
+        [[0, 1, 2]],
+    );
+
 describe('Mario Party board paths', () => {
-    it('draws chains whose steps are steps, not the lists a board keeps as chains', () => {
-        const b = board(LOOP, CHAINS);
-        expect(walkedChains(b)).toEqual([
+    it("draws every chain but the board's list chains", () => {
+        expect(walked(board(LOOP, CHAINS))).toEqual([
             [0, 1, 2, 3, 4],
             [5, 6, 0],
         ]);
     });
 
-    it('takes each step once, in the direction it is walked', () => {
-        expect(chainSteps([[0, 1, 2], [2, 1, 3], [4]])).toEqual([
+    it('refuses a list it was not told of, and a listed chain that steps like a path', () => {
+        /* 750 world is 150 raw */
+        expect(walkedChains(straight(150), [])).toEqual([[0, 1, 2]]);
+        expect(() => walkedChains(straight(151), [])).toThrow(/chain 0 jumps across the board but is not a list chain/);
+        expect(walkedChains(straight(151), [0])).toEqual([]);
+        expect(() => walkedChains(straight(150), [0])).toThrow(/chain 0 is a list chain but steps like a path/);
+    });
+
+    it('takes each step once per direction, the way it is walked', () => {
+        expect(chainSteps([[0, 1, 2], [2, 1, 3], [0, 1], [4]])).toEqual([
             [0, 1],
             [1, 2],
+            [2, 1],
             [1, 3],
         ]);
     });
 
-    it("joins a chain's loose end to the nearest space of another chain within reach", () => {
-        const b = board(LOOP, CHAINS);
-        /* chain 0 ends at 4, 300 world from 5 and 424 from the Start; chain 1 ends on the Start itself */
-        expect(chainJoins(b, walkedChains(b))).toEqual([[4, 5]]);
-        const apart = (gap: number) =>
-            board(
-                [0, 30, 30 + gap, 60 + gap].map((x): TestSpace => ({ type: SPACE_TYPE.blue, raw: [x, 0, 0] })),
-                [
-                    [0, 1],
-                    [2, 3],
-                ],
-            );
-        /* 500 world is 100 raw */
-        expect(chainJoins(apart(100), [[0, 1], [2, 3]])).toEqual([[1, 2]]);
-        expect(chainJoins(apart(101), [[0, 1], [2, 3]])).toEqual([]);
+    it('finds the chain ends where board code takes over: on no other chain, nor earlier on their own', () => {
+        expect(looseEnds([[0, 1, 2, 3, 4], [5, 6, 0]])).toEqual([4]);
+        expect(looseEnds([[0, 1, 2, 0]])).toEqual([]);
+        expect(looseEnds([[0, 1, 2], [3, 2]])).toEqual([]);
+        expect(looseEnds([[0, 1, 2], [7]])).toEqual([2, 7]);
     });
 });
 
 describe('Mario Party board map', () => {
-    const spec = getBoard(0);
     const b = board(LOOP, CHAINS);
     const { drawing, location } = boardToLocation(spec, b);
+    const strokes = (colour: string) => drawing.layers.find(l => l.stroke === colour)?.paths ?? [];
+    /* the 12-gon's first vertex is its centre plus the radius along x */
+    const centreOf = (path: string, radius: number) => {
+        const [x, y] = path.slice(1).split('L')[0]?.split(' ').map(Number) ?? [];
+        if (x === undefined || y === undefined) throw new Error(`no vertex in ${path}`);
+        return [x - radius, y] as const;
+    };
 
-    it('builds a schema-valid drawing and location under the board slug', () => {
+    it('builds a schema-valid drawing and location under the board slug, in its mode', () => {
         expect(() => AssetOutputSchema.parse({ kind: 'floorplan', id: spec.slug, drawing })).not.toThrow();
         expect(() => LocationMetaSchema.parse(location)).not.toThrow();
         expect(layerOf(location).svg).toBe('maps/dks-jungle-adventure.svg');
+        expect(location.act).toBe('Party board');
+        const stadium = boardToLocation(getBoard(9), straight(30)).location;
+        expect(stadium.act).toBe('Mini-Game Stadium');
+    });
+
+    it('draws exactly the walked steps as paths, and no list chain', () => {
+        expect(strokes(COLOURS.path)).toHaveLength(chainSteps(walked(b)).length);
+        expect(strokes(COLOURS.path)).toEqual(strokes(COLOURS.pathCurb));
+    });
+
+    it("rings each loose end, where the board's code takes over", () => {
+        const rings = strokes(COLOURS.looseEnd);
+        expect(rings).toHaveLength(1);
+        const corner = b.spaces[4];
+        if (!corner) throw new Error('no space 4');
+        const at = worldToMapPoint(layerOf(location), { x: corner.pos[0], y: 0, z: corner.pos[2], headingDeg: 0 });
+        const [cx, cy] = centreOf(rings[0] ?? '', 10);
+        expect(cx).toBeCloseTo(at.u, 0);
+        expect(cy).toBeCloseTo(at.v, 0);
     });
 
     it('draws one token per visible space, in its kind, and none for invisible ones', () => {
@@ -98,27 +131,33 @@ describe('Mario Party board map', () => {
         expect(new Set(Object.values(SPACE_FILLS)).size).toBe(Object.keys(SPACE_FILLS).length);
     });
 
-    it('pins the Start and each Star space', () => {
+    it('pins the Start and each Star space, numbered in order', () => {
         expect(layerOf(location).landmarks.filter(l => l.kind !== 'calibration').map(l => [l.label, l.world])).toEqual([
             ['Start', [0, 0, 0]],
             ['Star space 1', [300, 0, 150]],
         ]);
+        const twoStars = board(
+            [SPACE_TYPE.star, SPACE_TYPE.blue, SPACE_TYPE.star].map((type, i): TestSpace => ({ type, raw: [i * 30, 0, 0] })),
+            [[0, 1, 2]],
+        );
+        expect(boardLandmarks(twoStars).map(l => [l.id, l.label])).toEqual([
+            ['star-0', 'Star space 1'],
+            ['star-2', 'Star space 2'],
+        ]);
     });
 
-    it('puts a player standing on a space on its token, and a waiting one still on the drawing', () => {
+    it('puts a player standing on a space on its token, and a waiting one on any space still on the drawing', () => {
         const layer = layerOf(location);
         const map = location.map as LocationMapConfig;
         const red = b.spaces[2];
         if (!red) throw new Error('no space 2');
         const [x, y, z] = red.pos;
         const at = worldToMapPoint(layer, { x, y, z, headingDeg: 90 });
-        const token = drawing.layers.find(l => l.fill === SPACE_FILLS[SPACE_TYPE.red])?.paths[0] ?? '';
-        /* the 12-gon's first vertex is its centre plus the radius along x */
-        const [vx, vy] = token.slice(1).split('L')[0]?.split(' ').map(Number) ?? [];
-        expect(at.u + 7).toBeCloseTo(vx ?? NaN, 0);
-        expect(at.v).toBeCloseTo(vy ?? NaN, 0);
+        const [cx, cy] = centreOf(drawing.layers.find(l => l.fill === SPACE_FILLS[SPACE_TYPE.red])?.paths[0] ?? '', 7);
+        expect(at.u).toBeCloseTo(cx, 0);
+        expect(at.v).toBeCloseTo(cy, 0);
         expect(at.screenHeadingDeg).toBe(90);
-        for (const s of b.spaces.filter(sp => sp.type !== SPACE_TYPE.invisible))
+        for (const s of b.spaces)
             for (const d of [-PLAYER_STANDOFF_WORLD, PLAYER_STANDOFF_WORLD]) {
                 const p = worldToMapPoint(layer, { x: s.pos[0] + d, y: 0, z: s.pos[2] + d, headingDeg: 0 });
                 expect(p.u).toBeGreaterThanOrEqual(0);
@@ -127,18 +166,57 @@ describe('Mario Party board map', () => {
                 expect(p.v).toBeLessThanOrEqual(map.viewBox[1]);
             }
     });
+});
+
+/* A ROM header only: the magic word and the game code. */
+const header = (code: string, size = 0x80) => {
+    const bytes = new Uint8Array(size);
+    new DataView(bytes.buffer).setUint32(0, 0x80371240);
+    bytes.set([...code].map(c => c.charCodeAt(0)), 0x3b);
+    return bytes;
+};
+
+/* A sparse US ROM: mainfs where boot puts it, 73 directories all pointing at one directory whose
+ * file 0x53 (Mini-Game Stadium's) is a stored board-spaces file. */
+function sparseUsRom(spaces: Uint8Array): Uint8Array {
+    const dirOff = 4 + MP1_MAINFS.dirCount * 4;
+    const fileCount = 0x54;
+    const fileOff = 4 + fileCount * 4;
+    const bytes = header('CLBE', MP1_MAINFS.romOffset + dirOff + fileOff + 8 + spaces.length);
+    const v = new DataView(bytes.buffer);
+    const fs0 = MP1_MAINFS.romOffset;
+    v.setUint32(fs0, MP1_MAINFS.dirCount);
+    for (let d = 0; d < MP1_MAINFS.dirCount; d++) v.setUint32(fs0 + 4 + d * 4, dirOff);
+    v.setUint32(fs0 + dirOff, fileCount);
+    v.setUint32(fs0 + dirOff + 4 + 0x53 * 4, fileOff);
+    v.setUint32(fs0 + dirOff + fileOff, spaces.length);
+    v.setUint32(fs0 + dirOff + fileOff + 4, 0);
+    bytes.set(spaces, fs0 + dirOff + fileOff + 8);
+    return bytes;
+}
+
+describe('Mario Party board extractor', () => {
+    const ext = mp1Extractor();
 
     it('lists every board for the US ROM and explains the rest', () => {
-        const ext = mp1Extractor();
         expect(ext.listAssets([], 'files').notes).toEqual(['No Mario Party ROM found: choose your US dump (.z64, .v64 or .n64).']);
-        const header = (code: string) => {
-            const bytes = new Uint8Array(0x80);
-            new DataView(bytes.buffer).setUint32(0, 0x80371240);
-            bytes.set([...code].map(c => c.charCodeAt(0)), 0x3b);
-            return bytes;
-        };
         expect(ext.listAssets([file('mp1-jp.z64', header('CLBJ'))], 'files').notes[0]).toMatch(/CLBJ\.0.*US ROM/);
         expect(ext.listAssets([file('mp1.z64', header('CLBE'))], 'files').assets.map(a => a.id)).toEqual(BOARDS.map(b => b.slug));
+    });
+
+    it('refuses a board it has no spec for, and a ROM that is not the US one', () => {
+        expect(() => ext.buildAsset('nope', [file('mp1.z64', header('CLBE'))])).toThrow(/no Mario Party board nope/);
+        expect(() => ext.buildAsset('mini-game-stadium', [file('mp1-jp.z64', header('CLBJ'))])).toThrow(/no Mario Party \(US\) ROM/);
+    });
+
+    it("builds a board from its file in the ROM's archive", () => {
+        const rom = sparseUsRom(encodeBoardSpaces([0, 30, 60].map((x): TestSpace => ({ type: SPACE_TYPE.blue, raw: [x, 0, 0] })), [[0, 1, 2]]));
+        const outputs = ext.buildAsset('mini-game-stadium', [file('mp1.z64', rom)]);
+        for (const o of outputs) expect(() => AssetOutputSchema.parse(o)).not.toThrow();
+        const location = outputs.find(o => o.kind === 'location');
+        if (location?.kind !== 'location') throw new Error('no location');
+        expect(location.location.name).toBe('Mini-Game Stadium');
+        expect(layerOf(location.location).landmarks.find(l => l.kind === 'calibration')?.world).toEqual([-60, 0, -60]);
     });
 });
 
@@ -151,6 +229,19 @@ const PLAYER_OFFSETS = 0x800c51c0;
 const JAL_BOARD_INIT = 0x0c015a82; /* jal func_80056A08 */
 const ADDIU_A1_ZERO = 0x2405;
 const MAX_LZ_BYTES = 65536;
+/* [chain ends on another walked chain's space, loose ends] per board, from the census below */
+const ENDS: Record<string, [number, number]> = {
+    'dks-jungle-adventure': [4, 13],
+    'peachs-birthday-cake': [2, 1],
+    'yoshis-tropical-island': [0, 7],
+    'warios-battle-canyon': [4, 5],
+    'luigis-engine-room': [2, 14],
+    'marios-rainbow-castle': [0, 9],
+    'bowsers-magma-mountain': [0, 9],
+    'eternal-star': [1, 20],
+    'tutorial-board': [0, 4],
+    'mini-game-stadium': [0, 1],
+};
 
 describe.skipIf(!romPath)('Mario Party US ROM boards', () => {
     let rom: Rom;
@@ -185,22 +276,26 @@ describe.skipIf(!romPath)('Mario Party US ROM boards', () => {
         expect(unpacked).toBeGreaterThan(300);
     });
 
-    it('census: the flags word, the spare chain table, and which chains are lists', () => {
+    it('census: the flags word, the spare chain table, the list chains, and where board code takes over', () => {
         const flags = new Set<number>();
-        const lists: Record<string, number> = {};
-        for (const [slug, b] of boards) {
+        const ends: Record<string, [number, number]> = {};
+        for (const spec of BOARDS) {
+            const b = boards.get(spec.slug);
+            if (!b) throw new Error(spec.slug);
             expect(b.spareChains).toEqual([]);
             for (const s of b.spaces) flags.add(s.flags);
+            /* throws unless the step rule drops exactly the board's listChains */
+            const walked = walkedChains(b, spec.listChains);
             /* every space a player can see is on a chain players walk */
-            const walked = new Set(walkedChains(b).flat());
-            expect(b.spaces.filter((s, i) => s.type !== SPACE_TYPE.invisible && !walked.has(i))).toEqual([]);
-            const dropped = b.chains.length - walkedChains(b).length;
-            if (dropped) lists[slug] = dropped;
+            const onWalked = new Set(walked.flat());
+            expect(b.spaces.filter((s, i) => s.type !== SPACE_TYPE.invisible && !onWalked.has(i))).toEqual([]);
+            const loose = looseEnds(walked).length;
+            ends[spec.slug] = [walked.length - loose, loose];
         }
         /* 0x8000 marks some of Luigi's Engine Room's spaces; nothing the decomp names reads it */
         expect([...flags].sort((a, b) => a - b)).toEqual([0, 0x8000]);
-        /* DK's boulder spots; Bowser's two lists of spaces */
-        expect(lists).toEqual({ 'dks-jungle-adventure': 1, 'bowsers-magma-mountain': 2 });
+        /* [chain ends on a walked space, loose ends] per board */
+        expect(ends).toEqual(ENDS);
     });
 
     it('builds every board, each with its Start (the tutorial board and Mini-Game Stadium have none)', () => {
