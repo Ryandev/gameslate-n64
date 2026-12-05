@@ -15,6 +15,7 @@ import { COURSES } from '../plugin/f-zero-x/data.ts';
 import { HM64_MAPS } from '../plugin/harvest-moon-64/maps.ts';
 import { levelId, WORLDS } from '../plugin/kirby-64/stages.ts';
 import { BOARDS, MINIGAME_NAMES, OVERLAYS } from '../plugin/mario-party-3/data.ts';
+import { findDuelMapName } from '../plugin/mario-party-3/duel-maps.ts';
 import { Q64_MAPS } from '../plugin/quest-64/maps.ts';
 import { STAGES as GE_STAGES } from '../plugin/goldeneye-007/data.ts';
 import { SSB_LOCATION_SPECS } from '../plugin/smash-bros-64/data.ts';
@@ -93,7 +94,11 @@ function mp3Locations(): Locations {
     out['tutorial-board'] = { name: 'Tutorial board' };
     for (const o of OVERLAYS) {
         const m = o.match(/^duel(\d\d)$/);
-        if (m) out[`duel-map-${Number(m[1])}`] = { name: `Duel map ${Number(m[1])}` };
+        if (!m) continue;
+        const id = `duel-map-${Number(m[1])}`;
+        const name = findDuelMapName(id);
+        if (!name) throw new Error(`no name for Mario Party 3's ${o}`);
+        out[id] = { name };
     }
     for (const [o, name] of MINIGAME_NAMES) out[o.replace(/_/g, '-')] = { name };
     return out;

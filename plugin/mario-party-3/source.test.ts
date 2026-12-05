@@ -120,7 +120,7 @@ describe('Mario Party 3', () => {
         expect(state.counters).not.toHaveProperty('p1Stars');
         expect(state.flags).not.toHaveProperty('p3Cpu');
         expect(mp3Pack.describeState?.(state)).toEqual([
-            'Duel map 2, turn 1 of 20, player 1 to go',
+            'Arrowhead, turn 1 of 20, player 1 to go',
             'P1 Peach: 10 coins',
             'P2 Mario (CPU): 10 coins',
         ]);
@@ -163,7 +163,7 @@ describe('Mario Party 3', () => {
         });
         expect(state.counters).not.toHaveProperty('p2BackPartner');
         expect(mp3Pack.describeState?.(state)).toEqual([
-            'Duel map 2, turn 1 of 20, player 1 to go',
+            'Arrowhead, turn 1 of 20, player 1 to go',
             'P1 Peach: 10 coins; partners: front Thwomp (3 HP), back Koopa (1 HP)',
             'P2 Mario (CPU): 10 coins; partners: front Baby Bowser (2 HP)',
         ]);

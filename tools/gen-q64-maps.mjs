@@ -19,10 +19,13 @@ const title = name =>
         .split('_')
         .map((w, i) => (i > 0 && SMALL.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
         .join(' ');
+/* the decomp hasn't placed these two interiors in a town yet; say so rather than show a
+ * numbered identifier as a place */
+const UNPLACED = new Set(['HOUSES4', 'HOUSES7']);
 const maps = [...header.matchAll(/^#define MAP_(\w+)\s+(0x[0-9A-Fa-f]+|\d+)/gm)].map(([, name, id]) => ({
     id: Number(id),
     slug: name.toLowerCase().replace(/_/g, '-'),
-    name: title(name),
+    name: UNPLACED.has(name) ? `Houses (map ${Number(id)}, town unknown)` : title(name),
 }));
 const ids = new Set(maps.map(m => m.id));
 if (ids.size !== maps.length) throw new Error('map_ids.h repeats an id');

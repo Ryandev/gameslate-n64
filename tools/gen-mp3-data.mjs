@@ -22,6 +22,19 @@ const words = s =>
         .map(w => (/^[A-Z]{2}$/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()))
         .join(' ');
 const slug = s => words(s).toLowerCase().replace(/ /g, '-');
+/* names whose spelling the spaced identifier loses (an apostrophe, a hyphen, a dot, small
+ * words), as the US game writes them per the Super Mario Wiki's Mario Party 3 pages */
+const SHOWN_AS = new Map([
+    ['hide_and_sneak', 'Hide and Sneak'],
+    ['marios_puzzle_party', "Mario's Puzzle Party"],
+    ['mpiq', 'M.P.I.Q.'],
+    ['WALUIGIS_ISLAND', "Waluigi's Island"],
+    ['PARTNER_BOB_OMB', 'Bob-omb'],
+    ['PARTNER_MR_BLIZZARD', 'Mr. Blizzard'],
+]);
+const shown = (id, fallback) => SHOWN_AS.get(id) ?? fallback;
+/* a TS string literal: single quotes unless the text holds one */
+const quote = s => (s.includes("'") ? JSON.stringify(s) : `'${s}'`);
 
 /** the members of `enum <name> { … }`, with their values */
 function enumMembers(source, name) {
@@ -50,8 +63,11 @@ const items = enumMembers(enums, 'ITEMS')
 const boards = enumMembers(read('include/game/board.h'), 'BoardIndices').map(b => ({
     value: b.value,
     id: slug(b.id),
-    name: words(b.id),
+    name: shown(b.id, words(b.id)),
 }));
+const partners = enumMembers(enums, 'PARTNERS')
+    .filter(p => p.value >= 0)
+    .map(p => ({ value: p.value, name: shown(p.id, words(p.id.replace(/^PARTNER_/, ''))) }));
 const list = (rows, f) => rows.map(r => `    ${f(r)},`).join('\n');
 process.stdout.write(`/*
  * Mario Party 3's names (mariopartyrd/marioparty3: include/ovl_table.h, include/enums.h,
@@ -67,7 +83,7 @@ ${list(overlays, o => `'${o}'`)}
 export const MINIGAME_NAMES: ReadonlyMap<string, string> = new Map([
 ${list(
     overlays.filter((_, i) => i >= 1 && i <= overlays.indexOf('dizzy_dinghies')),
-    o => `['${o}', '${words(o)}']`,
+    o => `['${o}', ${quote(shown(o, words(o)))}]`,
 )}
 ]);
 
@@ -81,6 +97,11 @@ ${list(items, i => `'${i.value}': '${i.name}'`)}
 
 /** GwSystem.current_board_index */
 export const BOARDS: readonly { id: string; name: string }[] = [
-${list(boards, b => `{ id: '${b.id}', name: '${b.name}' }`)}
+${list(boards, b => `{ id: '${b.id}', name: ${quote(b.name)} }`)}
 ];
+
+/** enum PARTNERS (include/enums.h): a duel partner in GwPlayer.stats.partners.frontID/backID */
+export const PARTNERS: Readonly<Record<string, string>> = {
+${list(partners, p => `'${p.value}': '${p.name}'`)}
+};
 `);

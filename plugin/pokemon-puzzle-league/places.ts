@@ -22,7 +22,7 @@ export const MODES: readonly PplMode[] = [
     { slug: 'puzzle', name: 'Puzzle', first: 18, last: 26 },
     { slug: '2p', name: '2-player', first: 27, last: 36 },
     { slug: '4p', name: '4-player', first: 37, last: 39 },
-    { slug: 'how-to-play', name: "How to Play (Prof. Oak's Labs)", first: 40, last: 41 },
+    { slug: 'how-to-play', name: "How to Play (Professor Oak's Lab)", first: 40, last: 41 },
     { slug: 'practice', name: 'Practice', first: 42, last: 45 },
 ];
 

@@ -1,6 +1,7 @@
 import type { GamePack } from '@gameslate/sdk';
 import { GAME_ID, PLAYERS, STORY_RANK_COUNTERS } from './source.js';
 import { BOARDS, CHARACTERS, ITEMS, MINIGAME_NAMES, PARTNERS } from './data.js';
+import { findDuelMapName } from './duel-maps.js';
 
 /*
  * What Mario Party 3 means to GameSlate: on a board, the turn, whose go it is, and each player's
@@ -24,6 +25,7 @@ function describeStory(c: Readonly<Record<string, number>>): string[] {
 }
 const placeName = (id: string): string =>
     BOARDS.find(b => b.id === id)?.name ??
+    findDuelMapName(id) ??
     [...MINIGAME_NAMES].find(([overlay]) => overlay.replace(/_/g, '-') === id)?.[1] ??
     (id === 'tutorial-board' ? 'the tutorial board' : id.replace(/^duel-map-/, 'Duel map ').replace(/^board-/, 'Board '));
 

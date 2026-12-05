@@ -2,6 +2,7 @@ import { CONSTANTS as C } from './addresses.js';
 import type { Rom } from '../rom.js';
 import { huDecodeRecord } from './lz.js';
 import type { Vec3 } from '../topdown.js';
+import { DUEL_MAP_NAMES } from './duel-maps.js';
 
 /*
  * Mario Party 3's board and duel space graphs (`masu`), read from the player's US ROM (`NMVE.0`)
@@ -34,13 +35,13 @@ export const MP3_BOARD_SPECS: readonly Mp3BoardSpec[] = [
     { id: 'creepy-cavern', name: 'Creepy Cavern', mode: 'party', fileIndex: 0x023e, starMasuRom: 0x397650 },
     { id: 'waluigis-island', name: "Waluigi's Island", mode: 'party', fileIndex: 0x023f, starMasuRom: 0x3b0930 },
     { id: 'tutorial-board', name: 'Tutorial Board', mode: 'party', fileIndex: 0x0240 },
-    { id: 'duel-map-1', name: 'Duel Map 1 (Gate Guy)', mode: 'duel', fileIndex: 0x0241, belltopSpace: 30 },
-    { id: 'duel-map-2', name: 'Duel Map 2 (Arrowhead)', mode: 'duel', fileIndex: 0x0242, belltopSpace: 42 },
-    { id: 'duel-map-3', name: 'Duel Map 3 (Pipesqueak)', mode: 'duel', fileIndex: 0x0243, belltopSpace: 38 },
-    { id: 'duel-map-4', name: 'Duel Map 4 (Blowhard)', mode: 'duel', fileIndex: 0x0244, belltopSpace: 32 },
-    { id: 'duel-map-5', name: 'Duel Map 5 (Mr. Mover)', mode: 'duel', fileIndex: 0x0245, belltopSpace: 38 },
-    { id: 'duel-map-6', name: 'Duel Map 6 (Backtrack)', mode: 'duel', fileIndex: 0x0246, belltopSpace: 23 },
-    { id: 'duel-map-10', name: 'Duel Tutorial', mode: 'duel', fileIndex: 0x0247, belltopSpace: 19 },
+    { id: 'duel-map-1', name: DUEL_MAP_NAMES['duel-map-1'], mode: 'duel', fileIndex: 0x0241, belltopSpace: 30 },
+    { id: 'duel-map-2', name: DUEL_MAP_NAMES['duel-map-2'], mode: 'duel', fileIndex: 0x0242, belltopSpace: 42 },
+    { id: 'duel-map-3', name: DUEL_MAP_NAMES['duel-map-3'], mode: 'duel', fileIndex: 0x0243, belltopSpace: 38 },
+    { id: 'duel-map-4', name: DUEL_MAP_NAMES['duel-map-4'], mode: 'duel', fileIndex: 0x0244, belltopSpace: 32 },
+    { id: 'duel-map-5', name: DUEL_MAP_NAMES['duel-map-5'], mode: 'duel', fileIndex: 0x0245, belltopSpace: 38 },
+    { id: 'duel-map-6', name: DUEL_MAP_NAMES['duel-map-6'], mode: 'duel', fileIndex: 0x0246, belltopSpace: 23 },
+    { id: 'duel-map-10', name: DUEL_MAP_NAMES['duel-map-10'], mode: 'duel', fileIndex: 0x0247, belltopSpace: 19 },
 ];
 
 export interface MasuSpace {

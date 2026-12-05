@@ -142,7 +142,7 @@ export const MINIGAME_NAMES: ReadonlyMap<string, string> = new Map([
     ['spotlight_swim', 'Spotlight Swim'],
     ['boulder_ball', 'Boulder Ball'],
     ['crazy_cogs', 'Crazy Cogs'],
-    ['hide_and_sneak', 'Hide And Sneak'],
+    ['hide_and_sneak', 'Hide and Sneak'],
     ['ridiculous_relay', 'Ridiculous Relay'],
     ['thwomp_pull', 'Thwomp Pull'],
     ['river_raiders', 'River Raiders'],
@@ -167,9 +167,9 @@ export const MINIGAME_NAMES: ReadonlyMap<string, string> = new Map([
     ['parasol_plummet', 'Parasol Plummet'],
     ['messy_memory', 'Messy Memory'],
     ['picture_imperfect', 'Picture Imperfect'],
-    ['marios_puzzle_party', 'Marios Puzzle Party'],
+    ['marios_puzzle_party', "Mario's Puzzle Party"],
     ['the_beat_goes_on', 'The Beat Goes On'],
-    ['mpiq', 'Mpiq'],
+    ['mpiq', 'M.P.I.Q.'],
     ['curtain_call', 'Curtain Call'],
     ['water_whirled', 'Water Whirled'],
     ['fridged_bridges', 'Fridged Bridges'],
@@ -249,7 +249,7 @@ export const BOARDS: readonly { id: string; name: string }[] = [
     { id: 'spiny-desert', name: 'Spiny Desert' },
     { id: 'woody-woods', name: 'Woody Woods' },
     { id: 'creepy-cavern', name: 'Creepy Cavern' },
-    { id: 'waluigis-island', name: 'Waluigis Island' },
+    { id: 'waluigis-island', name: "Waluigi's Island" },
 ];
 
 /** enum PARTNERS (include/enums.h): a duel partner in GwPlayer.stats.partners.frontID/backID */
