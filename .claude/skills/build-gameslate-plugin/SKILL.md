@@ -296,7 +296,8 @@ Anything with a place to move through, a track or a board still gets one.
 
 - `listAssets(inputs, pick)` must be cheap: name what can be built.
 - `buildAsset(id, inputs)` returns outputs in the SDK's shapes: floorplan, location, nav, mesh
-  (GS3D), and image.
+  (GS3D), image, and notes (the text of one JSON object, written as `notes/<id>.json` for a
+  pack's `localSource`, e.g. `{ file: 'notes/check-notes.json', key: 'collectibleSets.gs' }`).
 
 Images have a `purpose` (`atlas`, `map`, `icon`, `actor`, which picks the folder) and an `encoding`:
 
@@ -313,8 +314,40 @@ Every image of a game uses one format. In the sandbox:
 - Inputs are named relative to the folder the player picked (`mods/pack.o2r`). The core also hands
   in the game's registry manifest as `registry/manifest.json` when there is one, so renders line up
   with the registry's maps.
+- **Data from the web is a download, never a fetch.** Plugin code has no network and nothing
+  runs outside the sandbox (`extract.ts` fails the build). Declare the file in the game's
+  manifest entry, `downloads: [{ id, url, sha256 }]` with an exact https URL (a release asset, a
+  commit's tarball), and read it as the input `downloads/<id>`. The core fetches it when a build
+  starts (at most 64 MB), checks the hash and caches it; the player sees it as a permission, and
+  changing the URL or hash asks them again. A tarball is fine to unpack in the sandbox: SoH's
+  11 MB `.tar.gz` (97 MB of tar) gunzips with `fflate/browser`'s streaming `Gunzip` in about 10 s.
+  Read the input in chunks and keep only the members you need. A plugin with no assets code can't
+  declare downloads.
 - **Data licensing:** ship the extractor, never its output. Textures, models and renders are
   built on the player's machine and never committed.
+
+### Registry data: what the plugin commits
+
+A plugin carries its games' committed map data in `plugin/registry/games/<gameId>/` (sdk 0.3.17):
+`manifest.json` (`GameManifestSchema`), optional `hints.json` (`HintGraphSchema`) and
+`maps/*.svg`, which a layer names as `games/<gameId>/maps/<file>.svg`. The build copies the folder
+into the bundle, and the core serves it at `/registry/games/<gameId>/…`. `gameslate-plugin
+validate` and the core's loader refuse a plugin whose registry carries a game its manifest doesn't
+list, a file outside that layout, a file failing its schema, a layer naming a missing SVG, or an
+SVG with anything but `svg g path polygon polyline rect circle line text title`. Two plugins
+carrying the same game stop the core.
+
+Commit only simplified data you produced: schematic SVGs, pins, affines, location and item names,
+your own hint prose. Game text (objective and dialogue strings from the game's language files) is
+the publisher's: generate it on the player's PC with an asset extractor (a local
+`local-assets/<id>/manifest.json` merges over the registry). When you can't tell which side a
+file is on (floorplans traced from the game's collision, spawn positions read from its level
+files), git-ignore `plugin/registry/` with a note saying why, and ask before committing it; tests
+that need it fail loudly on a fresh clone rather than skipping.
+
+The build also writes `THIRD_PARTY_LICENSES.txt` (the licence of every npm package the code
+bundles; a package without a licence file fails the build) and copies the repo's
+`THIRD_PARTY_NOTICES.md` into the plugin, so a release carries the notices of what it ships.
 
 ### Maps from a ROM (Mario Kart 64 in gameslate-n64 is the worked example)
 
@@ -328,7 +361,8 @@ Every image of a game uses one format. In the sandbox:
    game collides with, apply the same filters (section flags that drop flat or upright triangles,
    vertices flagged "no collision"), keep floors facing up by winding, and colour by surface type.
    Shade by height and draw higher floors later so bridges sit over roads.
-4. **Location ids are asset ids:** lower-case words, dots and dashes, **no underscores**. The
+4. **Location ids are asset ids:** lower case, digits, `.`, `_` and `-`, starting with a letter or
+   digit (`AssetIdSchema`; its message says "dots and dashes", but `g5_building` is valid). The
    `locationId` the live reader reports must equal them.
 5. **Place the player:** the layer's affine maps world x/z onto the drawing exactly as it was
    drawn. Find the heading convention live: drive straight, then steer one way, and compare the
@@ -336,13 +370,11 @@ Every image of a game uses one format. In the sandbox:
    player back on the unmirrored map.
 6. **Look at it.** Render the SVGs (`rsvg-convert -w 500 map.svg -o map.png`) and compare with
    the game's own minimap.
-7. **A game needs a registry entry** (`gameslate-registry/games/<id>/manifest.json`: title,
+7. **A game needs a registry entry** (`plugin/registry/games/<id>/manifest.json`: title,
    capabilities with `map_2d`, difficulties, item names; locations empty) before the web app shows
-   extracted maps. Doom's is the pattern. Don't hand-edit `index.json` and `channels.json`: write a
-   spec (id, title, subtitle, romIds, capabilities, locations) from the plugin's own data and run
-   the gameslate repo's `yarn vite-node tools/registry-add-game.ts <spec.json>`, which writes the
-   manifest, keeps any hints, sets the index entry and rehashes channels with the registry
-   builders' own writers (gameslate-n64's `tools/registry-specs.ts` writes its specs).
+   extracted maps. Doom's (gameslate-idtech1) is the pattern; gameslate-n64's
+   `tools/registry-specs.ts` writes its games' entries from the plugin's own data, and a test fails
+   when the committed files drift from it. See "Registry data" below.
 8. **No mesh traced? Map what the game itself navigates by.** Wave Race 64's course meshes sit in
    unsplit MIO0 blobs, but its buoy and AI node lists are plain 8-byte records (x, z, type,
    angle) in a raw course file, one list per difficulty: they give the course's shape, the start
@@ -465,8 +497,30 @@ yarn check
 ```
 
 That's the typecheck, the tests, the build, then `validate dist/<id>`, which checks the built
-plugin exactly as the core will before running it. Then bump `version`, tag `vX.Y.Z`, and publish the release bundle. GameSlate installs presets from
-`plugins.lock.json` (an entry with the release URL and its sha256).
+plugin exactly as the core will before running it. Then bump `version` in `package.json` and
+`plugin/manifest.json`, and push a `vX.Y.Z` tag. `.github/workflows/release.yml` runs
+`yarn build --release release`, which writes three files beside each other and uploads them:
+
+- `<id>-X.Y.Z.zip`: the built plugin under `<id>/`, made by the build itself, so its hash is known;
+- `<id>-X.Y.Z.zip.sha256`;
+- `manifest.json`: the **published manifest**, the built one plus `bundle: { url, sha256 }`
+  naming the zip (by name, resolved against the URL the player gives) and its sha256. Upload it with every release:
+  without it, players can't add the plugin by URL or get updates.
+
+**How players get it.** In GameSlate's settings (the cog), "Add plugin" takes
+`https://github.com/<owner>/<repo>/releases/latest/download/manifest.json`. The core shows the
+plugin's games and permissions, then downloads the zip, refuses it unless its sha256 matches, checks
+the zip's own manifest is the published one, and unpacks it. It re-reads that URL about hourly: a
+newer version that asks for **no new permissions** installs itself (once none of its games is
+running); one that asks for more (a new game's memory, a new folder) waits for the player to
+confirm. A manifest naming an `extract` module (code outside the sandbox, removed in sdk 0.3.19)
+fails the schema everywhere, presets included (docs/plugin-architecture.md, "Closing the
+sandbox"). So adding a game, a folder or a download in a release
+means every player is asked again: say why in the release notes. A plain zip URL works too
+(validated the same way, its `.zip.sha256` used when present), but gets no updates.
+
+GameSlate also builds a few plugins in as presets, from `plugins.lock.json` (the release URL and the
+zip's sha256).
 
 ## Pitfalls seen in real plugins
 
@@ -474,6 +528,12 @@ plugin exactly as the core will before running it. Then bump `version`, tag `vX.
 game could repeat, add it here (in `@gameslate/sdk`'s `template/claude/skills`, then copy it into
 the plugin repos) in the same change as the fix. The next game should not have to find it again.
 
+- **Write JSON whose key order matters as text, not as an object.** JavaScript objects list
+  number-like keys (`"3"`, `"12"`) first and in ascending order, whatever order they were added
+  in, so `JSON.stringify`, `JSON.parse` and every trip across the sandbox boundary reorder them.
+  SoH's check notes key chests and Gold Skulltulas by flag in Python's insertion order: they're
+  built as `Map`s and serialised by hand, then returned as a `notes` output's `json` text, which
+  the core writes unchanged (2026-12-05).
 - **Run the support check in `check` once the repo has a support table.** Add `"support":
   "gameslate-plugin support plugin --built dist/<id>"` and `&& yarn support` to `check`. Without
   it, gameslate-n64's README frontmatter said Harvest Moon 64 had no missions for a release after
@@ -857,3 +917,110 @@ the plugin repos) in the same change as the fix. The next game should not have t
   pkg@X.Y.Z` pins exactly (2026-12-05).
 - **A check names the statuses it means**, not `!== 'open'`: sdk 0.3.15 refused `puzzle_panel`
   maps that way (2026-12-05).
+- **Keep game text out of committed tables.** A builder that copies objective labels from the
+  game's language files into a committed table or manifest commits the publisher's text. Commit
+  ids only ("Objective 1", or the bank and entry number), and join the real labels by id from a
+  file on the player's PC or an asset extractor. Then grep your hint prose for quoted game strings:
+  Perfect Dark's hints quoted an objective verbatim, and MM's objective labels carried the boss
+  title cards (2026-12-05).
+- **A floorplan drawing is not an SVG.** It has no text, no fill opacity, and fills and strokes are
+  separate layers (every stroke above every fill). Porting a hand-written SVG drops its title,
+  needs a group's opacity blended into the fill colour by hand, and shows outlines a later fill
+  used to cover. Check the port against the old output by geometry (each polygon's points), not
+  by bytes (TS2, 2026-12-05).
+- **A local location replaces the registry's fields one level deep** (`{ ...registry, ...local }`),
+  and `name` is required. Leave `objectives` out of it to keep the registry's numbered ones; send
+  them only with the real labels and every difficulty rule (TS2, 2026-12-05).
+- **Read archives by range, and know inputs by their contents.** A pak's names and directory may
+  sit at its end (TS2's P8CK): read the header and that tail, then only the entries you build
+  from, so `listAssets` stays cheap on a 20 MB pak. Match a file by its magic and the entries it
+  holds, not by the name a dump tool gave it (`_gs_tmp_l_20_ST.pak` is `l_20_ST.pak`) (2026-12-05).
+- **Files the game ships encrypted can't be inputs.** Homefront keeps TS2's level paks inside an
+  encrypted `lsao_cached.pak`, so the extractor takes paks the player has extracted, and its
+  "nothing found" note and the README say where they come from (2026-12-05).
+- **Objective text may live in the executable, not the level files.** TS2's Story paks hold no
+  strings; the labels are in `TimeSplitters2.exe`'s `.data` string table. Search the exe too
+  before reporting the text missing (2026-12-05).
+- **Expected pixels in tests follow the port's rounding.** A Python-faithful port rounds half to
+  even (401.25 → 401.2): write the expected numbers out rather than computing them with
+  `Math.round` (2026-12-05).
+- **Run a mutation's test green first.** A test that already fails "kills" every mutant: a TS2
+  test asserting the wrong note passed a mutation run until the full check caught it (2026-12-05).
+- **An extractor is only offered from `plugin/assets.ts`.** The build looks for that file (default
+  export: `{ id, extractors: new Map([[gameId, factory]]) }`); a game's `assets.ts` elsewhere is
+  never bundled, and `validate` prints `assets: none`. Perfect Dark's objective-text extractor sat
+  unoffered for a release, blamed on underscores in its ids, which were valid (2026-12-05).
+- **Read a level's setup from the ROM's binary, not the decomp's C text.** Text heuristics drift
+  from what the game does: Perfect Dark's `tag(id, n)` names the prop `n` commands on from the tag
+  (`setup.c`), not the next `PAD_` within a few lines, which put 563 tags on the wrong pad, and
+  text skips `#if VERSION` blocks (an Escape guard that exists only before NTSC 1.0) and literal
+  ids. Size each command from the engine's own length table, check the result against the C text
+  on every stage once, and explain each difference (2026-12-05).
+- **Generate opcode tables from the engine, not the macros.** Perfect Dark's `g_CommandLengths`
+  has `#if VERSION` entries and a ternary, and four `commands.h` macros disagree with it in size;
+  the engine's length wins, the macro gives only operand roles, and a variable-length command
+  (`print`, 0x00b5) is sized by scanning to its terminator. Fail loud on an unknown opcode rather
+  than guessing a length (2026-12-05).
+- **One background can serve several stages, under another stage's code.** Mr. Blonde's Revenge
+  uses Defection's `ame` pads under setup code `wax`: name pads by number from the file the stage
+  loads, not by the setup's `PAD_WAX_…` names (the old text builder lost its spawn) (2026-12-05).
+- **Check hint facts against a walkthrough, and test hints for quoted labels.** Generated hint prose
+  invents plausible detail: TS2's Siberia hints had the filing cabinets burnt by shooting "red fuel
+  drums" in "four rooms", where the game has five cabinets you open and burn with timed mines,
+  and a dish "console" where you stick a mine on the dish. Write each fact from a walkthrough
+  (a GameFAQs FAQ, often mirrored as PDFs on video-games-museum.com; the Wayback Machine serves
+  pages that refuse fetches; StrategyWiki answers 403), in your own words, and name it in the
+  commit. Add a test, gated on the local labels file, that fails when a hint holds a label whole,
+  a quoted multi-word piece of one, or a five-word run of one; pin its matcher on made-up labels
+  so it runs everywhere (TS2, 2026-12-05).
+- **Fact-check every level's hints, not only the one caught.** The other nine TS2 levels were
+  invented the same way: a getaway car behind the club (it comes down the street early on), a
+  Jacque who drops the crystal (it sits on the altar), a "police precinct" upload (it's a
+  computer inside the lab), fire against Stone Golems (trapdoors and grenades). Walkthroughs
+  split by difficulty (bomb, poster and golem counts, where the crystal is), so say which
+  difficulty a fact holds for, or leave the number out. Drop `obj_N` ids from hint text: the
+  player never sees them. Then compare the hints with the walkthrough texts and reword any run
+  of six or more words they share; keep the texts in a scratch folder, never in the repo
+  (TS2, 2026-12-05). Not in a worktree either: name the sources in the commit message only.
+  `plugin/tracked-documents.test.ts` fails on a tracked PDF, HTML, Word, RTF, EPUB or TXT file
+  outside licences and `fixtures/` (data-licensing rule, 2026-12-05).
+- **Pins need fact-checking as much as hints.** Seventeen TS2 pin labels named places the level
+  doesn't have: a "Dish Control Room" anchored on an oil drum, a "turret" that was a console.
+  Label a pin after what its anchor actually is, the model or object type of its setup entry
+  (`damfilecabinet`), not after the objective it helps with. A point called a "portal" or an
+  "exit" may be the player's start position, so check it. A pin whose object appears only on
+  some difficulties gets `hiddenWhen`, built from the setup entry's per-difficulty flags
+  (TS2, 2026-12-05).
+- **Invented hints name the wrong tool, place and method.** Perfect Dark's hints were wrong on
+  almost every mission: a Data Uplink on cleaning robots (two consoles start them), Mining
+  Explosives on a hangar door (a technician's key card), a security "booth" with biometrics, a
+  saucer-hangar medpack, made-up `X=…, Z=…` coordinates. Never put coordinates or button names
+  in hint prose unless the plugin's own data supplies them. A game's briefings are often in its
+  language banks; the decomp's extracted text lets you check them locally, but cite a public
+  copy (the LP Archive shows PD's). When no walkthrough covers a level (PD's Pelagic II), write
+  only what the briefing says and keep it vague. Run the run-comparison after every rewrite:
+  writing from a walkthrough copies its phrases (PD's first rewrite shared 41 six-word runs with
+  its sources, against 6 before). Where an extractor already reads the labels from the player's
+  file, the quoted-label test can call it directly, gated on the input's env var (PD, 2026-12-05).
+- **Build every published pin from the inputs; don't carry old ones forward.** The Zelda builder
+  copied 201 MM exits, grottos and Pieces of Heart from the previous manifest because nothing
+  made them; once the maps moved into the extractor there was no previous manifest. Each came
+  from the scene: a collision polygon's surface names an exit index into the scene's exit list
+  (the entrance there names the destination), and a collectible actor's params name a Piece of
+  Heart. Compare the rebuild with the published pins by id, label and position, and explain each
+  one you can't derive (one was placed by hand on a moving platform) (2026-12-05).
+- **Collision has no rooms.** Sort a floor into a room by where the room's own meshes are: the
+  smallest room whose drawn extent holds the floor's centre, else the nearest. A floor under a
+  water box isn't water when the box is a puddle a unit deep; count it as submerged only below
+  wading depth (Zelda, 2026-12-05).
+- **Frame each pin on a layer that shows it.** Grottos are separate layers, each framed on its own
+  room; an exit placed by height alone landed on another grotto's frame, thousands of pixels off
+  screen. Pick among the layers whose frame holds the pin, then by height (Zelda, 2026-12-05).
+- **`describe.skipIf` still runs the describe body.** Work done there (opening the gated input)
+  throws on a fresh clone before the skip applies. Build gated data lazily inside the tests.
+- **Round as the published data did.** Means of integer corners land exactly on .x5; JavaScript's
+  `Math.round` goes up where Python's `round` goes to even, and 4 of 189 exit pins moved by 0.1.
+- **When a hint correction disagrees with the game's code, the code wins.** A reviewer said MM's
+  barn defence starts at 2 AM; the invasion actor runs from `CLOCK_TIME(2, 30)`. Check timings and
+  rewards in the decomp (the Oceanside Spider House's wallet is chosen by the day it's paid out),
+  then name a walkthrough that agrees (2026-12-05).

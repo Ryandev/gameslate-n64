@@ -6,3 +6,5 @@ verify/*.png
 .pnp.*
 .yarn/install-state.gz
 coverage/
+# yarn build --release release: the zip and published manifest the release workflow uploads
+release/
