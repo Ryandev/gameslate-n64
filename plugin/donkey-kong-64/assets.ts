@@ -21,7 +21,11 @@ const DK64_CODE = /^NDO.\./;
  * Maps with no map drawn, each because the kong is never placed on it:
  * - the startup screens, the main menu and map 0x51, where the kong is parked as on the startup
  *   screens (playerSpawnMapHelpers' MAP_STARTUP case, src/global/CC800_player_setup.c);
- * - the cutscene maps: the intro story and 0x98 (maps.ts), the DK Rap and the level intros;
+ * - the cutscene maps: the intro story, the DK Rap, the level intros and 0x98. Two sources make 0x98
+ *   one: actorScriptedUpdate sets its scripted kongs up as on the level intros
+ *   (src/global/C4620_npc_kongs.c:1210, `gCurrentMap == 0x98 || gCurrentMap == MAP_LEVEL_INTROS`),
+ *   and a new game played it as a cutscene, live (README). 0xAC, in the same live run, has only
+ *   the survey's note behind "cutscene", and the survey shows a kong on its ground, so it is drawn;
  * - the arcade game and Jetpac, drawn flat on the screen over the test map's file (their map
  *   file entries redirect to map 0), and the test map itself, which no play reaches.
  * The five ids past the loadable maps have no place at all (maps.ts).

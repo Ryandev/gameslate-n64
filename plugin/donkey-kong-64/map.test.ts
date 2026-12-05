@@ -393,6 +393,16 @@ describe('the collision lists (collision.ts)', () => {
         ];
         expect(readWalls(triangleList([[wallTri(distinct)]]), 1)).toEqual([{ kind: 'wall', corners: distinct }]);
     });
+
+    it('reads each floor coordinate from its own probed offset', () => {
+        /* nine different values (stored × 6), wound to face up as UP is, so a field read from a neighbour's offset shows */
+        const distinct: Vec3[] = [
+            [1, 2, 3],
+            [4, 5, 9],
+            [8, 6, 7],
+        ];
+        expect(readFloors(triangleList([[floorTri(distinct)]]), 1)).toEqual([{ kind: 'floor', corners: distinct }]);
+    });
 });
 
 describe('the water surfaces (collision.ts)', () => {

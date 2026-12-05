@@ -1,7 +1,7 @@
 import type { Bytes, GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
-import { getMap, getWorld, TEST_MAP, type DkWorld } from './maps.js';
+import { getMap, getWorld, ID_ONLY_PLACES, TEST_MAP, type DkWorld } from './maps.js';
 import { fileFlags, saveProgress, SLOT_BUFFER_BYTES, type Dk64SaveRaw } from './save.js';
 
 /*
@@ -180,10 +180,11 @@ export function dk64State(raw: Dk64Raw, asOf: number): GameState | null {
      * slot (eepromGetSectionBuffer) */
     const inFile = !multiplayer && raw.map !== C.MAP_STARTUP && raw.map !== C.MAP_MAIN_MENU && raw.menuMode !== MENU_MODE_DEMO;
     const progress = inFile ? saveProgress(fileFlags(raw.save)) : null;
+    const locationId = locationOf(raw);
     return {
         phase,
         provenance: { source: 'ram', asOf },
-        locationId: locationOf(raw),
+        locationId,
         ...(multiplayer ? { variant: 'multiplayer' } : {}),
         position:
             placed && raw.player
@@ -192,8 +193,14 @@ export function dk64State(raw: Dk64Raw, asOf: number): GameState | null {
         inventory: progress ? progress.items : [],
         objectives: {},
         flags: {},
-        /* the world, read live, names the world of a map known only by its id (describeState) */
-        counters: { world: world.index, ...(placed ? counters(raw, multiplayer) : {}), ...progress?.counters },
+        /* the world, read live, says where a map known only by its id is (describeState). Only
+         * there: the counter also reaches the AI's LIVE_STATE through the core's shared counters,
+         * where "World: a shop" on the main menu would mislead it */
+        counters: {
+            ...(ID_ONLY_PLACES.has(locationId) ? { world: world.index } : {}),
+            ...(placed ? counters(raw, multiplayer) : {}),
+            ...progress?.counters,
+        },
     };
 }
 

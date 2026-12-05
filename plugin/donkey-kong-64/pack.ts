@@ -1,6 +1,6 @@
 import type { GamePack } from '@gameslate/sdk';
 import { CONSTANTS as C } from './addresses.js';
-import { getWorld, ID_SLUG, PLACES, WORLDS } from './maps.js';
+import { getWorld, ID_ONLY_PLACES, PLACES, WORLDS } from './maps.js';
 import { SAVE_ITEMS, SAVE_TOTALS } from './save.js';
 import { GAME_ID } from './source.js';
 
@@ -31,6 +31,12 @@ export function placeName(locationId: string): string {
     const name = PLACES[locationId];
     if (name === undefined) throw new Error(`DK64 location ${locationId} is not a place`);
     return name;
+}
+
+/* the source sends the world for every map known only by its id (source.ts) */
+function worldOf(index: number | undefined): string {
+    if (index === undefined) throw new Error("DK64's state is at a map known only by its id but has no world");
+    return getWorld(index).name;
 }
 
 export function kongName(character: number): string {
@@ -94,8 +100,7 @@ export const dk64Pack: GamePack = {
     },
     describeState: state => {
         const c = state.counters ?? {};
-        /* a map known only by its id gets the world the game reports for it */
-        const place = ID_SLUG.test(state.locationId) && c.world !== undefined ? `${placeName(state.locationId)}, in ${getWorld(c.world).name}` : placeName(state.locationId);
+        const place = ID_ONLY_PLACES.has(state.locationId) ? `${placeName(state.locationId)}, in ${worldOf(c.world)}` : placeName(state.locationId);
         if (c.kong === undefined) return [place];
         if (c.health === undefined || c.healthMax === undefined || c.goldenBananas === undefined) {
             throw new Error("DK64's state has a kong but not its health and golden bananas");

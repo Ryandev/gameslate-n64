@@ -14,9 +14,11 @@ export interface DkMap {
     id: number;
     slug: string;
     name: string;
+    /** named by its id alone: only the world the game reports says where it is (describeState) */
+    idOnly: boolean;
 }
 
-const map = (id: number, slug: string, name: string): DkMap => ({ id, slug, name });
+const map = (id: number, slug: string, name: string, idOnly = false): DkMap => ({ id, slug, name, idOnly });
 
 const ENUM_MAPS: readonly DkMap[] = [
     map(C.MAP_FUNKYS_STORE, 'funkys-store', "Funky's Store"),
@@ -188,9 +190,10 @@ export function getWorld(index: number): DkWorld {
 const hexId = (id: number) => `0x${id.toString(16).toUpperCase().padStart(2, '0')}`;
 /** the slug of a map the enum doesn't name: by id alone, so it never changes when a name improves */
 export const ID_SLUG = /^map-[0-9a-f]{2}$/;
-const described = (id: number, name: string): DkMap => map(id, `map-${id.toString(16).padStart(2, '0')}`, name);
+const idSlug = (id: number) => `map-${id.toString(16).padStart(2, '0')}`;
+const described = (id: number, name: string): DkMap => map(id, idSlug(id), name);
 /* a map no two sources agree on: its id, until they do */
-const undescribed = (id: number): DkMap => described(id, `map ${hexId(id)}`);
+const undescribed = (id: number): DkMap => map(id, idSlug(id), `map ${hexId(id)}`, true);
 
 /*
  * The maps the enum doesn't name. A map is described only where two written sources agree, and
@@ -308,6 +311,9 @@ const OTHER_MAPS: readonly DkMap[] = [
 /** every map, by id */
 export const MAPS: readonly DkMap[] = [...ENUM_MAPS, ...OTHER_MAPS].sort((a, b) => a.id - b.id);
 
+/** the places named by their id alone, which the state gives the world the game reports for them */
+export const ID_ONLY_PLACES: ReadonlySet<string> = new Set(MAPS.filter(m => m.idOnly).map(m => m.slug));
+
 /*
  * gMapLevelSettings has 221 maps, but the last five (0xD8-0xDC) aren't maps the game can load:
  * the decomp's emulator survey finds the game crashes on them (tools/emu/README.md).
@@ -318,7 +324,7 @@ export const LOADABLE_MAP_COUNT = 0xd8;
 export function getMap(id: number): DkMap {
     /* MAPS holds every id from 0, in order (source.test.ts) */
     const found = MAPS[id];
-    if (!found || found.id !== id) throw new Error(`DK64 map ${id} is not one the game loads (0 to ${LOADABLE_MAP_COUNT - 1})`);
+    if (!found) throw new Error(`DK64 map ${id} is not one the game loads (0 to ${LOADABLE_MAP_COUNT - 1})`);
     return found;
 }
 
