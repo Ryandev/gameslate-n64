@@ -156,6 +156,17 @@ describe('the Diddy Kong Racing pack', () => {
         expect(checkCatalogue(dkrPack.catalogue)).toEqual([]);
     });
 
+    /* each key lies inside one of its world's tracks, not in the hub (NMorgan's FAQ, "Finding Hidden Keys") */
+    it("names the track each world's key is hidden in", () => {
+        const sources = Object.fromEntries(dkrPack.catalogue.items.map(i => [i.id, i.source]));
+        expect(sources).toEqual({
+            'key-dino': 'Hidden in Ancient Lake',
+            'key-sherbet': 'Hidden in Crescent Island',
+            'key-snowflake': 'Hidden in Snowball Valley',
+            'key-dragon': 'Hidden in Boulder Canyon',
+        });
+    });
+
     it("has a win and a silver-coin mission per track, each done by its own flag", () => {
         const state: GameState = dkrState({ ...RAW, save: withCourse(C.ASSET_LEVEL_STARCITY, C.RACE_CLEARED) }, 0);
         const done = dkrPack.catalogue.missions.filter(m => evaluate(m.done, state) === 'met').map(m => m.id);

@@ -34,6 +34,20 @@ const BOSSES: Readonly<Record<DkrWorld, string>> = {
     future: 'Wizpig',
 };
 
+/* the track each world's key is hidden in (it lies off the racing line, not in the hub) */
+const KEY_TRACKS: Readonly<Record<string, string>> = {
+    dino: 'ancient-lake',
+    sherbet: 'crescent-island',
+    snowflake: 'snowball-valley',
+    dragon: 'boulder-canyon',
+};
+
+function keyTrackName(world: DkrWorld): string {
+    const track = DKR_RACES.find(r => r.slug === KEY_TRACKS[world]);
+    if (!track) throw new Error(`Diddy Kong Racing has no key track for ${world}`);
+    return track.name;
+}
+
 const raceMissions: CatalogueMission[] = DKR_RACES.flatMap(race => {
     const section = race.world ? WORLD_NAMES[race.world] : race.name;
     return [
@@ -89,7 +103,7 @@ export const dkrPack: GamePack = {
     title: 'Diddy Kong Racing',
     world: { unitsPerMeter: 1 },
     catalogue: {
-        items: DOOR_WORLDS.map(w => ({ id: `key-${w}`, label: `${WORLD_NAMES[w]} key`, category: 'keys', short: WORLD_NAMES[w].split(' ')[0], source: `${WORLD_NAMES[w]}'s hub` })),
+        items: DOOR_WORLDS.map(w => ({ id: `key-${w}`, label: `${WORLD_NAMES[w]} key`, category: 'keys', short: WORLD_NAMES[w].split(' ')[0], source: `Hidden in ${keyTrackName(w)}` })),
         counters: [
             { id: 'balloons', label: 'Balloons', max: TOTAL_BALLOONS },
             { id: 'worldBalloons', label: 'Balloons here', max: WORLD_BALLOONS },
@@ -114,7 +128,8 @@ export const dkrPack: GamePack = {
                 id: 'balloon-doors',
                 title: 'Balloon doors',
                 entries: [
-                    { id: 'boss', title: `${WORLD_BALLOONS} balloons in a world`, notes: ["Opens the race against the world's boss."] },
+                    { id: 'boss', title: 'Four races won in a world', notes: ["Opens the first race against that world's boss."] },
+                    { id: 'rematch', title: `${WORLD_BALLOONS} balloons in a world`, notes: ['With the silver coin balloons as well, the boss races you a second time.'] },
                     { id: 'all', title: `${TOTAL_BALLOONS} balloons`, notes: ['Every balloon in the adventure.'] },
                 ],
             },
