@@ -19,6 +19,7 @@ const RAW: Sm64Raw = {
     courseNum: COURSE_BOB,
     actNum: 2,
     levelNum: C.LEVEL_BOB,
+    areaIndex: 1,
     mario: { flags: 0, x: 100, y: 200, z: -300, yaw: 0x4000, coins: 12, stars: 3, lives: 4, health: 0x880, },
     save: NO_STARS,
 };
@@ -124,7 +125,8 @@ describe('Super Mario 64 state', () => {
     });
 
     it('turns the s16 yaw into degrees', () => {
-        expect(sm64State(RAW, 0).position).toEqual({ x: 100, y: 200, z: -300, headingDeg: 90 });
+        /* Bob-omb Battlefield (level 9), area 1: room 9 × 8 + 1 */
+        expect(sm64State(RAW, 0).position).toEqual({ x: 100, y: 200, z: -300, headingDeg: 90, roomId: 73 });
     });
 });
 
@@ -171,6 +173,20 @@ describe('the Super Mario 64 pack', () => {
     });
 });
 
+describe('Super Mario 64 map room (levels.ts roomOf)', () => {
+    it.each([
+        ['the castle ground floor', C.LEVEL_CASTLE, 1, 49],
+        ['its basement', C.LEVEL_CASTLE, 3, 51],
+        ["Bob-omb Battlefield", C.LEVEL_BOB, 1, 73],
+    ])('reports %s as room %i', (_, levelNum, areaIndex, room) => {
+        expect(sm64State({ ...RAW, levelNum, areaIndex, courseNum: levelNum === C.LEVEL_BOB ? COURSE_BOB : C.COURSE_NONE }, 0).position?.roomId).toBe(room);
+    });
+
+    it('refuses an area outside the 8 a level holds', () => {
+        expect(() => sm64State({ ...RAW, areaIndex: 8 }, 0)).toThrow(/area 8 is not 0..7/);
+    });
+});
+
 describe('Super Mario 64 memory', () => {
     it("reads Mario and the save being played at the decomp's addresses", () => {
         const c = console64('NSME.0');
@@ -180,6 +196,7 @@ describe('Super Mario 64 memory', () => {
         c.write(S.gCurrCourseNum, 2, COURSE_BOB);
         c.write(S.gCurrActNum, 2, 1);
         c.write(S.gCurrLevelNum, 2, C.LEVEL_BOB);
+        c.write(S.gCurrAreaIndex, 2, 2);
         c.write(S.gCurrSaveFileNum, 2, 2);
         c.write(S.gMarioStates + O[`${M}.health`], 2, 0x580);
         c.write(S.gMarioStates + O[`${M}.numCoins`], 2, 33);
@@ -193,7 +210,8 @@ describe('Super Mario 64 memory', () => {
         expect(sm64Source.createSession(c.memory)?.poll()).toMatchObject({
             phase: 'in_stage',
             locationId: 'bob',
-            position: { z: -1234.5 },
+            /* level 9, area 2: the map layer listing room 9 × 8 + 2 */
+            position: { z: -1234.5, roomId: 74 },
             counters: { wedges: 5, coins: 33, lives: 7, act: 1, savedStars: 2 },
             flags: { star_bob_1: true, star_bob_2: false, star_bob_3: true },
         });

@@ -154,7 +154,8 @@ const SPECS = [
     {
         id: 'super-mario-64',
         title: 'Super Mario 64',
-        capabilities: [...CAPABILITIES, 'inventory', 'objectives'],
+        /* maps come from the player's ROM (plugin/super-mario-64/assets.ts) */
+        capabilities: [...CAPABILITIES, 'map_2d', 'inventory', 'objectives'],
         locations: {
             menus: { name: 'Menus' },
             ending: { name: 'Ending' },

@@ -56,6 +56,20 @@ source implemented it from the spec. No compiled reference was run against it (r
 blocked), so it is checked by RNC's own CRC-16s of the packed and unpacked bytes, which match on
 all 36 level files of the US ROM.
 
+## n64decomp/sm64
+
+The Super Mario 64 decompilation, <https://github.com/n64decomp/sm64> (commit 9921382), by the
+n64decomp contributors, dedicated to the public domain under CC0 1.0 Universal
+(<https://creativecommons.org/publicdomain/zero/1.0/>). No notice is required; this one records
+where the code came from. Derived from it:
+
+- `plugin/super-mario-64/level-script.ts`: the level-script commands of `include/level_commands.h`
+  and `src/engine/level_script.c`, and the level table of `levels/scripts.c`.
+- `plugin/super-mario-64/collision.ts`: the collision data as `load_area_terrain`,
+  `load_static_surfaces`, `surface_has_force` and `read_surface_data` read it
+  (`src/engine/surface_load.c`), with the surface types of `include/surface_terrains.h`.
+- `plugin/super-mario-64/levels.ts`: each level's course, from `levels/level_defines.h`.
+
 ## madler/zlib: puff.c
 
 zlib's reference inflate, `contrib/puff/puff.c`, <https://github.com/madler/zlib>. Derived from

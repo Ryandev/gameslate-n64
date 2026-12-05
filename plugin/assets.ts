@@ -14,6 +14,7 @@ import { q64Extractor } from './quest-64/assets.js';
 import { ssbExtractor } from './smash-bros-64/assets.js';
 import { ssvExtractor } from './space-station-silicon-valley/assets.js';
 import { sf64Extractor } from './star-fox-64/assets.js';
+import { sm64Extractor } from './super-mario-64/assets.js';
 import { wr64Extractor } from './wave-race-64/assets.js';
 import { ysExtractor } from './yoshis-story/assets.js';
 
@@ -36,6 +37,7 @@ const assets: PluginAssetsModule = {
         ['smash-bros-64', ssbExtractor],
         ['space-station-silicon-valley', ssvExtractor],
         ['star-fox-64', sf64Extractor],
+        ['super-mario-64', sm64Extractor],
         ['wave-race-64', wr64Extractor],
         ['yoshis-story', ysExtractor],
     ]),

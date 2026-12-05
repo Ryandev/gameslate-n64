@@ -1,6 +1,7 @@
 import type { GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
+import { roomOf } from './levels.js';
 import { CASTLE_STARS, castleStarFlag, courseByNum, SM64_COURSES, starFlag } from './stars.js';
 
 /*
@@ -74,6 +75,8 @@ export interface Sm64Raw {
     courseNum: number;
     actNum: number;
     levelNum: number;
+    /** gCurrAreaIndex: which of the level's areas Mario is in */
+    areaIndex: number;
     mario: {
         flags: number;
         x: number;
@@ -163,7 +166,7 @@ export function sm64State(raw: Sm64Raw, asOf: number): GameState {
         phase,
         provenance: { source: 'ram', asOf },
         locationId: locationOf(raw),
-        position: playing ? { x: m.x, y: m.y, z: m.z, headingDeg: (m.yaw / FULL_TURN) * 360 } : null,
+        position: playing ? { x: m.x, y: m.y, z: m.z, headingDeg: (m.yaw / FULL_TURN) * 360, roomId: roomOf(raw.levelNum, raw.areaIndex) } : null,
         inventory: !fileChosen ? [] : Object.entries({
             'wing-cap': has('wingCapSwitch'),
             'metal-cap': has('metalCapSwitch'),
@@ -199,11 +202,12 @@ function readRaw(memory: GameMemory): Sm64Raw | null {
     const course = memory.read(at(S.gCurrCourseNum), 2);
     const act = memory.read(at(S.gCurrActNum), 2);
     const level = memory.read(at(S.gCurrLevelNum), 2);
+    const area = memory.read(at(S.gCurrAreaIndex), 2);
     const fileNum = memory.read(at(S.gCurrSaveFileNum), 2);
     const mario = memory.read(at(S.gMarioStates), SIZES[M]);
     const demo = memory.read(at(S.gCurrDemoInput), 4);
     const credits = memory.read(at(S.gCurrCreditsEntry), 4);
-    if (!marioObject || !playMode || !course || !act || !level || !fileNum || !mario || !demo || !credits) return null;
+    if (!marioObject || !playMode || !course || !act || !level || !area || !fileNum || !mario || !demo || !credits) return null;
     const file = fileNum.readInt16BE(0);
     /* area.c initialises it to 1, so 0 is RAM before the game has loaded its data: no state yet */
     if (file === 0) return null;
@@ -220,6 +224,7 @@ function readRaw(memory: GameMemory): Sm64Raw | null {
         courseNum: course.readInt16BE(0),
         actNum: act.readInt16BE(0),
         levelNum: level.readInt16BE(0),
+        areaIndex: area.readInt16BE(0),
         mario: {
             flags: mario.readUInt32BE(O[`${M}.flags`]),
             x: mario.readFloatBE(O[`${M}.pos`]),
@@ -242,7 +247,7 @@ function readRaw(memory: GameMemory): Sm64Raw | null {
 export const sm64Source: GamePlugin = {
     gameId: GAME_ID,
     stateSchemaVersion: 2,
-    capabilities: ['location', 'inventory', 'objectives', 'stats', 'chat_chips'],
+    capabilities: ['location', 'inventory', 'objectives', 'stats', 'chat_chips', 'map_2d'],
     /* found by its ROM on an emulator's command line */
     supportedBuildIds: new Map([['NSME.0', { region: 'sm64-us (decomp, matching sha1)' }]]),
     executableHints: [],

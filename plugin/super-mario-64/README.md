@@ -6,18 +6,18 @@ builds:
     label: US N64 ROM (sha1 9bef1128…)
     verification: live_route
 map:
-  status: open
-  assetSource: none
-  geometry: none
-  layers: none
+  status: partial
+  assetSource: local_rom
+  geometry: vector_surfaces
+  layers: per_room
   controls:
-    panZoom: false
-    rotate2d: false
+    panZoom: true
+    rotate2d: true
     tilt3d: false
   player:
     position: true
     heading: true
-    roomOrFloor: false
+    roomOrFloor: true
   actors:
     enemies: none
     npcs: none
@@ -54,11 +54,13 @@ panels:
 ## Builds & Asset Extraction
 
 - **Supported Build (`NSME.0`)**: US N64 ROM (`sha1 9bef1128…`), the ROM `n64decomp/sm64` rebuilds byte for byte (`make VERSION=us COMPARE=1`). Every address comes from that build's linker map (`build/us/sm64.us.map`) and every offset, size and constant from a clang probe of the decomp's headers (`tools/sm64-addresses.json`; the MarioState offsets agree with the decomp's own `/*0xA8*/` comments). The probe needs `NON_MATCHING` and `AVOID_UB` defined to get past the IDO-only guard; they change macros, not struct layouts.
-- **Asset Extraction**: None yet.
+- **Asset Extraction**: `super-mario-64/assets.ts` builds the maps from the player's US ROM (`.z64`, `.v64` or `.n64`) on their PC: 27 places, one floorplan per area (45 in all). Nothing derived from the ROM is committed. The level table is found the way the game loads it (`level-script.ts`): the intro's `EXIT_AND_EXECUTE` into the scripts segment (0x15), `level_main_scripts_entry`'s jump to `script_exec_level_table`, each level's `EXECUTE` into segment 0x0E, then the level script's `LOAD_MIO0`/`LOAD_RAW` segments and each `AREA`'s `TERRAIN`. The decomp (n64decomp/sm64) is CC0; the readers follow its `level_script.c` and `surface_load.c` (`THIRD_PARTY_NOTICES.md`).
 
 ## Map
 
-- **Open**: Mario's position and heading are read (`gMarioStates[0].pos`, `faceAngle[1]`), but no course map is drawn yet. A map from each level's collision data in the player's ROM is the next step (`docs/maps-backlog.md`).
+- **Geometry & Layers**: Each area's static collision (`collision.ts`, as `load_area_terrain` reads it), drawn from above (world x right, z down): floors (unit normal y above 0.01) shaded in four height bands by rank and drawn low to high, lava (`SURFACE_BURNING`) and quicksand in their own colours, and wall footprints as lines. The death plane, intangible and camera-boundary surfaces and ceilings are left out. One layer per area of each level (`per_room`): the reader reports `roomId` = level × 8 + `gCurrAreaIndex` (`levels.ts`), and each layer lists its one room. The Bowser arenas are layers of their Bowser course's place; the castle's areas are named Ground floor, Upper floors and Basement.
+- **Live Entities**: Mario's position (`gMarioStates[0].pos`) and heading (`faceAngle[1]`: Mario moves along (sin θ, cos θ) in x/z, so `headingSign` −1 and offset 180°).
+- **Pins**: Mario's start in the level (`MARIO_POS` in its script), on the area it names.
 
 ## Vitals, Inventory, Missions & Reference
 
@@ -70,12 +72,13 @@ panels:
 
 ## Known Gaps
 
-- No map yet (see above).
+- **Map**: water boxes (the collision data's environment regions, after the special objects, whose records vary in length by a preset table in the game's code) aren't drawn, so the water in Jolly Roger Bay, Dire, Dire Docks, Wet-Dry World and the moat shows only as the floor under it. Objects with their own collision (moving platforms, and Bowser in the Fire Sea's tilting arena floor, so that arena draws as its lava alone) aren't drawn. The castle's upper floors (area 2) lie one over another, shaded by height. No other actors (enemies, coins, stars) are read. Only the castle grounds' start has been checked against a live position; courses still need a live run.
 - Collecting a star in play, and the cap timer, the act select and the courses' own states, are not yet checked against a run (the stars were checked through the save, below).
 - Cannons (the top bit of each course's star byte) and the lost cap's whereabouts are not read.
 
 ## Verification
 
 - `source.test.ts` drives the decoder with synthetic memory laid out by `addresses.ts`.
+- `map.test.ts`: the collision reader and the level-script walk on hand-made bytes (a synthetic ROM laid out as the game loads levels, its collision in a literal-only MIO0 block), the drawing's affine, heading and layer choice. With `SM64_ROM` set to the US ROM, it builds all 27 places (45 areas, each level's rooms on its own place only), and checks the castle grounds start read live on 2026-12-03, (-1328, 260, 4664) in area 1: it is the level script's `MARIO_POS`, lands on the drawing of the layer its room picks, over a floor triangle at Mario's height.
 - **Run on 2026-12-03** (RetroArch 1.22.2 + mupen64plus-next on the dev machine, the US ROM, driven over the network RetroPad, RAM read with `READ_CORE_MEMORY`): the title and file select read `menu`; file A's start in the castle grounds read `in_stage` at (-1328, 260, 4664), the level script's `MARIO_POS` exactly, with 8 wedges, 4 lives and 0 coins; Start read `paused`. With known bits written into file A's save buffer at file select (BOB all 7, WF 1, CCM 1 and 2, Toad's first star, the Wing Cap switch), the game's own count on entering the file (`numStars`, and the HUD) was 11, and the decoder read the same 11 stars by name, 11 saved, and the Wing Cap switch.
 - No TAS covers it yet: TASVideos' only BizHawk `.bk2` (4490M) is for the Japanese ROM, and the US movies are Mupen `.m64`.
