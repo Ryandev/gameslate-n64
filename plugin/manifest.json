@@ -1,7 +1,7 @@
 {
   "id": "n64",
   "name": "N64 games in an emulator",
-  "version": "0.44.0",
+  "version": "0.45.0",
   "sdkApi": 3,
   "games": [
     {
@@ -17,6 +17,12 @@
             "~/retrodeck/roms/n64",
             "~/.local/share/chimera/content/n64"
           ]
+        }
+      ],
+      "builds": [
+        {
+          "id": "NKTE.0",
+          "name": "MARIOKART64"
         }
       ]
     },
@@ -34,6 +40,16 @@
             "~/.local/share/chimera/content/n64"
           ]
         }
+      ],
+      "builds": [
+        {
+          "id": "NFXE.0",
+          "name": "STARFOX64"
+        },
+        {
+          "id": "NFXE.1",
+          "name": "Star Fox 64 (U) (V1.1)"
+        }
       ]
     },
     {
@@ -50,11 +66,23 @@
             "~/.local/share/chimera/content/n64"
           ]
         }
+      ],
+      "builds": [
+        {
+          "id": "NMQE.0",
+          "name": "PAPER MARIO"
+        }
       ]
     },
     {
       "id": "dr-mario-64",
-      "title": "Dr. Mario 64"
+      "title": "Dr. Mario 64",
+      "builds": [
+        {
+          "id": "NN6E.0",
+          "name": "DR.MARIO 64"
+        }
+      ]
     },
     {
       "id": "smash-bros-64",
@@ -69,6 +97,12 @@
             "~/retrodeck/roms/n64",
             "~/.local/share/chimera/content/n64"
           ]
+        }
+      ],
+      "builds": [
+        {
+          "id": "NALE.0",
+          "name": "SMASH BROTHERS"
         }
       ]
     },
@@ -86,6 +120,12 @@
             "~/.local/share/chimera/content/n64"
           ]
         }
+      ],
+      "builds": [
+        {
+          "id": "NYWE.0",
+          "name": "HARVESTMOON64"
+        }
       ]
     },
     {
@@ -101,6 +141,12 @@
             "~/retrodeck/roms/n64",
             "~/.local/share/chimera/content/n64"
           ]
+        }
+      ],
+      "builds": [
+        {
+          "id": "NK4E.0",
+          "name": "Kirby64"
         }
       ]
     },
@@ -118,6 +164,12 @@
             "~/.local/share/chimera/content/n64"
           ]
         }
+      ],
+      "builds": [
+        {
+          "id": "NETE.0",
+          "name": "Quest 64"
+        }
       ]
     },
     {
@@ -133,6 +185,12 @@
             "~/retrodeck/roms/n64",
             "~/.local/share/chimera/content/n64"
           ]
+        }
+      ],
+      "builds": [
+        {
+          "id": "NMVE.0",
+          "name": "MarioParty3"
         }
       ]
     },
@@ -150,6 +208,12 @@
             "~/.local/share/chimera/content/n64"
           ]
         }
+      ],
+      "builds": [
+        {
+          "id": "CFZE.0",
+          "name": "F-ZERO X"
+        }
       ]
     },
     {
@@ -165,6 +229,12 @@
             "~/retrodeck/roms/n64",
             "~/.local/share/chimera/content/n64"
           ]
+        }
+      ],
+      "builds": [
+        {
+          "id": "NWRE.1",
+          "name": "WAVE RACE 64"
         }
       ]
     },
@@ -186,6 +256,12 @@
             "~/.local/share/chimera/content/n64"
           ]
         }
+      ],
+      "builds": [
+        {
+          "id": "NGEE.0",
+          "name": "GOLDENEYE"
+        }
       ]
     },
     {
@@ -202,39 +278,93 @@
             "~/.local/share/chimera/content/n64"
           ]
         }
+      ],
+      "builds": [
+        {
+          "id": "NYSE.0",
+          "name": "YOSHI STORY"
+        }
       ]
     },
     {
       "id": "super-mario-64",
-      "title": "Super Mario 64"
+      "title": "Super Mario 64",
+      "builds": [
+        {
+          "id": "NSME.0",
+          "name": "SUPER MARIO 64"
+        }
+      ]
     },
     {
       "id": "diddy-kong-racing",
-      "title": "Diddy Kong Racing"
+      "title": "Diddy Kong Racing",
+      "builds": [
+        {
+          "id": "NDYE.1",
+          "name": "Diddy Kong Racing"
+        }
+      ]
     },
     {
       "id": "banjo-kazooie",
-      "title": "Banjo-Kazooie"
+      "title": "Banjo-Kazooie",
+      "builds": [
+        {
+          "id": "NBKE.0",
+          "name": "Banjo-Kazooie"
+        }
+      ]
     },
     {
       "id": "mario-party",
-      "title": "Mario Party"
+      "title": "Mario Party",
+      "builds": [
+        {
+          "id": "CLBE.0",
+          "name": "MarioParty"
+        }
+      ]
     },
     {
       "id": "conkers-bad-fur-day",
-      "title": "Conker's Bad Fur Day"
+      "title": "Conker's Bad Fur Day",
+      "builds": [
+        {
+          "id": "NFUE.0",
+          "name": "CONKER BFD"
+        }
+      ]
     },
     {
       "id": "donkey-kong-64",
-      "title": "Donkey Kong 64"
+      "title": "Donkey Kong 64",
+      "builds": [
+        {
+          "id": "NDOE.0",
+          "name": "DONKEY KONG 64"
+        }
+      ]
     },
     {
       "id": "pokemon-puzzle-league",
-      "title": "Pokémon Puzzle League"
+      "title": "Pokémon Puzzle League",
+      "builds": [
+        {
+          "id": "NPNE.0",
+          "name": "PUZZLE LEAGUE N64"
+        }
+      ]
     },
     {
       "id": "castlevania-legacy-of-darkness",
-      "title": "Castlevania: Legacy of Darkness"
+      "title": "Castlevania: Legacy of Darkness",
+      "builds": [
+        {
+          "id": "ND4E.0",
+          "name": "CASTLEVANIA2"
+        }
+      ]
     },
     {
       "id": "bomberman-hero",
@@ -249,6 +379,12 @@
             "~/retrodeck/roms/n64",
             "~/.local/share/chimera/content/n64"
           ]
+        }
+      ],
+      "builds": [
+        {
+          "id": "NBDE.0",
+          "name": "BOMBERMAN HERO"
         }
       ]
     },
@@ -266,6 +402,12 @@
             "~/.local/share/chimera/content/n64"
           ]
         }
+      ],
+      "builds": [
+        {
+          "id": "NDME.0",
+          "name": "Doom64"
+        }
       ]
     },
     {
@@ -281,6 +423,12 @@
             "~/retrodeck/roms/n64",
             "~/.local/share/chimera/content/n64"
           ]
+        }
+      ],
+      "builds": [
+        {
+          "id": "NSVE.0",
+          "name": "Silicon Valley"
         }
       ]
     },
@@ -298,15 +446,33 @@
             "~/.local/share/chimera/content/n64"
           ]
         }
+      ],
+      "builds": [
+        {
+          "id": "NMFE.0",
+          "name": "MarioGolf64"
+        }
       ]
     },
     {
       "id": "mario-tennis",
-      "title": "Mario Tennis"
+      "title": "Mario Tennis",
+      "builds": [
+        {
+          "id": "NM8E.0",
+          "name": "MarioTennis"
+        }
+      ]
     },
     {
       "id": "pokemon-stadium",
-      "title": "Pokémon Stadium"
+      "title": "Pokémon Stadium",
+      "builds": [
+        {
+          "id": "NPOE.0",
+          "name": "POKEMON STADIUM"
+        }
+      ]
     },
     {
       "id": "body-harvest",
@@ -321,6 +487,12 @@
             "~/retrodeck/roms/n64",
             "~/.local/share/chimera/content/n64"
           ]
+        }
+      ],
+      "builds": [
+        {
+          "id": "NBHE.0",
+          "name": "BODY HARVEST"
         }
       ]
     }

@@ -4,7 +4,7 @@ import plugin from './live.js';
 
 interface Manifest {
     version: string;
-    games: { id: string; inputs?: { folders: string[] }[] }[];
+    games: { id: string; inputs?: { folders: string[] }[]; builds?: { id: string; name: string }[] }[];
 }
 const manifest: Manifest = JSON.parse(fs.readFileSync(new URL('./manifest.json', import.meta.url), 'utf8'));
 const pkg: { version: string } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
@@ -32,6 +32,17 @@ describe('plugin manifest', () => {
 
     it('carries the package version (the release checks the tag against both)', () => {
         expect(manifest.version).toBe(pkg.version);
+    });
+
+    /* `validate` refuses a build the code matches but the manifest lacks; this is the other way:
+     * a listed build nothing reads would ask players for a permission it never uses */
+    it("lists exactly the builds each game's sources read", () => {
+        for (const game of manifest.games) {
+            const read = plugin.sources
+                .filter(s => s.gameId === game.id)
+                .flatMap(s => [...s.supportedBuildIds.keys()]);
+            expect((game.builds ?? []).map(b => b.id).sort(), game.id).toEqual(read.sort());
+        }
     });
 
     it('ships a schema-aligned per-game README and summary row for every game', () => {
