@@ -28,7 +28,7 @@
       "isPlotSpoiler": false,
       "tiers": {
         "1": "Speed comes from the start line and from sliding through corners, not just from the straights.",
-        "2": "For a rocket start, press accelerate just after the second light comes on. In long corners, hop with R and hold it, then steer against the slide a few times: when the sparks change colour, let go of R for a short boost."
+        "2": "Hold accelerate a moment before the light turns green for a rocket start. In a corner, hop with R and keep R held, then rock the stick back and forth: the smoke behind you goes white, yellow, then orange. Letting go of R on orange gives a short boost; letting go earlier does nothing."
       }
     },
     {
@@ -41,8 +41,8 @@
       "reveals": [],
       "isPlotSpoiler": false,
       "tiers": {
-        "1": "Watch the sky near the tunnel: something floating there carries an item.",
-        "2": "A hot-air balloon with an item box drifts around the tunnel; it's worth grabbing if you're behind. Save a mushroom for the long final curve, where cutting across the grass pays off."
+        "1": "From the second lap on, something comes down from the sky carrying an item.",
+        "2": "A Luigi hot-air balloon dips over the course on the later laps with an Item Box hanging under it, and that box always holds a Spiny Shell. Hop just as it reaches its lowest point. A Mushroom or Star lets you cut across the off-road inside the long left-hand bends."
       }
     },
     {
@@ -56,7 +56,7 @@
       "isPlotSpoiler": false,
       "tiers": {
         "1": "The farmland has residents that don't like being driven over.",
-        "2": "Moles pop out of the holes in the track and bump you off course: steer around the dirt mounds, and keep to the inside lines on the wide, gentle bends."
+        "2": "Moles pop out of patches of holes on the track and bring you to a standstill, so swing wide around the hole patches rather than cutting the inside. The ground is bumpy at the edges: the middle of the road is the smoothest. A Star or a Boo lets you go straight through the moles."
       }
     },
     {
@@ -70,7 +70,7 @@
       "isPlotSpoiler": false,
       "tiers": {
         "1": "The sea isn't always where you left it, and the ramps are there for a reason.",
-        "2": "The tide rises and falls, changing how much beach you can drive on. Crabs wander the sand and spin you out. Hit the ramps at full speed (a mushroom helps) to fly through the gap in the rock island."
+        "2": "The tide comes in and goes out, so how much sand you can drive on changes, and red crabs sit at fixed points on the shore and spin you out. Take the thin ramp near the cliff at full speed (a Mushroom makes it easy) to drop into a tunnel that comes out through the waterfall on the far side of the island."
       }
     },
     {
@@ -83,8 +83,8 @@
       "reveals": [],
       "isPlotSpoiler": false,
       "tiers": {
-        "1": "The railway is part of the course in more ways than one.",
-        "2": "Don't race the train to a crossing: it wins. The tracks themselves run through the tunnel, and driving along them is a quicker line than the road when the train isn't coming."
+        "1": "The train keeps to its own timetable; plan around it.",
+        "2": "With a quick start and a speed item you can reach the first crossing ahead of the train on lap one; otherwise ease off so you don't have to stop dead. A Star or a Boo lets you pass through the train. Speed items also let you leave the road and cut across the sand along the fence after the second crossing."
       }
     },
     {
@@ -98,7 +98,7 @@
       "isPlotSpoiler": false,
       "tiers": {
         "1": "You're sharing the road with commuters; pick your gaps early.",
-        "2": "Cars, buses and lorries spin or flatten you on contact. Read the traffic ahead and slot into the gaps between lanes; a star lets you plough straight through it."
+        "2": "Cars, trucks and buses fill the lanes, and hitting even a small car costs you as much as hitting a big one. Short slides get you round traffic quicker than steering alone; a Star or a Boo lets you ignore it. The long slope under the overpass is the best place to spend a Mushroom."
       }
     },
     {
@@ -112,7 +112,7 @@
       "isPlotSpoiler": false,
       "tiers": {
         "1": "Not everything standing on the snow is scenery.",
-        "2": "The snowmen burst and spin you out if you hit them, so steer between them. Deep snow off the track slows you a lot: keep to the packed road."
+        "2": "Snowmen stand in the road, most of them in a wide field near the giant Mario statue, and clipping one wrecks you just like a bomb would: line up a straight path between them before you enter. Leaving the road for the snow slows you a great deal. A Star or a Boo lets you smash straight through."
       }
     },
     {
@@ -125,8 +125,8 @@
       "reveals": [],
       "isPlotSpoiler": false,
       "tiers": {
-        "1": "Keep an eye up the cliff in the walled section.",
-        "2": "Boulders tumble down the slope partway round: watch for their shadows and pass between them. The walls are high, so hug the inside of the bends without fear of falling."
+        "1": "Keep an eye up the cliff on the last big bend.",
+        "2": "Rocks tumble down the cliff on the left-hand U-turn late in the lap. It feels wrong, but the right side of the road, next to the cliff face, is the safer line. The turn after it has a rail only at 50cc and in Time Trials: at 100cc and 150cc you can slide off it into the drop."
       }
     },
     {
@@ -140,7 +140,7 @@
       "isPlotSpoiler": false,
       "tiers": {
         "1": "The flowerbeds at the edges bite back.",
-        "2": "Piranha plants sit at the track edges and knock you aside if you brush them. The hairpins are tight: slide through them, and use a mushroom to cut across the grass."
+        "2": "Piranha Plants line some of the bends: keep clear of them. There are hairpins and S-curves of every kind, so it rewards sliding; a Mushroom is best spent cutting across the grass and sand of the S-bends before the pipe."
       }
     },
     {
@@ -153,8 +153,8 @@
       "reveals": [],
       "isPlotSpoiler": false,
       "tiers": {
-        "1": "Time spent in the air is time not accelerating.",
-        "2": "The dirt mounds launch you if you take them fast; you can't steer while airborne, so line up before each bump. Don't fall off the raised sections: Lakitu puts you back but you lose seconds."
+        "1": "On the bumps, point first and steer later.",
+        "2": "The dirt hills and jumps throw your kart around: line up straight before each one and keep the stick still as you go over, or you can spin or slam into a wall. Keep to the centre through the rough stretches. A speed item helps you skip the worst of the small hills."
       }
     },
     {
@@ -168,7 +168,7 @@
       "isPlotSpoiler": false,
       "tiers": {
         "1": "Grip is scarce and so is open water.",
-        "2": "The ice makes you slide wide, so turn in early. Falling into the icy water freezes you until Lakitu fishes you out, and penguins wander across the route."
+        "2": "The ice makes you slide wide, so turn in early. Falling into the sea freezes you in a block of ice until Lakitu lifts you out. Penguins slide across the road and the ice cave to knock you aside, and small cracks in the ice can be cleared with a hop at speed."
       }
     },
     {
@@ -181,8 +181,8 @@
       "reveals": [],
       "isPlotSpoiler": false,
       "tiers": {
-        "1": "The big jump needs all your speed.",
-        "2": "Hit the huge ramp at full speed, ideally with a mushroom, or you'll drop into the water. The wide sweeping bends reward long slides and mini-turbos."
+        "1": "The big jump needs a straight approach.",
+        "2": "Drive straight along the centre of the boost arrows on the huge ramp, or you risk landing in the lake (a kart shrunk by Lightning falls short too). The course has several tight hairpins: short hops help you hold the inside line through them."
       }
     },
     {
@@ -196,7 +196,7 @@
       "isPlotSpoiler": false,
       "tiers": {
         "1": "Inside the castle, watch the ceiling as much as the floor.",
-        "2": "Thwomps slam down in the corridors: their shadows show where they'll land, and some slide sideways. In the garden section, keep off the edges of the narrow bridge over the lava."
+        "2": "Thwomps guard the halls and mostly drop onto the carpet, so the edges of the room are safer; in one room a pair drifts slowly from side to side. Bumping a Thwomp that is sitting still spins you out too. Around the middle of the lap a narrow bridge crosses the lava: take it slowly enough to stay on."
       }
     },
     {
@@ -210,7 +210,7 @@
       "isPlotSpoiler": false,
       "tiers": {
         "1": "The jungle doesn't welcome tourists who leave the path.",
-        "2": "Drive into the jungle off the track and coconuts or rocks are thrown at you. Take the river jump at full speed, and watch out for the paddle steamer on the water."
+        "2": "Drive onto the grass and coconuts are thrown at you, knocking you back and slowing you. The big ramp with booster arrows launches you over the river; you can't steer once you're in the air, so aim before take-off, and if you aim too far left you land in the water."
       }
     },
     {
@@ -224,7 +224,7 @@
       "isPlotSpoiler": false,
       "tiers": {
         "1": "The maze has more than one way through; the race places won't tell you who's ahead.",
-        "2": "Positions show as ? here until the finish, so race your own line. The canyon's paths split and rejoin; the edges have no rails in places. Watch for the giant egg rolling around the summit."
+        "2": "Positions show as ? here until the finish, so race your own line. The canyon's paths split several times and rejoin; the shortest ones are narrow, with spiky hazards and stretches with no rail. After the routes meet, a giant egg turns in a round clearing just before a rope bridge: slide past on the side it's moving away from."
       }
     },
     {
@@ -238,7 +238,7 @@
       "isPlotSpoiler": false,
       "tiers": {
         "1": "Mind the gaps in the railings.",
-        "2": "Long stretches have no barrier, and a fall into the water costs seconds. Bats swoop inside the building and a fish leaps over the boardwalk: hold a steady line through the middle."
+        "2": "Several stretches have no rail, and falling into the water costs time. Inside the building, bats fly at you and can spin you out, and there is a hole in the floor you can jump with a speed boost. The big fish that leaps out of the water is only scenery."
       }
     },
     {
@@ -251,8 +251,8 @@
       "reveals": [],
       "isPlotSpoiler": false,
       "tiers": {
-        "1": "It's a long race: patience wins here more than risk.",
-        "2": "The barriers keep you on through most of it, so slide every bend and save items for later laps. Rolling Chain Chomps come toward you on the road: move aside early rather than late."
+        "1": "It's the longest course: patience wins here more than risk.",
+        "2": "A rail runs along both edges for almost all of it, so slide every bend and save good items for the last climb to the finish. Chain Chomps roam the road and hit as hard as a bomb kart; aiming for the spot where one was when you first saw it often works, as it may have moved on by then."
       }
     }
   ]
