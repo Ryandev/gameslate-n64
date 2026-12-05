@@ -1,17 +1,20 @@
 /*! Derived from n64decomp/sm64 (CC0 1.0, n64decomp contributors) */
 import { CONSTANTS as C } from './addresses.js';
-import { SM64_COURSES } from './stars.js';
+import { courseByNum } from './stars.js';
 
 /*
- * Which of the pack's places each level is in, from levels/level_defines.h (n64decomp/sm64): a
- * level's course is its DEFINE_LEVEL's course, and the castle's three levels (COURSE_NONE) are
- * their own places, as source.ts reports them. Level numbers are level_table.h's order. The
- * Bowser arenas are levels of their own that share their course with the stage before them.
+ * Which of the pack's places each level is in, from levels/level_defines.h (n64decomp/sm64):
+ * level numbers are level_table.h's order, and a level's course is its DEFINE_LEVEL's. A course
+ * level's place is its course, found as the reader finds it (courseByNum); the castle's three
+ * levels (COURSE_NONE) are their own places, and source.ts reads them from CASTLE_PLACES here.
+ * The Bowser arenas are levels of their own that share their course with the stage before them.
  * The cake ending (LEVEL_ENDING) has no Mario to place, so no map.
  */
 
 export interface Sm64Level {
     num: number;
+    /** its course number (gCurrCourseNum in it), COURSE_NONE for the castle */
+    course: number;
     /** the place the pack reports for it (a course slug or castle-*), which is the asset id */
     location: string;
     /** what its layers are named after when its place has several levels */
@@ -22,60 +25,70 @@ export interface Sm64Level {
     areaNames?: Readonly<Record<number, string>>;
 }
 
-const LEVEL_COURSE: ReadonlyArray<readonly [level: number, course: string]> = [
-    [4, 'bbh'],
-    [5, 'ccm'],
-    [7, 'hmc'],
-    [8, 'ssl'],
-    [9, 'bob'],
-    [10, 'sl'],
-    [11, 'wdw'],
-    [12, 'jrb'],
-    [13, 'thi'],
-    [14, 'ttc'],
-    [15, 'rr'],
-    [17, 'bitdw'],
-    [18, 'vcutm'],
-    [19, 'bitfs'],
-    [20, 'sa'],
-    [21, 'bits'],
-    [22, 'lll'],
-    [23, 'ddd'],
-    [24, 'wf'],
-    [27, 'pss'],
-    [28, 'cotmc'],
-    [29, 'totwc'],
-    [31, 'wmotr'],
-    [36, 'ttm'],
+/** The castle's levels and the places the reader reports for them. */
+export const CASTLE_PLACES: ReadonlyMap<number, string> = new Map([
+    [C.LEVEL_CASTLE, 'castle-inside'],
+    [C.LEVEL_CASTLE_GROUNDS, 'castle-grounds'],
+    [C.LEVEL_CASTLE_COURTYARD, 'castle-courtyard'],
+]);
+
+/* [level, course] for each level with a course: LEVEL_BBH is 4 and in COURSE_BBH (5), … */
+const LEVEL_COURSE: ReadonlyArray<readonly [level: number, course: number]> = [
+    [4, 5],
+    [5, 4],
+    [7, 6],
+    [8, 8],
+    [9, 1],
+    [10, 10],
+    [11, 11],
+    [12, 3],
+    [13, 13],
+    [14, 14],
+    [15, 15],
+    [17, 16],
+    [18, 22],
+    [19, 17],
+    [20, 24],
+    [21, 18],
+    [22, 7],
+    [23, 9],
+    [24, 2],
+    [27, 19],
+    [28, 20],
+    [29, 21],
+    [31, 23],
+    [36, 12],
 ];
 
-/* LEVEL_BOWSER_1..3: the arenas at the end of each Bowser stage */
-const BOWSER_ARENAS: ReadonlyArray<readonly [level: number, course: string, name: string]> = [
-    [30, 'bitdw', 'Bowser arena'],
-    [33, 'bitfs', 'Bowser arena'],
-    [34, 'bits', 'Bowser arena'],
+/* LEVEL_BOWSER_1..3: the arenas at the end of each Bowser stage, in its course */
+const BOWSER_ARENAS: ReadonlyArray<readonly [level: number, course: number]> = [
+    [30, 16],
+    [33, 17],
+    [34, 18],
 ];
 
-const courseName = (slug: string) => {
-    const course = SM64_COURSES.find(c => c.slug === slug);
-    if (!course) throw new Error(`no Super Mario 64 course ${slug}`);
-    return course.name;
+function courseLevel(num: number, courseNum: number, arena: boolean): Sm64Level {
+    const course = courseByNum(courseNum);
+    if (!course) throw new Error(`no Super Mario 64 course ${courseNum}`);
+    return arena
+        ? { num, course: courseNum, location: course.slug, name: 'Bowser arena', key: `${course.slug}-arena` }
+        : { num, course: courseNum, location: course.slug, name: course.name, key: course.slug };
+}
+
+const castleLevel = (num: number, name: string, areaNames?: Sm64Level['areaNames']): Sm64Level => {
+    const location = CASTLE_PLACES.get(num);
+    if (!location) throw new Error(`level ${num} is not the castle`);
+    return { num, course: C.COURSE_NONE, location, name, key: location, ...(areaNames ? { areaNames } : {}) };
 };
 
 export const SM64_LEVELS: readonly Sm64Level[] = [
-    /* castle_inside's areas, by their floors' heights in the US ROM: area 1's floors lie at
-     * y -511..1280 (the lobby, MARIO_POS), area 2's at -275..4927, area 3's at -4606..384 */
-    {
-        num: C.LEVEL_CASTLE,
-        location: 'castle-inside',
-        name: 'Inside the Castle',
-        key: 'castle-inside',
-        areaNames: { 1: 'Ground floor', 2: 'Upper floors', 3: 'Basement' },
-    },
-    { num: C.LEVEL_CASTLE_GROUNDS, location: 'castle-grounds', name: 'Castle Grounds', key: 'castle-grounds' },
-    { num: C.LEVEL_CASTLE_COURTYARD, location: 'castle-courtyard', name: 'Castle Courtyard', key: 'castle-courtyard' },
-    ...LEVEL_COURSE.map(([num, slug]) => ({ num, location: slug, name: courseName(slug), key: slug })),
-    ...BOWSER_ARENAS.map(([num, location, name]) => ({ num, location, name, key: `${location}-arena` })),
+    /* castle_inside's areas, told apart by their floors: area 1 holds the lobby where MARIO_POS
+     * starts Mario, area 2 the floors above it, area 3 the floors below it */
+    castleLevel(C.LEVEL_CASTLE, 'Inside the Castle', { 1: 'Ground floor', 2: 'Upper floors', 3: 'Basement' }),
+    castleLevel(C.LEVEL_CASTLE_GROUNDS, 'Castle Grounds'),
+    castleLevel(C.LEVEL_CASTLE_COURTYARD, 'Castle Courtyard'),
+    ...LEVEL_COURSE.map(([num, course]) => courseLevel(num, course, false)),
+    ...BOWSER_ARENAS.map(([num, course]) => courseLevel(num, course, true)),
 ];
 
 /** The places that have a map, in the order the pack's catalogue lists them. */

@@ -33,6 +33,31 @@ const CMD = {
     MARIO_POS: 0x2b,
     TERRAIN: 0x2e,
 } as const;
+
+/*
+ * Each command's length in bytes, by opcode (the macros of include/level_commands.h). 0x23
+ * (CMD23, unused) is left out: its macro writes opcode 0x22, so its real length is unknown.
+ */
+const COMMAND_BYTES: ReadonlyMap<number, number> = new Map([
+    ...[0x02, 0x03, 0x04, 0x07, 0x08, 0x09, 0x0a, 0x0f, 0x10, 0x13, 0x14, 0x15, 0x19, 0x1b, 0x1c, 0x1d, 0x1e, 0x20].map(op => [op, 0x04] as const),
+    ...[0x29, 0x2a, 0x2c, 0x2d, 0x30, 0x31, 0x32, 0x34, 0x35, 0x37, 0x38, 0x3c].map(op => [op, 0x04] as const),
+    ...[0x05, 0x06, 0x0b, 0x0e, 0x11, 0x12, 0x1f, 0x21, 0x22, 0x26, 0x27, 0x2e, 0x2f, 0x33, 0x36, 0x39].map(op => [op, 0x08] as const),
+    ...[0x0c, 0x0d, 0x17, 0x18, 0x1a, 0x25, 0x28, 0x2b, 0x3a, 0x3b].map(op => [op, 0x0c] as const),
+    ...[0x00, 0x01, 0x16].map(op => [op, 0x10] as const),
+    [0x24, 0x18] as const,
+]);
+
+/*
+ * Commands that change where a script goes next, other than the JUMP_LINK and the ends (EXIT,
+ * RETURN) a level script is read through: EXECUTE, EXIT_AND_EXECUTE, JUMP, JUMP_LINK_PUSH_ARG,
+ * JUMP_N_TIMES, LOOP_BEGIN, LOOP_UNTIL, JUMP_IF, JUMP_LINK_IF, SKIP_IF, SKIP. No level script
+ * of the US ROM uses one; a script that does would be read wrong, so it is refused.
+ */
+const UNFOLLOWED: ReadonlySet<number> = new Set([0x00, 0x01, 0x05, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f]);
+const LEVEL_SCRIPT_ENDS: ReadonlySet<number> = new Set([CMD.EXIT, CMD.RETURN]);
+/* where a straight read of the scripts segment's flow stops */
+const SCRIPT_ENDS: ReadonlySet<number> = new Set([CMD.EXIT, CMD.EXIT_AND_EXECUTE, CMD.JUMP, CMD.RETURN]);
+
 const OP_EQ = 2;
 const SCRIPTS_SEGMENT = 0x15;
 const LEVEL_SCRIPT_SEGMENT = 0x0e;
@@ -57,11 +82,17 @@ export interface Sm64LevelData {
     start: { area: number; x: number; y: number; z: number } | null;
 }
 
+export interface LevelScript {
+    segment: Uint8Array;
+    entry: number;
+}
+
 const hex = (n: number) => `0x${n.toString(16)}`;
+const segmentOf = (address: number) => address >>> SEGMENT_SHIFT;
 
 /** The bytes a segmented address points at, to the end of its segment. */
 function resolve(segments: Segments, address: number): Uint8Array {
-    const seg = address >>> SEGMENT_SHIFT;
+    const seg = segmentOf(address);
     const bytes = segments.get(seg);
     if (!bytes) throw new Error(`segment ${hex(seg)} is not loaded (address ${hex(address)})`);
     const offset = address & OFFSET_MASK;
@@ -76,6 +107,8 @@ function romRange(rom: Rom, start: number, end: number): Uint8Array {
 
 interface Command {
     op: number;
+    /** its byte offset from the script's start */
+    at: number;
     /** the command's bytes, its opcode and length first */
     view: DataView;
 }
@@ -86,62 +119,66 @@ function* commands(bytes: Uint8Array, what: string): Generator<Command> {
     let at = 0;
     for (let n = 0; n < MAX_COMMANDS; n++) {
         if (at + 2 > bytes.length) throw new Error(`${what} runs past its segment`);
+        const op = view.getUint8(at);
         const length = view.getUint8(at + 1);
-        if (length < 4 || at + length > bytes.length) throw new Error(`${what}: command ${hex(view.getUint8(at))} at ${hex(at)} has length ${length}`);
-        yield { op: view.getUint8(at), view: new DataView(bytes.buffer, bytes.byteOffset + at, length) };
+        const expected = COMMAND_BYTES.get(op);
+        if (expected === undefined) throw new Error(`${what}: unknown command ${hex(op)} at offset ${hex(at)}`);
+        if (length !== expected) throw new Error(`${what}: command ${hex(op)} at offset ${hex(at)} has length ${length}, not ${expected}`);
+        if (at + length > bytes.length) throw new Error(`${what}: command ${hex(op)} at offset ${hex(at)} runs past its segment`);
+        yield { op, at, view: new DataView(bytes.buffer, bytes.byteOffset + at, length) };
         at += length;
     }
     throw new Error(`${what} does not end`);
 }
 
-const ENDS: ReadonlySet<number> = new Set([CMD.EXIT, CMD.EXIT_AND_EXECUTE, CMD.JUMP, CMD.RETURN]);
-
 /** The scripts segment (0x15) the intro hands over to, from every EXIT_AND_EXECUTE naming it. */
 function scriptsSegment(rom: Rom): { bytes: Uint8Array; entry: number } {
     const { view } = rom;
-    const found = new Set<string>();
+    const found = new Map<string, { start: number; end: number; entry: number }>();
     for (let at = 0; at + EXECUTE_BYTES <= rom.bytes.length; at += 4) {
         if (view.getUint8(at) !== CMD.EXIT_AND_EXECUTE || view.getUint8(at + 1) !== EXECUTE_BYTES) continue;
         if (view.getUint16(at + 2) !== SCRIPTS_SEGMENT) continue;
-        const [start, end, entry] = [view.getUint32(at + 4), view.getUint32(at + 8), view.getUint32(at + 12)];
-        if (entry >>> SEGMENT_SHIFT !== SCRIPTS_SEGMENT || start >= end || end > rom.bytes.length) continue;
-        found.add(`${start} ${end} ${entry}`);
+        const segment = { start: view.getUint32(at + 4), end: view.getUint32(at + 8), entry: view.getUint32(at + 12) };
+        if (segmentOf(segment.entry) !== SCRIPTS_SEGMENT || segment.start >= segment.end || segment.end > rom.bytes.length) continue;
+        found.set(`${segment.start} ${segment.end} ${segment.entry}`, segment);
     }
-    const [only, ...others] = [...found];
+    const [only, ...others] = [...found.values()];
     if (!only || others.length > 0) throw new Error(`expected one scripts segment (0x15) in the ROM, found ${found.size}`);
-    const [start = 0, end = 0, entry = 0] = only.split(' ').map(Number);
-    return { bytes: romRange(rom, start, end), entry };
+    return { bytes: romRange(rom, only.start, only.end), entry: only.entry };
 }
 
 /**
  * Each level's script, by level number: the JUMP_IF(OP_EQ, level, …) commands reached from
- * level_main_scripts_entry whose target EXECUTEs a level script into segment 0x0E.
+ * level_main_scripts_entry whose target EXECUTEs a level script into segment 0x0E. The menus'
+ * JUMP_IFs (negative arguments) go elsewhere; one for a level in `levels` must not.
  */
-export function levelScripts(rom: Rom): Map<number, { segment: Uint8Array; entry: number }> {
+export function levelScripts(rom: Rom, levels: ReadonlySet<number>): Map<number, LevelScript> {
     const scripts = scriptsSegment(rom);
     const segments: Segments = new Map([[SCRIPTS_SEGMENT, scripts.bytes]]);
-    const levels = new Map<number, { segment: Uint8Array; entry: number }>();
+    const found = new Map<number, LevelScript>();
     const visited = new Set<number>();
     const walk = (address: number) => {
         if (visited.has(address)) return;
         visited.add(address);
         for (const { op, view } of commands(resolve(segments, address), `script ${hex(address)}`)) {
-            const target = op === CMD.JUMP_LINK ? view.getUint32(4) : op === CMD.JUMP_IF ? view.getUint32(8) : null;
-            if (op === CMD.JUMP_LINK && target !== null && target >>> SEGMENT_SHIFT === SCRIPTS_SEGMENT) walk(target);
-            if (op === CMD.JUMP_IF && target !== null && view.getUint8(2) === OP_EQ) {
-                const level = levelExecute(rom, resolve(segments, target));
-                if (level) levels.set(view.getInt32(4), level);
+            if (op === CMD.JUMP_LINK && segmentOf(view.getUint32(4)) === SCRIPTS_SEGMENT) walk(view.getUint32(4));
+            if (op === CMD.JUMP_IF && view.getUint8(2) === OP_EQ) {
+                const level = view.getInt32(4);
+                const script = levelExecute(rom, resolve(segments, view.getUint32(8)));
+                if (!script && levels.has(level)) throw new Error(`level ${level}'s JUMP_IF does not EXECUTE a level script into 0x0E`);
+                if (script && found.has(level)) throw new Error(`level ${level} is in the level table twice`);
+                if (script) found.set(level, script);
             }
-            if (ENDS.has(op)) return;
+            if (SCRIPT_ENDS.has(op)) return;
         }
     };
     walk(scripts.entry);
-    if (levels.size === 0) throw new Error('found no level table in the scripts segment');
-    return levels;
+    if (found.size === 0) throw new Error('found no level table in the scripts segment');
+    return found;
 }
 
 /* script_exec_<level>: EXECUTE(0x0E, start, end, entry) */
-function levelExecute(rom: Rom, bytes: Uint8Array): { segment: Uint8Array; entry: number } | null {
+function levelExecute(rom: Rom, bytes: Uint8Array): LevelScript | null {
     if (bytes.length < EXECUTE_BYTES) return null;
     const view = new DataView(bytes.buffer, bytes.byteOffset, EXECUTE_BYTES);
     if (view.getUint8(0) !== CMD.EXECUTE || view.getUint8(1) !== EXECUTE_BYTES || view.getUint16(2) !== LEVEL_SCRIPT_SEGMENT) return null;
@@ -149,31 +186,39 @@ function levelExecute(rom: Rom, bytes: Uint8Array): { segment: Uint8Array; entry
 }
 
 /** A level's areas and their collision, as its script loads them. */
-export function readLevel(rom: Rom, script: { segment: Uint8Array; entry: number }): Sm64LevelData {
+export function readLevel(rom: Rom, script: LevelScript): Sm64LevelData {
     const segments: Segments = new Map([[LEVEL_SCRIPT_SEGMENT, script.segment]]);
     const areas: Sm64Area[] = [];
     let start: Sm64LevelData['start'] = null;
-    let area: number | null = null;
+    let open: number | null = null;
     const visited = new Set<number>();
     const walk = (address: number) => {
         if (visited.has(address)) return;
         visited.add(address);
-        for (const { op, view } of commands(resolve(segments, address), `level script ${hex(address)}`)) {
+        const what = `level script ${hex(address)}`;
+        for (const { op, at, view } of commands(resolve(segments, address), what)) {
+            if (UNFOLLOWED.has(op)) throw new Error(`${what}: command ${hex(op)} at offset ${hex(at)} changes the script's flow, which this reader doesn't follow`);
             if (op === CMD.LOAD_RAW || op === CMD.LOAD_MIO0) {
                 const bytes = romRange(rom, view.getUint32(4), view.getUint32(8));
                 segments.set(view.getUint16(2), op === CMD.LOAD_MIO0 ? mio0Decode(bytes) : bytes);
-            } else if (op === CMD.AREA) area = view.getUint8(2);
-            else if (op === CMD.END_AREA) area = null;
-            else if (op === CMD.TERRAIN) {
-                if (area === null) throw new Error(`level script ${hex(address)}: TERRAIN outside an area`);
-                const index = area;
-                if (areas.some(a => a.index === index)) throw new Error(`level script ${hex(address)}: area ${index} has two TERRAINs`);
+            } else if (op === CMD.AREA) {
+                if (open !== null) throw new Error(`${what}: area ${view.getUint8(2)} starts inside area ${open}`);
+                open = view.getUint8(2);
+            } else if (op === CMD.END_AREA) {
+                const ended = open;
+                if (ended === null) throw new Error(`${what}: END_AREA outside an area`);
+                if (!areas.some(a => a.index === ended)) throw new Error(`${what}: area ${ended} ends without a TERRAIN`);
+                open = null;
+            } else if (op === CMD.TERRAIN) {
+                const index = open;
+                if (index === null) throw new Error(`${what}: TERRAIN outside an area`);
+                if (areas.some(a => a.index === index)) throw new Error(`${what}: area ${index} has two TERRAINs`);
                 areas.push({ index, collision: resolve(segments, view.getUint32(4)) });
             } else if (op === CMD.MARIO_POS)
                 start = { area: view.getUint8(2), x: view.getInt16(6), y: view.getInt16(8), z: view.getInt16(10) };
             /* a level's own sub-scripts (0x0E) may hold areas; the global ones (0x15) load models */
-            else if (op === CMD.JUMP_LINK && view.getUint32(4) >>> SEGMENT_SHIFT === LEVEL_SCRIPT_SEGMENT) walk(view.getUint32(4));
-            if (ENDS.has(op)) return;
+            else if (op === CMD.JUMP_LINK && segmentOf(view.getUint32(4)) === LEVEL_SCRIPT_SEGMENT) walk(view.getUint32(4));
+            if (LEVEL_SCRIPT_ENDS.has(op)) return;
         }
     };
     walk(script.entry);

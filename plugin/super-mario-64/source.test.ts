@@ -1,6 +1,7 @@
 import { evaluate, checkCatalogue, type GameState } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
+import { SM64_LEVELS } from './levels.js';
 import { sm64Pack } from './pack.js';
 import { sm64Source, sm64State, starFlags, type Sm64Raw } from './source.js';
 import { CASTLE_STARS, SM64_COURSES, TOTAL_STARS } from './stars.js';
@@ -174,6 +175,11 @@ describe('the Super Mario 64 pack', () => {
 });
 
 describe('Super Mario 64 map room (levels.ts roomOf)', () => {
+    /* the map's places (levels.ts) are the places the reader reports for each level */
+    it.each(SM64_LEVELS.map(l => [l.num, l.course, l.location] as const))('reads level %i (course %i) as %s, the place its map is built for', (levelNum, courseNum, location) => {
+        expect(sm64State({ ...RAW, levelNum, courseNum }, 0).locationId).toBe(location);
+    });
+
     it.each([
         ['the castle ground floor', C.LEVEL_CASTLE, 1, 49],
         ['its basement', C.LEVEL_CASTLE, 3, 51],

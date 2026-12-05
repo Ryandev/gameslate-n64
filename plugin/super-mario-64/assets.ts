@@ -15,6 +15,7 @@ import { placeToLocation, type Sm64AreaMap } from './map.js';
 export const SM64_US = 'NSME.0';
 /* Super Mario 64's game code in any region (NSME US, NSMJ Japan, NSMP Europe) */
 const SM64_CODE = /^NSM.\./;
+const LEVEL_NUMS: ReadonlySet<number> = new Set(SM64_LEVELS.map(l => l.num));
 
 /* a place is named after its first level: the course, or the castle level */
 function placeNameOf(id: string): string {
@@ -31,7 +32,7 @@ export function sm64Extractor(): AssetExtractor {
         if (!file) throw new Error('no Super Mario 64 (US) ROM in the chosen files');
         if (cached?.file !== file) {
             const rom = readRom(file);
-            cached = { file, rom, levels: levelScripts(rom) };
+            cached = { file, rom, levels: levelScripts(rom, LEVEL_NUMS) };
         }
         return cached;
     };

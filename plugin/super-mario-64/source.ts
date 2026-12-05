@@ -1,7 +1,7 @@
 import type { GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
-import { roomOf } from './levels.js';
+import { CASTLE_PLACES, roomOf } from './levels.js';
 import { CASTLE_STARS, castleStarFlag, courseByNum, SM64_COURSES, starFlag } from './stars.js';
 
 /*
@@ -99,18 +99,12 @@ export interface Sm64Raw {
     };
 }
 
-const CASTLE_LEVELS: ReadonlyMap<number, string> = new Map([
-    [C.LEVEL_CASTLE, 'castle-inside'],
-    [C.LEVEL_CASTLE_GROUNDS, 'castle-grounds'],
-    [C.LEVEL_CASTLE_COURTYARD, 'castle-courtyard'],
-]);
-
 function locationOf(raw: Sm64Raw): string {
     if (raw.levelNum === C.LEVEL_ENDING) return 'ending';
     if (!raw.inLevel || raw.demo) return 'menus';
     const course = courseByNum(raw.courseNum);
     if (course) return course.slug;
-    const castle = CASTLE_LEVELS.get(raw.levelNum);
+    const castle = CASTLE_PLACES.get(raw.levelNum);
     /* level_defines.h gives every other level a course; the rest are unused stubs */
     if (!castle) throw new Error(`Super Mario 64 level ${raw.levelNum} has no course and is not the castle`);
     return castle;

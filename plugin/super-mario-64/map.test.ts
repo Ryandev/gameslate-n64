@@ -5,7 +5,7 @@ import { readRom } from '../rom.js';
 import { CONSTANTS as C } from './addresses.js';
 import { sm64Extractor } from './assets.js';
 import { readCollision, surfaceKind, type Surface, type Vec3 } from './collision.js';
-import { levelScripts, readLevel } from './level-script.js';
+import { levelScripts, readLevel, type LevelScript } from './level-script.js';
 import { MAPPED_LOCATIONS, roomOf, SM64_LEVELS } from './levels.js';
 import { placeToLocation } from './map.js';
 
@@ -76,6 +76,11 @@ describe('Super Mario 64 collision data (surface_load.c)', () => {
         expect(surfaces[5]?.type).toBe(0x0a);
     });
 
+    it('keeps reading surfaces after a TERRAIN_LOAD_CONTINUE, as load_area_terrain does', () => {
+        const surfaces = readCollision(words(0x40, 3, 0, 0, 0, 0, 0, 100, 100, 0, 0, 0x41, 0x15, 1, 0, 1, 2, 0x41, 0x42));
+        expect(surfaces.map(s => [s.type, s.kind])).toEqual([[0x15, 'floor']]);
+    });
+
     it.each([
         ['a vertex past the list', words(0x40, 1, 0, 0, 0, 0x00, 1, 0, 0, 1, 0x41), /vertex 1 of 1/],
         ['a section that is no surface type', words(0x40, 0, 0x50), /section 0x50/],
@@ -102,23 +107,46 @@ function mio0Literals(data: Uint8Array): Uint8Array {
 
 const LEVEL = C.LEVEL_CASTLE_GROUNDS;
 const START: Vec3 = [250, 0, -400];
+const WANTED: ReadonlySet<number> = new Set(SM64_LEVELS.map(l => l.num));
+/* area 2's collision, raw in segment 8: one floor of SURFACE_NOT_SLIPPERY */
+const AREA_2_COLLISION = words(0x40, 3, 0, 0, 0, 0, 0, 100, 100, 0, 0, 0x15, 1, 0, 1, 2, 0x41, 0x42);
+
+type RomOptions = Partial<
+    Record<
+        | 'secondScriptsSegment'
+        | 'terrainOutsideArea'
+        | 'secondTerrain'
+        | 'areaWithoutTerrain'
+        | 'unfollowedJump'
+        | 'levelNotExecuted'
+        | 'levelTwice'
+        | 'wrongLength'
+        | 'unknownCommand',
+        boolean
+    >
+>;
 
 /*
  * A synthetic US ROM laid out as the game loads levels: the intro's EXIT_AND_EXECUTE into the
  * scripts segment (0x15), level_main_scripts_entry JUMP_LINKing to the level table, its
- * JUMP_IF to script_exec_<level>, that EXECUTE of the level's script into 0x0E, and the level's
- * script loading its collision (MIO0) into segment 7 for area 1.
+ * JUMP_IFs (one on another op, for Bob-omb Battlefield, and a menu's with a negative argument),
+ * script_exec_<level>'s EXECUTE of the level's script into 0x0E, and the level's script: its
+ * collision for area 1 in a MIO0 segment 7, a global JUMP_LINK (0x15, not followed), and a
+ * JUMP_LINK to its own sub-script holding area 2, whose collision is raw in segment 8.
  */
-function syntheticRom(opts: { secondScriptsSegment?: boolean; terrainOutsideArea?: boolean } = {}) {
+function syntheticRom(opts: RomOptions = {}) {
     const bytes = new Uint8Array(0x10000);
     const v = new DataView(bytes.buffer);
     v.setUint32(0, 0x80371240);
     bytes.set([...'NSME'].map(c => c.charCodeAt(0)), 0x3b);
     const SCRIPTS = 0x1000;
     const LEVEL_SCRIPT = 0x2000;
+    const OTHER_LEVEL_SCRIPT = 0x2800;
     const SEG7 = 0x3000;
+    const SEG8 = 0x4000;
     const seg7 = mio0Literals(COLLISION);
     bytes.set(seg7, SEG7);
+    bytes.set(AREA_2_COLLISION, SEG8);
     const cmd = (at: number, ...ws: number[]) => ws.forEach((w, i) => v.setUint32(at + i * 4, w >>> 0));
     /* the intro, twice as in levels/intro/script.c */
     cmd(0x400, 0x01100015, SCRIPTS, SCRIPTS + 0x200, 0x15000000);
@@ -126,25 +154,45 @@ function syntheticRom(opts: { secondScriptsSegment?: boolean; terrainOutsideArea
     if (opts.secondScriptsSegment) cmd(0x600, 0x01100015, SCRIPTS, SCRIPTS + 0x300, 0x15000000);
     /* level_main_scripts_entry: an EXECUTE of the menu (not followed), the JUMP_LINK, EXIT */
     cmd(SCRIPTS, 0x00100014, 0x8000, 0x8100, 0x14000000, 0x06080000, 0x15000040, 0x02040000);
-    /* script_exec_level_table: GET_OR_SET, a JUMP_IF on another op, the level's JUMP_IF, EXIT */
-    cmd(SCRIPTS + 0x40, 0x3c040103, 0x0c0c0300, LEVEL, 0x15000080, 0x0c0c0200, LEVEL, 0x15000080, 0x02040000);
-    /* script_exec_castle_grounds */
+    /* script_exec_level_table: GET_OR_SET; JUMP_IF(OP_NEQ, LEVEL_BOB, a real EXECUTE), which
+     * must not be read as Bob-omb Battlefield's; a menu's JUMP_IF(OP_EQ, -1, an EXIT); the
+     * level's; EXIT */
+    cmd(SCRIPTS + 0x40, 0x3c040103, 0x0c0c0300, C.LEVEL_BOB, 0x150000c0, 0x0c0c0200, -1, 0x150000e0);
+    cmd(SCRIPTS + 0x5c, 0x0c0c0200, LEVEL, opts.levelNotExecuted ? 0x150000e0 : 0x15000080);
+    cmd(SCRIPTS + 0x68, ...(opts.levelTwice ? [0x0c0c0200, LEVEL, 0x150000c0] : []), 0x02040000);
+    /* script_exec_castle_grounds, another level's EXECUTE, and an EXIT */
     cmd(SCRIPTS + 0x80, 0x0010000e, LEVEL_SCRIPT, LEVEL_SCRIPT + 0x100, 0x0e000000, 0x07040000);
+    cmd(SCRIPTS + 0xc0, 0x0010000e, OTHER_LEVEL_SCRIPT, OTHER_LEVEL_SCRIPT + 0x100, 0x0e000000, 0x07040000);
+    cmd(SCRIPTS + 0xe0, 0x02040000);
     /* level_castle_grounds_entry */
-    const terrain = opts.terrainOutsideArea ? [0x2e080000, 0x07000000] : [];
     cmd(
         LEVEL_SCRIPT,
         0x1b040000,
         0x180c0007, SEG7, SEG7 + seg7.length,
-        ...terrain,
+        0x170c0008, SEG8, SEG8 + AREA_2_COLLISION.length,
+        0x06080000, 0x15000000,
+        ...(opts.terrainOutsideArea ? [0x2e080000, 0x07000000] : []),
         0x1f080100, 0x0e000080,
         0x2e080000, 0x07000000,
+        ...(opts.secondTerrain ? [0x2e080000, 0x07000000] : []),
         0x20040000,
+        0x06080000, 0x0e000080,
+        ...(opts.unfollowedJump ? [0x05080000, 0x0e000000] : []),
+        ...(opts.areaWithoutTerrain ? [0x1f080300, 0x0e000080, 0x20040000] : []),
         0x2b0c0100, (180 << 16) | (START[0] & 0xffff), ((START[1] & 0xffff) << 16) | (START[2] & 0xffff),
-        0x02040000,
+        opts.wrongLength ? 0x02050000 : opts.unknownCommand ? 0x23040000 : 0x02040000,
     );
+    /* its sub-script: area 2 */
+    cmd(LEVEL_SCRIPT + 0x80, 0x1f080200, 0x0e000080, 0x2e080000, 0x08000000, 0x20040000, 0x07040000);
     return bytes;
 }
+
+const romOf = (opts: RomOptions = {}) => readRom(file('sm64.z64', syntheticRom(opts)));
+const scriptOf = (opts: RomOptions = {}): LevelScript => {
+    const script = levelScripts(romOf(opts), WANTED).get(LEVEL);
+    if (!script) throw new Error('no script');
+    return script;
+};
 
 const outputsOf = (bytes: Uint8Array, id: string) => sm64Extractor().buildAsset(id, [file('sm64.z64', bytes)]);
 const locationOf = (outputs: AssetOutput[]) => {
@@ -154,27 +202,35 @@ const locationOf = (outputs: AssetOutput[]) => {
 };
 
 describe('reading levels from the ROM (level_script.c)', () => {
-    it('finds the level table through the scripts segment and reads an area and the start', () => {
-        const rom = readRom(file('sm64.z64', syntheticRom()));
-        const scripts = levelScripts(rom);
+    it("finds the level table through the scripts segment, by OP_EQ only, and reads both areas and the start", () => {
+        const rom = romOf();
+        const scripts = levelScripts(rom, WANTED);
         expect([...scripts.keys()]).toEqual([LEVEL]);
-        const script = scripts.get(LEVEL);
-        if (!script) throw new Error('no script');
-        const level = readLevel(rom, script);
+        const level = readLevel(rom, scriptOf());
         expect(level.start).toEqual({ area: 1, x: START[0], y: START[1], z: START[2] });
-        expect(level.areas.map(a => a.index)).toEqual([1]);
+        expect(level.areas.map(a => a.index)).toEqual([1, 2]);
         expect(readCollision(level.areas[0]?.collision ?? new Uint8Array())).toHaveLength(6);
+        expect(readCollision(level.areas[1]?.collision ?? new Uint8Array()).map(s => s.type)).toEqual([0x15]);
     });
 
-    it('refuses two different scripts segments', () => {
-        expect(() => levelScripts(readRom(file('sm64.z64', syntheticRom({ secondScriptsSegment: true }))))).toThrow(/found 2/);
+    it.each([
+        ['two different scripts segments', { secondScriptsSegment: true }, /found 2/],
+        ["a level's JUMP_IF that EXECUTEs no level script", { levelNotExecuted: true }, /level 16's JUMP_IF does not EXECUTE/],
+        ['a level in the table twice', { levelTwice: true }, /level 16 is in the level table twice/],
+    ])('refuses %s', (_, opts: RomOptions, error) => {
+        expect(() => levelScripts(romOf(opts), WANTED)).toThrow(error);
     });
 
-    it('refuses collision outside an area', () => {
-        const rom = readRom(file('sm64.z64', syntheticRom({ terrainOutsideArea: true })));
-        const script = levelScripts(rom).get(LEVEL);
-        if (!script) throw new Error('no script');
-        expect(() => readLevel(rom, script)).toThrow(/TERRAIN outside an area/);
+    it.each([
+        ['collision outside an area', { terrainOutsideArea: true }, /TERRAIN outside an area/],
+        ['an area with two TERRAINs', { secondTerrain: true }, /area 1 has two TERRAINs/],
+        ['an area with no TERRAIN', { areaWithoutTerrain: true }, /area 3 ends without a TERRAIN/],
+        ["a command changing the script's flow", { unfollowedJump: true }, /command 0x5 at offset 0x[0-9a-f]+ changes the script's flow/],
+        ['a command of the wrong length', { wrongLength: true }, /command 0x2 at offset 0x[0-9a-f]+ has length 5, not 4/],
+        ['an unknown command', { unknownCommand: true }, /unknown command 0x23 at offset/],
+    ])('refuses %s', (_, opts: RomOptions, error) => {
+        const rom = romOf(opts);
+        expect(() => readLevel(rom, scriptOf(opts))).toThrow(error);
     });
 });
 
@@ -193,16 +249,22 @@ describe('the Super Mario 64 extractor', () => {
         ]);
     });
 
-    it('builds a schema-valid floorplan and location, its layer chosen by the room the reader reports', () => {
+    it('builds schema-valid floorplans and a location, a layer per area chosen by the room the reader reports', () => {
         const outputs = outputsOf(syntheticRom(), 'castle-grounds');
         for (const o of outputs) expect(AssetOutputSchema.safeParse(o).success).toBe(true);
         const location = locationOf(outputs);
         expect(LocationMetaSchema.safeParse(location).success).toBe(true);
         const map = location.map;
         if (!map) throw new Error('no map');
-        expect(map.layers.map(l => [l.id, l.rooms])).toEqual([['castle-grounds-area-1', [roomOf(LEVEL, 1)]]]);
-        const chosen = selectMapLayer(map, { x: 0, y: 0, z: 0, headingDeg: 0, roomId: roomOf(LEVEL, 1) }, null, 0);
-        expect(chosen.layerId).toBe('castle-grounds-area-1');
+        expect(map.layers.map(l => [l.id, l.rooms])).toEqual([
+            ['castle-grounds-area-1', [roomOf(LEVEL, 1)]],
+            ['castle-grounds-area-2', [roomOf(LEVEL, 2)]],
+        ]);
+        expect(map.layers.map(l => l.landmarks.some(p => p.id === 'start'))).toEqual([true, false]);
+        expect([1, 2].map(area => selectMapLayer(map, { x: 0, y: 0, z: 0, headingDeg: 0, roomId: roomOf(LEVEL, area) }, null, 0).layerId)).toEqual([
+            'castle-grounds-area-1',
+            'castle-grounds-area-2',
+        ]);
     });
 
     it('refuses a place whose level the ROM has no script for', () => {
@@ -252,6 +314,13 @@ describe('the Super Mario 64 map (map.ts)', () => {
         expect(fills).toEqual(['#d9542b', '#3b5443', '#c9a35a', '#628869']);
     });
 
+    it('never paints lower lava over a higher floor in its height band', () => {
+        const tri = (y: number, type = 0): Surface => ({ type, kind: 'floor', corners: [[-1000, y, -1000], [-1000, y, 1000], [1000, y, 1000]] });
+        /* eight floors, two a band: band 0 holds lava at y 0 and a platform at y 50 */
+        const { drawings } = build([tri(50), tri(0, 0x01), ...[100, 200, 300, 400, 500, 600].map(y => tri(y))]);
+        expect(drawings[0]?.drawing.layers.map(l => l.fill)).toEqual(['#d9542b', '#2c3e33', '#3b5443', '#4d6b55', '#628869']);
+    });
+
     it('draws walls as lines over the floors', () => {
         const { drawings } = build([...square(0), { type: 0, kind: 'wall', corners: [[0, 0, 0], [0, 500, 0], [0, 0, 500]] }]);
         expect(drawings[0]?.drawing.layers.at(-1)).toMatchObject({ stroke: '#dde4ec', paths: ['M500 500L500 500L500 738Z'] });
@@ -273,6 +342,36 @@ describe('the Super Mario 64 map (map.ts)', () => {
             { level, area: 2, surfaces: square(0), start: null },
         ]);
         expect(two.location.map?.layers.map(l => l.name)).toEqual(['Bob-omb Battlefield, area 1', 'Bob-omb Battlefield, area 2']);
+    });
+
+    it("picks each castle area's own layer by the reader's room", () => {
+        const castle = SM64_LEVELS.find(l => l.num === C.LEVEL_CASTLE);
+        if (!castle) throw new Error('no castle');
+        const { location } = placeToLocation({ id: 'castle-inside', name: 'Inside the Castle' }, [
+            { level: castle, area: 1, surfaces: square(0), start: null },
+            { level: castle, area: 3, surfaces: square(-1000), start: null },
+        ]);
+        const map = location.map;
+        if (!map) throw new Error('no map');
+        const pick = (area: number) => selectMapLayer(map, { x: 0, y: 0, z: 0, headingDeg: 0, roomId: roomOf(C.LEVEL_CASTLE, area) }, null, 0).layerId;
+        expect([pick(3), pick(1)]).toEqual(['castle-inside-area-3', 'castle-inside-area-1']);
+    });
+
+    it("gives a Bowser stage and its arena their own layers, the arena's picked by its level's room", () => {
+        const [stage, arena] = [17, 30].map(num => SM64_LEVELS.find(l => l.num === num));
+        if (!stage || !arena) throw new Error('no Bowser in the Dark World');
+        const { location } = placeToLocation({ id: 'bitdw', name: 'Bowser in the Dark World' }, [
+            { level: stage, area: 1, surfaces: square(0), start: null },
+            { level: arena, area: 1, surfaces: square(0), start: null },
+        ]);
+        const map = location.map;
+        if (!map) throw new Error('no map');
+        expect(map.layers.map(l => [l.id, l.name])).toEqual([
+            ['bitdw-area-1', 'Bowser in the Dark World'],
+            ['bitdw-arena-area-1', 'Bowser arena'],
+        ]);
+        expect(selectMapLayer(map, { x: 0, y: 0, z: 0, headingDeg: 0, roomId: 30 * 8 + 1 }, null, 0).layerId).toBe('bitdw-arena-area-1');
+        expect(selectMapLayer(map, { x: 0, y: 0, z: 0, headingDeg: 0, roomId: 17 * 8 + 1 }, null, 0).layerId).toBe('bitdw-area-1');
     });
 
     it('refuses an area with nothing to draw', () => {
@@ -299,11 +398,15 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         for (const outputs of built.values()) for (const o of outputs) expect(AssetOutputSchema.safeParse(o).success).toBe(true);
     });
 
-    /* every level the reader can be in has a layer for each of its areas, and only there */
-    it('lists each level\'s areas as rooms on its own place', () => {
+    /* every level has a layer for each of its areas, on its own place, and no room is listed twice */
+    it("lists each level's areas as rooms on its own place", () => {
         const rooms = [...built.entries()].flatMap(([id, outputs]) => (locationOf(outputs).map?.layers ?? []).flatMap(l => l.rooms.map(r => [id, r] as const)));
         expect(new Set(rooms.map(([, r]) => r)).size).toBe(rooms.length);
-        for (const l of SM64_LEVELS) expect(rooms.filter(([, r]) => Math.floor(r / 8) === l.num).every(([id]) => id === l.location)).toBe(true);
+        for (const l of SM64_LEVELS) {
+            const own = rooms.filter(([, r]) => Math.floor(r / 8) === l.num);
+            expect(own.length).toBeGreaterThan(0);
+            expect(own.every(([id]) => id === l.location)).toBe(true);
+        }
         expect(rooms).toHaveLength(45);
     });
 
@@ -313,26 +416,28 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
     });
 
     /*
-     * The live run of 2026-12-03 (README, Verification): file A's start in the castle grounds read
-     * (-1328, 260, 4664) in area 1. The layer the reader's room picks must put it on the drawing,
-     * over a floor triangle at Mario's height.
+     * The live run of 2026-12-03 (README, Verification) read file A's start in the castle
+     * grounds as exactly the level script's MARIO_POS, in area 1. Read from the ROM (spawn points
+     * aren't committed), it must land on the drawing of the layer the reader's room picks, over
+     * a floor triangle at Mario's height.
      */
-    it('puts the live start in the castle grounds on a drawn floor of the layer its room picks', () => {
-        const [x, y, z] = [-1328, 260, 4664];
+    it("puts the castle grounds' start, where the live run read Mario, on a drawn floor of the layer its room picks", () => {
+        const rom = readRom(file('sm64', bytes));
+        const script = levelScripts(rom, new Set([C.LEVEL_CASTLE_GROUNDS])).get(C.LEVEL_CASTLE_GROUNDS);
+        if (!script) throw new Error('no castle grounds');
+        const level = readLevel(rom, script);
+        if (level.start?.area !== 1) throw new Error('the castle grounds start Mario outside area 1');
+        const { x, y, z } = level.start;
         const outputs = built.get('castle-grounds') ?? [];
         const map = locationOf(outputs).map;
         if (!map) throw new Error('no map');
         const { layerId } = selectMapLayer(map, { x, y, z, headingDeg: 0, roomId: roomOf(C.LEVEL_CASTLE_GROUNDS, 1) }, null, 0);
         const layer = map.layers.find(l => l.id === layerId);
         if (!layer) throw new Error(`no layer ${layerId}`);
-        /* the level script's MARIO_POS, which the live read matched exactly */
         expect(layer.landmarks[0]).toMatchObject({ id: 'start', world: [x, y, z] });
         const p = worldToMapPoint(layer, { x, y, z, headingDeg: 0 });
         expect([p.u > 0 && p.u < map.viewBox[0], p.v > 0 && p.v < map.viewBox[1]]).toEqual([true, true]);
-        const rom = readRom(file('sm64', bytes));
-        const script = levelScripts(rom).get(C.LEVEL_CASTLE_GROUNDS);
-        if (!script) throw new Error('no castle grounds');
-        const floors = readCollision(readLevel(rom, script).areas[0]?.collision ?? new Uint8Array()).filter(s => s.kind === 'floor');
+        const floors = readCollision(level.areas[0]?.collision ?? new Uint8Array()).filter(s => s.kind === 'floor');
         const side = (a: Vec3, b: Vec3) => (b[0] - a[0]) * (z - a[2]) - (b[2] - a[2]) * (x - a[0]);
         const under = floors.filter(({ corners: [a, b, c] }) => {
             const s = [side(a, b), side(b, c), side(c, a)];

@@ -6,8 +6,8 @@ import { roomOf, type Sm64Level } from './levels.js';
  * A Super Mario 64 place's maps: one layer per area of each of its levels, chosen by the
  * `roomId` the reader reports (levels.ts roomOf: the level and gCurrAreaIndex). Each is drawn
  * from above, world x right and z down, from the area's collision surfaces (collision.ts):
- * floors shaded by height rank and drawn low to high so upper floors sit over lower ones, lava
- * and quicksand in their own colours, and the walls' footprints as lines.
+ * floors shaded in height bands by rank and drawn low to high so upper floors sit over lower ones,
+ * lava and quicksand in their own colours, and the walls' footprints as lines.
  *
  * Heading: Mario moves along (sins(faceAngle[1]), coss(faceAngle[1])) in x/z (mario_step.c), so
  * a heading θ faces (sin θ, cos θ), which on this drawing (z down) is 180° − θ from up.
@@ -19,7 +19,6 @@ const HYSTERESIS_MS = 300;
 const HEADING_SIGN = -1;
 const HEADING_OFFSET_DEG = 180;
 const MIN_LANDMARKS = 3;
-const HEIGHT_BANDS = 4;
 const WALL_WIDTH = 1;
 
 /* surface types (include/surface_terrains.h) */
@@ -76,22 +75,29 @@ const drawn = (surfaces: readonly Surface[]) => surfaces.filter(s => s.kind !== 
 type FloorStyle = 'ground' | 'lava' | 'quicksand';
 const styleOf = (type: number): FloorStyle => (type === SURFACE_BURNING ? 'lava' : QUICKSAND.has(type) ? 'quicksand' : 'ground');
 
-/** Floors in height bands by rank, low to high; within a band, ground, then lava and quicksand. */
+/* the drawing schema's cap on layers, less the walls' */
+const MAX_FLOOR_LAYERS = 99;
+const STYLE_ORDER: readonly FloorStyle[] = ['ground', 'lava', 'quicksand'];
+
+/**
+ * Floors drawn low to high by height rank, each in its height band's colour (lava and quicksand
+ * in their own): a run of floors that share a colour is one layer, so a raised platform is never
+ * painted over by lower lava. Floors at one height go ground first.
+ */
 function floorLayers(f: Fit, floors: readonly Surface[]): FloorplanLayer[] {
-    const ranked = [...floors].sort((a, b) => meanY(a) - meanY(b));
-    const bands = Array.from({ length: HEIGHT_BANDS }, (): Record<FloorStyle, string[]> => ({ ground: [], lava: [], quicksand: [] }));
+    const ranked = [...floors].sort((a, b) => meanY(a) - meanY(b) || STYLE_ORDER.indexOf(styleOf(a.type)) - STYLE_ORDER.indexOf(styleOf(b.type)));
+    const layers: FloorplanLayer[] = [];
     ranked.forEach((s, i) => {
-        const band = bands[Math.floor((i * HEIGHT_BANDS) / ranked.length)];
+        const style = styleOf(s.type);
+        const band = COLOURS.floors[Math.floor((i * COLOURS.floors.length) / ranked.length)];
         if (!band) throw new Error(`no height band for floor ${i}`);
-        band[styleOf(s.type)].push(triPath(f, s.corners));
+        const fill = style === 'ground' ? band : COLOURS[style];
+        const last = layers.at(-1);
+        if (last?.fill === fill) last.paths.push(triPath(f, s.corners));
+        else layers.push({ fill, paths: [triPath(f, s.corners)] });
     });
-    return bands.flatMap((band, i) =>
-        [
-            { fill: COLOURS.floors[i] ?? COLOURS.floors[0] ?? COLOURS.background, paths: band.ground },
-            { fill: COLOURS.lava, paths: band.lava },
-            { fill: COLOURS.quicksand, paths: band.quicksand },
-        ].filter(layer => layer.paths.length > 0),
-    );
+    if (layers.length > MAX_FLOOR_LAYERS) throw new Error(`${layers.length} floor layers: more than the drawing holds`);
+    return layers;
 }
 
 /** An area drawn from above. */

@@ -7,10 +7,11 @@
  * - 0x0040 (TERRAIN_LOAD_VERTICES): a count, then that many (x, y, z).
  * - a surface type (below 0x40, or 0x65 and up): a count, then that many (v1, v2, v3) vertex
  *   indices, plus a force word for the types surface_has_force names.
- * - 0x0041 (TERRAIN_LOAD_CONTINUE) ends the surfaces; 0x0043 (special objects), 0x0044
- *   (water boxes) and 0x0042 (TERRAIN_LOAD_END) follow. Nothing after the surfaces is drawn,
- *   so reading stops at the first of those (the special objects' records vary in length by a
- *   preset table in the game's code).
+ * - 0x0041 (TERRAIN_LOAD_CONTINUE) is skipped, as the game skips it (COL_TRI_STOP writes it
+ *   after the surfaces, but more may follow). 0x0043 (special objects), 0x0044 (water boxes) and
+ *   0x0042 (TERRAIN_LOAD_END) end the reading: nothing after them is drawn, and the special
+ *   objects' records vary in length by a preset table in the game's code, so surfaces after
+ *   them couldn't be found.
  *
  * The world is y up; a surface faces along (v2 − v1) × (v3 − v2): a floor when the unit normal's
  * y is above 0.01, a ceiling below −0.01, else a wall (surface_load.c's add_surface). A triangle
@@ -65,7 +66,8 @@ export function readCollision(bytes: Uint8Array): Surface[] {
     const surfaces: Surface[] = [];
     for (;;) {
         const kind = word();
-        if (kind === LOAD.CONTINUE || kind === LOAD.END || kind === LOAD.OBJECTS || kind === LOAD.ENVIRONMENT) break;
+        if (kind === LOAD.END || kind === LOAD.OBJECTS || kind === LOAD.ENVIRONMENT) break;
+        if (kind === LOAD.CONTINUE) continue;
         if (kind === LOAD.VERTICES) {
             vertices = Array.from({ length: word() }, (): Vec3 => [word(), word(), word()]);
             continue;
