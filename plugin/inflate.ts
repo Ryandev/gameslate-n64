@@ -1,7 +1,9 @@
+/*! Derived from puff.c in madler/zlib (zlib licence, Copyright (C) 2002-2013 Mark Adler), altered; see THIRD_PARTY_NOTICES.md */
 /*
  * Raw DEFLATE (RFC 1951), as GoldenEye's zlib_inflate unpacks its 0x1172-headed files: stored,
- * fixed and dynamic Huffman blocks. The sandbox has no zlib, so it's written out here, in the
- * shape of zlib's own reference decoder (puff.c): canonical codes decoded a bit at a time.
+ * fixed and dynamic Huffman blocks. The sandbox has no zlib, so it's written out here, after zlib's
+ * reference decoder (puff.c): canonical codes decoded a bit at a time. This is an altered version
+ * (TypeScript, the sandbox's byte arrays, errors thrown), not the original.
  */
 
 const MAX_BITS = 15;

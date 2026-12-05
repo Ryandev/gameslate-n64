@@ -55,3 +55,35 @@ and wrote a prose spec of its behaviour, with no code; a separate agent that nev
 source implemented it from the spec. No compiled reference was run against it (running one was
 blocked), so it is checked by RNC's own CRC-16s of the packed and unpacked bytes, which match on
 all 36 level files of the US ROM.
+
+## madler/zlib: puff.c
+
+zlib's reference inflate, `contrib/puff/puff.c`, <https://github.com/madler/zlib>. Derived from
+it, and altered (rewritten in TypeScript, reading the sandbox's byte arrays, throwing on bad
+input):
+
+- `plugin/inflate.ts`: GoldenEye's raw DEFLATE decoder, after puff's `construct()`, `decode()`,
+  `stored()`, `codes()`, `fixed()` and `dynamic()`.
+
+```text
+Copyright (C) 2002-2013 Mark Adler, all rights reserved
+version 2.3, 21 Jan 2013
+
+This software is provided 'as-is', without any express or implied
+warranty.  In no event will the author be held liable for any damages
+arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not
+   claim that you wrote the original software. If you use this software
+   in a product, an acknowledgment in the product documentation would be
+   appreciated but is not required.
+2. Altered source versions must be plainly marked as such, and must not be
+   misrepresented as being the original software.
+3. This notice may not be removed or altered from any source distribution.
+
+Mark Adler    madler@alumni.caltech.edu
+```
