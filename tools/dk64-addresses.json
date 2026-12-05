@@ -43,7 +43,11 @@
     "gPlayerCount",
     "gMapHubWorldIndex",
     "gMenuCurrentMode",
-    "gScreenFadeProgress"
+    "gScreenFadeProgress",
+    "gModelCountTotal",
+    "sEepromSlotBuffer",
+    "gEepromSectorSlot",
+    "gEepromCurrentSlot"
   ],
   "offsets": [
     "Actor.x",

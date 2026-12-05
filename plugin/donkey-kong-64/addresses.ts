@@ -19,6 +19,10 @@ export const SYMBOLS = {
     gMapHubWorldIndex: 0x807445e0,
     gMenuCurrentMode: 0x80755314,
     gScreenFadeProgress: 0x807fd888,
+    gModelCountTotal: 0x807ecea0,
+    sEepromSlotBuffer: 0x807ecea8,
+    gEepromSectorSlot: 0x807edea8,
+    gEepromCurrentSlot: 0x807467c8,
 } as const;
 
 export const OFFSETS = {

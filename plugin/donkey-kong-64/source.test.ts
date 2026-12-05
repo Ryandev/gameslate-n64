@@ -4,6 +4,8 @@ import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.j
 import { findMap, getWorld, MAP_COUNT, MAPS, PLACES, WORLDS } from './maps.js';
 import { dk64Pack, kongName, placeName } from './pack.js';
 import { console64 } from '../fake-console.js';
+import { Bytes } from '@gameslate/sdk';
+import { KEY_FLAGS, KONG_FLAGS, SAVE_ITEMS, SLOT_BUFFER_BYTES } from './save.js';
 
 const JAPES = 0;
 const BONUS = 9;
@@ -16,6 +18,12 @@ const UNNAMED_JAPES_MAP = 0x0c;
 const bananas = Array.from({ length: 5 }, (_, k) =>
     Array.from({ length: 14 }, (_, w) => (w === JAPES ? [3, 2, 0, 0, 0][k] ?? 0 : k === 4 && w === 2 ? 1 : 0)),
 );
+
+/* file 0 in sector 0: Diddy freed, Key 1 and two banana medals (flags 0x225, 0x226) */
+const US_MODELS = 1700;
+const saveBuffer = new Uint8Array(SLOT_BUFFER_BYTES);
+for (const flag of [KONG_FLAGS.diddy, KEY_FLAGS[0], 0x225, 0x226]) saveBuffer[flag >> 3] = (saveBuffer[flag >> 3] ?? 0) | (1 << (flag & 7));
+const SAVE = { modelCount: US_MODELS, currentSlot: 0, sectors: [0, 1, 2, 3], buffer: new Bytes(saveBuffer) };
 
 /* Diddy in Jungle Japes with 3 of 4 health pips, 25 coins and 6 golden bananas */
 const RAW: Dk64Raw = {
@@ -39,6 +47,7 @@ const RAW: Dk64Raw = {
         goldenBananas: bananas,
     },
     player: { x: 1200, y: 286, z: -450, yaw: 1024 },
+    save: SAVE,
 };
 
 describe('Donkey Kong 64', () => {
@@ -68,8 +77,34 @@ describe('Donkey Kong 64', () => {
                 crystals: 2,
                 film: 5,
                 goldenBananas: 6,
+                keys: 1,
+                medals: 2,
+                crowns: 0,
+                fairies: 0,
+                blueprints: 0,
             },
+            inventory: ['key-1', 'kong-diddy'],
         });
+    });
+
+    it("shows the file's totals only while a file is played", () => {
+        /* review: a load or cutscene inside the file keeps its keys and totals; only the kong's own counts go */
+        for (const change of [{ gameMode: C.GAME_MODE_TRANSITION }, { map: C.MAP_INTRO_STORY, world: CUTSCENES }]) {
+            const state = dk64State({ ...RAW, ...change }, 0);
+            expect(state?.inventory).toEqual(['key-1', 'kong-diddy']);
+            expect(state?.counters).toEqual({ keys: 1, crowns: 0, medals: 2, fairies: 0, blueprints: 0 });
+        }
+        /* multiplayer plays on a scratch slot; the menus come before a file is chosen */
+        const multi = dk64State({ ...RAW, map: C.MAP_BATTLE_ARENA, world: 10, playerCount: 2 }, 0);
+        expect(multi?.counters).not.toHaveProperty('keys');
+        expect(multi?.inventory).toEqual([]);
+        const menu = dk64State({ ...RAW, map: C.MAP_MAIN_MENU, world: SHOPS }, 0);
+        expect(menu?.inventory).toEqual([]);
+        expect(menu?.counters).toEqual({});
+        expect(dk64State({ ...RAW, menuMode: 3 }, 0)?.inventory).toEqual([]);
+        /* the save isn't checked where it isn't shown: a sector table the game never holds goes unread before a file */
+        expect(dk64State({ ...RAW, map: C.MAP_STARTUP, world: CUTSCENES, save: { ...SAVE, sectors: [0, 0, 0, 0] } }, 0)).toMatchObject({ phase: 'title' });
+        expect(() => dk64State({ ...RAW, save: { ...SAVE, sectors: [0, 0, 0, 0] } }, 0)).toThrow(/gEepromSectorSlot/);
     });
 
     it.each([
@@ -149,6 +184,19 @@ describe('Donkey Kong 64', () => {
         expect(() => dk64Pack.describeState?.({ ...state, counters: { kong: 0 } })).toThrow(/health and golden bananas/);
     });
 
+    it('declares every item the save can hold, in a slot grid', () => {
+        const declared = new Set(dk64Pack.catalogue.items.map(i => i.id));
+        const gridded = new Set(dk64Pack.catalogue.inventoryLayouts.flatMap(l => (l.kind === 'slotGrid' ? l.slots : [])));
+        for (const item of SAVE_ITEMS) {
+            expect(declared.has(item.id)).toBe(true);
+            expect(gridded.has(item.id)).toBe(true);
+        }
+        const all = new Uint8Array(SLOT_BUFFER_BYTES).fill(0xff);
+        const held = dk64State({ ...RAW, save: { ...SAVE, buffer: new Bytes(all) } }, 0)?.inventory ?? [];
+        expect(held).toHaveLength(SAVE_ITEMS.length);
+        expect(held.every(id => declared.has(id))).toBe(true);
+    });
+
     it("reads the console at the decomp's addresses, through the player pointer", () => {
         const c = console64('NDOE.0');
         const actor = 0x80300000;
@@ -169,11 +217,17 @@ describe('Donkey Kong 64', () => {
         c.writeFloat(actor + O['Actor.y'], 25);
         c.writeFloat(actor + O['Actor.z'], 1400);
         c.write(actor + O['Actor.yaw'], 2, 0x800);
+        /* file 2 saved into sector 1, holding Key 8 (flag 0x17C) */
+        c.write(S.gModelCountTotal, 2, US_MODELS);
+        c.write(S.gEepromCurrentSlot, 1, 2);
+        c.write(S.gEepromSectorSlot, 4, 0x00020103);
+        c.write(S.sEepromSlotBuffer + 0x1ac + (KEY_FLAGS[7] >> 3), 1, 1 << (KEY_FLAGS[7] & 7));
         expect(dk64Source.createSession(c.memory)?.poll()).toMatchObject({
             phase: 'paused',
             locationId: 'creepy-castle',
             position: { x: -300, y: 25, z: 1400, headingDeg: 180 },
-            counters: { kong: C.CHARACTER_CHUNKY, health: 7, healthMax: 8, ammo: 100, coins: 321, goldenBananas: 4 },
+            counters: { kong: C.CHARACTER_CHUNKY, health: 7, healthMax: 8, ammo: 100, coins: 321, goldenBananas: 4, keys: 1 },
+            inventory: ['key-8'],
         });
     });
 

@@ -36,7 +36,7 @@ Built against `@gameslate/sdk` ^0.3.11.
 | [Banjo-Kazooie](plugin/banjo-kazooie/README.md) | `NBKE.0` (live route) | _open_ | — | player (heading) | — | items (full); missions (main+side) | ref (1), chips |
 | [Mario Party](plugin/mario-party/README.md) | `CLBE.0` (live route) | _open_ | — | player (heading), rivals/players | — | counters; no missions | ref (2), chips |
 | [Conker's Bad Fur Day](plugin/conkers-bad-fur-day/README.md) | `NFUE.0` (live route) | _open_ | — | player (heading) | — | counters; no missions | chips |
-| [Donkey Kong 64](plugin/donkey-kong-64/README.md) | `NDOE.0` (live route) | _open_ | — | player (heading) | — | counters; no missions | chips |
+| [Donkey Kong 64](plugin/donkey-kong-64/README.md) | `NDOE.0` (live route) | _open_ | — | player (heading) | — | items (partial); no missions | chips |
 | [Pokémon Puzzle League](plugin/pokemon-puzzle-league/README.md) | `NPNE.0` (live route) | puzzle (n/a) | — | — | — | counters; no missions | ref (1), chips |
 | [Castlevania: Legacy of Darkness](plugin/castlevania-legacy-of-darkness/README.md) | `ND4E.0` (TAS) | _open_ | — | — | — | counters; no missions | ref (1), chips |
 | [Bomberman Hero](plugin/bomberman-hero/README.md) | `NBDE.0` (TAS) | _open_ | — | — | — | counters; no missions | chips |

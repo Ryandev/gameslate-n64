@@ -2,6 +2,7 @@ import type { Bytes, GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { elsewhereIn, findMap, getWorld, type DkWorld } from './maps.js';
+import { fileFlags, saveProgress, SLOT_BUFFER_BYTES, type Dk64SaveRaw } from './save.js';
 
 /*
  * Donkey Kong 64, US (ROM header NDOE, version 0). The Unstripped/decomp_dk64 decompilation builds
@@ -64,6 +65,8 @@ export interface Dk64Raw {
     inventory: Dk64Inventory;
     /** P1's actor (*gPrimaryPlayerActor), or null while the pointer is */
     player: { x: number; y: number; z: number; yaw: number } | null;
+    /** the save buffer and which slot is the file being played */
+    save: Dk64SaveRaw;
 }
 
 export interface Dk64Inventory {
@@ -172,6 +175,11 @@ export function dk64State(raw: Dk64Raw, asOf: number): GameState | null {
     const multiplayer = raw.playerCount >= 2;
     const phase = phaseOf(raw, world);
     const placed = (phase === 'in_stage' || phase === 'paused') && raw.gameMode === C.GAME_MODE_PLAY && raw.player !== null;
+    /* a file is played from the moment one is chosen, through loads and cutscenes; not on the
+     * startup screens, the main menu or the demo, and not in multiplayer, which plays on a scratch
+     * slot (eepromGetSectionBuffer) */
+    const inFile = !multiplayer && raw.map !== C.MAP_STARTUP && raw.map !== C.MAP_MAIN_MENU && raw.menuMode !== MENU_MODE_DEMO;
+    const progress = inFile ? saveProgress(fileFlags(raw.save)) : null;
     return {
         phase,
         provenance: { source: 'ram', asOf },
@@ -181,10 +189,10 @@ export function dk64State(raw: Dk64Raw, asOf: number): GameState | null {
             placed && raw.player
                 ? { x: raw.player.x, y: raw.player.y, z: raw.player.z, headingDeg: (raw.player.yaw * 360) / YAW_TURN }
                 : null,
-        inventory: [],
+        inventory: progress ? progress.items : [],
         objectives: {},
         flags: {},
-        counters: placed ? counters(raw, multiplayer) : {},
+        counters: { ...(placed ? counters(raw, multiplayer) : {}), ...progress?.counters },
     };
 }
 
@@ -231,6 +239,11 @@ function readRaw(memory: GameMemory): Dk64Raw | null {
     const character = memory.read(at(S.gPlayerCharacterId), 1);
     const inventory = memory.read(at(S.gPlayerInventoryTable), SIZES.PlayerInventory);
     const pointer = memory.read(at(S.gPrimaryPlayerActor), 4);
+    const models = memory.read(at(S.gModelCountTotal), 2);
+    const slot = memory.read(at(S.gEepromCurrentSlot), 1);
+    const sectors = memory.read(at(S.gEepromSectorSlot), 4);
+    const buffer = memory.read(at(S.sEepromSlotBuffer), SLOT_BUFFER_BYTES);
+    if (!models || !slot || !sectors || !buffer) return null;
     if (!map || !mode || !menu || !pause || !render || !fade || !count || !character || !inventory || !pointer) return null;
     const mapId = map.readInt32BE(0);
     /* bounds the table read below; dk64State refuses the same id */
@@ -252,13 +265,19 @@ function readRaw(memory: GameMemory): Dk64Raw | null {
         character: character.readUInt8(0),
         inventory: readInventory(inventory),
         player,
+        save: {
+            modelCount: models.readInt16BE(0),
+            currentSlot: slot.readUInt8(0),
+            sectors: [0, 1, 2, 3].map(i => sectors.readUInt8(i)),
+            buffer,
+        },
     };
 }
 
 export const dk64Source: GamePlugin = {
     gameId: GAME_ID,
     stateSchemaVersion: 2,
-    capabilities: ['location', 'stats', 'chat_chips'],
+    capabilities: ['location', 'inventory', 'stats', 'chat_chips'],
     /* found by its ROM on an emulator's command line */
     supportedBuildIds: new Map([['NDOE.0', { region: 'dk64-us (decomp, matching sha1)' }]]),
     executableHints: [],

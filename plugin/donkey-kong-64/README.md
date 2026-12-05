@@ -32,7 +32,7 @@ map:
 panels:
   vitals: [health, coins, goldenBananas]
   inventory:
-    items: none
+    items: partial
     equipment: false
     counters: true
     icons: none
@@ -84,6 +84,12 @@ panels:
   - **Ammo, oranges, film**: as stored.
   - **Crystal coconuts**: the ability energy ÷ 150, rounded up, as the HUD shows it.
   - **Golden bananas**: kongs 0–4 over all 14 world slots, the pause menu's total.
+- **The save file**, once a file is chosen (through its loads and cutscenes too, not on the startup screens, main menu or demo), counted as the pause menu counts it (`save.ts`, `hudPauseMenuRefreshTotals`):
+  - **Where**: file flag *n* is bit *n* & 7 of byte *n* >> 3 (`flagGet`) of the file's slot in `sEepromSlotBuffer`. The slot is the sector `gEepromSectorSlot` maps `gEepromCurrentSlot` to, each `EEPROM_SLOT_BITS` / 8 bytes long (0x1AC from `gModelCountTotal`). A save swaps sectors (`eepromCopySlot`), so the sector is looked up on every poll.
+  - **Keys 1–8** (`gWorldClearedFlags`), **kongs freed** (`sPauseKongTables`: Diddy, Lanky, Tiny, Chunky; DK is never caged), and the **Nintendo and Rareware Coins** (the pause menu's two single flags) are items, shown in slot grids.
+  - **Counts** against the pause menu's totals: battle crowns (`sPauseCrownFlags`, of 10), banana medals (40 from flag 0x225), Banana Fairies (20 from 0x24D) and blueprints turned in at Snide's (40 from 0x1FD, one bonus-barrel second each in `menuCalculateBonusDuration`).
+  - **Not in multiplayer**: the game plays it on a scratch slot (`eepromGetSectionBuffer`).
+  - **Flag ids** are the decomp's own tables. ScriptHawk's MIT `dk64_flags.lua` names the same ids (keys, kongs, crowns, medals, fairies, blueprints turned, coins), a cross-check only: no names are copied.
 - **AI**: chips for a hint in this place and for low health.
 
 ## Known Gaps
@@ -91,7 +97,9 @@ panels:
 - No map yet (see above).
 - Colored bananas aren't read. The HUD's world for them resolves a shop or bonus map through the previous saved map (`mapGetHubWorldIndex`), which isn't followed yet.
 - The arcade game and Jetpac read `in_stage` at their place, with no counters.
-- The save's flags (blueprints, crowns, keys, medals, Banana Fairies) and the kongs freed aren't read.
+- No save flag past the Training Grounds has been seen set in a run (the one TAS desyncs there): the collectibles' ids rest on the decomp's tables, not a replay.
+- Blueprints picked up but not yet turned in aren't counted: the pause menu doesn't count them either.
+- A poll that lands inside a save's sector swap (`eepromCopySlot`'s three XORs, a few instructions) sees a sector repeated and throws for that poll.
 - Homing ammo isn't shown: the pause menu shows plain ammo.
 - In multiplayer only P1 is read.
 
@@ -107,4 +115,5 @@ panels:
   - **In play**: frame 8600 read `in_stage` in the Training Grounds, with DK walking there in BizHawk's screenshot.
   - **Cutscenes**: the entry cutscenes (Cranky's Lab's title card, the vine barrel's letterboxed camera) read `cutscene`.
   - **The menus**: the startup screens, the DK Rap, the demo and the main menu read as such. So did the game over on the level-intro map.
+  - **The save** (the 22 snapshots of a later replay of the same movie, 2026-12-05): in each, `gModelCountTotal` read 1700 (0x1AC-byte slots), and file 0 was in sector 0 or, after a save, sector 3 (`gEepromSectorSlot` 3,1,2,0). The file's set flags (0x17A, 0x17F, 0x182, 0x183, 0x309, 0x314) grew as the run went and stayed the same whichever sector held the file. No collectible flag was set, so every count read 0, as it should for a run that ends in the Training Grounds.
   - **Map loads**: for the first 30 or more frames of every map, the screen was black and the kong sat at a placeholder (700, 0, 70) while the pack read `in_stage`. Those frames now read `loading`, which is the held-black test above.

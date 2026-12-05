@@ -1,12 +1,14 @@
 import type { GamePack } from '@gameslate/sdk';
 import { CONSTANTS as C } from './addresses.js';
 import { PLACES } from './maps.js';
+import { SAVE_ITEMS, SAVE_TOTALS } from './save.js';
 import { GAME_ID } from './source.js';
 
 /*
  * What Donkey Kong 64 means to GameSlate: where the kong is, which kong, the melons (health) and
- * the HUD's counts: coins, ammo, oranges, crystal coconuts, film and the golden bananas. Every
- * condition names an id this file declares.
+ * the HUD's counts: coins, ammo, oranges, crystal coconuts, film and the golden bananas; and the
+ * save file's totals as the pause menu shows them (save.ts). Every condition names an id this file
+ * declares.
  */
 
 const LOW_HEALTH = 1;
@@ -21,6 +23,9 @@ const KONG_NAMES: Readonly<Record<string, string>> = {
     [C.CHARACTER_RAMBI]: 'Rambi',
     [C.CHARACTER_ENGUARDE]: 'Enguarde',
 };
+
+const ITEMS = SAVE_ITEMS.map(({ flag: _flag, ...item }) => item);
+const idsIn = (category: string) => ITEMS.filter(i => i.category === category).map(i => i.id);
 
 export function placeName(locationId: string): string {
     const name = PLACES[locationId];
@@ -40,7 +45,7 @@ export const dk64Pack: GamePack = {
     /* raw game units, as every N64 pack: no map scales them yet */
     world: { unitsPerMeter: 1 },
     catalogue: {
-        items: [],
+        items: ITEMS,
         counters: [
             { id: 'kong', label: 'Kong', display: KONG_NAMES },
             { id: 'health', label: 'Health', role: 'health', max: 'healthMax' },
@@ -52,12 +57,19 @@ export const dk64Pack: GamePack = {
             { id: 'crystals', label: 'Crystal coconuts' },
             { id: 'film', label: 'Film' },
             { id: 'goldenBananas', label: 'Golden bananas' },
+            { id: 'keys', label: 'Boss keys', max: SAVE_TOTALS.keys },
+            { id: 'crowns', label: 'Battle crowns', max: SAVE_TOTALS.crowns },
+            { id: 'medals', label: 'Banana medals', max: SAVE_TOTALS.medals },
+            { id: 'fairies', label: 'Banana fairies', max: SAVE_TOTALS.fairies },
+            { id: 'blueprints', label: 'Blueprints turned in', max: SAVE_TOTALS.blueprints },
         ],
         flagSets: [],
         inventoryLayouts: [
             { kind: 'counters', id: 'kong', title: 'Kong', counters: ['kong', 'health', 'melons', 'coins'] },
             { kind: 'counters', id: 'supplies', title: 'Supplies', counters: ['ammo', 'oranges', 'crystals', 'film'] },
-            { kind: 'counters', id: 'progress', title: 'Progress', counters: ['goldenBananas'] },
+            { kind: 'counters', id: 'progress', title: 'Progress', counters: ['goldenBananas', 'keys', 'crowns', 'medals', 'fairies', 'blueprints'] },
+            { kind: 'slotGrid', id: 'keys', title: 'Boss keys', columns: 4, slots: idsIn('keys') },
+            { kind: 'slotGrid', id: 'kongs', title: 'Kongs freed and coins', columns: 3, slots: [...idsIn('kongs'), ...idsIn('coins')] },
         ],
         missions: [],
         collectibles: [],

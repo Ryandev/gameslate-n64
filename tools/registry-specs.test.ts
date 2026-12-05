@@ -14,6 +14,8 @@ import { LEVELS as CONKER_LEVELS } from '../plugin/conkers-bad-fur-day/levels.js
 import { conkerState, type ConkerRaw } from '../plugin/conkers-bad-fur-day/source.js';
 import { MAP_COUNT as DK64_MAP_COUNT, WORLDS as DK64_WORLDS } from '../plugin/donkey-kong-64/maps.js';
 import { dk64State, type Dk64Raw } from '../plugin/donkey-kong-64/source.js';
+import { SLOT_BUFFER_BYTES } from '../plugin/donkey-kong-64/save.js';
+import { Bytes } from '@gameslate/sdk';
 import { pplState, type PplRaw } from '../plugin/pokemon-puzzle-league/source.js';
 import { CONSTANTS as PPL } from '../plugin/pokemon-puzzle-league/addresses.js';
 
@@ -29,6 +31,8 @@ const DK64_RAW: Dk64Raw = {
     character: 0,
     inventory: { health: 4, melons: 1, ammo: 0, throwAmmo: 0, abilityEnergy: 0, cameraFilm: 0, coins: [0, 0, 0, 0, 0, 0, 0, 0], goldenBananas: Array.from({ length: 5 }, () => Array.from({ length: 14 }, () => 0)) },
     player: null,
+    /* no kong placed: the save isn't read */
+    save: { modelCount: 1700, currentSlot: 0, sectors: [0, 1, 2, 3], buffer: new Bytes(new Uint8Array(SLOT_BUFFER_BYTES)) },
 };
 
 /* The spec writer runs under plain node (type stripping), which doesn't map a `.js` import to its
