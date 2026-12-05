@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { HuLzError, huDecodeLZ, huDecodeRecord, MAX_OUTPUT_BYTES } from './lz.js';
-import { encodeMp3LzStream, mp3LzRecord, type Mp3LzItem } from './lz.encode.js';
-import { mp3lzGoldenInput, mp3lzGoldenOutput } from './lz.golden.js';
+import { HuLzError, huDecodeLZ, huDecodeRecord, MAX_OUTPUT_BYTES } from './hudson-lz.js';
+import { encodeMp3LzStream, mp3LzRecord, type Mp3LzItem } from './hudson-lz.encode.js';
+import { mp3lzGoldenInput, mp3lzGoldenOutput } from './hudson-lz.golden.js';
 
 const hex = (text: string): Uint8Array => Uint8Array.from(Buffer.from(text.replace(/\s/g, ''), 'hex'));
 const lit = (byte: number): Mp3LzItem => ({ literal: byte });

@@ -244,7 +244,7 @@ function readRaw(memory: GameMemory): Mp1Raw | null {
 export const mp1Source: GamePlugin = {
     gameId: GAME_ID,
     stateSchemaVersion: 2,
-    capabilities: ['location', 'stats', 'chat_chips'],
+    capabilities: ['location', 'map_2d', 'stats', 'chat_chips'],
     /* found by its ROM on an emulator's command line */
     supportedBuildIds: new Map([['CLBE.0', { region: 'marioparty-us (decomp, matching sha1)' }]]),
     executableHints: [],

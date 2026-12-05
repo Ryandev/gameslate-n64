@@ -1,6 +1,6 @@
 import { CONSTANTS as C } from './addresses.js';
 import type { Rom } from '../rom.js';
-import { huDecodeRecord } from './lz.js';
+import { readMainfsFile } from '../hudson-mainfs.js';
 import type { Vec3 } from '../topdown.js';
 import { DUEL_MAP_NAMES } from './duel-maps.js';
 
@@ -8,7 +8,7 @@ import { DUEL_MAP_NAMES } from './duel-maps.js';
  * Mario Party 3's board and duel space graphs (`masu`), read from the player's US ROM (`NMVE.0`)
  * the way `DataRead` (`src/data.c`) and `MBMasuCreate` (`src/overlays/ovl_80_shared_board/FA250.c`)
  * load them from `mainfs` directory 0x13 (`DIR_BOARD_DEFS`). A compressed file is a codec-1 record,
- * unpacked by the clean-room decoder in `lz.ts`.
+ * unpacked by the clean-room decoder in `../hudson-lz.ts`.
  */
 
 const MAINFS_ROM = 0x557e20;
@@ -116,25 +116,9 @@ function readStarSpaces(rom: Rom, spec: Mp3BoardSpec, spaces: readonly MasuSpace
 export function readMp3Board(rom: Rom, spec: Mp3BoardSpec): MasuBoard {
     if (MAINFS_ROM + 4 + (C.DIR_BOARD_DEFS + 1) * 4 > rom.bytes.length)
         throw new Error('ROM too small for Mario Party 3 mainfs');
-    const dirCount = rom.view.getUint32(MAINFS_ROM);
     const dirOff = rom.view.getUint32(MAINFS_ROM + 4 + C.DIR_BOARD_DEFS * 4);
-    if (dirCount !== EXPECTED_DIR_COUNT || dirOff !== EXPECTED_BOARD_DIR_OFF)
-        throw new Error(`mainfs header mismatch (dirs=${dirCount}, boardDir=0x${dirOff.toString(16)})`);
-    const dirBase = MAINFS_ROM + dirOff;
-    const fileCount = rom.view.getUint32(dirBase);
-    if (spec.fileIndex >= fileCount) throw new Error(`${spec.id}: file 0x${spec.fileIndex.toString(16)} >= ${fileCount}`);
-    const fileHdr = dirBase + rom.view.getUint32(dirBase + 4 + spec.fileIndex * 4);
-    if (fileHdr + 8 > rom.bytes.length) throw new Error(`${spec.id}: file header outside ROM`);
-    const rawSize = rom.view.getUint32(fileHdr);
-    const compType = rom.view.getUint32(fileHdr + 4);
-    const bytes =
-        compType === C.DECODE_LZ
-            ? huDecodeRecord(rom.bytes, fileHdr)
-            : compType === 0
-              ? rom.bytes.subarray(fileHdr + 8, fileHdr + 8 + rawSize)
-              : (() => {
-                    throw new Error(`${spec.id}: unsupported compression ${compType}`);
-                })();
+    if (dirOff !== EXPECTED_BOARD_DIR_OFF) throw new Error(`mainfs header mismatch (boardDir=0x${dirOff.toString(16)})`);
+    const bytes = readMainfsFile(rom, { romOffset: MAINFS_ROM, dirCount: EXPECTED_DIR_COUNT }, C.DIR_BOARD_DEFS, spec.fileIndex, spec.id);
     const { spaces, chains } = parseMasuBytes(bytes, spec.id);
     return { spec, spaces, chains, starSpaces: readStarSpaces(rom, spec, spaces) };
 }

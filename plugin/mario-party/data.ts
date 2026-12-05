@@ -86,20 +86,22 @@ export interface Mp1Board {
     overlay: number;
     slug: string;
     name: string;
+    /** the board-spaces file its overlay passes to `func_80056A08` (`LoadBoardSpaces(0xA, file)`) */
+    spacesFile: number;
 }
 
 export const BOARDS: readonly Mp1Board[] = [
-    { index: 0, overlay: 0x36, slug: 'dks-jungle-adventure', name: "DK's Jungle Adventure" },
-    { index: 1, overlay: 0x37, slug: 'peachs-birthday-cake', name: "Peach's Birthday Cake" },
-    { index: 2, overlay: 0x38, slug: 'yoshis-tropical-island', name: "Yoshi's Tropical Island" },
-    { index: 3, overlay: 0x39, slug: 'warios-battle-canyon', name: "Wario's Battle Canyon" },
-    { index: 4, overlay: 0x3a, slug: 'luigis-engine-room', name: "Luigi's Engine Room" },
-    { index: 5, overlay: 0x3b, slug: 'marios-rainbow-castle', name: "Mario's Rainbow Castle" },
-    { index: 6, overlay: 0x3c, slug: 'bowsers-magma-mountain', name: "Bowser's Magma Mountain" },
-    { index: 7, overlay: 0x3d, slug: 'eternal-star', name: 'Eternal Star' },
+    { index: 0, overlay: 0x36, slug: 'dks-jungle-adventure', name: "DK's Jungle Adventure", spacesFile: 0x45 },
+    { index: 1, overlay: 0x37, slug: 'peachs-birthday-cake', name: "Peach's Birthday Cake", spacesFile: 0x46 },
+    { index: 2, overlay: 0x38, slug: 'yoshis-tropical-island', name: "Yoshi's Tropical Island", spacesFile: 0x47 },
+    { index: 3, overlay: 0x39, slug: 'warios-battle-canyon', name: "Wario's Battle Canyon", spacesFile: 0x48 },
+    { index: 4, overlay: 0x3a, slug: 'luigis-engine-room', name: "Luigi's Engine Room", spacesFile: 0x49 },
+    { index: 5, overlay: 0x3b, slug: 'marios-rainbow-castle', name: "Mario's Rainbow Castle", spacesFile: 0x4a },
+    { index: 6, overlay: 0x3c, slug: 'bowsers-magma-mountain', name: "Bowser's Magma Mountain", spacesFile: 0x4b },
+    { index: 7, overlay: 0x3d, slug: 'eternal-star', name: 'Eternal Star', spacesFile: 0x4c },
     /* ovl_3E_FirstMap (index 8, by way of ovl_35): live, a new file's how-to-play, four CPUs */
-    { index: 8, overlay: 0x3e, slug: 'tutorial-board', name: 'the tutorial board' },
-    { index: 9, overlay: 0x7f, slug: 'mini-game-stadium', name: 'Mini-Game Stadium' },
+    { index: 8, overlay: 0x3e, slug: 'tutorial-board', name: 'the tutorial board', spacesFile: 0x4d },
+    { index: 9, overlay: 0x7f, slug: 'mini-game-stadium', name: 'Mini-Game Stadium', spacesFile: 0x53 },
 ];
 
 /** the board whose index the game holds; throws on one the board table doesn't have */

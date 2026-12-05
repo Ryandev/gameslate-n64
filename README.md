@@ -41,7 +41,7 @@ are built from the player's own ROM.
 | [Super Mario 64](plugin/super-mario-64/README.md) | `NSME.0` (live route) | 2D surfaces · per-room | pan/zoom, 2D rotate | player (heading+room) | — | items (full); missions (main+side) | ref (2), chips |
 | [Diddy Kong Racing](plugin/diddy-kong-racing/README.md) | `NDYE.1` (live route) | 2D surfaces · single | pan/zoom, 2D rotate | player (heading), rivals/players | — | items (full); missions (main+side) | ref (1), chips |
 | [Banjo-Kazooie](plugin/banjo-kazooie/README.md) | `NBKE.0` (live route) | 2D surfaces · single | pan/zoom, 2D rotate | player (heading) | exits | items (full); missions (main+side) | ref (1), chips |
-| [Mario Party](plugin/mario-party/README.md) | `CLBE.0` (live route) | _open_ | — | player (heading), rivals/players | — | counters; no missions | ref (2), chips |
+| [Mario Party](plugin/mario-party/README.md) | `CLBE.0` (live route) | 2D surfaces · single | pan/zoom, 2D rotate | player (heading), rivals/players | exits | counters; no missions | ref (2), chips |
 | [Conker's Bad Fur Day](plugin/conkers-bad-fur-day/README.md) | `NFUE.0` (live route) | _open_ | — | player (heading) | — | counters; no missions | chips |
 | [Donkey Kong 64](plugin/donkey-kong-64/README.md) | `NDOE.0` (live route) | _open_ | — | player (heading) | — | items (partial); no missions | chips |
 | [Pokémon Puzzle League](plugin/pokemon-puzzle-league/README.md) | `NPNE.0` (live route) | puzzle (n/a) | — | — | — | counters; no missions | ref (1), chips |

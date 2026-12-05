@@ -6,13 +6,13 @@ builds:
     label: US N64 ROM (sha1 1159bd56…)
     verification: live_route
 map:
-  status: open
-  assetSource: none
-  geometry: none
-  layers: none
+  status: partial
+  assetSource: local_rom
+  geometry: vector_surfaces
+  layers: single
   controls:
-    panZoom: false
-    rotate2d: false
+    panZoom: true
+    rotate2d: true
     tilt3d: false
   player:
     position: true
@@ -23,7 +23,7 @@ map:
     npcs: none
     rivalsOrPlayers: dots
   pins:
-    exits: false
+    exits: true
     collectiblesOrItems: false
     objectives: false
     autoHideCollected: false
@@ -56,11 +56,14 @@ panels:
 - **Supported Build (`CLBE.0`)**: US N64 ROM (`sha1 1159bd56…`), the ROM the mariopartyrd/marioparty decomp matches (`marioparty.sha1`). Symbols come from its `symbol_addrs.txt`, and offsets and sizes from a clang probe of `common.h` (`tools/mp1-addresses.json`; `GW_PLAYER` 0x30 and `GW_SYSTEM` 0x26, as the headers say). The decomp doesn't name two of the values, so they come from the ROM's code:
   - **The current overlay**: `omOvlGotoEx` (0x8005E044, still asm) stores its overlay id at 0x800F09F4 on every change, whether a call, a return or a plain goto.
   - **The boards' overlays**: `D_800C56D0[curBoardIndex]` holds 0x36..0x3E and 0x7F.
-- **Asset Extraction**: None yet.
+- **Asset Extraction (`local_rom`)**: `mp1Extractor` (`plugin/mario-party/assets.ts`) builds a map of each of the eight boards, the tutorial board and Mini-Game Stadium from the player's own US ROM, on their PC. It reads `mainfs` (`DataInit(0x31C7E0)`, 73 directories; the reader in `plugin/hudson-mainfs.ts` is shared with Mario Party 3) and each board's spaces file in directory `0xA` (`0x45`..`0x4D`, and `0x53` for Mini-Game Stadium: the file each board overlay passes to `func_80056A08`, which calls `LoadBoardSpaces(0xA, file)`). Codec-1 files are unpacked by Mario Party 3's clean-room decoder (`plugin/hudson-lz.ts`): Mario Party's own routine (`func_800171EC`, still asm) is Mario Party 3's `HuDecodeLZ` instruction for instruction, but for the addresses of its globals and the ROM-reading helper it calls. The decomp has no licence, so only facts were taken from it (the file layout, `enum SpaceTypes`, the ×5 scale, addresses); no code was ported.
 
 ## Map
 
-- **Open**: Each player's position is read on a board (`GwPlayer[i].player_obj->coords`, placed on its space by `func_8004CC8C`), with P1's heading taken from the facing vector (`Object.unk_18`). No board map is drawn yet. The boards' space data, read from the player's ROM, is the next step (`docs/maps-backlog.md`).
+- **Board maps (`partial`)**: one layer a board, drawn from above in the players' own coordinates: `LoadBoardSpaces` multiplies each space record by 5, and `func_8004CB70` copies that into `player_obj->coords`, so the map's world is the one the source reads. Each chain the game walks (`D_800D8110`, the table `GetAbsSpaceIndexFromChainSpaceIndex` reads) is a path with chevrons the way players go. Every space players see is a token coloured by kind (`enum SpaceTypes`: Blue, Red, Mini-Game, Happening, Star, Chance Time, Start, Mushroom, Bowser); invisible spaces are path corners and aren't drawn. Pins: the Start and each Star space (where Toad can stand with the star). The drawing's bounds take in every space, invisible event spots too, plus the 60 units a waiting player stands off a space, so every place the board puts a player lands on it.
+- **Players**: on a board, P1 from `GwPlayer[0].player_obj->coords` with the heading of its facing vector (`Object.unk_18`), and P2–P4 as dots from their own `player_obj`.
+- **Chains that are lists**: three chains in the US ROM aren't paths (DK's Jungle Adventure's boulder spots and Bowser's Magma Mountain's two lists of spaces): their steps jump 1010 units or more where a walked chain's longest is 610, so a chain with a step past 750 isn't drawn.
+- **Joins between chains** are made by each board's code (forks, merges, the loop's end, and jumps such as Wario's Battle Canyon's cannons), which isn't read. A chain's last space is joined, faintly, to the nearest space of another chain within 500 units, unless it already lies on one.
 
 ## Vitals, Inventory, Missions & Reference
 
@@ -82,7 +85,8 @@ panels:
 
 ## Known Gaps
 
-- No map yet (see above).
+- The joins between chains are drawn by nearness, not from the board code (see Map), so a fork may show a join the board doesn't have, and a cannon or warp shows none. Changes board events make during play aren't drawn; the record's first word (0x8000 on some of Luigi's Engine Room's spaces) isn't read by anything the decomp names, and isn't used.
+- The star's current space and the hidden blocks aren't read, so Star spaces are pinned as candidates.
 - Mini-games were seen only in the TAS replay below, not on the PC. Overlay 0x2A has no name: the decomp leaves it as assembly, and the replay showed only a dungeon room with a Bob-omb, a 60-second countdown and a cord across the floor.
 - The players' items don't exist in this game. The Koopa and Boo events, the hidden blocks and Mini-Game Island's progress aren't read.
 - `player_obj` is cleared only by a board's init (`func_80053020`), so in the first frames of a board overlay, before that runs, the slots may still point at the last board's freed objects. Positions are read only in the board overlays themselves (not in `ovl_35` or the calls), which leaves that window of a frame or two.
@@ -92,6 +96,13 @@ panels:
 ## Verification
 
 - `source.test.ts` drives the decoder with synthetic memory laid out by `addresses.ts`.
+- **Maps**: `spaces.test.ts`, `map.test.ts` and `plugin/hudson-mainfs.test.ts` read hand-made files (`spaces.encode.ts`) and a hand-made archive. With `MP1_ROM` set to the player's US ROM (`sha1 1159bd56…`), `map.test.ts` also checks, on 2026-12-05:
+  - each board's spaces file is the one its overlay's own call to `func_80056A08` passes;
+  - every codec-1 file in directory `0xA` within the decoder's 64 KiB limit unpacks to its declared size with the shared decoder (over the whole archive, all 2253 such files unpack without error; the 26 larger ones, none of them board files, weren't tried);
+  - a census over all ten boards: the spare chain table is always empty, the flags word only ever holds 0 or 0x8000, every visible space lies on a walked chain, and only the three list chains above are dropped;
+  - all ten boards build schema-valid maps, each with its Start (the tutorial board and Mini-Game Stadium have none);
+  - **projection**: every stance `func_8004CB70` can give a player, on every space, with the ROM's own `D_800C51C0` offsets for the players waiting, lands on the drawing.
+- **Not yet checked live**: a board run on the PC or in RetroArch, to see P1's arrow and the dots on their tokens.
 - **Run on 2026-12-03** (RetroArch 1.22.2 + mupen64plus-next on the dev machine, the US ROM, driven over the network RetroPad, RAM read with `READ_CORE_MEMORY`):
   - **Menus and setup**:
     - The opening (0x61) read `cutscene`.

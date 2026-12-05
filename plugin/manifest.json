@@ -319,6 +319,18 @@
     {
       "id": "mario-party",
       "title": "Mario Party",
+      "inputs": [
+        {
+          "label": "Your Mario Party (US) ROM: .z64, .v64 or .n64",
+          "folders": [
+            "~/ROMs/n64",
+            "~/roms/n64",
+            "~/Emulation/roms/n64",
+            "~/retrodeck/roms/n64",
+            "~/.local/share/chimera/content/n64"
+          ]
+        }
+      ],
       "builds": [
         {
           "id": "CLBE.0",

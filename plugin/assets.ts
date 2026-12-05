@@ -10,6 +10,7 @@ import { hm64Extractor } from './harvest-moon-64/assets.js';
 import { k64Extractor } from './kirby-64/assets.js';
 import { mgExtractor } from './mario-golf/assets.js';
 import { mk64Extractor } from './mario-kart-64/assets.js';
+import { mp1Extractor } from './mario-party/assets.js';
 import { mp3Extractor } from './mario-party-3/assets.js';
 import { pm64Extractor } from './paper-mario-64/assets.js';
 import { q64Extractor } from './quest-64/assets.js';
@@ -35,6 +36,7 @@ const assets: PluginAssetsModule = {
         ['kirby-64', k64Extractor],
         ['mario-golf', mgExtractor],
         ['mario-kart-64', mk64Extractor],
+        ['mario-party', mp1Extractor],
         ['mario-party-3', mp3Extractor],
         ['paper-mario-64', pm64Extractor],
         ['quest-64', q64Extractor],

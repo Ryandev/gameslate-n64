@@ -190,7 +190,8 @@ const SPECS = [
     {
         id: 'mario-party',
         title: 'Mario Party',
-        capabilities: CAPABILITIES,
+        /* board maps built from the player's ROM (mario-party/assets.ts) */
+        capabilities: [...CAPABILITIES, 'map_2d'],
         locations: {
             menus: { name: 'Menus' },
             ...Object.fromEntries(MP1_BOARDS.map(b => [b.slug, { name: b.name }])),

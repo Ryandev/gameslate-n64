@@ -5,7 +5,7 @@ import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.j
 import { mp3Extractor } from './assets.js';
 import { OVERLAYS } from './data.js';
 import { boardToLocation, COLOURS } from './map.js';
-import { huDecodeLZ } from './lz.js';
+import { huDecodeLZ } from '../hudson-lz.js';
 import { MP3_BOARD_SPECS, parseMasuBytes, readMp3Board, type MasuBoard } from './masu.js';
 import { mp3Source, mp3State, type Mp3Raw } from './source.js';
 import { readRom, type Rom } from '../rom.js';

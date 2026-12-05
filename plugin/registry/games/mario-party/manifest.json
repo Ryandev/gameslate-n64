@@ -6,7 +6,8 @@
   "capabilities": [
     "location",
     "stats",
-    "chat_chips"
+    "chat_chips",
+    "map_2d"
   ],
   "locations": {
     "menus": {

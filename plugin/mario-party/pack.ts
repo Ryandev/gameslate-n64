@@ -26,7 +26,7 @@ export function placeName(locationId: string): string {
 export const mp1Pack: GamePack = {
     id: GAME_ID,
     title: 'Mario Party',
-    /* raw board units, as Mario Party 3's: no map scales them yet */
+    /* the board maps' world units (`player_obj->coords`), as Mario Party 3's */
     world: { unitsPerMeter: 1 },
     catalogue: {
         items: [],
