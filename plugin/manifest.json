@@ -251,6 +251,10 @@
     {
       "id": "mario-golf",
       "title": "Mario Golf"
+    },
+    {
+      "id": "mario-tennis",
+      "title": "Mario Tennis"
     }
   ]
 }
