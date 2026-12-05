@@ -94,6 +94,15 @@ Script the route per game as inputs plus checks, such as "Start until game state
   Glide64mk2): a movie that sits at frame 0 or crashes may run with `Core` 1 (interpreter) in a
   copy of its `SyncSettings.json`, but such a copy is a deviation: prove sync (menu picks, counts
   rising steadily, no lost health, level clears) before trusting any frame of it.
+- **Only a `.m64` (mupen64-rr)?** `drive m64 <movie.m64> <rom> --out movie.bk2` converts it with
+  one BizHawk pass that hands each pad read the next sample. It syncs where the game reads the pad
+  as it did under mupen64-rr: check the samples-per-VI first (Yoshi's Story 1982M, ~1 a VI,
+  synced to its second reset; F-Zero X 2467M reads during BizHawk's boot logo and desyncs at the
+  title). A reset timed to a save (to skip a cutscene) is where a conversion stops syncing: take
+  frames before it. The ROM must match the movie's CRC1 and country: many SM64 and Smash `.m64`s
+  are for the Japanese ROM. A frame that reads the pad twice for two different samples can't be
+  held in a `.bk2`: the conversion refuses unless `--inexact allow`, and then sync must be proven
+  past the first such frame it names.
 - **Naming an enum's values from a TAS** (an ability, a character, a fruit): the decomp often
   proves the address and the numbering but not which value is which. Replay with `--watch
   <addr>:<size>` and "-" for frames to log every change, then replay to a few hundred frames
