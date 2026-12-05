@@ -11,9 +11,9 @@ import { inflateRaw } from '../inflate.js';
  * its masked offset names the asset whose data it shares. An empty range is no asset (assetLoad
  * returns NULL).
  *
- * Compressed assets are gzip streams (gunzip, src/boot/30E0_gunzip.c): an optional byte before
- * the 1F 8B magic, then gzip 1.2.4's header, then raw DEFLATE. Their unpacked size comes from
- * elsewhere (a table of sizes, or a map's header), and is checked.
+ * Compressed assets are gzip streams with an optional byte before the 1F 8B magic, then the
+ * member header of RFC 1952, then raw DEFLATE. Their unpacked size comes from elsewhere (a table
+ * of sizes, or a map's header), and is checked.
  */
 
 export interface AssetSegment {
@@ -30,7 +30,7 @@ const MAX_REDIRECTS = 4;
 
 const GZIP_MAGIC = 0x1f8b;
 const DEFLATED = 8;
-/* gzip 1.2.4's header flags, in the order get_method skips them */
+/* RFC 1952's header flags, whose fields follow the fixed bytes in this order; 0x02 is a 2-byte field (FHCRC) */
 const CONTINUATION = 0x02;
 const EXTRA_FIELD = 0x04;
 const ORIG_NAME = 0x08;
@@ -91,7 +91,7 @@ export function gunzipAsset(bytes: Uint8Array, size: number, what: string): Uint
     const view = viewOf(bytes);
     if (view.getUint16(at) !== GZIP_MAGIC) throw new Error(`${what} doesn't start with the gzip magic`);
     if (bytes[at + 2] !== DEFLATED) throw new Error(`${what} isn't deflated`);
-    const flags = bytes[at + 3] ?? 0;
+    const flags = view.getUint8(at + 3);
     if ((flags & ~KNOWN_FLAGS) !== 0) throw new Error(`${what} has gzip flags 0x${flags.toString(16)}, past the ones gunzip reads`);
     let p = at + GZIP_FIXED_BYTES;
     if (flags & CONTINUATION) p += 2;

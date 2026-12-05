@@ -45,7 +45,7 @@ const KIND_ORDER: Readonly<Record<Surface['kind'], number>> = { water: 0, floor:
  */
 function floorLayers(p: Projection, floors: readonly Surface[]): FloorplanLayer[] {
     const ranked = [...floors].sort((a, b) => meanY(a) - meanY(b) || KIND_ORDER[a.kind] - KIND_ORDER[b.kind]);
-    const bands = Array.from({ length: HEIGHT_BANDS }, () => ({ water: [] as string[], floor: [] as string[], hazard: [] as string[] }));
+    const bands = Array.from({ length: HEIGHT_BANDS }, (): Record<Exclude<Surface['kind'], 'wall'>, string[]> => ({ water: [], floor: [], hazard: [] }));
     ranked.forEach((s, i) => {
         const band = bands[Math.floor((i * HEIGHT_BANDS) / ranked.length)];
         if (!band || s.kind === 'wall') throw new Error(`floor ${i} has no height band`);
@@ -89,7 +89,7 @@ const exitLandmarks = (map: DkMapData): MapLandmark[] =>
         spoilerFree: true,
     }));
 
-/** A place's floorplan and its location, one layer for the whole map, framed on its floors. */
+/** A place's floorplan and its location, one layer for the whole map, framed on all its surfaces (walls too, which bound the spawn points). */
 export function mapToLocation(place: { id: string; name: string }, map: DkMapData): { drawing: FloorplanDrawing; location: DkLocation } {
     const floors = map.surfaces.filter(s => s.kind !== 'wall');
     if (floors.length === 0) throw new Error(`${place.id}: no floor to draw`);

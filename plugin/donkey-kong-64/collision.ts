@@ -153,14 +153,12 @@ export function floorKind(corners: Surface['corners'], flags: number): Exclude<S
 export function readFloors(bytes: Uint8Array, cells: number): Surface[] {
     const view = viewOf(bytes);
     return triangleOffsets(bytes, cells, 'floors').flatMap(t => {
-        const corner = (i: number): Vec3 => [
-            view.getInt16(t + i * 2) / FLOOR_SCALE,
-            view.getInt16(t + 6 + i * 2) / FLOOR_SCALE,
-            view.getInt16(t + 12 + i * 2) / FLOOR_SCALE,
-        ];
-        const corners: Surface['corners'] = [corner(0), corner(1), corner(2)];
-        const kind = floorKind(corners, view.getUint16(t + FLOOR_FLAGS_AT));
-        return kind ? [{ kind, corners }] : [];
+        const stored = (i: number): Vec3 => [view.getInt16(t + i * 2), view.getInt16(t + 6 + i * 2), view.getInt16(t + 12 + i * 2)];
+        const raw: Surface['corners'] = [stored(0), stored(1), stored(2)];
+        /* sorted on the stored integers, as the game does: scaled first, an edge-on triangle's cross product picks up rounding */
+        const kind = floorKind(raw, view.getUint16(t + FLOOR_FLAGS_AT));
+        const scaled = (v: Vec3): Vec3 => [v[0] / FLOOR_SCALE, v[1] / FLOOR_SCALE, v[2] / FLOOR_SCALE];
+        return kind ? [{ kind, corners: [scaled(raw[0]), scaled(raw[1]), scaled(raw[2])] satisfies Surface['corners'] }] : [];
     });
 }
 

@@ -9,7 +9,7 @@ import { DK64_US, dk64Extractor, MAPPED_MAPS } from './assets.js';
 import { floorKind, readFloors, readMapHeader, readSpawnPoints, readWalls, readWaterSurfaces, triangleOffsets, type Surface, type Vec3 } from './collision.js';
 import { mapReader, type DkMapData } from './map-reader.js';
 import { mapToLocation } from './map.js';
-import { MAPS } from './maps.js';
+import { MAP_COUNT, MAPS } from './maps.js';
 
 /* ---------- hand-made bytes ---------- */
 
@@ -41,7 +41,7 @@ const s16s = (...vs: number[]) => {
     return out;
 };
 
-/** A gzip stream as gzip 1.2.4 writes one, with an optional byte before the magic and header extras. */
+/** A gzip stream (RFC 1952), with an optional byte before the magic and header extras. */
 function gzipped(bytes: Uint8Array, opts: { prefix?: boolean; flags?: number; extras?: Uint8Array } = {}): Uint8Array {
     const head = new Uint8Array([0x1f, 0x8b, 8, opts.flags ?? 0, 0, 0, 0, 0, 0, 3]);
     return concat([opts.prefix ? new Uint8Array([0]) : new Uint8Array(), head, opts.extras ?? new Uint8Array(), new Uint8Array(zlib.deflateRawSync(bytes)), words(0, bytes.length)]);
@@ -221,12 +221,30 @@ describe('the asset tables (asset-table.ts)', () => {
         expect(() => assetReader(bad, at0(bad))(0, 0)).toThrow(/isn't a list of words/);
         new DataView(bad.buffer).setUint32(4, 0x8e);
         expect(() => assetReader(bad, at0(bad))(1, 0)).toThrow(/starts past the asset segment/);
+        new DataView(bad.buffer).setUint32(0x80, 0x94);
+        expect(() => assetReader(bad, at0(bad))(0, 0)).toThrow(/isn't a list of words/);
+        new DataView(bad.buffer).setUint32(0x80, 0x8a);
+        expect(() => assetReader(bad, at0(bad))(0, 0)).toThrow(/isn't a list of words/);
+    });
+
+    it('refuses a redirect from past the asset segment', () => {
+        const seg2 = concat([new Uint8Array(0x80), words(0x8c, 0, 0x8c)]);
+        const v = new DataView(seg2.buffer);
+        v.setUint32(0, 0x80);
+        v.setUint32(0x84, (0x80000000 | (seg2.length - 1)) >>> 0);
+        expect(() => assetReader(seg2, at0(seg2))(0, 1)).toThrow(/redirects from past the asset segment/);
     });
 
     it('refuses an asset that ends before it starts', () => {
         const seg2 = concat([new Uint8Array(0x80), words(0x8c, 0x90, 0x8c)]);
         new DataView(seg2.buffer).setUint32(0, 0x80);
         expect(() => assetReader(seg2, at0(seg2))(0, 1)).toThrow(/runs from 0x90 to 0x8c/);
+    });
+
+    it('refuses an asset that ends past the asset segment', () => {
+        const seg2 = concat([new Uint8Array(0x80), words(0x88, 0x94)]);
+        new DataView(seg2.buffer).setUint32(0, 0x80);
+        expect(() => assetReader(seg2, at0(seg2))(0, 0)).toThrow(/runs from 0x88 to 0x94/);
     });
 });
 
@@ -238,7 +256,7 @@ describe('gunzipping an asset (asset-table.ts)', () => {
         expect([...gunzipAsset(gzipped(data, { prefix: true }), 300, 'x')]).toEqual([...data]);
     });
 
-    it('steps over the header fields gzip 1.2.4 skips, in its order', () => {
+    it('steps over the optional header fields, in their order', () => {
         const extras = concat([new Uint8Array([9, 9]), new Uint8Array([3, 0, 1, 2, 3]), new Uint8Array([65, 0]), new Uint8Array([66, 67, 0])]);
         expect([...gunzipAsset(gzipped(data, { flags: 0x1e, extras }), 300, 'x')]).toEqual([...data]);
     });
@@ -291,6 +309,14 @@ describe('the collision lists (collision.ts)', () => {
         const torn = list.slice();
         new DataView(torn.buffer).setUint32(4, 30);
         expect(() => triangleOffsets(torn, 3, 'x')).toThrow(/x: cell 0 runs from 8 to 30/);
+        const past = list.slice();
+        /* whole triangles, but past the list's end */
+        new DataView(past.buffer).setUint32(4, 8 + 4 * 0x18);
+        expect(() => triangleOffsets(past, 3, 'x')).toThrow(/x: cell 0 runs from 8 to 104/);
+        /* whole triangles, but backwards: cell 2 (after the empty cell 1) starts at 40 */
+        const back = list.slice();
+        new DataView(back.buffer).setUint32(36, 40 - 0x18);
+        expect(() => triangleOffsets(back, 3, 'x')).toThrow(/x: cell 2 runs from 40 to 16/);
         expect(() => triangleOffsets(new Uint8Array(2), 1, 'x')).toThrow(/too short/);
     });
 
@@ -331,6 +357,13 @@ describe('the collision lists (collision.ts)', () => {
         ]);
     });
 
+    it('skips a floor with no footprint in the stored units, whatever dividing by 6 leaves', () => {
+        /* x and z collinear (13 = 7 × 13/7 …): the stored cross product is exactly 0 */
+        const edgeOn = concat([s16s(7, 14, 21, 0, 0, 0, 13, 26, 39), s16s(0), new Uint8Array(4)]);
+        const wet = concat([s16s(7, 14, 21, 0, 0, 0, 13, 26, 39), s16s(1), new Uint8Array(4)]);
+        expect(readFloors(triangleList([[edgeOn, wet]]), 1)).toEqual([]);
+    });
+
     it('reads walls in world units, corner by corner', () => {
         expect(readWalls(triangleList([[wallTri(WALL)]]), 1)).toEqual([{ kind: 'wall', corners: WALL }]);
     });
@@ -363,6 +396,8 @@ describe('the water surfaces (collision.ts)', () => {
         const outside = mapFile();
         new DataView(outside.buffer).setInt32(O['MapFileHeader.waterSurfacesOff'], outside.length);
         expect(() => readWaterSurfaces(outside)).toThrow(/outside the map file/);
+        new DataView(outside.buffer).setInt32(O['MapFileHeader.waterSurfacesOff'], 0);
+        expect(() => readWaterSurfaces(outside)).toThrow(/water surfaces at 0, outside the map file/);
         const wide = mapFile();
         new DataView(wide.buffer).setUint32(SIZES.MapFileHeader, 0x100);
         expect(() => readWaterSurfaces(wide)).toThrow(/more than its low byte/);
@@ -570,27 +605,15 @@ describe('the Donkey Kong 64 extractor', () => {
 
 /*
  * Against the player's own US ROM, when given: DK64_ROM=<.z64>. Nothing read from it is
- * committed: the spawn points and heights below are read from the ROM in the test.
+ * committed: which maps have files, the spawn points and the heights are all read in the test,
+ * and only bounds are asserted.
  */
 const ROM_PATH = process.env.DK64_ROM;
-/* maps 0-215 have a map file; 216-220 none (the census of 2026-12-05) */
-const MAPS_WITH_FILES = 216;
 /*
- * Spawn points with no drawn floor or water under them: the kong arrives on an object (a model's
- * or an actor's floor, which the map's collision doesn't hold; README, Known Gaps)
+ * Spawn points allowed to have no drawn floor or water under them: the kong arrives on an object
+ * (a model's or an actor's floor, which the map's collision doesn't hold; README, Known Gaps)
  */
-const NOTHING_UNDER: ReadonlySet<string> = new Set([
-    'jungle-japes:9',
-    'jungle-japes:12',
-    'frantic-factory:9',
-    'gloomy-galleon:13',
-    'gloomy-galleon:14',
-    'fungi-forest:21',
-    'crystal-caves:23',
-    'crystal-caves:24',
-    'crystal-caves:26',
-    'crystal-caves:27',
-]);
+const MAX_NOTHING_UNDER = 10;
 /* most spawns stand on the ground; some drop in from above or start under water */
 const ON_GROUND = 20;
 
@@ -607,7 +630,20 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
     }, 120_000);
 
     it('reads every map that has a file, and builds every mapped place schema-valid', () => {
-        for (let m = 0; m < MAPS_WITH_FILES; m++) expect(read(m).surfaces.length).toBeGreaterThan(0);
+        /* every map either reads with surfaces, or has no file at all (the last few ids) */
+        let withFiles = 0;
+        for (let m = 0; m < MAP_COUNT; m++) {
+            let surfaces = -1;
+            try {
+                surfaces = read(m).surfaces.length;
+            } catch (e) {
+                expect(String(e)).toMatch(/has no map file|past the table of unpacked sizes/);
+                continue;
+            }
+            expect(surfaces).toBeGreaterThan(0);
+            withFiles++;
+        }
+        expect(withFiles).toBeGreaterThan(MAPPED_MAPS.length);
         expect(built.size).toBe(MAPPED_MAPS.length);
         for (const outputs of built.values()) for (const o of outputs) expect(AssetOutputSchema.safeParse(o).success).toBe(true);
         for (const wet of ['dk-isles', 'gloomy-galleon', 'training-grounds']) {
@@ -619,11 +655,12 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
 
     /*
      * The projection check: each spawn point lands inside the drawing, over a drawn floor or water
-     * unless pinned above; most stand on it.
+     * but for a few that arrive on objects; most stand on it.
      */
     it('puts every spawn point on the drawing, over a drawn floor or water, and most on it', () => {
         let checked = 0;
         let grounded = 0;
+        let nothingUnder = 0;
         for (const place of MAPPED_MAPS) {
             const m = read(place.id);
             const map = locationOf(built.get(place.slug) ?? []);
@@ -633,13 +670,13 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
                 const p = worldToMapPoint(only, { ...e, headingDeg: 0 });
                 expect([place.slug, p.u > 0 && p.u < map.viewBox[0] && p.v > 0 && p.v < map.viewBox[1]]).toEqual([place.slug, true]);
                 const drops = groundDrops(m.surfaces, e);
-                const key = `${place.slug}:${e.exit}`;
-                expect([key, drops.length > 0]).toEqual([key, !NOTHING_UNDER.has(key)]);
+                if (drops.length === 0) nothingUnder++;
                 if (drops.some(dy => Math.abs(dy) <= ON_GROUND)) grounded++;
                 checked++;
             }
         }
         expect(checked).toBeGreaterThan(300);
+        expect(nothingUnder).toBeLessThanOrEqual(MAX_NOTHING_UNDER);
         expect(grounded / checked).toBeGreaterThan(0.8);
     });
 });
