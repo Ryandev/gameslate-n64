@@ -212,6 +212,15 @@ first). Commit the spec and the generated table; the decomp and ROM stay local.
   a module's `Game.Memory` table (`--version <release>`) and a flag list such as `dk64_flags.lua`
   (`--flag-base <block address>`, which the module computes at run time: read its code for it).
   DK64's 7165S snapshots set exactly the movie's 5 flags at slot 0's `0x807ECEA8`.
+- **Flag ids for collectibles: read the pause menu's totals first.** The function that fills the
+  pause or file-select counts (`flagCountRange(first, count)`, a table of flag ids, single flags)
+  names every collectible set the player sees, with the maximum beside it, all in the decomp. DK64's
+  `hudPauseMenuRefreshTotals` gave keys, crowns, medals, fairies, blueprints and both coins, so
+  ScriptHawk's list was only a cross-check and no third-party names were needed.
+- **A save slot may move.** DK64 keeps its four files in sectors it swaps on every save
+  (`gEepromSectorSlot`), sized at boot from a model count: read the indirection each poll, compute
+  the size the way the game does, and check across snapshots that the set flags stay put whichever
+  sector holds the file.
 - A byte-pattern lead stays a pattern: read it with `memory.scan({ pattern, kind, offset })`, so it
   survives patches. It must match exactly once.
 
@@ -682,7 +691,9 @@ the plugin repos) in the same change as the fix. The next game should not have t
 - **Before a file is chosen, the save index is stale.** Super Mario 64's `gCurrSaveFileNum` starts
   at 1 and keeps the last file after Save & Quit, so file select showed file 1's stars as fact.
   Leave save-derived flags and counters out until a file is entered (an absent flag reads as
-  untracked), and keep them where a file is known (in play, the ending).
+  untracked), and keep them where a file is known (in play, the ending), loads and cutscenes
+  included: a slot grid fed by `inventory` has no "not tracked" state, so gating items on "the
+  player is placed" empties it on every map load (DK64 review, 2026-12-05).
 - **The game mode can be a function pointer:** when the decomp keeps the current mode in a
   file-static the symbol maps don't list, read the mode table instead (Paper Mario:
   `gMainGameMode[0].step` equals a `state_step_*` symbol).
