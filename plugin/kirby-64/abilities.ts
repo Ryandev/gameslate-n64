@@ -38,7 +38,7 @@ const BASE_NOTES: Readonly<Record<K64Base, string>> = {
 /* Each combo once, as [first base, second base] in BASES order, with its usual name */
 const COMBOS: ReadonlyArray<readonly [K64Base, K64Base, string, string]> = [
     ['Burning', 'Burning', 'Fireball', 'A huge fireball that flies a long way.'],
-    ['Burning', 'Stone', 'Volcano', 'Launches flaming rocks, aimed with the stick.'],
+    ['Burning', 'Stone', 'Volcano', 'Erupts flaming rocks; you can change which way they fly.'],
     ['Burning', 'Ice', 'Melting Ice', 'A burning ice cube that melts almost at once.'],
     ['Burning', 'Needle', 'Flaming Arrows', 'A bow of flaming arrows; hold B to aim.'],
     ['Burning', 'Bomb', 'Fireworks', 'Three long-range firework blasts.'],

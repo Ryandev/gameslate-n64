@@ -96,7 +96,7 @@ export const kirby64Pack: GamePack = {
                 entries: WORLDS.map(w => ({
                     id: w.id,
                     title: w.name,
-                    notes: [w.levels === 1 ? 'Only its boss.' : `${w.levels - 1} stages and a boss.`],
+                    notes: [w.levels === 1 ? 'One short stage that leads to the final boss; it opens only with every crystal shard.' : `${w.levels - 1} stages and a boss.`],
                 })),
             },
         ],

@@ -117,7 +117,10 @@ export const fzxPack: GamePack = {
                     {
                         id: 'classes',
                         title: 'Classes',
-                        notes: [`${CLASSES.map(cls => cls.name).join(', ')}: each faster and with sharper rivals.`],
+                        notes: [
+                            `${CLASSES.map(cls => cls.name).join(', ')}: rivals get tougher at each step, and you start with fewer spare machines.`,
+                            'Master and the X Cup open once the other four cups are won on Expert.',
+                        ],
                     },
                 ],
             },

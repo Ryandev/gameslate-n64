@@ -57,7 +57,7 @@ export const dm64Pack: GamePack = {
                         title: 'Clearing a bottle',
                         notes: [
                             'Line up four or more of one colour, viruses and capsule halves together, in a row or a column to clear them.',
-                            'The bottle is cleared when no viruses are left; it ends if capsules reach the neck.',
+                            'A bottle is won once its last virus is gone, and lost when capsules stack up to its top.',
                         ],
                     },
                     {
