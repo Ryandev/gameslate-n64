@@ -81,6 +81,11 @@ describe('Mario Tennis', () => {
         ['the title or a menu', { playerMatch: 0, onCourt: 5 }, 'menu', 'menus'],
         ['the frame between', { playerMatch: 0, onCourt: 0 }, 'loading', 'loading'],
         ['the frame between, the player-match byte still set', { playerMatch: 1, onCourt: 0 }, 'loading', 'loading'],
+        /* watch run 2026-12-05: the black screen before the match (frame 1246) and before a demo (9573) */
+        ['the black screen before a match', { playerMatch: 1, onCourt: 6 }, 'loading', 'loading'],
+        ['the black screen before a demo', { playerMatch: 0, onCourt: 6 }, 'loading', 'loading'],
+        /* the same run: the walk-on onto the court before the first serve (frames 1405-1428) */
+        ['the walk-on before the first serve', { playerMatch: 1, onCourt: 5 }, 'cutscene', 'match'],
     ])('tells %s from the match, and reads no score there', (_, bytes, phase, locationId) => {
         const state = mtState({ ...RAW, ...bytes }, 0);
         expect(state).toMatchObject({ phase, locationId });
@@ -89,7 +94,7 @@ describe('Mario Tennis', () => {
 
     it("refuses phase bytes the replays didn't show", () => {
         expect(() => mtState({ ...RAW, playerMatch: 2 }, 0)).toThrow(/player-match byte is 2/);
-        expect(() => mtState({ ...RAW, onCourt: 5 }, 0)).toThrow(/court byte is 5, not 3/);
+        expect(() => mtState({ ...RAW, onCourt: 7 }, 0)).toThrow(/court byte is 7, not 3/);
         expect(() => mtState({ ...RAW, playerMatch: 0, onCourt: 7 }, 0)).toThrow(/court byte is 7/);
     });
 

@@ -13,7 +13,8 @@ export const GAME_ID = 'mario-tennis';
 /* `onCourt`'s values (addresses.ts) */
 const ON_COURT = 3;
 const OFF_COURT = 5;
-const BETWEEN = 0;
+/* 0 between scenes; 6 the black screen before a match or demo loads (watch run, frames 1246 and 9573) */
+const BETWEEN: readonly number[] = [0, 6];
 
 /* the points index's calls: 0 love, 1 fifteen, 2 thirty, 3 forty; past that isn't read (README) */
 const CALLS = [0, 15, 30, 40] as const;
@@ -82,10 +83,12 @@ function matchCounters(raw: MtRaw): Record<string, number> {
 export function mtState(raw: MtRaw, asOf: number): GameState {
     if (raw.playerMatch !== 0 && raw.playerMatch !== 1)
         throw new Error(`the player-match byte is ${raw.playerMatch}, not 0 or 1`);
-    /* the frame between scenes, whichever way the player-match byte reads (it may change a frame
-     * before or after the court byte: the replays sampled every 100 frames) */
-    if (raw.onCourt === BETWEEN) return { ...base(asOf), phase: 'loading', locationId: 'loading' };
+    /* between scenes, whichever way the player-match byte reads: it turns 1 at frame 1241 of the
+     * watch run, while the court byte is still 0 */
+    if (BETWEEN.includes(raw.onCourt)) return { ...base(asOf), phase: 'loading', locationId: 'loading' };
     if (raw.playerMatch === 1) {
+        /* the walk-on before the first serve (frames 1405-1428): the court is drawn, play hasn't started */
+        if (raw.onCourt === OFF_COURT) return { ...base(asOf), phase: 'cutscene', locationId: 'match' };
         if (raw.onCourt !== ON_COURT)
             throw new Error(`the player's match is on, but the court byte is ${raw.onCourt}, not ${ON_COURT}`);
         return { ...base(asOf), phase: 'in_stage', locationId: 'match', counters: matchCounters(raw) };
