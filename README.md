@@ -39,7 +39,7 @@ are built from the player's own ROM.
 | [GoldenEye 007](plugin/goldeneye-007/README.md) | `NGEE.0` (live route) | 2D surfaces · multi-floor | pan/zoom, 2D rotate | player (heading+room), enemies (dots), NPCs (dots) | exits, items, objectives, wayfind, notes | items (full)+gear; missions (main) | ref (2), chips, wayfind UI |
 | [Yoshi's Story](plugin/yoshis-story/README.md) | `NYSE.0` (TAS) | 2D surfaces · per-room | pan/zoom, 2D rotate | player (heading+room), enemies (dots), NPCs (dots) | exits, items, notes | items (full)+gear; no missions | ref (2), chips |
 | [Super Mario 64](plugin/super-mario-64/README.md) | `NSME.0` (live route) | 2D surfaces · per-room | pan/zoom, 2D rotate | player (heading+room) | — | items (full); missions (main+side) | ref (2), chips |
-| [Diddy Kong Racing](plugin/diddy-kong-racing/README.md) | `NDYE.1` (live route) | _open_ | — | player (heading), rivals/players | — | items (full); missions (main+side) | ref (1), chips |
+| [Diddy Kong Racing](plugin/diddy-kong-racing/README.md) | `NDYE.1` (live route) | 2D surfaces · per-room | pan/zoom, 2D rotate | player (heading+room), rivals/players | — | items (full); missions (main+side) | ref (1), chips |
 | [Banjo-Kazooie](plugin/banjo-kazooie/README.md) | `NBKE.0` (live route) | _open_ | — | player (heading) | — | items (full); missions (main+side) | ref (1), chips |
 | [Mario Party](plugin/mario-party/README.md) | `CLBE.0` (live route) | _open_ | — | player (heading), rivals/players | — | counters; no missions | ref (2), chips |
 | [Conker's Bad Fur Day](plugin/conkers-bad-fur-day/README.md) | `NFUE.0` (live route) | _open_ | — | player (heading) | — | counters; no missions | chips |

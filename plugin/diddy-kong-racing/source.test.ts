@@ -2,8 +2,8 @@ import { checkCatalogue, evaluate, type GameState } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C, OFFSETS as O, SYMBOLS as S } from './addresses.js';
 import { dkrPack, placeName } from './pack.js';
-import { dkrSource, dkrState, saveFlags, type DkrRacer, type DkrRaw, type DkrSave } from './source.js';
-import { DKR_PLACES, DKR_RACES } from './tracks.js';
+import { dkrSource, dkrState, isMirrored, saveFlags, type DkrRacer, type DkrRaw, type DkrSave } from './source.js';
+import { DKR_PLACES, DKR_RACES, ROOM_AS_BUILT, ROOM_MIRRORED } from './tracks.js';
 import { console64 } from '../fake-console.js';
 
 const LEVELS = C.ASSET_LEVEL_HEADERS_COUNT;
@@ -32,6 +32,7 @@ const RAW: DkrRaw = {
     paused: false,
     mapId: C.ASSET_LEVEL_ANCIENTLAKE,
     tracksMode: false,
+    mirrored: false,
     player: DIDDY,
     rivals: [PIPSY],
     save: EMPTY_SAVE,
@@ -105,7 +106,8 @@ describe('Diddy Kong Racing state', () => {
 
     it("places the player and the rivals, and turns the s16 yaw into degrees", () => {
         const state = dkrState(RAW, 0);
-        expect(state.position).toEqual({ x: 10, y: 20, z: -30, headingDeg: 90 });
+        expect(state.position).toEqual({ x: 10, y: 20, z: -30, headingDeg: 90, roomId: ROOM_AS_BUILT });
+        expect(dkrState({ ...RAW, mirrored: true }, 0).position?.roomId).toBe(ROOM_MIRRORED);
         expect(state.enemies).toEqual([{ id: 'racer-1', label: 'Pipsy', x: 50, y: 20, z: -30, headingDeg: 90 }]);
     });
 
@@ -213,6 +215,23 @@ describe('the Diddy Kong Racing pack', () => {
     });
 });
 
+describe('Diddy Kong Racing mirroring (get_filtered_cheats)', () => {
+    const RACE = { inRace: true, adventureTwo: false, tracksMode: false, timeTrial: false, magicCodes: 0 };
+    const MIRROR = C.CHEAT_MIRRORED_TRACKS;
+    it.each([
+        ['an adventure race', RACE, false],
+        ['an Adventure Two race', { ...RACE, adventureTwo: true }, true],
+        ['an Adventure Two hub', { ...RACE, adventureTwo: true, inRace: false }, false],
+        ['a Tracks mode race with the mirror code', { ...RACE, tracksMode: true, magicCodes: MIRROR | 1 }, true],
+        ['a Tracks mode race with other codes', { ...RACE, tracksMode: true, magicCodes: ~MIRROR }, false],
+        ['a Tracks mode time trial with the mirror code', { ...RACE, tracksMode: true, timeTrial: true, magicCodes: MIRROR }, false],
+        ['an adventure race with the mirror code', { ...RACE, magicCodes: MIRROR }, false],
+        ['a Tracks mode arena with the mirror code', { ...RACE, inRace: false, tracksMode: true, magicCodes: MIRROR }, false],
+    ])('mirrors %s: %s', (_, inputs, mirrored) => {
+        expect(isMirrored(inputs)).toBe(mirrored);
+    });
+});
+
 describe('Diddy Kong Racing memory', () => {
     const SETTINGS = 0x80300000;
     const FLAGS = SETTINGS + 0x200;
@@ -271,6 +290,23 @@ describe('Diddy Kong Racing memory', () => {
             counters: { balloons: 6, worldBalloons: 4, ttAmulet: 2, keys: 1, lap: 3, position: 4, bananas: 9 },
             flags: { 'win_fossil-canyon': true, 'win_ancient-lake': false },
         });
+    });
+
+    it('reads the mirrored screen as the mirrored room, from the race, the mode and the codes', () => {
+        const roomOf = (setup: (c: ReturnType<typeof adventure>) => void) => {
+            const c = withRacers(adventure());
+            setup(c);
+            return dkrSource.createSession(c.memory)?.poll()?.position?.roomId;
+        };
+        expect(roomOf(c => c.write(S.gIsInAdventureTwo, 4, 1))).toBe(ROOM_AS_BUILT);
+        expect(roomOf(c => (c.write(S.gIsInRace, 4, 1), c.write(S.gIsInAdventureTwo, 4, 1)))).toBe(ROOM_MIRRORED);
+        const tracks = (c: ReturnType<typeof adventure>) => {
+            c.write(S.gIsInRace, 4, 1);
+            c.write(S.gIsInTracksMode, 4, 1);
+            c.write(S.gActiveMagicCodes, 4, C.CHEAT_MIRRORED_TRACKS);
+        };
+        expect(roomOf(tracks)).toBe(ROOM_MIRRORED);
+        expect(roomOf(c => (tracks(c), c.write(S.gTimeTrialEnabled, 1, 1)))).toBe(ROOM_AS_BUILT);
     });
 
     it('has no state at power-on, before the game allocates its settings', () => {

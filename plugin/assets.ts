@@ -1,6 +1,7 @@
 import type { PluginAssetsModule } from '@gameslate/sdk/plugin';
 import { bhExtractor } from './body-harvest/assets.js';
 import { bmhExtractor } from './bomberman-hero/assets.js';
+import { dkrExtractor } from './diddy-kong-racing/assets.js';
 import { d64Extractor } from './doom-64/assets.js';
 import { fzxExtractor } from './f-zero-x/assets.js';
 import { geExtractor } from './goldeneye-007/assets.js';
@@ -24,6 +25,7 @@ const assets: PluginAssetsModule = {
     extractors: new Map([
         ['body-harvest', bhExtractor],
         ['bomberman-hero', bmhExtractor],
+        ['diddy-kong-racing', dkrExtractor],
         ['doom-64', d64Extractor],
         ['f-zero-x', fzxExtractor],
         ['goldeneye-007', geExtractor],

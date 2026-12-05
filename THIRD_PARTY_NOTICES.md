@@ -56,6 +56,24 @@ source implemented it from the spec. No compiled reference was run against it (r
 blocked), so it is checked by RNC's own CRC-16s of the packed and unpacked bytes, which match on
 all 36 level files of the US ROM.
 
+## DavidSM64/Diddy-Kong-Racing
+
+The Diddy Kong Racing decompilation, <https://github.com/DavidSM64/Diddy-Kong-Racing> (commit
+a5eb080), by its contributors, dedicated to the public domain under CC0 1.0 Universal
+(<https://creativecommons.org/publicdomain/zero/1.0/>). No notice is required; this one records
+where the code came from. Derived from it:
+
+- `plugin/diddy-kong-racing/asset-table.ts`: the asset lookup table and table sections as
+  `asset_table_load` reads them (`src/asset_loading.c`), and the compressed item header of
+  `rzipUncompress` (`src/gzip.c`).
+- `plugin/diddy-kong-racing/level-model.ts`: the level model as `generate_track` and
+  `track_init_collision` read it (`src/tracks.c`), with the flags of
+  `include/structs.h` and the surface types of `src/textures_sprites.h`.
+- `plugin/diddy-kong-racing/object-map.ts`: the object map as `track_spawn_objects` and
+  `spawn_object` read it (`src/objects.c`), with `include/level_object_entries.h`.
+- `plugin/diddy-kong-racing/level.ts`: the level header's fields as `level_load` and `init_track`
+  use them.
+
 ## n64decomp/sm64
 
 The Super Mario 64 decompilation, <https://github.com/n64decomp/sm64> (commit 9921382), by the

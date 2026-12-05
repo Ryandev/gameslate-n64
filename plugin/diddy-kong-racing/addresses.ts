@@ -2,7 +2,7 @@
  * Addresses from the triage-Diddy-Kong-Racing decompilation (commit a5eb080), by
  * gameslate-plugin addresses dkr-addresses.json:
  * - symbols from build/dkr.us.v80.map;
- * - offsets, sizes and constants from a probe of ultra64.h, types.h, structs.h, enums.h, asset_enums.h, src/thread3_main.h, src/menu.h,
+ * - offsets, sizes and constants from a probe of ultra64.h, types.h, structs.h, enums.h, asset_enums.h, src/thread3_main.h, src/menu.h, level_object_entries.h, object_behaviors.h, src/textures_sprites.h,
  *   compiled by clang-18 --target=mips-unknown-linux-gnu -mabi=32 -fno-pic -std=gnu89 -D_LANGUAGE_C -D_MIPS_SZLONG=32 -D_FINALROM -DNDEBUG -DTARGET_N64 -DF3DDKR_GBI -DVERSION_us_v80 -DANTI_TAMPER=1 -DCIC_ID=6103 -ffreestanding -nostdinc -isystem /usr/lib/llvm-18/lib/clang/18/include -Wno-everything.
  * Generated: rerun `gameslate-plugin addresses` rather than editing.
  */
@@ -20,6 +20,10 @@ export const SYMBOLS = {
     gNumberOfLevelHeaders: 0x801216f0,
     gNumberOfWorlds: 0x801216f4,
     gCurrentMenuId: 0x800df9f0,
+    gIsInRace: 0x800dd88c,
+    gIsInAdventureTwo: 0x800dfa14,
+    gActiveMagicCodes: 0x800e0318,
+    gTimeTrialEnabled: 0x8011b474,
 } as const;
 
 export const OFFSETS = {
@@ -46,12 +50,55 @@ export const OFFSETS = {
     "struct Object_Racer.finishPosition": 0x1ac,
     "struct Object_Racer.vehicleID": 0x1d6,
     "struct Object_Racer.raceFinished": 0x1d8,
+    "struct LevelHeader.race_type": 0x4c,
+    "struct LevelHeader.geometry": 0x34,
+    "struct LevelHeader.unkBA": 0xba,
+    "struct LevelModel.textures": 0x0,
+    "struct LevelModel.segments": 0x4,
+    "struct LevelModel.numberOfTextures": 0x18,
+    "struct LevelModel.numberOfSegments": 0x1a,
+    "struct LevelModelSegment.vertices": 0x0,
+    "struct LevelModelSegment.triangles": 0x4,
+    "struct LevelModelSegment.batches": 0xc,
+    "struct LevelModelSegment.numberOfVertices": 0x1c,
+    "struct LevelModelSegment.numberOfTriangles": 0x1e,
+    "struct LevelModelSegment.numberOfBatches": 0x20,
+    "struct TextureInfo.surfaceType": 0x7,
+    "struct TriangleBatchInfo.textureIndex": 0x0,
+    "struct TriangleBatchInfo.verticesOffset": 0x2,
+    "struct TriangleBatchInfo.facesOffset": 0x4,
+    "struct TriangleBatchInfo.flags": 0x8,
+    "struct Triangle.flags": 0x0,
+    "struct Triangle.vi0": 0x1,
+    "struct Triangle.vi1": 0x2,
+    "struct Triangle.vi2": 0x3,
+    "struct Vertex.x": 0x0,
+    "struct Vertex.y": 0x2,
+    "struct Vertex.z": 0x4,
+    "struct ObjectHeader.behaviorId": 0x54,
+    "struct LevelObjectEntryCommon.objectID": 0x0,
+    "struct LevelObjectEntryCommon.size": 0x1,
+    "struct LevelObjectEntryCommon.x": 0x2,
+    "struct LevelObjectEntryCommon.y": 0x4,
+    "struct LevelObjectEntryCommon.z": 0x6,
+    "struct LevelObjectEntry_SetupPoint.racerIndex": 0x8,
+    "struct LevelObjectEntry_SetupPoint.entranceID": 0x9,
 } as const;
 
 export const SIZES = {
     "struct Settings": 0x118,
     "struct Object_Racer": 0x224,
     "struct ObjectTransform": 0x18,
+    "struct LevelModel": 0x4c,
+    "struct LevelModelSegment": 0x44,
+    "struct TextureInfo": 0x8,
+    "struct TriangleBatchInfo": 0xc,
+    "struct Triangle": 0x10,
+    "struct Vertex": 0xa,
+    "struct ObjectHeader": 0x78,
+    "struct LevelHeader": 0xc4,
+    "struct LevelObjectEntry_SetupPoint": 0xc,
+    "struct LevelObjectEntryCommon": 0x8,
 } as const;
 
 export const CONSTANTS = {
@@ -156,4 +203,26 @@ export const CONSTANTS = {
     MENU_NEWGAME_CINEMATIC: 23,
     MENU_CREDITS: 25,
     VEHICLE_CARPET: 10,
+    ASSET_SECTIONS_COUNT: 50,
+    ASSET_LEVEL_HEADERS_TABLE: 22,
+    ASSET_LEVEL_HEADERS: 23,
+    ASSET_LEVEL_MODELS_TABLE: 26,
+    ASSET_LEVEL_MODELS: 27,
+    ASSET_LEVEL_OBJECT_MAPS_TABLE: 20,
+    ASSET_LEVEL_OBJECT_MAPS: 21,
+    ASSET_OBJECT_HEADERS_TABLE: 33,
+    ASSET_OBJECTS: 34,
+    ASSET_LEVEL_OBJECT_TRANSLATION_TABLE: 35,
+    RENDER_HIDDEN: 256,
+    RENDER_NO_COLLISION: 512,
+    RENDER_WATER: 8192,
+    TRI_FLAG_80: 128,
+    SURFACE_WATER_CALM: 11,
+    SURFACE_WATER_WAVY: 14,
+    SURFACE_WATER_UNK_F: 15,
+    SURFACE_NONE: 255,
+    BHV_SETUP_POINT: 11,
+    RACETYPE_DEFAULT: 0,
+    RACETYPE_BOSS: 8,
+    CHEAT_MIRRORED_TRACKS: 4,
 } as const;

@@ -168,7 +168,8 @@ const SPECS = [
     {
         id: 'diddy-kong-racing',
         title: 'Diddy Kong Racing',
-        capabilities: [...CAPABILITIES, 'inventory', 'objectives'],
+        /* maps come from the player's ROM (plugin/diddy-kong-racing/assets.ts) */
+        capabilities: [...CAPABILITIES, 'map_2d', 'inventory', 'objectives'],
         locations: {
             menus: { name: 'Menus' },
             cutscene: { name: 'Cutscene' },
