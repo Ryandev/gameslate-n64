@@ -91,12 +91,13 @@ Script the route per game as inputs plus checks, such as "Start until game state
   categories that play the game as intended, the newest BizHawk, the default core and plugin;
   avoid ACE, wrong-warp and game-end-glitch runs, and read the submission (`tasvideos.org/<n>S`)
   for sync steps. On Windows 11 24H2 old Mupen64Plus code fails (the dynarec,
-  Glide64mk2): a movie that sits at frame 0 or crashes may run with `Core` 1 (interpreter) in a
-  copy of its `SyncSettings.json`, but such a copy is a deviation: prove sync (menu picks, counts
-  rising steadily, no lost health, level clears) before trusting any frame of it. A movie asking
-  for Jabo (`VideoPlugin` 3, gone in 2.x) needs another plugin in that copy: when GLideN64 (4)
-  leaves BizHawk's screenshots stale and `screen.png` comes out as noise (a framebuffer it
-  misreads), use Angrylion (5), the software renderer: slower, but every screenshot is the frame
+  Glide64mk2): a movie that sits at frame 0 or crashes may run on `Core` 1 (interpreter):
+  `drive tas … --cpu interpreter` replays such a copy, but it is a deviation: prove sync (menu
+  picks, counts rising steadily, no lost health, level clears) before trusting any frame of it. A movie asking
+  for Jabo (`VideoPlugin` 3, gone in 2.x) is refused; `drive tas … --video gliden64` replays a
+  copy on another plugin (no hand-made zip needed): when GLideN64 (4) leaves BizHawk's
+  screenshots stale and `screen.png` comes out as noise (a framebuffer it misreads), use
+  `--video angrylion` (5), the software renderer: slower, but every screenshot is the frame
   (Mario Tennis, 2026-12-05).
 - **Only a `.m64` (mupen64-rr)?** `drive m64 <movie.m64> <rom> --out movie.bk2` converts it with
   one BizHawk pass that hands each pad read the next sample. It syncs where the game reads the pad
