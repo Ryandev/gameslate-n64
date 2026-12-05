@@ -383,6 +383,16 @@ describe('the collision lists (collision.ts)', () => {
     it('reads walls in world units, corner by corner', () => {
         expect(readWalls(triangleList([[wallTri(WALL)]]), 1)).toEqual([{ kind: 'wall', corners: WALL }]);
     });
+
+    it('reads each wall coordinate from its own probed offset', () => {
+        /* nine different values, so a field read from a neighbour's offset shows */
+        const distinct: Vec3[] = [
+            [1, 2, 3],
+            [4, 5, 6],
+            [7, 8, 9],
+        ];
+        expect(readWalls(triangleList([[wallTri(distinct)]]), 1)).toEqual([{ kind: 'wall', corners: distinct }]);
+    });
 });
 
 describe('the water surfaces (collision.ts)', () => {

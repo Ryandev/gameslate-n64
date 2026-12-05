@@ -9,12 +9,12 @@ import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
  * - Both lists (collisionInitStaticCache for the walls, asset table 2; collisionBuildCellTable for
  *   the floors, table 3) are a count of triangles, then one run per grid cell: a word with the
  *   offset where the next cell starts, then the cell's 24-byte triangles.
- * - Floors (CollisionStaticTri, declared in 6AD90_collision.c, so not in the header probe): x[3],
- *   y[3] and z[3] as s16 at 0x00, 0x06 and 0x0C, then the flags (s16) at 0x12, in world units × 6
- *   (collisionTestStaticMeshFloor multiplies the point by 6 and divides the height back).
- * - Walls (CollisionStaticTriIn, declared in 70FD0_collision_geometry.c): the three corners as s16
- *   x, y, z in turn from 0x00, in world units (collisionBuildStaticTri only scales them by 8 for
- *   its plane maths).
+ * - Floors (CollisionStaticTri, declared in 6AD90_collision.c and lifted into the probe): x[3],
+ *   y[3] and z[3] as s16, then the flags, in world units × 6 (collisionTestStaticMeshFloor
+ *   multiplies the point by 6 and divides the height back).
+ * - Walls (CollisionStaticTriIn, declared in 70FD0_collision_geometry.c and lifted the same way):
+ *   the three corners as s16 x, y, z, in world units (collisionBuildStaticTri only scales them by
+ *   8 for its plane maths).
  *
  * Each floor triangle is sorted the way collisionTestStaticMeshFloor treats it: one with no
  * footprint (its plane's y term 0) is skipped; flags 0x4850 mark triangles it never stands on
@@ -57,10 +57,11 @@ export interface SpawnPoint {
     z: number;
 }
 
-const TRIANGLE_BYTES = 0x18;
+/* one stride walks both lists, so both records must be the same size */
+const TRIANGLE_BYTES = SIZES.CollisionStaticTri;
+if (SIZES.CollisionStaticTriIn !== TRIANGLE_BYTES) throw new Error('CollisionStaticTri and CollisionStaticTriIn differ in size');
 const FLOOR_SCALE = 6;
 /* CollisionStaticTri.flags */
-const FLOOR_FLAGS_AT = 0x12;
 const FLAG_WATER = 0x1;
 const FLAG_VOID = 0x4000;
 const FLAGS_HAZARD = 0x50;
@@ -70,7 +71,12 @@ const GZIP_WALLS = 0x1;
 const GZIP_FLOORS = 0x2;
 const GZIP_FLAGS = GZIP_WALLS | GZIP_FLOORS;
 /* enum SurfaceKind (6AD90_collision.c) to what is drawn */
-const SURFACE_KINDS: readonly FloorSurface['kind'][] = ['floor', 'water', 'hazard', 'hazard'];
+const SURFACE_KINDS: ReadonlyMap<number, FloorSurface['kind']> = new Map([
+    [C.SURFACE_KIND_SOLID, 'floor'],
+    [C.SURFACE_KIND_WATER, 'water'],
+    [C.SURFACE_KIND_LETHAL_FLOOR, 'hazard'],
+    [C.SURFACE_KIND_DAMAGE_FLOOR, 'hazard'],
+]);
 const SURFACE_COUNT_AT = 3;
 const SPAWN_KINDS: readonly number[] = [C.SPAWN_POINT_PLACE, C.SPAWN_POINT_WAYPOINT_PATH, C.SPAWN_POINT_UNDERWATER];
 
@@ -108,7 +114,7 @@ export function readWaterSurfaces(file: Uint8Array): FloorSurface[] {
         const def = at + 4 + i * SIZES.WaterSurfaceDef;
         const s16 = (field: Extract<keyof typeof O, `WaterSurfaceDef.${string}`>) => view.getInt16(def + O[field]);
         const kindId = view.getUint8(def + O['WaterSurfaceDef.collisionKind']);
-        const kind = SURFACE_KINDS[kindId];
+        const kind = SURFACE_KINDS.get(kindId);
         if (!kind) throw new Error(`water surface ${i} has collision kind ${kindId}, past enum SurfaceKind`);
         const [x0, z0, x1, z1, y] = [s16('WaterSurfaceDef.minX'), s16('WaterSurfaceDef.minZ'), s16('WaterSurfaceDef.maxX'), s16('WaterSurfaceDef.maxZ'), s16('WaterSurfaceDef.surfaceY')];
         /* stricter than the game, where an empty rectangle is never stood in; the census finds none */
@@ -164,10 +170,14 @@ export function floorKind(corners: Surface['corners'], flags: number): FloorSurf
 export function readFloors(bytes: Uint8Array, cells: number): FloorSurface[] {
     const view = viewOf(bytes);
     return triangleOffsets(bytes, cells, 'floors').flatMap(t => {
-        const stored = (i: number): Vec3 => [view.getInt16(t + i * 2), view.getInt16(t + 6 + i * 2), view.getInt16(t + 12 + i * 2)];
+        const stored = (i: number): Vec3 => [
+            view.getInt16(t + O['CollisionStaticTri.x'] + i * 2),
+            view.getInt16(t + O['CollisionStaticTri.y'] + i * 2),
+            view.getInt16(t + O['CollisionStaticTri.z'] + i * 2),
+        ];
         const raw: Surface['corners'] = [stored(0), stored(1), stored(2)];
         /* sorted on the stored integers, as the game does: scaled first, an edge-on triangle's cross product picks up rounding */
-        const kind = floorKind(raw, view.getUint16(t + FLOOR_FLAGS_AT));
+        const kind = floorKind(raw, view.getUint16(t + O['CollisionStaticTri.flags']));
         const scaled = (v: Vec3): Vec3 => [v[0] / FLOOR_SCALE, v[1] / FLOOR_SCALE, v[2] / FLOOR_SCALE];
         return kind ? [{ kind, corners: [scaled(raw[0]), scaled(raw[1]), scaled(raw[2])] satisfies Surface['corners'] }] : [];
     });
@@ -177,8 +187,13 @@ export function readFloors(bytes: Uint8Array, cells: number): FloorSurface[] {
 export function readWalls(bytes: Uint8Array, cells: number): Surface[] {
     const view = viewOf(bytes);
     return triangleOffsets(bytes, cells, 'walls').map(t => {
-        const corner = (i: number): Vec3 => [view.getInt16(t + i * 6), view.getInt16(t + i * 6 + 2), view.getInt16(t + i * 6 + 4)];
-        return { kind: 'wall', corners: [corner(0), corner(1), corner(2)] };
+        const at = (field: Extract<keyof typeof O, `CollisionStaticTriIn.${string}`>) => view.getInt16(t + O[field]);
+        const corners: Surface['corners'] = [
+            [at('CollisionStaticTriIn.x0'), at('CollisionStaticTriIn.y0'), at('CollisionStaticTriIn.z0')],
+            [at('CollisionStaticTriIn.x1'), at('CollisionStaticTriIn.y1'), at('CollisionStaticTriIn.z1')],
+            [at('CollisionStaticTriIn.x2'), at('CollisionStaticTriIn.y2'), at('CollisionStaticTriIn.z2')],
+        ];
+        return { kind: 'wall', corners };
     });
 }
 

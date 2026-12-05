@@ -9,6 +9,21 @@
     "map.h",
     "water.h"
   ],
+  "sourceTypes": [
+    {
+      "file": "src/global/6AD90_collision.c",
+      "types": [
+        "CollisionStaticTri",
+        "enum SurfaceKind"
+      ]
+    },
+    {
+      "file": "src/global/70FD0_collision_geometry.c",
+      "types": [
+        "CollisionStaticTriIn"
+      ]
+    }
+  ],
   "clang": {
     "args": [
       "--target=mips-unknown-linux-gnu",
@@ -86,7 +101,20 @@
     "SpawnPoint.y",
     "SpawnPoint.z",
     "SpawnPoint.yaw",
-    "SpawnPoint.spawnKind"
+    "SpawnPoint.spawnKind",
+    "CollisionStaticTri.x",
+    "CollisionStaticTri.y",
+    "CollisionStaticTri.z",
+    "CollisionStaticTri.flags",
+    "CollisionStaticTriIn.x0",
+    "CollisionStaticTriIn.y0",
+    "CollisionStaticTriIn.z0",
+    "CollisionStaticTriIn.x1",
+    "CollisionStaticTriIn.y1",
+    "CollisionStaticTriIn.z1",
+    "CollisionStaticTriIn.x2",
+    "CollisionStaticTriIn.y2",
+    "CollisionStaticTriIn.z2"
   ],
   "sizes": [
     "Actor",
@@ -94,7 +122,9 @@
     "KongInventory",
     "MapFileHeader",
     "SpawnPoint",
-    "WaterSurfaceDef"
+    "WaterSurfaceDef",
+    "CollisionStaticTri",
+    "CollisionStaticTriIn"
   ],
   "expectSizes": {
     "Actor": "0x178",
@@ -102,7 +132,8 @@
     "KongInventory": "0x5E",
     "MapFileHeader": "0x74",
     "SpawnPoint": "0xA",
-    "WaterSurfaceDef": "0x6C"
+    "WaterSurfaceDef": "0x6C",
+    "CollisionStaticTri": "0x18"
   },
   "constants": {
     "GAME_MODE_PLAY": "GAME_MODE_PLAY",
@@ -246,6 +277,10 @@
     "MAP_KROOL_FIGHT_TINY_SHRUNK": "MAP_KROOL_FIGHT_TINY_SHRUNK",
     "SPAWN_POINT_PLACE": "SPAWN_POINT_PLACE",
     "SPAWN_POINT_WAYPOINT_PATH": "SPAWN_POINT_WAYPOINT_PATH",
-    "SPAWN_POINT_UNDERWATER": "SPAWN_POINT_UNDERWATER"
+    "SPAWN_POINT_UNDERWATER": "SPAWN_POINT_UNDERWATER",
+    "SURFACE_KIND_SOLID": "SURFACE_KIND_SOLID",
+    "SURFACE_KIND_WATER": "SURFACE_KIND_WATER",
+    "SURFACE_KIND_LETHAL_FLOOR": "SURFACE_KIND_LETHAL_FLOOR",
+    "SURFACE_KIND_DAMAGE_FLOOR": "SURFACE_KIND_DAMAGE_FLOOR"
   }
 }

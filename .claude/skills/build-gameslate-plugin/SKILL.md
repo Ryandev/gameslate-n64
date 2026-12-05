@@ -173,6 +173,25 @@ A decomp that generates headers at build time (Paper Mario's `item_enum.h`) need
 list them in `"stubHeaders"` and the probe gets empty ones (a layout that really needs one still
 fails to compile). Constants come back signed.
 
+A struct the decomp declares only inside a `.c` file (Donkey Kong 64's `CollisionStaticTri` in
+`src/global/6AD90_collision.c`) can't be included, and its layout must still come from `offsetof`,
+not from typing it in. Name the file and the types instead:
+`"sourceTypes": [{ "file": "src/global/6AD90_collision.c", "types": ["CollisionStaticTri"] }]`.
+A type is a typedef's `Name` (`typedef struct|union|enum [Tag] { … } Name;`) or a tagged
+`struct|union|enum Tag` (`enum SurfaceKind { … };`, whose values `constants` can then name). At
+probe time the run lifts each declaration out of the file into the probe, after the `includes`
+(which must declare what it uses, such as `s16`), in the order listed. The spec holds only names,
+so no decomp code reaches the repo, whatever its licence. It fails naming the file and the type
+when the file doesn't declare it exactly once at file scope, and when the preprocessor shapes it
+(it sits in an `#if` region, or holds a directive): the probe's macros aren't the file's, so the
+layout could change without a word. A macro the `.c` defines for itself (an array length) fails
+the compile. Not lifted: several declarators or a pointer one (`} A, *APtr;`), an attribute after
+the brace (a packed struct must never lose it), `typedef const struct`. A forward
+`typedef struct Tag Name;` with a separate `struct Tag { … };` is lifted as `struct Tag`, and
+`offsets` and `sizes` name it that way too (`struct Tag.field`). The probe's temp file holds the
+lifted text and is removed after the compile; clang's errors echo it too, so don't quote them in
+commits or issues.
+
 **Always list `"expectSizes"`** for the structs you read, from the decomp's `// size = 0x…`
 comments or a symbol's `size:` over its count: the run fails if the probe disagrees. And compile
 the probe in the C standard the game was built with (`-std=gnu89` for IDO and KMC GCC games):
@@ -735,6 +754,66 @@ the plugin repos) in the same change as the fix. The next game should not have t
   player in from above: check every exit lands over a drawn floor in plan, and most on the
   ground, not ±N units for all. The player's wall and ceiling queries pass through water, so
   draw only water faces that point up (BK, 2026-12-05).
+- **Draw links the game makes, never links you guess.** Mario Party's first map joined board
+  chains to the nearest space within 500 units and drew the joins as paths; a fork could show a
+  road the board doesn't have, and a link it didn't find looked like a dead end. Read the joins
+  from the board code; where you can't, mark the loose end "not read" rather than drawing or
+  hiding it (fail-loud, MP1 review, 2026-12-05).
+- **Reusing a sibling game's decoder: compare the routines instruction by instruction.** Walk
+  both ROMs' functions to `jr ra`; if only `lui`/`addiu` address halves and `jal` targets differ,
+  it's the same algorithm (decoding thousands of files only shows it doesn't crash). Move the
+  shared decoder out of the first game's folder so no pack imports another. A table only asm
+  names can be pinned by scanning the ROM for `jal <fn>` and the `addiu a1,zero,imm` beside it
+  (MP1, 2026-12-05).
+- **Bound a map by every place the game can put a player**, not just what's drawn: invisible
+  event spots and the standoff of a waiting player (MP1's ±60, from a table in `.data`).
+- **An asset-table entry of size 0 means "missing".** Its offset points at the next entry's
+  data, so following it reads another level (two of Conker's levels showed the same spawns).
+  Return null, with a regression test whose size-0 entry points at real data (Conker,
+  2026-12-05).
+- **Collision from display lists: port the game's walker exactly**, quirks included: Conker's
+  G_VTX fills slots from `first` up to `count`, not `first + count`; G_TRI1 slots are 7 bits,
+  G_TRI2/TRI4 5 bits. Prove each with a golden only the right width passes, and set the bits a
+  neighbouring field's wrong mask would pick up, or mask mutations survive. Check the game's
+  array sizes against the data (`verts[31]` against 32-vertex loads) and say which reading
+  you take.
+- **Band a painter's-order drawing by height, not by colour runs.** A layer per run of one
+  colour made 324 layers on one Conker level and passed the 99-layer cap on DK64's Jungle
+  Japes; a fixed number of height bands, each drawn water, then ground, then hazard, don't
+  blow up.
+- **A game's "no data" fallback is rarely a fact about the level.** Conker's spawn fallback
+  reads the first record of a block every level shares: refuse the level instead, and show by
+  census that no supported level hits it. Likewise check where water lives (props and zones,
+  not the mesh's materials) before claiming it's drawn, and when walls are resolved in
+  hand-written asm, say the wall threshold is a drawing choice.
+- **Code that follows a decomp's routines step by step is derived from it**, even with no lines
+  copied: give each such file the `/*! Derived from … */` header so the notice ships in the
+  bundle. A notices test that checks wording must slice out that decomp's own section, or
+  another section's "Derived from it:" hides the mutation (Conker review, 2026-12-05).
+- **`listAssets` stays cheap** by reading only the asset table, through word-aligned windows
+  converted per window to big-endian (z64/v64/n64), never the whole ROM.
+- **A decomp's copy of a standard library is not the decomp's to license.** DK64's decomp
+  (CC0) reconstructs gzip 1.2.4 (GPL) for its boot loader; a header reader written from it
+  carried gzip's flag names and step order into MIT code. Read standard formats from their
+  RFC, reuse the repo's licensed inflater, and when an agent has already read the GPL copy, have
+  a fresh agent rewrite it from a prose spec. A census of the ROM keeps that spec small: every
+  DK64 stream has FLG 0 or FNAME, so accept those and throw on the rest (DK64 review,
+  2026-12-05).
+- **Classify triangles on the stored integers, before scaling.** Dividing first turns an exact
+  zero cross product into rounding noise, so edge-on faces slip into the floors (DK64).
+- **Check a known-wet map before trusting the floors for water.** DK64 keeps water as rectangles
+  in the map file, apart from the collision mesh. Asset tables can redirect one entry to
+  another's data (bit 31 in DK64): follow redirects with a hop limit, and test a loop.
+- **Confirm a sine table's period from the disassembly** (4096 steps in DK64) before setting a
+  heading offset and sign, and test the arrow against the direction of movement.
+- **ROM-gated tests assert structure, not ROM counts or ids.** "Which spawns have no floor" or
+  "216 maps have files" read from the ROM are derived data; instead assert bounds and shapes,
+  such as the unreadable map ids forming one run at the end (DK64 review).
+- **A place that covers several maps can't get a drawing.** DK64's live reader groups 95
+  unnamed maps as a world's "elsewhere"; plan for one place per map when a game has unnamed
+  maps.
+- **Keep exploration tests out of a shared tree.** A `*.scratch.test.ts` broke another agent's
+  check: explore from the scratchpad.
 - **Mirror modes: draw the course as built.** `roomId` means a room to shared code (layer
   choice, actor filters, AI prompts: "I'm in Room 1"), so never use it for a mode. Where the
   game mirrors its world (Mario Kart 64's Extra cups), the reader negates x and the heading

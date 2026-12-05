@@ -3,6 +3,8 @@
  * gameslate-plugin addresses dk64-addresses.json:
  * - symbols from symbol_addrs.us.txt;
  * - offsets, sizes and constants from a probe of common.h, actor.h, map.h, water.h,
+ *   with CollisionStaticTri, enum SurfaceKind lifted from src/global/6AD90_collision.c,
+ *   with CollisionStaticTriIn lifted from src/global/70FD0_collision_geometry.c,
  *   compiled by clang-18 --target=mips-unknown-linux-gnu -mabi=32 -fno-pic -std=gnu89 -fsigned-char -D_LANGUAGE_C -D_FINALROM -DF3DEX_GBI_2 -DTARGET_N64 -D_MIPS_SZLONG=32 -ffreestanding -nostdinc -isystem /usr/lib/llvm-18/lib/clang/18/include -Wno-everything.
  * Generated: rerun `gameslate-plugin addresses` rather than editing.
  */
@@ -61,6 +63,19 @@ export const OFFSETS = {
     "SpawnPoint.z": 0x4,
     "SpawnPoint.yaw": 0x6,
     "SpawnPoint.spawnKind": 0x8,
+    "CollisionStaticTri.x": 0x0,
+    "CollisionStaticTri.y": 0x6,
+    "CollisionStaticTri.z": 0xc,
+    "CollisionStaticTri.flags": 0x12,
+    "CollisionStaticTriIn.x0": 0x0,
+    "CollisionStaticTriIn.y0": 0x2,
+    "CollisionStaticTriIn.z0": 0x4,
+    "CollisionStaticTriIn.x1": 0x6,
+    "CollisionStaticTriIn.y1": 0x8,
+    "CollisionStaticTriIn.z1": 0xa,
+    "CollisionStaticTriIn.x2": 0xc,
+    "CollisionStaticTriIn.y2": 0xe,
+    "CollisionStaticTriIn.z2": 0x10,
 } as const;
 
 export const SIZES = {
@@ -70,6 +85,8 @@ export const SIZES = {
     MapFileHeader: 0x74,
     SpawnPoint: 0xa,
     WaterSurfaceDef: 0x6c,
+    CollisionStaticTri: 0x18,
+    CollisionStaticTriIn: 0x18,
 } as const;
 
 export const CONSTANTS = {
@@ -215,4 +232,8 @@ export const CONSTANTS = {
     SPAWN_POINT_PLACE: 0,
     SPAWN_POINT_WAYPOINT_PATH: 1,
     SPAWN_POINT_UNDERWATER: 2,
+    SURFACE_KIND_SOLID: 0,
+    SURFACE_KIND_WATER: 1,
+    SURFACE_KIND_LETHAL_FLOOR: 2,
+    SURFACE_KIND_DAMAGE_FLOOR: 3,
 } as const;
