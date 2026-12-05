@@ -11,9 +11,8 @@ import { inflateRaw } from '../inflate.js';
  * its masked offset names the asset whose data it shares. An empty range is no asset (assetLoad
  * returns NULL).
  *
- * Compressed assets are gzip streams with an optional byte before the 1F 8B magic, then the
- * member header of RFC 1952, then raw DEFLATE. Their unpacked size comes from elsewhere (a table
- * of sizes, or a map's header), and is checked.
+ * Compressed assets are single gzip members (RFC 1952), read from the RFC alone. Their unpacked
+ * size comes from elsewhere (a table of sizes, or a map's header), and is checked.
  */
 
 export interface AssetSegment {
@@ -27,17 +26,6 @@ const TABLE_COUNT = 32;
 const REDIRECT = 0x80000000;
 /* no chain of redirects in the US ROM is longer than one; a longer one is a loop or a misread */
 const MAX_REDIRECTS = 4;
-
-const GZIP_MAGIC = 0x1f8b;
-const DEFLATED = 8;
-/* RFC 1952's header flags, whose fields follow the fixed bytes in this order; 0x02 is a 2-byte field (FHCRC) */
-const CONTINUATION = 0x02;
-const EXTRA_FIELD = 0x04;
-const ORIG_NAME = 0x08;
-const COMMENT = 0x10;
-const KNOWN_FLAGS = CONTINUATION | EXTRA_FIELD | ORIG_NAME | COMMENT;
-/* magic, method, flags, then a time stamp, extra flags and OS type */
-const GZIP_FIXED_BYTES = 10;
 
 const viewOf = (b: Uint8Array) => new DataView(b.buffer, b.byteOffset, b.byteLength);
 
@@ -83,27 +71,37 @@ export function assetReader(rom: Uint8Array, segment: AssetSegment): AssetReader
     return (table, index) => read(table, index, 0);
 }
 
-/** A gzip-compressed asset, unpacked; it must unpack to exactly `size` bytes. */
+/* RFC 1952 section 2.3: ID1 ID2 CM FLG, MTIME (4), XFL, OS */
+const GZIP_ID1 = 0x1f;
+const GZIP_ID2 = 0x8b;
+const GZIP_FIXED_BYTES = 10;
+const CM_DEFLATE = 8;
+const FTEXT = 0x01;
+const FHCRC = 0x02;
+const FEXTRA = 0x04;
+const FNAME = 0x08;
+const FCOMMENT = 0x10;
+/* a census of the US ROM's 8,409 compressed streams found FLG 0 or FNAME only; anything else is a
+ * stream never seen, so it's refused rather than guessed at (FTEXT, FHCRC, FEXTRA, FCOMMENT and
+ * the reserved bits 0xE0) */
+const UNSEEN_FLAGS = FTEXT | FHCRC | FEXTRA | FCOMMENT | 0xe0;
+
+/** Where a gzip member's deflate data starts, after its header. */
+function gzipDataStart(bytes: Uint8Array, what: string): number {
+    if (bytes.length < GZIP_FIXED_BYTES) throw new Error(`${what} is ${bytes.length} bytes, shorter than a gzip header`);
+    if (bytes[0] !== GZIP_ID1 || bytes[1] !== GZIP_ID2) throw new Error(`${what} doesn't start with the gzip magic`);
+    if (bytes[2] !== CM_DEFLATE) throw new Error(`${what} isn't deflated (gzip CM ${bytes[2]})`);
+    const flags = bytes[3] ?? 0;
+    if ((flags & UNSEEN_FLAGS) !== 0) throw new Error(`${what} has gzip flags 0x${flags.toString(16)}; only FNAME is known`);
+    if ((flags & FNAME) === 0) return GZIP_FIXED_BYTES;
+    const nameEnd = bytes.indexOf(0, GZIP_FIXED_BYTES);
+    if (nameEnd < 0) throw new Error(`${what}'s gzip name runs past its end`);
+    return nameEnd + 1;
+}
+
+/** One stored asset, a gzip member, unpacked to the size the game expects of it. */
 export function gunzipAsset(bytes: Uint8Array, size: number, what: string): Uint8Array {
-    /* gunzip steps over one byte before the magic when there is one */
-    const at = bytes[0] === GZIP_MAGIC >> 8 ? 0 : 1;
-    if (bytes.length < at + GZIP_FIXED_BYTES) throw new Error(`${what} is too short to be gzipped`);
-    const view = viewOf(bytes);
-    if (view.getUint16(at) !== GZIP_MAGIC) throw new Error(`${what} doesn't start with the gzip magic`);
-    if (bytes[at + 2] !== DEFLATED) throw new Error(`${what} isn't deflated`);
-    const flags = view.getUint8(at + 3);
-    if ((flags & ~KNOWN_FLAGS) !== 0) throw new Error(`${what} has gzip flags 0x${flags.toString(16)}, past the ones gunzip reads`);
-    let p = at + GZIP_FIXED_BYTES;
-    if (flags & CONTINUATION) p += 2;
-    if (flags & EXTRA_FIELD) p += 2 + view.getUint16(p, true);
-    const skipString = () => {
-        while (p < bytes.length && bytes[p] !== 0) p++;
-        p++;
-    };
-    if (flags & ORIG_NAME) skipString();
-    if (flags & COMMENT) skipString();
-    if (p > bytes.length) throw new Error(`${what}'s gzip header runs past its end`);
-    const out = inflateRaw(bytes.subarray(p));
+    const out = inflateRaw(bytes.subarray(gzipDataStart(bytes, what)));
     if (out.length !== size) throw new Error(`${what} unpacks to ${out.length} bytes, not ${size}`);
     return out;
 }

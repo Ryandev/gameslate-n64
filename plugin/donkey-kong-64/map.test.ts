@@ -41,15 +41,16 @@ const s16s = (...vs: number[]) => {
     return out;
 };
 
-/** A gzip stream (RFC 1952), with an optional byte before the magic and header extras. */
-function gzipped(bytes: Uint8Array, opts: { prefix?: boolean; flags?: number; extras?: Uint8Array } = {}): Uint8Array {
-    const head = new Uint8Array([0x1f, 0x8b, 8, opts.flags ?? 0, 0, 0, 0, 0, 0, 3]);
-    return concat([opts.prefix ? new Uint8Array([0]) : new Uint8Array(), head, opts.extras ?? new Uint8Array(), new Uint8Array(zlib.deflateRawSync(bytes)), words(0, bytes.length)]);
-}
+/** An asset table entry: stored bytes, no asset, or a redirect to another asset's index. */
+type Entry = Uint8Array | null | { redirect: number };
 
-type Entry = Uint8Array | { redirect: number } | null;
+/** A gzip member as node's zlib writes it (FLG 0). */
+const gzipped = (bytes: Uint8Array): Uint8Array => new Uint8Array(zlib.gzipSync(bytes));
 
-/** An asset segment: 32 table offsets, then each table's words (one past the last asset) followed by its data. */
+/** A gzip member with FNAME set and this name, the form most of the game's streams take. */
+const gzippedNamed = (bytes: Uint8Array, name = 'asset.bin'): Uint8Array =>
+    concat([new Uint8Array([0x1f, 0x8b, 8, 0x08, 0, 0, 0, 0, 0, 3]), new TextEncoder().encode(name), new Uint8Array([0]), new Uint8Array(zlib.deflateRawSync(bytes))]);
+
 function segmentBytes(tables: ReadonlyMap<number, readonly Entry[]>): Uint8Array {
     const dir = new Uint8Array(0x80);
     const parts: Uint8Array[] = [dir];
@@ -172,7 +173,7 @@ function mapTables(opts: { gzip?: number; spawns?: Uint8Array | null } = {}): Ma
     return new Map<number, Entry[]>([
         [1, [gzipped(header), { redirect: 0 }]],
         [2, [gzip & 1 ? gzipped(walls) : walls, { redirect: 0 }]],
-        [3, [gzip & 2 ? gzipped(floors, { prefix: true }) : floors, { redirect: 0 }]],
+        [3, [gzip & 2 ? gzippedNamed(floors) : floors, { redirect: 0 }]],
         [0x17, [opts.spawns === undefined ? concat([spawn(500, 0, 500), spawn(200, 200, 200, 1)]) : opts.spawns, { redirect: 0 }]],
         [0x1a, [null, words(header.length, header.length)]],
     ]);
@@ -249,33 +250,43 @@ describe('the asset tables (asset-table.ts)', () => {
 });
 
 describe('gunzipping an asset (asset-table.ts)', () => {
-    const data = new Uint8Array(Array.from({ length: 300 }, (_, i) => i % 7));
+    const plain = new Uint8Array(Array.from({ length: 300 }, (_, i) => (i * 7) % 251));
+    const withFlags = (flags: number) => {
+        const stream = gzipped(plain);
+        stream[3] = flags;
+        return stream;
+    };
 
-    it('unpacks a gzip stream, with or without the byte before the magic', () => {
-        expect([...gunzipAsset(gzipped(data), 300, 'x')]).toEqual([...data]);
-        expect([...gunzipAsset(gzipped(data, { prefix: true }), 300, 'x')]).toEqual([...data]);
+    it('unpacks a member with no flags and one with FNAME', () => {
+        expect([...gunzipAsset(gzipped(plain), plain.length, 'x')]).toEqual([...plain]);
+        expect([...gunzipAsset(gzippedNamed(plain), plain.length, 'x')]).toEqual([...plain]);
+        expect([...gunzipAsset(gzippedNamed(plain, ''), plain.length, 'x')]).toEqual([...plain]);
     });
 
-    it('steps over the optional header fields, in their order', () => {
-        const extras = concat([new Uint8Array([9, 9]), new Uint8Array([3, 0, 1, 2, 3]), new Uint8Array([65, 0]), new Uint8Array([66, 67, 0])]);
-        expect([...gunzipAsset(gzipped(data, { flags: 0x1e, extras }), 300, 'x')]).toEqual([...data]);
+    it.each([0x01, 0x02, 0x04, 0x10, 0x20].map(flag => [flag.toString(16), flag] as const))('refuses flag 0x%s, never seen in the game', (_hex, flag) => {
+        expect(() => gunzipAsset(withFlags(flag), plain.length, 'asset 7')).toThrow(`asset 7 has gzip flags 0x${flag.toString(16)}`);
+        expect(() => gunzipAsset(withFlags(flag | 0x08), plain.length, 'asset 7')).toThrow(`gzip flags 0x${(flag | 0x08).toString(16)}`);
     });
 
-    it('refuses a wrong size, magic or method, and flags gunzip does not read', () => {
-        expect(() => gunzipAsset(gzipped(data), 301, 'x')).toThrow(/x unpacks to 300 bytes, not 301/);
-        const bad = gzipped(data);
-        bad[1] = 0x8c;
-        expect(() => gunzipAsset(bad, 300, 'x')).toThrow(/gzip magic/);
-        const stored = gzipped(data);
-        stored[2] = 0;
-        expect(() => gunzipAsset(stored, 300, 'x')).toThrow(/isn't deflated/);
-        expect(() => gunzipAsset(gzipped(data, { flags: 0x20 }), 300, 'x')).toThrow(/gzip flags 0x20/);
-        expect(() => gunzipAsset(new Uint8Array([0x1f, 0x8b, 8]), 0, 'x')).toThrow(/too short/);
-        expect(() => gunzipAsset(gzipped(new Uint8Array(), { flags: 0x08, extras: new Uint8Array([65, 65]) }).subarray(0, 12), 0, 'x')).toThrow(/runs past its end/);
+    it('refuses a wrong magic, a method other than deflate and a short stream', () => {
+        const badMagic = gzipped(plain);
+        badMagic[1] = 0x8c;
+        expect(() => gunzipAsset(badMagic, plain.length, 'asset 7')).toThrow(/asset 7 .*gzip magic/);
+        const notDeflate = gzipped(plain);
+        notDeflate[2] = 7;
+        expect(() => gunzipAsset(notDeflate, plain.length, 'asset 7')).toThrow(/asset 7 isn't deflated/);
+        expect(() => gunzipAsset(gzipped(plain).subarray(0, 9), plain.length, 'asset 7')).toThrow(/asset 7 is 9 bytes/);
+    });
+
+    it('refuses a name with no zero byte before the end', () => {
+        const unterminated = concat([new Uint8Array([0x1f, 0x8b, 8, 0x08, 0, 0, 0, 0, 0, 3]), new TextEncoder().encode('asset.bin')]);
+        expect(() => gunzipAsset(unterminated, plain.length, 'asset 7')).toThrow(/asset 7.*runs past its end/);
+    });
+
+    it('refuses a stream that unpacks to another size', () => {
+        expect(() => gunzipAsset(gzipped(plain), plain.length + 1, 'asset 7')).toThrow(`asset 7 unpacks to ${plain.length} bytes, not ${plain.length + 1}`);
     });
 });
-
-/* ---------- the collision ---------- */
 
 describe('the map header (collision.ts)', () => {
     it('reads the grids, and the gzipped sizes only for the lists the flags gzip', () => {

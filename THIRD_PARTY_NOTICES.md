@@ -143,8 +143,8 @@ aren't used. No notice is required; this one records where the code came from. D
 
 - `plugin/donkey-kong-64/asset-table.ts`: the asset tables as `assetInitTables`,
   `assetEnsureTableLoaded` and `assetResolveRomRange` read them
-  (`src/global/6AD90_collision.c`), and the byte the game allows before a gzip stream's magic
-  (the gzip header itself follows RFC 1952).
+  (`src/global/6AD90_collision.c`). Its gzip header is read per RFC 1952 alone (FNAME only, as
+  the game's streams use).
 - `plugin/donkey-kong-64/collision.ts`: the map header (`include/map.h`), the floor and wall
   lists as `collisionBuildCellTable` and `collisionInitStaticCache` read them, the floor flags
   of `collisionTestStaticMeshFloor`, the water surfaces of `effectWaterInitNodes`
