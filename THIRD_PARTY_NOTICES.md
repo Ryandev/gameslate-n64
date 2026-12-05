@@ -40,9 +40,8 @@ SOFTWARE.
 ## sholdee/conker-decomp
 
 The Conker's Bad Fur Day decompilation, <https://github.com/sholdee/conker-decomp> (commit
-b7370dd). No code was ported: the readers below follow the layouts, bit fields and constants it
-documents (`docs/formats/`) and its source reads (`conker/include/structs.h`,
-`conker/include/conker/rom.h`).
+b7370dd), following the layouts, bit fields and constants it documents (`docs/formats/`) and
+its source reads (`conker/include/structs.h`, `conker/include/conker/rom.h`). Derived from it:
 
 - `plugin/conkers-bad-fur-day/rom-table.ts`: the asset table tree and its rzip files, as
   `rom_loadPathTable` and `rom_loadPathTo` (`src/game/Rom/RomTable/romtable.c`) read them.

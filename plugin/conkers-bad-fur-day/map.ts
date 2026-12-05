@@ -1,3 +1,4 @@
+/*! Derived from sholdee/conker-decomp (MIT, Copyright (c) 2026 sholdee); see THIRD_PARTY_NOTICES.md */
 import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { affineOf, padWithCalibration, projectionFor, svgAt, type Projection, type Vec3 as PlanePoint } from '../topdown.js';
 import type { ConkerTriangle, Vec3 } from './collision.js';
@@ -6,7 +7,8 @@ import type { ConkerLevelData, SpawnPoint } from './level-reader.js';
 /*
  * A Conker level, drawn from above (world x right, z down) from the triangles Conker collides
  * with (collision.ts). The floor probe stands on a triangle facing up, cross(v1 − v0, v2 − v0)
- * with a y of at least 0 (collision_isHitFacingUp), and takes one facing down as a ceiling:
+ * with a y of at least 0 (collision_isHitFacingUp), and takes one facing down as a ceiling. An
+ * upright face (a y of exactly 0) is drawn as a wall on purpose, not filled as a floor:
  * floors are drawn in four height bands by rank, low to high so a ledge sits over the ground
  * under it, and ceilings are left out. Walls are pushed out by hand-written assembly (wallcollide.s)
  * this doesn't read, so which downward or upright faces are drawn as wall lines is a drawing

@@ -21,7 +21,7 @@ const MAPPED_KINDS: ReadonlySet<ConkerLevel['kind']> = new Set(['play', 'multipl
 const WORD = 4;
 
 /* A dump's bytes in the console's order, read from the file a word-aligned window at a time. */
-function fileRead(file: InputFile): RomRead {
+export function fileRead(file: InputFile): RomRead {
     const order = romOrder(file.read(0, WORD));
     if (!order) throw new Error(`${file.name} isn't an N64 ROM`);
     return (offset, length) => {

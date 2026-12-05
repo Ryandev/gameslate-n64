@@ -1,3 +1,4 @@
+/*! Derived from sholdee/conker-decomp (MIT, Copyright (c) 2026 sholdee); see THIRD_PARTY_NOTICES.md */
 import { OFFSETS as O, SIZES } from './addresses.js';
 
 /*
@@ -43,7 +44,9 @@ const viewOf = (b: Uint8Array) => new DataView(b.buffer, b.byteOffset, b.byteLen
 const bits = (w: number, shift: number, width = 5) => (w >>> shift) & ((1 << width) - 1);
 
 /** The slots of each triangle one command draws, or null for a command collision skips. */
-function commandTriangles(op: number, w0: number, w1: number): number[][] | null {
+type Slots = readonly [number, number, number];
+
+function commandTriangles(op: number, w0: number, w1: number): Slots[] | null {
     if (op >> 4 === G_TRI4_HIGH_NIBBLE)
         return [
             [bits(w1, 25), bits(w1, 20), bits(w1, 15)],
@@ -93,13 +96,12 @@ export function displayListTriangles(asset: Uint8Array): (readonly [number, numb
         const triangles = commandTriangles(op, w0, w1);
         if (!triangles) continue;
         for (const t of triangles) {
-            const [a, b, c] = t.map(slot => {
+            const filled = (slot: number) => {
                 const index = slots[slot];
                 if (index === null || index === undefined) throw new Error(`model: a triangle at ${at} names slot ${slot}, which no G_VTX filled`);
                 return index;
-            });
-            if (a === undefined || b === undefined || c === undefined) throw new Error(`model: a triangle at ${at} has fewer than three corners`);
-            out.push([a, b, c]);
+            };
+            out.push([filled(t[0]), filled(t[1]), filled(t[2])]);
         }
     }
 }

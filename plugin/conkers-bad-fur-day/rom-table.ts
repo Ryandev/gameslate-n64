@@ -1,3 +1,4 @@
+/*! Derived from sholdee/conker-decomp (MIT, Copyright (c) 2026 sholdee); see THIRD_PARTY_NOTICES.md */
 import { inflateRaw } from '../inflate.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
 
@@ -10,7 +11,8 @@ import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
  * size is its entry count.
  *
  * An rzip is a big-endian unpacked size (bit 31 masked off) and a raw DEFLATE stream
- * (boot_decompress); rom_loadInto traps when the unpacked size differs, and so does this.
+ * (boot_decompress). The game's loaders here (rom_loadAlloc) don't check the unpacked size, and
+ * rom_findPath doesn't bound an index: both checks are this reader's own, so a misread fails loud.
  *
  * The root's place in the US ROM is a linker symbol, assets_offsets_table_ROM_START =
  * compressed_ROM_START + 0x90E170 (undefined_syms.us.txt), at 0xAB1950: checked by its first

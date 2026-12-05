@@ -197,6 +197,7 @@ describe('tools/registry-specs.ts', () => {
         expect(q64.capabilities).toContain('map_2d');
         const hm64 = readSpec(out, 'harvest-moon-64');
         expect(hm64.capabilities).toContain('map_2d');
+        expect(conker.capabilities).toContain('map_2d');
     });
 
     /* 2026-12-05: eight packs shipped with no registry entry, so the web app kept the last game's

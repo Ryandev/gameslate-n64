@@ -4,7 +4,7 @@ import { AssetOutputSchema, LocationMetaSchema, selectMapLayer, worldToMapPoint,
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readRom } from '../rom.js';
 import { CONSTANTS as C, SIZES } from './addresses.js';
-import { conkerExtractor, mappedLevels } from './assets.js';
+import { conkerExtractor, fileRead, mappedLevels } from './assets.js';
 import { displayListTriangles, modelTriangles, type ConkerTriangle, type Vec3 } from './collision.js';
 import { levelReader, readSpawnPoints, type ConkerLevelData, type SpawnPoint } from './level-reader.js';
 import { LEVELS } from './levels.js';
@@ -310,12 +310,15 @@ describe('levels from the ROM (level_loadModels, player_loadSpawnPoints)', () =>
         ]);
     });
 
-    it('reads a level with no model 3 and no spawn file as the mesh alone, with no points', () => {
-        const read = levelReader(treeOf(new Map([[PADDOCK, { models: [groundMesh()] }]])));
-        expect(read(PADDOCK)).toMatchObject({ spawns: [] });
-        expect(read(PADDOCK).triangles).toHaveLength(2);
-        const empty = levelReader(treeOf(new Map([[PADDOCK, { models: [groundMesh(), null, null, null], spawns: null }]])));
-        expect(empty(PADDOCK).spawns).toEqual([]);
+    it('reads a level with no model 3 as the mesh alone', () => {
+        const spawns = spawnBytes([[500, 0, 500]]);
+        expect(levelReader(treeOf(new Map([[PADDOCK, { models: [groundMesh()], spawns }]])))(PADDOCK).triangles).toHaveLength(2);
+        expect(levelReader(treeOf(new Map([[PADDOCK, { models: [groundMesh(), null, null, null], spawns }]])))(PADDOCK).triangles).toHaveLength(2);
+    });
+
+    it("refuses a level without spawn points: the game's fallback isn't the level's own", () => {
+        expect(() => levelReader(treeOf(new Map([[PADDOCK, { models: [groundMesh()] }]])))(PADDOCK)).toThrow(/level 0 has no spawn points \(bank 0x0C entry 6\)/);
+        expect(() => levelReader(treeOf(new Map([[PADDOCK, { models: [groundMesh()], spawns: null }]])))(PADDOCK)).toThrow(/level 0 has no spawn points/);
     });
 
     it('refuses a level without models or without a mesh', () => {
@@ -354,6 +357,7 @@ describe('what each triangle is on the map', () => {
         ['a floor of surface type 0xE', tri(UP, 0x0e), 'hazard'],
         ['type 0xE under other material bits', tri(UP, 0x2e), 'hazard'],
         ['another surface type', tri(UP, 0x0f), 'floor'],
+        ['type 0x1E, which shares 0xE in its low four bits', tri(UP, 0x1e), 'floor'],
         ['a hidden floor, which has no material', tri(UP, null), 'floor'],
         ['an upright face', tri([[0, 0, 0], [100, 0, 0], [0, 100, 0]]), 'wall'],
         ['a face down 29° from upright', tri(tilted(29)), 'wall'],
@@ -539,6 +543,20 @@ describe("the Conker's Bad Fur Day extractor", () => {
         expect(() => extractor.buildAsset('frontend', [file('c', rom)])).toThrow(/no Conker's Bad Fur Day place frontend/);
         expect(() => extractor.buildAsset('training', [file('pal', romWith(new Map(), 'NFUP'))])).toThrow(/no Conker's Bad Fur Day \(US\) ROM/);
         expect(() => extractor.buildAsset('bull-paddock', [file('c', rom)])).toThrow(/level 0 has no level models/);
+    });
+
+    it("reads any span of the file in the console's order, from either byte order", () => {
+        const bytes = Uint8Array.from({ length: 64 }, (_, i) => i);
+        bytes.set([0x80, 0x37, 0x12, 0x40]);
+        for (const dump of [bytes, v64(bytes)]) {
+            const read = fileRead(file('c', dump));
+            expect([...read(5, 3)]).toEqual([5, 6, 7]);
+            expect([...read(7, 6)]).toEqual([7, 8, 9, 10, 11, 12]);
+            expect([...read(60, 4)]).toEqual([60, 61, 62, 63]);
+            expect(() => read(62, 4)).toThrow(/4 bytes at 0x3e run past its 64/);
+            expect(() => read(-1, 1)).toThrow(/run past/);
+        }
+        expect(() => fileRead(file('junk', new Uint8Array(64)))).toThrow(/junk isn't an N64 ROM/);
     });
 
     it('refuses a ROM whose asset table is not where the US ROM has it', () => {

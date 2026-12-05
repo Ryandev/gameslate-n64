@@ -69,7 +69,7 @@ panels:
   - **Walls**: wall pushes are hand-written assembly this doesn't read, so which faces are drawn as wall lines is a drawing choice: faces within 60° of upright.
   - **One layer a level**: the game tells no rooms apart inside a level.
   - **Heading**: Conker moves along (cos θ, −sin θ) in x/z for his angle θ (`actor_splitVelocity`), so the arrow points 90° − θ from up.
-  - **Entrances**: a pin for each spawn point (bank 0x0C, entry 6), where `player_getSpawnPoint` puts Conker as he arrives.
+  - **Entrances**: a pin for each spawn point (bank 0x0C, entry 6), where `player_getSpawnPoint` puts Conker as he arrives. Every mapped level has the file. Without one the game would use the first record of a spawn block every level shares, which says nothing about the level, so such a level is refused rather than drawn without entrances.
 
 ## Vitals, Inventory, Missions & Reference
 
