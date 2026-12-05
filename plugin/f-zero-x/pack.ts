@@ -88,6 +88,14 @@ export const fzxPack: GamePack = {
                 title: 'Grand Prix',
                 counters: CUPS.map(cup => `cleared_${cup.id}`),
             },
+            {
+                /* only the courses with a record: a blank save shows the count alone */
+                kind: 'counters',
+                id: 'time_attack',
+                title: 'Time Attack records',
+                counters: [RECORDS_SET, ...COURSES.flatMap(course => [raceRecordCounter(course.id), lapRecordCounter(course.id)])],
+                hideMissing: true,
+            },
         ],
         missions,
         collectibles: [],

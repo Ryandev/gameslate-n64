@@ -1,4 +1,4 @@
-import { evaluate, getCounterView, type GameState } from '@gameslate/sdk';
+import { evaluate, getCounterView, layoutCounterIds, type GameState } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C } from './addresses.js';
 import { COURSES } from './data.js';
@@ -40,6 +40,30 @@ describe("F-Zero X's Time Attack records", () => {
         ['a best lap with no race record', withRecord(SILENCE, { raceMs: C.MAX_TIMER, lapMs: 27_001 }), { [RECORDS_SET]: 0, best_lap_silence: 27_001 }],
     ])('reads %s', (_, records, expected) => {
         expect(recordCounters(records)).toEqual(expected);
+    });
+
+    /* 2026-12-05: a live Mute City record read fine but showed only in the AI chat: no layout listed it */
+    it.each([
+        ['a blank save shows the count alone', blank(), [RECORDS_SET]],
+        [
+            'a Mute City record adds its time and best lap',
+            withRecord(COURSES.findIndex(c => c.id === 'mute-city'), { raceMs: 90_114, lapMs: 27_337 }),
+            [RECORDS_SET, raceRecordCounter('mute-city'), lapRecordCounter('mute-city')],
+        ],
+    ] as const)('lists the Time Attack records in a panel: %s', (_, records, shown) => {
+        const layout = fzxPack.catalogue.inventoryLayouts.find(l => l.id === 'time_attack');
+        if (layout?.kind !== 'counters') throw new Error('the pack has a time_attack counters layout');
+        const state: GameState = {
+            phase: 'menu',
+            provenance: { source: 'ram', asOf: 0 },
+            locationId: 'menus',
+            position: null,
+            inventory: [],
+            objectives: {},
+            flags: {},
+            counters: recordCounters(records),
+        };
+        expect(layoutCounterIds(layout, state)).toEqual(shown);
     });
 
     it('leaves a course with no record out, not 0', () => {
