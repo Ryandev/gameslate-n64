@@ -358,10 +358,15 @@ describe('the collision lists (collision.ts)', () => {
     });
 
     it('skips a floor with no footprint in the stored units, whatever dividing by 6 leaves', () => {
-        /* x and z collinear (13 = 7 × 13/7 …): the stored cross product is exactly 0 */
-        const edgeOn = concat([s16s(7, 14, 21, 0, 0, 0, 13, 26, 39), s16s(0), new Uint8Array(4)]);
+        /*
+         * Corners collinear in x/z, so the stored cross product is exactly 0. Divided by 6 first, the
+         * water row's cross product is non-zero (water skips the winding test, so any sign draws it),
+         * and the floor row's rounds to about -3e-17, wound up, so it was drawn as a floor.
+         */
         const wet = concat([s16s(7, 14, 21, 0, 0, 0, 13, 26, 39), s16s(1), new Uint8Array(4)]);
-        expect(readFloors(triangleList([[edgeOn, wet]]), 1)).toEqual([]);
+        const edgeOn = concat([s16s(1, 2, 4, 0, 0, 0, 1, 3, 7), s16s(0), new Uint8Array(4)]);
+        expect(readFloors(triangleList([[wet]]), 1)).toEqual([]);
+        expect(readFloors(triangleList([[edgeOn]]), 1)).toEqual([]);
     });
 
     it('reads walls in world units, corner by corner', () => {
@@ -553,6 +558,16 @@ describe('the Donkey Kong 64 map (map.ts)', () => {
         expect(d.layers).toHaveLength(25);
     });
 
+    it('frames on the walls too, so a spawn point past every floor but inside a wall stays on the drawing', () => {
+        const floor: Surface = { kind: 'floor', corners: [[0, 0, 0], [0, 0, 100], [100, 0, 0]] };
+        const wall: Surface = { kind: 'wall', corners: [[0, 0, 0], [0, 0, 500], [0, 100, 500]] };
+        const framed = mapToLocation({ id: 'x', name: 'X' }, { surfaces: [floor, wall], exits: [{ exit: 0, x: 50, y: 0, z: 400 }, { exit: 1, x: 50, y: 0, z: 50 }, { exit: 2, x: 0, y: 0, z: 0 }] }).location.map;
+        const only = framed?.layers[0];
+        if (!framed || !only) throw new Error('no map');
+        const p = worldToMapPoint(only, { x: 50, y: 0, z: 400, headingDeg: 0 });
+        expect([p.u > 0 && p.u < framed.viewBox[0], p.v > 0 && p.v < framed.viewBox[1]]).toEqual([true, true]);
+    });
+
     it('refuses a map with only walls', () => {
         expect(() => mapToLocation({ id: 'x', name: 'X' }, { surfaces: MAP.surfaces.filter(s => s.kind === 'wall'), exits: [] })).toThrow(/x: no floor to draw/);
     });
@@ -630,20 +645,21 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
     }, 120_000);
 
     it('reads every map that has a file, and builds every mapped place schema-valid', () => {
-        /* every map either reads with surfaces, or has no file at all (the last few ids) */
-        let withFiles = 0;
-        for (let m = 0; m < MAP_COUNT; m++) {
-            let surfaces = -1;
+        /*
+         * Every map reads with surfaces up to the first with no file; from there to the last id
+         * none has one (an unbroken run at the end), and nothing else fails.
+         */
+        const errors = Array.from({ length: MAP_COUNT }, (_, m) => {
             try {
-                surfaces = read(m).surfaces.length;
+                expect([m, read(m).surfaces.length > 0]).toEqual([m, true]);
+                return null;
             } catch (e) {
-                expect(String(e)).toMatch(/has no map file|past the table of unpacked sizes/);
-                continue;
+                return String(e);
             }
-            expect(surfaces).toBeGreaterThan(0);
-            withFiles++;
-        }
-        expect(withFiles).toBeGreaterThan(MAPPED_MAPS.length);
+        });
+        const firstMissing = errors.findIndex(e => e !== null);
+        expect(firstMissing).toBeGreaterThan(Math.max(...MAPPED_MAPS.map(m => m.id)));
+        errors.slice(firstMissing).forEach((e, i) => expect([firstMissing + i, e]).toEqual([firstMissing + i, expect.stringMatching(/has no map file/)]));
         expect(built.size).toBe(MAPPED_MAPS.length);
         for (const outputs of built.values()) for (const o of outputs) expect(AssetOutputSchema.safeParse(o).success).toBe(true);
         for (const wet of ['dk-isles', 'gloomy-galleon', 'training-grounds']) {

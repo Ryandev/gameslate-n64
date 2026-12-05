@@ -1,6 +1,6 @@
 import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { affineOf, padWithCalibration, projectionFor, svgAt, type Projection, type Vec3 as PlanePoint } from '../topdown.js';
-import type { Surface, Vec3 } from './collision.js';
+import type { FloorSurface, Surface, Vec3 } from './collision.js';
 import type { DkMapData } from './map-reader.js';
 
 /*
@@ -36,19 +36,20 @@ const meanY = (s: Surface) => (s.corners[0][1] + s.corners[1][1] + s.corners[2][
 const plain = (v: Vec3): PlanePoint => [v[0], v[1], v[2]];
 const triPath = (p: Projection, t: Surface['corners']) => `M${t.map(v => svgAt(p, plain(v))).join('L')}Z`;
 /* at one height, water under ground, hazards over both */
-const KIND_ORDER: Readonly<Record<Surface['kind'], number>> = { water: 0, floor: 1, hazard: 2, wall: 3 };
+const KIND_ORDER: Readonly<Record<FloorSurface['kind'], number>> = { water: 0, floor: 1, hazard: 2 };
+const isFloor = (s: Surface): s is FloorSurface => s.kind !== 'wall';
 
 /*
  * Floors, water and hazards in HEIGHT_BANDS bands of height rank, low to high; in each band water,
  * then ground (coloured by band), then hazards. A layer per colour run would overflow the drawing:
  * Jungle Japes' rivers and ledges interleave into more than 99 runs.
  */
-function floorLayers(p: Projection, floors: readonly Surface[]): FloorplanLayer[] {
+function floorLayers(p: Projection, floors: readonly FloorSurface[]): FloorplanLayer[] {
     const ranked = [...floors].sort((a, b) => meanY(a) - meanY(b) || KIND_ORDER[a.kind] - KIND_ORDER[b.kind]);
-    const bands = Array.from({ length: HEIGHT_BANDS }, (): Record<Exclude<Surface['kind'], 'wall'>, string[]> => ({ water: [], floor: [], hazard: [] }));
+    const bands = Array.from({ length: HEIGHT_BANDS }, (): Record<FloorSurface['kind'], string[]> => ({ water: [], floor: [], hazard: [] }));
     ranked.forEach((s, i) => {
         const band = bands[Math.floor((i * HEIGHT_BANDS) / ranked.length)];
-        if (!band || s.kind === 'wall') throw new Error(`floor ${i} has no height band`);
+        if (!band) throw new Error(`floor ${i} has no height band`);
         band[s.kind].push(triPath(p, s.corners));
     });
     return bands.flatMap((band, i) => {
@@ -70,10 +71,7 @@ export function mapToDrawing(p: Projection, surfaces: readonly Surface[]): Floor
         height: p.height,
         background: COLOURS.background,
         layers: [
-            ...floorLayers(
-                p,
-                surfaces.filter(s => s.kind !== 'wall'),
-            ),
+            ...floorLayers(p, surfaces.filter(isFloor)),
             ...(walls.length > 0 ? [{ stroke: COLOURS.walls, strokeWidth: WALL_WIDTH, strokeOpacity: 0.5, lineCap: 'round' as const, paths: walls }] : []),
         ],
     };
@@ -91,8 +89,7 @@ const exitLandmarks = (map: DkMapData): MapLandmark[] =>
 
 /** A place's floorplan and its location, one layer for the whole map, framed on all its surfaces (walls too, which bound the spawn points). */
 export function mapToLocation(place: { id: string; name: string }, map: DkMapData): { drawing: FloorplanDrawing; location: DkLocation } {
-    const floors = map.surfaces.filter(s => s.kind !== 'wall');
-    if (floors.length === 0) throw new Error(`${place.id}: no floor to draw`);
+    if (!map.surfaces.some(isFloor)) throw new Error(`${place.id}: no floor to draw`);
     const p = projectionFor(map.surfaces.flatMap(s => s.corners.map(plain)));
     return {
         drawing: mapToDrawing(p, map.surfaces),

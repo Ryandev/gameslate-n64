@@ -36,6 +36,11 @@ export interface Surface {
     corners: readonly [Vec3, Vec3, Vec3];
 }
 
+/** A surface the kong can stand in or on: a floor, water or a hazard. */
+export interface FloorSurface extends Surface {
+    kind: Exclude<SurfaceKind, 'wall'>;
+}
+
 export interface MapHeader {
     /** the walls' and the floors' unpacked sizes when gzipped, null when stored plain */
     wallBytes: number | null;
@@ -65,7 +70,7 @@ const GZIP_WALLS = 0x1;
 const GZIP_FLOORS = 0x2;
 const GZIP_FLAGS = GZIP_WALLS | GZIP_FLOORS;
 /* enum SurfaceKind (6AD90_collision.c) to what is drawn */
-const SURFACE_KINDS: readonly Exclude<SurfaceKind, 'wall'>[] = ['floor', 'water', 'hazard', 'hazard'];
+const SURFACE_KINDS: readonly FloorSurface['kind'][] = ['floor', 'water', 'hazard', 'hazard'];
 const SURFACE_COUNT_AT = 3;
 const SPAWN_KINDS: readonly number[] = [C.SPAWN_POINT_PLACE, C.SPAWN_POINT_WAYPOINT_PATH, C.SPAWN_POINT_UNDERWATER];
 
@@ -91,25 +96,27 @@ export function readMapHeader(bytes: Uint8Array): MapHeader {
 }
 
 /** A map file's water surfaces, each as two triangles; throws on a list past the file or an unknown kind. */
-export function readWaterSurfaces(file: Uint8Array): Surface[] {
+export function readWaterSurfaces(file: Uint8Array): FloorSurface[] {
     const view = viewOf(file);
     const at = view.getInt32(O['MapFileHeader.waterSurfacesOff']);
     if (at < SIZES.MapFileHeader || at + 4 > file.length) throw new Error(`water surfaces at ${at}, outside the map file`);
+    /* stricter than the game, which reads only the low byte (effectWaterInitNodes); the census finds the rest 0 */
     if (view.getUint32(at) >>> 8 !== 0) throw new Error('the water surface count word has more than its low byte set');
     const count = view.getUint8(at + SURFACE_COUNT_AT);
     if (at + 4 + count * SIZES.WaterSurfaceDef > file.length) throw new Error(`${count} water surfaces run past the map file`);
     return Array.from({ length: count }, (_, i) => {
         const def = at + 4 + i * SIZES.WaterSurfaceDef;
-        const s16 = (field: keyof typeof O) => view.getInt16(def + O[field]);
+        const s16 = (field: Extract<keyof typeof O, `WaterSurfaceDef.${string}`>) => view.getInt16(def + O[field]);
         const kindId = view.getUint8(def + O['WaterSurfaceDef.collisionKind']);
         const kind = SURFACE_KINDS[kindId];
         if (!kind) throw new Error(`water surface ${i} has collision kind ${kindId}, past enum SurfaceKind`);
         const [x0, z0, x1, z1, y] = [s16('WaterSurfaceDef.minX'), s16('WaterSurfaceDef.minZ'), s16('WaterSurfaceDef.maxX'), s16('WaterSurfaceDef.maxZ'), s16('WaterSurfaceDef.surfaceY')];
+        /* stricter than the game, where an empty rectangle is never stood in; the census finds none */
         if (x0 >= x1 || z0 >= z1) throw new Error(`water surface ${i} spans x ${x0}..${x1}, z ${z0}..${z1}`);
         return [
             { kind, corners: [[x0, y, z0], [x1, y, z0], [x1, y, z1]] },
             { kind, corners: [[x0, y, z0], [x1, y, z1], [x0, y, z1]] },
-        ] satisfies Surface[];
+        ] satisfies FloorSurface[];
     }).flat();
 }
 
@@ -130,13 +137,17 @@ export function triangleOffsets(bytes: Uint8Array, cells: number, what: string):
         for (let t = start; t < end; t += TRIANGLE_BYTES) offsets.push(t);
         at = end;
     }
+    /*
+     * Both stricter than the game, which never looks past the last cell, skips the floor list's
+     * count and keeps the walls' unchecked (sStaticCollisionTriCount); the census finds both exact.
+     */
     if (at !== bytes.length) throw new Error(`${what}: ${bytes.length - at} bytes after the last cell`);
     if (offsets.length !== count) throw new Error(`${what}: ${offsets.length} triangles in the cells, ${count} counted`);
     return offsets;
 }
 
 /** What the floor query makes of a floor-list triangle: a kind to draw, or null when it never stands on it. */
-export function floorKind(corners: Surface['corners'], flags: number): Exclude<SurfaceKind, 'wall'> | null {
+export function floorKind(corners: Surface['corners'], flags: number): FloorSurface['kind'] | null {
     const [a, b, c] = corners;
     /* the winding cross product (collisionCheckTriangleWindingS16); 0 is the plane's y term being 0 */
     const cross = (c[2] - a[2]) * (b[0] - a[0]) - (c[0] - a[0]) * (b[2] - a[2]);
@@ -150,7 +161,7 @@ export function floorKind(corners: Surface['corners'], flags: number): Exclude<S
 }
 
 /** The floors, water and hazards of a floor list, in world units. */
-export function readFloors(bytes: Uint8Array, cells: number): Surface[] {
+export function readFloors(bytes: Uint8Array, cells: number): FloorSurface[] {
     const view = viewOf(bytes);
     return triangleOffsets(bytes, cells, 'floors').flatMap(t => {
         const stored = (i: number): Vec3 => [view.getInt16(t + i * 2), view.getInt16(t + 6 + i * 2), view.getInt16(t + 12 + i * 2)];
@@ -178,6 +189,7 @@ export function readWalls(bytes: Uint8Array, cells: number): Surface[] {
  */
 export function readSpawnPoints(bytes: Uint8Array | null): SpawnPoint[] {
     if (!bytes) return [];
+    /* stricter than the game, which divides the size and drops a part record (playerLoadSpawnerAsset); the census finds none */
     if (bytes.length % SIZES.SpawnPoint !== 0) throw new Error(`spawn points of ${bytes.length} bytes aren't whole ${SIZES.SpawnPoint}-byte records`);
     const view = viewOf(bytes);
     return Array.from({ length: bytes.length / SIZES.SpawnPoint }, (_, exit) => {
