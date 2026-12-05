@@ -35,36 +35,37 @@ const BASE_NOTES: Readonly<Record<K64Base, string>> = {
     Cutter: 'A boomerang cutter.',
 };
 
-/* Each combo once, as [first base, second base] in BASES order, with its usual name */
-const COMBOS: ReadonlyArray<readonly [K64Base, K64Base, string, string]> = [
-    ['Burning', 'Burning', 'Fireball', 'A huge fireball that flies a long way.'],
-    ['Burning', 'Stone', 'Volcano', 'Erupts flaming rocks; you can change which way they fly.'],
-    ['Burning', 'Ice', 'Melting Ice', 'A burning ice cube that melts almost at once.'],
-    ['Burning', 'Needle', 'Flaming Arrows', 'A bow of flaming arrows; hold B to aim.'],
-    ['Burning', 'Bomb', 'Fireworks', 'Three long-range firework blasts.'],
-    ['Burning', 'Spark', 'Flaming Head', 'Sets his head alight and runs, hurting what he touches.'],
-    ['Burning', 'Cutter', 'Flaming Sword', 'A flaming sword to swing, hold up or throw.'],
-    ['Stone', 'Stone', 'Giant Rock', 'A giant rock Kirby that walks through most enemies.'],
-    ['Stone', 'Ice', 'Curling Stone', 'Slides through enemies as a curling stone.'],
-    ['Stone', 'Needle', 'Drill', 'A giant drill whose head can be launched.'],
-    ['Stone', 'Bomb', 'Dynamite', 'Clears the screen; take cover from the blast.'],
-    ['Stone', 'Spark', 'Tethered Rock', 'A giant rock on an electric leash that bounces.'],
-    ['Stone', 'Cutter', 'Animal Friends', 'Carved statues of the Animal Friends, each with its own move.'],
-    ['Ice', 'Ice', 'Snowball', 'A snowball that grows as it rolls over enemies.'],
-    ['Ice', 'Needle', 'Snowflake', 'A large spiked snowflake: long reach, but slow.'],
-    ['Ice', 'Bomb', 'Snowman Bomb', 'A walking snowman that explodes.'],
-    ['Ice', 'Spark', 'Refrigerator', 'Makes food that heals Kirby; thrown, it hurts enemies.'],
-    ['Ice', 'Cutter', 'Ice Skates', 'Skates through stages, with a twist jump.'],
-    ['Needle', 'Needle', 'Pointy Things', 'Kirby turns into one of several spiked shapes.'],
-    ['Needle', 'Bomb', 'Gordo', 'A floating Gordo that bursts spikes across the screen.'],
-    ['Needle', 'Spark', 'Lightning Rod', 'Calls a lightning bolt down on enemies.'],
-    ['Needle', 'Cutter', 'Bear Trap', 'Spiked jaws that snap shut when B is let go.'],
-    ['Bomb', 'Bomb', 'Missiles', 'A launcher of three homing missiles.'],
-    ['Bomb', 'Spark', 'Light Bulb', 'A light bulb that hits enemies and lights dark rooms.'],
-    ['Bomb', 'Cutter', 'Exploding Shuriken', 'Shuriken that explode on contact.'],
-    ['Spark', 'Spark', 'Lightning Field', 'A field that calls lightning down; it shrinks as Kirby moves.'],
-    ['Spark', 'Cutter', 'Lightsaber', 'A double-bladed lightsaber; crouch to drop it.'],
-    ['Cutter', 'Cutter', 'Giant Boomerang', 'A bigger boomerang, one at a time.'],
+/* Each combo once, as [first base, second base] in BASES order. The game names no combo, so a combo
+ * is called by its two bases, never by a made-up name. */
+const COMBOS: ReadonlyArray<readonly [K64Base, K64Base, string]> = [
+    ['Burning', 'Burning', 'A huge fireball that flies a long way.'],
+    ['Burning', 'Stone', 'Erupts flaming rocks; you can change which way they fly.'],
+    ['Burning', 'Ice', 'A burning ice cube that melts almost at once.'],
+    ['Burning', 'Needle', 'A bow of flaming arrows; hold B to aim.'],
+    ['Burning', 'Bomb', 'Three long-range firework blasts.'],
+    ['Burning', 'Spark', 'Sets his head alight and runs, hurting what he touches.'],
+    ['Burning', 'Cutter', 'A flaming sword to swing, hold up or throw.'],
+    ['Stone', 'Stone', 'A giant rock Kirby that walks through most enemies.'],
+    ['Stone', 'Ice', 'Slides through enemies as a curling stone.'],
+    ['Stone', 'Needle', 'A giant drill whose head can be launched.'],
+    ['Stone', 'Bomb', 'Clears the screen; take cover from the blast.'],
+    ['Stone', 'Spark', 'A giant rock on an electric leash that bounces.'],
+    ['Stone', 'Cutter', 'Carved statues of the Animal Friends, each with its own move.'],
+    ['Ice', 'Ice', 'A snowball that grows as it rolls over enemies.'],
+    ['Ice', 'Needle', 'A large spiked snowflake: long reach, but slow.'],
+    ['Ice', 'Bomb', 'A walking snowman that explodes.'],
+    ['Ice', 'Spark', 'Makes food that heals Kirby; thrown, it hurts enemies.'],
+    ['Ice', 'Cutter', 'Skates through stages, with a twist jump.'],
+    ['Needle', 'Needle', 'Kirby turns into one of several spiked shapes.'],
+    ['Needle', 'Bomb', 'A floating Gordo that bursts spikes across the screen.'],
+    ['Needle', 'Spark', 'Calls a lightning bolt down on enemies.'],
+    ['Needle', 'Cutter', 'Spiked jaws that snap shut when B is let go.'],
+    ['Bomb', 'Bomb', 'A launcher of three homing missiles.'],
+    ['Bomb', 'Spark', 'A light bulb that hits enemies and lights dark rooms.'],
+    ['Bomb', 'Cutter', 'Shuriken that explode on contact.'],
+    ['Spark', 'Spark', 'A field that calls lightning down; it shrinks as Kirby moves.'],
+    ['Spark', 'Cutter', 'A double-bladed lightsaber; crouch to drop it.'],
+    ['Cutter', 'Cutter', 'A bigger boomerang, one at a time.'],
 ];
 
 const slugOf = (name: string) => name.toLowerCase();
@@ -82,10 +83,10 @@ const baseNumber = (b: K64Base) => BASES.indexOf(b) + 1;
 
 export const K64_ABILITIES: readonly K64Ability[] = [
     ...BASES.map(b => ({ id: baseNumber(b), slug: slugOf(b), name: b, recipe: b, bases: [b], notes: BASE_NOTES[b] })),
-    ...COMBOS.map(([a, b, name, notes]) => ({
+    ...COMBOS.map(([a, b, notes]) => ({
         id: comboId(baseNumber(a), baseNumber(b)),
         slug: `${slugOf(a)}-${slugOf(b)}`,
-        name,
+        name: `${a} + ${b}`,
         recipe: `${a} + ${b}`,
         bases: [a, b],
         notes,
@@ -97,7 +98,7 @@ export const ABILITY_BY_ID: ReadonlyMap<number, K64Ability> = new Map(K64_ABILIT
 /** The ability word holds 0 (none) or one of these ids; anything else is not an ability. */
 export const isAbilityValue = (v: number) => v === 0 || ABILITY_BY_ID.has(v);
 
-export const abilityLabel = (a: K64Ability) => (a.bases.length === 1 ? a.name : `${a.name} (${a.recipe})`);
+export const abilityLabel = (a: K64Ability) => a.name;
 
 export const ABILITY_DISPLAY: Readonly<Record<string, string>> = Object.fromEntries([
     ['0', 'None'],

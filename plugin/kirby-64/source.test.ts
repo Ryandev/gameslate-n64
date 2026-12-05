@@ -2,7 +2,7 @@ import { evaluate } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { ADDRESSES as A, kirby64Source, kirby64State, levelId, STAGES, STATE, type Kirby64Raw } from './source.js';
 import fs from 'node:fs';
-import { ABILITY_BY_ID, BASES, comboId, K64_ABILITIES } from './abilities.js';
+import { ABILITY_BY_ID, abilityLabel, BASES, comboId, K64_ABILITIES } from './abilities.js';
 import { kirby64Pack } from './pack.js';
 import { console64 } from '../fake-console.js';
 
@@ -92,7 +92,7 @@ describe('Kirby 64', () => {
         c.write(A.currentLevel, 4, 1);
         c.write(A.gKirbyLives, 4, 5);
         c.writeFloat(A.gKirbyHp, 4.5);
-        c.write(A.gKirbyAbility, 4, 14); // Burning + Cutter = Flaming Sword
+        c.write(A.gKirbyAbility, 4, 14); // Burning + Cutter
         c.write(A.gKirbyStars, 4, 12);
         c.write(A.savePercentComplete, 4, 40);
         c.write(A.shards + 12, 1, 0b011);
@@ -103,7 +103,7 @@ describe('Kirby 64', () => {
             inventory: ['ability_burning-cutter'],
             counters: { lives: 4, hp: 4.5, stars: 12, ability: 14, percent: 40, 'shards_neo-star-1': 2, shards: 2 },
         });
-        expect(kirby64Pack.describeState?.(state!)[0]).toContain('Flaming Sword (Burning + Cutter)');
+        expect(kirby64Pack.describeState?.(state!)[0]).toContain(', power: Burning + Cutter');
     });
 });
 
@@ -121,10 +121,16 @@ describe('Kirby 64 copy abilities', () => {
         expect(ABILITY_BY_ID.get(35)?.recipe).toBe('Cutter + Cutter');
     });
 
+    /* the game names no Power Combo: a label beyond its two bases would be invented */
+    it('labels every combo by its two bases only', () => {
+        const combos = K64_ABILITIES.filter(a => a.bases.length === 2);
+        expect(combos.map(a => abilityLabel(a))).toEqual(combos.map(a => a.bases.join(' + ')));
+    });
+
     it.each([
         ['no ability', { ...RAW, ability: 0 }, 0, [], ', power: None'],
         ['a base', { ...RAW, ability: 4 }, 4, ['ability_needle'], ', power: Needle'],
-        ['a combo', { ...RAW, ability: 14 }, 14, ['ability_burning-cutter'], 'Flaming Sword (Burning + Cutter)'],
+        ['a combo', { ...RAW, ability: 14 }, 14, ['ability_burning-cutter'], ', power: Burning + Cutter'],
     ])('shows %s', (_, raw, counter, inventory, note) => {
         const state = kirby64State(raw, 0);
         expect(state.counters?.ability).toBe(counter);

@@ -85,7 +85,7 @@ export const kirby64Pack: GamePack = {
                     id: `combos-${base.toLowerCase()}`,
                     title: `${base} Combos`,
                     rows: K64_ABILITIES.filter(a => a.bases.length === 2 && a.bases.includes(base)).map(a => ({
-                        label: `${a.recipe} → ${a.name}`,
+                        label: a.name,
                         detail: a.notes,
                     })),
                 })),
