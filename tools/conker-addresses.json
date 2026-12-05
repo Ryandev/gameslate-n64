@@ -7,7 +7,9 @@
     "version.h",
     "ultra64.h",
     "structs.h",
-    "conker/game.h"
+    "conker/game.h",
+    "conker/rom.h",
+    "rombank.h"
   ],
   "clang": {
     "args": [
@@ -53,17 +55,30 @@
     "MatchState.players",
     "MatchState.playerMask",
     "PlayerStats.lives",
-    "PlayerStats.score"
+    "PlayerStats.score",
+    "RomTableEntry.offset",
+    "RomTableEntry.info",
+    "ModelAsset.displayList",
+    "ModelAsset.materials",
+    "ModelAsset.vertices",
+    "SpawnPoint.pos",
+    "Vtx_t.ob"
   ],
   "sizes": [
     "Actor",
     "PlayerStats",
-    "MatchState"
+    "MatchState",
+    "RomTableEntry",
+    "SpawnPoint",
+    "Vtx"
   ],
   "expectSizes": {
     "Actor": "0x32C",
     "PlayerStats": "0x1C",
-    "MatchState": "0x20C"
+    "MatchState": "0x20C",
+    "RomTableEntry": "0x8",
+    "SpawnPoint": "0x18",
+    "Vtx": "0x10"
   },
   "constants": {
     "LEVEL_W1_BULL_PADDOCK": "LEVEL_W1_BULL_PADDOCK",
@@ -135,6 +150,9 @@
     "LEVEL_W1_BRONTO_THROAT": "LEVEL_W1_BRONTO_THROAT",
     "LEVEL_W1_RAPTOR_NEST": "LEVEL_W1_RAPTOR_NEST",
     "LEVEL_W1_RAPTOR_NEST_FLOODED": "LEVEL_W1_RAPTOR_NEST_FLOODED",
-    "LEVEL_COUNT": "LEVEL_COUNT"
+    "LEVEL_COUNT": "LEVEL_COUNT",
+    "ROM_BANK_04": "ROM_BANK_04",
+    "ROM_BANK_0C": "ROM_BANK_0C",
+    "ROM_BANK_1D": "ROM_BANK_1D"
   }
 }

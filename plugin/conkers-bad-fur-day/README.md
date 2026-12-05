@@ -6,13 +6,13 @@ builds:
     label: US N64 ROM (sha1 4cbadd3c…)
     verification: live_route
 map:
-  status: open
-  assetSource: none
-  geometry: none
-  layers: none
+  status: partial
+  assetSource: local_rom
+  geometry: vector_surfaces
+  layers: single
   controls:
-    panZoom: false
-    rotate2d: false
+    panZoom: true
+    rotate2d: true
     tilt3d: false
   player:
     position: true
@@ -23,7 +23,7 @@ map:
     npcs: none
     rivalsOrPlayers: none
   pins:
-    exits: false
+    exits: true
     collectiblesOrItems: false
     objectives: false
     autoHideCollected: false
@@ -57,11 +57,19 @@ panels:
   - **Addresses** come from its `symbol_addrs.us.txt`.
   - **Offsets, sizes and the 69 level ids** come from a clang probe of its headers with `-DVERSION=VERSION_US` (`tools/conker-addresses.json`). The US `Actor` is 0x32C bytes: it gained `ceilingY` over the debug build.
   - **Level names** are Rare's own (`enum LevelId`, taken from the debug build's level table), written as a player would say them.
-- **Asset Extraction**: None yet.
+- **Asset Extraction**: maps, built on the player's PC from their US ROM (`assets.ts`). Another region's ROM gets a note, not a map. Nothing from the ROM is committed.
+  - **The asset table** (`rom-table.ts`): the tree of offset tables `rom_loadPathTable` walks from the US root at 0xAB1950, each file packed as rzip (a size word, then DEFLATE). An entry of size 0 is a missing file: its offset is the next entry's, so it's never followed.
 
 ## Map
 
-- **Open**: Conker's position (`movement_obj[0]`) and facing (`Actor.langle`, a binary angle shown in degrees) are read, but no map is drawn yet. A map from each level's collision data in the player's ROM is the next step (`docs/maps-backlog.md`).
+- **Partial**: one map for each of the 53 levels the ROM has level models for (the story's, the multiplayer and the test levels), drawn from above (x right, z down). Conker's position (`movement_obj[0]`) and facing (`Actor.langle`) are placed on it.
+  - **Geometry** (`collision.ts`): the triangles Conker collides with, as `level_buildCollisionTris` builds them: every triangle of level display list 0 (with its material word) and of list 3 (invisible collision), walked as `collision_addDlTris` reads `G_VTX`, `G_TRI1`, `G_TRI2` and Conker's `G_TRI4`. Unknown layouts throw rather than draw.
+  - **Floors**: faces up (`collision_isHitFacingUp`), in four height bands by rank, low to high. Ceilings are left out.
+  - **Hazards**: floors of surface type 0xE (`collision_getSurfaceType`) are red: standing on one hits Conker (`actor_hitScripted`) and he dies there.
+  - **Walls**: wall pushes are hand-written assembly this doesn't read, so which faces are drawn as wall lines is a drawing choice: faces within 60° of upright.
+  - **One layer a level**: the game tells no rooms apart inside a level.
+  - **Heading**: Conker moves along (cos θ, −sin θ) in x/z for his angle θ (`actor_splitVelocity`), so the arrow points 90° − θ from up.
+  - **Entrances**: a pin for each spawn point (bank 0x0C, entry 6), where `player_getSpawnPoint` puts Conker as he arrives.
 
 ## Vitals, Inventory, Missions & Reference
 
@@ -85,16 +93,21 @@ panels:
 
 ## Known Gaps
 
-- No map yet (see above).
+- **The map hasn't been seen live**: the heading's zero and the entrances are checked against the ROM only.
+- **Water isn't drawn**: it comes from props and zones (`zoneWaterHeight`), not the level mesh's materials.
+- **Objects** (level display list 2: props, doors, bridges) aren't drawn.
+- **Places without a map**: the multiplayer Arena (level 42) and the cut or test levels the ROM has no models for (the molehole, the war zone, the missile silo and others).
+- **The barn's entrance 3** has no floor under it.
 - Chapters reached, the save's progress and the context-sensitive pad are not read.
 - In multiplayer only P1 is read: no rivals, scores or teams.
-- The heading is Conker's facing angle as the game keeps it. Its zero hasn't been matched to a map's north, since there is no map yet.
 - **Cash during cutscenes and the Heist**: the HUD's other cash figures aren't followed. During a cutscene it counts from `gCutsceneCashOffset`, and while the Heist's tasks 82 and 83 run it scales by their progress. The HUD also hides tails until task CA when a save slot is in use. In those windows the phone shows the stored score and tails.
 - The chocolate cap (the HUD's six) isn't checked against the code, so health has no max.
 
 ## Verification
 
 - `source.test.ts` drives the decoder with synthetic memory laid out by `addresses.ts`.
+- `map.test.ts` pins the asset table, the display-list walker, the spawn points and the drawing on hand-made bytes, and the extractor's refusals.
+  - **With `CONKER_ROM` set** to a US dump, it builds every place from the ROM: 53 maps in about half a second. 410 of the 411 spawn points lie over a drawn floor, and 367 stand on one (no more than 60 units above it), as the projection check.
 - **Run on 2026-12-03** (RetroArch 1.22.2 + mupen64plus-next on the dev machine, the US ROM, driven over the network RetroPad, RAM read with `READ_CORE_MEMORY`):
   - **The menus**: the front-end table (level 33) and the front end (level 29) read `menu`. Starting a game read `loading` while `gLevelChangeRequest` was set.
   - **The opening**: the throne room's opening cutscene (level 24) read `cutscene` there.

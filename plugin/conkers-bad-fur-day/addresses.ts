@@ -2,7 +2,7 @@
  * Addresses from the conker decompilation (commit b7370dd), by
  * gameslate-plugin addresses conker-addresses.json:
  * - symbols from symbol_addrs.us.txt;
- * - offsets, sizes and constants from a probe of version.h, ultra64.h, structs.h, conker/game.h,
+ * - offsets, sizes and constants from a probe of version.h, ultra64.h, structs.h, conker/game.h, conker/rom.h, rombank.h,
  *   compiled by clang-18 --target=mips-unknown-linux-gnu -mabi=32 -fno-pic -std=gnu89 -fsigned-char -D_LANGUAGE_C -D_FINALROM -DF3DEX_GBI_2 -D_MIPS_SZLONG=32 -DVERSION=VERSION_US -ffreestanding -nostdinc -isystem /usr/lib/llvm-18/lib/clang/18/include -Wno-everything.
  * Generated: rerun `gameslate-plugin addresses` rather than editing.
  */
@@ -28,12 +28,22 @@ export const OFFSETS = {
     "MatchState.playerMask": 0x208,
     "PlayerStats.lives": 0x8,
     "PlayerStats.score": 0xc,
+    "RomTableEntry.offset": 0x0,
+    "RomTableEntry.info": 0x4,
+    "ModelAsset.displayList": 0x0,
+    "ModelAsset.materials": 0x10,
+    "ModelAsset.vertices": 0x28,
+    "SpawnPoint.pos": 0x0,
+    "Vtx_t.ob": 0x0,
 } as const;
 
 export const SIZES = {
     Actor: 0x32c,
     PlayerStats: 0x1c,
     MatchState: 0x20c,
+    RomTableEntry: 0x8,
+    SpawnPoint: 0x18,
+    Vtx: 0x10,
 } as const;
 
 export const CONSTANTS = {
@@ -107,4 +117,7 @@ export const CONSTANTS = {
     LEVEL_W1_RAPTOR_NEST: 67,
     LEVEL_W1_RAPTOR_NEST_FLOODED: 68,
     LEVEL_COUNT: 69,
+    ROM_BANK_04: 4,
+    ROM_BANK_0C: 12,
+    ROM_BANK_1D: 29,
 } as const;

@@ -201,7 +201,8 @@ const SPECS = [
     {
         id: 'conkers-bad-fur-day',
         title: "Conker's Bad Fur Day",
-        capabilities: CAPABILITIES,
+        /* maps come from the player's ROM (plugin/conkers-bad-fur-day/assets.ts) */
+        capabilities: [...CAPABILITIES, 'map_2d'],
         locations: Object.fromEntries(Object.entries(CONKER_PLACES).map(([id, name]) => [id, { name }])),
     },
     {

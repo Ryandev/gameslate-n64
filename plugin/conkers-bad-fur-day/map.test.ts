@@ -1,0 +1,632 @@
+import fs from 'node:fs';
+import zlib from 'node:zlib';
+import { AssetOutputSchema, LocationMetaSchema, selectMapLayer, worldToMapPoint, type AssetOutput } from '@gameslate/sdk';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { readRom } from '../rom.js';
+import { CONSTANTS as C, SIZES } from './addresses.js';
+import { conkerExtractor, mappedLevels } from './assets.js';
+import { displayListTriangles, modelTriangles, type ConkerTriangle, type Vec3 } from './collision.js';
+import { levelReader, readSpawnPoints, type ConkerLevelData, type SpawnPoint } from './level-reader.js';
+import { LEVELS } from './levels.js';
+import { levelSurfaces, levelToLocation, surfaceKind, type ConkerSurface } from './map.js';
+import { assetTree, fileEntries, US_BANK_COUNT, US_ROOT_TABLE, type RomRead } from './rom-table.js';
+
+/* ---------- hand-made bytes ---------- */
+
+const concat = (parts: readonly Uint8Array[]) => {
+    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let at = 0;
+    for (const p of parts) {
+        out.set(p, at);
+        at += p.length;
+    }
+    return out;
+};
+
+const u32s = (...ws: number[]) => {
+    const out = new Uint8Array(ws.length * 4);
+    ws.forEach((w, i) => new DataView(out.buffer).setUint32(i * 4, w >>> 0));
+    return out;
+};
+
+const readOf =
+    (bytes: Uint8Array): RomRead =>
+    (offset, length) => {
+        if (offset < 0 || offset + length > bytes.length) throw new Error(`past the ROM: ${length} at ${offset}`);
+        return bytes.subarray(offset, offset + length);
+    };
+
+const file = (name: string, bytes: Uint8Array) => ({
+    name,
+    size: bytes.length,
+    read: (offset: number, length: number) => bytes.subarray(offset, offset + length),
+});
+
+/** An rzip as the game stores it: the unpacked size (BE), then raw DEFLATE. */
+const rzip = (bytes: Uint8Array, size = bytes.length) => concat([u32s(size), new Uint8Array(zlib.deflateRawSync(bytes))]);
+
+const STORED = 0;
+const RZIP = 1 << 28;
+const LAST = 0x80000000;
+
+/** A table node: data (stored or packed), a sub-table, or a missing entry. */
+type Node = Uint8Array | { packed: Uint8Array; info?: number } | Node[] | null;
+
+/** A RomTableEntry table: the entries, then each one's data, offsets from the table's start. */
+function tableBytes(entries: readonly Node[]): Uint8Array {
+    const datas = entries.map(e => (e === null ? new Uint8Array() : e instanceof Uint8Array ? e : Array.isArray(e) ? tableBytes(e) : e.packed));
+    const head = new Uint8Array(entries.length * SIZES.RomTableEntry);
+    const v = new DataView(head.buffer);
+    let offset = head.length;
+    entries.forEach((e, i) => {
+        const data = datas[i] ?? new Uint8Array();
+        const info = e === null ? 0 : e instanceof Uint8Array || Array.isArray(e) ? data.length | STORED : (e.info ?? data.length | RZIP);
+        v.setInt32(i * 8, offset);
+        v.setUint32(i * 8 + 4, info >>> 0);
+        offset += data.length;
+    });
+    return concat([head, ...datas]);
+}
+
+/** A file that is a table (a level's models): the entries, the last marked, then the data. */
+function fileTableBytes(entries: readonly (Uint8Array | null)[]): Uint8Array {
+    const head = new Uint8Array(entries.length * SIZES.RomTableEntry);
+    const v = new DataView(head.buffer);
+    let offset = head.length;
+    entries.forEach((e, i) => {
+        v.setInt32(i * 8, e ? offset : -1);
+        v.setUint32(i * 8 + 4, ((e?.length ?? 0) | (i === entries.length - 1 ? LAST : 0)) >>> 0);
+        offset += e?.length ?? 0;
+    });
+    return concat([head, ...entries.map(e => e ?? new Uint8Array())]);
+}
+
+/* display list commands, encoded by hand (collision.ts names each field) */
+const vtx = (first: number, count: number, vertex: number) => u32s((0x01 << 24) | (count << 12) | ((first + count) * 2), 0x01000000 | (vertex * SIZES.Vtx));
+const tri1 = (a: number, b: number, c: number) => u32s((0x05 << 24) | (a * 2) << 16 | (b * 2) << 8 | (c * 2), 0);
+const tri2 = (a: number, b: number, c: number, d: number, e: number, f: number) =>
+    u32s((0x06 << 24) | ((a * 2) << 16) | ((b * 2) << 8) | (c * 2), ((d * 2) << 16) | ((e * 2) << 8) | (f * 2));
+const ENDDL = u32s(0xdf000000, 0);
+const OTHER = u32s(0xe7000000, 0);
+
+/** A ModelAsset: the 0x28-byte header, the vertices, the display list, then (for a mesh) the materials. */
+function modelBytes(vertices: readonly Vec3[], dl: readonly Uint8Array[], materials: readonly number[] | null = null): Uint8Array {
+    const head = new Uint8Array(0x28);
+    const verts = new Uint8Array(vertices.length * SIZES.Vtx);
+    vertices.forEach(([x, y, z], i) => {
+        const v = new DataView(verts.buffer);
+        v.setInt16(i * SIZES.Vtx, x);
+        v.setInt16(i * SIZES.Vtx + 2, y);
+        v.setInt16(i * SIZES.Vtx + 4, z);
+    });
+    const list = concat(dl);
+    const dlAt = head.length + verts.length;
+    const hv = new DataView(head.buffer);
+    hv.setInt32(0, dlAt);
+    const mats = materials ? u32s(0x3a000000, 5, ...materials) : new Uint8Array();
+    if (materials) hv.setInt32(0x10, dlAt + list.length);
+    return concat([head, verts, list, mats]);
+}
+
+/* ---------- the asset tree (rom-table.ts) ---------- */
+
+describe('the asset table tree (rom_loadPath)', () => {
+    const stored = new Uint8Array([1, 2, 3, 4, 5]);
+    const packed = new Uint8Array(Array.from({ length: 300 }, (_, i) => i % 7));
+    const root = (banks: Node[]) => tableBytes(banks);
+    const read = readOf(root([stored, [null, { packed: rzip(packed) }, [stored]], null]));
+
+    it('follows a path through sub-tables, unpacking an rzip', () => {
+        const tree = assetTree(read, 0, 3);
+        expect(Array.from(tree.file(0) ?? [])).toEqual([1, 2, 3, 4, 5]);
+        expect(Array.from(tree.file(1, 1) ?? [])).toEqual(Array.from(packed));
+        expect(Array.from(tree.file(1, 2, 0) ?? [])).toEqual([1, 2, 3, 4, 5]);
+        expect([tree.has(1, 1), tree.has(1, 0), tree.has(2)]).toEqual([true, false, false]);
+    });
+
+    /*
+     * A level whose placement table is missing (size 0) still has an offset: following it reads the
+     * next level's table, as the first cut of this reader did for the intro cutscene's spawn points.
+     */
+    it('gives nothing for a path through a missing entry, as the game gets NULL', () => {
+        const next = tableBytes([stored]);
+        const tree = assetTree(readOf(tableBytes([[{ packed: next, info: 0 }, next]])), 0, 1);
+        expect(tree.file(0, 0, 0)).toBeNull();
+        expect(tree.has(0, 0, 0)).toBe(false);
+        expect(Array.from(tree.file(0, 1, 0) ?? [])).toEqual([1, 2, 3, 4, 5]);
+    });
+
+    it('refuses a root that gives another bank count, and an index past a table', () => {
+        expect(() => assetTree(read, 0, US_BANK_COUNT)).toThrow(/gives 3 banks, not 30/);
+        expect(() => assetTree(read, 0, 3).file(3)).toThrow(/has 3 entries, not 4/);
+        expect(() => assetTree(read, 0, 3).file(1, -1)).toThrow(/not 0/);
+    });
+
+    it('refuses a packing that is neither stored nor rzip, an rzip of another size, and data past the ROM', () => {
+        expect(() => assetTree(readOf(root([{ packed: stored, info: 5 | (2 << 28) }])), 0, 1).file(0)).toThrow(/packing 2 is neither stored nor rzip/);
+        expect(() => assetTree(readOf(root([{ packed: rzip(packed, 299) }])), 0, 1).file(0)).toThrow(/unpacked 300 bytes, its header says 299/);
+        expect(() => assetTree(readOf(root([{ packed: u32s(0).subarray(0, 3), info: 3 | RZIP }])), 0, 1).file(0)).toThrow(/no size word/);
+        const short = root([stored]);
+        expect(() => assetTree(readOf(short.subarray(0, short.length - 1)), 0, 1).file(0)).toThrow(/past the ROM/);
+    });
+
+    it('takes the size word of an rzip without its bit 31', () => {
+        const tree = assetTree(readOf(root([{ packed: rzip(packed, 300 | 0x80000000) }])), 0, 1);
+        expect(tree.file(0)?.length).toBe(300);
+    });
+
+    it('reads a file that is a table, up to its last entry, a missing one as null', () => {
+        const a = new Uint8Array([9, 9]);
+        const entries = fileEntries(concat([fileTableBytes([a, null, new Uint8Array([7])]), new Uint8Array([0xee])]));
+        expect(entries.map(e => (e ? Array.from(e) : null))).toEqual([[9, 9], null, [7]]);
+    });
+
+    it('refuses a file table with no last entry, and an entry past the file', () => {
+        const noLast = fileTableBytes([new Uint8Array([1])]);
+        new DataView(noLast.buffer).setUint32(4, 1);
+        expect(() => fileEntries(noLast)).toThrow(/no last entry/);
+        const past = fileTableBytes([new Uint8Array([1])]);
+        new DataView(past.buffer).setUint32(4, (5 | LAST) >>> 0);
+        expect(() => fileEntries(past)).toThrow(/entry 0 \(5 bytes at 8\) runs past/);
+    });
+});
+
+/* ---------- display lists (collision.ts) ---------- */
+
+const GRID: Vec3[] = Array.from({ length: 42 }, (_, i) => [i, 0, i * 2]);
+
+describe('collision triangles from display lists (collision_addDlTris)', () => {
+    it('reads G_TRI1, G_TRI2 and every field of G_TRI4, skipping other commands', () => {
+        /* G_TRI4 by hand: (1 2 3) (4 5 6) in w1, (25 8 9) in w0, (17 10 30) split across both */
+        const tri4 = u32s(0x18abe509, 0x822190a6);
+        const asset = modelBytes(GRID, [vtx(0, 32, 0), OTHER, tri1(7, 8, 9), tri2(1, 2, 3, 4, 5, 6), tri4, ENDDL]);
+        expect(displayListTriangles(asset)).toEqual([
+            [7, 8, 9],
+            [1, 2, 3],
+            [4, 5, 6],
+            [1, 2, 3],
+            [4, 5, 6],
+            [25, 8, 9],
+            [17, 10, 30],
+        ]);
+    });
+
+    /* collision_addDlTris fills slots from the first up to the count, not first + count */
+    it('fills slots as the game does: from the first slot up to the count', () => {
+        const asset = modelBytes(GRID, [vtx(0, 8, 0), vtx(2, 3, 40), tri1(2, 3, 4), vtx(4, 2, 30), tri1(4, 5, 6), ENDDL]);
+        expect(displayListTriangles(asset)).toEqual([
+            [40, 3, 4],
+            [4, 5, 6],
+        ]);
+    });
+
+    it('takes the vertices up to the display list, and the corners from each vertex', () => {
+        const asset = modelBytes(GRID, [vtx(0, 3, 39), tri1(0, 1, 2), ENDDL]);
+        expect(modelTriangles(asset, 'hidden')).toEqual([{ corners: [[39, 0, 78], [40, 0, 80], [41, 0, 82]], material: null }]);
+    });
+
+    it('gives a mesh triangle its material, after the two words the game skips', () => {
+        const asset = modelBytes(GRID, [vtx(0, 4, 0), tri2(0, 1, 2, 1, 2, 3), ENDDL], [0x2e, 0x01]);
+        expect(modelTriangles(asset, 'mesh').map(t => t.material)).toEqual([0x2e, 0x01]);
+    });
+
+    it('refuses a mesh without materials or with too few for its triangles', () => {
+        expect(() => modelTriangles(modelBytes(GRID, [vtx(0, 3, 0), tri1(0, 1, 2), ENDDL]), 'mesh')).toThrow(/no materials/);
+        const few = modelBytes(GRID, [vtx(0, 4, 0), tri2(0, 1, 2, 1, 2, 3), ENDDL], [1]);
+        expect(() => modelTriangles(few, 'mesh')).toThrow(/2 materials from .* run past/);
+    });
+
+    it('refuses a list without G_ENDDL, a load from another segment or between vertices, and past the vertices', () => {
+        expect(() => displayListTriangles(modelBytes(GRID, [vtx(0, 3, 0), tri1(0, 1, 2)]))).toThrow(/without G_ENDDL/);
+        const segment = vtx(0, 3, 0);
+        segment[4] = 0x02;
+        expect(() => displayListTriangles(modelBytes(GRID, [segment, ENDDL]))).toThrow(/segment 2, not 1/);
+        const between = vtx(0, 3, 0);
+        between[7] = 0x08;
+        expect(() => displayListTriangles(modelBytes(GRID, [between, ENDDL]))).toThrow(/between vertices/);
+        expect(() => displayListTriangles(modelBytes(GRID, [vtx(0, 3, 40), ENDDL]))).toThrow(/vertex 42 of 42/);
+    });
+
+    it('refuses a triangle naming a slot no G_VTX filled, and a load before slot 0', () => {
+        expect(() => displayListTriangles(modelBytes(GRID, [vtx(0, 3, 0), tri1(0, 1, 3), ENDDL]))).toThrow(/slot 3, which no G_VTX filled/);
+        /* G_TRI1's slots are whole bytes halved: 33 is past the buffer, not slot 1 */
+        for (const t of [tri1(33, 0, 1), tri1(0, 33, 1), tri1(0, 1, 33)]) expect(() => displayListTriangles(modelBytes(GRID, [vtx(0, 32, 0), t, ENDDL]))).toThrow(/slot 33, which no G_VTX filled/);
+        const before = u32s((0x01 << 24) | (4 << 12) | 2, 0x01000000);
+        expect(() => displayListTriangles(modelBytes(GRID, [before, ENDDL]))).toThrow(/fills slots -3\.\.4/);
+    });
+
+    it('refuses a display list that does not follow whole vertices', () => {
+        const asset = modelBytes(GRID, [ENDDL]);
+        new DataView(asset.buffer).setInt32(0, 0x28 + 8);
+        expect(() => displayListTriangles(asset)).toThrow(/doesn't follow whole vertices/);
+    });
+});
+
+/* ---------- levels (level-reader.ts) ---------- */
+
+/* a 1000-unit ground square at y 0, wound to face up, and one hidden step at y 100 */
+const SQUARE: Vec3[] = [
+    [0, 0, 0],
+    [0, 0, 1000],
+    [1000, 0, 0],
+    [1000, 0, 1000],
+];
+const groundMesh = (materials = [0, 0]) => modelBytes(SQUARE, [vtx(0, 4, 0), tri2(0, 1, 2, 2, 1, 3), ENDDL], materials);
+const STEP: Vec3[] = [
+    [0, 100, 0],
+    [0, 100, 300],
+    [300, 100, 0],
+];
+const hiddenStep = () => modelBytes(STEP, [vtx(0, 3, 0), tri1(0, 1, 2), ENDDL]);
+
+const spawnBytes = (points: readonly Vec3[]) => {
+    const out = new Uint8Array(points.length * SIZES.SpawnPoint);
+    points.forEach(([x, y, z], i) => {
+        const v = new DataView(out.buffer);
+        v.setInt16(i * SIZES.SpawnPoint, x);
+        v.setInt16(i * SIZES.SpawnPoint + 2, y);
+        v.setInt16(i * SIZES.SpawnPoint + 4, z);
+        out[i * SIZES.SpawnPoint + 7] = 0x40;
+    });
+    return out;
+};
+
+interface LevelSpec {
+    models: (Uint8Array | null)[] | null;
+    spawns?: Uint8Array | null;
+}
+
+/** The root table's banks for these levels: models in bank 0x04, placement in 0x0C (entry 6). */
+function rootBanks(levels: ReadonlyMap<number, LevelSpec>): Node[] {
+    const count = C.LEVEL_COUNT;
+    const models: Node[] = Array.from({ length: count }, (_, id) => {
+        const m = levels.get(id)?.models;
+        return m ? { packed: rzip(fileTableBytes(m)) } : null;
+    });
+    const placement: Node[] = Array.from({ length: count }, (_, id) => {
+        const spawns = levels.get(id)?.spawns;
+        if (spawns === undefined) return null;
+        return Array.from({ length: 12 }, (_, entry): Node => (entry === 6 ? spawns : null));
+    });
+    return Array.from({ length: US_BANK_COUNT }, (_, bank): Node => (bank === C.ROM_BANK_04 ? models : bank === C.ROM_BANK_0C ? placement : null));
+}
+
+const treeOf = (levels: ReadonlyMap<number, LevelSpec>) => assetTree(readOf(tableBytes(rootBanks(levels))), 0);
+
+describe('levels from the ROM (level_loadModels, player_loadSpawnPoints)', () => {
+    const PADDOCK = C.LEVEL_W1_BULL_PADDOCK;
+
+    it("collides with the mesh (model 0) and the hidden collision (model 3), and reads the spawn points", () => {
+        const read = levelReader(treeOf(new Map([[PADDOCK, { models: [groundMesh([0x0e, 0x01]), null, groundMesh(), hiddenStep()], spawns: spawnBytes([[500, 0, 500], [10, 100, 10]]) }]])));
+        const level = read(PADDOCK);
+        expect(level.triangles.map(t => [t.corners[0][1], t.material])).toEqual([
+            [0, 0x0e],
+            [0, 0x01],
+            [100, null],
+        ]);
+        expect(level.spawns).toEqual([
+            { index: 0, x: 500, y: 0, z: 500 },
+            { index: 1, x: 10, y: 100, z: 10 },
+        ]);
+    });
+
+    it('reads a level with no model 3 and no spawn file as the mesh alone, with no points', () => {
+        const read = levelReader(treeOf(new Map([[PADDOCK, { models: [groundMesh()] }]])));
+        expect(read(PADDOCK)).toMatchObject({ spawns: [] });
+        expect(read(PADDOCK).triangles).toHaveLength(2);
+        const empty = levelReader(treeOf(new Map([[PADDOCK, { models: [groundMesh(), null, null, null], spawns: null }]])));
+        expect(empty(PADDOCK).spawns).toEqual([]);
+    });
+
+    it('refuses a level without models or without a mesh', () => {
+        const read = levelReader(treeOf(new Map([[PADDOCK, { models: [null, groundMesh()] }]])));
+        expect(() => read(C.LEVEL_W1_BARN_INSIDE)).toThrow(/level 1 has no level models/);
+        expect(() => read(PADDOCK)).toThrow(/level 0 has no level mesh/);
+    });
+
+    it('refuses a spawn file of part of a record', () => {
+        expect(() => readSpawnPoints(new Uint8Array(SIZES.SpawnPoint + 1))).toThrow(/25 bytes is not whole 24-byte records/);
+    });
+});
+
+/* ---------- the drawing (map.ts) ---------- */
+
+const tri = (corners: [Vec3, Vec3, Vec3], material: number | null = 0): ConkerTriangle => ({ corners, material });
+const UP: [Vec3, Vec3, Vec3] = [
+    [0, 0, 0],
+    [0, 0, 100],
+    [100, 0, 0],
+];
+const DOWN: [Vec3, Vec3, Vec3] = [UP[0], UP[2], UP[1]];
+
+describe('what each triangle is on the map', () => {
+    /* a face down and tilted by `deg` from upright */
+    const tilted = (deg: number): [Vec3, Vec3, Vec3] => {
+        const r = (deg * Math.PI) / 180;
+        return [
+            [0, 0, 0],
+            [100, 0, 0],
+            [0, 100 * Math.cos(r), 100 * Math.sin(r)],
+        ];
+    };
+    it.each([
+        ['a floor facing up', tri(UP), 'floor'],
+        ['a floor of surface type 0xE', tri(UP, 0x0e), 'hazard'],
+        ['type 0xE under other material bits', tri(UP, 0x2e), 'hazard'],
+        ['another surface type', tri(UP, 0x0f), 'floor'],
+        ['a hidden floor, which has no material', tri(UP, null), 'floor'],
+        ['an upright face', tri([[0, 0, 0], [100, 0, 0], [0, 100, 0]]), 'wall'],
+        ['a face down 29° from upright', tri(tilted(29)), 'wall'],
+        ['a face down 31° from upright', tri(tilted(31)), 'ceiling'],
+        ['a face down', tri(DOWN), 'ceiling'],
+        ['a face down of type 0xE', tri(DOWN, 0x0e), 'ceiling'],
+        ['a triangle with no area', tri([[0, 0, 0], [1, 1, 1], [2, 2, 2]]), null],
+    ])('%s', (_, t, kind) => {
+        expect(surfaceKind(t)).toBe(kind);
+    });
+
+    it('leaves out triangles with no area', () => {
+        expect(levelSurfaces([tri(UP), tri([[0, 0, 0], [0, 0, 0], [5, 0, 0]])]).map(s => s.kind)).toEqual(['floor']);
+    });
+});
+
+const flat = (y: number, at = 0, material = 0): ConkerTriangle =>
+    tri(
+        [
+            [at, y, 0],
+            [at, y, 100],
+            [at + 100, y, 0],
+        ],
+        material,
+    );
+const level = (triangles: ConkerTriangle[], spawns: SpawnPoint[] = []): ConkerLevelData => ({ triangles, spawns });
+const BANDS = ['#3b3a2e', '#545240', '#6e6b52', '#8a8667'];
+const HAZARD = '#b4432f';
+const drawnAngle = (du: number, dv: number) => ((((Math.atan2(du, -dv) * 180) / Math.PI) % 360) + 360) % 360;
+
+describe("a Conker level's map (map.ts)", () => {
+    const LEVEL = level(
+        [flat(0), flat(0, 900), tri([[0, 0, 0], [100, 0, 0], [0, 100, 0]])],
+        [
+            { index: 0, x: 50, y: 0, z: 50 },
+            { index: 1, x: 950, y: 0, z: 50 },
+            { index: 2, x: 500, y: 0, z: 2000 },
+        ],
+    );
+    const { drawing, location } = levelToLocation({ id: 'training', name: 'the training area' }, LEVEL);
+    const map = location.map;
+    const layer = map?.layers[0];
+    if (!map || !layer) throw new Error('no map');
+
+    it('draws the level on one layer, whatever room is reported', () => {
+        expect(LocationMetaSchema.safeParse(location).success).toBe(true);
+        expect(AssetOutputSchema.safeParse({ kind: 'floorplan', id: 'training', drawing }).success).toBe(true);
+        expect(map.layers.map(l => [l.id, l.rooms, l.svg])).toEqual([['training', [], 'maps/training.svg']]);
+        for (const roomId of [undefined, 0, 7]) expect(selectMapLayer(map, { x: 0, y: 0, z: 0, headingDeg: 0, roomId }, null, 0).layerId).toBe('training');
+    });
+
+    /* Conker at binary angle θ moves along (cos θ, −sin θ) in x/z: the drawn heading must point where he goes */
+    it.each([0, 30, 90, 183, 315])('points the arrow where Conker at %i° walks', deg => {
+        const rad = (deg * Math.PI) / 180;
+        const from = { x: 500, y: 0, z: 500, headingDeg: deg };
+        const to = { ...from, x: from.x + 100 * Math.cos(rad), z: from.z - 100 * Math.sin(rad) };
+        const a = worldToMapPoint(layer, from);
+        const b = worldToMapPoint(layer, to);
+        expect(a.screenHeadingDeg).toBeCloseTo(drawnAngle(b.u - a.u, b.v - a.v) % 360, 6);
+    });
+
+    it('pins every spawn point as an entrance, inside the drawing, one off the floor included', () => {
+        expect(layer.landmarks.map(l => [l.id, l.label, l.world, l.kind])).toEqual([
+            ['entrance-0', 'Entrance 0', [50, 0, 50], 'entry'],
+            ['entrance-1', 'Entrance 1', [950, 0, 50], 'entry'],
+            ['entrance-2', 'Entrance 2', [500, 0, 2000], 'entry'],
+        ]);
+        for (const l of layer.landmarks) {
+            const p = worldToMapPoint(layer, { x: l.world[0], y: l.world[1], z: l.world[2], headingDeg: 0 });
+            expect([l.id, p.u >= 0 && p.u <= map.viewBox[0] + 1e-6 && p.v >= 0 && p.v <= map.viewBox[1] + 1e-6]).toEqual([l.id, true]);
+        }
+    });
+
+    it('adds corners on the drawing to a level with fewer than three spawn points', () => {
+        const { location: few } = levelToLocation({ id: 'x', name: 'X' }, level([flat(0)], [{ index: 0, x: 10, y: 0, z: 10 }]));
+        expect(few.map?.layers[0]?.landmarks.map(l => l.kind)).toEqual(['entry', 'calibration', 'calibration']);
+    });
+
+    it('draws floors low to high in four bands, hazards over their band, walls as lines, and no ceilings', () => {
+        const triangles = [flat(300), flat(0), tri(DOWN), flat(100, 0, 0x0e), flat(200), flat(100), tri([[0, 0, 0], [100, 0, 0], [0, 100, 0]])];
+        const { drawing: d } = levelToLocation({ id: 'x', name: 'X' }, level(triangles));
+        expect(d.layers.map(l => [l.fill ?? l.stroke, l.paths.length])).toEqual([
+            [BANDS[0], 1],
+            [HAZARD, 1],
+            [BANDS[1], 1],
+            [BANDS[2], 1],
+            [BANDS[3], 1],
+            ['#e2e8f0', 1],
+        ]);
+    });
+
+    it('keeps to two layers a band however hazards and floors interleave', () => {
+        const striped = Array.from({ length: 400 }, (_, i) => flat(i, 0, i % 2 === 0 ? 0x0e : 0));
+        const { drawing: d } = levelToLocation({ id: 'x', name: 'X' }, level(striped));
+        expect(d.layers.map(l => [l.fill, l.paths.length])).toEqual(BANDS.flatMap(b => [[b, 50], [HAZARD, 50]]));
+    });
+
+    it('bounds the drawing by what it draws and the spawn points, not by ceilings', () => {
+        const far: [Vec3, Vec3, Vec3] = [
+            [0, 0, 5000],
+            [100, 0, 5000],
+            [0, 0, 5100],
+        ];
+        const alone = levelToLocation({ id: 'x', name: 'X' }, level([flat(0)])).drawing;
+        expect(levelToLocation({ id: 'x', name: 'X' }, level([flat(0), tri(far)])).drawing.height).toBe(alone.height);
+    });
+
+    it('refuses a level with no floor', () => {
+        expect(() => levelToLocation({ id: 'x', name: 'X' }, level([tri(DOWN), tri([[0, 0, 0], [100, 0, 0], [0, 100, 0]])]))).toThrow(/x: no floor to draw/);
+    });
+});
+
+/* ---------- the extractor (assets.ts) ---------- */
+
+/** A z64 ROM with this header and an asset tree at the US root's place. */
+function romWith(levels: ReadonlyMap<number, LevelSpec>, code = 'NFUE', version = 0): Uint8Array {
+    const tree = tableBytes(rootBanks(levels));
+    /* a dump is whole words */
+    const rom = new Uint8Array(US_ROOT_TABLE + Math.ceil(tree.length / 4) * 4);
+    new DataView(rom.buffer).setUint32(0, 0x80371240);
+    rom.set([...code].map(c => c.charCodeAt(0)), 0x3b);
+    rom[0x3f] = version;
+    rom.set(tree, US_ROOT_TABLE);
+    return rom;
+}
+
+/** The same ROM in .v64 order: each 16-bit half swapped. */
+const v64 = (z64: Uint8Array) => {
+    const out = new Uint8Array(z64.length);
+    for (let i = 0; i + 1 < z64.length; i += 2) {
+        out[i] = z64[i + 1] ?? 0;
+        out[i + 1] = z64[i] ?? 0;
+    }
+    return out;
+};
+
+const SYNTHETIC = new Map<number, LevelSpec>([
+    [C.LEVEL_W1_TRAINING, { models: [groundMesh(), null, null, hiddenStep()], spawns: spawnBytes([[500, 0, 500]]) }],
+    [C.LEVEL_WMP_BEACH, { models: [groundMesh()] }],
+    /* levels with models that are not places: the front end and a cutscene level */
+    [C.LEVEL_FRONTEND, { models: [groundMesh()] }],
+    [C.LEVEL_INTRO_CUTSCENE, { models: [groundMesh()] }],
+]);
+
+function locationOf(outputs: readonly AssetOutput[]) {
+    const location = outputs.find(o => o.kind === 'location');
+    if (location?.kind !== 'location' || !location.location.map) throw new Error('no location map');
+    return location.location.map;
+}
+
+describe("the Conker's Bad Fur Day extractor", () => {
+    const rom = romWith(SYNTHETIC);
+
+    it('lists the places the source reports that the ROM has models for, in either byte order', () => {
+        for (const bytes of [rom, v64(rom)]) expect(conkerExtractor().listAssets([file('conker', bytes)], 'files').assets).toEqual([
+            { id: 'training', label: 'the training area map' },
+            { id: 'mp-beach', label: 'Beach (multiplayer) map' },
+        ]);
+    });
+
+    it('builds a place from the ROM, schema-valid, with its entrances', () => {
+        const outputs = conkerExtractor().buildAsset('training', [file('conker.z64', rom)]);
+        for (const o of outputs) expect(AssetOutputSchema.safeParse(o).success).toBe(true);
+        expect(outputs.map(o => [o.kind, o.id])).toEqual([
+            ['floorplan', 'training'],
+            ['location', 'training'],
+        ]);
+        expect(locationOf(outputs).layers[0]?.landmarks.filter(l => l.kind === 'entry').map(l => l.world)).toEqual([[500, 0, 500]]);
+    });
+
+    it('reads a second ROM given to the same extractor, not the first one again', () => {
+        const extractor = conkerExtractor();
+        const entrances = (outputs: AssetOutput[]) => locationOf(outputs).layers[0]?.landmarks.filter(l => l.kind === 'entry').length;
+        expect(entrances(extractor.buildAsset('training', [file('a', rom)]))).toBe(1);
+        const other = romWith(new Map([[C.LEVEL_W1_TRAINING, { models: [groundMesh()], spawns: spawnBytes([[1, 0, 1], [2, 0, 2], [3, 0, 3]]) }]]));
+        expect(entrances(extractor.buildAsset('training', [file('b', other)]))).toBe(3);
+    });
+
+    it('says why it has nothing to build without the US ROM, and refuses a place it does not map', () => {
+        const extractor = conkerExtractor();
+        expect(extractor.listAssets([file('pal.z64', romWith(new Map(), 'NFUP'))], 'files').notes[0]).toMatch(/NFUP\.0; maps are built from the US ROM \(NFUE\.0\) only/);
+        expect(extractor.listAssets([], 'files').notes[0]).toMatch(/No Conker's Bad Fur Day ROM found/);
+        expect(() => extractor.buildAsset('frontend', [file('c', rom)])).toThrow(/no Conker's Bad Fur Day place frontend/);
+        expect(() => extractor.buildAsset('training', [file('pal', romWith(new Map(), 'NFUP'))])).toThrow(/no Conker's Bad Fur Day \(US\) ROM/);
+        expect(() => extractor.buildAsset('bull-paddock', [file('c', rom)])).toThrow(/level 0 has no level models/);
+    });
+
+    it('refuses a ROM whose asset table is not where the US ROM has it', () => {
+        const moved = rom.slice();
+        new DataView(moved.buffer).setInt32(US_ROOT_TABLE, 8);
+        expect(() => conkerExtractor().listAssets([file('c', moved)], 'files')).toThrow(/gives 1 banks, not 30/);
+    });
+});
+
+/* ---------- the player's ROM ---------- */
+
+/*
+ * Against the player's own US ROM, when given: CONKER_ROM=<.z64>. Nothing read from it is
+ * committed: the spawn points and heights below are read from the ROM in the test.
+ */
+const ROM_PATH = process.env.CONKER_ROM;
+/* inside the barn, spawn point 3 has no floor under it (README, Known Gaps) */
+const NOTHING_UNDER: ReadonlySet<string> = new Set(['barn-inside:3']);
+/* most spawn points stand on the floor, a unit or two into it at most; some drop Conker in from above */
+const INTO_GROUND = 2;
+const ABOVE_GROUND = 60;
+/* levels the ROM has no models for: the cut levels and the multiplayer Arena */
+const WITHOUT_MODELS = ['molehole', 'hits-test', 'warzone', 'missile-silo', 'dog-fish-nursery-cut', 'ed-test', 'mark-test', 'present-cutscene', 'mp-arena', 'mp-haunted-house'];
+/* where the game hurts Conker standing on a floor (surface type 0xE) */
+const WITH_HAZARDS = ['volcano-inside', 'flame-tunnel', 'volcano-race', 'mp-race', 'u-bend', 'raptor-nest'];
+
+describe.runIf(ROM_PATH)('a US ROM', () => {
+    let built = new Map<string, AssetOutput[]>();
+    let read: (id: number) => ConkerLevelData = () => {
+        throw new Error('not read');
+    };
+    let places: typeof LEVELS = [];
+    beforeAll(() => {
+        const bytes = new Uint8Array(fs.readFileSync(ROM_PATH ?? ''));
+        const rom = readRom(file('conker', bytes)).bytes;
+        places = mappedLevels(readOf(rom));
+        const extractor = conkerExtractor();
+        built = new Map(places.map(p => [p.slug, extractor.buildAsset(p.slug, [file('conker', bytes)])]));
+        read = levelReader(assetTree(readOf(rom)));
+    }, 120_000);
+
+    it('builds every place the source reports that has models, schema-valid, with hazards where the game hurts Conker', () => {
+        const reported = LEVELS.filter(l => l.kind === 'play' || l.kind === 'multiplayer' || l.kind === 'test').map(l => l.slug);
+        expect(places.map(p => p.slug)).toEqual(reported.filter(slug => !WITHOUT_MODELS.includes(slug)));
+        for (const outputs of built.values()) for (const o of outputs) expect(AssetOutputSchema.safeParse(o).success).toBe(true);
+        for (const slug of WITH_HAZARDS) {
+            const floorplan = built.get(slug)?.find(o => o.kind === 'floorplan');
+            const fills = floorplan?.kind === 'floorplan' ? floorplan.drawing.layers.map(l => l.fill) : [];
+            expect([slug, fills.includes(HAZARD)]).toEqual([slug, true]);
+        }
+    });
+
+    /*
+     * The projection check: each spawn point, read from its level's placement file, lands inside
+     * the drawing over a drawn floor; most stand on it (some drop Conker in from above).
+     */
+    it('puts every spawn point on the drawing, over a drawn floor, and most on it', () => {
+        let checked = 0;
+        let grounded = 0;
+        for (const place of places) {
+            const lvl = read(place.id);
+            const map = locationOf(built.get(place.slug) ?? []);
+            const only = map.layers[0];
+            if (!only) throw new Error(`${place.slug}: no layer`);
+            const floors = levelSurfaces(lvl.triangles).filter(s => s.kind === 'floor' || s.kind === 'hazard');
+            for (const s of lvl.spawns) {
+                const p = worldToMapPoint(only, { ...s, headingDeg: 0 });
+                expect([place.slug, p.u > 0 && p.u < map.viewBox[0] && p.v > 0 && p.v < map.viewBox[1]]).toEqual([place.slug, true]);
+                const drops = groundDrops(floors, s);
+                const key = `${place.slug}:${s.index}`;
+                expect([key, drops.length > 0]).toEqual([key, !NOTHING_UNDER.has(key)]);
+                if (drops.some(dy => dy >= -INTO_GROUND && dy <= ABOVE_GROUND)) grounded++;
+                checked++;
+            }
+        }
+        expect(checked).toBeGreaterThan(places.length);
+        expect(grounded / checked).toBeGreaterThan(0.8);
+    });
+});
+
+/** How far a point is above each floor triangle under it. */
+function groundDrops(floors: readonly ConkerSurface[], s: Pick<SpawnPoint, 'x' | 'y' | 'z'>): number[] {
+    return floors.flatMap(({ corners: [a, b, c] }) => {
+        const d = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
+        if (d === 0) return [];
+        const u = ((s.x - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (s.z - a[2])) / d;
+        const v = ((b[0] - a[0]) * (s.z - a[2]) - (s.x - a[0]) * (b[2] - a[2])) / d;
+        if (u < 0 || v < 0 || u + v > 1) return [];
+        return [s.y - (a[1] + u * (b[1] - a[1]) + v * (c[1] - a[1]))];
+    });
+}

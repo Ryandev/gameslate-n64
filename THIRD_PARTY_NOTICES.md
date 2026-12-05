@@ -37,6 +37,47 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## sholdee/conker-decomp
+
+The Conker's Bad Fur Day decompilation, <https://github.com/sholdee/conker-decomp> (commit
+b7370dd). No code was ported: the readers below follow the layouts, bit fields and constants it
+documents (`docs/formats/`) and its source reads (`conker/include/structs.h`,
+`conker/include/conker/rom.h`).
+
+- `plugin/conkers-bad-fur-day/rom-table.ts`: the asset table tree and its rzip files, as
+  `rom_loadPathTable` and `rom_loadPathTo` (`src/game/Rom/RomTable/romtable.c`) read them.
+- `plugin/conkers-bad-fur-day/collision.ts`: the collision triangles of a level model, as
+  `level_buildCollisionTris` (`src/game/Level/LevelModels/levelmodels.c`) and `collision_addDlTris`
+  (`src/game/Collision/QuadTree/quadtree.c`) build them.
+- `plugin/conkers-bad-fur-day/level-reader.ts`: a level's models and spawn points, as
+  `level_loadModels` and `player_loadSpawnPoints` read them.
+- `plugin/conkers-bad-fur-day/map.ts`: floors, hazards and heading, from
+  `collision_isHitFacingUp`, `collision_getSurfaceType` and `actor_splitVelocity`.
+
+```text
+MIT License
+
+Copyright (c) 2026 sholdee
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## mkst/sssv
 
 The Space Station Silicon Valley decompilation, <https://github.com/mkst/sssv> (commit d2690ef),

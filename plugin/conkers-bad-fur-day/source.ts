@@ -151,7 +151,7 @@ function readRaw(memory: GameMemory): ConkerRaw | null {
 export const conkerSource: GamePlugin = {
     gameId: GAME_ID,
     stateSchemaVersion: 2,
-    capabilities: ['location', 'stats', 'chat_chips'],
+    capabilities: ['location', 'stats', 'chat_chips', 'map_2d'],
     /* found by its ROM on an emulator's command line */
     supportedBuildIds: new Map([['NFUE.0', { region: 'conker-us (decomp, matching sha1)' }]]),
     executableHints: [],
