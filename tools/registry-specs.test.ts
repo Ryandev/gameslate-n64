@@ -100,6 +100,9 @@ const D64_LEVEL: D64Raw = {
     },
     body: { address: 0x80143f60, x: 0, y: 0, z: 0, angle: 0, flags: 0, player: 0x80063240, type: 0, health: 100 },
     things: [],
+    totals: { kills: 0, items: 0, secrets: 0 },
+    sectorFlags: [0],
+    itemsSeen: [],
 };
 
 const MT_RAW: MtRaw = { playerMatch: 0, onCourt: 5, p1Points: 0, p2Points: 0, p1Games: 0, p2Games: 0, p1Sets: 0, p2Sets: 0, p1Aces: 0, p2Aces: 0, p1Character: 2, p2Character: 10 };

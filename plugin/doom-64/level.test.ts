@@ -27,14 +27,26 @@ describe('a Doom 64 level', () => {
 
     it('reads things and macros, without the end mark', () => {
         const l = level();
-        expect(l.things[1]).toEqual({ x: 192, y: 64, z: 0, angle: 0, type: 5, options: 4 });
-        expect(l.macros).toEqual([[20, 124]]);
+        expect(l.things[1]).toEqual({ x: 192, y: 64, z: 0, angle: 0, type: 5, options: 4, tid: 0 });
+        expect(l.things[3]).toEqual({ x: 200, y: 100, z: 0, angle: 0, type: 2012, options: 0x103, tid: 5 });
+        expect(l.macros).toEqual([[20, 124, 220]]);
+    });
+
+    it('lists the sector tags whose flags an action can overwrite, from macros and lines', () => {
+        expect(level().flagCopyTags).toEqual([9]);
+        const lines = roomLevel().find(l => l.name === 'LINEDEFS')?.data.slice();
+        if (!lines) throw new Error('no LINEDEFS');
+        /* line 1 runs Modify Sector Flags itself, on tag 4 (special at +8, tag at +10) */
+        new DataView(lines.buffer).setInt16(16 + 8, 220, true);
+        new DataView(lines.buffer).setInt16(16 + 10, 4, true);
+        const withLine = roomLevel().map(l => (l.name === 'LINEDEFS' ? { ...l, data: lines } : l));
+        expect(readLevel(readWad(buildWad(withLine), 'test'), 'MAP01').flagCopyTags).toEqual([4, 9]);
     });
 
     it('runs a line\'s own action or its macro\'s', () => {
         const l = level();
         expect(lineActions(l, l.lines[3]!)).toEqual([52]);
-        expect(lineActions(l, l.lines[0]!)).toEqual([20, 124]);
+        expect(lineActions(l, l.lines[0]!)).toEqual([20, 124, 220]);
         expect(lineActions(l, l.lines[1]!)).toEqual([]);
         /* the key-lock and use bits above the action don't change it */
         expect(lineActions(l, { ...l.lines[3]!, special: 0x4000 | 0x400 | 52 })).toEqual([52]);

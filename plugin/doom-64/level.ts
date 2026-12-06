@@ -19,6 +19,9 @@ export const ML_TWOSIDED = 0x4;
 /* SPECIALMASK: a line special's action; 256 and up run the level's macro (action - 256) */
 export const SPECIAL_ACTION = 0x1ff;
 export const FIRST_MACRO = 256;
+/* `Modify Sector Flags` (`P_UseSpecialLine` case 220): copies one sector's flags over the sectors
+ * with the action's tag */
+const MODIFY_SECTOR_FLAGS = 220;
 
 /* record sizes: sizeof(mapthing_t), maplinedef_t, mapsidedef_t, mapvertex_t, mapseg_t, mapsubsector_t, mapsector_t */
 const SIZE = { thing: 14, line: 16, side: 12, vertex: 8, seg: 12, subsector: 4, sector: 24 } as const;
@@ -51,6 +54,8 @@ export interface Thing {
     angle: number;
     type: number;
     options: number;
+    /** the thing id that line and macro actions name it by; 0 for none */
+    tid: number;
 }
 export interface Level {
     name: string;
@@ -64,6 +69,13 @@ export interface Level {
     things: Thing[];
     /** each macro's line-special actions, in order */
     macros: number[][];
+    /** the sector tags whose flags an action of the level can overwrite (Modify Sector Flags) */
+    flagCopyTags: number[];
+}
+
+interface MacroAction {
+    tag: number;
+    special: number;
 }
 
 const viewOf = (b: Uint8Array) => new DataView(b.buffer, b.byteOffset, b.byteLength);
@@ -111,7 +123,7 @@ function readLeafs(bytes: Uint8Array, subsectorCount: number, vertexCount: numbe
 
 /* `P_LoadMacros`: a count of macros, the total of their actions, then per macro a count n and
  * n + 1 (id, tag, special) records; the last of each is the end mark (its id is set to 0) */
-function readMacros(bytes: Uint8Array): number[][] {
+function readMacros(bytes: Uint8Array): MacroAction[][] {
     const v = viewOf(bytes);
     let at = 0;
     const short = () => {
@@ -126,12 +138,12 @@ function readMacros(bytes: Uint8Array): number[][] {
     const macros = Array.from({ length: count }, (_, i) => {
         const actions = short();
         if (actions < 0) throw new Error(`MACROS: macro ${i} has ${actions} actions`);
-        const out: number[] = [];
+        const out: MacroAction[] = [];
         for (let j = 0; j <= actions; j++) {
             short();
-            short();
+            const tag = short();
             const special = short();
-            if (j < actions) out.push(special);
+            if (j < actions) out.push({ tag, special });
         }
         return out;
     });
@@ -200,8 +212,11 @@ export function readLevel(wad: Wad, name: string): Level {
         angle: v.getInt16(at + 6, true),
         type: v.getInt16(at + 8, true),
         options: v.getInt16(at + 10, true) & 0xffff,
+        tid: v.getInt16(at + 12, true),
     }));
-    return { name, vertices, lines, sideSectors, sectors, leafs, things, macros: readMacros(l.MACROS) };
+    const macros = readMacros(l.MACROS);
+    const flagCopyTags = [...lines, ...macros.flat()].flatMap(a => ((a.special & SPECIAL_ACTION) === MODIFY_SECTOR_FLAGS ? [a.tag] : []));
+    return { name, vertices, lines, sideSectors, sectors, leafs, things, macros: macros.map(m => m.map(a => a.special)), flagCopyTags };
 }
 
 /** The actions a line runs when triggered: its own, or its macro's. */

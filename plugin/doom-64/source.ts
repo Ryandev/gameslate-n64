@@ -1,13 +1,15 @@
 import type { EnemyActor, GameState, Position3D } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
-import { ADDRESSES as A, MOBJ as M, MOBJ_READ_BYTES, PLAYER as P, PLAYER_READ_BYTES } from './addresses.js';
+import { ADDRESSES as A, LEVEL_TOTALS as T, MOBJ as M, MOBJ_READ_BYTES, PLAYER as P, PLAYER_READ_BYTES, SECTOR } from './addresses.js';
+import { itemHereFlag, PICKUP_MOBJ_TYPES, secretSectorsSet } from './pickups.js';
 import { MAPS, mapId } from './places.js';
 
 /*
  * Doom 64, US (ROM header NDME, version 0). Addresses from the reverse-engineered source and the
  * ROM's code (addresses.ts): the phase, the level and skill, and the status bar's health, armor,
- * ammo, keys and weapons, with the level's kills, items and secrets; on the map, the player's body
- * (`players[0].mo`) and the monsters still alive (the `mobjhead` ring).
+ * ammo, keys and weapons, with the level's kills, items and secrets out of its totals; on the map,
+ * the player's body (`players[0].mo`), the monsters still alive and the pickups still lying (the
+ * `mobjhead` ring), and which secret areas are still unfound (each sector's `MS_SECRET`).
  */
 
 export const GAME_ID = 'doom-64';
@@ -58,11 +60,17 @@ const MONSTERS: ReadonlyMap<number, string> = new Map([
 /* mobj flags (doomdef.h): P_KillMobj clears MF_SHOOTABLE; MF_COUNTKILL marks a monster */
 const MF_SHOOTABLE = 0x4;
 const MF_COUNTKILL = 0x400000;
+/* a pickup a monster dropped as it died (`MF_DROPPED`), not one the level placed */
+const MF_DROPPED = 0x20000;
+/* `MS_SECRET` (doomdata.h) */
+const MS_SECRET = 0x20;
 const MT_PLAYER = 0;
 const FIXED_ONE = 65536;
 const ANGLE_TURN = 2 ** 32;
 /* far more things than any level holds (MAP13 places 506); a longer ring is a broken read */
 const MAX_THINGS = 4096;
+/* far more sectors than any level holds (MAP07 has 304, the most); more is a broken read */
+const MAX_SECTORS = 4096;
 const RDRAM = { start: 0x80000000, end: 0x80800000 } as const;
 
 /* DrawerStatus (addresses.ts) */
@@ -98,6 +106,13 @@ export interface D64Mobj {
     health: number;
 }
 
+/** The level's totals so far: `totalkills`, `totalitems`, `totalsecret`. */
+export interface D64Totals {
+    kills: number;
+    items: number;
+    secrets: number;
+}
+
 /** What one poll reads. */
 export interface D64Raw {
     drawerStatus: number;
@@ -105,9 +120,14 @@ export interface D64Raw {
     skill: number;
     map: number;
     player: D64Player;
-    /** players[0].mo and the mobjhead ring: read only in a level (DrawerStatus 1, no demo) */
+    /** players[0].mo, the mobjhead ring, the totals and each sector's flags: read only in a
+     * level (DrawerStatus 1, no demo) */
     body: D64Mobj | null;
     things: D64Mobj[];
+    totals: D64Totals | null;
+    sectorFlags: number[];
+    /** the pickups' flags (itemHereFlag) seen in this level since it started, kept by the session */
+    itemsSeen: readonly string[];
 }
 
 const base = (asOf: number): Omit<GameState, 'phase' | 'locationId'> => ({
@@ -138,6 +158,14 @@ function checkPlayer(p: D64Player): void {
     if (p.kills < 0 || p.items < 0 || p.secrets < 0) throw new Error('a level count is negative');
 }
 
+/* every count within its total: a thing counts towards a total as it spawns, a secret as the level loads */
+function checkTotals(p: D64Player, totals: D64Totals | null): D64Totals {
+    if (!totals) throw new Error('a level without its totals');
+    for (const name of ['kills', 'items', 'secrets'] as const)
+        if (p[name] > totals[name]) throw new Error(`${p[name]} ${name} is more than the level's total of ${totals[name]}`);
+    return totals;
+}
+
 function inventoryOf(p: D64Player): string[] {
     /* a missing flag reads as -1, which boolOf refuses */
     const owned = <T extends string>(ids: readonly T[], values: number[], what: string) =>
@@ -148,6 +176,31 @@ function inventoryOf(p: D64Player): string[] {
         ...[1, 2, 3].filter(n => (p.artifacts >> (n - 1)) & 1).map(n => `artifact_${n}`),
         ...(p.backpack === 1 ? ['backpack'] : []),
     ];
+}
+
+/** The flags of the placed pickups lying in the level now (dropped ones aren't placed). */
+export function presentItems(things: readonly D64Mobj[], levelId: string): string[] {
+    return things
+        .filter(m => PICKUP_MOBJ_TYPES.has(m.type) && !(m.flags & MF_DROPPED))
+        .map(m => itemHereFlag(levelId, Math.trunc(m.x / FIXED_ONE), Math.trunc(m.y / FIXED_ONE), m.type));
+}
+
+/*
+ * True while a pickup lies where it was placed, false once one seen this level is gone. One never
+ * seen (taken before GameSlate attached, or not spawned yet) stays unknown, not "collected".
+ */
+function itemFlags(seen: readonly string[], present: readonly string[]): Record<string, boolean> {
+    const here = new Set(present);
+    return Object.fromEntries(seen.map(key => [key, here.has(key)]));
+}
+
+/* bit n set while sector n's MS_SECRET is: the game clears it as the player finds the secret */
+function secretBits(sectorFlags: readonly number[]): number[] {
+    const bytes = new Array<number>(Math.ceil(sectorFlags.length / 8)).fill(0);
+    sectorFlags.forEach((flags, i) => {
+        if (flags & MS_SECRET) bytes[i >> 3] = (bytes[i >> 3] ?? 0) | (1 << (i & 7));
+    });
+    return bytes;
 }
 
 /* world x is Doom x, y the height, z Doom y; the heading is Doom's angle (anticlockwise from east) */
@@ -183,26 +236,33 @@ function levelState(raw: D64Raw, asOf: number): GameState {
     if (skill === undefined) throw new Error(`gameskill ${raw.skill} is not one of the four skills`);
     const p = raw.player;
     checkPlayer(p);
+    const totals = checkTotals(p, raw.totals);
     const counters: Record<string, number> = {
         health: p.health,
         armor: p.armor,
         kills: p.kills,
         items: p.items,
         secrets: p.secrets,
+        killsTotal: totals.kills,
+        itemsTotal: totals.items,
+        secretsTotal: totals.secrets,
     };
     for (const name of AMMO) {
         counters[name] = p.ammo[name];
         counters[`${name}Max`] = p.maxAmmo[name];
     }
+    const levelId = mapId(raw.map);
     return {
         ...base(asOf),
         phase: 'in_stage',
-        locationId: mapId(raw.map),
+        locationId: levelId,
         difficulty: skill,
         position: positionOf(raw.body),
         enemies: liveMonsters(raw.things),
         inventory: inventoryOf(p),
         counters,
+        flags: itemFlags(raw.itemsSeen, presentItems(raw.things, levelId)),
+        flagSets: { [secretSectorsSet(levelId)]: secretBits(raw.sectorFlags) },
     };
 }
 
@@ -306,14 +366,39 @@ function readPlayer(memory: GameMemory): D64Player | null {
     };
 }
 
-/* in a level, the player's body and the ring; elsewhere neither is the level's */
-function readLevelThings(memory: GameMemory, player: D64Player, first: number): Pick<D64Raw, 'body' | 'things'> | null {
-    const body = readMobj(memory, player.mo, 'players[0].mo');
-    const things = readThings(memory, first);
-    return body && things ? { body: body.mobj, things } : null;
+function readTotals(memory: GameMemory): D64Totals | null {
+    const b = memory.read(BigInt(A.levelTotals), T.items + 4);
+    if (!b) return null;
+    const totals = { kills: b.readInt32BE(T.kills), items: b.readInt32BE(T.items), secrets: b.readInt32BE(T.secrets) };
+    if (totals.kills < 0 || totals.items < 0 || totals.secrets < 0) throw new Error(`a level total is negative: ${JSON.stringify(totals)}`);
+    return totals;
 }
 
-function readRaw(memory: GameMemory): D64Raw | null {
+/* each sector's flags, in one read of the sectors array */
+function readSectorFlags(memory: GameMemory): number[] | null {
+    const head = memory.read(BigInt(A.sectors), 4)?.readUInt32BE(0);
+    const count = memory.read(BigInt(A.numSectors), 4)?.readInt32BE(0);
+    if (head === undefined || count === undefined) return null;
+    if (count < 1 || count > MAX_SECTORS) throw new Error(`numsectors ${count} is outside 1..${MAX_SECTORS}`);
+    const bytes = count * SECTOR.strideBytes;
+    if (head < RDRAM.start || head + bytes > RDRAM.end) throw new Error(`sectors 0x${head.toString(16)} (${count}) is outside RAM`);
+    const b = memory.read(BigInt(head), bytes);
+    if (!b) return null;
+    return Array.from({ length: count }, (_, i) => b.readUInt32BE(i * SECTOR.strideBytes + SECTOR.flags));
+}
+
+type LevelReads = Pick<D64Raw, 'body' | 'things' | 'totals' | 'sectorFlags'>;
+
+/* in a level, the player's body, the ring, the totals and the sectors; elsewhere none is the level's */
+function readLevelThings(memory: GameMemory, player: D64Player, first: number): LevelReads | null {
+    const body = readMobj(memory, player.mo, 'players[0].mo');
+    const things = readThings(memory, first);
+    const totals = readTotals(memory);
+    const sectorFlags = readSectorFlags(memory);
+    return body && things && totals && sectorFlags ? { body: body.mobj, things, totals, sectorFlags } : null;
+}
+
+function readRaw(memory: GameMemory): Omit<D64Raw, 'itemsSeen'> | null {
     const word = (address: number) => memory.read(BigInt(address), 4)?.readInt32BE(0);
     const drawerStatus = word(A.drawerStatus);
     const demoPlayback = word(A.demoPlayback);
@@ -324,7 +409,7 @@ function readRaw(memory: GameMemory): D64Raw | null {
     if (drawerStatus === undefined || demoPlayback === undefined || skill === undefined || map === undefined || first === undefined || !player)
         return null;
     const inLevel = drawerStatus === DRAWER.level && demoPlayback === 0;
-    const level = inLevel ? readLevelThings(memory, player, first) : { body: null, things: [] };
+    const level = inLevel ? readLevelThings(memory, player, first) : { body: null, things: [], totals: null, sectorFlags: [] };
     return level ? { drawerStatus, demoPlayback, skill, map, player, ...level } : null;
 }
 
@@ -335,11 +420,20 @@ export const d64Source: GamePlugin = {
     /* found by its ROM on an emulator's command line */
     supportedBuildIds: new Map([['NDME.0', { region: 'doom64-us (DOOM64-RE addresses)' }]]),
     executableHints: [],
-    createSession: memory => ({
-        poll: () => {
-            const raw = readRaw(memory);
-            return raw ? d64State(raw, Date.now()) : null;
-        },
-        close: () => undefined,
-    }),
+    createSession: memory => {
+        /* the pickups seen in the level now played; a new level starts a new list */
+        let seen = { map: 0, items: new Set<string>() };
+        return {
+            poll: () => {
+                const raw = readRaw(memory);
+                if (!raw) return null;
+                if (raw.body) {
+                    if (raw.map !== seen.map) seen = { map: raw.map, items: new Set() };
+                    for (const key of presentItems(raw.things, mapId(raw.map))) seen.items.add(key);
+                }
+                return d64State({ ...raw, itemsSeen: [...seen.items] }, Date.now());
+            },
+            close: () => undefined,
+        };
+    },
 };

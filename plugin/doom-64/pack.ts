@@ -1,13 +1,14 @@
 import type { CatalogueItem, GamePack, GameState } from '@gameslate/sdk';
+import { PIN_CATEGORIES } from './pin-categories.js';
 import { MAPS, PLACES } from './places.js';
 import { AMMO, ARMOR_MAX, CARDS, GAME_ID, HEALTH_MAX, SKILLS, WEAPONS } from './source.js';
 
 type Labelled = (typeof WEAPONS)[number] | (typeof CARDS)[number];
 
 /*
- * What Doom 64 means to GameSlate in its first cut: the level and skill, the status bar, the keys
- * and weapons held, and the level's kills, items and secrets (source.ts). Every condition names an
- * id this file declares.
+ * What Doom 64 means to GameSlate: the level and skill, the status bar, the keys and weapons held,
+ * the level's kills, items and secrets as shares of its totals (source.ts), and the map's pins
+ * (pins.ts). Every condition names an id this file declares.
  */
 
 const SKILL_NAMES: Record<(typeof SKILLS)[number], string> = {
@@ -58,6 +59,13 @@ export function placeName(id: string): string {
  * after the medikit is added, so it never shows. */
 const LOW_HEALTH = 25;
 
+/* the level's counts, each out of its total so far (the intermission's percentages) */
+const LEVEL_COUNTS = [
+    { id: 'kills', label: 'Kills this level', noun: 'kills' },
+    { id: 'items', label: 'Items this level', noun: 'items' },
+    { id: 'secrets', label: 'Secrets this level', noun: 'secrets found' },
+] as const;
+
 const AMMO_LABELS = { bullets: 'Bullets', shells: 'Shells', cells: 'Cells', rockets: 'Rockets' } as const;
 
 function describeLevel(state: GameState): string[] {
@@ -67,7 +75,8 @@ function describeLevel(state: GameState): string[] {
         if (value === undefined) throw new Error(`a Doom 64 level has its ${id} counter`);
         return value;
     };
-    const [health, armor, kills, items, secrets] = ['health', 'armor', 'kills', 'items', 'secrets'].map(counter);
+    const [health, armor] = ['health', 'armor'].map(counter);
+    const level = LEVEL_COUNTS.map(({ id, noun }) => `${counter(id)} of ${counter(`${id}Total`)} ${noun}`).join(', ');
     const skill = SKILLS.find(s => s === state.difficulty);
     if (!skill) throw new Error(`${state.difficulty} is not a Doom 64 skill`);
     const ammo = AMMO.map(a => `${counter(a)} ${a}`).join(', ');
@@ -75,7 +84,7 @@ function describeLevel(state: GameState): string[] {
     return [
         `${placeName(state.locationId)} on ${SKILL_NAMES[skill]}`,
         `health ${health}, armor ${armor}; ${ammo}`,
-        `this level: ${kills} kills, ${items} items, ${secrets} secrets found`,
+        `this level: ${level}`,
         keys.length ? `keys: ${keys.join(', ')}` : 'no keys',
     ];
 }
@@ -93,9 +102,10 @@ export const d64Pack: GamePack = {
                 { id: a, label: AMMO_LABELS[a], max: `${a}Max` },
                 { id: `${a}Max`, label: `${AMMO_LABELS[a]} carried at most` },
             ]),
-            { id: 'kills', label: 'Kills this level' },
-            { id: 'items', label: 'Items this level' },
-            { id: 'secrets', label: 'Secrets this level' },
+            ...LEVEL_COUNTS.flatMap(({ id, label }) => [
+                { id, label, max: `${id}Total`, format: 'percent' as const },
+                { id: `${id}Total`, label: `${label}, in all` },
+            ]),
         ],
         flagSets: [],
         inventoryLayouts: [
@@ -136,6 +146,18 @@ export const d64Pack: GamePack = {
             },
         ],
         pinRules: [],
+        /* the small stuff starts hidden; a secret's card says only where it is */
+        pinCategories: [
+            { id: PIN_CATEGORIES.secrets, label: 'Secret areas', shownByDefault: true, icon: 'secret' },
+            { id: PIN_CATEGORIES.keys, label: 'Keys', shownByDefault: true, icon: 'key' },
+            { id: PIN_CATEGORIES.weapons, label: 'Weapons', shownByDefault: true, icon: 'weapon' },
+            { id: PIN_CATEGORIES.powerups, label: 'Power-ups', shownByDefault: true, icon: 'powerup' },
+            { id: PIN_CATEGORIES.health, label: 'Health', shownByDefault: true, icon: 'health' },
+            { id: PIN_CATEGORIES.armor, label: 'Armor', shownByDefault: true, icon: 'armor' },
+            { id: PIN_CATEGORIES.ammo, label: 'Ammo boxes', shownByDefault: true, icon: 'ammo' },
+            { id: PIN_CATEGORIES.ammoSmall, label: 'Single ammo', shownByDefault: false, icon: 'ammo' },
+            { id: PIN_CATEGORIES.bonuses, label: 'Health & armor bonuses', shownByDefault: false, icon: 'bonus' },
+        ],
     },
     describeState: state =>
         state.phase === 'in_stage' ? describeLevel(state) : [placeName(state.locationId)],

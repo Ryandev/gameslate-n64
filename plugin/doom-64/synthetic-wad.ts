@@ -53,8 +53,10 @@ const FIXED = 65536;
 /*
  * A 256 x 128 room, corners (0, 0), (256, 0), (256, 128), (0, 128), split by a two-sided line at
  * x = 128 into a west sector (floor 0) and an east one (floor 24, a secret). Its north wall in the
- * east exits; the west's south wall runs macro 0, which ends the level by the secret exit. The
- * player starts at (64, 64); a blue keycard lies at (192, 64) on Watch me die! only.
+ * east exits; the west's south wall runs macro 0, which ends the level by the secret exit (and
+ * copies sector flags over tag 9). The player starts at (64, 64); a blue keycard lies at (192, 64)
+ * on Watch me die! only, a box of shells at (32, 32) on every skill, and a medikit with tid 5 at
+ * (200, 100) on the easier skills, counted as a secret when picked up.
  */
 export function roomLevel(): LumpSpec[] {
     const vertices = rows(
@@ -80,9 +82,15 @@ export function roomLevel(): LumpSpec[] {
     const subsectors = rows([s(1), s(0)], [s(1), s(1)]);
     const leafs = rows([s(4), s(0), s(0), s(1), s(-1), s(4), s(-1), s(5), s(-1)], [s(4), s(1), s(1), s(2), s(-1), s(3), s(-1), s(4), s(-1)]);
     /* x, y, z, angle, type, options, tid */
-    const things = rows([s(64), s(64), s(0), s(90), s(1), s(7), s(0)], [s(192), s(64), s(0), s(0), s(5), s(4), s(0)]);
-    /* one macro of two actions: raise a floor (20), then the secret exit (124); then the end mark */
-    const macros = rows([s(1), s(2), s(2)], [s(1), s(0), s(20)], [s(1), s(33), s(124)], [s(0), s(0), s(0)]);
+    const things = rows(
+        [s(64), s(64), s(0), s(90), s(1), s(7), s(0)],
+        [s(192), s(64), s(0), s(0), s(5), s(4), s(0)],
+        [s(32), s(32), s(0), s(0), s(2049), s(7), s(0)],
+        [s(200), s(100), s(0), s(0), s(2012), s(0x103), s(5)],
+    );
+    /* one macro of three actions: raise a floor (20), the secret exit (124), copy sector flags
+     * over tag 9 (220); then the end mark */
+    const macros = rows([s(1), s(3), s(3)], [s(1), s(0), s(20)], [s(1), s(33), s(124)], [s(1), s(9), s(220)], [s(0), s(0), s(0)]);
     const empty = new Uint8Array(0);
     return [
         { name: 'MAP01', data: empty },

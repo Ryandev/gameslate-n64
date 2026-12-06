@@ -19,6 +19,19 @@
  * `P_MovePlayer` (0x8002282C) loads `players[i].mo` from +0 and turns `mo->angle` with
  * `lw/sw 0x38`; `P_RunMobjBase` (0x8000CDE0) walks `mobjhead` (`lui s2, 0x800a; addiu s2, s2,
  * 0x6288`, which the RE leaves unaddressed) by `lw 0x1c` (next), skipping `mo->player` (`lw 0x14`).
+ *
+ * The level's totals and sectors (2026-12-06), from the ROM's code, as the RE's own addresses for
+ * them (0x80077D4C.. in `doomdef.h`, 0x80077D80/0x80077ED0 in `p_setup.c`) read 0 in a level:
+ * `P_SpawnMobj` (0x80018A20) adds 1 to 0x80063398 for an `MF_COUNTKILL` thing and to 0x800633A0
+ * for an `MF_COUNTITEM` one; `P_SpawnMapThing` (0x80018C24, `MTF_SECRET`) and `P_SpawnSpecials`
+ * (0x8001F490, each sector with `MS_SECRET`) add 1 to 0x8006339C. They sit just past `end_time`
+ * (0x80063394), which the RE's `in_main.c` does place. `P_SpawnSpecials` walks `numsectors`
+ * (0x800A5EE8) sectors from `sectors` (0x800A5E88), `addiu 0x78` a sector, testing `lw 0x40`
+ * (flags) `& 0x20`; `P_PlayerInSpecialSector` (0x80022B1C) tests the same bit, adds 1 to
+ * `secretcount` (`players[0]` + 0xD8) and stores the flags back with it cleared. In the replay's
+ * MAP01 snapshots the totals read 55, 33, 4 on Watch me die! and 23, 34, 4 on Be Gentle!, as the
+ * level's own THINGS and SECTORS count them, and the 159 sectors' floors, ceilings and secret
+ * flags match the ROM's.
  */
 
 export const ADDRESSES = {
@@ -34,7 +47,19 @@ export const ADDRESSES = {
     demoPlayback: 0x800633a8,
     /* mobj_t mobjhead: the head of the ring of every thing in the level (P_RunMobjBase) */
     mobjHead: 0x800a6288,
+    /* s32 totalkills, totalsecret, totalitems, in that order: what the level holds so far
+     * (a thing spawned later adds to them) */
+    levelTotals: 0x80063398,
+    /* sector_t *sectors and s32 numsectors */
+    sectors: 0x800a5e88,
+    numSectors: 0x800a5ee8,
 } as const;
+
+/* the level totals' words, from ADDRESSES.levelTotals */
+export const LEVEL_TOTALS = { kills: 0x0, secrets: 0x4, items: 0x8 } as const;
+
+/* sector_t, as the ROM's code steps and reads it */
+export const SECTOR = { flags: 0x40, strideBytes: 0x78 } as const;
 
 /* offsetof(player_t, …) in DOOM64-RE's doomdef.h, 32-bit */
 export const PLAYER = {

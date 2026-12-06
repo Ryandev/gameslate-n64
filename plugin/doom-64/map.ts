@@ -1,6 +1,6 @@
-import type { Condition, FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
-import { itemAt, lineActions, ML_TWOSIDED, type Level, type Line, type Sector, type Thing, type Vertex } from './level.js';
-import type { CARDS, SKILLS } from './source.js';
+import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import { itemAt, lineActions, ML_TWOSIDED, type Level, type Line, type Sector, type Vertex } from './level.js';
+import { keyPin, pickupPin, secretPins } from './pins.js';
 import { extent } from '@gameslate/sdk';
 
 /*
@@ -40,27 +40,8 @@ const MS_HIDESSECTOR = 0x200;
 /* line actions (`P_UseSpecialLine`): 52 exits, 124 is the secret exit */
 const EXIT = 52;
 const SECRET_EXIT = 124;
-/* thing types: 1 is the player's start (`P_SpawnMapThing`), then the keys' doomednums (`doominfo.c`) */
+/* thing type 1 is the player's start (`P_SpawnMapThing`) */
 const PLAYER_START = 1;
-/* a thing's skill bits (`MTF_EASY`, `MTF_NORMAL`, `MTF_HARD`): the ROM's `P_SpawnMapThing` tests bit
- * 1 on skills 0 and 1, bit 2 on skill 2, bit 4 on skill 3 */
-const SKILL_BITS: ReadonlyArray<{ bit: number; names: string; skills: ReadonlyArray<(typeof SKILLS)[number]> }> = [
-    { bit: 1, names: 'Be Gentle! and Bring it on!', skills: ['be-gentle', 'bring-it-on'] },
-    { bit: 2, names: 'I own Doom!', skills: ['i-own-doom'] },
-    { bit: 4, names: 'Watch me die!', skills: ['watch-me-die'] },
-];
-const ALL_SKILLS = 7;
-/* `MTF_SPAWN`: the thing waits for a line or macro to spawn it */
-const MTF_SPAWN = 0x20;
-/* each key thing's label and the inventory id the source reports once it is held */
-const KEY_THINGS: ReadonlyMap<number, { label: string; card: (typeof CARDS)[number] }> = new Map([
-    [5, { label: 'Blue keycard', card: 'blue_card' }],
-    [6, { label: 'Yellow keycard', card: 'yellow_card' }],
-    [13, { label: 'Red keycard', card: 'red_card' }],
-    [40, { label: 'Blue skull key', card: 'blue_skull' }],
-    [39, { label: 'Yellow skull key', card: 'yellow_skull' }],
-    [38, { label: 'Red skull key', card: 'red_skull' }],
-]);
 
 const COLOURS = {
     background: '#0b0d12',
@@ -204,35 +185,8 @@ export function levelToDrawing(level: Level, p: Projection): FloorplanDrawing {
 
 const midpoint = (a: Vertex, b: Vertex): [number, number, number] => [Math.round((a.x + b.x) / 2), 0, Math.round((a.y + b.y) / 2)];
 
-/*
- * A key thing's pin, gone once the key is held, and hidden on the skills it isn't placed on;
- * undefined for a thing that is no key, or a key placed on no skill.
- */
-export function keyPin(t: Thing, index: number): MapLandmark | undefined {
-    const key = KEY_THINGS.get(t.type);
-    const skills = t.options & ALL_SKILLS;
-    if (!key || skills === 0) return undefined;
-    const placed = SKILL_BITS.filter(s => skills & s.bit);
-    const onSome = skills !== ALL_SKILLS;
-    const hiddenWhen: Condition = { not: { any: placed.flatMap(s => s.skills.map(difficulty => ({ difficulty }))) } };
-    const notes = [
-        ...(onSome ? [`On ${placed.map(s => s.names).join(' and ')} only.`] : []),
-        ...(t.options & MTF_SPAWN ? ['Appears when something in the level spawns it.'] : []),
-    ];
-    return {
-        id: `key-${index}`,
-        label: key.label,
-        world: [t.x, 0, t.y],
-        kind: 'poi',
-        spoilerFree: true,
-        collectedBy: { has: `key_${key.card}` },
-        ...(onSome ? { hiddenWhen } : {}),
-        ...(notes.length ? { context: notes.join(' ') } : {}),
-    };
-}
-
-/** Pins: the player's start, each exit and each key. */
-export function levelLandmarks(level: Level): MapLandmark[] {
+/** Pins: the player's start, each exit, each key and pickup, and each secret area. */
+export function levelLandmarks(level: Level, levelId: string): MapLandmark[] {
     const pins: MapLandmark[] = [];
     const start = level.things.find(t => t.type === PLAYER_START);
     if (start) pins.push({ id: 'start', label: 'Start', world: [start.x, 0, start.y], kind: 'entry', spoilerFree: true });
@@ -249,10 +203,10 @@ export function levelLandmarks(level: Level): MapLandmark[] {
         });
     });
     level.things.forEach((t, i) => {
-        const pin = keyPin(t, i);
+        const pin = keyPin(t, i) ?? pickupPin(t, i, levelId);
         if (pin) pins.push(pin);
     });
-    return pins;
+    return [...pins, ...secretPins(level, levelId)];
 }
 
 /* The schema wants three landmarks per layer; a level with fewer gets its corners. */
@@ -279,6 +233,8 @@ function padWithCalibration(p: Projection, pins: MapLandmark[]): MapLandmark[] {
 export function levelToLocation(level: Level, opts: { id: string; name: string }): { drawing: FloorplanDrawing; location: D64Location } {
     if (level.vertices.length === 0) throw new Error(`${level.name}: no vertices`);
     const p = projectionFor(level.vertices);
+    /* drawn first: the drawing checks each leaf's sector, which the pins then rely on */
+    const drawing = levelToDrawing(level, p);
     const location: D64Location = {
         name: opts.name,
         map: {
@@ -294,10 +250,10 @@ export function levelToLocation(level: Level, opts: { id: string; name: string }
                     affine: affineOf(p),
                     headingOffsetDeg: HEADING_OFFSET_DEG,
                     headingSign: HEADING_SIGN,
-                    landmarks: padWithCalibration(p, levelLandmarks(level)),
+                    landmarks: padWithCalibration(p, levelLandmarks(level, opts.id)),
                 },
             ],
         },
     };
-    return { drawing: levelToDrawing(level, p), location };
+    return { drawing, location };
 }

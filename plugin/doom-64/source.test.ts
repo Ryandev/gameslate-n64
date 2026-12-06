@@ -1,10 +1,10 @@
-import { Bytes, evaluate } from '@gameslate/sdk';
+import { Bytes, evaluate, getCounterView } from '@gameslate/sdk';
 import type { GameMemory } from '@gameslate/sdk/plugin';
 import { describe, expect, it } from 'vitest';
 import { console64 } from '../fake-console.js';
-import { ADDRESSES as A, MOBJ as M, MOBJ_READ_BYTES, PLAYER as P } from './addresses.js';
+import { ADDRESSES as A, LEVEL_TOTALS, MOBJ as M, MOBJ_READ_BYTES, PLAYER as P, SECTOR } from './addresses.js';
 import { d64Pack, placeName } from './pack.js';
-import { d64Source, d64State, liveMonsters, type D64Mobj, type D64Player, type D64Raw } from './source.js';
+import { d64Source, d64State, liveMonsters, presentItems, type D64Mobj, type D64Player, type D64Raw } from './source.js';
 
 const BODY_AT = 0x80143f60;
 const FIXED = 65536;
@@ -38,7 +38,21 @@ const BODY: D64Mobj = {
 const IMP: D64Mobj = { address: 0x80150000, x: 100 * FIXED, y: -200 * FIXED, z: 0, angle: 0xc0000000, flags: 0x400004, player: 0, type: 9, health: 60 };
 const CORPSE: D64Mobj = { ...IMP, address: 0x80150100, type: 7, flags: 0x400000, health: -3 };
 const ITEM: D64Mobj = { ...IMP, address: 0x80150200, type: 49, flags: 0x1, health: 1000 };
-const LEVEL: D64Raw = { drawerStatus: 1, demoPlayback: 0, skill: 1, map: 1, player: PLAYER, body: BODY, things: [] };
+const TOTALS = { kills: 55, items: 33, secrets: 4 };
+/* three sectors: the second a secret still to find, the third lit and scrolling but no secret */
+const SECTOR_FLAGS = [0, 0x20, 0x1c00];
+const LEVEL: D64Raw = {
+    drawerStatus: 1,
+    demoPlayback: 0,
+    skill: 1,
+    map: 1,
+    player: PLAYER,
+    body: BODY,
+    things: [],
+    totals: TOTALS,
+    sectorFlags: SECTOR_FLAGS,
+    itemsSeen: [],
+};
 
 describe('Doom 64', () => {
     it('reads a level: its place, skill, status bar, weapons and counts', () => {
@@ -52,12 +66,16 @@ describe('Doom 64', () => {
             inventory: ['weapon_fist', 'weapon_pistol'],
             objectives: {},
             flags: {},
+            flagSets: { 'map-01-secret-sectors': [0b10] },
             counters: {
                 health: 100,
                 armor: 0,
                 kills: 3,
                 items: 1,
                 secrets: 0,
+                killsTotal: 55,
+                itemsTotal: 33,
+                secretsTotal: 4,
                 bullets: 50,
                 bulletsMax: 200,
                 shells: 0,
@@ -78,8 +96,9 @@ describe('Doom 64', () => {
         ['the finale', { drawerStatus: 3 }, 'cutscene', 'story'],
     ])('reads %s', (_, change, phase, locationId) => {
         const state = d64State({ ...LEVEL, ...change }, 0);
-        expect(state).toMatchObject({ phase, locationId, inventory: [] });
+        expect(state).toMatchObject({ phase, locationId, inventory: [], flags: {} });
         expect(state.counters).toEqual({});
+        expect(state).not.toHaveProperty('flagSets');
     });
 
     it('puts the monsters still alive on the map, and nothing else', () => {
@@ -160,6 +179,62 @@ describe('Doom 64', () => {
     });
 
     it.each([
+        ['kills', { kills: 56 }, /56 kills is more than the level's total of 55/],
+        ['items', { items: 34 }, /34 items is more than the level's total of 33/],
+        ['secrets', { secrets: 5 }, /5 secrets is more than the level's total of 4/],
+    ])('refuses more %s than the level holds', (_, change, message) => {
+        expect(() => d64State({ ...LEVEL, player: { ...PLAYER, ...change } }, 0)).toThrow(message);
+    });
+
+    it('takes a count equal to its total', () => {
+        const player = { ...PLAYER, kills: 55, items: 33, secrets: 4 };
+        expect(d64State({ ...LEVEL, player }, 0).counters).toMatchObject({ kills: 55, items: 33, secrets: 4 });
+    });
+
+    it('refuses a level without its totals', () => {
+        expect(() => d64State({ ...LEVEL, totals: null }, 0)).toThrow(/without its totals/);
+    });
+
+    it.each([
+        ['kills', 3, 55, '5%'],
+        ['items', 1, 33, '3%'],
+        ['secrets', 4, 4, '100%'],
+    ])('shows %s as a share of the total', (id, value, total, text) => {
+        const counter = d64Pack.catalogue.counters.find(c => c.id === id);
+        if (!counter) throw new Error(`no ${id} counter`);
+        const player = { ...PLAYER, [id]: value };
+        expect(getCounterView(counter, d64State({ ...LEVEL, player, totals: { ...TOTALS, [id]: total } }, 0))?.text).toBe(text);
+    });
+
+    it.each([
+        ['a secret sector', [0x20], [0b1]],
+        ['a found secret (the game cleared MS_SECRET)', [0], [0]],
+        ['other sector flags only', [0x1fdf], [0]],
+        ['the ninth sector a secret', [0, 0, 0, 0, 0, 0, 0, 0, 0x20], [0, 0b1]],
+    ])('streams each sector\'s secret flag: %s', (_, sectorFlags, bits) => {
+        expect(d64State({ ...LEVEL, sectorFlags }, 0).flagSets).toEqual({ 'map-01-secret-sectors': bits });
+    });
+
+    /* a box of shells placed at (100, -200), and the same lying where a monster dropped it */
+    const SHELLS: D64Mobj = { ...IMP, address: 0x80150300, type: 77, flags: 0x1, health: 1000 };
+    it.each([
+        ['a placed pickup', [SHELLS], ['map-01-item-100--200-77']],
+        ['a pickup a monster dropped (MF_DROPPED)', [{ ...SHELLS, flags: 0x20001 }], []],
+        ['a monster or a key', [IMP, { ...SHELLS, type: 51 }], []],
+        ['a pickup at a fraction of a unit (whole units, toward 0)', [{ ...SHELLS, x: 100.5 * FIXED, y: -200.75 * FIXED }], ['map-01-item-100--200-77']],
+    ])('finds %s lying in the level', (_, things, flags) => {
+        expect(presentItems(things, 'map-01')).toEqual(flags);
+    });
+
+    it.each([
+        ['seen and still there', ['map-01-item-100--200-77'], [SHELLS], { 'map-01-item-100--200-77': true }],
+        ['seen and gone', ['map-01-item-100--200-77'], [], { 'map-01-item-100--200-77': false }],
+        ['never seen', [], [], {}],
+    ])('flags a pickup %s', (_, itemsSeen, things, flags) => {
+        expect(d64State({ ...LEVEL, things, itemsSeen }, 0).flags).toEqual(flags);
+    });
+
+    it.each([
         ['level 0', { map: 0 }, /gamemap 0/],
         ['level 33 outside a demo', { map: 33 }, /gamemap 33/],
         ['Nightmare (not in the original)', { skill: 4 }, /gameskill 4/],
@@ -186,6 +261,17 @@ describe('Doom 64', () => {
         c.write(A.mobjHead + M.next, 4, BODY_AT | 0);
         thing(BODY_AT, BODY, imp);
         thing(imp, IMP, A.mobjHead);
+        writeSectors(c, SECTOR_FLAGS);
+        c.write(A.levelTotals + LEVEL_TOTALS.kills, 4, TOTALS.kills);
+        c.write(A.levelTotals + LEVEL_TOTALS.items, 4, TOTALS.items);
+        c.write(A.levelTotals + LEVEL_TOTALS.secrets, 4, TOTALS.secrets);
+    }
+
+    const SECTORS_AT = 0x80200000;
+    function writeSectors(c: ReturnType<typeof console64>, flags: readonly number[], at = SECTORS_AT) {
+        c.write(A.sectors, 4, at | 0);
+        c.write(A.numSectors, 4, flags.length);
+        flags.forEach((f, i) => c.write(at + i * SECTOR.strideBytes + SECTOR.flags, 4, f));
     }
 
     it('polls NDME.0 memory at the addresses', () => {
@@ -210,10 +296,63 @@ describe('Doom 64', () => {
             locationId: 'map-32',
             difficulty: 'watch-me-die',
             inventory: ['weapon_bfg_9000', 'key_red_card', 'artifact_2'],
-            counters: { health: 57, armor: 120, bullets: 12, shells: 34, cells: 56, rockets: 7, kills: 40, items: 9, secrets: 2 },
+            counters: { health: 57, armor: 120, bullets: 12, shells: 34, cells: 56, rockets: 7, kills: 40, items: 9, secrets: 2, killsTotal: 55, itemsTotal: 33, secretsTotal: 4 },
+            flagSets: { 'map-32-secret-sectors': [0b10] },
             position: { x: -168.5, y: 8, z: -1369.25, headingDeg: 90 },
             enemies: [{ id: 'mobj-80150000', label: 'Imp', x: 100, y: 0, z: -200, headingDeg: 270 }],
         });
+    });
+
+    /* a level in memory: the ring holds the body, an Imp and a box of shells */
+    function levelWithShells() {
+        const c = console64('NDME.0');
+        writeLevelThings(c);
+        const shells = 0x80150300;
+        c.write(0x80150000 + M.next, 4, shells | 0);
+        c.write(shells + M.x, 4, 100 * FIXED);
+        c.write(shells + M.y, 4, -200 * FIXED);
+        c.write(shells + M.flags, 4, 0x1);
+        c.write(shells + M.type, 4, 77);
+        c.write(shells + M.next, 4, A.mobjHead | 0);
+        c.write(A.drawerStatus, 4, 1);
+        c.write(A.gameMap, 4, 1);
+        c.write(A.player + P.health, 4, 100);
+        [200, 50, 300, 50].forEach((n, i) => c.write(A.player + P.maxAmmo + 4 * i, 4, n));
+        return c;
+    }
+
+    it('flags a pickup taken once the session has seen it, and starts again in a new level', () => {
+        const c = levelWithShells();
+        const session = d64Source.createSession(c.memory);
+        const flag = 'map-01-item-100--200-77';
+        expect(session?.poll()?.flags).toEqual({ [flag]: true });
+        /* picked up: P_RemoveMobj unlinks it */
+        c.write(0x80150000 + M.next, 4, A.mobjHead | 0);
+        expect(session?.poll()?.flags).toEqual({ [flag]: false });
+        /* the menus stream no flags; back in the level, the session still remembers it */
+        c.write(A.drawerStatus, 4, 0);
+        expect(session?.poll()?.flags).toEqual({});
+        c.write(A.drawerStatus, 4, 1);
+        expect(session?.poll()?.flags).toEqual({ [flag]: false });
+        /* the next level: nothing seen there yet */
+        c.write(A.gameMap, 4, 2);
+        expect(session?.poll()?.flags).toEqual({});
+    });
+
+    it.each([
+        ['no sectors', A.numSectors, 0, /numsectors 0 is outside/],
+        ['more sectors than any level holds', A.numSectors, 4097, /numsectors 4097 is outside/],
+        ['sectors outside RAM', A.sectors, 0x00200000, /sectors 0x200000 \(3\) is outside RAM/],
+    ])('refuses a level with %s', (_, address, value, message) => {
+        const c = levelWithShells();
+        c.write(address, 4, value);
+        expect(() => d64Source.createSession(c.memory)?.poll()).toThrow(message);
+    });
+
+    it.each(Object.entries(LEVEL_TOTALS))('refuses a negative level total (%s)', (_, offset) => {
+        const c = levelWithShells();
+        c.write(A.levelTotals + offset, 4, -1);
+        expect(() => d64Source.createSession(c.memory)?.poll()).toThrow(/a level total is negative/);
     });
 
     it('refuses a ring that leaves RAM', () => {
@@ -306,8 +445,8 @@ describe('Doom 64', () => {
         expect(d64Source.createSession(memory)?.poll()).toBeNull();
     });
 
-    it.each(Object.entries(A))('polls nothing while %s cannot be read', (_, address) => {
-        const { memory } = console64('NDME.0');
+    it.each(Object.entries(A))('polls nothing in a level while %s cannot be read', (_, address) => {
+        const { memory } = levelWithShells();
         const partial = { ...memory, read: (at: bigint, n: number) => (at === BigInt(address) ? null : memory.read(at, n)) };
         expect(d64Source.createSession(partial)?.poll()).toBeNull();
     });
@@ -342,7 +481,7 @@ describe('Doom 64', () => {
         expect(d64Pack.describeState?.(d64State({ ...LEVEL, player }, 0))).toEqual([
             'Staging Area (MAP01) on Bring it on!',
             'health 100, armor 0; 50 bullets, 0 shells, 0 cells, 0 rockets',
-            'this level: 3 kills, 1 items, 0 secrets found',
+            'this level: 3 of 55 kills, 1 of 33 items, 0 of 4 secrets found',
             'keys: Yellow keycard',
         ]);
         expect(d64Pack.describeState?.(d64State({ ...LEVEL, drawerStatus: 0 }, 0))).toEqual(['Menus']);

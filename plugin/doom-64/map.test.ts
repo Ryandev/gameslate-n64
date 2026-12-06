@@ -1,16 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { AssetOutputSchema, Bytes, evaluate, LocationMetaSchema } from '@gameslate/sdk';
-import type { GameMemory } from '@gameslate/sdk/plugin';
+import { AssetOutputSchema, evaluate, LocationMetaSchema } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { d64Extractor } from './assets.js';
 import { IWAD_ROM_OFFSET, mapWad, readWad, romWad } from './wad.js';
 import { readLevel, type Level, type Line, type Sector, type Thing } from './level.js';
-import { floorFill, keyPin, levelLandmarks, levelToLocation, lineGroup, type LineGroup } from './map.js';
+import { floorFill, levelLandmarks, levelToLocation, lineGroup, type LineGroup } from './map.js';
+import { keyPin, pickupPin, secretPins } from './pins.js';
 import { MAPS } from './places.js';
 import { d64Source, d64State, type D64Mobj, type D64Raw } from './source.js';
 import { buildWad, roomLevel } from './synthetic-wad.js';
 import { ADDRESSES } from './addresses.js';
+import { rdramMemory } from './rdram-memory.js';
 
 const room = () => readLevel(readWad(buildWad(roomLevel()), 'test'), 'MAP01');
 
@@ -73,8 +74,8 @@ describe('a Doom 64 level map', () => {
         ]);
     });
 
-    it('pins the start, the exits and a key with the skills it is placed on', () => {
-        expect(levelLandmarks(room())).toEqual([
+    it('pins the start, the exits, the key and pickups with the skills they are placed on, and the secret area', () => {
+        expect(levelLandmarks(room(), 'map-01')).toEqual([
             { id: 'start', label: 'Start', world: [64, 0, 64], kind: 'entry', spoilerFree: true },
             { id: 'secret-exit-0', label: 'Secret exit', world: [64, 0, 0], kind: 'exit', spoilerFree: false },
             { id: 'exit-3', label: 'Exit', world: [192, 0, 128], kind: 'exit', spoilerFree: true },
@@ -83,10 +84,38 @@ describe('a Doom 64 level map', () => {
                 label: 'Blue keycard',
                 world: [192, 0, 64],
                 kind: 'poi',
+                category: 'keys',
                 spoilerFree: true,
                 collectedBy: { has: 'key_blue_card' },
                 hiddenWhen: { not: { any: [{ difficulty: 'watch-me-die' }] } },
                 context: 'On Watch me die! only.',
+            },
+            {
+                id: 'item-2',
+                label: 'Box of shells',
+                category: 'ammo',
+                world: [32, 0, 32],
+                kind: 'poi',
+                spoilerFree: true,
+                collectedBy: { not: { flag: 'map-01-item-32-32-77' } },
+            },
+            {
+                id: 'item-3',
+                label: 'Medikit',
+                category: 'health',
+                world: [200, 0, 100],
+                kind: 'poi',
+                spoilerFree: false,
+                hiddenWhen: { not: { any: [{ difficulty: 'be-gentle' }, { difficulty: 'bring-it-on' }, { difficulty: 'i-own-doom' }] } },
+                context: 'On Be Gentle! and Bring it on! and I own Doom! only. Picking it up counts as a secret.',
+            },
+            {
+                id: 'secret-1',
+                label: 'Secret area',
+                world: [192, 0, 64],
+                kind: 'poi',
+                category: 'secrets',
+                collectedBy: { not: { bit: { set: 'map-01-secret-sectors', index: 0, mask: 0b10 } } },
             },
         ]);
     });
@@ -108,7 +137,7 @@ describe('a Doom 64 level map', () => {
             items: 0,
             secrets: 0,
         };
-        const raw: D64Raw = { drawerStatus: 1, demoPlayback: 0, skill: 0, map: 1, player, body, things: [] };
+        const raw: D64Raw = { drawerStatus: 1, demoPlayback: 0, skill: 0, map: 1, player, body, things: [], totals: { kills: 0, items: 0, secrets: 0 }, sectorFlags: [0], itemsSeen: [] };
         /* the web's turn of the arrow (pointing up at 0°), clockwise */
         const arrowAt = (angle: number) => {
             const heading = d64State({ ...raw, body: { ...body, angle } }, 0).position?.headingDeg ?? NaN;
@@ -127,7 +156,7 @@ describe('a Doom 64 level map', () => {
     });
 
     it('pads a level with too few pins with its corners', () => {
-        const bare: Level = { ...room(), things: [], lines: room().lines.map(l => ({ ...l, special: 0 })) };
+        const bare: Level = { ...room(), things: [], lines: room().lines.map(l => ({ ...l, special: 0 })), sectors: room().sectors.map(s => ({ ...s, flags: 0 })) };
         const pins = levelToLocation(bare, { id: 'map-01', name: 'x' }).location.map?.layers[0]?.landmarks;
         expect(pins?.map(p => [p.kind, p.world])).toEqual([
             ['calibration', [0, 0, 128]],
@@ -193,8 +222,8 @@ describe('a sector\'s floor fill', () => {
 });
 
 describe('a key\'s pin', () => {
-    const thing = (type: number, options: number): Thing => ({ x: 10, y: 20, z: 0, angle: 0, type, options });
-    const pin = { label: 'Red skull key', world: [10, 0, 20], kind: 'poi', spoilerFree: true, collectedBy: { has: 'key_red_skull' } };
+    const thing = (type: number, options: number): Thing => ({ x: 10, y: 20, z: 0, angle: 0, type, options, tid: 0 });
+    const pin = { label: 'Red skull key', world: [10, 0, 20], kind: 'poi', category: 'keys', spoilerFree: true, collectedBy: { has: 'key_red_skull' } };
     it.each([
         ['on every skill (7)', 7, { ...pin }],
         ['on no skill (0)', 0, undefined],
@@ -284,23 +313,6 @@ describe('the extractor', () => {
         expect(() => extractor.buildAsset('map-02', inputs)).toThrow(/no MAP02/);
     });
 });
-
-/* An rdram.bin snapshot as the console's memory (big-endian, guest 0x80000000 + offset). */
-function rdramMemory(bytes: Uint8Array): GameMemory {
-    const at = (guest: number) => guest & 0x1fffffff;
-    return {
-        buildId: 'NDME.0',
-        commandLine: [],
-        moduleBase: 0n,
-        read: (address, n) => {
-            const i = at(Number(address));
-            return i + n <= bytes.length ? new Bytes(bytes.slice(i, i + n)) : null;
-        },
-        isValidRange: (address, n) => at(Number(address)) + n <= bytes.length,
-        resolveSymbol: () => null,
-        refreshMappings: () => {},
-    };
-}
 
 /*
  * Against the player's own ROM and a TAS replay's snapshots, when given: D64_ROM=<US 1.0 .z64>,
