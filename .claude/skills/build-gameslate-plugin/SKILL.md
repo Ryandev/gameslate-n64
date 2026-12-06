@@ -51,6 +51,10 @@ Each manifest game has:
 - optional `inputs[]`, only for asset extractors: a `label`, the `folders` under `~` where the
   player's files usually are, and `subfolders` whose files count too, such as a port's `mods/`.
   Hidden folders are refused except under `~/.var/app`, `~/.local/share` and `~/.steam`.
+  Every game your assets module extracts needs them: the app offers Build only for a game with
+  input folders. Super Mario 64, Diddy Kong Racing, Banjo-Kazooie, Conker and Donkey Kong 64 had
+  extractors but no inputs, so players couldn't build their maps (2026-12-06). A manifest test
+  that walks `assets.extractors` catches it (gameslate-n64's `plugin/manifest.test.ts`).
 
 The build fills in the code files' hashes. Never edit those by hand.
 
@@ -1065,6 +1069,9 @@ the plugin repos) in the same change as the fix. The next game should not have t
   so `has` reads "not done"; a `{ bit }` on the streamed slot reads unknown.
 - **A pin helper spreads its spec** (`...spec`), never `category: spec.category` by hand, or the
   pin-categories scan can't see the category (gameslate-n64, 2026-12-06).
+- **Labels from the same ROM as the maps want a lazy cache per table.** SM64's `star-names` asset
+  built the level table too until each table was read on first use: a labels-only asset parsed
+  every level script, and a test ROM holding only the act-name table couldn't be built.
 - **A ROM table's length comes from its declared size,** not the gap to the next symbol; check the
   gap is rows × stride exactly. And give hubs one meaning everywhere: DK64's lobbies are DK Isles
   for the save grid, so the chips must say so too.
