@@ -18,10 +18,12 @@ import type { MacroPreset, SpecialPresets } from './special-presets.js';
  *
  * Its pose: where the game spawns it (spawn_objects_from_info, spawn_macro_objects,
  * spawn_special_objects), then what its script does before the loop: SET_FLOAT / ADD_FLOAT on
- * oPosX..Z, SET_INT / ADD_INT on its face angles, SCALE (percent / 100), and the three native
- * inits that move or turn a solid object (NATIVE_POSES; every native init of a behaviour that
- * loads collision was read for this at commit 9921382). Any other write to those fields
- * there is refused. DROP_TO_FLOOR isn't followed: the object is drawn at its placed height.
+ * oPosX..Z, SET_INT / ADD_INT on its face angles, SCALE (percent / 100), DROP_TO_FLOOR (to the
+ * static floor find_floor gives 200 above it, collision.ts staticFloorFinder), and the native
+ * inits that move or turn a solid object (NATIVE_POSES). Every native a solid object calls
+ * before its loop was read at commit 9921382: the rest are in POSE_NEUTRAL_NATIVES, matched by
+ * address. Any other write to the pose, an unread native, or a pose change inside a repeat is
+ * refused once the object loads a model.
  *
  * Its triangles: load_object_collision_model skips the model's first word (TERRAIN_LOAD_VERTICES),
  * transforms the vertices (transform_object_vertices), then reads surfaces as the area's are read
@@ -216,6 +218,7 @@ const BHV = {
     ADD_INT: 0x0f,
     SET_INT: 0x10,
     DEACTIVATE: 0x1d,
+    DROP_TO_FLOOR: 0x1e,
     BEGIN_REPEAT_UNUSED: 0x26,
     LOAD_COLLISION_DATA: 0x2a,
     SCALE: 0x32,
@@ -231,18 +234,28 @@ const FIELD_WRITERS: ReadonlySet<number> = new Set([0x0d, 0x0e, 0x0f, 0x10, 0x11
 const REPEATS: ReadonlySet<number> = new Set([BHV.BEGIN_REPEAT, BHV.BEGIN_REPEAT_UNUSED]);
 const REPEAT_ENDS: ReadonlySet<number> = new Set([BHV.END_REPEAT, BHV.END_REPEAT_CONTINUE]);
 const ENDS: ReadonlySet<number> = new Set([BHV.BREAK, BHV.BREAK_UNUSED, BHV.DEACTIVATE]);
-const POSITION_FIELDS = [C.O_POS_INDEX, C.O_POS_INDEX + 1, C.O_POS_INDEX + 2];
-const ANGLE_FIELDS = [C.O_FACE_ANGLE_INDEX, C.O_FACE_ANGLE_INDEX + 1, C.O_FACE_ANGLE_INDEX + 2];
 /* a script that runs this far without reaching its loop is not one */
 const MAX_COMMANDS = 1024;
+/* bhv_cmd_drop_to_floor: find_floor_height(x, y + 200, z) */
+const DROP_PROBE_HEIGHT = 200;
 
-type MutablePose = { position: [number, number, number]; angles: [number, number, number]; scale: number };
+type Axis = 0 | 1 | 2;
+/** The x, y or z (pitch, yaw or roll) a field index names, counting from `base`, or null. */
+function axisOf(field: number, base: number): Axis | null {
+    const i = field - base;
+    return i === 0 || i === 1 || i === 2 ? i : null;
+}
+
+/** A Pose being built, its vectors writable. */
+type MutablePose = { -readonly [K in keyof Pose]: Pose[K] extends Vec3 ? [number, number, number] : Pose[K] };
 const YAW = 1;
+const PITCH = 0;
 const QUARTER_TURN = 0x4000;
 /* bhv_wf_sliding_platform_init's o->oPosX += 2.0f */
 const SLIDING_PLATFORM_NUDGE = 2;
-/* bhv_ssl_moving_pyramid_wall_init: the middle and low walls start this far down */
+/* bhv_ssl_moving_pyramid_wall_init: how far down each wall starts, by its oBhvParams2ndByte */
 const PYRAMID_WALL_DROPS: ReadonlyMap<number, number> = new Map([
+    [C.PYRAMID_WALL_BP_POSITION_HIGH, 0],
     [C.PYRAMID_WALL_BP_POSITION_MIDDLE, 256],
     [C.PYRAMID_WALL_BP_POSITION_LOW, 512],
 ]);
@@ -258,70 +271,123 @@ const NATIVE_POSES: ReadonlyMap<number, NativePose> = new Map<number, NativePose
             p.position[0] = f32(p.position[0] + SLIDING_PLATFORM_NUDGE);
         },
     ],
-    [S.bhv_ssl_moving_pyramid_wall_init, (p, param2) => void (p.position[1] = f32(p.position[1] - (PYRAMID_WALL_DROPS.get(param2) ?? 0)))],
+    [
+        S.bhv_ssl_moving_pyramid_wall_init,
+        (p, param2) => {
+            const drop = PYRAMID_WALL_DROPS.get(param2);
+            if (drop === undefined) throw new Error(`a moving pyramid wall with parameter ${param2}, not a position bhv_ssl_moving_pyramid_wall_init knows`);
+            p.position[1] = f32(p.position[1] - drop);
+        },
+    ],
+    /* o->oFaceAnglePitch = 0 (their oMoveAngleYaw writes don't reach the collision) */
+    [S.bhv_ttm_rolling_log_init, p => void (p.angles[PITCH] = 0)],
+    [S.bhv_lll_rolling_log_init, p => void (p.angles[PITCH] = 0)],
 ]);
+
+/*
+ * The other native functions solid objects call before their loop, read at commit 9921382 and
+ * found to leave the position, face angles and scale alone (they set timers, rooms, children and
+ * move angles no collision flag copies into the face angles). A native in neither table is unread.
+ */
+const POSE_NEUTRAL_NATIVES: ReadonlySet<number> = new Set([
+    S.bhv_init_room,
+    S.bhv_door_init,
+    S.bhv_elevator_init,
+    S.bhv_water_level_pillar_init,
+    S.bhv_platform_normals_init,
+    S.bhv_cannon_closed_init,
+    S.bhv_large_bomp_init,
+    S.bhv_spindel_init,
+    S.bhv_pyramid_elevator_init,
+    S.bhv_pyramid_top_init,
+    S.bhv_castle_cannon_grate_init,
+    S.bhv_controllable_platform_init,
+    S.bhv_chain_chomp_gate_init,
+    S.bhv_ttc_pendulum_init,
+    S.bhv_ttc_moving_bar_init,
+    S.bhv_ttc_elevator_init,
+    S.bhv_ttc_2d_rotator_init,
+    S.bhv_horizontal_grindel_init,
+    S.bhv_swing_platform_init,
+]);
+
+/** The floor height find_floor_height gives at a point, for DROP_TO_FLOOR. */
+export type FloorHeight = (x: number, y: number, z: number) => number;
+
+interface Walk {
+    pose: MutablePose;
+    repeats: number;
+    /* why the pose can't be followed, if it can't: it matters only once a model is loaded */
+    unfollowed: string | null;
+}
+
+/* a command that may change the pose: follow it, or say why it can't be followed */
+function followPoseCommand(w: Walk, op: number, field: number, value: number, arg: number, where: string, placement: Placement, floorHeight: FloorHeight): void {
+    const { pose } = w;
+    if (op === BHV.SCALE) pose.scale = f32(value / PERCENT);
+    else if (op === BHV.DROP_TO_FLOOR) {
+        if (w.repeats > 0) w.unfollowed ??= `DROP_TO_FLOOR ${where} is in a repeat`;
+        else pose.position[1] = f32(floorHeight(pose.position[0], f32(pose.position[1] + DROP_PROBE_HEIGHT), pose.position[2]));
+    } else if (op === BHV.CALL_NATIVE) {
+        const native = NATIVE_POSES.get(arg);
+        if (native && w.repeats > 0) w.unfollowed ??= `native ${hex(arg)} ${where} moves it in a repeat`;
+        else if (native) native(pose, placement.param2);
+        else if (!POSE_NEUTRAL_NATIVES.has(arg)) w.unfollowed ??= `native ${hex(arg)} ${where} is unread`;
+    } else if (FIELD_WRITERS.has(op)) {
+        const position = axisOf(field, C.O_POS_INDEX);
+        const angle = axisOf(field, C.O_FACE_ANGLE_INDEX);
+        if (position === null && angle === null) return;
+        const what = `command ${hex(op)} ${where} writes its ${position !== null ? 'position' : 'angle'}`;
+        if (w.repeats > 0) w.unfollowed ??= `${what} in a repeat`;
+        else if (position !== null && (op === BHV.SET_FLOAT || op === BHV.ADD_FLOAT)) pose.position[position] = f32((op === BHV.ADD_FLOAT ? pose.position[position] : 0) + value);
+        else if (angle !== null && (op === BHV.SET_INT || op === BHV.ADD_INT)) pose.angles[angle] = (op === BHV.ADD_INT ? pose.angles[angle] : 0) + value;
+        else w.unfollowed ??= what;
+    }
+}
 
 /**
  * The collision model a placed object loads and its pose then, from its behaviour script (in
- * segment 0x13, `behaviours`), or null when it loads none.
+ * segment 0x13, `behaviours`), or null when it loads none. `floorHeight` is where a
+ * DROP_TO_FLOOR lands.
  */
-export function solidObjectOf(behaviours: Uint8Array, placement: Placement): SolidObject | null {
+export function solidObjectOf(behaviours: Uint8Array, placement: Placement, floorHeight: FloorHeight): SolidObject | null {
     const view = new DataView(behaviours.buffer, behaviours.byteOffset, behaviours.byteLength);
     const offsetOf = (address: number) => {
         if (address >>> SEGMENT_SHIFT !== BEHAVIOUR_SEGMENT) throw new Error(`behaviour ${hex(address)} is not in segment 0x13`);
         return address & OFFSET_MASK;
     };
-    const pose: MutablePose = { position: [...placement.position], angles: [...placement.angles], scale: 1 };
+    const w: Walk = { pose: { position: [...placement.position], angles: [...placement.angles], scale: 1 }, repeats: 0, unfollowed: null };
     const stack: number[] = [];
     let at = offsetOf(placement.behaviour);
     let collision: number | null = null;
-    let repeats = 0;
-    /* why the pose can't be followed, if it can't: it matters only once a model is loaded */
-    let unfollowed: string | null = null;
     for (let n = 0; n < MAX_COMMANDS; n++) {
         if (at + WORD > behaviours.length) throw new Error(`behaviour ${hex(placement.behaviour)} runs past segment 0x13`);
         const op = view.getUint8(at);
         const words = BHV_WORDS[op];
         if (words === undefined) throw new Error(`behaviour ${hex(placement.behaviour)}: unknown command ${hex(op)} at ${hex(at)}`);
-        const field = view.getUint8(at + 1);
-        const value = view.getInt16(at + 2);
         const arg = words > 1 ? view.getUint32(at + WORD) : 0;
         const next = at + words * WORD;
         if (op === BHV.BEGIN_LOOP || ENDS.has(op)) {
             if (op !== BHV.BEGIN_LOOP || collision === null) return null;
-            if (unfollowed) throw new Error(`behaviour ${hex(placement.behaviour)} loads collision, but ${unfollowed}`);
-            return { collision, pose: { position: pose.position, angles: [s16(pose.angles[0]), s16(pose.angles[1]), s16(pose.angles[2])], scale: pose.scale } };
+            if (w.unfollowed) throw new Error(`behaviour ${hex(placement.behaviour)} loads collision, but ${w.unfollowed}`);
+            const { position, angles, scale } = w.pose;
+            return { collision, pose: { position, angles: [s16(angles[0]), s16(angles[1]), s16(angles[2])], scale } };
         }
-        if (op === BHV.CALL || op === BHV.GOTO) {
-            if (op === BHV.CALL) stack.push(next);
-            at = offsetOf(arg);
-            continue;
-        }
+        if (op === BHV.CALL) stack.push(next);
         if (op === BHV.RETURN) {
             const back = stack.pop();
             if (back === undefined) throw new Error(`behaviour ${hex(placement.behaviour)} returns from no call`);
             at = back;
             continue;
         }
-        if (REPEATS.has(op)) repeats++;
-        if (REPEAT_ENDS.has(op)) repeats--;
-        if (op === BHV.LOAD_COLLISION_DATA) collision = arg;
-        else if (op === BHV.SCALE) pose.scale = f32(value / PERCENT);
-        else if (op === BHV.CALL_NATIVE) NATIVE_POSES.get(arg)?.(pose, placement.param2);
-        else if (FIELD_WRITERS.has(op)) {
-            const position = POSITION_FIELDS.indexOf(field);
-            const angle = ANGLE_FIELDS.indexOf(field);
-            if (position < 0 && angle < 0) {
-                at = next;
-                continue;
-            }
-            const what = `command ${hex(op)} at ${hex(at)} writes its ${position >= 0 ? 'position' : 'angle'}`;
-            if (repeats > 0) unfollowed ??= `${what} in a repeat`;
-            else if (position >= 0 && (op === BHV.SET_FLOAT || op === BHV.ADD_FLOAT))
-                pose.position[position] = f32((op === BHV.ADD_FLOAT ? (pose.position[position] ?? 0) : 0) + value);
-            else if (angle >= 0 && (op === BHV.SET_INT || op === BHV.ADD_INT)) pose.angles[angle] = (op === BHV.ADD_INT ? (pose.angles[angle] ?? 0) : 0) + value;
-            else unfollowed ??= what;
+        if (op === BHV.CALL || op === BHV.GOTO) {
+            at = offsetOf(arg);
+            continue;
         }
+        if (REPEATS.has(op)) w.repeats++;
+        if (REPEAT_ENDS.has(op)) w.repeats--;
+        if (op === BHV.LOAD_COLLISION_DATA) collision = arg;
+        else followPoseCommand(w, op, view.getUint8(at + 1), view.getInt16(at + 2), arg, `at ${hex(at)}`, placement, floorHeight);
         at = next;
     }
     throw new Error(`behaviour ${hex(placement.behaviour)} does not reach its loop`);
@@ -332,12 +398,12 @@ export function areaPlacements(area: Sm64Area, specials: readonly SpecialObject[
     return [...specialPlacements(specials, presets), ...(area.macroObjects ? macroPlacements(area.macroObjects, macros) : []), ...area.objects];
 }
 
-/** The surfaces of an area's solid objects, each placed by its pose. */
-export function placedObjectSurfaces(placements: readonly Placement[], segments: Segments): Surface[] {
+/** The surfaces of an area's solid objects, each placed by its pose; `floorHeight` serves DROP_TO_FLOOR. */
+export function placedObjectSurfaces(placements: readonly Placement[], segments: Segments, floorHeight: FloorHeight): Surface[] {
     const behaviours = segments.get(BEHAVIOUR_SEGMENT);
     if (!behaviours) throw new Error('the behaviour segment (0x13) is not loaded');
     return placements.flatMap(p => {
-        const solid = solidObjectOf(behaviours, p);
+        const solid = solidObjectOf(behaviours, p, floorHeight);
         return solid ? objectSurfaces(resolve(segments, solid.collision), solid.pose) : [];
     });
 }

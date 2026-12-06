@@ -243,8 +243,9 @@ where the code came from. Derived from it:
   `load_static_surfaces`, `surface_has_force` and `read_surface_data` read it
   (`src/engine/surface_load.c`), with the surface types of `include/surface_terrains.h`, the
   special objects as `spawn_special_objects` reads them (`src/game/macro_special_objects.c`)
-  and the environment regions as `find_water_level` and `find_poison_gas_level` read them
-  (`src/engine/surface_collision.c`).
+  the environment regions as `find_water_level` and `find_poison_gas_level` read them, and the
+  static floor under a point as `find_floor` finds it (`src/engine/surface_collision.c`, with
+  the partition order of `add_surface_to_cell` in `surface_load.c`).
 - `plugin/super-mario-64/special-presets.ts`: the shape of `sSpecialObjectPresets`
   (`include/special_presets.inc.c`) and of `sMacroObjectPresets` before it
   (`include/macro_presets.inc.c`), read from the player's ROM.

@@ -74,14 +74,18 @@ describe('the object transform (mtxf_rotate_zxy_and_translate, obj_apply_scale_t
 
     it("holds the game's sine table: exact zeros at multiples of a half turn, ±1 at the quarters", () => {
         expect(SINE_TABLE).toHaveLength(0x1400);
-        expect([SINE_TABLE[0], SINE_TABLE[0x400], SINE_TABLE[0x800], SINE_TABLE[0xc00], SINE_TABLE[0x1000], SINE_TABLE[0x13ff]]).toEqual([
-            0,
-            1,
-            0,
-            -1,
-            0,
-            Math.fround(Math.sin((0x13ff * Math.PI) / 0x800)),
-        ]);
+        expect([SINE_TABLE[0], SINE_TABLE[0x400], SINE_TABLE[0x800], SINE_TABLE[0xc00], SINE_TABLE[0x1000]]).toEqual([0, 1, 0, -1, 0]);
+    });
+
+    /* f32 bit patterns of gSineTable entries, from include/trig_tables.inc.c */
+    it.each([
+        [0x001, 0x3ac90fd5],
+        [0x200, 0x3f3504f3],
+        [0x13ff, 0x3f7fffec],
+    ])("holds gSineTable[%i]'s exact f32", (i, bits) => {
+        const v = new DataView(new ArrayBuffer(4));
+        v.setFloat32(0, SINE_TABLE[i] ?? NaN);
+        expect(v.getUint32(0)).toBe(bits);
     });
 });
 
@@ -155,8 +159,15 @@ function behaviours(...scripts: number[][]): Uint8Array {
     scripts.forEach((s, i) => out.set(words32(...s), i * 0x100));
     return out;
 }
-const placed = (behaviour = 0x13000000, param2 = 0): Placement => ({ behaviour, position: [100, 200, 300], angles: [0, DEG_90, 0], param2 });
-const solid = (scripts: number[][], p: Placement = placed()) => solidObjectOf(behaviours(...scripts), p);
+const placed = (behaviour = 0x13000000, param2 = 0, angles: Vec3 = [0, DEG_90, 0]): Placement => ({ behaviour, position: [100, 200, 300], angles, param2 });
+/* a floor 50 below wherever DROP_TO_FLOOR probes from (200 above the object) */
+const probes: Vec3[] = [];
+const floorBelow = (x: number, y: number, z: number) => {
+    probes.push([x, y, z]);
+    return y - 250;
+};
+const solid = (scripts: number[][], p: Placement = placed()) => solidObjectOf(behaviours(...scripts), p, floorBelow);
+const DROP_TO_FLOOR = 0x1e000000;
 
 describe("which objects carry collision, and their pose (the behaviour's init)", () => {
     it('loads the model a script names before its loop, at the spawn pose', () => {
@@ -193,6 +204,7 @@ describe("which objects carry collision, and their pose (the behaviour's init)",
         ['a script that despawns its object', [BEGIN, ...collisionAt(MODEL_ADDRESS), DEACTIVATE]],
         /* a pose no rule follows doesn't matter to an object with no collision */
         ['a random yaw with no model', [BEGIN, field(RAND_RSHIFT, YAW_FIELD, 0), 0x00010000, BEGIN_LOOP]],
+        ['an unread native with no model', [BEGIN, ...native(0x80300000), BEGIN_LOOP]],
     ])('counts no collision for %s', (_, script) => {
         expect(solid([script])).toBeNull();
     });
@@ -200,13 +212,33 @@ describe("which objects carry collision, and their pose (the behaviour's init)",
     it.each([
         ['Whomp\'s Fortress\'s small bomp (a quarter turn back)', S.bhv_small_bomp_init, 0, [100, 200, 300], 0],
         ["Whomp's Fortress's sliding platform (a quarter turn back, 2 along x)", S.bhv_wf_sliding_platform_init, 0, [102, 200, 300], 0],
-        ['the high pyramid wall', S.bhv_ssl_moving_pyramid_wall_init, 0, [100, 200, 300], DEG_90],
+        ['the high pyramid wall', S.bhv_ssl_moving_pyramid_wall_init, C.PYRAMID_WALL_BP_POSITION_HIGH, [100, 200, 300], DEG_90],
         ['the middle pyramid wall (256 down)', S.bhv_ssl_moving_pyramid_wall_init, C.PYRAMID_WALL_BP_POSITION_MIDDLE, [100, -56, 300], DEG_90],
         ['the low pyramid wall (512 down)', S.bhv_ssl_moving_pyramid_wall_init, C.PYRAMID_WALL_BP_POSITION_LOW, [100, -312, 300], DEG_90],
-        ['any other native', 0x80300000, 0, [100, 200, 300], DEG_90],
+        ['a native read to leave the pose alone (bhv_door_init)', S.bhv_door_init, 0, [100, 200, 300], DEG_90],
     ])('follows the native init of %s', (_, address, param2, position, yaw) => {
         const result = solid([[BEGIN, ...collisionAt(MODEL_ADDRESS), ...native(address), BEGIN_LOOP]], placed(0x13000000, param2));
         expect(result?.pose).toEqual({ position, angles: [0, yaw, 0], scale: 1 });
+    });
+
+    it.each([
+        ["Tall, Tall Mountain's", S.bhv_ttm_rolling_log_init],
+        ["Lethal Lava Land's", S.bhv_lll_rolling_log_init],
+    ])('levels %s rolling log (o->oFaceAnglePitch = 0)', (_, address) => {
+        const result = solid([[BEGIN, ...collisionAt(MODEL_ADDRESS), ...native(address), BEGIN_LOOP]], placed(0x13000000, 0, [0x1000, 0x2000, 0x300]));
+        expect(result?.pose.angles).toEqual([0, 0x2000, 0x300]);
+    });
+
+    it('wraps a turned yaw to an s16: a small bomp placed at −0x8000 faces 0x4000', () => {
+        const result = solid([[BEGIN, ...collisionAt(MODEL_ADDRESS), ...native(S.bhv_small_bomp_init), BEGIN_LOOP]], placed(0x13000000, 0, [0, -0x8000, 0]));
+        expect(result?.pose.angles).toEqual([0, 0x4000, 0]);
+    });
+
+    it('drops to the floor find_floor_height finds 200 above it, then follows the commands after', () => {
+        probes.length = 0;
+        const result = solid([[BEGIN, ...collisionAt(MODEL_ADDRESS), DROP_TO_FLOOR, field(ADD_FLOAT, POS_Y, 1), BEGIN_LOOP]]);
+        expect(probes).toEqual([[100, 400, 300]]);
+        expect(result?.pose.position).toEqual([100, 151, 300]);
     });
 
     it.each([
@@ -214,6 +246,9 @@ describe("which objects carry collision, and their pose (the behaviour's init)",
         ['a float written to an angle', [BEGIN, ...collisionAt(MODEL_ADDRESS), field(SET_FLOAT, YAW_FIELD, 1), BEGIN_LOOP], /writes its angle/],
         ['a random angle', [BEGIN, ...collisionAt(MODEL_ADDRESS), field(RAND_RSHIFT, YAW_FIELD, 0), 0x00010000, BEGIN_LOOP], /command 0x13 at 0x\w+ writes its angle/],
         ['a move in a repeat', [BEGIN, ...collisionAt(MODEL_ADDRESS), 0x05000002, field(ADD_FLOAT, POS_Y, 1), 0x06000000, BEGIN_LOOP], /in a repeat/],
+        ['a native that turns it in a repeat', [BEGIN, ...collisionAt(MODEL_ADDRESS), 0x05000002, ...native(S.bhv_small_bomp_init), 0x06000000, BEGIN_LOOP], /moves it in a repeat/],
+        ['a drop to the floor in a repeat', [BEGIN, ...collisionAt(MODEL_ADDRESS), 0x05000002, DROP_TO_FLOOR, 0x06000000, BEGIN_LOOP], /DROP_TO_FLOOR at 0x\w+ is in a repeat/],
+        ['a native nobody read', [BEGIN, ...collisionAt(MODEL_ADDRESS), ...native(0x80300000), BEGIN_LOOP], /native 0x80300000 at 0x\w+ is unread/],
         ['an unknown command', [BEGIN, 0x38000000], /unknown command 0x38/],
         ['a return from no call', [BEGIN, RETURN], /returns from no call/],
         ['a jump out of segment 0x13', [BEGIN, ...goto(0x07000000)], /0x7000000 is not in segment 0x13/],
@@ -223,14 +258,20 @@ describe("which objects carry collision, and their pose (the behaviour's init)",
         expect(() => solid([script])).toThrow(error);
     });
 
+    it('refuses a moving pyramid wall of a position its init does not know', () => {
+        expect(() => solid([[BEGIN, ...collisionAt(MODEL_ADDRESS), ...native(S.bhv_ssl_moving_pyramid_wall_init), BEGIN_LOOP]], placed(0x13000000, 7))).toThrow(
+            /parameter 7, not a position/,
+        );
+    });
+
     it('places the model each solid object loads, and nothing for the rest', () => {
         const segments = new Map([
             [0x13, behaviours([BEGIN, ...collisionAt(MODEL_ADDRESS), BEGIN_LOOP], [BEGIN, BEGIN_LOOP])],
             [0x07, new Uint8Array([...new Uint8Array(0x100), ...MODEL])],
         ]);
-        const surfaces = placedObjectSurfaces([placed(0x13000000), placed(0x13000100)], segments);
+        const surfaces = placedObjectSurfaces([placed(0x13000000), placed(0x13000100)], segments, floorBelow);
         expect(surfaces).toHaveLength(4);
-        expect(() => placedObjectSurfaces([placed()], new Map())).toThrow(/behaviour segment \(0x13\) is not loaded/);
+        expect(() => placedObjectSurfaces([placed()], new Map(), floorBelow)).toThrow(/behaviour segment \(0x13\) is not loaded/);
     });
 });
 

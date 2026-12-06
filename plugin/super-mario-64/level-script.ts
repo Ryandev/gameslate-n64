@@ -79,6 +79,9 @@ const OFFSET_MASK = 0xffffff;
 const HALF_TURN = 0x8000;
 const HALF_TURN_DEG = 180;
 const BYTE = 0xff;
+/* level_cmd_place_object: acts 1..6 test bits 0..5 (1 << (gCurrActNum - 1)), so an object with
+ * none of them set is placed in no act */
+const ACT_BITS = 0x3f;
 /* spawn_objects_from_info: a behaviour parameter whose third byte is RESPAWN_INFO_DONT_RESPAWN
  * marks an object already killed or collected, which isn't spawned */
 const DONT_RESPAWN_MASK = C.RESPAWN_INFO_DONT_RESPAWN << 8;
@@ -234,7 +237,7 @@ const loadSegment = (rom: Rom, op: number, view: DataView) => {
 function placementOf(view: DataView): Placement | null {
     const acts = view.getUint8(2);
     const param = view.getUint32(16);
-    if (acts === 0 || (param & DONT_RESPAWN_MASK) === DONT_RESPAWN_MASK) return null;
+    if ((acts & ACT_BITS) === 0 || (param & DONT_RESPAWN_MASK) === DONT_RESPAWN_MASK) return null;
     /* C's integer division truncates toward zero, and the result is kept as an s16 */
     const angle = (at: number) => (Math.trunc((view.getInt16(at) * HALF_TURN) / HALF_TURN_DEG) << 16) >> 16;
     return {

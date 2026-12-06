@@ -188,3 +188,67 @@ export const waterLevelAt = (regions: readonly EnvironmentRegion[], x: number, z
 
 /** The poison gas's top over (x, z), as the game finds it, or null. */
 export const gasLevelAt = (regions: readonly EnvironmentRegion[], x: number, z: number) => levelAt(regions, 'gas', x, z);
+
+/* find_floor (surface_collision.c): outside ±LEVEL_BOUNDARY_MAX, or with no floor, the height is
+ * FLOOR_LOWER_LIMIT; a floor counts up to 78 above the point; an intangible floor is looked past
+ * from 200 below it */
+const LEVEL_BOUNDARY_MAX = 0x2000;
+const FLOOR_LOWER_LIMIT = -11000;
+const FLOOR_BUFFER = 78;
+const INTANGIBLE_STEP_DOWN = 200;
+const SURFACE_INTANGIBLE = 0x12;
+const SURFACE_CAMERA_BOUNDARY = 0x72;
+
+interface FloorPlane {
+    surface: Surface;
+    nx: number;
+    ny: number;
+    nz: number;
+    offset: number;
+}
+
+/* read_surface_data's unit normal and origin offset, in f32 */
+function planeOf(surface: Surface): FloorPlane {
+    const f = Math.fround;
+    const [[x1, y1, z1], [x2, y2, z2], [x3, y3, z3]] = surface.corners;
+    const [ax, ay, az] = [(y2 - y1) * (z3 - z2) - (z2 - z1) * (y3 - y2), (z2 - z1) * (x3 - x2) - (x2 - x1) * (z3 - z2), (x2 - x1) * (y3 - y2) - (y2 - y1) * (x3 - x2)];
+    const mag = f(1 / f(Math.sqrt(f(f(f(ax * ax) + f(ay * ay)) + f(az * az)))));
+    const [nx, ny, nz] = [f(ax * mag), f(ay * mag), f(az * mag)];
+    return { surface, nx, ny, nz, offset: f(-f(f(f(nx * x1) + f(ny * y1)) + f(nz * z1))) };
+}
+
+/**
+ * The floor height the game's find_floor gives at a point, over an area's static surfaces only:
+ * the first floor holding (x, z) in the partition's order (by its first vertex's height, highest
+ * first, then load order; not the highest floor) that is no more than 78 above y. Floors of
+ * objects (dynamic surfaces) aren't searched.
+ */
+export function staticFloorFinder(surfaces: readonly Surface[]): (x: number, y: number, z: number) => number {
+    const floors = surfaces
+        .filter(s => s.kind === 'floor' && s.type !== SURFACE_CAMERA_BOUNDARY)
+        .map(planeOf)
+        .sort((a, b) => b.surface.corners[0][1] - a.surface.corners[0][1]);
+    const s16 = (n: number) => (Math.trunc(n) << 16) >> 16;
+    const search = (x: number, y: number, z: number) => {
+        for (const p of floors) {
+            const [[x1, , z1], [x2, , z2], [x3, , z3]] = p.surface.corners;
+            if ((z1 - z) * (x2 - x1) - (x1 - x) * (z2 - z1) < 0) continue;
+            if ((z2 - z) * (x3 - x2) - (x2 - x) * (z3 - z2) < 0) continue;
+            if ((z3 - z) * (x1 - x3) - (x3 - x) * (z1 - z3) < 0) continue;
+            if (p.ny === 0) continue;
+            const height = Math.fround(-Math.fround(Math.fround(Math.fround(x * p.nx) + Math.fround(p.nz * z)) + p.offset) / p.ny);
+            if (y - (height - FLOOR_BUFFER) < 0) continue;
+            return p.surface.type === SURFACE_INTANGIBLE ? { height, intangible: true } : { height, intangible: false };
+        }
+        return null;
+    };
+    return (xPos, yPos, zPos) => {
+        /* find_floor truncates the point to TerrainData (s16) */
+        const [x, y, z] = [s16(xPos), s16(yPos), s16(zPos)];
+        if (Math.abs(x) >= LEVEL_BOUNDARY_MAX || Math.abs(z) >= LEVEL_BOUNDARY_MAX) return FLOOR_LOWER_LIMIT;
+        const found = search(x, y, z);
+        if (!found) return FLOOR_LOWER_LIMIT;
+        if (!found.intangible) return found.height;
+        return search(x, Math.trunc(found.height - INTANGIBLE_STEP_DOWN), z)?.height ?? found.height;
+    };
+}

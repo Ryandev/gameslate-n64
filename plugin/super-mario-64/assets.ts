@@ -1,7 +1,7 @@
 import type { AssetList, AssetOutput, InputFile } from '@gameslate/sdk';
 import type { AssetExtractor } from '@gameslate/sdk/plugin';
 import { peekBuildId, readRom, type Rom } from '../rom.js';
-import { readCollision } from './collision.js';
+import { readCollision, staticFloorFinder } from './collision.js';
 import { levelScripts, readLevel } from './level-script.js';
 import { findMacroPresets, findSpecialPresets } from './special-presets.js';
 import { MAPPED_LOCATIONS, SM64_LEVELS } from './levels.js';
@@ -75,7 +75,7 @@ export function sm64Extractor(): AssetExtractor {
                     return {
                         level,
                         area: a.index,
-                        surfaces: [...surfaces, ...placedObjectSurfaces(placements, data.segments)],
+                        surfaces: [...surfaces, ...placedObjectSurfaces(placements, data.segments, staticFloorFinder(surfaces))],
                         regions,
                         start: data.start?.area === a.index ? [data.start.x, data.start.y, data.start.z] : null,
                     };
