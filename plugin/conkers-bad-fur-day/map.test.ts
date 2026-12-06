@@ -529,6 +529,16 @@ describe("a Conker level's map (map.ts)", () => {
         expect(kinds([flat(0), flat(40, 0, 8)])).toEqual(['water', 'water']);
     });
 
+    it('keeps a hazard under water a hazard', () => {
+        const surface: WaterSurface = { source: 'prop', outline: [[0, 50, 0], [0, 50, 100], [100, 50, 0]] };
+        expect(levelSurfaces([flat(0, 0, 0xe)], [surface]).map(s => s.kind)).toEqual(['hazard']);
+    });
+
+    it('draws a level whose only floor is water', () => {
+        const { drawing: d } = levelToLocation({ id: 'x', name: 'X' }, level([flat(0, 0, 8)]));
+        expect(d.layers.map(l => l.fill)).toEqual([WATER_FILL]);
+    });
+
         it("draws a type 8 floor as water, and a zone only through the floors it holds: it's a volume, not a surface", () => {
         const deep: WaterSurface = { source: 'zone', zone: { ...ZONE, kind: ZONE_BOX, pos: [50, -100, 50], size: [200, 170, 200] }, surface: 70 };
         const kinds = (water: WaterSurface[], material = 0) => levelSurfaces([flat(0, 0, material), flat(0, 900)], water).map(s => s.kind);
@@ -661,6 +671,8 @@ const WITHOUT_MODELS = ['molehole', 'hits-test', 'warzone', 'missile-silo', 'dog
  * level names and their lava (WITH_HAZARDS).
  */
 const WET = ['harbour', 'outside-molehole', 'training'];
+/* which source wets each: water props, water zones, or the mesh's own type 8 surfaces */
+const WET_BY: Readonly<Record<string, readonly string[]>> = { harbour: ['prop', 'zone'], 'outside-molehole': ['prop'], training: ['prop', 'mesh'] };
 const DRY = ['volcano-inside', 'flame-tunnel'];
 /* where the game hurts Conker standing on a floor (surface type 0xE) */
 const WITH_HAZARDS = ['volcano-inside', 'flame-tunnel', 'volcano-race', 'mp-race', 'u-bend', 'raptor-nest'];
@@ -691,6 +703,18 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         }
     });
 
+    const wetBy = (slug: string) => {
+        const place = places.find(p => p.slug === slug);
+        if (!place) throw new Error(`${slug}: not a mapped place`);
+        const { triangles, water } = read(place.id);
+        const count = (w: WaterSurface[]) => levelSurfaces(triangles, w).filter(s => s.kind === 'water').length;
+        const mesh = count([]);
+        return [
+            ...(['prop', 'zone'] as const).filter(source => count(water.filter(w => w.source === source)) > mesh),
+            ...(mesh > 0 ? ['mesh'] : []),
+        ];
+    };
+
     it('draws water where the game has it and none where it has none', () => {
         const water = (slug: string) => {
             const floorplan = built.get(slug)?.find(o => o.kind === 'floorplan');
@@ -698,6 +722,13 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
             return floorplan.drawing.layers.filter(l => l.fill === WATER_FILL).reduce((n, l) => n + l.paths.length, 0);
         };
         for (const slug of WET) expect([slug, water(slug) > 0]).toEqual([slug, true]);
+        /* which source wets each: more water floors with it than with the mesh alone */
+        for (const [slug, sources] of Object.entries(WET_BY)) expect([slug, wetBy(slug)]).toEqual([slug, sources]);
+        /* each source on its own wets some place's floors: none reads as nothing */
+        const all = places.flatMap(p => wetBy(p.slug));
+        for (const source of ['prop', 'zone', 'mesh']) expect([source, all.includes(source)]).toEqual([source, true]);
+        const read_ = places.flatMap(p => read(p.id).water.map(w => w.source));
+        expect([read_.includes('prop'), read_.includes('zone')]).toEqual([true, true]);
         for (const slug of DRY) expect([slug, water(slug)]).toEqual([slug, 0]);
         /* every prop surface read is a real point, and every zone stands taller than its base */
         for (const place of places) {

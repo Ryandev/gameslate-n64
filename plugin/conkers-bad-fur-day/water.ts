@@ -144,7 +144,10 @@ export function propWater(objects: readonly ObjectSpawn[], list: ObjectList, lev
 
 /*
  * Whether a zone holds a point standing on a floor (zone_isOutside without its margin; flag 1's
- * "only near the ground" holds for a point on a floor). The point is taken into the zone's frame:
+ * "only near the ground" holds for a point on a floor).
+ * zone_updateActor first tests the point against zone_computeBounds' box, which turns a cylinder
+ * by any angle; zone_isOutside then turns one only past +0.01 degrees. The two differ only for a
+ * cylinder with a negative pitch or yaw, which no US water zone has, so the box is left out. The point is taken into the zone's frame:
  * by yaw about y, then by pitch about the turned x. A cylinder turns only past 0.01 degrees.
  */
 export function zoneHolds(z: TriggerZone, [x, y, zz]: Vec3): boolean {

@@ -24,7 +24,8 @@ import type { WaterSurface } from './water.js';
  * on it a water height at or over it, from the water props, the water zones or the mesh's surface
  * type 8, and the water props' own surfaces are drawn at their heights. A zone is only a volume
  * that sets the height for whoever is inside, not a surface, so it shows through the floors it
- * covers. Water sits under the ground and hazards of its height band.
+ * covers. Water sits under the ground and hazards of its height band. A hazard floor stays a
+ * hazard under water: it still hurts Conker standing on it, which is what the map warns of.
  *
  * A level is one place with no rooms the game tells apart, so it is one layer.
  *
@@ -96,7 +97,17 @@ interface Fill {
     outline: ConkerTriangle['corners'];
 }
 
-const fillOf = (s: ConkerSurface): Fill[] => (s.kind === 'floor' || s.kind === 'hazard' || s.kind === 'water' ? [{ kind: s.kind, outline: s.corners }] : []);
+function fillOf(s: ConkerSurface): Fill[] {
+    switch (s.kind) {
+        case 'floor':
+        case 'hazard':
+        case 'water':
+            return [{ kind: s.kind, outline: s.corners }];
+        case 'wall':
+        case 'ceiling':
+            return [];
+    }
+}
 const meanY = (f: Fill) => f.outline.reduce((sum, v) => sum + v[1], 0) / f.outline.length;
 const plain = (v: Vec3): PlanePoint => [v[0], v[1], v[2]];
 const outlinePath = (p: Projection, outline: readonly Vec3[]) => `M${outline.map(v => svgAt(p, plain(v))).join('L')}Z`;

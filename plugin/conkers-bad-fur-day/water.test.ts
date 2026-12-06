@@ -173,6 +173,9 @@ describe('whether a zone holds a point (zone_isOutside)', () => {
         ['a box: inside', { kind: BOX }, near(290, 200, 190), true],
         ['a box: past its z half extent', { kind: BOX }, near(0, 200, 210), false],
         ['a box: on its base', { kind: BOX }, near(0, 0, 0), false],
+        /* pitched 30°, the box leans toward +z: a point 441 along z and 184 up is 290 along it and 380 up it */
+        ['an upright box misses a point the pitched one holds', { kind: BOX, size: [300, 400, 300] }, near(0, 184, 441), false],
+        ['a pitched box', { kind: BOX, size: [300, 400, 300], pitchDeg: 30 }, near(0, 184, 441), true],
         ['a box turned 90°: its x extent along z', { kind: BOX, yawDeg: 90 }, near(0, 200, 250), true],
         ['a box turned 90°: its z extent along x', { kind: BOX, yawDeg: 90 }, near(250, 200, 0), false],
         /* x' = dx cos − dz sin, z' = dz cos + dx sin: at 30° the point (100, 230) has z' 249, past 200; at −30° z' is 149 */
@@ -216,6 +219,7 @@ describe('the water height the floor probe gives (collision_findFloorCore)', () 
         ['a prop under the floor: the height is still the prop, under Conker', 0, [], [prop(-50)], -50],
         ['a prop over the nearest ceiling is shut out', 0, [ceiling(40)], [prop(50)], null],
         ['a prop under the nearest ceiling', 0, [ceiling(60)], [prop(50)], 50],
+        ['a prop at the nearest ceiling is shut out', 0, [ceiling(50)], [prop(50)], null],
         ['a face down at the point itself is not over it', 0, [ceiling(0)], [prop(50)], 50],
         ['a type 8 ceiling: under water', 0, [ceiling(60, 8)], [], 10000],
         ['type 8 under other bits (0x28)', 0, [ceiling(60, 0x28)], [], 10000],
