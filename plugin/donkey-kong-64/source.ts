@@ -295,7 +295,13 @@ function readRaw(memory: GameMemory): Dk64Raw | null {
     };
     /* the table is cleared and refilled at each map load (actorInit): read it only in play */
     const playing = raw.map !== TEST_MAP && inPlay(raw, getWorld(raw.world));
-    return playing ? { ...raw, actors: readActorSlots(memory) } : raw;
+    if (!playing) return raw;
+    const actors = readActorSlots(memory);
+    /* a map load between the map read and the table's would put the new map's actors on the old
+     * one, ids and all: they are unknown this poll */
+    const mapAfter = memory.read(at(S.gCurrentMap), 4);
+    if (!mapAfter) return null;
+    return { ...raw, actors: mapAfter.readInt32BE(0) === mapId ? actors : null };
 }
 
 export const dk64Source: GamePlugin = {

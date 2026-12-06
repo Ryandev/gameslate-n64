@@ -249,6 +249,8 @@ describe('Donkey Kong 64', () => {
         c.writeFloat(actor + O['Actor.y'], 25);
         c.writeFloat(actor + O['Actor.z'], 1400);
         c.write(actor + O['Actor.yaw'], 2, 0x800);
+        /* an empty actor table, as actorTableClear leaves it: the -1 that ends it */
+        c.write(S.gActorTable, 4, -1);
         /* file 2 saved into sector 1, holding Key 8 (flag 0x17C) */
         c.write(S.gModelCountTotal, 2, US_MODELS);
         c.write(S.gEepromCurrentSlot, 1, 2);
@@ -260,6 +262,8 @@ describe('Donkey Kong 64', () => {
             position: { x: -300, y: 25, z: 1400, headingDeg: 180 },
             counters: { kong: C.CHARACTER_CHUNKY, health: 7, healthMax: 8, ammo: 100, coins: 321, goldenBananas: 4, keys: 1 },
             inventory: ['key-8'],
+            enemies: [],
+            npcs: [],
         });
     });
 

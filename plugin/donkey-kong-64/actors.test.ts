@@ -118,29 +118,42 @@ describe('Donkey Kong 64 actor memory', () => {
         ]);
     });
 
-    it('reads the count and the used words, each actor once, then the count and words again', () => {
+    it('reads the count and the used words with the -1 after them, each actor once, then the count and words again', () => {
         const c = withActors([
             { type: KREMLING, id: 1, at: [1, 2, 3] },
             { type: CRANKY, id: 2, at: [4, 5, 6] },
         ]);
         const sizes: number[] = [];
         readActorSlots({ ...c.memory, read: (address, n) => (sizes.push(n), c.memory.read(address, n)) });
-        expect(sizes).toEqual([2, 2 * 4, WINDOW, WINDOW, 2, 2 * 4]);
+        expect(sizes).toEqual([2, 3 * 4, WINDOW, WINDOW, 2, 3 * 4]);
         expect(WINDOW).toBe(0x94);
     });
 
-    it('reads only the count from an empty table, and reads no actors', () => {
+    it('reads only the count and the -1 from an empty table, and reads no actors', () => {
         const c = withActors([]);
         const sizes: number[] = [];
         expect(readActorSlots({ ...c.memory, read: (address, n) => (sizes.push(n), c.memory.read(address, n)) })).toEqual([]);
-        expect(sizes).toEqual([2, 2]);
+        expect(sizes).toEqual([2, 4, 2, 4]);
     });
 
-    it('reads only the counted words, not a stale pointer past them', () => {
+    it('reads only the counted words and the -1, not a stale pointer past them', () => {
         const c = withActors([{ type: KREMLING, id: 1, at: [1, 2, 3] }]);
         writeActor(c, actorAt(1), { type: CRANKY, id: 2, at: [0, 0, 0] });
-        c.write(S.gActorTable + 4, 4, actorAt(1));
+        c.write(S.gActorTable + 2 * 4, 4, actorAt(1));
         expect(readActorSlots(c.memory)).toHaveLength(1);
+    });
+
+    it('reads again over a count caught in the recount, whose next word is a pointer, not the -1', () => {
+        const c = withActors([
+            { type: KREMLING, id: 1, at: [1, 2, 3] },
+            { type: CRANKY, id: 2, at: [4, 5, 6] },
+        ]);
+        /* actorTableSort has zeroed gActorTableCount and counted one word back */
+        c.write(S.gActorTableCount, 2, 1);
+        const counted = () => c.write(S.gActorTableCount, 2, 2);
+        expect(readActorSlots(changing(c.memory, COUNT, new Map([[2, counted]])))?.map(s => s.instanceId)).toEqual([1, 2]);
+        c.write(S.gActorTableCount, 2, 1);
+        expect(() => readActorSlots(c.memory)).toThrow(/word 1 past the count is 0x80400400, not the -1 that ends it/);
     });
 
     it('reads again when an allocation lands between its reads, and gets the new actor', () => {
@@ -152,6 +165,17 @@ describe('Donkey Kong 64 actor memory', () => {
         };
         const slots = readActorSlots(changing(c.memory, COUNT, new Map([[1, spawn]])));
         expect(slots?.map(s => s.actorType)).toEqual([KREMLING, CRANKY]);
+    });
+
+    it('reads again when an insert has written its word past the count, and gets the actor once the count follows', () => {
+        const c = withActors([{ type: KREMLING, id: 1, at: [1, 2, 3] }]);
+        writeActor(c, actorAt(7), { type: CRANKY, id: 2, at: [0, 0, 0] });
+        /* actorTableClear's -1 two words in, which ends the table once the new word is in */
+        c.write(S.gActorTable + 2 * 4, 4, -1);
+        /* actorTableInsert: gActorTable[gActorTableCount++] = actor, the word under the first sample */
+        const word = () => c.write(S.gActorTable + 4, 4, actorAt(7));
+        const count = () => c.write(S.gActorTableCount, 2, 2);
+        expect(readActorSlots(changing(c.memory, COUNT, new Map([[1, word], [3, count]])))?.map(s => s.instanceId)).toEqual([1, 2]);
     });
 
     it('reads again when a free lands between its reads, and leaves the freed actor out', () => {
@@ -190,7 +214,8 @@ describe('Donkey Kong 64 actor memory', () => {
         const lines: string[] = [];
         const memory = { ...changing(c.memory, COUNT, new Map([[1, grow], [3, shrink]])), log: (line: string) => lines.push(line) };
         expect(readActorSlots(memory)).toBeNull();
-        expect(lines).toEqual(['actors unknown this poll: the actor table changed under 3 samples']);
+        /* the last sample was impossible, not moved: its reason is the one logged */
+        expect(lines).toEqual(['actors unknown this poll: the actor table actor 0 has no finite position']);
     });
 
     it('counts impossible samples only since the last change: odd, changed, odd is unknown, not a throw', () => {
@@ -201,12 +226,15 @@ describe('Donkey Kong 64 actor memory', () => {
         expect(readActorSlots(changing(c.memory, COUNT, new Map([[3, grow]])))).toBeNull();
     });
 
-    it('gives the actors up as unknown, not as none, when the table changes under every read', () => {
+    it('gives the actors up as unknown, not as none, when the table changes under every read, and logs the churn', () => {
         const c = withActors([{ type: KREMLING, id: 1, at: [1, 2, 3] }]);
+        const lines: string[] = [];
         writeActor(c, actorAt(7), { type: CRANKY, id: 2, at: [0, 0, 0] });
         const grow = () => writeTable(c, [actorAt(0), actorAt(7)]);
         const shrink = () => writeTable(c, [actorAt(0)]);
-        expect(readActorSlots(changing(c.memory, COUNT, new Map([[1, grow], [3, shrink], [5, grow]])))).toBeNull();
+        const memory = { ...changing(c.memory, COUNT, new Map([[1, grow], [3, shrink], [5, grow]])), log: (line: string) => lines.push(line) };
+        expect(readActorSlots(memory)).toBeNull();
+        expect(lines).toEqual(['actors unknown this poll: the actor table changed under 3 samples']);
     });
 
     it('throws when the samples since the table last changed were all impossible', () => {
@@ -372,6 +400,38 @@ describe('Donkey Kong 64 actors in a poll', () => {
         expect(state).toMatchObject({ phase: 'in_stage', locationId: 'jungle-japes', position: { x: 0 } });
         expect(state).not.toHaveProperty('enemies');
         expect(state).not.toHaveProperty('npcs');
+    });
+
+    it("leaves them out, as unknown, when the map changes under the table's read, and keeps the rest", () => {
+        const c = twoActors();
+        /* the next map's actorInit has refilled the table by the time it is read */
+        const load = () => c.write(S.gCurrentMap, 4, C.MAP_BATTLE_ARENA);
+        const state = poll(changing(c.memory, COUNT, new Map([[0, load]])));
+        expect(state).toMatchObject({ phase: 'in_stage', locationId: 'jungle-japes', position: { x: 0 } });
+        expect(state).not.toHaveProperty('enemies');
+        expect(state).not.toHaveProperty('npcs');
+    });
+
+    it('reads no table before boot loads the first map, where gCurrentMap is still the 0 of BSS', () => {
+        const c = console64('NDOE.0');
+        /* zeroed memory reads as in play (GAME_MODE_PLAY is 0): only the map stands between the poll and the table */
+        c.write(S.gGameMode, 1, C.GAME_MODE_PLAY);
+        c.write(S.gActorTableCount, 2, -5);
+        const addresses: bigint[] = [];
+        expect(poll({ ...c.memory, read: (a, n) => (addresses.push(a), c.memory.read(a, n)) })).toBeNull();
+        expect(addresses).not.toContain(BigInt(S.gActorTableCount));
+    });
+
+    it('sends them in multiplayer too: the arenas have their own characters to show', () => {
+        const c = twoActors();
+        c.write(S.gCurrentMap, 4, C.MAP_BATTLE_ARENA);
+        c.write(S.gMapHubWorldIndex + C.MAP_BATTLE_ARENA, 1, 10);
+        c.write(S.gPlayerCount, 1, 2);
+        expect(poll(c.memory)).toMatchObject({
+            variant: 'multiplayer',
+            enemies: [{ id: 'actor-3', label: 'Kremling' }],
+            npcs: [{ id: 'actor-4', label: 'Diddy Kong' }],
+        });
     });
 });
 

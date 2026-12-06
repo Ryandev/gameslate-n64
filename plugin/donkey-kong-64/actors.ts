@@ -201,22 +201,32 @@ function slotsProblem(slots: readonly Dk64ActorSlot[]): string | null {
     return null;
 }
 
+/* actorTableClear fills the table with -1, and actorTableSort counts up to the first one */
+const END_WORD = 0xffffffff;
+
 interface Table {
     count: number;
     pointers: number[];
+    /** the word at index `count`, the -1 that ends a table below capacity; null for a full or impossible count */
+    end: number | null;
 }
 
 function readTable(memory: GameMemory): Table {
     const head = memory.read(BigInt(S.gActorTableCount), 2);
     if (!head) throw new Error("DK64's gActorTableCount doesn't read");
     const count = head.readInt16BE(0);
-    if (count <= 0 || count > ACTOR_TABLE_CAPACITY) return { count, pointers: [] };
-    const words = memory.read(BigInt(S.gActorTable), count * 4);
+    if (count < 0 || count > ACTOR_TABLE_CAPACITY) return { count, pointers: [], end: null };
+    const ended = count < ACTOR_TABLE_CAPACITY;
+    const words = memory.read(BigInt(S.gActorTable), (ended ? count + 1 : count) * 4);
     if (!words) throw new Error(`DK64's ${count}-word gActorTable doesn't read`);
-    return { count, pointers: Array.from({ length: count }, (_, i) => words.readUInt32BE(i * 4)) };
+    return {
+        count,
+        pointers: Array.from({ length: count }, (_, i) => words.readUInt32BE(i * 4)),
+        end: ended ? words.readUInt32BE(count * 4) : null,
+    };
 }
 
-const sameTable = (a: Table, b: Table) => a.count === b.count && a.pointers.every((p, i) => p === b.pointers[i]);
+const sameTable = (a: Table, b: Table) => a.count === b.count && a.end === b.end && a.pointers.every((p, i) => p === b.pointers[i]);
 
 type Sample = { kind: 'read'; slots: Dk64ActorSlot[] } | { kind: 'moved' } | { kind: 'odd'; why: string };
 
@@ -235,7 +245,9 @@ function sampleOnce(memory: GameMemory): Sample {
     if (table.count < 0 || table.count > ACTOR_TABLE_CAPACITY) {
         why = `holds ${table.count} actors, outside 0-${ACTOR_TABLE_CAPACITY}`;
     } else {
-        why = tableProblem(table.pointers);
+        /* actorTableSort zeroes the count and counts back up: a read inside that loop sees a
+         * short count whose next word is a live pointer, not the -1 */
+        why = table.end !== null && table.end !== END_WORD ? `word ${table.count} past the count is ${hex(table.end)}, not the -1 that ends it` : tableProblem(table.pointers);
         if (why === null) {
             slots = readSlots(memory, table.pointers);
             why = slotsProblem(slots);
@@ -246,8 +258,8 @@ function sampleOnce(memory: GameMemory): Sample {
 }
 
 /**
- * The allocated actors, sampled like a seqlock: the count and the table, each actor, then the
- * count and the table again. A sample the game changed under it (an allocation or a free, which
+ * The allocated actors, sampled like a seqlock: the count and the table (with the -1 after it),
+ * each actor, then the count and the table again. A sample the game changed under it (an allocation or a free, which
  * re-sort the table) or one with an impossible value (a table mid-sort, an actor still being
  * written) is retried. Throws when the samples since the table last changed were all impossible,
  * at least two of them; otherwise, out of attempts, the actors are unknown (null).
@@ -261,6 +273,6 @@ export function readActorSlots(memory: GameMemory): Dk64ActorSlot[] | null {
     }
     const last = sinceMove[sinceMove.length - 1];
     if (sinceMove.length >= STEADY_ODD_SAMPLES && last !== undefined) throw new Error(`DK64's actor table ${last}`);
-    memory.log?.(`actors unknown this poll: the actor table changed under ${ACTOR_READ_ATTEMPTS} samples`);
+    memory.log?.(`actors unknown this poll: the actor table ${last ?? `changed under ${ACTOR_READ_ATTEMPTS} samples`}`);
     return null;
 }
