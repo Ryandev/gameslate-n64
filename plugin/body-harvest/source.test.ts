@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C, OFFSETS, SIZES, SYMBOLS } from './addresses.js';
 import { MISSION_SETS } from './mission-sets.js';
 import { bodyHarvestPack, placeName, statusStrip } from './pack.js';
-import { ALIEN_TYPE_COUNT, bodyHarvestSource, bodyHarvestState, LEVELS, MODES, UNDESCRIBED, type BodyHarvestAlien, type BodyHarvestRaw } from './source.js';
+import { ALIEN_TYPE_COUNT, bodyHarvestSource, bodyHarvestState, LEVELS, MODES, UNDESCRIBED, withHeldMissions, type BodyHarvestAlien, type BodyHarvestRaw } from './source.js';
 import { console64 } from '../fake-console.js';
 
 /* where a vehicle stands, for the tests about hit points */
@@ -207,9 +207,8 @@ describe('Body Harvest', () => {
         expect(() => bodyHarvestSource.createSession(c.memory)?.poll()).toThrow(/D_80052B34 is 0x80fffff0, not a readable VehicleInstance/);
     });
 
-    it("polls the level's mission words, each its own word, in play and its pauses only", () => {
+    it("polls the level's mission words, each its own word, in every mode of play and its pauses", () => {
         const c = console64('NBHE.0');
-        c.write(SYMBOLS.gameplayMode, 4, C.GAMEPLAY_MODE_NORMAL);
         c.write(SYMBOLS.currentLevel, 4, C.LEVEL_GREECE);
         /* bits 0, 9 and 23: a byte each, so a word read the wrong way round or a byte off moves them */
         c.write(SYMBOLS.D_8004D150, 4, 0x00800000);
@@ -220,21 +219,56 @@ describe('Body Harvest', () => {
             [MISSION_SETS.completed]: [0x01, 0x02, 0, 0],
             [MISSION_SETS.failed]: [0x04, 0, 0, 0x80],
         };
-        expect(bodyHarvestSource.createSession(c.memory)?.poll()?.flagSets).toEqual(sets);
-        c.write(SYMBOLS.gameplayMode, 4, C.GAMEPLAY_MODE_PAUSE_MENU);
-        expect(bodyHarvestSource.createSession(c.memory)?.poll()?.flagSets).toEqual(sets);
-        /* loading, cutscenes and the frontend: the words may be the last level's, or not yet set */
-        for (const mode of [C.GAMEPLAY_MODE_LOADING_LEVEL, C.GAMEPLAY_MODE_LEVEL_START_CUTSCENE, C.GAMEPLAY_MODE_END_OF_LEVEL, C.GAMEPLAY_MODE_FRONTEND]) {
+        const vouching = [...MODES].filter(([, phase]) => phase === 'in_stage' || phase === 'paused').map(([mode]) => mode);
+        expect(vouching.length).toBe(7);
+        for (const mode of vouching) {
+            c.write(SYMBOLS.gameplayMode, 4, mode);
+            expect(bodyHarvestSource.createSession(c.memory)?.poll()?.flagSets, `mode ${mode}`).toEqual(sets);
+        }
+        /* with nothing held (a fresh session), the rest don't read them: the words may be the last level's, or not yet set */
+        for (const mode of [...MODES.keys()].filter(m => !vouching.includes(m))) {
             c.write(SYMBOLS.gameplayMode, 4, mode);
             expect(bodyHarvestSource.createSession(c.memory)?.poll()?.flagSets, `mode ${mode}`).toBeUndefined();
         }
     });
 
-    it("leaves the mission words out where they don't vouch, even when read", () => {
-        const missions = { active: 1, completed: 2, failed: 4 };
-        expect(bodyHarvestState(raw({ missions }), 0).flagSets?.[MISSION_SETS.completed]).toEqual([2, 0, 0, 0]);
-        expect(bodyHarvestState(raw({ mode: C.GAMEPLAY_MODE_LOADING_LEVEL, missions }), 0).flagSets).toBeUndefined();
-        expect(bodyHarvestState(raw({ mode: C.GAMEPLAY_MODE_FRONTEND, missions }), 0).flagSets).toBeUndefined();
+    const PLAYED = { active: 1, completed: 2, failed: 4 };
+    const held = { level: C.LEVEL_GREECE, words: PLAYED };
+    it.each([
+        ['words read in play: kept, and held', raw({ missions: PLAYED }), null, PLAYED, held],
+        ['loading the same level, held: the held words', raw({ mode: C.GAMEPLAY_MODE_LOADING_LEVEL }), held, PLAYED, held],
+        ['the score screen, held: the held words', raw({ mode: C.GAMEPLAY_MODE_END_OF_LEVEL }), held, PLAYED, held],
+        ['loading the next level: none, the hold dropped', raw({ mode: C.GAMEPLAY_MODE_LOADING_LEVEL, level: C.LEVEL_JAVA }), held, null, null],
+        ['the frontend, same level: none, the hold dropped', raw({ mode: C.GAMEPLAY_MODE_FRONTEND }), held, null, null],
+        ['loading with nothing held: none', raw({ mode: C.GAMEPLAY_MODE_LOADING_LEVEL }), null, null, null],
+    ])('holds the mission words: %s', (_, r, hold, missions, next) => {
+        const out = withHeldMissions(r, hold);
+        expect([out.raw.missions, out.hold]).toEqual([missions, next]);
+    });
+
+    it('streams held words between play and the next level, and none past the frontend', () => {
+        const c = console64('NBHE.0');
+        c.write(SYMBOLS.currentLevel, 4, C.LEVEL_GREECE);
+        c.write(SYMBOLS.gameplayMode, 4, C.GAMEPLAY_MODE_NORMAL);
+        c.write(SYMBOLS.missionCompleteSet, 4, 0x2);
+        const session = bodyHarvestSource.createSession(c.memory);
+        const completed = () => session?.poll()?.flagSets?.[MISSION_SETS.completed];
+        expect(completed()).toEqual([2, 0, 0, 0]);
+        /* the score screen after a beacon section: the words aren't read there, the held ones stand */
+        c.write(SYMBOLS.gameplayMode, 4, C.GAMEPLAY_MODE_END_OF_LEVEL);
+        c.write(SYMBOLS.missionCompleteSet, 4, 0xff);
+        expect(completed()).toEqual([2, 0, 0, 0]);
+        /* the frontend drops them, so the same level loaded from it (a save, say) starts unknown */
+        c.write(SYMBOLS.gameplayMode, 4, C.GAMEPLAY_MODE_FRONTEND);
+        expect(completed()).toBeUndefined();
+        c.write(SYMBOLS.gameplayMode, 4, C.GAMEPLAY_MODE_LOADING_LEVEL);
+        expect(completed()).toBeUndefined();
+        /* play again, then the next level: dropped on the level change */
+        c.write(SYMBOLS.gameplayMode, 4, C.GAMEPLAY_MODE_NORMAL);
+        expect(completed()).toEqual([0xff, 0, 0, 0]);
+        c.write(SYMBOLS.gameplayMode, 4, C.GAMEPLAY_MODE_LOADING_LEVEL);
+        c.write(SYMBOLS.currentLevel, 4, C.LEVEL_JAVA);
+        expect(completed()).toBeUndefined();
     });
 
     it("refuses mission words that don't read in a mode that vouches for them", () => {

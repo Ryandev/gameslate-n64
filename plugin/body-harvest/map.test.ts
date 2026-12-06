@@ -243,7 +243,8 @@ describe.runIf(ROM_PATH)('a Body Harvest US ROM', () => {
             const ram = new Uint8Array(fs.readFileSync(path.join(SNAPSHOTS ?? '', frame, 'rdram.bin')));
             const state = bodyHarvestSource.createSession(rdramMemory(ram))?.poll();
             if (!state?.flagSets) continue;
-            const level = [...LEVELS].find(([, id]) => id === state.locationId)?.[0] ?? 0;
+            const level = [...LEVELS].find(([, id]) => id === state.locationId)?.[0];
+            if (level === undefined) throw new Error(`${frame}: mission words streamed at ${state.locationId}, not a level`);
             const { ground: g, tablesAt } = readLevel(rom, level);
             const tables = readLevelTables(rom, tablesAt);
             const missions = readMissionMap(tables.missions);
@@ -258,7 +259,8 @@ describe.runIf(ROM_PATH)('a Body Harvest US ROM', () => {
         }
         /* WMJ's level-1 replay: eight of Greece's missions completed, none failed; the three with
          * targets (ordinals 2, 15 and 16) not finished, 16 started at frame 47382 */
-        expect([ever.completed.toString(2), ever.failed, ever.active & (1 << 16)]).toEqual(['11101000000011000001001', 0, 1 << 16]);
+        const word = (bits: number[]) => bits.reduce((w, b) => (w | (1 << b)) >>> 0, 0);
+        expect([ever.completed, ever.failed, ever.active & (1 << 16)]).toEqual([word([0, 3, 9, 10, 18, 20, 21, 22]), 0, 1 << 16]);
         const results = new Set(targets.values());
         expect([...results]).toEqual(['unmet']);
         expect(targets.size).toBe(3 * new Set([...targets.keys()].map(k => k.split(' ')[0])).size);

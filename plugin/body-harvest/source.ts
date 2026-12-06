@@ -101,7 +101,7 @@ export interface BodyHarvestRaw {
     vehicle: BodyHarvestVehicle | null;
     /** the used alien slots, read only where the vehicle is (in play and its pauses) */
     aliens: BodyHarvestAlien[];
-    /** the mission words, read only in play and its pauses (null elsewhere) */
+    /** the mission words: read in play and its pauses, else held from there (withHeldMissions), else null */
     missions: BodyHarvestMissionWords | null;
 }
 
@@ -163,7 +163,7 @@ export function bodyHarvestState(raw: BodyHarvestRaw, asOf: number): GameState {
         provenance: { source: 'ram', asOf },
         position: vehicle ? positionOf(vehicle) : null,
         ...(live ? actorsOf(raw.aliens) : {}),
-        ...(live && raw.missions ? { flagSets: missionFlagSets(raw.missions) } : {}),
+        ...(raw.missions ? { flagSets: missionFlagSets(raw.missions) } : {}),
         inventory: [],
         objectives: {},
         flags: {},
@@ -171,6 +171,24 @@ export function bodyHarvestState(raw: BodyHarvestRaw, asOf: number): GameState {
         locationId: place,
         counters: vehicle ? { hitPoints: vehicle.hitPoints, onFoot: vehicle.typeIndex === C.VEHICLE_TYPE_ON_FOOT ? 1 : 0 } : {},
     };
+}
+
+/** The last mission words read in play, and the level they're from. */
+export interface MissionHold {
+    level: number;
+    words: BodyHarvestMissionWords;
+}
+
+/*
+ * Loading, cutscenes and the score screen don't vouch for the words, but nothing changes them there
+ * that play won't show next: a new level clears them first (and changes currentLevel), and the
+ * frontend may load a save. So the last words read in play stand in until the level changes or the
+ * frontend shows, and are dropped then.
+ */
+export function withHeldMissions(raw: BodyHarvestRaw, hold: MissionHold | null): { raw: BodyHarvestRaw; hold: MissionHold | null } {
+    if (raw.missions) return { raw, hold: { level: raw.level, words: raw.missions } };
+    if (!hold || hold.level !== raw.level || raw.mode === C.GAMEPLAY_MODE_FRONTEND) return { raw, hold: null };
+    return { raw: { ...raw, missions: hold.words }, hold };
 }
 
 /* before the boot code clears and sets them, both words read 0: no mode is 0 with no level */
@@ -244,13 +262,18 @@ export const bodyHarvestSource: GamePlugin = {
     /* found by its ROM on an emulator's command line */
     supportedBuildIds: new Map([['NBHE.0', { region: 'body-harvest-us (bodyharvest-decomp, matching sha1)' }]]),
     executableHints: [],
-    createSession: memory => ({
-        poll: () => {
-            const raw = readRaw(memory);
-            if (raw === null) return null;
-            if (raw.mode === BEFORE_BOOT.mode && raw.level === BEFORE_BOOT.level) return null;
-            return bodyHarvestState(raw, Date.now());
-        },
-        close: () => undefined,
-    }),
+    createSession: memory => {
+        let hold: MissionHold | null = null;
+        return {
+            poll: () => {
+                const read = readRaw(memory);
+                if (read === null) return null;
+                if (read.mode === BEFORE_BOOT.mode && read.level === BEFORE_BOOT.level) return null;
+                const held = withHeldMissions(read, hold);
+                hold = held.hold;
+                return bodyHarvestState(held.raw, Date.now());
+            },
+            close: () => undefined,
+        };
+    },
 };
