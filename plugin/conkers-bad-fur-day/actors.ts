@@ -17,7 +17,8 @@ import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.j
  * - actors dying or on their way out (DYING_TYPES), such as the two halves effect_killAndSplitActor
  *   leaves (it turns the victim to ACTOR_TYPE_SPIN_DOWN and allocs a copy of that type);
  * - attached actors (attach_char set): the parts collision_createChildObject hangs on a parent,
- *   weapon props and carried actors, which go where their holder goes;
+ *   weapon props, carried actors (Heinrich too, while Conker holds him) and actors a level
+ *   script links to an object, which go where their holder goes;
  * - a mount while ridden (ACTOR_TYPE_MOUNT with `lifting` >= 100: actor_seatRider records the
  *   rider as its slot + 100), which sits under the rider.
  * Torn reads: collision_spawnObject clears the slot (model 0xFF), sets `type` and the position,
