@@ -162,13 +162,13 @@ const entranceLandmarks = (spawns: readonly SpawnPoint[]): MapLandmark[] =>
 
 /*
  * A pin per place cash stands, with how many records stand there (a script brings several out at
- * one spot). No per-wad flag exists to mark one taken: the records are the level's, reloaded with
+ * one spot); records out from the start and records a task brings out are pinned apart. No per-wad flag exists to mark one taken: the records are the level's, reloaded with
  * it, and which task's script brings each out isn't read, so a wad has no collected state.
  */
 function cashLandmarks(cash: readonly CashRecord[]): MapLandmark[] {
     const spots = new Map<string, CashRecord[]>();
     for (const c of cash) {
-        const key = `${c.x},${c.y},${c.z}`;
+        const key = `${c.x},${c.y},${c.z},${c.removed}`;
         spots.set(key, [...(spots.get(key) ?? []), c]);
     }
     return [...spots.values()].map(records => {
@@ -180,7 +180,7 @@ function cashLandmarks(cash: readonly CashRecord[]): MapLandmark[] {
             world: [first.x, first.y, first.z],
             kind: 'poi',
             category: PIN_CATEGORIES.cash,
-            context: 'Not out when the level loads: a task brings it out.',
+            context: first.removed ? 'Not out when the level loads: a task brings it out.' : 'Out from the start.',
         };
     });
 }

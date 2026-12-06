@@ -150,7 +150,9 @@ function placedCounters(raw: ConkerRaw): Record<string, number> {
     /* in multiplayer the score is kills and points, not cash */
     if (raw.multiplayer) return counts;
     if (!raw.taskBits) throw new Error('Conker is placed but the task bits, which the HUD reads, were not');
-    return { ...counts, cash: hudCash(raw.score, raw.taskBits, raw.raceCashScale, raw.cutsceneState, raw.cutsceneCashOffset) };
+    const cash = hudCash(raw.score, raw.taskBits, raw.raceCashScale, raw.cutsceneState, raw.cutsceneCashOffset);
+    /* the HUD draws no cash at 0 or below: none is sent, as in multiplayer */
+    return cash === null ? counts : { ...counts, cash };
 }
 
 function locationOf(mode: Mode, lvl: ReturnType<typeof getLevel>): string {

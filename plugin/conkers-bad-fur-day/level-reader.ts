@@ -20,8 +20,9 @@ import { propWater, readObjectSpawns, readTriggerZones, zoneWater, type TriggerZ
  *   bank 0x0C's entry 2, zone_loadObjects bank 0x0C's entry 5. A missing file gives the game none.
  * - the same two object lists' solid collision, level_buildCollisionTris' map 2 (objects.ts).
  * - the cash: level_loadSpawnTable's records (bank 0x0E's file for the level) of the two cash
- *   models, MODEL_MONEY and MODEL_MONEY_ALTERNATE. Every one in the US ROM is `removed`: the game
- *   doesn't spawn it as the level loads (collision_trySpawnRecord), a task's script brings it out.
+ *   models, MODEL_MONEY and MODEL_MONEY_ALTERNATE, with `removed`: a record whose `removed` is 1 the
+ *   game doesn't spawn as the level loads (collision_trySpawnRecord) until a task's script brings
+ *   it out. Every one in the US ROM is (the ROM-gated census).
  * - the context pads: ZONE_TYPE_CONTEXT zones of the zone file, where standing gives Conker's B
  *   button its context (zone_updateActor, text_queueObjectText). An `inactive` one is off until a
  *   script turns it on.
@@ -52,6 +53,8 @@ export interface CashRecord {
     x: number;
     y: number;
     z: number;
+    /** `removed` 1: not spawned as the level loads */
+    removed: boolean;
 }
 
 /** a context zone: its index in the zone file, its base, and whether it starts off */
@@ -66,6 +69,8 @@ export interface ContextPad {
 const CASH_MODELS: ReadonlySet<number> = new Set([C.MODEL_MONEY, C.MODEL_MONEY_ALTERNATE]);
 /* TriggerZone.kind: the zone type in bits 7-2 (ZONE_TYPE) */
 const ZONE_TYPE_SHIFT = 2;
+/* collision_trySpawnRecord skips a record whose `removed` is exactly 1 */
+const SPAWN_REMOVED = 1;
 /* zone_isOutside skips a zone whose `inactive` is exactly 1 */
 const ZONE_INACTIVE = 1;
 
@@ -76,7 +81,8 @@ export function readCashRecords(file: Uint8Array): CashRecord[] {
     return Array.from({ length: file.length / SIZES.SpawnRecord }, (_, index) => index).flatMap(index => {
         const at = index * SIZES.SpawnRecord;
         if (!CASH_MODELS.has(v.getUint8(at + O['SpawnRecord.type']))) return [];
-        return [{ index, x: v.getInt16(at + O['SpawnRecord.x']), y: v.getInt16(at + O['SpawnRecord.y']), z: v.getInt16(at + O['SpawnRecord.z']) }];
+        const removed = v.getUint8(at + O['SpawnRecord.removed']) === SPAWN_REMOVED;
+        return [{ index, x: v.getInt16(at + O['SpawnRecord.x']), y: v.getInt16(at + O['SpawnRecord.y']), z: v.getInt16(at + O['SpawnRecord.z']), removed }];
     });
 }
 

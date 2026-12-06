@@ -2,7 +2,7 @@
 import type { GameState } from '@gameslate/sdk';
 import type { GameMemory } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
-import { chapterProgress, TASK_BYTES, TASKS_FLAG_SET } from './chapters.js';
+import { chapterProgress, isDone, TASK_BYTES, TASKS_FLAG_SET } from './chapters.js';
 
 /*
  * The save's progress and the HUD's cash, from the task bits.
@@ -16,6 +16,10 @@ import { chapterProgress, TASK_BYTES, TASKS_FLAG_SET } from './chapters.js';
  * Outside a slot the bits are a scene's own (save_startListSelection marks its tasks done) or, in
  * the menus, the best file the EEPROM scan found (save_readFile), so progress is sent only in
  * play with a slot in use. The HUD's cash reads the bits whoever's they are.
+ *
+ * The cash is the figure hud_drawSinglePlayerHud draws, on the pause screen: it draws the cash
+ * model and number only while the figure is above 0 (`hasValue`), so at 0 or below there is no
+ * cash to show, and none is sent.
  */
 
 const RAM_START = 0x80000000;
@@ -37,17 +41,24 @@ const TASK_ID_MASK = 0x3ff;
 
 const at = (address: number) => BigInt(address);
 const inRam = (p: number) => p >= RAM_START && p < RAM_END;
-const isDone = (bits: readonly number[], task: number) => ((bits[task >> 3] ?? 0) & (1 << (task & 7))) !== 0;
 
 /** task 0x83's money scale when the HUD reads it: its BSS's unk64, or 'unloaded' when the task isn't in the working set */
 export type RaceCashScale = number | 'unloaded';
 
-/** The score as the single-player HUD draws it (hud_drawSinglePlayerHud, US), never under 0: the HUD draws no cash there. */
-export function hudCash(score: number, bits: readonly number[], race: RaceCashScale | null, cutsceneState: number, cutsceneOffset: number): number {
+/** Whether the HUD reads task 0x83's scale for these bits: task 0x82 done and 0x83 not (the lava race). */
+export function needsRaceScale(bits: readonly number[]): boolean {
+    return isDone(bits, C.TASK_82) && !isDone(bits, C.TASK_83);
+}
+
+/**
+ * The cash as the single-player HUD draws it (hud_drawSinglePlayerHud, US), or null where it draws
+ * none: the figure at 0 or below, its `hasValue` false.
+ */
+export function hudCash(score: number, bits: readonly number[], race: RaceCashScale | null, cutsceneState: number, cutsceneOffset: number): number | null {
     let value = score === CASH_SENTINEL ? CASH_SHOWN_FOR_SENTINEL : score;
-    /* while task 0x82 is done and 0x83 isn't (the lava race), the cash shows scaled by 0x83's thirds */
-    if (isDone(bits, C.TASK_82) && !isDone(bits, C.TASK_83)) {
+    if (needsRaceScale(bits)) {
         if (race === null) throw new Error("Conker's HUD cash needs task 0x83's scale, which wasn't read");
+        /* script_getTaskBss NULL, or unk64 0: value = 0; a scale of 3 or more leaves it whole */
         if (race === 'unloaded' || race === 0) value = 0;
         else if (race < 0) throw new Error(`Conker task 0x83's money scale ${race} is negative`);
         else if (race < RACE_SCALE_THIRDS) value = Math.trunc((value * race) / RACE_SCALE_THIRDS);
@@ -56,11 +67,8 @@ export function hudCash(score: number, bits: readonly number[], race: RaceCashSc
         if (cutsceneOffset === 0) value = 0;
         else value = cutsceneOffset === CASH_SENTINEL ? CASH_SHOWN_FOR_SENTINEL : value - cutsceneOffset;
     }
-    return Math.max(0, value);
+    return value > 0 ? value : null;
 }
-
-/** Whether the HUD reads task 0x83's scale for these bits. */
-export const needsRaceScale = (bits: readonly number[]) => isDone(bits, C.TASK_82) && !isDone(bits, C.TASK_83);
 
 /** The save slot's progress, or null when no slot is in use (the bits aren't a file's). */
 export function fileProgress(saveSlot: number, bits: readonly number[]): Pick<GameState, 'flagSets' | 'counters'> | null {
@@ -100,12 +108,23 @@ export function readRaceCashScale(memory: GameMemory): RaceCashScale {
     throw new Error(`Conker's task working set read torn ${MOVED_ATTEMPTS} times in a row`);
 }
 
-function findTaskBss(memory: GameMemory, task: number): number | 'unloaded' | 'torn' {
+function readListHead(memory: GameMemory): { count: number; head: number } {
     const list = memory.read(at(S.gTaskWorkingSet), SIZES.IdRecordList);
     if (!list) throw new Error('Conker gTaskWorkingSet: unreadable');
-    const count = list.readUInt16BE(O['IdRecordList.count']);
+    return { count: list.readUInt16BE(O['IdRecordList.count']), head: list.readUInt32BE(O['IdRecordList.head']) };
+}
+
+/* the list's count and head read on each side of the walk, as the task bits' pointer is: a change is a torn read */
+function findTaskBss(memory: GameMemory, task: number): number | 'unloaded' | 'torn' {
+    const before = readListHead(memory);
+    const found = walkTaskList(memory, before, task);
+    const after = readListHead(memory);
+    return after.count === before.count && after.head === before.head ? found : 'torn';
+}
+
+function walkTaskList(memory: GameMemory, { count, head }: { count: number; head: number }, task: number): number | 'unloaded' | 'torn' {
     if (count > C.TASK_COUNT) return 'torn';
-    let node = list.readUInt32BE(O['IdRecordList.head']);
+    let node = head;
     for (let i = 0; i < count; i++) {
         if (!inRam(node)) return 'torn';
         const record = memory.read(at(node), SIZES.IdRecord);

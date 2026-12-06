@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { checkCatalogue, evaluate, type GameState } from '@gameslate/sdk';
+import { checkCatalogue, evaluate, getActiveChips, type GameState } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readRom } from '../rom.js';
 import { CONSTANTS as C, SYMBOLS } from './addresses.js';
@@ -56,7 +56,13 @@ describe('the chapters as missions and reference', () => {
         expect(evaluate(windy.done, stateWith(null))).toBe('unknown');
     });
 
-    it('reveals a chapter once one of its scenes is reached, the first always, with its places and menu cash', () => {
+    it("puts a chapter's mission at its own level, not its first scene's", () => {
+        /* the war's first scene starts back at the windmill */
+        expect(chapter('war').location).toBe('the harbour');
+        expect(chapter('windy').location).toBe('the windmill');
+    });
+
+    it('reveals a chapter once one of its scenes is reached, the first always, with its places', () => {
         const entries = catalogue.reference[0]?.entries ?? [];
         expect(entries.map(e => e.id)).toEqual(CHAPTERS.map(ch => `chapter-${ch.slug}`));
         expect(entries[0]?.revealWhen).toBeUndefined();
@@ -64,8 +70,7 @@ describe('the chapters as missions and reference', () => {
         if (!heist?.revealWhen) throw new Error('no heist reveal');
         expect(evaluate(heist.revealWhen, stateWith(bitsWith(0xb1)))).toBe('met');
         expect(evaluate(heist.revealWhen, stateWith(bitsWith(0x0a)))).toBe('unmet');
-        /* 0x7D00 is shown as the HUD shows it */
-        expect(heist.rows?.find(r => r.label === 'Cash from the Chapters menu')?.detail).toBe('$2,210 at its first scene, $1,000,000 at its last');
+        expect(heist.rows?.map(r => r.label)).toEqual(['Places']);
         expect(entries.every(e => (e.notes?.length ?? 0) > 0)).toBe(true);
     });
 
@@ -75,6 +80,12 @@ describe('the chapters as missions and reference', () => {
         expect(new Set(placed).size).toBe(placed.length);
         expect(story.filter(l => !chapterOfLevel(l.id)).map(l => l.slug)).toEqual([]);
         expect(placed.every(id => story.some(l => l.id === id))).toBe(true);
+    });
+
+    it("offers what's left in the chapters only with the save's progress, and without the cash the HUD may not draw", () => {
+        const chips = (counters: Record<string, number>) => getActiveChips(catalogue, { ...stateWith(null), counters }, { location: 'the windmill' }).map(c => c.id);
+        expect(chips({ chaptersReached: 2, scenesReached: 3 })).toContain('chapter-left');
+        expect(chips({ health: 3, tails: 2 })).not.toContain('chapter-left');
     });
 
     it('describes the save for the AI with the rest of the state', () => {
@@ -91,9 +102,8 @@ describe('the chapters as missions and reference', () => {
 const ROM_PATH = process.env.CONKER_ROM;
 /* rom_loadPathTable(…, 3, 8, 0, category): bank 8, entry 0, then the chapter */
 const ROM_BANK_08 = 8;
-/* a scene entry: a fixup list, then the start score (u16) at 0x10 and the one dependency at 0x12 */
+/* a scene entry: a fixup list, then a gameplay value at 0x10 (not read) and the one dependency at 0x12 */
 const SCENE_ENTRY_BYTES = 20;
-const START_CASH_AT = 0x10;
 const DEPENDENCY_AT = 0x12;
 const MANIFEST_ENTRY_BYTES = 0x14;
 const MANIFEST_LEVEL_AT = 8;
@@ -103,6 +113,8 @@ const MENU_LIST_CATEGORY_SIZES = 0x800ab804;
 /* the stories' cash and pads, on 2026-12-06: a change to the reader or the chapters shows here */
 const CASH_PER_CHAPTER = { training: 1, windy: 8, 'bats-tower': 8, barn: 5, sewer: 4, 'uga-buga': 8, spooky: 0, war: 2, heist: 19 };
 const CASH_SPOTS = 49;
+/* every US cash record is `removed`: a task's script brings each out */
+const CASH_REMOVED = 55;
 /*
  * The raptor nest's context zone 5 (off when the level loads) stands over the nest's open middle,
  * 224 units from the nearest drawn vertex: whatever Conker stands on there comes with its task.
@@ -124,7 +136,7 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         read = levelReader(tree, groupedDefaults(readOf(rom)));
     }, 120_000);
 
-    it("lists the Chapters menu's scenes: each one's task, start cash and level as the ROM has them", () => {
+    it("lists the Chapters menu's scenes: each one's task and level as the ROM has them", () => {
         if (!tree) throw new Error('no ROM');
         const v = new DataView(data.buffer, data.byteOffset, data.byteLength);
         const inData = (vram: number) => vram - SYMBOLS.gLevelAssetLists;
@@ -136,9 +148,20 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
                 if (!e || e.length !== SCENE_ENTRY_BYTES) throw new Error(`${ch.slug}: a scene entry of ${e?.length} bytes`);
                 const ev = new DataView(e.buffer, e.byteOffset, e.byteLength);
                 const task = ev.getUint16(DEPENDENCY_AT);
-                return { task, startCash: ev.getUint16(START_CASH_AT), level: v.getUint16(inData(TASK_MANIFEST) + task * MANIFEST_ENTRY_BYTES + MANIFEST_LEVEL_AT) };
+                return { task, level: v.getUint16(inData(TASK_MANIFEST) + task * MANIFEST_ENTRY_BYTES + MANIFEST_LEVEL_AT) };
             });
             expect([ch.slug, fromRom]).toEqual([ch.slug, ch.scenes]);
+        });
+    });
+
+    it("titles no chapter with the menu's own name (entry 0, game text)", () => {
+        const plain = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, '');
+        CHAPTERS.forEach((ch, category) => {
+            const name = fileEntries(tree?.file(ROM_BANK_08, 0, category) ?? new Uint8Array())[0];
+            if (!name) throw new Error(`${ch.slug}: no name entry`);
+            const end = name.indexOf(0);
+            const menu = new TextDecoder('latin1').decode(name.subarray(0, end < 0 ? name.length : end));
+            expect([ch.slug, menu.length > 0, plain(ch.title) === plain(menu)]).toEqual([ch.slug, true, false]);
         });
     });
 
@@ -151,6 +174,7 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         const cash: Record<string, number> = {};
         const pads: Record<string, number> = {};
         let spots = 0;
+        let removed = 0;
         const offFloor: string[] = [];
         for (const ch of CHAPTERS) {
             cash[ch.slug] = 0;
@@ -163,13 +187,15 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
                 for (const p of lvl.contextPads) if (!over(p)) offFloor.push(`${ch.slug}:${id}:context-${p.index}`);
                 cash[ch.slug] = (cash[ch.slug] ?? 0) + lvl.cash.length;
                 pads[ch.slug] = (pads[ch.slug] ?? 0) + lvl.contextPads.length;
-                spots += new Set(lvl.cash.map(c => `${c.x},${c.y},${c.z}`)).size;
+                spots += new Set(lvl.cash.map(c => `${c.x},${c.y},${c.z},${c.removed}`)).size;
+                removed += lvl.cash.filter(c => c.removed).length;
             }
         }
         expect(offFloor).toEqual(OFF_FLOOR);
         expect(cash).toEqual(CASH_PER_CHAPTER);
         expect(pads).toEqual(PADS_PER_CHAPTER);
         expect(spots).toBe(CASH_SPOTS);
+        expect(removed).toBe(CASH_REMOVED);
     });
 });
 

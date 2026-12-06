@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { conkerSource, conkerState, type ConkerRaw } from './source.js';
-import { CONSTANTS as C, OFFSETS as O, SYMBOLS as S } from './addresses.js';
+import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { getLevel, LEVELS } from './levels.js';
 import { conkerPack, placeName } from './pack.js';
 import { console64 } from '../fake-console.js';
@@ -135,6 +135,34 @@ describe("Conker's Bad Fur Day", () => {
         /* the cutscene's offset counts once one plays */
         c.write(S.gCutsceneStates, 1, 1);
         expect(conkerSource.createSession(c.memory)?.poll()?.counters?.cash).toBe(1200);
+    });
+
+    it("polls the lava race's cash scaled by task 0x83's thirds, found in the working set", () => {
+        const c = console64('NFUE.0');
+        c.write(S.gMatchState + O['MatchState.playerMask'], 2, 1);
+        c.write(S.level, 4, C.LEVEL_W1_VOLCANO_RACE);
+        const p1 = S.gMatchState + O['MatchState.players'];
+        c.write(p1 + O['PlayerStats.lives'], 1, 3);
+        c.write(p1 + O['PlayerStats.score'], 4, 1200);
+        c.write(S.movement_obj + O['Actor.energy'], 1, 5);
+        c.write(S.gCurrentSaveSlot, 1, 0);
+        c.write(S.gTaskDoneBits, 4, 0x80300000 | 0);
+        /* task 0x82 done, 0x83 not */
+        c.write(0x80300000 + (C.TASK_82 >> 3), 1, 1 << (C.TASK_82 & 7));
+        const node = 0x80310000;
+        c.write(S.gTaskWorkingSet + O['IdRecordList.count'], 2, 1);
+        c.write(S.gTaskWorkingSet + O['IdRecordList.head'], 4, node | 0);
+        c.write(node + O['IdRecord.TaskID'], 2, C.TASK_83);
+        c.write(node + O['IdRecord.BssOffset'], 2, SIZES.IdRecord);
+        c.write(node + SIZES.IdRecord + O['Struct1509B570.unk64'], 4, 1);
+        expect(conkerSource.createSession(c.memory)?.poll()?.counters?.cash).toBe(400);
+    });
+
+    it('sends no cash where the HUD draws none, and tells the AI none', () => {
+        const state = conkerState({ ...RAW, score: 0 }, 0);
+        expect(state?.counters).not.toHaveProperty('cash');
+        if (!state) throw new Error('no state');
+        expect(conkerPack.describeState?.(state)).toEqual(['the windmill', '4 chocolate, 3 tails']);
     });
 
     it("sends a slot's progress in play, loads and cutscenes included, and none without a slot or in the menus", () => {
