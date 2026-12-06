@@ -765,6 +765,13 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
             const map = locationOf(built.get(place.slug) ?? []);
             const only = map.layers[0];
             if (!only) throw new Error(`${place.slug}: no layer`);
+            /*
+             * The drawing frames its own entrances, so one outside it means the extractor and this
+             * test read different spawn points: say so first. Twice in full runs (horror-intro,
+             * mp-heist:0 in a 1000x1001 drawing that is 1000x734 otherwise), never reproduced alone.
+             */
+            const entrances = only.landmarks.filter(l => l.kind === 'entry').map(l => l.world);
+            expect(entrances, `${place.slug}: the drawing's entrances against this test's read`).toEqual(lvl.spawns.map(s => [s.x, s.y, s.z]));
             const floors = levelSurfaces(lvl.triangles, lvl.water, lvl.objects).filter(s => s.kind === 'floor' || s.kind === 'hazard' || s.kind === 'water');
             for (const s of lvl.spawns) {
                 const p = worldToMapPoint(only, { ...s, headingDeg: 0 });
