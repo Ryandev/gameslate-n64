@@ -19,9 +19,17 @@ export function shardSlot(world: number, level: number): number {
     return world * SLOTS_PER_WORLD + level;
 }
 
-/** A shard spawn's bit in its stage's byte, from its `saveToEeprom` (stage ordinal * 3 + bit). */
-export function shardBit(saveIndex: number): number {
+/**
+ * A shard spawn's bit in its stage's byte, from its `saveToEeprom` (stage ordinal in STAGES * 3 +
+ * bit). The game takes only the bit and uses the current stage's byte, so an index that names
+ * another stage would read the wrong stage's bit: refuse it.
+ */
+export function shardBit(saveIndex: number, stageOrdinal: number): number {
     if (!Number.isInteger(saveIndex) || saveIndex < 0) throw new Error(`Kirby 64 Crystal Shard save index ${saveIndex} is not a bit`);
+    const owner = Math.floor(saveIndex / SHARDS_PER_STAGE);
+    if (owner !== stageOrdinal) {
+        throw new Error(`Kirby 64 Crystal Shard save index ${saveIndex} belongs to shard stage ${owner}, not ${stageOrdinal}`);
+    }
     return saveIndex % SHARDS_PER_STAGE;
 }
 

@@ -3,7 +3,7 @@ import { CONSTANTS as C } from './addresses.js';
 import type { K64Room, K64Triangle } from './level.js';
 import { projectToRoomMap } from './path.js';
 import { shardBit, shardCollectedBy } from './shards.js';
-import { levelId, type K64StageSpec } from './stages.js';
+import { levelId, STAGES, type K64StageSpec } from './stages.js';
 import type { Vec3 } from '../topdown.js';
 import { append } from '@gameslate/sdk';
 
@@ -378,8 +378,9 @@ function roomLandmarks(spec: K64StageSpec, room: K64Room, totalRooms: number, fi
         });
     });
 
+    const ordinal = STAGES.findIndex(s => s.id === spec.id);
     room.shards.forEach((s, idx) => {
-        const bit = shardBit(s.saveIndex);
+        const bit = shardBit(s.saveIndex, ordinal);
         pins.push({
             id: `shard-${bit + 1}-${idx}`,
             label: `Crystal Shard ${bit + 1}`,

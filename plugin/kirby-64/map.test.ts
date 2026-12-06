@@ -13,6 +13,7 @@ import { CONSTANTS as C, OFFSETS as O } from './addresses.js';
 import { k64Extractor } from './assets.js';
 import { readK64StageRooms, type K64Room } from './level.js';
 import { COLOURS, stageToLocation } from './map.js';
+import { kirby64Pack } from './pack.js';
 import { buildRoomPath, projectToRoomMap } from './path.js';
 import { SHARD_SET, SHARDS_PER_STAGE } from './shards.js';
 import { ADDRESSES as A, kirby64Source, kirby64State, STATE } from './source.js';
@@ -154,9 +155,17 @@ describe('Kirby 64 2.5D path unwrapping, room floorplans & live SOA actors', () 
         const status = (state: GameState) => shardPins.map(p => evaluate(p.collectedBy!, state));
         expect(status(kirby64State(raw, 0))).toEqual(['met', 'unmet']);
         expect(status(kirby64State({ ...raw, state: STATE.FILE_SELECT }, 0))).toEqual(['unknown', 'unknown']);
+        /* every set a pin reads is one the pack declares */
+        const sets = shardPins.flatMap(p => (p.collectedBy && 'bit' in p.collectedBy ? [p.collectedBy.bit.set] : []));
+        expect(sets).toHaveLength(2);
+        for (const set of sets) expect(kirby64Pack.catalogue.flagSets).toContain(set);
     });
 
-    it('refuses a shard spawn with no save index rather than guess its bit', () => {
+    it.each([
+        ['no save index', 'pop-star-1', -1, /save index -1 is not a bit/],
+        /* Rock Star 3 is shard stage 5: index 18 is Rock Star 4's first shard */
+        ["another stage's save index", 'rock-star-3', 18, /save index 18 belongs to shard stage 6, not 5/],
+    ])('refuses a shard spawn with %s rather than read the wrong bit', (_, stageId, saveIndex, message) => {
         const node = { index: 0, knots: [[0, 0, 0], [400, 0, 0]] as Array<[number, number, number]>, prevNode: null, nextNode: null, isLoop: false };
         const room: K64Room = {
             roomIndex: 0,
@@ -167,10 +176,10 @@ describe('Kirby 64 2.5D path unwrapping, room floorplans & live SOA actors', () 
             triangles: [],
             waterBoxes: [],
             doors: [],
-            shards: [{ saveIndex: -1, nodeIndex: 0, pos: [100, 0, 0] }],
+            shards: [{ saveIndex, nodeIndex: 0, pos: [100, 0, 0] }],
             goalPos: null,
         };
-        expect(() => stageToLocation(K64_STAGE_SPECS[0]!, [room])).toThrow(/save index -1/);
+        expect(() => stageToLocation(K64_STAGE_SPECS.find(s => s.id === stageId)!, [room])).toThrow(message);
     });
 
     it('lists 29 stage maps for NK4E.0 and explains missing or non-US ROMs', () => {

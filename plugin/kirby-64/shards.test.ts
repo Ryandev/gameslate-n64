@@ -26,16 +26,22 @@ const ROCK_STAR_3_SHARD_2 = shardCollectedBy(1, 2, 1);
 describe('Kirby 64 shard bits', () => {
     /* TASVideos 7288M replayed in BizHawk: the spawns' save indexes 15, 54 and 64 set these bits on pickup */
     it.each([
-        [15, 0],
-        [54, 0],
-        [64, 1],
-        [2, 2],
-    ])('takes save index %s as bit %s', (saveIndex, bit) => {
-        expect(shardBit(saveIndex)).toBe(bit);
+        [15, 5, 0],
+        [54, 18, 0],
+        [64, 21, 1],
+        [2, 0, 2],
+    ])('takes save index %s in shard stage %s as bit %s', (saveIndex, ordinal, bit) => {
+        expect(shardBit(saveIndex, ordinal)).toBe(bit);
     });
 
-    it.each([-1, 1.5])('refuses a save index of %s', saveIndex => {
-        expect(() => shardBit(saveIndex)).toThrow(/save index/);
+    it.each([
+        [-1, 0, /is not a bit/],
+        [1.5, 0, /is not a bit/],
+        [18, 5, /belongs to shard stage 6, not 5/],
+        [14, 5, /belongs to shard stage 4, not 5/],
+        [0, -1, /belongs to shard stage 0, not -1/],
+    ])('refuses save index %s in shard stage %s', (saveIndex, ordinal, message) => {
+        expect(() => shardBit(saveIndex, ordinal)).toThrow(message);
     });
 
     it("names the stage's byte and the shard's bit", () => {
@@ -67,7 +73,11 @@ describe('Kirby 64 shard bits', () => {
         c.write(A.gGameState, 4, STATE.LEVEL);
         c.write(A.shards + 6, 1, 0b011);
         c.write(A.shards + 23, 1, 0b100);
-        const sets = kirby64Source.createSession(c.memory)?.poll()?.flagSets;
-        expect(sets?.[SHARD_SET]).toEqual(shardsWith({ 6: [0, 1], 23: [2] }));
+        const session = kirby64Source.createSession(c.memory);
+        expect(session?.poll()?.flagSets?.[SHARD_SET]).toEqual(shardsWith({ 6: [0, 1], 23: [2] }));
+        c.write(A.gGameState, 4, STATE.FILE_SELECT);
+        const menu = session?.poll();
+        expect(menu?.phase).toBe('menu');
+        expect(menu?.flagSets?.[SHARD_SET]).toBeUndefined();
     });
 });
