@@ -4,7 +4,7 @@ import { CONSTANTS as C, SYMBOLS as S } from './addresses.js';
 import { ACT_BITS, type Placement } from './level-script.js';
 import { takenFlag } from './levels.js';
 import { PIN_CATEGORIES, type Sm64PinCategory } from './pin-categories.js';
-import { starFlag, type Sm64Course } from './stars.js';
+import { actStarTitle, starFlag, type Sm64Course } from './stars.js';
 
 /*
  * The pins of an area: the things a player hunts on a course, where the game places them as the
@@ -188,7 +188,7 @@ function starDetails(kind: PinKind, place: PinPlace): Pick<MapLandmark, 'label' 
     /* the 100-coin star and the bonus courses' stars have no act name */
     const name = place.actNames[index];
     return {
-        label: name === undefined ? `Star ${index + 1}` : `Star ${index + 1}: ${name}`,
+        label: name === undefined ? `Star ${index + 1}` : actStarTitle(index, name),
         context: `Star ${index + 1} of ${course.name}. ${kind.context}`,
         collectedBy: { flag: starFlag(course.slug, index) },
     };

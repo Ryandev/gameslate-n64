@@ -9,7 +9,7 @@ import { placeToLocation, type Sm64AreaMap } from './map.js';
 import { macroPlacements, placedObjectSurfaces, specialPlacements } from './objects.js';
 import { areaPins } from './pins.js';
 import { lookOf } from './display-lists.js';
-import { courseByNum } from './stars.js';
+import { actStarLabels, courseByNum } from './stars.js';
 import { readActNames } from './act-names.js';
 import { CONSTANTS as C } from './addresses.js';
 import { roomOf } from './levels.js';
@@ -19,13 +19,17 @@ import { roomOf } from './levels.js';
  * castle level), a floorplan for each area of its levels and one location. Only the US ROM: the
  * level table and formats were checked against the decomp's build of that one. An area's drawing
  * is its static collision plus that of the solid objects it spawns (objects.ts), coloured by
- * what the game draws there (display-lists.ts), and its pins what the area places (pins.ts).
+ * what the game draws there (display-lists.ts), and its pins what the area places (pins.ts). The
+ * act stars' names, read from the same ROM (act-names.ts), label their missions.
  */
 
 export const SM64_US = 'NSME.0';
 /* Super Mario 64's game code in any region (NSME US, NSMJ Japan, NSMP Europe) */
 const SM64_CODE = /^NSM.\./;
 const LEVEL_NUMS: ReadonlySet<number> = new Set(SM64_LEVELS.map(l => l.num));
+/* the act stars' names, an asset of its own: a core before sdk 0.3.31 refuses a labels output,
+ * and with it every other output of the same asset */
+export const STAR_NAMES = 'star-names';
 
 /* a place is named after its first level: the course, or the castle level */
 function placeNameOf(id: string): string {
@@ -34,31 +38,36 @@ function placeNameOf(id: string): string {
     return level.name;
 }
 
-/** One extractor per run: it keeps the ROM and its level table between places. */
+/** One extractor per run: it keeps the ROM, its level table and its act names between assets. */
 export function sm64Extractor(): AssetExtractor {
     let cached: {
         file: InputFile;
         rom: Rom;
-        levels: ReturnType<typeof levelScripts>;
-        presets: ReturnType<typeof findSpecialPresets>;
-        macros: ReturnType<typeof findMacroPresets>;
-        /* read when a main course is first built: the castle's places need none */
+        /* read when a place is first built: the star names need none */
+        tables: { levels: ReturnType<typeof levelScripts>; presets: ReturnType<typeof findSpecialPresets>; macros: ReturnType<typeof findMacroPresets> } | null;
+        /* read when a main course or the star names are first built: the castle's places need none */
         actNames: string[][] | null;
     } | null = null;
     const romOf = (inputs: readonly InputFile[]) => {
         const file = inputs.find(f => peekBuildId(f) === SM64_US);
         if (!file) throw new Error('no Super Mario 64 (US) ROM in the chosen files');
-        if (cached?.file !== file) {
-            const rom = readRom(file);
-            const presets = findSpecialPresets(rom);
-            cached = { file, rom, levels: levelScripts(rom, LEVEL_NUMS), presets, macros: findMacroPresets(rom, presets), actNames: null };
-        }
+        if (cached?.file !== file) cached = { file, rom: readRom(file), tables: null, actNames: null };
         return cached;
     };
+    const tablesOf = (loaded: NonNullable<typeof cached>) => {
+        if (!loaded.tables) {
+            const presets = findSpecialPresets(loaded.rom);
+            loaded.tables = { levels: levelScripts(loaded.rom, LEVEL_NUMS), presets, macros: findMacroPresets(loaded.rom, presets) };
+        }
+        return loaded.tables;
+    };
+    const actNamesOf = (loaded: NonNullable<typeof cached>) => (loaded.actNames ??= readActNames(loaded.rom));
     return {
         listAssets(inputs): AssetList {
             const ids = inputs.map(f => ({ name: f.name, id: peekBuildId(f) }));
-            if (ids.some(f => f.id === SM64_US)) return { assets: MAPPED_LOCATIONS.map(id => ({ id, label: `${placeNameOf(id)} map` })), notes: [] };
+            if (ids.some(f => f.id === SM64_US)) {
+                return { assets: [...MAPPED_LOCATIONS.map(id => ({ id, label: `${placeNameOf(id)} map` })), { id: STAR_NAMES, label: 'Star names' }], notes: [] };
+            }
             const other = ids.find(f => f.id && SM64_CODE.test(f.id));
             return {
                 assets: [],
@@ -70,14 +79,15 @@ export function sm64Extractor(): AssetExtractor {
             };
         },
         buildAsset(id, inputs): AssetOutput[] {
+            if (id === STAR_NAMES) return [{ kind: 'labels', id, missions: actStarLabels(actNamesOf(romOf(inputs))) }];
             const levels = SM64_LEVELS.filter(l => l.location === id);
             if (levels.length === 0) throw new Error(`no Super Mario 64 place ${id}`);
             const loaded = romOf(inputs);
-            const { rom, levels: scripts, presets, macros } = loaded;
-            const actNamesOf = (course: number): readonly string[] => {
+            const { rom } = loaded;
+            const { levels: scripts, presets, macros } = tablesOf(loaded);
+            const courseActNames = (course: number): readonly string[] => {
                 if (course < C.COURSE_MIN || course > C.COURSE_STAGES_MAX) return [];
-                loaded.actNames ??= readActNames(rom);
-                const names = loaded.actNames[course - 1];
+                const names = actNamesOf(loaded)[course - 1];
                 if (!names) throw new Error(`no act names for course ${course}`);
                 return names;
             };
@@ -101,7 +111,7 @@ export function sm64Extractor(): AssetExtractor {
                         surfaces: [...surfaces, ...placedObjectSurfaces(placements, data.segments, staticFloorFinder(surfaces))],
                         regions,
                         start: data.start?.area === a.index ? [data.start.x, data.start.y, data.start.z] : null,
-                        pins: areaPins(placed, { course: courseByNum(level.course), room: roomOf(level.num, a.index), actNames: actNamesOf(level.course) }),
+                        pins: areaPins(placed, { course: courseByNum(level.course), room: roomOf(level.num, a.index), actNames: courseActNames(level.course) }),
                         look: lookOf(data.segments, a.geo).triangles,
                     };
                 });

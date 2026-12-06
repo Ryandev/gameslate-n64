@@ -6,7 +6,7 @@
  *
  * Course numbers and order are levels/course_defines.h. The stars are numbered, not named: the
  * act names are the game's text, which isn't committed (data-licensing.md); the map's star pins
- * take them from the player's ROM (act-names.ts).
+ * and the act stars' mission labels take them from the player's ROM (act-names.ts).
  */
 
 export interface Sm64Course {
@@ -19,7 +19,9 @@ export interface Sm64Course {
 }
 
 const HUNDRED_COINS = '100 coins';
-const ACTS_PER_COURSE = 6;
+export const ACTS_PER_COURSE = 6;
+/** courses 1..15 have acts; 16 on are the bonus courses */
+export const MAIN_COURSE_COUNT = 15;
 
 /* a numbered title per star: a main course's six acts, then its 100-coin star */
 const numbered = (count: number) => Array.from({ length: count }, (_, i) => `Star ${i + 1}`);
@@ -65,3 +67,22 @@ export const starFlag = (courseSlug: string, bit: number) => `star_${courseSlug}
 export const castleStarFlag = (bit: number) => `star_castle_${bit + 1}`;
 
 export const TOTAL_STARS = SM64_COURSES.reduce((n, c) => n + c.stars.length, 0) + CASTLE_STARS.length;
+
+/** A main course's act star by its act name, as the map's pins and the mission labels title it. */
+export const actStarTitle = (bit: number, actName: string) => `Star ${bit + 1}: ${actName}`;
+
+/**
+ * The mission labels for the main courses' act stars, from the act names read from the player's
+ * ROM (act-names.ts, by course index then act), keyed by the catalogue's own mission ids. The
+ * 100-coin stars, the bonus courses' and the castle's have no act name and keep their numbered
+ * titles; so does an act whose name is blank.
+ */
+export function actStarLabels(actNames: readonly (readonly string[])[]): Record<string, string> {
+    return Object.fromEntries(
+        SM64_COURSES.filter(c => c.num <= MAIN_COURSE_COUNT).flatMap(course => {
+            const names = actNames[course.num - 1];
+            if (names?.length !== ACTS_PER_COURSE) throw new Error(`no ${ACTS_PER_COURSE} act names for course ${course.num}`);
+            return names.flatMap((name, bit) => (name.trim() === '' ? [] : [[starFlag(course.slug, bit), actStarTitle(bit, name.trim())]]));
+        }),
+    );
+}

@@ -1,8 +1,12 @@
 import fs from 'node:fs';
+import { AssetOutputSchema, type AssetOutput } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { readRom, type Rom } from '../rom.js';
 import { readActNames, SEGMENT2_ROM_START } from './act-names.js';
 import { SYMBOLS as S } from './addresses.js';
+import { sm64Extractor, STAR_NAMES } from './assets.js';
+import { sm64Pack } from './pack.js';
+import { actStarLabels } from './stars.js';
 
 /* the game's charset for the letters, digits and space the hand-made names use */
 const encode = (text: string) =>
@@ -48,8 +52,18 @@ function romWith(opts: { entries?: number; pointer?: (i: number, at: number) => 
     const block = mio0Literals(segment);
     const bytes = new Uint8Array(SEGMENT2_ROM_START + block.length);
     bytes.set(block, SEGMENT2_ROM_START);
+    /* the US header, so the extractor takes it for the US ROM */
+    new DataView(bytes.buffer).setUint32(0, 0x80371240);
+    bytes.set([...'NSME'].map(c => c.charCodeAt(0)), 0x3b);
     return { buildId: 'NSME.0', bytes, view: new DataView(bytes.buffer) };
 }
+
+const romFile = (bytes: Uint8Array) => ({ name: 'sm64.z64', size: bytes.length, read: (o: number, l: number) => bytes.subarray(o, o + l) });
+const labelsOf = (outputs: AssetOutput[]) => {
+    const [out, ...rest] = outputs;
+    if (out?.kind !== 'labels' || rest.length > 0) throw new Error('not one labels output');
+    return out;
+};
 
 describe("the act names, read from the player's ROM (act-names.ts)", () => {
     it("reads each main course's six acts through the table's pointers, the extra texts after them left alone", () => {
@@ -76,6 +90,38 @@ describe("the act names, read from the player's ROM (act-names.ts)", () => {
     });
 });
 
+describe("the act stars' mission labels (the star-names asset)", () => {
+    const mainActIds = sm64Pack.catalogue.missions.filter(m => /^star_[a-z]+_[1-6]$/.test(m.id) && m.group === 'main').map(m => m.id);
+
+    it("labels each main course's six act stars by their catalogue ids, each 'Star N: <act name>', in an asset of its own", () => {
+        const extractor = sm64Extractor();
+        expect(extractor.listAssets([romFile(romWith().bytes)], 'files').assets).toContainEqual({ id: STAR_NAMES, label: 'Star names' });
+        const outputs = extractor.buildAsset(STAR_NAMES, [romFile(romWith().bytes)]);
+        for (const o of outputs) expect(AssetOutputSchema.safeParse(o).success).toBe(true);
+        const labels = labelsOf(outputs);
+        expect(labels.id).toBe(STAR_NAMES);
+        expect(Object.keys(labels.missions).sort()).toEqual([...mainActIds].sort());
+        expect(mainActIds).toHaveLength(90);
+        expect(labels.missions.star_bob_1).toBe(`Star 1: ${hand(1, 1)}`);
+        expect(labels.missions.star_rr_6).toBe(`Star 6: ${hand(15, 6)}`);
+    });
+
+    it('leaves the 100-coin, bonus and castle stars, and an act without a name, on their numbered titles', () => {
+        const names = Array.from({ length: 15 }, (_, c) => [1, 2, 3, 4, 5, 6].map(a => (c === 1 && a === 3 ? ' ' : hand(c + 1, a))));
+        const labels = actStarLabels(names);
+        expect(Object.keys(labels)).toHaveLength(89);
+        expect(labels).not.toHaveProperty('star_wf_3');
+        expect(labels).not.toHaveProperty('star_bob_7');
+    });
+
+    it.each([
+        ['a course missing', Array.from({ length: 14 }, () => Array<string>(6).fill('Name'))],
+        ['a course with five acts', Array.from({ length: 15 }, (_, c) => Array<string>(c === 4 ? 5 : 6).fill('Name'))],
+    ])('refuses act names with %s', (_, names) => {
+        expect(() => actStarLabels(names)).toThrow(/no 6 act names for course/);
+    });
+});
+
 /* Against the player's own ROM: only counts are checked, so no name is committed. */
 const ROM_PATH = process.env.SM64_ROM;
 describe.runIf(ROM_PATH)('the act names in a US ROM', () => {
@@ -83,5 +129,12 @@ describe.runIf(ROM_PATH)('the act names in a US ROM', () => {
         const bytes = new Uint8Array(fs.readFileSync(ROM_PATH ?? ''));
         const names = readActNames(readRom({ name: 'sm64.z64', size: bytes.length, read: (o: number, l: number) => bytes.subarray(o, o + l) }));
         expect(names.map(c => c.filter(n => n.trim().length > 0).length)).toEqual(Array<number>(15).fill(6));
+    });
+
+    it('labels all 90 act stars', () => {
+        const bytes = new Uint8Array(fs.readFileSync(ROM_PATH ?? ''));
+        const outputs = sm64Extractor().buildAsset(STAR_NAMES, [romFile(bytes)]);
+        expect(AssetOutputSchema.safeParse(outputs[0]).success).toBe(true);
+        expect(Object.keys(labelsOf(outputs).missions)).toHaveLength(90);
     });
 });

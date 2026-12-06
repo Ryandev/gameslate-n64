@@ -1,7 +1,7 @@
-import type { CatalogueMission, GamePack } from '@gameslate/sdk';
+import { noLabelsContext, type CatalogueMission, type GamePack } from '@gameslate/sdk';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { GAME_ID, MAX_WEDGES, type Sm64SaveFlag } from './source.js';
-import { CASTLE_STARS, castleStarFlag, SM64_COURSES, starFlag, TOTAL_STARS } from './stars.js';
+import { ACTS_PER_COURSE, CASTLE_STARS, castleStarFlag, MAIN_COURSE_COUNT, SM64_COURSES, starFlag, TOTAL_STARS } from './stars.js';
 
 /*
  * What Super Mario 64 means to GameSlate: Mario's power meter, lives, coins and stars, the course
@@ -9,8 +9,6 @@ import { CASTLE_STARS, castleStarFlag, SM64_COURSES, starFlag, TOTAL_STARS } fro
  * switches and castle keys, and the doors stars open. Every condition names an id this file or
  * source.ts declares.
  */
-
-const MAIN_COURSE_COUNT = 15;
 
 const courseMissions: CatalogueMission[] = SM64_COURSES.flatMap(course =>
     course.stars.map((title, bit) => ({
@@ -54,6 +52,12 @@ const LOCATIONS: Readonly<Record<string, string>> = {
 };
 
 export const placeName = (locationId: string) => LOCATIONS[locationId] ?? locationId;
+
+/* the act and the star it is for: act a is the course's star a (star_select.c); the reader
+ * reports gCurrActNum as the game holds it, and only 1..6 has a star */
+function actFact(act: number, slug: string, titleOf: (slug: string, bit: number) => string): string {
+    return act >= 1 && act <= ACTS_PER_COURSE ? `act ${act}, for ${titleOf(slug, act - 1)}` : `act ${act}`;
+}
 
 export const sm64Pack: GamePack = {
     id: GAME_ID,
@@ -132,17 +136,19 @@ export const sm64Pack: GamePack = {
             { id: PIN_CATEGORIES.starDoors, label: 'Star doors', shownByDefault: true, icon: 'door', cardSentences: 1 },
         ],
     },
-    describeState: state => {
+    /* the catalogue's titles unless the core passes the labels built from the player's ROM */
+    describeState: (state, context = noLabelsContext(sm64Pack.catalogue)) => {
         const c = state.counters ?? {};
         /* no saved stars on the menus: no file has been chosen */
         const facts = [placeName(state.locationId), ...(c.savedStars !== undefined ? [`${c.savedStars} of ${TOTAL_STARS} stars saved`] : [])];
         if (state.phase !== 'in_stage' && state.phase !== 'paused') return facts;
         const course = SM64_COURSES.find(k => k.slug === state.locationId);
-        const missing = course ? course.stars.filter((_, bit) => !state.flags[starFlag(course.slug, bit)]) : [];
+        const titleOf = (slug: string, bit: number) => context.missionTitle(starFlag(slug, bit));
+        const missing = course ? course.stars.flatMap((_, bit) => (state.flags[starFlag(course.slug, bit)] ? [] : [titleOf(course.slug, bit)])) : [];
         return [
             ...facts,
             `power ${c.wedges ?? '?'}/8, ${c.lives ?? '?'} lives, ${c.coins ?? '?'} coins`,
-            ...(c.act !== undefined && course ? [`act ${c.act}`] : []),
+            ...(c.act !== undefined && course ? [actFact(c.act, course.slug, titleOf)] : []),
             ...(course && missing.length > 0 ? [`stars still to get here: ${missing.join('; ')}`] : []),
             ...(['wing', 'metal', 'vanish'].filter(cap => state.flags[`${cap}CapOn`]).map(cap => `wearing the ${cap} cap`)),
         ];

@@ -1,4 +1,4 @@
-import { evaluate, checkCatalogue, type GameState } from '@gameslate/sdk';
+import { createPackViewContext, evaluate, checkCatalogue, type GameState } from '@gameslate/sdk';
 import type { GameMemory } from '@gameslate/sdk/plugin';
 import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
@@ -154,9 +154,21 @@ describe('the Super Mario 64 pack', () => {
             'Bob-omb Battlefield',
             '6 of 120 stars saved',
             'power 8/8, 4 lives, 12 coins',
-            'act 2',
+            'act 2, for Star 2',
             'stars still to get here: Star 1',
         ]);
+    });
+
+    /* made-up act names: the real ones are the game's text, read from the player's ROM */
+    it('names the act and the stars still to get by the labels the core passes, and the rest by number', () => {
+        const context = createPackViewContext(sm64Pack.catalogue, { star_bob_1: 'Star 1: Made-up one', star_bob_2: 'Star 2: Made-up two' });
+        const facts = sm64Pack.describeState?.(sm64State({ ...RAW, save: withStars(COURSE_BOB, 0b0111_1000) }, 0), context) ?? [];
+        expect(facts).toContain('act 2, for Star 2: Made-up two');
+        expect(facts).toContain('stars still to get here: Star 1: Made-up one; Star 2: Made-up two; Star 3');
+    });
+
+    it('names no star for an act the star select has none for', () => {
+        expect(sm64Pack.describeState?.(sm64State({ ...RAW, actNum: 7 }, 0))).toContain('act 7');
     });
 
     it('tells the AI only where it is on the menus, and the cap Mario wears', () => {
