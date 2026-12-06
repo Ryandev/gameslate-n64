@@ -144,6 +144,8 @@ describe('tools/registry-specs.ts', () => {
             honeycombs: new Uint8Array(3),
             mumboTokens: new Uint8Array(16),
             learnedAbilities: 0,
+            progressFlags: new Uint8Array(0x25),
+            transformation: BK.TRANSFORM_1_BANJO,
             position: { x: 0, y: 0, z: 0 },
             yawDeg: 0,
             actors: [],

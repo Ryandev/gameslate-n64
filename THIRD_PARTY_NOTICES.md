@@ -180,6 +180,11 @@ where the code came from. Derived from it:
 - `plugin/banjo-kazooie/actors.ts`: the live actor array as `actor_new`, `__actor_free` and
   `actorArray_findActorFromActorId` keep and read it (`src/core2/code_9E370.c`, `include/prop.h`),
   bounded by the marker pool of `func_803329AC` (`src/core2/code_A5BC0.c`).
+- `plugin/banjo-kazooie/progress.ts`: the save's progress bits as `bitfieldarray_getBit` and
+  `bitfieldarray_getNBits` read them (`src/core2/code_98CB0.c`), the puzzles' sizes and fields
+  from `PICTURE_INFO` (`src/lair/jigsawpicture.c`), the note doors' costs from
+  `note_door_cost_data` (`src/lair/lairspawnqueue.c`), Cheato's codes (`src/lair/ch/cheato.c`) and
+  each Jinjo colour's bit as `__chJinjo_collected` sets it (`src/core2/ch/jinjo.c`).
 
 ## Unstripped/decomp_dk64
 

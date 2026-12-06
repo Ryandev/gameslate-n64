@@ -4,6 +4,22 @@ import { bkActors, readActorSlots, type BkActorSlot } from './actors.js';
 import { CONSTANTS as C, SYMBOLS as S } from './addresses.js';
 import { HONEYCOMBS, JIGGIES } from './collectibles.js';
 import { NOTE_LEVELS, placeByMapId, type BkPlace } from './maps.js';
+import {
+    CHEATO_CODES,
+    cheatoFlag,
+    formFlag,
+    FORMS,
+    getForm,
+    JINJO_COLOURS,
+    jinjoItem,
+    NOTE_DOORS,
+    noteDoorFlag,
+    progressBit,
+    PUZZLES,
+    puzzleCounter,
+    puzzleFlag,
+    puzzlePiecesPlaced,
+} from './progress.js';
 
 /*
  * Banjo-Kazooie, US 1.0 (ROM header NBKE, version 0). The banjo-kazooie decomp builds this ROM
@@ -20,6 +36,9 @@ import { NOTE_LEVELS, placeByMapId, type BkPlace } from './maps.js';
  *   id & 7, the game's own indexing (jiggyscore.c, honeycombscore.c, mumboscore.c);
  * - learnedAbilities, a bit per ability_e (ability_hasLearned, abilityprogress.c);
  * - sPlayerPosition (a file-static: playerposition.c's .bss + 0) and yaw_deg, in degrees;
+ * - gFileProgressFlags' bits, 0x25 bytes at +8 (fileProgressFlag_get: `addiu a0, 8` on
+ *   gFileProgressFlags; fileProgressFlag_getSizeAndPtr gives the size), read in progress.ts;
+ * - bsStoredState.transformation, u8 at +8 (bsStoredState_getTransformation: `lbu v0, 8`);
  * - the actor array, suBaddieActorArray (actors.ts).
  */
 
@@ -39,6 +58,9 @@ const HONEYCOMB_BYTES = 3; /* sHoneycombScore[3] */
 const MUMBO_TOKEN_BYTES = 16; /* MUMBOSCORE_SIZE */
 const GAME_MODE_OFFSET = 4;
 const MAP_OFFSET = 4;
+const PROGRESS_BITS_OFFSET = 8;
+const PROGRESS_BYTES = 0x25;
+const TRANSFORMATION_OFFSET = 8;
 
 /** Abilities the player learns, by item id: ability_e less camera control (known from the start)
  * and the first note door (a tutorial marker, not a move). */
@@ -79,6 +101,10 @@ export interface BkRaw {
     honeycombs: Uint8Array;
     mumboTokens: Uint8Array;
     learnedAbilities: number;
+    /** the save's progress bits (gFileProgressFlags) */
+    progressFlags: Uint8Array;
+    /** transformation_e: 0 until clearScoreStates first runs */
+    transformation: number;
     position: { x: number; y: number; z: number };
     yawDeg: number;
     /** the actor array's used slots, read in play only; null outside play, or when the game
@@ -91,14 +117,6 @@ export function scoreBit(bytes: Uint8Array, id: number): boolean {
     const byte = bytes[Math.floor((id - 1) / 8)];
     if (byte === undefined) throw new Error(`Banjo-Kazooie score id ${id} is past ${bytes.length} bytes`);
     return ((byte >>> (id & 7)) & 1) === 1;
-}
-
-/* the Jinjo item is a mask, one bit per colour: all five is 0x1f (chJinjo, fxjinjoscore) */
-const JINJO_COLOURS = 5;
-function jinjosFound(mask: number): number {
-    let found = 0;
-    for (let colour = 0; colour < JINJO_COLOURS; colour++) found += (mask >>> colour) & 1;
-    return found;
 }
 
 function itemCount(raw: BkRaw, item: number): number {
@@ -146,11 +164,14 @@ function placeOf(raw: BkScene): BkPlace | undefined {
     return place;
 }
 
-/** The save's flags: every jiggy and honeycomb piece. */
+/** The save's flags: every jiggy and honeycomb piece, note door, finished puzzle and Cheato code. */
 export function saveFlags(raw: BkRaw): Record<string, boolean> {
     const flags: Record<string, boolean> = {};
     for (const j of JIGGIES) flags[jiggyFlag(j.slug)] = scoreBit(raw.jiggies, j.id);
     for (const h of HONEYCOMBS) flags[honeycombFlag(h.slug)] = scoreBit(raw.honeycombs, h.id);
+    for (const d of NOTE_DOORS) flags[noteDoorFlag(d)] = progressBit(raw.progressFlags, d.progressFlag);
+    for (const p of PUZZLES) flags[puzzleFlag(p)] = puzzlePiecesPlaced(raw.progressFlags, p) === p.pieces;
+    for (const c of CHEATO_CODES) flags[cheatoFlag(c.slug)] = progressBit(raw.progressFlags, c.progressFlag);
     return flags;
 }
 
@@ -163,8 +184,11 @@ export function saveCounters(raw: BkRaw): Record<string, number> {
         honeycombs: HONEYCOMBS.filter(h => scoreBit(raw.honeycombs, h.id)).length,
         mumboTokensFound: countBits(raw.mumboTokens, MUMBO_TOKEN_COUNT),
         notes: NOTE_LEVELS.reduce((sum, l) => sum + noteScore(raw, l.id), 0),
+        noteDoorsOpen: NOTE_DOORS.filter(d => progressBit(raw.progressFlags, d.progressFlag)).length,
+        puzzlesDone: PUZZLES.filter(p => puzzlePiecesPlaced(raw.progressFlags, p) === p.pieces).length,
     };
     for (const level of NOTE_LEVELS) counters[notesCounter(level.slug)] = noteScore(raw, level.id);
+    for (const p of PUZZLES) counters[puzzleCounter(p)] = puzzlePiecesPlaced(raw.progressFlags, p);
     return counters;
 }
 
@@ -175,13 +199,26 @@ function heldCounters(raw: BkRaw): Record<string, number> {
         eggs: itemCount(raw, C.ITEM_D_EGGS),
         redFeathers: itemCount(raw, C.ITEM_F_RED_FEATHER),
         goldFeathers: itemCount(raw, C.ITEM_10_GOLD_FEATHER),
-        jinjos: jinjosFound(itemCount(raw, C.ITEM_12_JINJOS)),
+        /* a mask, one bit per colour (progress.ts), so counted */
+        jinjos: jinjosHeld(raw).length,
         health: itemCount(raw, C.ITEM_14_HEALTH),
         healthMax: itemCount(raw, C.ITEM_15_HEALTH_TOTAL),
         lives: itemCount(raw, C.ITEM_16_LIFE),
         air: itemCount(raw, C.ITEM_17_AIR),
         mumboTokens: itemCount(raw, C.ITEM_1C_MUMBO_TOKEN),
     };
+}
+
+/** Banjo's form: one flag per form, the current one set. */
+function formFlags(raw: BkRaw): Record<string, boolean> {
+    const current = getForm(raw.transformation);
+    return Object.fromEntries(FORMS.map(f => [formFlag(f.slug), f === current]));
+}
+
+/** The Jinjos found this visit, as items, from the colour mask. */
+function jinjosHeld(raw: BkRaw): string[] {
+    const mask = itemCount(raw, C.ITEM_12_JINJOS);
+    return JINJO_COLOURS.filter(j => ((mask >>> j.bit) & 1) === 1).map(j => jinjoItem(j.slug));
 }
 
 /** In a world, playing or paused: where Banjo, his actors and his HUD are live. */
@@ -214,9 +251,15 @@ export function bkState(raw: BkRaw, asOf: number): GameState {
         locationId: locationOf(place, phase),
         position: playing ? { ...raw.position, headingDeg: raw.yawDeg } : null,
         ...(playing && raw.actors ? bkActors(raw.actors) : {}),
-        inventory: fileChosen ? MOVES.filter(m => ((raw.learnedAbilities >>> m.ability) & 1) === 1).map(m => m.id) : [],
+        inventory: [
+            ...(fileChosen ? MOVES.filter(m => ((raw.learnedAbilities >>> m.ability) & 1) === 1).map(m => m.id) : []),
+            ...(playing ? jinjosHeld(raw) : []),
+        ],
         objectives: {},
-        flags: fileChosen ? saveFlags(raw) : {},
+        flags: {
+            ...(fileChosen ? saveFlags(raw) : {}),
+            ...(playing ? formFlags(raw) : {}),
+        },
         counters: {
             ...(fileChosen ? saveCounters(raw) : {}),
             ...(playing ? heldCounters(raw) : {}),
@@ -235,9 +278,12 @@ function readRaw(memory: GameMemory): BkRaw | null {
     const honeycombs = memory.read(at(S.sHoneycombScore), HONEYCOMB_BYTES);
     const mumboTokens = memory.read(at(S.sMumboTokenScore), MUMBO_TOKEN_BYTES);
     const abilities = memory.read(at(S.learnedAbilities), 4);
+    const progress = memory.read(at(S.gFileProgressFlags + PROGRESS_BITS_OFFSET), PROGRESS_BYTES);
+    const transformation = memory.read(at(S.bsStoredState + TRANSFORMATION_OFFSET), 1);
     const position = memory.read(at(S.sPlayerPosition), 12);
     const yaw = memory.read(at(S.yaw_deg), 4);
-    if (!mode || !map || !items || !notes || !jiggies || !honeycombs || !mumboTokens || !abilities || !position || !yaw) return null;
+    if (!mode || !map || !items || !notes || !jiggies || !honeycombs || !mumboTokens || !abilities || !progress || !transformation || !position || !yaw)
+        return null;
     const gameMode = mode.readInt32BE(0);
     /* BSS zero until game_init's first game_setMode: no game yet */
     if (gameMode === 0) return null;
@@ -250,6 +296,8 @@ function readRaw(memory: GameMemory): BkRaw | null {
         honeycombs: Uint8Array.from(honeycombs.data),
         mumboTokens: Uint8Array.from(mumboTokens.data),
         learnedAbilities: abilities.readUInt32BE(0),
+        progressFlags: Uint8Array.from(progress.data),
+        transformation: transformation.readUInt8(0),
         position: { x: position.readFloatBE(0), y: position.readFloatBE(4), z: position.readFloatBE(8) },
         yawDeg: yaw.readFloatBE(0),
         actors: isPlaying(scene) ? readActorSlots(memory) : null,

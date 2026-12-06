@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import { CONSTANTS as C } from './addresses.js';
+import { FORMS, getForm, JINJO_COLOURS, NOTE_DOORS, progressBit, progressBits, PUZZLES, puzzlePiecesPlaced } from './progress.js';
+
+const PROGRESS_BYTES = 0x25;
+
+function withProgress(indexes: readonly number[]): Uint8Array {
+    const bytes = new Uint8Array(PROGRESS_BYTES);
+    for (const i of indexes) bytes[i >>> 3] = (bytes[i >>> 3] ?? 0) | (1 << (i & 7));
+    return bytes;
+}
+
+describe('Banjo-Kazooie progress bits', () => {
+    it.each([
+        [0, 0, 0],
+        [7, 0, 7],
+        [8, 1, 0],
+        [C.FILEPROG_3A_NOTE_DOOR_50_OPEN, 7, 2],
+        [C.FILEPROG_45_NOTE_DOOR_882_OPEN, 8, 5],
+        [0x127, 0x24, 7],
+    ])('reads bit %i from byte %i, bit %i, as bitfieldarray_getBit does', (index, byte, bit) => {
+        const bytes = new Uint8Array(PROGRESS_BYTES);
+        bytes[byte] = 1 << bit;
+        expect(progressBit(bytes, index)).toBe(true);
+        expect(progressBit(new Uint8Array(PROGRESS_BYTES), index)).toBe(false);
+    });
+
+    it('refuses a bit past the array', () => {
+        expect(() => progressBit(new Uint8Array(PROGRESS_BYTES), 0x128)).toThrow(/progress bit 296 is past 37 bytes/);
+    });
+
+    it.each([
+        ['its first bit lowest', [0x60, 0x62], 0x60, 3, 5],
+        ['across a byte boundary', [0x66, 0x69], 0x66, 4, 9],
+        ['only its own width', [0x63, 0x66], 0x63, 3, 1],
+    ])('reads a field %s', (_, set, index, width, expected) => {
+        expect(progressBits(withProgress(set), index, width)).toBe(expected);
+    });
+});
+
+describe('Banjo-Kazooie lair tables', () => {
+    it('opens the twelve note doors in cost order, each with the next bit', () => {
+        expect(NOTE_DOORS.map(d => d.notes)).toEqual([50, 180, 260, 350, 450, 640, 765, 810, 828, 846, 864, 882]);
+        expect(NOTE_DOORS.map(d => d.progressFlag)).toEqual(NOTE_DOORS.map((_, i) => C.FILEPROG_3A_NOTE_DOOR_50_OPEN + i));
+    });
+
+    it("lays the puzzles' fields end to end, from MM's bit to the one before FILEPROG_82, each wide enough", () => {
+        let next = C.FILEPROG_5D_MM_PUZZLE_PIECES_PLACED;
+        for (const p of PUZZLES) {
+            expect(p.progressFlag).toBe(next);
+            expect(2 ** p.widthBits).toBeGreaterThan(p.pieces);
+            next += p.widthBits;
+        }
+        expect(next).toBe(0x82);
+        expect(PUZZLES.map(p => p.pieces)).toEqual([1, 2, 5, 7, 8, 9, 10, 12, 15, 25, 4]);
+    });
+
+    it('reads pieces placed, and refuses more than a picture takes', () => {
+        const cc = PUZZLES.find(p => p.slug === 'cc');
+        if (!cc) throw new Error('no CC puzzle');
+        expect(puzzlePiecesPlaced(withProgress([0x60, 0x62]), cc)).toBe(5);
+        expect(() => puzzlePiecesPlaced(withProgress([0x61, 0x62]), cc)).toThrow(/Clanker's Cavern puzzle holds 6 of 5 pieces/);
+    });
+
+    it("gives each Jinjo colour the bit the game's shift lands on", () => {
+        expect(JINJO_COLOURS.map(j => [j.slug, j.bit])).toEqual([
+            ['blue', 0],
+            ['green', 1],
+            ['orange', 2],
+            ['pink', 3],
+            ['yellow', 4],
+        ]);
+    });
+
+    it('names every transformation, and refuses one past them', () => {
+        expect(FORMS.map(f => f.id)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+        expect(getForm(C.TRANSFORM_3_PUMPKIN).slug).toBe('pumpkin');
+        expect(() => getForm(0)).toThrow(/transformation 0 is not a form/);
+        expect(() => getForm(8)).toThrow(/transformation 8 is not a form/);
+    });
+});
