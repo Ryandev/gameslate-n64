@@ -41,6 +41,10 @@ describe('a Doom 64 level', () => {
         new DataView(lines.buffer).setInt16(16 + 10, 4, true);
         const withLine = roomLevel().map(l => (l.name === 'LINEDEFS' ? { ...l, data: lines } : l));
         expect(readLevel(readWad(buildWad(withLine), 'test'), 'MAP01').flagCopyTags).toEqual([4, 9]);
+        /* the key-lock and use bits above the action don't change it */
+        new DataView(lines.buffer).setInt16(16 + 8, 0x400 | 220, true);
+        const locked = roomLevel().map(l => (l.name === 'LINEDEFS' ? { ...l, data: lines } : l));
+        expect(readLevel(readWad(buildWad(locked), 'test'), 'MAP01').flagCopyTags).toEqual([4, 9]);
     });
 
     it('runs a line\'s own action or its macro\'s', () => {

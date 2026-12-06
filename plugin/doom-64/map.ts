@@ -1,5 +1,6 @@
 import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { itemAt, lineActions, ML_TWOSIDED, type Level, type Line, type Sector, type Vertex } from './level.js';
+import { MS_SECRET } from './addresses.js';
 import { keyPin, pickupPin, secretPins } from './pins.js';
 import { extent } from '@gameslate/sdk';
 
@@ -33,8 +34,7 @@ const KEY_LOCKS = [
     { bit: 0x800, key: 'yellow' },
 ] as const;
 type Key = (typeof KEY_LOCKS)[number]['key'];
-/* sector flags: `MS_SECRET`, the three damage floors, and `MS_HIDESSECTOR` (left off the automap) */
-const MS_SECRET = 0x20;
+/* sector flags: the three damage floors, and `MS_HIDESSECTOR` (left off the automap) */
 const MS_DAMAGE = 0x40 | 0x80 | 0x100;
 const MS_HIDESSECTOR = 0x200;
 /* line actions (`P_UseSpecialLine`): 52 exits, 124 is the secret exit */

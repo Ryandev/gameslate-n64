@@ -3,8 +3,9 @@ import { PIN_CATEGORIES } from './pin-categories.js';
 
 /*
  * Doom 64's pickups by the doomednum a level's THINGS give them, with the `mobjtype_t` the game
- * spawns for each (DOOM64-RE `doominfo.c`/`doominfo.h`: facts, no code). The keys are pinned by
- * map.ts's `keyPin`, by what the player holds; these by whether the thing still lies in the level.
+ * spawns for each (DOOM64-RE `doominfo.c`/`doominfo.h`: facts, no code; the ROM test checks each
+ * against the ROM's `mobjinfo[]`). The keys are pinned by pins.ts's `keyPin`, by what the player
+ * holds; these by whether the thing still lies in the level.
  */
 
 export interface Pickup {

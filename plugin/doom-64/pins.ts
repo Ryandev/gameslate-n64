@@ -1,4 +1,5 @@
 import type { Condition, MapLandmark } from '@gameslate/sdk';
+import { MS_SECRET } from './addresses.js';
 import { itemAt, type Level, type Thing, type Vertex } from './level.js';
 import { itemHereFlag, PICKUPS, secretSectorsSet } from './pickups.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
@@ -22,10 +23,8 @@ const ALL_SKILLS = 7;
 const MTF_SPAWN = 0x20;
 /* `MTF_SECRET`: picking the thing up counts a secret */
 const MTF_SECRET = 0x100;
-/* `MS_SECRET`: entering the sector counts a secret, and `P_PlayerInSpecialSector` clears the flag */
-const MS_SECRET = 0x20;
 /* each key thing's label and the inventory id the source reports once it is held */
-const KEY_THINGS: ReadonlyMap<number, { label: string; card: (typeof CARDS)[number] }> = new Map([
+export const KEY_THINGS: ReadonlyMap<number, { label: string; card: (typeof CARDS)[number] }> = new Map([
     [5, { label: 'Blue keycard', card: 'blue_card' }],
     [6, { label: 'Yellow keycard', card: 'yellow_card' }],
     [13, { label: 'Red keycard', card: 'red_card' }],
@@ -78,7 +77,11 @@ export function keyPin(t: Thing, index: number): MapLandmark | undefined {
  */
 export function pickupPin(t: Thing, index: number, levelId: string): MapLandmark | undefined {
     const pickup = PICKUPS.get(t.type);
-    const gating = pickup && skillGating(t, t.options & MTF_SECRET ? ['Picking it up counts as a secret.'] : []);
+    const notes = [
+        ...(t.options & MTF_SECRET ? ['Picking it up counts as a secret.'] : []),
+        ...(t.tid !== 0 ? ['An action in the level can remove it, so whether it was picked up is not tracked.'] : []),
+    ];
+    const gating = pickup && skillGating(t, notes);
     if (!pickup || !gating) return undefined;
     const collectedBy: Condition = { not: { flag: itemHereFlag(levelId, t.x, t.y, pickup.mobjType) } };
     return {
@@ -92,8 +95,9 @@ export function pickupPin(t: Thing, index: number, levelId: string): MapLandmark
     };
 }
 
-/* a convex outline's centroid (by area; its vertex mean if it has none) */
-function centroid(points: readonly Vertex[]): { x: number; y: number; area: number } {
+/* a convex outline's centroid (by area; its vertex mean if it has none), either winding */
+export function centroid(points: readonly Vertex[]): { x: number; y: number; area: number } {
+    if (points.length === 0) throw new Error('a subsector with no outline has no centre');
     let [a, cx, cy] = [0, 0, 0];
     points.forEach((p, i) => {
         const q = itemAt(points, (i + 1) % points.length, 'leaf point');
@@ -103,7 +107,7 @@ function centroid(points: readonly Vertex[]): { x: number; y: number; area: numb
         cy += (p.y + q.y) * cross;
     });
     if (a === 0) {
-        const n = Math.max(1, points.length);
+        const n = points.length;
         return { x: points.reduce((s, p) => s + p.x, 0) / n, y: points.reduce((s, p) => s + p.y, 0) / n, area: 0 };
     }
     return { x: cx / (3 * a), y: cy / (3 * a), area: Math.abs(a / 2) };

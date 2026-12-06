@@ -5,7 +5,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { ADDRESSES } from './addresses.js';
 import { readLevel, type Level, type Thing } from './level.js';
 import { levelLandmarks } from './map.js';
-import { pickupPin, secretPins } from './pins.js';
+import { itemHereFlag, PICKUPS } from './pickups.js';
+import { KEY_THINGS, pickupPin, secretPins } from './pins.js';
+import { romOrder, toBigEndian } from '../rom.js';
 import { MAPS } from './places.js';
 import { rdramMemory } from './rdram-memory.js';
 import { d64Source, d64State, SKILLS, type D64Mobj, type D64Raw } from './source.js';
@@ -13,16 +15,22 @@ import { mapWad, romWad, type Wad } from './wad.js';
 
 const thing = (type: number, options: number, tid = 0): Thing => ({ x: 10, y: -20, z: 0, angle: 0, type, options, tid });
 
+const UNTRACKED = 'An action in the level can remove it, so whether it was picked up is not tracked.';
+
 describe('a pickup\'s pin', () => {
     const shells = { id: 'item-4', label: 'Box of shells', category: 'ammo', world: [10, 0, -20], kind: 'poi', spoilerFree: true };
     const collectedBy = { not: { flag: 'map-03-item-10--20-77' } };
     it.each([
         ['on every skill, with no tid: tracked', thing(2049, 7), { ...shells, collectedBy }],
-        ['with a tid (a line can fade it out): not tracked', thing(2049, 7, 12), shells],
+        ['with a tid (a line can fade it out): not tracked, and says so', thing(2049, 7, 12), { ...shells, context: UNTRACKED }],
         [
             'waiting to spawn, on Watch me die! only',
             thing(2049, 0x24, 12),
-            { ...shells, hiddenWhen: { not: { any: [{ difficulty: 'watch-me-die' }] } }, context: 'On Watch me die! only. Appears when something in the level spawns it.' },
+            {
+                ...shells,
+                hiddenWhen: { not: { any: [{ difficulty: 'watch-me-die' }] } },
+                context: `On Watch me die! only. Appears when something in the level spawns it. ${UNTRACKED}`,
+            },
         ],
         [
             'counted as a secret (MTF_SECRET)',
@@ -94,6 +102,22 @@ describe('a secret area\'s pin', () => {
 
     it('refuses a secret sector with no subsector', () => {
         expect(() => secretPins({ ...secretLevel(0, []), leafs: [] }, 'map-05')).toThrow(/secret sector 1 has no subsector/);
+    });
+
+    it('is the same pin with its leafs wound clockwise', () => {
+        const level = secretLevel(7, []);
+        const leafs = level.leafs.map(l => ({ ...l, vertices: [...l.vertices].reverse() }));
+        expect(secretPins({ ...level, leafs }, 'map-05')).toEqual(secretPins(level, 'map-05'));
+    });
+
+    it('stands at the vertex mean of a leaf with no area (collinear)', () => {
+        const level = secretLevel(7, []);
+        expect(secretPins({ ...level, leafs: [{ vertices: [0, 1, 2], sector: 1 }] }, 'map-05')[0]?.world).toEqual([27, 0, 0]);
+    });
+
+    it('refuses a secret sector\'s leaf with no outline rather than pin it at (0, 0)', () => {
+        const level = secretLevel(7, []);
+        expect(() => secretPins({ ...level, leafs: [{ vertices: [], sector: 1 }] }, 'map-05')).toThrow(/no outline/);
     });
 
     it('keys a sector past the eighth by its byte and bit', () => {
@@ -189,10 +213,46 @@ function levelTotals(level: Level, skill: number) {
     return { now: { ...now, secrets: now.secrets + sectors }, later };
 }
 
+/*
+ * mobjinfo[] (DOOM64-RE `doominfo.c`, 0x80051238): NUMMOBJTYPES rows of 24 ints (mobjinfo_t),
+ * doomednum first and flags at +0x54. The boot code copies the ROM from 0x1000 to the entry point
+ * (the header's word at 8), so a RAM address is ROM offset + entry - 0x1000.
+ */
+const MOBJINFO = { address: 0x80051238, rows: 131, rowBytes: 0x60, flags: 0x54 } as const;
+const MF_SPECIAL = 0x1;
+/* MT_FAKEITEM: touchable but no pickup (an invisible trigger) */
+const FAKE_ITEM = 89;
+
+function readMobjinfo(rom: Uint8Array): Array<{ doomednum: number; flags: number }> {
+    const v = new DataView(rom.buffer, rom.byteOffset, rom.byteLength);
+    const base = MOBJINFO.address - v.getUint32(8) + 0x1000;
+    return Array.from({ length: MOBJINFO.rows }, (_, i) => ({
+        doomednum: v.getInt32(base + i * MOBJINFO.rowBytes),
+        flags: v.getInt32(base + i * MOBJINFO.rowBytes + MOBJINFO.flags),
+    }));
+}
+
 describe.runIf(ROM_PATH)('the pins of a Doom 64 US 1.0 ROM', () => {
     let wad: Wad | undefined;
+    let mobjinfo: Array<{ doomednum: number; flags: number }> = [];
     beforeAll(() => {
-        wad = romWad(new Uint8Array(fs.readFileSync(ROM_PATH ?? '')), 'NDME.0');
+        const file = new Uint8Array(fs.readFileSync(ROM_PATH ?? ''));
+        const order = romOrder(file.subarray(0, 4));
+        if (!order) throw new Error('not an N64 ROM');
+        const rom = toBigEndian(file, order);
+        wad = romWad(rom, 'NDME.0');
+        mobjinfo = readMobjinfo(rom);
+    });
+
+    it('names each pickup by its mobjinfo row: the row\'s doomednum is the table\'s', () => {
+        expect(mobjinfo[0]?.doomednum).toBe(-1);
+        for (const [doomednum, p] of PICKUPS) expect(mobjinfo[p.mobjType]?.doomednum, `${p.pin.label}`).toBe(doomednum);
+    });
+
+    it('has every thing the player can pick up (MF_SPECIAL) as a pickup or a key', () => {
+        const specials = mobjinfo.filter(m => m.flags & MF_SPECIAL && m.doomednum !== FAKE_ITEM).map(m => m.doomednum);
+        expect(specials.length).toBeGreaterThan(30);
+        expect(specials.filter(d => !PICKUPS.has(d) && !KEY_THINGS.has(d))).toEqual([]);
     });
     const levelOf = (map: number) => {
         if (!wad) throw new Error('no ROM');
@@ -208,7 +268,9 @@ describe.runIf(ROM_PATH)('the pins of a Doom 64 US 1.0 ROM', () => {
         for (const [i] of MAPS.entries()) {
             const level = levelOf(i + 1);
             const pins = levelLandmarks(level, `map-${i + 1}`).filter(p => p.id.startsWith('item-'));
-            const placed = level.things.filter(t => t.options & 7 && pickupPin(t, 0, 'x'));
+            /* by the ROM's own flags, not the table the pins come from */
+            const special = new Set(mobjinfo.filter(m => m.flags & MF_SPECIAL && m.doomednum !== FAKE_ITEM).map(m => m.doomednum));
+            const placed = level.things.filter(t => t.options & 7 && special.has(t.type) && !KEY_THINGS.has(t.type));
             expect(pins.length, `MAP${i + 1}`).toBe(placed.length);
         }
     });
@@ -217,14 +279,14 @@ describe.runIf(ROM_PATH)('the pins of a Doom 64 US 1.0 ROM', () => {
         const dir = SNAPSHOTS ?? '';
         const checked: string[] = [];
         const frames = fs.readdirSync(dir).filter(f => fs.existsSync(path.join(dir, f, 'rdram.bin'))).sort();
-        /* one session across the replay, as the daemon polls it */
-        const memories = frames.map(f => [f, rdramMemory(new Uint8Array(fs.readFileSync(path.join(dir, f, 'rdram.bin'))))] as const);
-        let current = memories[0]?.[1];
-        const replay = d64Source.createSession({ ...rdramMemory(new Uint8Array(0)), read: (a, n) => current?.read(a, n) ?? null });
-        for (const [frame, memory] of memories) {
-            current = memory;
-            const state: GameState | null | undefined = replay?.poll();
-            if (!state?.position) continue;
+        /* the pickups each skill's frames saw lying, and the tracked pins each skill shows */
+        const lying = new Map<string, Set<string>>();
+        const tracked = new Map<string, Set<string>>();
+        for (const frame of frames) {
+            /* each frame alone: its flags are exactly the pickups lying in it */
+            const memory = rdramMemory(new Uint8Array(fs.readFileSync(path.join(dir, frame, 'rdram.bin'))));
+            const state: GameState | null | undefined = d64Source.createSession(memory)?.poll();
+            if (!state?.position || !state.difficulty) continue;
             const map = Number(state.locationId.slice('map-'.length));
             const level = levelOf(map);
             const skill = SKILLS.findIndex(s => s === state.difficulty);
@@ -235,15 +297,30 @@ describe.runIf(ROM_PATH)('the pins of a Doom 64 US 1.0 ROM', () => {
                 expect(total, `${frame} ${name}`).toBeLessThanOrEqual(now[name] + later[name]);
             }
             const pins = levelLandmarks(level, state.locationId).filter(p => p.collectedBy && (!p.hiddenWhen || evaluate(p.hiddenWhen, state) !== 'met'));
-            const status = (p: (typeof pins)[number]) => (p.collectedBy ? evaluate(p.collectedBy, state) : 'untracked');
+            const flagOf = (p: (typeof pins)[number]) => JSON.stringify(p.collectedBy);
             const items = pins.filter(p => p.id.startsWith('item-'));
-            /* every placed pickup was seen in the level at some point: none reads unknown */
-            expect(items.filter(p => status(p) === 'unknown').map(p => p.label), frame).toEqual([]);
+            const itemFlags = new Set(items.map(flagOf));
+            /* every pickup lying in the ring is one the level placed on this skill, by place and mobj type
+             * (with a tid or not) */
+            const placedHere = new Set(
+                level.things.flatMap(t => {
+                    const p = PICKUPS.get(t.type);
+                    return p && t.options & (SKILL_BIT[skill] ?? 0) ? [itemHereFlag(state.locationId, t.x, t.y, p.mobjType)] : [];
+                }),
+            );
+            expect(Object.keys(state.flags).filter(f => !placedHere.has(f)), frame).toEqual([]);
+            const here = Object.keys(state.flags).map(flag => JSON.stringify({ not: { flag } }));
+            const key = `${state.locationId} ${state.difficulty}`;
+            for (const f of here) (lying.get(key) ?? lying.set(key, new Set()).get(key))?.add(f);
+            tracked.set(key, itemFlags);
             const secrets = pins.filter(p => p.id.startsWith('secret-'));
-            expect(secrets.filter(p => status(p) === 'met').length, frame).toBeLessThanOrEqual(state.counters?.secrets ?? 0);
-            expect(secrets.every(p => status(p) !== 'unknown'), frame).toBe(true);
-            checked.push(`${frame} (${state.locationId}, ${state.difficulty}: ${items.length} pickups, ${items.filter(p => status(p) === 'met').length} taken, ${secrets.length} secret areas)`);
+            const found = secrets.filter(p => p.collectedBy && evaluate(p.collectedBy, state) === 'met').length;
+            expect(found, frame).toBeLessThanOrEqual(state.counters?.secrets ?? 0);
+            expect(secrets.every(p => p.collectedBy && evaluate(p.collectedBy, state) !== 'unknown'), frame).toBe(true);
+            checked.push(`${frame} (${key}: ${here.filter(f => itemFlags.has(f)).length} of ${items.length} tracked pickups lying, ${found} of ${secrets.length} secret areas found)`);
         }
+        /* and every tracked pickup pin was seen lying in some frame of its skill */
+        for (const [key, flags] of tracked) expect([...flags].filter(f => !lying.get(key)?.has(f)), key).toEqual([]);
         console.log(`pins against the replay: ${checked.join(', ')}`);
         expect(checked.length).toBeGreaterThan(0);
     });

@@ -29,9 +29,10 @@
  * (0x800A5EE8) sectors from `sectors` (0x800A5E88), `addiu 0x78` a sector, testing `lw 0x40`
  * (flags) `& 0x20`; `P_PlayerInSpecialSector` (0x80022B1C) tests the same bit, adds 1 to
  * `secretcount` (`players[0]` + 0xD8) and stores the flags back with it cleared. In the replay's
- * MAP01 snapshots the totals read 55, 33, 4 on Watch me die! and 23, 34, 4 on Be Gentle!, as the
- * level's own THINGS and SECTORS count them, and the 159 sectors' floors, ceilings and secret
- * flags match the ROM's.
+ * MAP01 snapshots the totals read on both skills played what the level's own THINGS and SECTORS
+ * count, and every sector's floor, ceiling and secret flag matches the ROM's. DOOM64-RE's `sector_t` (r_local.h, `VINT` is `int`), compiled with
+ * `gcc -m32` (the same 4-byte ints and pointers as MIPS o32), gives sizeof 0x78 and
+ * offsetof(flags) 0x40, as the code uses them.
  */
 
 export const ADDRESSES = {
@@ -47,6 +48,10 @@ export const ADDRESSES = {
     demoPlayback: 0x800633a8,
     /* mobj_t mobjhead: the head of the ring of every thing in the level (P_RunMobjBase) */
     mobjHead: 0x800a6288,
+    /* s32 end_time: `P_Stop` (0x80021D58) stores `ticon` (0x8006313C) here as each level instance
+     * ends, a death included (`G_RunGame` reloads the level and runs `P_Start` again), so it
+     * tells one instance of a level from the next */
+    endTime: 0x80063394,
     /* s32 totalkills, totalsecret, totalitems, in that order: what the level holds so far
      * (a thing spawned later adds to them) */
     levelTotals: 0x80063398,
@@ -60,6 +65,10 @@ export const LEVEL_TOTALS = { kills: 0x0, secrets: 0x4, items: 0x8 } as const;
 
 /* sector_t, as the ROM's code steps and reads it */
 export const SECTOR = { flags: 0x40, strideBytes: 0x78 } as const;
+
+/* `MS_SECRET` (doomdata.h), in a sector's flags in the level's lump and in RAM: entering counts a
+ * secret, and `P_PlayerInSpecialSector` clears it as it does */
+export const MS_SECRET = 0x20;
 
 /* offsetof(player_t, …) in DOOM64-RE's doomdef.h, 32-bit */
 export const PLAYER = {

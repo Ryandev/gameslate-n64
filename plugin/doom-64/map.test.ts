@@ -107,7 +107,8 @@ describe('a Doom 64 level map', () => {
                 kind: 'poi',
                 spoilerFree: false,
                 hiddenWhen: { not: { any: [{ difficulty: 'be-gentle' }, { difficulty: 'bring-it-on' }, { difficulty: 'i-own-doom' }] } },
-                context: 'On Be Gentle! and Bring it on! and I own Doom! only. Picking it up counts as a secret.',
+                context:
+                    'On Be Gentle! and Bring it on! and I own Doom! only. Picking it up counts as a secret. An action in the level can remove it, so whether it was picked up is not tracked.',
             },
             {
                 id: 'secret-1',

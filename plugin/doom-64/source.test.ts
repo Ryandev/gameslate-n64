@@ -206,6 +206,12 @@ describe('Doom 64', () => {
         expect(getCounterView(counter, d64State({ ...LEVEL, player, totals: { ...TOTALS, [id]: total } }, 0))?.text).toBe(text);
     });
 
+    it('leaves a share of a zero total unknown (the sdk shows it as —)', () => {
+        const counter = d64Pack.catalogue.counters.find(c => c.id === 'secrets');
+        if (!counter) throw new Error('no secrets counter');
+        expect(getCounterView(counter, d64State({ ...LEVEL, totals: { ...TOTALS, secrets: 0 } }, 0))).toBeNull();
+    });
+
     it.each([
         ['a secret sector', [0x20], [0b1]],
         ['a found secret (the game cleared MS_SECRET)', [0], [0]],
@@ -321,21 +327,49 @@ describe('Doom 64', () => {
         return c;
     }
 
-    it('flags a pickup taken once the session has seen it, and starts again in a new level', () => {
+    const SHELLS_FLAG = 'map-01-item-100--200-77';
+    /* a session that has seen the shells, then sees them picked up (P_RemoveMobj unlinks them) */
+    function shellsTaken() {
         const c = levelWithShells();
         const session = d64Source.createSession(c.memory);
-        const flag = 'map-01-item-100--200-77';
-        expect(session?.poll()?.flags).toEqual({ [flag]: true });
-        /* picked up: P_RemoveMobj unlinks it */
+        expect(session?.poll()?.flags).toEqual({ [SHELLS_FLAG]: true });
         c.write(0x80150000 + M.next, 4, A.mobjHead | 0);
-        expect(session?.poll()?.flags).toEqual({ [flag]: false });
-        /* the menus stream no flags; back in the level, the session still remembers it */
+        expect(session?.poll()?.flags).toEqual({ [SHELLS_FLAG]: false });
+        return { c, session };
+    }
+
+    it('flags a pickup taken once the session has seen it, through the pause menu', () => {
+        const { session } = shellsTaken();
+        /* paused, DrawerStatus stays 1 and end_time is unchanged: the same instance */
+        expect(session?.poll()?.flags).toEqual({ [SHELLS_FLAG]: false });
+    });
+
+    it.each([
+        ['a death\'s reload (end_time changes, seen only in a level)', (c: ReturnType<typeof console64>) => c.write(A.endTime, 4, 0x310)],
+        ['the next level', (c: ReturnType<typeof console64>) => c.write(A.gameMap, 4, 2)],
+    ])('starts a new list of pickups seen on %s: a pickup not seen there is unknown', (_, change) => {
+        const { c, session } = shellsTaken();
+        change(c);
+        expect(session?.poll()?.flags).toEqual({});
+    });
+
+    it('starts a new list after any poll outside a level, the same level and end_time again included', () => {
+        const { c, session } = shellsTaken();
         c.write(A.drawerStatus, 4, 0);
         expect(session?.poll()?.flags).toEqual({});
         c.write(A.drawerStatus, 4, 1);
-        expect(session?.poll()?.flags).toEqual({ [flag]: false });
-        /* the next level: nothing seen there yet */
-        c.write(A.gameMap, 4, 2);
+        expect(session?.poll()?.flags).toEqual({});
+    });
+
+    it('starts a new list after a poll that could not read memory', () => {
+        const c = levelWithShells();
+        let readable = true;
+        const session = d64Source.createSession({ ...c.memory, read: (a, n) => (readable ? c.memory.read(a, n) : null) });
+        expect(session?.poll()?.flags).toEqual({ [SHELLS_FLAG]: true });
+        readable = false;
+        expect(session?.poll()).toBeNull();
+        readable = true;
+        c.write(0x80150000 + M.next, 4, A.mobjHead | 0);
         expect(session?.poll()?.flags).toEqual({});
     });
 
@@ -343,10 +377,52 @@ describe('Doom 64', () => {
         ['no sectors', A.numSectors, 0, /numsectors 0 is outside/],
         ['more sectors than any level holds', A.numSectors, 4097, /numsectors 4097 is outside/],
         ['sectors outside RAM', A.sectors, 0x00200000, /sectors 0x200000 \(3\) is outside RAM/],
+        ['sectors that run past the end of RAM', A.sectors, 0x807fff00, /sectors 0x807fff00 \(3\) is outside RAM/],
     ])('refuses a level with %s', (_, address, value, message) => {
         const c = levelWithShells();
         c.write(address, 4, value);
         expect(() => d64Source.createSession(c.memory)?.poll()).toThrow(message);
+    });
+
+    it('polls nothing while the sectors cannot be read', () => {
+        const { memory } = levelWithShells();
+        const session = d64Source.createSession({ ...memory, read: (at, n) => (at === BigInt(SECTORS_AT) ? null : memory.read(at, n)) });
+        expect(session?.poll()).toBeNull();
+    });
+
+    it('polls nothing for a read that reads a count over its total once (a load tearing it), and throws twice running', () => {
+        const c = levelWithShells();
+        c.write(A.player + P.killCount, 4, 56);
+        const session = d64Source.createSession(c.memory);
+        expect(session?.poll()).toBeNull();
+        expect(() => session?.poll()).toThrow(/56 kills is more than the level's total of 55/);
+    });
+
+    it('polls again after one read over its total once the counts are back within it', () => {
+        const c = levelWithShells();
+        c.write(A.player + P.itemCount, 4, 34);
+        const session = d64Source.createSession(c.memory);
+        expect(session?.poll()).toBeNull();
+        c.write(A.player + P.itemCount, 4, 33);
+        expect(session?.poll()?.counters).toMatchObject({ items: 33 });
+        c.write(A.player + P.itemCount, 4, 34);
+        expect(session?.poll()).toBeNull();
+    });
+
+    it.each([
+        ['the level ends (DrawerStatus)', A.drawerStatus, 0],
+        ['the level reloads (end_time)', A.endTime, 0x44],
+    ])('polls nothing when %s while it is read', (_, address, value) => {
+        const c = levelWithShells();
+        /* the change lands as the ring is walked, between the first reads and the last */
+        const memory: GameMemory = {
+            ...c.memory,
+            read: (at, n) => {
+                if (at === BigInt(A.mobjHead)) c.write(address, 4, value);
+                return c.memory.read(at, n);
+            },
+        };
+        expect(d64Source.createSession(memory)?.poll()).toBeNull();
     });
 
     it.each(Object.entries(LEVEL_TOTALS))('refuses a negative level total (%s)', (_, offset) => {
