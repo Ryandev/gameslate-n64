@@ -87,6 +87,15 @@ export const OFFSETS = {
     "SpawnRecord.x": 0x6,
     "SpawnRecord.y": 0x8,
     "SpawnRecord.z": 0xa,
+    "SpawnRecord.unique_id": 0x28,
+    "IdRecord.DataOffset": 0x8,
+    "IdRecord.InitOffset": 0xe,
+    "IdRecord.RunOffset": 0x10,
+    "IdRecord.PurgeOffset": 0x12,
+    "IdRecord.DoneOffset": 0x14,
+    "LevelHeader.taskCount": 0x12,
+    "LevelSettingsAsset.header": 0x0,
+    "LevelSettingsAsset.idList": 0x8,
 } as const;
 
 export const SIZES = {
@@ -102,6 +111,8 @@ export const SIZES = {
     SpawnRecord: 0x30,
     IdRecord: 0x20,
     IdRecordList: 0xc,
+    LevelHeader: 0x4c,
+    LevelSettingsAsset: 0xc,
 } as const;
 
 export const CONSTANTS = {
@@ -278,4 +289,6 @@ export const CONSTANTS = {
     MODEL_MONEY: 60,
     MODEL_MONEY_ALTERNATE: 64,
     MODEL_MONEY_BAG: 87,
+    ROM_BANK_14: 20,
+    ROM_BANK_15: 21,
 } as const;

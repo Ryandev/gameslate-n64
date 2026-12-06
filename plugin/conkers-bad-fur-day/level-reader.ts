@@ -55,6 +55,8 @@ export interface CashRecord {
     z: number;
     /** `removed` 1: not spawned as the level loads */
     removed: boolean;
+    /** `unique_id`: the id a task's script brings it out by (script_spawnActor, collision_findSpawnById) */
+    scriptId: number;
 }
 
 /** a context zone: its index in the zone file, its base, and whether it starts off */
@@ -82,7 +84,8 @@ export function readCashRecords(file: Uint8Array): CashRecord[] {
         const at = index * SIZES.SpawnRecord;
         if (!CASH_MODELS.has(v.getUint8(at + O['SpawnRecord.type']))) return [];
         const removed = v.getUint8(at + O['SpawnRecord.removed']) === SPAWN_REMOVED;
-        return [{ index, x: v.getInt16(at + O['SpawnRecord.x']), y: v.getInt16(at + O['SpawnRecord.y']), z: v.getInt16(at + O['SpawnRecord.z']), removed }];
+        const scriptId = v.getUint8(at + O['SpawnRecord.unique_id']);
+        return [{ index, x: v.getInt16(at + O['SpawnRecord.x']), y: v.getInt16(at + O['SpawnRecord.y']), z: v.getInt16(at + O['SpawnRecord.z']), removed, scriptId }];
     });
 }
 

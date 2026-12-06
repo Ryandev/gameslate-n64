@@ -76,7 +76,7 @@ export function conkerExtractor(): AssetExtractor {
         buildAsset(id, inputs): AssetOutput[] {
             const level = LEVELS.find(l => l.slug === id && MAPPED_KINDS.has(l.kind));
             if (!level) throw new Error(`no Conker's Bad Fur Day place ${id}`);
-            const { drawing, location } = levelToLocation({ id, name: level.name }, levelOf(inputs)(level.id));
+            const { drawing, location } = levelToLocation({ id, name: level.name, level: level.id }, levelOf(inputs)(level.id));
             return [
                 { kind: 'floorplan', id, drawing },
                 { kind: 'location', id, location },

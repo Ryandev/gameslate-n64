@@ -118,7 +118,16 @@
     "SpawnRecord.removed",
     "SpawnRecord.x",
     "SpawnRecord.y",
-    "SpawnRecord.z"
+    "SpawnRecord.z",
+    "SpawnRecord.unique_id",
+    "IdRecord.DataOffset",
+    "IdRecord.InitOffset",
+    "IdRecord.RunOffset",
+    "IdRecord.PurgeOffset",
+    "IdRecord.DoneOffset",
+    "LevelHeader.taskCount",
+    "LevelSettingsAsset.header",
+    "LevelSettingsAsset.idList"
   ],
   "sizes": [
     "Actor",
@@ -132,7 +141,9 @@
     "GroupedObjectDefaults",
     "SpawnRecord",
     "IdRecord",
-    "IdRecordList"
+    "IdRecordList",
+    "LevelHeader",
+    "LevelSettingsAsset"
   ],
   "expectSizes": {
     "Actor": "0x32C",
@@ -146,7 +157,9 @@
     "GroupedObjectDefaults": "0xC",
     "SpawnRecord": "0x30",
     "IdRecord": "0x20",
-    "IdRecordList": "0xC"
+    "IdRecordList": "0xC",
+    "LevelHeader": "0x4C",
+    "LevelSettingsAsset": "0xC"
   },
   "constants": {
     "LEVEL_W1_BULL_PADDOCK": "LEVEL_W1_BULL_PADDOCK",
@@ -321,6 +334,8 @@
     "ZONE_TYPE_CONTEXT": "ZONE_TYPE_CONTEXT",
     "MODEL_MONEY": "MODEL_MONEY",
     "MODEL_MONEY_ALTERNATE": "MODEL_MONEY_ALTERNATE",
-    "MODEL_MONEY_BAG": "MODEL_MONEY_BAG"
+    "MODEL_MONEY_BAG": "MODEL_MONEY_BAG",
+    "ROM_BANK_14": "ROM_BANK_14",
+    "ROM_BANK_15": "ROM_BANK_15"
   }
 }

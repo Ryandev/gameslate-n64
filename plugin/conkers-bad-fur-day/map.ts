@@ -3,6 +3,7 @@ import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } fro
 import { affineOf, padWithCalibration, projectionFor, svgAt, type Projection, type Vec3 as PlanePoint } from '../topdown.js';
 import type { ConkerTriangle, Vec3 } from './collision.js';
 import type { CashRecord, ConkerLevelData, ContextPad, SpawnPoint } from './level-reader.js';
+import { cashTakenBy } from './cash.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { facesDown, waterHeightAt } from './under-water.js';
 import type { WaterSurface } from './water.js';
@@ -162,10 +163,11 @@ const entranceLandmarks = (spawns: readonly SpawnPoint[]): MapLandmark[] =>
 
 /*
  * A pin per place cash stands, with how many records stand there (a script brings several out at
- * one spot); records out from the start and records a task brings out are pinned apart. No per-wad flag exists to mark one taken: the records are the level's, reloaded with
- * it, and which task's script brings each out isn't read, so a wad has no collected state.
+ * one spot); records out from the start and records a task brings out are pinned apart. A spot is
+ * taken once every task that brings its records out is done (cash.ts); a spot with a record no
+ * task script brings out has no taken state.
  */
-function cashLandmarks(cash: readonly CashRecord[]): MapLandmark[] {
+function cashLandmarks(level: number, cash: readonly CashRecord[]): MapLandmark[] {
     const spots = new Map<string, CashRecord[]>();
     for (const c of cash) {
         const key = `${c.x},${c.y},${c.z},${c.removed}`;
@@ -174,13 +176,20 @@ function cashLandmarks(cash: readonly CashRecord[]): MapLandmark[] {
     return [...spots.values()].map(records => {
         const [first] = records;
         if (!first) throw new Error('a cash spot with no records');
+        const takenBy = cashTakenBy(
+            level,
+            records.map(r => r.index),
+        );
+        const out = first.removed ? 'Not out when the level loads: a task brings it out.' : 'Out from the start.';
         return {
             id: `cash-${first.index}`,
             label: records.length === 1 ? 'Cash' : `Cash ×${records.length}`,
             world: [first.x, first.y, first.z],
             kind: 'poi',
             category: PIN_CATEGORIES.cash,
-            context: first.removed ? 'Not out when the level loads: a task brings it out.' : 'Out from the start.',
+            ...(takenBy
+                ? { collectedBy: takenBy, context: `${out} Taken once the task that brings it out is done: the game never brings it out again.` }
+                : { context: `${out} No taken state: no task's script brings it out, so nothing in the save marks it.` }),
         };
     });
 }
@@ -197,7 +206,7 @@ const contextLandmarks = (pads: readonly ContextPad[]): MapLandmark[] =>
     }));
 
 /** A level's floorplan and its location, one layer for the whole level. */
-export function levelToLocation(place: { id: string; name: string }, level: ConkerLevelData): { drawing: FloorplanDrawing; location: ConkerLocation } {
+export function levelToLocation(place: { id: string; name: string; level: number }, level: ConkerLevelData): { drawing: FloorplanDrawing; location: ConkerLocation } {
     const shown = levelSurfaces(level.triangles, level.water, level.objects).filter(s => s.kind !== 'ceiling');
     if (!shown.some(s => s.kind !== 'wall')) throw new Error(`${place.id}: no floor to draw`);
     const p = projectionFor([
@@ -224,7 +233,7 @@ export function levelToLocation(place: { id: string; name: string }, level: Conk
                         affine: affineOf(p),
                         headingOffsetDeg: HEADING_OFFSET_DEG,
                         headingSign: HEADING_SIGN,
-                        landmarks: padWithCalibration(p, [...entranceLandmarks(level.spawns), ...cashLandmarks(level.cash), ...contextLandmarks(level.contextPads)]),
+                        landmarks: padWithCalibration(p, [...entranceLandmarks(level.spawns), ...cashLandmarks(place.level, level.cash), ...contextLandmarks(level.contextPads)]),
                     },
                 ],
             },

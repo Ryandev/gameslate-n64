@@ -83,6 +83,13 @@ its source reads (`conker/include/structs.h`, `conker/include/conker/rom.h`,
   `script_reallocTaskDoneBits` and `script_findTask` (`src/game/Script/TaskSet/taskset.c`),
   `save_readFile` (`src/game/Save/SaveData/savedata.c`) and `hud_drawSinglePlayerHud`
   (`src/game/Hud/HudOverlay/hudoverlay.c`) handle them.
+- `plugin/conkers-bad-fur-day/cash.ts`: which tasks bring out each cash record, and when it is
+  gone for good, as `script_spawnActor` (`src/game/Script/ActorCmd/actorcmd.c`),
+  `script_getTask` and `script_runTasks` (`src/game/Script/TaskSet/taskset.c`) handle them.
+- `plugin/conkers-bad-fur-day/task-scripts.ts` (tests only, not bundled): the task scripts'
+  instruction set as `docs/formats/script.md` describes `script_runTask`
+  (`src/game/Script/ScriptInterp/scriptinterp.s`), and the tasks a level loads as
+  `collision_loadMapSettings` (`src/game/Collision/MapSettings/mapsettings.c`) reads them.
 
 ```text
 MIT License
