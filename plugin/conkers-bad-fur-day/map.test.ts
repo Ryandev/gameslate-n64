@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { AssetOutputSchema, LocationMetaSchema, selectMapLayer, worldToMapPoint, type AssetOutput } from '@gameslate/sdk';
@@ -695,8 +696,14 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
     let places: typeof LEVELS = [];
     let tree: AssetTree | null = null;
     let gameDataDefaults: GroupedDefaults = NO_GROUPED;
+    /* the ROM's bytes, as the maps were built from them */
+    let romBytes = new Uint8Array();
+    let romDigest = '';
+    const digestOf = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
     beforeAll(() => {
         const bytes = new Uint8Array(fs.readFileSync(ROM_PATH ?? ''));
+        romBytes = bytes;
+        romDigest = digestOf(bytes);
         const rom = readRom(file('conker', bytes)).bytes;
         places = mappedLevels(readOf(rom));
         const extractor = conkerExtractor();
@@ -758,6 +765,10 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
      * the drawing over a drawn floor; most stand on it (some drop Conker in from above).
      */
     it('puts every spawn point on the drawing, over a drawn floor, and most on it', () => {
+        /* the maps and this test's reads share one copy of the ROM, and the reads are pure: a
+         * drawing that disagrees with this test's read (below) needs different bytes, so say
+         * first whether they changed in memory since the maps were built */
+        expect(digestOf(romBytes), "the ROM's bytes since the maps were built").toBe(romDigest);
         let checked = 0;
         let grounded = 0;
         for (const place of places) {
@@ -768,7 +779,9 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
             /*
              * The drawing frames its own entrances, so one outside it means the extractor and this
              * test read different levels: say so first. Twice in full runs (horror-intro,
-             * mp-heist:0 in a 1000x1001 drawing that is 1000x734 otherwise), never reproduced alone.
+             * mp-heist:0 in a 1000x1001 drawing that is 1000x734 otherwise), never reproduced alone,
+             * nor in shuffled test orders, under V8 tiering flags or beside 12 busy cores
+             * (2026-12-06): no reader keeps state between levels, reads the clock or catches.
              * The frame also comes from the floors, walls and water, so check it against a drawing
              * of this test's own read too.
              */
