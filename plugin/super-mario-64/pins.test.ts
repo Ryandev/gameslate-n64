@@ -110,8 +110,8 @@ describe('Super Mario 64 pins (pins.ts)', () => {
 
     it.each([
         ['open: bit 7 of the next course\'s byte', BOB, { [COURSE_BOB]: 0x80 }, {}, 'met'],
-        ['open, with that course\'s stars too', BOB, { [COURSE_BOB]: 0xff }, {}, 'met'],
-        ['closed: only its stars, bit 7 clear', BOB, { [COURSE_BOB]: 0x7f }, {}, 'unmet'],
+        ['open, with the next course\'s stars set too', BOB, { [COURSE_BOB]: 0xff }, {}, 'met'],
+        ['closed: the next course\'s stars, bit 7 clear', BOB, { [COURSE_BOB]: 0x7f }, {}, 'unmet'],
         ['closed: bit 7 of its own stars\' byte is the course before\'s cannon', BOB, { [COURSE_BOB - 1]: 0x80 }, {}, 'unmet'],
         ['open in Wing Mario over the Rainbow: bit 7 of byte 23', WMOTR, { 23: 0x80 }, {}, 'met'],
         ['closed in Wing Mario over the Rainbow when only another course\'s cannon is open', WMOTR, { [COURSE_BOB]: 0x80 }, {}, 'unmet'],

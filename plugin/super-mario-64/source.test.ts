@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { SM64_LEVELS } from './levels.js';
 import { sm64Pack } from './pack.js';
-import { sm64Source, sm64State, starFlags, type Sm64Raw } from './source.js';
+import { cannonFlags, sm64Source, sm64State, starFlags, type Sm64Raw } from './source.js';
 import { BEHAVIOUR_SEGMENT, type Sm64Object } from './actors.js';
 import { CASTLE_STARS, SM64_COURSES, TOTAL_STARS } from './stars.js';
 import { console64 } from '../fake-console.js';
@@ -57,6 +57,11 @@ describe('Super Mario 64 stars (stars.ts)', () => {
 
     it('refuses a save without a star byte for every course', () => {
         expect(() => starFlags({ ...NO_STARS, courseStars: [0, 0] })).toThrow(/no star byte for course 3/);
+    });
+
+    /* course 24's cannon is bit 7 of courseStars[24], the 25th byte, after its own stars' */
+    it('refuses a save without the byte after the last course, which holds its cannon', () => {
+        expect(() => cannonFlags({ ...NO_STARS, courseStars: Array<number>(C.COURSE_COUNT - 1).fill(0) })).toThrow(/no cannon byte for course 24/);
     });
 });
 
