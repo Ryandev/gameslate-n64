@@ -3,7 +3,7 @@ import type { GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { actorsOf, BEHAVIOUR_SEGMENT, checkBehaviourBase, placesMario, type Sm64Object } from './actors.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
-import { CASTLE_PLACES, recordsTaken, roomOf, takenFlag } from './levels.js';
+import { CASTLE_PLACES, DONT_RESPAWN_MASK, recordsTaken, roomOf, takenFlag } from './levels.js';
 import { CASTLE_STARS, castleStarFlag, courseByNum, SM64_COURSES, starFlag } from './stars.js';
 
 /*
@@ -295,7 +295,6 @@ const SPAWN = 'struct SpawnInfo';
 /* far more than any area's OBJECTs in the US ROM (castle_inside has 107 over its three areas):
  * a list that runs on is not one */
 const MAX_SPAWN_INFOS = 512;
-const DONT_RESPAWN_BITS = C.RESPAWN_INFO_DONT_RESPAWN << 8;
 
 /**
  * The objects that record being taken (levels.ts recordsTaken) in the area Mario is in, from the
@@ -348,7 +347,7 @@ function readTakenSpawnInfos(memory: GameMemory, firstAt: number): Sm64Taken[] |
         const arg = node.readUInt32BE(O[`${SPAWN}.behaviorArg`]);
         if (recordsTaken(node.readUInt32BE(O[`${SPAWN}.behaviorScript`]), (arg >>> 16) & BYTE)) {
             const pos = O[`${SPAWN}.startPos`];
-            found.push({ x: node.readInt16BE(pos), y: node.readInt16BE(pos + 2), z: node.readInt16BE(pos + 4), taken: (arg & DONT_RESPAWN_BITS) === DONT_RESPAWN_BITS });
+            found.push({ x: node.readInt16BE(pos), y: node.readInt16BE(pos + 2), z: node.readInt16BE(pos + 4), taken: (arg & DONT_RESPAWN_MASK) === DONT_RESPAWN_MASK });
         }
         nodeAt = node.readUInt32BE(O[`${SPAWN}.next`]);
     }

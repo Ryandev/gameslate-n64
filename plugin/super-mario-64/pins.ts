@@ -4,6 +4,7 @@ import { CONSTANTS as C, SYMBOLS as S } from './addresses.js';
 import { ACT_BITS, type Placement } from './level-script.js';
 import { recordsTaken, takenFlag } from './levels.js';
 import { PIN_CATEGORIES, type Sm64PinCategory } from './pin-categories.js';
+import type { Sm64SaveFlag } from './source.js';
 import { actStarTitle, starFlag, type Sm64Course } from './stars.js';
 
 /*
@@ -106,15 +107,17 @@ function boxKind(p: Placement): PinKind {
 }
 
 const ONE_UP: PinKind = { category: PIN_CATEGORIES.oneUps, label: '1-up mushroom', context: 'A 1-up mushroom: an extra life.', kind: 'poi' };
-/* bhv_1up_init deactivates these two kinds unless the save has the key (or the door it opens) */
+/* bhv_1up_init deactivates these two kinds unless the save has the key or the door it opens: the
+ * save flags, which the reader sends only once a file is chosen (unknown before, not "no key") */
+const keyHeld = (key: Sm64SaveFlag, door: Sm64SaveFlag): Condition => ({ any: [{ flag: key }, { flag: door }] });
 const KEY_ONE_UPS: ReadonlyMap<number, PinKind> = new Map([
     [
         C.ONE_UP_BP_BEAT_BITDW_BOWSER,
-        { ...ONE_UP, context: 'A 1-up mushroom that is only here once Mario has won the basement key from Bowser in the Dark World.', needs: { has: 'basement-key' } },
+        { ...ONE_UP, context: 'A 1-up mushroom that is only here once Mario has won the basement key from Bowser in the Dark World.', needs: keyHeld('basementKey', 'basementUnlocked') },
     ],
     [
         C.ONE_UP_BP_BEAT_BITFS_BOWSER,
-        { ...ONE_UP, context: 'A 1-up mushroom that is only here once Mario has won the upstairs key from Bowser in the Fire Sea.', needs: { has: 'upstairs-key' } },
+        { ...ONE_UP, context: 'A 1-up mushroom that is only here once Mario has won the upstairs key from Bowser in the Fire Sea.', needs: keyHeld('upstairsKey', 'upstairsUnlocked') },
     ],
 ]);
 const HIDDEN_ONE_UP: PinKind = {

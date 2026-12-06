@@ -973,12 +973,30 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         const actNames = ['', '', '', '', '', ''];
         const overNothing: string[] = [];
         let pins = 0;
+        /* every macro entry whose object records being taken, by its params as spawn_macro_objects
+         * makes them (a box's contents can come from the entry): the reader must keep its preset */
+        const takenEntries: number[] = [];
+        const presetsMissed: string[] = [];
+        const checkTakenPresets = (key: string, list: Uint8Array) => {
+            const view = new DataView(list.buffer, list.byteOffset, list.byteLength);
+            for (let at = 0; at + 10 <= list.length && view.getInt16(at) !== -1; at += 10) {
+                const id = (view.getInt16(at) & 0x1ff) - 31;
+                const preset = macros[id];
+                if (id < 0 || !preset) break;
+                const raw = view.getInt16(at + 8);
+                const param2 = (preset.param !== 0 ? preset.param : raw) & 0xff;
+                if (!recordsTaken(preset.behaviour, param2)) continue;
+                takenEntries.push(id);
+                if (!TAKEN_PRESETS.has(id)) presetsMissed.push(`${key} preset ${id}`);
+            }
+        };
         for (const l of SM64_LEVELS) {
             const script = scripts.get(l.num);
             if (!script) throw new Error(`no level ${l.num}`);
             const data = readLevel(rom, script);
             for (const a of data.areas) {
                 const collision = readCollision(a.collision, presets.types);
+                if (a.macroObjects) checkTakenPresets(`${l.key} ${a.index}`, a.macroObjects);
                 const placed = { specials: specialPlacements(collision.specials, presets), macros: a.macroObjects ? macroPlacements(a.macroObjects, macros) : [], objects: a.objects };
                 const floor = staticFloorFinder(collision.surfaces);
                 const surfaces = [...collision.surfaces, ...placedObjectSurfaces([...placed.specials, ...placed.macros, ...placed.objects], data.segments, floor)];
@@ -991,6 +1009,8 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
             }
         }
         expect(pins).toBe(489);
+        /* 278: every taken flag but Whomp's Fortress's OBJECT 1-up */
+        expect([takenEntries.length, presetsMissed]).toEqual([278, []]);
         expect(overNothing).toEqual([
             'bitdw 1 red-coins-2',
             'vcutm 1 red-coins-5',

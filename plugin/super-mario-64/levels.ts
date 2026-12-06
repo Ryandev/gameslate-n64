@@ -112,6 +112,10 @@ export function roomOf(level: number, area: number): number {
  */
 export const takenFlag = (room: number, x: number, y: number, z: number) => `taken_${room}_${x}_${y}_${z}`;
 
+/** spawn_objects_from_info and set_object_respawn_info_bits: RESPAWN_INFO_DONT_RESPAWN in a
+ * behaviour parameter's third byte marks an object killed or collected */
+export const DONT_RESPAWN_MASK = C.RESPAWN_INFO_DONT_RESPAWN << 8;
+
 /* sExclamationBoxContents: a box with a 1-up is deleted once opened (exclamation_box_act_4) */
 const ONE_UP_BOXES: ReadonlySet<number> = new Set([C.EXCLAMATION_BOX_BP_1UP_WALKING, C.EXCLAMATION_BOX_BP_1UP_RUNNING_AWAY]);
 

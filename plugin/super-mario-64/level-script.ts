@@ -1,7 +1,7 @@
 /*! Derived from n64decomp/sm64 (CC0 1.0, n64decomp contributors) */
 import { mio0Decode } from '../mio0.js';
 import type { Rom } from '../rom.js';
-import { CONSTANTS as C } from './addresses.js';
+import { DONT_RESPAWN_MASK } from './levels.js';
 
 /*
  * Where each level's collision data sits in the ROM, found the way the game loads it
@@ -86,9 +86,6 @@ export const ACT_BITS = 0x3f;
 /* OBJECT's acts byte (level_commands.h), which level_cmd_place_object reads as every act, the
  * sixth included: (acts & 1 << (act - 1)) || acts == 0x1F */
 const ALL_ACTS = 0x1f;
-/* spawn_objects_from_info: a behaviour parameter whose third byte is RESPAWN_INFO_DONT_RESPAWN
- * marks an object already killed or collected, which isn't spawned */
-const DONT_RESPAWN_MASK = C.RESPAWN_INFO_DONT_RESPAWN << 8;
 
 /** Segments as the scripts loaded them: their bytes, by segment number. */
 export type Segments = ReadonlyMap<number, Uint8Array>;

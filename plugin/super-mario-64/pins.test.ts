@@ -122,6 +122,9 @@ describe('Super Mario 64 pins (pins.ts)', () => {
     /* gone this visit isn't collected for these: they can fly off (obj_flicker_and_disappear) or, a pole's, go once Mario is near */
     it.each([
         ['a sliding 1-up', placed(S.bhv1UpSliding)],
+        /* spawned by an opened box, never placed, but named as a 1-up all the same */
+        ['a walking 1-up', placed(S.bhv1UpWalking)],
+        ['a running-away 1-up', placed(S.bhv1UpRunningAway)],
         ['a 1-up that jumps away', placed(S.bhv1UpJumpOnApproach)],
         ['a hidden 1-up', placed(S.bhvHidden1Up)],
         ["a pole's hidden 1-up", placed(S.bhvHidden1UpInPoleSpawner)],
@@ -131,18 +134,47 @@ describe('Super Mario 64 pins (pins.ts)', () => {
         expect([collectedByOf('macros', p), collectedByOf('objects', p)]).toEqual([undefined, undefined]);
     });
 
+    /* a state in a level with these save flags, and the 1-up at [1, 2, 3] taken or not */
+    const keyState = (taken: boolean, saveFlags: number, over: Partial<Sm64Raw> = {}) =>
+        sm64State({ ...RAW, save: { ...RAW.save, flags: saveFlags }, taken: [{ x: 1, y: 2, z: 3, taken }], ...over }, 0);
+    const IN_BITDW: Partial<Sm64Raw> = { courseNum: C.COURSE_BONUS_STAGES, levelNum: 17 };
+
     it.each([
-        ['Dark World', C.ONE_UP_BP_BEAT_BITDW_BOWSER, 'basement-key'],
-        ['Fire Sea', C.ONE_UP_BP_BEAT_BITFS_BOWSER, 'upstairs-key'],
-    ])("hides a Bowser in the %s 1-up until its key is held, and collects it only then (bhv_1up_init deactivates it before)", (_, param2, key) => {
+        ['Dark World', C.ONE_UP_BP_BEAT_BITDW_BOWSER, C.SAVE_FLAG_HAVE_KEY_1, C.SAVE_FLAG_UNLOCKED_BASEMENT_DOOR],
+        ['Fire Sea', C.ONE_UP_BP_BEAT_BITFS_BOWSER, C.SAVE_FLAG_HAVE_KEY_2, C.SAVE_FLAG_UNLOCKED_UPSTAIRS_DOOR],
+    ])('hides a Bowser in the %s 1-up until its key is held or its door open, and collects it only then (bhv_1up_init deactivates it before)', (_, param2, key, door) => {
         const [pin] = areaPins(only('macros', placed(S.bhv1Up, { param2, position: [1, 2, 3] })), BITDW);
-        const state = (taken: boolean, inventory: string[]) => ({ ...sm64State({ ...RAW, courseNum: C.COURSE_BONUS_STAGES, levelNum: 17, taken: [{ x: 1, y: 2, z: 3, taken }] }, 0), inventory });
         const collected = pin?.collectedBy ?? { flag: 'none' };
         const hidden = pin?.hiddenWhen ?? { flag: 'none' };
-        expect([evaluate(collected, state(true, [key])), evaluate(collected, state(false, [key])), evaluate(collected, state(true, []))]).toEqual(['met', 'unmet', 'unmet']);
-        expect([evaluate(hidden, state(false, [key])), evaluate(hidden, state(true, []))]).toEqual(['unmet', 'met']);
-        /* off the course the list isn't read: not known */
-        expect(evaluate(collected, { ...sm64State({ ...RAW, inLevel: false }, 0), inventory: [key] })).toBe('unknown');
+        const rows = [
+            keyState(true, key, IN_BITDW),
+            keyState(true, door, IN_BITDW),
+            keyState(false, key, IN_BITDW),
+            /* no key: bhv_1up_init deactivated it, which marks it taken */
+            keyState(true, 0, IN_BITDW),
+        ];
+        expect(rows.map(st => [evaluate(collected, st), evaluate(hidden, st)])).toEqual([
+            ['met', 'unmet'],
+            ['met', 'unmet'],
+            ['unmet', 'unmet'],
+            ['unmet', 'met'],
+        ]);
+    });
+
+    it('leaves a Bowser-key 1-up unknown on the menus, where no file is chosen: not hidden, not missing', () => {
+        const [pin] = areaPins(only('macros', placed(S.bhv1Up, { param2: C.ONE_UP_BP_BEAT_BITDW_BOWSER, position: [1, 2, 3] })), BITDW);
+        const menu = keyState(true, C.SAVE_FLAG_HAVE_KEY_1, { ...IN_BITDW, inLevel: false });
+        expect([evaluate(pin?.collectedBy ?? { flag: 'none' }, menu), evaluate(pin?.hiddenWhen ?? { flag: 'none' }, menu)]).toEqual(['unknown', 'unknown']);
+    });
+
+    it("hides a Bowser-key 1-up placed in some acts in the others, and without its key in its own", () => {
+        const [pin] = areaPins(only('objects', placed(S.bhv1Up, { param2: C.ONE_UP_BP_BEAT_BITDW_BOWSER, acts: 0b111110, position: [1, 2, 3] })), BOB);
+        const hidden = pin?.hiddenWhen ?? { flag: 'none' };
+        expect([
+            evaluate(hidden, keyState(false, C.SAVE_FLAG_HAVE_KEY_1, { actNum: 1 })),
+            evaluate(hidden, keyState(false, 0, { actNum: 2 })),
+            evaluate(hidden, keyState(false, C.SAVE_FLAG_HAVE_KEY_1, { actNum: 2 })),
+        ]).toEqual(['met', 'met', 'unmet']);
     });
 
     it('keeps an act-only 1-up hidden in the other acts', () => {
