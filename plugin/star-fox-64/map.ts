@@ -1,6 +1,7 @@
 import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import type { ObjectInit, Vec3 } from './level.js';
 import { extent } from '@gameslate/sdk';
+import { PIN_CATEGORIES, type Sf64PinCategory } from './pin-categories.js';
 
 /*
  * A level's map, seen from above: x runs right and z down, the way Fox's position reads, so an
@@ -38,15 +39,15 @@ const ITEM_END = 339;
 const ACTOR_EVENT_ID = 1000;
 
 /* the items worth a pin, by ObjectId */
-const ITEM_PINS: Readonly<Record<number, { label: string; category: string }>> = {
-    322: { label: 'Laser upgrade', category: 'supplies' },
-    323: { label: 'Checkpoint', category: 'checkpoints' },
-    324: { label: 'Silver ring', category: 'rings' },
-    325: { label: 'Silver star', category: 'rings' },
-    327: { label: 'Bomb', category: 'supplies' },
-    335: { label: '1UP', category: 'supplies' },
-    336: { label: 'Gold ring', category: 'rings' },
-    337: { label: 'Wing repair', category: 'supplies' },
+const ITEM_PINS: Readonly<Record<number, { label: string; category: Sf64PinCategory }>> = {
+    322: { label: 'Laser upgrade', category: PIN_CATEGORIES.supplies },
+    323: { label: 'Checkpoint', category: PIN_CATEGORIES.checkpoints },
+    324: { label: 'Silver ring', category: PIN_CATEGORIES.rings },
+    325: { label: 'Silver star', category: PIN_CATEGORIES.rings },
+    327: { label: 'Bomb', category: PIN_CATEGORIES.supplies },
+    335: { label: '1UP', category: PIN_CATEGORIES.supplies },
+    336: { label: 'Gold ring', category: PIN_CATEGORIES.rings },
+    337: { label: 'Wing repair', category: PIN_CATEGORIES.supplies },
 };
 
 export const COLOURS = {

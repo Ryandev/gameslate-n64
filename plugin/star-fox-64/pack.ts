@@ -1,4 +1,5 @@
 import type { Condition, GamePack } from '@gameslate/sdk';
+import { PIN_CATEGORIES } from './pin-categories.js';
 import { GAME_ID, planetFlag } from './source.js';
 import { EXPERT_EXEMPT_SLOT, LASERS, MEDAL_LEVEL, PATHS, SAVE_SLOTS } from './data.js';
 
@@ -172,6 +173,11 @@ export const sf64Pack: GamePack = {
             },
         ],
         pinRules: [],
+        pinCategories: [
+            { id: PIN_CATEGORIES.supplies, label: 'Power-ups and repairs', shownByDefault: true },
+            { id: PIN_CATEGORIES.checkpoints, label: 'Checkpoints', shownByDefault: true },
+            { id: PIN_CATEGORIES.rings, label: 'Rings', shownByDefault: true },
+        ],
     },
     describeState: state => {
         if (state.phase !== 'in_stage') return [];

@@ -1,4 +1,5 @@
 import type { GamePack } from '@gameslate/sdk';
+import { PIN_CATEGORIES } from './pin-categories.js';
 import { GAME_ID } from './source.js';
 import { COURSES, DIFFICULTIES, MODES, RIDERS } from './data.js';
 
@@ -65,6 +66,7 @@ export const wr64Pack: GamePack = {
             },
         ],
         pinRules: [],
+        pinCategories: [{ id: PIN_CATEGORIES.buoys, label: 'Buoys', shownByDefault: true }],
         variants: MODES.map(m => ({ id: m.id, label: m.name })),
     },
     describeState: state => {

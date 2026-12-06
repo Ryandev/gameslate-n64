@@ -3,6 +3,7 @@ import { buoyColour, isStart, type CourseNode, type DifficultyId } from './cours
 import { DIFFICULTIES } from './data.js';
 import type { CourseTerrain } from './terrain.js';
 import { extent } from '@gameslate/sdk';
+import { PIN_CATEGORIES } from './pin-categories.js';
 
 /*
  * A course's map: its land and shallows (the ground triangles, terrain.ts) and walls, the water the
@@ -128,7 +129,7 @@ export function courseLandmarks(layouts: Layouts, course: number): MapLandmark[]
             kind: 'poi',
             spoilerFree: true,
             tint: buoy.colour,
-            category: 'Buoys',
+            category: PIN_CATEGORIES.buoys,
             context: buoy.seats.map(s => `No. ${s.number} of ${s.of} on ${difficultyName(s.difficulty)}`).join('; ') + '.',
             hiddenWhen: hiddenOn(buoy),
         });
