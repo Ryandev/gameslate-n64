@@ -42,7 +42,8 @@ export function affine(): MapLayer['affine'] {
 
 /** The cells a predicate picks, as one path of row runs (one path, so no seams between rows). */
 export function cellsPath(pick: (column: number, row: number) => boolean): string {
-    let d = '';
+    /* pieces joined once: QuickJS copies the whole string on every += */
+    const runs: string[] = [];
     for (let row = 0; row < GRID_CELLS; row++) {
         let column = 0;
         while (column < GRID_CELLS) {
@@ -55,10 +56,10 @@ export function cellsPath(pick: (column: number, row: number) => boolean): strin
             const u0 = start * CELL_DRAW_UNITS;
             const u1 = column * CELL_DRAW_UNITS;
             const v0 = row * CELL_DRAW_UNITS;
-            d += `M${u0} ${v0}H${u1}V${v0 + CELL_DRAW_UNITS}H${u0}Z`;
+            runs.push(`M${u0} ${v0}H${u1}V${v0 + CELL_DRAW_UNITS}H${u0}Z`);
         }
     }
-    return d;
+    return runs.join('');
 }
 
 export type CellKind = 'water' | 'terrain-object' | 'land';

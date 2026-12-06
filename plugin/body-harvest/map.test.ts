@@ -5,7 +5,7 @@ import type { GameMemory } from '@gameslate/sdk/plugin';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CONSTANTS as C, OFFSETS, SYMBOLS } from './addresses.js';
 import { bhExtractor } from './assets.js';
-import { affine, CELL_DRAW_UNITS, cellKind, DRAWING_SIZE, groundDrawing, HEADING_OFFSET_DEG, HEADING_SIGN, levelToLocation } from './map.js';
+import { affine, CELL_DRAW_UNITS, cellKind, cellsPath, DRAWING_SIZE, groundDrawing, HEADING_OFFSET_DEG, HEADING_SIGN, levelToLocation } from './map.js';
 import { bodyHarvestSource, directionToDegrees, LEVELS } from './source.js';
 import { flatLevel, syntheticRom } from './synthetic-rom.js';
 import { cellAt, GRID_CELLS, heightAt, HEIGHT_WORLD_UNITS, readLevelGround, type LevelGround } from './terrain.js';
@@ -200,5 +200,16 @@ describe.runIf(ROM_PATH)('a Body Harvest US ROM', () => {
         }
         console.log(`on the ground: ${grounded.join(', ')}; airborne: ${flying.join(', ')}`);
         expect(grounded.length).toBeGreaterThan(0);
+    });
+});
+
+describe('cellsPath', () => {
+    it('draws one run per row segment: a checkerboard is the most a level can have', () => {
+        const d = cellsPath((c, r) => (c + r) % 2 === 0);
+        expect(d.split('M').length - 1).toBe(32768);
+        expect(d.startsWith('M0 0H4V4H0ZM8 0H12V4H8Z')).toBe(true);
+        expect(cellsPath(() => true)).toBe(
+            Array.from({ length: 256 }, (_, r) => `M0 ${r * 4}H1024V${r * 4 + 4}H0Z`).join(''),
+        );
     });
 });
