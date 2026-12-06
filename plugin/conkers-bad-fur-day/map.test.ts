@@ -696,18 +696,19 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
     let places: typeof LEVELS = [];
     let tree: AssetTree | null = null;
     let gameDataDefaults: GroupedDefaults = NO_GROUPED;
-    /* the ROM's bytes, as the maps were built from them */
+    /* the ROM's bytes in the console's order, as the maps were built from them and this file reads them */
     let romBytes = new Uint8Array();
     let romDigest = '';
     const digestOf = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
     beforeAll(() => {
         const bytes = new Uint8Array(fs.readFileSync(ROM_PATH ?? ''));
-        romBytes = bytes;
-        romDigest = digestOf(bytes);
         const rom = readRom(file('conker', bytes)).bytes;
+        romBytes = rom;
+        romDigest = digestOf(rom);
         places = mappedLevels(readOf(rom));
         const extractor = conkerExtractor();
-        built = new Map(places.map(p => [p.slug, extractor.buildAsset(p.slug, [file('conker', bytes)])]));
+        /* the console-order copy, so the maps and this file's reads share one buffer whatever the dump's byte order */
+        built = new Map(places.map(p => [p.slug, extractor.buildAsset(p.slug, [file('conker', rom)])]));
         gameDataDefaults = groupedDefaults(readOf(rom));
         read = levelReader(assetTree(readOf(rom)), gameDataDefaults);
         tree = assetTree(readOf(rom));
