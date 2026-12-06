@@ -41,13 +41,16 @@ export interface SpecialPresets {
     behaviours: ReadonlyMap<number, number>;
     /** each preset's defParam, by id */
     defParams: ReadonlyMap<number, number>;
+    /** each preset's model id, by id */
+    models: ReadonlyMap<number, number>;
     /** where the table starts in the ROM */
     at: number;
 }
 
-/** A macro object preset: the behaviour its objects run. */
+/** A macro object preset: the behaviour its objects run and the model they are drawn with. */
 export interface MacroPreset {
     behaviour: number;
+    model: number;
     param: number;
 }
 
@@ -58,19 +61,21 @@ function tableAt(view: DataView, at: number): SpecialPresets | null {
     const types = new Map<number, number>([[NULL_START, SPTYPE_YROT_NO_PARAMS]]);
     const behaviours = new Map<number, number>([[NULL_START, 0]]);
     const defParams = new Map<number, number>([[NULL_START, 0]]);
+    const models = new Map<number, number>([[NULL_START, 0]]);
     for (let n = 1; n < MAX_ENTRIES; n++) {
         const entry = at + n * ENTRY_BYTES;
         if (entry + ENTRY_BYTES > view.byteLength) return null;
         const [id, type, behaviour] = [view.getUint8(entry), view.getUint8(entry + 1), view.getUint32(entry + 4)];
         if (id === NULL_END)
             return behaviour === 0 && type === 0 && n > 1
-                ? { types: types.set(NULL_END, type), behaviours: behaviours.set(NULL_END, 0), defParams: defParams.set(NULL_END, 0), at }
+                ? { types: types.set(NULL_END, type), behaviours: behaviours.set(NULL_END, 0), defParams: defParams.set(NULL_END, 0), models: models.set(NULL_END, 0), at }
                 : null;
         if (type > MAX_TYPE || behaviour >>> SEGMENT_SHIFT !== BEHAVIOUR_SEGMENT) return null;
         if (!types.has(id)) {
             types.set(id, type);
             behaviours.set(id, behaviour);
             defParams.set(id, view.getUint8(entry + 2));
+            models.set(id, view.getUint8(entry + 3));
         }
     }
     return null;
@@ -96,6 +101,6 @@ export function findMacroPresets(rom: Rom, special: SpecialPresets): MacroPreset
         const entry = start + id * ENTRY_BYTES;
         const behaviour = rom.view.getUint32(entry);
         if (behaviour >>> SEGMENT_SHIFT !== BEHAVIOUR_SEGMENT) throw new Error(`macro object preset ${id}'s behaviour 0x${behaviour.toString(16)} is not in segment 0x13`);
-        return { behaviour, param: rom.view.getInt16(entry + 6) };
+        return { behaviour, model: rom.view.getInt16(entry + 4), param: rom.view.getInt16(entry + 6) };
     });
 }

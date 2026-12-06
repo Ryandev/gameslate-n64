@@ -8,7 +8,7 @@ import { MAPPED_LOCATIONS, SM64_LEVELS } from './levels.js';
 import { placeToLocation, type Sm64AreaMap } from './map.js';
 import { macroPlacements, placedObjectSurfaces, specialPlacements } from './objects.js';
 import { areaPins } from './pins.js';
-import { lookOf } from './display-lists.js';
+import { lookOf, staticObjectsLook } from './display-lists.js';
 import { actStarLabels, courseByNum } from './stars.js';
 import { readActNames } from './act-names.js';
 import { CONSTANTS as C } from './addresses.js';
@@ -19,7 +19,7 @@ import { roomOf } from './levels.js';
  * castle level), a floorplan for each area of its levels and one location. Only the US ROM: the
  * level table and formats were checked against the decomp's build of that one. An area's drawing
  * is its static collision plus that of the solid objects it spawns (objects.ts), coloured by
- * what the game draws there (display-lists.ts), and its pins what the area places (pins.ts). The
+ * what the game draws there, its static objects' models included (display-lists.ts), and its pins what the area places (pins.ts). The
  * act stars' names, read from the same ROM (act-names.ts), label their missions.
  */
 
@@ -112,7 +112,7 @@ export function sm64Extractor(): AssetExtractor {
                         regions,
                         start: data.start?.area === a.index ? [data.start.x, data.start.y, data.start.z] : null,
                         pins: areaPins(placed, { course: courseByNum(level.course), room: roomOf(level.num, a.index), actNames: courseActNames(level.course) }),
-                        look: lookOf(data.segments, a.geo).triangles,
+                        look: [...lookOf(data.segments, a.geo).triangles, ...staticObjectsLook(placements, data.models, data.segments)],
                     };
                 });
             });

@@ -42,6 +42,25 @@ describe("an area's floors, coloured as the game draws them (floors.ts)", () => 
         expect(layers.map(l => l.fill)).toEqual([HAZARD_COLOURS.lava, shade(FALLBACK, 3), shade(GRASS, 3)]);
     });
 
+    /* the castle's flat roof: a large drawn triangle whose centre lies where the floor beneath is
+     * far higher (the central tower), or where there is none */
+    it("draws a triangle whose centre has no floor at its height by a corner third's, in that floor's band", () => {
+        const big: readonly [Vec3, Vec3, Vec3] = [
+            [0, 0, 0],
+            [0, 0, 900],
+            [900, 0, 900],
+        ];
+        /* a floor 1500 up under its centre (300, 600), and the roof's own floor at its first corner only */
+        const tower: Surface = { type: 0, kind: 'floor', corners: tri(1500, 200, 500) };
+        const roof: Surface = { type: 0, kind: 'floor', corners: [[-100, 0, -100], [-100, 0, 400], [400, 0, 400]] };
+        const layers = floorLayers(path, [roof, tower], [], [{ corners: big, colour: DIRT }]);
+        expect(layers).toEqual([
+            { fill: shade(FALLBACK, 0), paths: [path(roof.corners)] },
+            { fill: shade(DIRT, 0), paths: [path(big)] },
+            { fill: shade(FALLBACK, 3), paths: [path(tower.corners)] },
+        ]);
+    });
+
     it('finds the floor under a triangle at negative coordinates, across grid cells', () => {
         const below: Surface = { type: 0, kind: 'floor', corners: tri(0, -3000, 2600) };
         const t: VisualTriangle = { corners: tri(10, -2900, 200), colour: DIRT };

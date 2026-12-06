@@ -112,6 +112,7 @@ export const SYMBOLS = {
     bhv_horizontal_grindel_init: 0x8030e14c,
     bhv_swing_platform_init: 0x8031326c,
     bhvRedCoin: 0x13003eac,
+    bhvStaticObject: 0x13002a48,
     bhvStar: 0x13003e3c,
     bhvHiddenRedCoinStar: 0x13003e8c,
     bhvBowserCourseRedCoinStar: 0x13003ee4,

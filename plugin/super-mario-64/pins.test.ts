@@ -17,6 +17,7 @@ const BITDW = { course: courseByNum(C.COURSE_BONUS_STAGES), room: roomOf(17, 1),
 
 const placed = (behaviour: number, over: Partial<Placement> = {}): Placement => ({
     behaviour,
+    model: 0,
     position: [100, 200, 300],
     angles: [0, 0, 0],
     param1: 0,

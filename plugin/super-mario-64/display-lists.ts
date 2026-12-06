@@ -1,6 +1,8 @@
 /*! Derived from n64decomp/sm64 (CC0 1.0, n64decomp contributors) */
-import { resolve, type Segments } from './level-script.js';
+import { SYMBOLS as S } from './addresses.js';
+import { resolve, type Placement, type Segments } from './level-script.js';
 import type { Vec3 } from './collision.js';
+import { transformRows, transformVertex } from './objects.js';
 
 /*
  * What an area looks like from above, for the map's colours: the triangles of the display lists
@@ -15,7 +17,10 @@ import type { Vec3 } from './collision.js';
  * node sits, on the layer its parameter names; GEO_SCALE (0x1D) scales what hangs under it, and
  * its own list, by param / 65536 (Tiny-Huge Island's tiny island is its huge one at 0.3); a list
  * under a node that moves or turns its children (0x10..0x14, 0x1C) is left out and counted, as
- * are the lists those nodes carry themselves.
+ * are the lists those nodes carry themselves. A list under GEO_BILLBOARD (0x14) is a sprite the
+ * game turns to face the camera (the Wing Cap tower's clouds, Tall, Tall Mountain's smileys, the
+ * spheres round Bowser's first arena): it has no footprint from above, so it is left out and
+ * counted apart.
  *
  * A display list: 8-byte commands. G_VTX loads n vertices (16 bytes each: x, y, z, flag, s, t,
  * then a colour or a normal) into a 16-entry buffer from v0; G_TRI1 draws three of them (index
@@ -49,7 +54,7 @@ const GEO_BYTES: ReadonlyMap<number, number> = new Map([
     [0x11, 8], [0x12, 8], [0x13, 12], [0x14, 8], [0x15, 8], [0x16, 8], [0x17, 4], [0x18, 8],
     [0x19, 8], [0x1a, 8], [0x1b, 4], [0x1c, 12], [0x1d, 8], [0x1e, 8], [0x1f, 16], [0x20, 4],
 ]);
-const GEO = { CALL: 0x00, END: 0x01, BRANCH: 0x02, RETURN: 0x03, OPEN: 0x04, CLOSE: 0x05, PERSPECTIVE: 0x0a, TRANSLATE_ROTATE: 0x10, DISPLAY_LIST: 0x15 } as const;
+const GEO = { CALL: 0x00, END: 0x01, BRANCH: 0x02, RETURN: 0x03, OPEN: 0x04, CLOSE: 0x05, PERSPECTIVE: 0x0a, TRANSLATE_ROTATE: 0x10, BILLBOARD: 0x14, DISPLAY_LIST: 0x15 } as const;
 /* nodes that move, turn or scale what hangs under them */
 const GEO_TRANSFORMS: ReadonlySet<number> = new Set([0x10, 0x11, 0x12, 0x13, 0x14, 0x1c]);
 /* the ones whose display list is optional, flagged 0x80 in the parameter byte */
@@ -89,30 +94,36 @@ export interface GeoList {
     layer: number;
 }
 
-/* how a node places what hangs under it: a uniform scale, or a move the map doesn't follow */
+/* how a node places what hangs under it: a uniform scale, a move the map doesn't follow, or
+ * turned to face the camera */
 interface Placing {
     scale: number;
     moved: boolean;
+    billboard: boolean;
 }
 
 /**
- * The display lists an area's geo layout draws, each with the uniform scale above it, and how
- * many lists it moves, turns or scales unevenly (these aren't returned). As geo_layout.c builds
- * the graph, an opened node's children hang under the last node made at its depth.
+ * The display lists a geo layout draws, each with the uniform scale above it; how many lists it
+ * moves, turns or scales unevenly, and how many it draws as camera-facing sprites (neither kind
+ * is returned). As geo_layout.c builds the graph, an opened node's children hang under the last
+ * node made at its depth.
  */
-export function geoDisplayLists(segments: Segments, geo: number): { lists: GeoList[]; transformed: number } {
+export function geoDisplayLists(segments: Segments, geo: number): { lists: GeoList[]; transformed: number; billboarded: number } {
     const lists: GeoList[] = [];
     let transformed = 0;
+    let billboarded = 0;
     let commands = 0;
     /* per open depth: how its parent places it, and the last node made at it */
-    const depths: Array<{ parent: Placing; last: Placing | null }> = [{ parent: { scale: 1, moved: false }, last: null }];
+    const depths: Array<{ parent: Placing; last: Placing | null }> = [{ parent: { scale: 1, moved: false, billboard: false }, last: null }];
     const top = () => {
         const d = depths.at(-1);
         if (!d) throw new Error(`geo layout ${hex(geo)} closes more nodes than it opens`);
         return d;
     };
+    /* a list the map leaves out, counted by why */
+    const leaveOut = (by: Placing) => (by.billboard ? billboarded++ : transformed++);
     const draw = (address: number, by: Placing, layer: number) => {
-        if (by.moved) transformed++;
+        if (by.billboard || by.moved) leaveOut(by);
         else lists.push({ address, scale: by.scale, layer });
     };
     const walk = (address: number): void => {
@@ -135,20 +146,22 @@ export function geoDisplayLists(segments: Segments, geo: number): { lists: GeoLi
             } else {
                 const own: Placing =
                     op === GEO_SCALE
-                        ? { scale: (here.parent.scale * v.getUint32(at + 4)) / SCALE_ONE, moved: here.parent.moved }
-                        : GEO_TRANSFORMS.has(op)
-                          ? { scale: here.parent.scale, moved: true }
-                          : here.parent;
+                        ? { ...here.parent, scale: (here.parent.scale * v.getUint32(at + 4)) / SCALE_ONE }
+                        : op === GEO.BILLBOARD
+                          ? { ...here.parent, billboard: true }
+                          : GEO_TRANSFORMS.has(op)
+                            ? { ...here.parent, moved: true }
+                            : here.parent;
                 here.last = own;
                 if (op === GEO.DISPLAY_LIST) draw(v.getUint32(at + 4), here.parent, param & LAYER_MASK);
                 else if (op === GEO_SCALE && param & GEO_LIST_FLAG) draw(v.getUint32(at + 8), own, param & LAYER_MASK);
-                else if ((GEO_WITH_LIST.has(op) && param & GEO_LIST_FLAG) || op === GEO_ANIMATED_PART) transformed++;
+                else if ((GEO_WITH_LIST.has(op) && param & GEO_LIST_FLAG) || op === GEO_ANIMATED_PART) leaveOut(own);
             }
             at += length;
         }
     };
     walk(geo);
-    return { lists, transformed };
+    return { lists, transformed, billboarded };
 }
 
 /* Fast3D (F3D_OLD) opcodes */
@@ -195,9 +208,12 @@ interface Vertex {
     rgb: Rgb;
 }
 
+/* where a list's vertex lands in the world */
+type Place = (v: Vec3) => Vec3;
+
 interface DlState {
-    /** the uniform scale the geo layout draws the list at */
-    scale: number;
+    /** the geo layout's scale on the list, then the object's pose, if an object draws it */
+    place: Place;
     vertices: Array<Vertex | undefined>;
     image: number;
     loaded: number | null;
@@ -220,12 +236,40 @@ export type TextureColours = Map<string, Rgb | null>;
  * alpha), so their own colour isn't what the player sees there.
  */
 export function lookOf(segments: Segments, geo: number, colours: TextureColours = new Map()): AreaLook {
+    return { triangles: drawGeo(segments, geo, colours, scale => v => [v[0] * scale, v[1] * scale, v[2] * scale]) };
+}
+
+/*
+ * The scenery a level draws as objects rather than in its area's geo layout: a static object
+ * (bhvStaticObject, whose script only sets OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE and breaks) is
+ * drawn with its model where it spawns, turned by its angles. Castle Grounds' castle above the
+ * roof, its central tower, is one (special_level_geo_03); the area's own lists stop at the roof.
+ */
+
+/**
+ * The triangles of the static objects an area places, each drawn with the geo layout its model
+ * id was loaded with (`models`, from the level's LOAD_MODEL_FROM_GEO commands) at its spawn pose.
+ */
+export function staticObjectsLook(placements: readonly Placement[], models: ReadonlyMap<number, number>, segments: Segments, colours: TextureColours = new Map()): VisualTriangle[] {
+    return placements
+        .filter(p => p.behaviour === S.bhvStaticObject)
+        .flatMap(p => {
+            const geo = models.get(p.model);
+            if (geo === undefined) throw new Error(`a static object at ${p.position.join(', ')} is drawn with model ${p.model}, which the level doesn't load`);
+            /* the game's object matrix (mtxf_rotate_zxy_and_translate), as its collision uses it */
+            const rows = transformRows({ position: [...p.position], angles: [...p.angles], scale: 1 });
+            return drawGeo(segments, geo, colours, scale => v => transformVertex(rows, [v[0] * scale, v[1] * scale, v[2] * scale]));
+        });
+}
+
+/** A geo layout's display lists run as coloured triangles, each vertex placed by `placeAt` its list's scale. */
+function drawGeo(segments: Segments, geo: number, colours: TextureColours, placeAt: (scale: number) => Place): VisualTriangle[] {
     const { lists, transformed } = geoDisplayLists(segments, geo);
     /* none in the US ROM: a list the map would have to leave out is refused, not dropped */
     if (transformed > 0) throw new Error(`geo layout ${hex(geo)} moves or turns ${transformed} display lists, which the map doesn't follow`);
     const triangles: VisualTriangle[] = [];
     const state: DlState = {
-        scale: 1,
+        place: placeAt(1),
         vertices: [],
         image: 0,
         loaded: null,
@@ -283,10 +327,10 @@ export function lookOf(segments: Segments, geo: number, colours: TextureColours 
     };
     for (const list of lists) {
         if (TRANSLUCENT_LAYERS.has(list.layer)) continue;
-        state.scale = list.scale;
+        state.place = placeAt(list.scale);
         run(list.address);
     }
-    return { triangles };
+    return triangles;
 }
 
 function loadVertices(segments: Segments, state: DlState, w0: number, w1: number): void {
@@ -294,12 +338,11 @@ function loadVertices(segments: Segments, state: DlState, w0: number, w1: number
     const first = (w0 >>> 16) & 0xf;
     if (first + count > VERTEX_BUFFER) throw new Error(`G_VTX loads vertices ${first}..${first + count - 1}, past the buffer's ${VERTEX_BUFFER}`);
     const v = view(resolve(segments, w1));
-    const k = state.scale;
     for (let i = 0; i < count; i++) {
         const o = i * VERTEX_BYTES;
         if (o + VERTEX_BYTES > v.byteLength) throw new Error(`G_VTX at ${hex(w1)} runs past its segment`);
         state.vertices[first + i] = {
-            at: [v.getInt16(o) * k, v.getInt16(o + 2) * k, v.getInt16(o + 4) * k],
+            at: state.place([v.getInt16(o), v.getInt16(o + 2), v.getInt16(o + 4)]),
             rgb: [v.getUint8(o + 12), v.getUint8(o + 13), v.getUint8(o + 14)],
         };
     }

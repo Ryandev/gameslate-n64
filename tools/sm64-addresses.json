@@ -153,6 +153,7 @@
     "bhv_horizontal_grindel_init",
     "bhv_swing_platform_init",
     "bhvRedCoin",
+    "bhvStaticObject",
     "bhvStar",
     "bhvHiddenRedCoinStar",
     "bhvBowserCourseRedCoinStar",

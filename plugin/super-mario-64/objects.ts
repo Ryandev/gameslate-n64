@@ -182,6 +182,7 @@ export function macroPlacements(bytes: Uint8Array, presets: readonly MacroPreset
         if (((params >> 8) & DONT_RESPAWN) === DONT_RESPAWN) continue;
         placed.push({
             behaviour: preset.behaviour,
+            model: preset.model,
             position: [word(i + 1), word(i + 2), word(i + 3)],
             angles: [0, convertRotation(rotation), 0],
             /* oBhvParams = ((params & 0xFF) << 16) + (params & 0xFF00): its top byte stays 0 */
@@ -203,11 +204,12 @@ export function specialPlacements(specials: readonly SpecialObject[], presets: S
         const behaviour = presets.behaviours.get(o.preset);
         const type = presets.types.get(o.preset);
         const defParam = presets.defParams.get(o.preset);
-        if (behaviour === undefined || type === undefined || defParam === undefined) throw new Error(`special object preset 0x${o.preset.toString(16)} is not in the table`);
+        const model = presets.models.get(o.preset);
+        if (behaviour === undefined || type === undefined || defParam === undefined || model === undefined) throw new Error(`special object preset 0x${o.preset.toString(16)} is not in the table`);
         /* spawn_macro_abs_yrot_2params sets oBhvParams to params << 16, _param1 to the preset's
          * defParam << 24; neither sets oBhvParams2ndByte */
         const param1 = type === SPTYPE_DEF_PARAM_AND_YROT ? defParam : type === SPTYPE_PARAMS_AND_YROT ? (o.params >>> 8) & BYTE : 0;
-        return behaviour === 0 ? [] : [{ behaviour, position: o.position, angles: [0, convertRotation(o.rotation), 0], param1, param2: 0, acts: ACT_BITS }];
+        return behaviour === 0 ? [] : [{ behaviour, model, position: o.position, angles: [0, convertRotation(o.rotation), 0], param1, param2: 0, acts: ACT_BITS }];
     });
 }
 

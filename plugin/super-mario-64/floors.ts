@@ -8,8 +8,11 @@ import type { Rgb, VisualTriangle } from './display-lists.js';
  * on; the colours are the game's own, from the triangles its display lists draw on them
  * (display-lists.ts: each the mean colour of its texture). A drawn triangle facing up whose
  * centre lies over a collision floor, within SUPPORT_TOLERANCE of that floor's height there, is
- * drawn over it in its own colour, in the floor's height band; the others (walls of the scenery,
- * far-off backdrops, decoration with no floor under it) aren't drawn. A collision floor no drawn
+ * drawn over it in its own colour, in the floor's height band; failing its centre, the centre of
+ * each of its corner thirds in turn (a large triangle's centre can sit over another floor: the
+ * castle's flat roof is two triangles whose centres lie under the central tower, whose floors are
+ * 1500 units higher). The others (walls of the scenery, far-off backdrops, decoration with no
+ * floor under it) aren't drawn. A collision floor no drawn
  * triangle covers (an invisible floor, a solid object's) shows in FALLBACK.
  *
  * Height stays readable by shading: the collision floors are ranked by height into BANDS bands,
@@ -53,6 +56,19 @@ const centreOf = (t: readonly [Vec3, Vec3, Vec3]): Vec3 => [
     (t[0][0] + t[1][0] + t[2][0]) / 3,
     (t[0][1] + t[1][1] + t[2][1]) / 3,
     (t[0][2] + t[1][2] + t[2][2]) / 3,
+];
+/* the points of a drawn triangle tried for its floor, by barycentric weight: its centre, then
+ * the centres of the thirds at each corner */
+const SAMPLE_WEIGHTS: ReadonlyArray<readonly [number, number, number]> = [
+    [1 / 3, 1 / 3, 1 / 3],
+    [2 / 3, 1 / 6, 1 / 6],
+    [1 / 6, 2 / 3, 1 / 6],
+    [1 / 6, 1 / 6, 2 / 3],
+];
+const pointIn = (t: readonly [Vec3, Vec3, Vec3], [a, b, c]: readonly [number, number, number]): Vec3 => [
+    t[0][0] * a + t[1][0] * b + t[2][0] * c,
+    t[0][1] * a + t[1][1] * b + t[2][1] * c,
+    t[0][2] * a + t[1][2] * b + t[2][2] * c,
 ];
 
 /** How a floor of this type with these corners is drawn: by its type, then by the water or gas over its centre. */
@@ -185,7 +201,7 @@ export function floorLayers(
     const drawn = look
         .filter(t => surfaceKind(t.corners) === 'floor')
         .flatMap(t => {
-            const i = support(centreOf(t.corners));
+            const i = SAMPLE_WEIGHTS.map(w => support(pointIn(t.corners, w))).find(found => found !== null) ?? null;
             const floor = i === null ? undefined : floors[i];
             return floor && i !== null ? [{ t, band: bandOf(i), style: styleOf({ type: floor.type, corners: t.corners }, regions) }] : [];
         });

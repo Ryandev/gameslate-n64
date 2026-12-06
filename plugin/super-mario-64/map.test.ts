@@ -290,6 +290,8 @@ const BEHAVIOUR_SEGMENT = new Uint8Array(0x4000);
     for (let at = 0; at < 0x300; at += 0x40) v.setUint32(at + 4, 0x08000000);
     /* bhvRedCoin's and bhvWarpPipe's scripts, which do nothing here */
     for (const bhv of [S.bhvRedCoin, S.bhvWarpPipe]) v.setUint32((bhv & 0xffffff) + 4, 0x08000000);
+    /* bhvStaticObject's: BEGIN, BREAK */
+    v.setUint32((S.bhvStaticObject & 0xffffff) + 4, 0x0a000000);
     for (const at of [0x140, 0x300]) [0x00000000, 0x2a000000, 0x08000100, 0x08000000].forEach((w, i) => v.setUint32(at + i * 4, w));
 }
 /* sMacroObjectPresets, just before the special table: macro_count entries, one of them solid */
@@ -325,9 +327,9 @@ const LOOK_LIST = [
 const LOOK_VERTICES = words(...[[-900, 0, -900], [-900, 0, -600], [-600, 0, -600]].flatMap(p => [...p, 0, 0, 0, 0, 0]));
 const RED_TEXTURE = words(...Array<number>(16).fill(0xf801 - 0x10000));
 
-/* OBJECT_WITH_ACTS(model 0, x, y, z, angles in degrees, bhvParam, bhv, acts) */
-const object = (acts: number, [x, y, z]: Vec3, [ax, ay, az]: Vec3, param: number, behaviour: number) => [
-    0x24180000 | (acts << 8),
+/* OBJECT_WITH_ACTS(model, x, y, z, angles in degrees, bhvParam, bhv, acts) */
+const object = (acts: number, [x, y, z]: Vec3, [ax, ay, az]: Vec3, param: number, behaviour: number, model = 0) => [
+    0x24180000 | (acts << 8) | model,
     ((x & 0xffff) << 16) | (y & 0xffff),
     ((z & 0xffff) << 16) | (ax & 0xffff),
     ((ay & 0xffff) << 16) | (az & 0xffff),
@@ -338,7 +340,22 @@ const object = (acts: number, [x, y, z]: Vec3, [ax, ay, az]: Vec3, param: number
 const SOLID_OBJECT = object(0x1f, [3000, 300, 0], [-12, 180, 12], 0x05020000, SOLID_BEHAVIOUR);
 /* a warp pipe placed with OBJECT, whose acts byte 0x1F means every act */
 const PIPE_AT: Vec3 = [-600, 0, -900];
-const PIPE = object(0x1f, PIPE_AT, [0, 0, 0], 0, S.bhvWarpPipe);
+const PIPE_MODEL = 0x12;
+const PIPE = object(0x1f, PIPE_AT, [0, 0, 0], 0, S.bhvWarpPipe, PIPE_MODEL);
+/*
+ * A static object (bhvStaticObject) in area 1, drawn with model 0x16, which the level script
+ * loads from the geo layout at 0x08000340 (LOAD_MODEL_FROM_GEO): under GEO_CULLING_RADIUS, one
+ * display list (0x08000360) of one unlit triangle in its vertices' blue (0x08000380). Turned a
+ * quarter, it lands on the square floor beside the red triangle, clear of the water box.
+ */
+const BLUE: readonly [number, number, number] = [0, 0, 255];
+const STATIC_MODEL = 0x16;
+const STATIC_GEO = 0x08000340;
+const STATIC_AT: Vec3 = [600, 0, -700];
+const STATIC_OBJECT = object(0x1f, STATIC_AT, [0, 90, 0], 0, S.bhvStaticObject, STATIC_MODEL);
+const STATIC_MODEL_GEO = [0x20000834, 0x04000000, 0x15010000, 0x08000360, 0x05000000, 0x01000000];
+const STATIC_MODEL_LIST = [0xb6000000, 0x00020000, 0x04200030, 0x08000380, 0xbf000000, 0x00000a14, 0xb8000000, 0];
+const STATIC_MODEL_VERTICES = words(...[[0, 0, 0], [0, 0, 200], [200, 0, 200]].flatMap(p => [...p, 0, 0, 0, 0x0000, 0xffff - 0x10000]));
 
 type RomOptions = Partial<
     Record<
@@ -396,6 +413,9 @@ function syntheticRom(opts: RomOptions = {}) {
     putWords(SEG8 + 0x220, LOOK_LIST);
     bytes.set(LOOK_VERTICES, SEG8 + 0x280);
     bytes.set(RED_TEXTURE, SEG8 + 0x300);
+    putWords(SEG8 + 0x340, STATIC_MODEL_GEO);
+    putWords(SEG8 + 0x360, STATIC_MODEL_LIST);
+    bytes.set(STATIC_MODEL_VERTICES, SEG8 + 0x380);
     if (opts.secondPresetTable) bytes.set(PRESET_TABLE, 0x6004);
     const cmd = (at: number, ...ws: number[]) => ws.forEach((w, i) => v.setUint32(at + i * 4, w >>> 0));
     /* the intro, twice as in levels/intro/script.c */
@@ -422,6 +442,7 @@ function syntheticRom(opts: RomOptions = {}) {
         0x1b040000,
         0x180c0007, SEG7, SEG7 + seg7.length,
         0x170c0008, SEG8, SEG8 + 0x400,
+        0x22080000 | STATIC_MODEL, STATIC_GEO,
         0x06080000, 0x15000000,
         ...(opts.terrainOutsideArea ? [0x2e080000, 0x07000000] : []),
         /* an object and a macro list outside any area, which the game ignores */
@@ -433,6 +454,7 @@ function syntheticRom(opts: RomOptions = {}) {
             : [
                   ...SOLID_OBJECT,
                   ...PIPE,
+                  ...STATIC_OBJECT,
                   /* placed in no act (no mask bit, or only bits 6 and 7, which no act tests), and one
                    * already killed: none spawns */
                   ...object(0x00, [0, 0, 0], [0, 0, 0], 0, SOLID_BEHAVIOUR),
@@ -443,14 +465,14 @@ function syntheticRom(opts: RomOptions = {}) {
         0x2e080000, 0x07000000,
         ...(opts.secondTerrain ? [0x2e080000, 0x07000000] : []),
         0x20040000,
-        0x06080000, 0x0e000100,
+        0x06080000, 0x0e000180,
         ...(opts.unfollowedJump ? [0x05080000, 0x0e000000] : []),
         ...(opts.areaWithoutTerrain ? [0x1f080300, 0x08000210, 0x20040000] : []),
         0x2b0c0100, (180 << 16) | (START[0] & 0xffff), ((START[1] & 0xffff) << 16) | (START[2] & 0xffff),
         opts.wrongLength ? 0x02050000 : opts.unknownCommand ? 0x23040000 : 0x02040000,
     );
     /* its sub-script: area 2 */
-    cmd(LEVEL_SCRIPT + 0x100, 0x1f080200, 0x08000210, 0x2e080000, 0x08000000, 0x20040000, 0x07040000);
+    cmd(LEVEL_SCRIPT + 0x180, 0x1f080200, 0x08000210, 0x2e080000, 0x08000000, 0x20040000, 0x07040000);
     return bytes;
 }
 
@@ -489,14 +511,17 @@ describe('reading levels from the ROM (level_script.c)', () => {
             /* degrees become deg × 0x8000 / 180, truncated toward zero (±2184.5 → ±2184), as an s16 */
             [
                 /* OBJECT's acts 0x1F is every act, as level_cmd_place_object reads it */
-                { behaviour: SOLID_BEHAVIOUR, position: [3000, 300, 0], angles: [-2184, -0x8000, 2184], param1: 5, param2: 2, acts: ACT_BITS },
-                { behaviour: S.bhvWarpPipe, position: PIPE_AT, angles: [0, 0, 0], param1: 0, param2: 0, acts: ACT_BITS },
+                { behaviour: SOLID_BEHAVIOUR, model: 0, position: [3000, 300, 0], angles: [-2184, -0x8000, 2184], param1: 5, param2: 2, acts: ACT_BITS },
+                { behaviour: S.bhvWarpPipe, model: PIPE_MODEL, position: PIPE_AT, angles: [0, 0, 0], param1: 0, param2: 0, acts: ACT_BITS },
+                { behaviour: S.bhvStaticObject, model: STATIC_MODEL, position: STATIC_AT, angles: [0, 0x4000, 0], param1: 0, param2: 0, acts: ACT_BITS },
             ],
             [],
         ]);
         expect(level.areas.map(a => a.macroObjects?.subarray(0, MACRO_LIST.length))).toEqual([MACRO_LIST, undefined]);
         expect(level.segments.get(0x13)).toEqual(BEHAVIOUR_SEGMENT);
-        expect(findMacroPresets(rom, findSpecialPresets(rom))[SOLID_MACRO]).toEqual({ behaviour: SOLID_BEHAVIOUR, param: 3 });
+        /* the models LOAD_MODEL_FROM_GEO loads, by id */
+        expect(level.models).toEqual(new Map([[STATIC_MODEL, STATIC_GEO]]));
+        expect(findMacroPresets(rom, findSpecialPresets(rom))[SOLID_MACRO]).toEqual({ behaviour: SOLID_BEHAVIOUR, model: 0x55, param: 3 });
         /* the macro list given before the first AREA is dropped with it */
         const bare = readLevel(romOf({ noObjects: true }), scriptOf({ noObjects: true }));
         expect(bare.areas.map(a => [a.objects, a.macroObjects])).toEqual([
@@ -633,6 +658,8 @@ describe('the Super Mario 64 extractor', () => {
         expect(fills).toContain(HAZARD_COLOURS.water);
         /* the triangle the geo layout draws over the floor, in its texture's colour, shaded for the floor's band */
         expect(fills.filter(f => [0, 1, 2, 3, 4, 5].some(band => shade(RED, band) === f))).toHaveLength(1);
+        /* and the static object's model, where it stands, in its own colour */
+        expect(fills.filter(f => [0, 1, 2, 3, 4, 5].some(band => shade(BLUE, band) === f))).toHaveLength(1);
         expect([1, 2].map(area => selectMapLayer(map, { x: 0, y: 0, z: 0, headingDeg: 0, roomId: roomOf(LEVEL, area) }, null, 0).layerId)).toEqual([
             'castle-grounds-area-1',
             'castle-grounds-area-2',
@@ -645,7 +672,8 @@ describe('the Super Mario 64 extractor', () => {
             if (area1?.kind !== 'floorplan') throw new Error('no area 1');
             return area1.drawing.layers.filter(l => l.fill).flatMap(l => l.paths).length;
         };
-        expect(floorPaths(syntheticRom()) - floorPaths(syntheticRom({ noObjects: true }))).toBe(4);
+        /* the solid object's and the macro one's two floors each, and the static object's drawn triangle */
+        expect(floorPaths(syntheticRom()) - floorPaths(syntheticRom({ noObjects: true }))).toBe(5);
         expect(floorPaths(syntheticRom({ noObjects: true })) - floorPaths(syntheticRom({ noObjects: true, noSpecialObject: true }))).toBe(2);
     });
 
@@ -877,6 +905,60 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
             return s.every(n => n >= 0) || s.every(n => n <= 0);
         });
         expect(under.some(f => f.corners.every(v => Math.abs(v[1] - y) <= 50))).toBe(true);
+    });
+
+    /*
+     * The castle's roof showed in the fallback grey round its central tower (seen on the phone,
+     * 2026-12-06), for two reasons. The tower and its own roofs are no part of the area's geo
+     * layout: the grounds place them as a static object (special_level_geo_03, bhvStaticObject)
+     * drawn with a model the level loads, while their floors are in the area's collision. And the
+     * flat roof under the tower is two large drawn triangles whose centres lie under the tower,
+     * 1500 units above them, so they found no floor of their own. At the centre of each floor of
+     * the roof and tower (above y 3150, within 2000 of the castle's middle in x), the fill the
+     * drawing shows there, its topmost layer's, must be a colour the game draws, not the fallback
+     * in any band, and most of them the roofs' red. The tower's own colours show only with its
+     * model drawn: without it, the flat roof's red shows through at its ledges too, which the game
+     * draws in light stone.
+     */
+    it("colours the castle's roof and central tower as the game draws them: red roofs, no fallback grey", () => {
+        const rom = readRom(file('sm64', bytes));
+        const script = levelScripts(rom, new Set([C.LEVEL_CASTLE_GROUNDS])).get(C.LEVEL_CASTLE_GROUNDS);
+        if (!script) throw new Error('no castle grounds');
+        const collision = readLevel(rom, script).areas.find(a => a.index === 1)?.collision;
+        if (!collision) throw new Error('no area 1');
+        const centre = ([a, b, c]: readonly [Vec3, Vec3, Vec3]): Vec3 => [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3];
+        const roof = readCollision(collision, findSpecialPresets(rom).types)
+            .surfaces.filter(s => s.kind === 'floor')
+            .map(s => centre(s.corners))
+            .filter(([x, y]) => y > 3150 && Math.abs(x) < 2000);
+        expect(roof.length).toBeGreaterThan(60);
+        const outputs = built.get('castle-grounds') ?? [];
+        const layer = locationOf(outputs).map?.layers.find(l => l.id === 'castle-grounds-area-1');
+        const drawing = outputs.find(o => o.kind === 'floorplan' && o.id === 'castle-grounds-area-1');
+        if (!layer || drawing?.kind !== 'floorplan') throw new Error('no area 1 drawing');
+        /* topmost first: the last layer drawn is the one seen */
+        const triangles = [...drawing.drawing.layers].reverse().flatMap(l =>
+            l.fill ? l.paths.map(path => ({ fill: l.fill, corners: [...path.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map(m => [Number(m[1]), Number(m[2])] as const) })) : [],
+        );
+        const inside = ([u, v]: readonly [number, number], [a, b, c]: ReadonlyArray<readonly [number, number]>) => {
+            if (!a || !b || !c) throw new Error('a floor path that is not a triangle');
+            const side = (p: readonly [number, number], q: readonly [number, number]) => (q[0] - p[0]) * (v - p[1]) - (q[1] - p[1]) * (u - p[0]);
+            const s = [side(a, b), side(b, c), side(c, a)];
+            return s.every(n => n >= 0) || s.every(n => n <= 0);
+        };
+        const fallback = new Set([0, 1, 2, 3, 4, 5].map(band => shade(FALLBACK, band)));
+        const shown = roof.map(([x, y, z]) => {
+            const p = worldToMapPoint(layer, { x, y, z, headingDeg: 0 });
+            return { y, fill: triangles.find(t => inside([p.u, p.v], t.corners))?.fill };
+        });
+        expect(shown.filter(({ fill }) => fill === undefined || fallback.has(fill))).toEqual([]);
+        const kindOf = (fill: string | undefined) => {
+            const [r = 0, g = 0, b = 0] = [1, 3, 5].map(i => parseInt(fill?.slice(i, i + 2) ?? '', 16));
+            return r > 2 * g ? 'red' : Math.max(r, g, b) - Math.min(r, g, b) < 30 ? 'stone' : 'other';
+        };
+        expect(shown.filter(({ fill }) => kindOf(fill) === 'red').length).toBeGreaterThan(roof.length / 2);
+        /* the tower: all above y 4500 (the main roof's highest floor is at 3908) */
+        expect(new Set(shown.filter(({ y }) => y > 4500).map(({ fill }) => kindOf(fill)))).toEqual(new Set(['red', 'stone']));
     });
 
     /*

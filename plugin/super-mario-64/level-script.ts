@@ -21,6 +21,8 @@ import { DONT_RESPAWN_MASK } from './levels.js';
  *   z and angles in degrees, which the game turns into s16 angle units as `deg * 0x8000 / 180`,
  *   its behaviour parameter and its behaviour script) for the acts its mask names, and
  *   MACRO_OBJECTS points at the area's macro object list (level_cmd_set_macro_objects).
+ * - LOAD_MODEL_FROM_GEO(model, geo) says which geo layout a model id draws
+ *   (level_cmd_load_model_from_geo): an object is drawn with its model's.
  *
  * A command is an opcode byte and its length in bytes; arguments are big-endian.
  */
@@ -36,6 +38,7 @@ const CMD = {
     LOAD_RAW: 0x17,
     LOAD_MIO0: 0x18,
     LOAD_MIO0_TEXTURE: 0x1a,
+    LOAD_MODEL_FROM_GEO: 0x22,
     AREA: 0x1f,
     END_AREA: 0x20,
     OBJECT: 0x24,
@@ -94,6 +97,8 @@ export type Segments = ReadonlyMap<number, Uint8Array>;
 export interface Placement {
     /** its behaviour script, a segmented address (segment 0x13) */
     behaviour: number;
+    /** the model id it is drawn with (0 for none); LOAD_MODEL_FROM_GEO says which geo layout that is */
+    model: number;
     position: readonly [number, number, number];
     /** pitch, yaw and roll in s16 angle units (0x10000 a turn) */
     angles: readonly [number, number, number];
@@ -123,6 +128,8 @@ export interface Sm64LevelData {
     start: { area: number; x: number; y: number; z: number } | null;
     /** the segments loaded once the level script has run, the shared ones included */
     segments: Segments;
+    /** the geo layout each model id draws, as the level's own LOAD_MODEL_FROM_GEO commands load them */
+    models: ReadonlyMap<number, number>;
 }
 
 export interface LevelScript {
@@ -251,6 +258,7 @@ function placementOf(view: DataView): Placement | null {
     const angle = (at: number) => (Math.trunc((view.getInt16(at) * HALF_TURN) / HALF_TURN_DEG) << 16) >> 16;
     return {
         behaviour: view.getUint32(20),
+        model: view.getUint8(3),
         position: [view.getInt16(4), view.getInt16(6), view.getInt16(8)],
         angles: [angle(10), angle(12), angle(14)],
         param1: param >>> 24,
@@ -267,6 +275,7 @@ export function readLevel(rom: Rom, script: LevelScript): Sm64LevelData {
     let objects: Placement[] = [];
     let macroObjects: Uint8Array | null = null;
     let start: Sm64LevelData['start'] = null;
+    const models = new Map<number, number>();
     let open: number | null = null;
     let geo = 0;
     const visited = new Set<number>();
@@ -277,6 +286,7 @@ export function readLevel(rom: Rom, script: LevelScript): Sm64LevelData {
         for (const { op, at, view } of commands(resolve(segments, address), what)) {
             if (UNFOLLOWED.has(op)) throw new Error(`${what}: command ${hex(op)} at offset ${hex(at)} changes the script's flow, which this reader doesn't follow`);
             if (LOADS.has(op)) segments.set(view.getUint16(2), loadSegment(rom, op, view));
+            else if (op === CMD.LOAD_MODEL_FROM_GEO) models.set(view.getInt16(2), view.getUint32(4));
             else if (op === CMD.AREA) {
                 if (open !== null) throw new Error(`${what}: area ${view.getUint8(2)} starts inside area ${open}`);
                 open = view.getUint8(2);
@@ -308,5 +318,5 @@ export function readLevel(rom: Rom, script: LevelScript): Sm64LevelData {
         }
     };
     walk(script.entry);
-    return { areas, start, segments };
+    return { areas, start, segments, models };
 }
