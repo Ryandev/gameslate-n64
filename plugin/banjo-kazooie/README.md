@@ -19,8 +19,8 @@ map:
     heading: true
     roomOrFloor: false
   actors:
-    enemies: none
-    npcs: none
+    enemies: dots
+    npcs: dots
     rivalsOrPlayers: none
   pins:
     exits: true
@@ -62,6 +62,7 @@ panels:
 
 - **Geometry & Layers**: Each map's collision (`collision.ts`), from both its models, drawn from above (world x right, z down) in `sPlayerPosition`'s own units. A triangle spanning collision cells is stored once per cell and read once; triangles flagged 0x400000 are left out, since every one of the player's collision filters skips them (`baMarker_8028D694`). Water is the 0x1E0000 flags (`mapModel_getWaterSurfaceY`), drawn only where it faces up: the player's wall and ceiling queries pass through water, so its other faces are left out; two-sided triangles (0x10000) face whichever way is up. A face is floor when its unit normal's y is at least 0.432 (the slope Banjo is snapped to the floor on, `func_8029350C`), a ceiling as far the other way, and a wall between. Floors and water are shaded in four height bands by rank (water blue, under ground at the same height) and drawn low to high, walls drawn as lines, ceilings left out. The game tracks no room within a map, so each map is one layer (`single`).
 - **Live Entities**: Banjo's position and heading (`yaw_deg`; Banjo walks along (sin θ, cos θ), `__baphysics_update_normal` through `func_80256D0C`, so `headingSign` −1, offset 180).
+- **Enemies & NPCs**: In play, the live actor array (`suBaddieActorArray`, `code_9E370.c`: a heap `ActorArray` of `cnt` actors packed from slot 0) as dots, named by actor id (`modelCacheIndex`) from a table in `actors.ts`: 47 enemies (Grublins, Snippets, Tee-hees, Gruntlings, Grille Chompas, Gruntilda in the final fight…) and 39 NPCs (Bottles, Mumbo, the five Jinjos, Brentilda, Gobi, Boggy, Wozza…). Actors marked to despawn (`despawn_flag`, set by `marker_despawn` and freed at the end of the frame) are left out, and so is every id the table doesn't name (collectibles, switches, doors, effects, controllers). Three reads a poll: the pointer, the header, and the `cnt` used slots (0x180 bytes each); the count is refused past `max_cnt` or the 0xE0 markers an actor needs (`func_803329AC`). The array's layout is `offsetof`/`sizeof` from the probe; the id and the despawn flag are bitfields of the word at +0x44, read as `actorArray_findActorFromActorId`'s compiled code reads them (`(w << 8) >> 22`, and `w << 28` tested for sign).
 - **Pins**: Every exit the map's setup file places (exits 0x01–0x62) (node props of category 6 whose actor is the exit's, `nodeprop_getExitActorId`), labelled by exit number. Exit 0x65's markers are left out: `player_spawnAtMapExit` returns for it before placing Banjo. An exit marked more than once (exit 91 in Mumbo's Mountain and Gobi's Valley) gets a pin per marker.
 
 ## Vitals, Inventory, Missions & Reference
@@ -75,7 +76,8 @@ panels:
 ## Known Gaps
 
 - The map has not been seen live: the drawing and the exits are checked against the ROM and the one live position below only.
-- Object-made scenery (props, platforms and doors spawned from the setup file) isn't drawn, only the map's models, and no other actor is shown.
+- Object-made scenery (props, platforms and doors spawned from the setup file) isn't drawn, only the map's models.
+- Actors have been checked against the decomp, a synthetic array and the ROM's setup files only, not live: the actor ids, positions and despawn flag have not been seen in a running game. They show no heading (the actors' yaw convention hasn't been checked against the map). An actor's dot id is its slot, which changes when an earlier actor is freed (the last moves into its place), so a dot can swap ids as enemies die. Only the characters the table names are shown, not collectibles, switches or scenery actors.
 - Exit pins are labelled by number, not by where they lead. Exits 0x80 and up take Banjo to positions written in the code (`game_getHardcodedExitX`), not in the setup file, and have no pin.
 - Inside Clanker, exit 7 has no drawn floor or water under it; where Banjo lands from it hasn't been looked at.
 - The save counts (jiggies, honeycomb pieces, Mumbo tokens, notes) were checked against a TAS's played file, below, through seven worlds to Freezeezy Peak: Rusty Bucket Bay and Click Clock Wood weren't reached in sync.
@@ -86,6 +88,7 @@ panels:
 ## Verification
 
 - `source.test.ts` drives the decoder with synthetic memory laid out by `addresses.ts`.
+- `actors.test.ts`: the actor table (each id named once, in one table), and the actor decoder on synthetic arrays: none (a NULL pointer and a count of 0), enemies and NPCs by id, despawning slots and ids the table doesn't name left out, stale slots past `cnt` not read, the id and despawn bits read with the neighbouring bitfields set, the three reads' sizes, and a count past `max_cnt` or the marker pool, a pointer outside RDRAM and a NaN position refused. Against the US 1.0 ROM, a census of every map's setup file (node props of the actor category) found 79 of the table's 86 ids placed (each Jinjo colour 8 or 9 times); of the other seven, six are spawned by code (the Snacker, the Zubbas, Boggy's second actor, the attack tutorial's three vegetables), and the small bull is declared in `bigbutt.c` but nothing places or spawns it by name.
 - `map.test.ts`: the assets segment, model collision and setup-file readers on hand-made bytes (a synthetic ROM with a full asset table and a DEFLATE-packed model, and each malformed table, model and setup file it refuses), which triangles are kept and what kind each is (the 0.432 floor slope on both sides), the setup stream's held-back byte and its empty lists without an indicator, the drawing's single layer for any room, heading and draw order. Before the flags were trusted, a census of every map's triangles and exits against the ROM settled which flag bits occur, that the cubes section comes first, and the exit actors. With `BK_ROM` set to the US 1.0 ROM, it builds all 104 places schema-valid, checks that Spiral Mountain, Treasure Trove Cove and Clanker's Cavern have water, puts the live Spiral Mountain read below on a drawn floor, and checks every exit the setup files give: each lands inside the drawing over a drawn floor or water (Clanker's insides' exit 7 the named exception), and most stand on it (the rest stand well above or below the nearest drawn surface, mostly drop-ins from above like Mad Monster Mansion's rooms).
 - **Run on 2026-12-03** (RetroArch 1.22.2 + mupen64plus-next on the dev machine, the US 1.0 ROM, driven over the network RetroPad, RAM read with `READ_CORE_MEMORY`):
   - The Nintendo/Rareware title read `title`, the attract demo (mode 7 on Mumbo's Mountain) `menu`, and file select `menu`.

@@ -30,6 +30,7 @@ const RAW: BkRaw = {
     learnedAbilities: 0,
     position: { x: 100, y: 20, z: -300 },
     yawDeg: 90,
+    actors: [],
 };
 
 describe('Banjo-Kazooie places and collectibles', () => {

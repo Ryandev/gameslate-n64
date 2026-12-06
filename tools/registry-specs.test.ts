@@ -145,6 +145,7 @@ describe('tools/registry-specs.ts', () => {
             learnedAbilities: 0,
             position: { x: 0, y: 0, z: 0 },
             yawDeg: 0,
+            actors: [],
         };
         for (const place of BK_PLACES) expect(bk.locations).toHaveProperty(bkState({ ...bkRaw, mapId: place.mapId }, 0).locationId);
         expect(bk.locations).toHaveProperty(bkState({ ...bkRaw, gameMode: BK.GAME_MODE_2_UNKNOWN }, 0).locationId);

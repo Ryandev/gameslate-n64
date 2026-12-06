@@ -1,5 +1,6 @@
 import type { GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
+import { bkActors, readActorSlots, type BkActorSlot } from './actors.js';
 import { CONSTANTS as C, SYMBOLS as S } from './addresses.js';
 import { HONEYCOMBS, JIGGIES } from './collectibles.js';
 import { NOTE_LEVELS, placeByMapId, type BkPlace } from './maps.js';
@@ -18,7 +19,8 @@ import { NOTE_LEVELS, placeByMapId, type BkPlace } from './maps.js';
  * - jiggyscore, sHoneycombScore, sMumboTokenScore: one bit per id, in byte (id - 1) / 8 at bit
  *   id & 7, the game's own indexing (jiggyscore.c, honeycombscore.c, mumboscore.c);
  * - learnedAbilities, a bit per ability_e (ability_hasLearned, abilityprogress.c);
- * - sPlayerPosition (a file-static: playerposition.c's .bss + 0) and yaw_deg, in degrees.
+ * - sPlayerPosition (a file-static: playerposition.c's .bss + 0) and yaw_deg, in degrees;
+ * - the actor array, suBaddieActorArray (actors.ts).
  */
 
 export const GAME_ID = 'banjo-kazooie';
@@ -79,6 +81,8 @@ export interface BkRaw {
     learnedAbilities: number;
     position: { x: number; y: number; z: number };
     yawDeg: number;
+    /** the actor array's used slots, read in play (normal and paused modes) only */
+    actors: readonly BkActorSlot[];
 }
 
 /** The game's score bit for an id: byte (id - 1) / 8, bit id & 7 (jiggyscore_isCollected). */
@@ -200,6 +204,7 @@ export function bkState(raw: BkRaw, asOf: number): GameState {
         provenance: { source: 'ram', asOf },
         locationId: locationOf(place, phase),
         position: playing ? { ...raw.position, headingDeg: raw.yawDeg } : null,
+        ...(playing ? bkActors(raw.actors) : {}),
         inventory: fileChosen ? MOVES.filter(m => ((raw.learnedAbilities >>> m.ability) & 1) === 1).map(m => m.id) : [],
         objectives: {},
         flags: fileChosen ? saveFlags(raw) : {},
@@ -227,6 +232,7 @@ function readRaw(memory: GameMemory): BkRaw | null {
     const gameMode = mode.readInt32BE(0);
     /* BSS zero until game_init's first game_setMode: no game yet */
     if (gameMode === 0) return null;
+    const inPlay = gameMode === C.GAME_MODE_3_NORMAL || gameMode === C.GAME_MODE_4_PAUSED;
     return {
         gameMode,
         mapId: map.readInt32BE(0),
@@ -238,6 +244,7 @@ function readRaw(memory: GameMemory): BkRaw | null {
         learnedAbilities: abilities.readUInt32BE(0),
         position: { x: position.readFloatBE(0), y: position.readFloatBE(4), z: position.readFloatBE(8) },
         yawDeg: yaw.readFloatBE(0),
+        actors: inPlay ? readActorSlots(memory) : [],
     };
 }
 
