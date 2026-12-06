@@ -36,6 +36,8 @@ const MIO0_MAGIC = 0x4d494f30;
 const BH_HEADER_BYTES = 0x14;
 const STD_HEADER_BYTES = 0x10;
 const TREE_GFX_BYTES = 0x40;
+/* the loader copies 8 bytes for the water table and uses the first word */
+const WATER_TABLE_BYTES = 8;
 /* treeStructs fills up to its buffer; the loader prints what's left free */
 const TREE_STRUCTS_MAX_BYTES = 0x2000;
 /* the unpacked sizes the loader prints as "should be" */
@@ -55,13 +57,19 @@ export interface LevelGround {
     waterHeight: number;
 }
 
-/** One packed block at `at`: its bytes, and where the next block starts. */
-export function readPackedBlock(bytes: Uint8Array, at: number): { data: Uint8Array; next: number } {
+/** A packed block's header at `at`: its packed and unpacked sizes, and where the next block starts. */
+export function packedBlockHeader(bytes: Uint8Array, at: number): { packed: number; size: number; next: number } {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     if (at + BH_HEADER_BYTES > bytes.length || view.getUint32(at) !== MIO0_MAGIC)
         throw new Error(`Body Harvest: no packed block at ROM 0x${at.toString(16)}`);
     const packed = view.getUint32(at + 4);
-    const size = view.getUint32(at + 8);
+    return { packed, size: view.getUint32(at + 8), next: at + Math.ceil(packed / 4) * 4 };
+}
+
+/** One packed block at `at`: its bytes, and where the next block starts. */
+export function readPackedBlock(bytes: Uint8Array, at: number): { data: Uint8Array; next: number } {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const { packed, size, next } = packedBlockHeader(bytes, at);
     const refs = view.getUint32(at + 12);
     const literals = view.getUint32(at + 16);
     if (packed < BH_HEADER_BYTES || at + packed > bytes.length || refs < BH_HEADER_BYTES || literals < BH_HEADER_BYTES || refs > packed || literals > packed)
@@ -74,7 +82,7 @@ export function readPackedBlock(bytes: Uint8Array, at: number): { data: Uint8Arr
     head.setUint32(8, refs - (BH_HEADER_BYTES - STD_HEADER_BYTES));
     head.setUint32(12, literals - (BH_HEADER_BYTES - STD_HEADER_BYTES));
     plain.set(bytes.subarray(at + BH_HEADER_BYTES, at + packed), STD_HEADER_BYTES);
-    return { data: mio0Decode(plain), next: at + Math.ceil(packed / 4) * 4 };
+    return { data: mio0Decode(plain), next };
 }
 
 /** Where a level's data starts in the ROM (1 to 5). */
@@ -88,6 +96,11 @@ export function levelDataAddress(rom: Rom, level: number): number {
 
 /** A level's height map and water table, read from the ROM. */
 export function readLevelGround(rom: Rom, level: number): LevelGround {
+    return readLevel(rom, level).ground;
+}
+
+/** A level's ground, and where its raw tables start (BuildingTypes, after the water table's 8 bytes). */
+export function readLevel(rom: Rom, level: number): { ground: LevelGround; tablesAt: number } {
     let at = levelDataAddress(rom, level);
     let heightMap: Uint8Array | null = null;
     for (const block of BLOCKS) {
@@ -105,7 +118,7 @@ export function readLevelGround(rom: Rom, level: number): LevelGround {
     const view = new DataView(heightMap.buffer, heightMap.byteOffset, heightMap.byteLength);
     const cells = new Uint16Array(GRID_CELLS * GRID_CELLS);
     for (let i = 0; i < cells.length; i++) cells[i] = view.getUint16(i * 2);
-    return { cells, waterHeight };
+    return { ground: { cells, waterHeight }, tablesAt: waterAt + WATER_TABLE_BYTES };
 }
 
 /** The cell (column, row) under a world point, as the game reads it. */

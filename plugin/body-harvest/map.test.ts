@@ -7,7 +7,7 @@ import { CONSTANTS as C, OFFSETS, SYMBOLS } from './addresses.js';
 import { bhExtractor } from './assets.js';
 import { affine, CELL_DRAW_UNITS, cellKind, cellsPath, DRAWING_SIZE, groundDrawing, HEADING_OFFSET_DEG, HEADING_SIGN, levelToLocation } from './map.js';
 import { bodyHarvestSource, directionToDegrees, LEVELS } from './source.js';
-import { flatLevel, syntheticRom } from './synthetic-rom.js';
+import { flatLevel, syntheticRom, syntheticTables } from './synthetic-rom.js';
 import { cellAt, GRID_CELLS, heightAt, HEIGHT_WORLD_UNITS, readLevelGround, type LevelGround } from './terrain.js';
 import { readRom } from '../rom.js';
 
@@ -91,7 +91,7 @@ describe('a Body Harvest level map', () => {
     });
 
     it('makes one schema-valid layer for the level, with calibration corners', () => {
-        const { location } = levelToLocation(g, { id: 'greece', name: 'Greece, 1916' });
+        const { location } = levelToLocation(g, { id: 'greece', name: 'Greece, 1916', pins: [] });
         expect(LocationMetaSchema.safeParse(location).success).toBe(true);
         const layer = location.map?.layers[0];
         expect([layer?.id, layer?.svg, location.map?.layers.length, layer?.landmarks.length]).toEqual(['greece', 'maps/greece.svg', 1, 3]);
@@ -99,7 +99,18 @@ describe('a Body Harvest level map', () => {
 });
 
 describe("Body Harvest's asset extractor", () => {
-    const rom = syntheticRom([1, 2, 3, 4, 5].map(h => flatLevel(20 + h, 10)));
+    /* each level: a vehicle of type 1 in slot 3, signpost slot 0, and one mission marking building 2 (made-up names) */
+    const tables = syntheticTables({
+        vehicles: [[3, 10, -10, 1, 50, 0]],
+        vehicleNames: Array.from({ length: 21 }, (_, t) => (t === 1 ? 1 : 0)),
+        signposts: [[0, -5, 6]],
+        buildings: [[2, 512, 96, 768]],
+        missions: [0xa8, 0x01, 0x87, 0xac, 0x99, 0x02, 0xb7, 0xb3, 0x84, 0x87],
+    });
+    const rom = syntheticRom(
+        [1, 2, 3, 4, 5].map(h => ({ ...flatLevel(20 + h, 10), tables })),
+        ['Nothing', 'Buggy'],
+    );
 
     it('lists the five levels from the US ROM and builds each, schema-valid', () => {
         const extractor = bhExtractor();
@@ -110,6 +121,13 @@ describe("Body Harvest's asset extractor", () => {
         expect(outputs.map(o => [o.kind, o.id])).toEqual([
             ['floorplan', 'java'],
             ['location', 'java'],
+        ]);
+        const location = outputs.find(o => o.kind === 'location');
+        const pins = location?.kind === 'location' ? (location.location.map?.layers[0]?.landmarks ?? []) : [];
+        expect(pins.map(p => [p.id, p.label, p.category])).toEqual([
+            ['java.vehicle-3', 'Buggy', 'vehicles'],
+            ['java.signpost-1', 'Signpost 1', 'signposts'],
+            ['java.mission-1-1', 'Mission 1 target', 'mission-targets'],
         ]);
         for (const output of outputs) expect(AssetOutputSchema.safeParse(output).success).toBe(true);
         expect(() => extractor.buildAsset('frontend', [file(rom)])).toThrow(/no level frontend/);
@@ -177,7 +195,7 @@ describe.runIf(ROM_PATH)('a Body Harvest US ROM', () => {
             if (!state?.position) continue;
             const level = [...LEVELS].find(([, id]) => id === state.locationId)?.[0] ?? 0;
             const g = readLevelGround(rom, level);
-            const { drawing, location } = levelToLocation(g, { id: state.locationId, name: '' });
+            const { drawing, location } = levelToLocation(g, { id: state.locationId, name: '', pins: [] });
             const [u, v] = project(location.map?.layers[0]?.affine ?? [], state.position.x, state.position.z);
             expect(u >= 0 && u < drawing.width && v >= 0 && v < drawing.height, `${frame}: on the drawing`).toBe(true);
             for (const actor of [...(state.enemies ?? []), ...(state.npcs ?? [])]) {

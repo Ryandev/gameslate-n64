@@ -1,14 +1,18 @@
 import type { AssetList, AssetOutput, InputFile } from '@gameslate/sdk';
 import type { AssetExtractor } from '@gameslate/sdk/plugin';
+import { readLevelTables } from './level-tables.js';
 import { levelToLocation } from './map.js';
+import { readMissionMap } from './missions.js';
+import { levelPins } from './pins.js';
 import { PLACES } from './places.js';
 import { LEVELS } from './source.js';
-import { readLevelGround } from './terrain.js';
+import { readLevel } from './terrain.js';
 import { peekBuildId, readRom, type Rom } from '../rom.js';
 
 /*
  * Body Harvest's level maps, built from the player's own US ROM on their PC: one floorplan and one
- * location per level, from its height map. Only the US ROM: the level table's offset is its code's.
+ * location per level, from its height map, with its vehicles, signposts and mission targets as
+ * pins. Only the US ROM: the level table's offset is its code's.
  */
 
 export const BH_US = 'NBHE.0';
@@ -42,7 +46,11 @@ export function bhExtractor(): AssetExtractor {
             const entry = [...LEVELS].find(([, place]) => place === id);
             if (!entry) throw new Error(`Body Harvest has no level ${id}`);
             const [level, place] = entry;
-            const { drawing, location } = levelToLocation(readLevelGround(romOf(inputs), level), { id, name: PLACES[place] });
+            const rom = romOf(inputs);
+            const { ground, tablesAt } = readLevel(rom, level);
+            const tables = readLevelTables(rom, tablesAt);
+            const pins = levelPins(tables, readMissionMap(tables.missions), ground, id);
+            const { drawing, location } = levelToLocation(ground, { id, name: PLACES[place], pins });
             return [
                 { kind: 'floorplan', id, drawing },
                 { kind: 'location', id, location },

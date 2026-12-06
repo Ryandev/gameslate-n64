@@ -1,4 +1,5 @@
 import type { GamePack, GameState, StatusStripView } from '@gameslate/sdk';
+import { PIN_CATEGORIES } from './pin-categories.js';
 import { PLACES, type PlaceId } from './places.js';
 import { GAME_ID } from './source.js';
 
@@ -74,6 +75,12 @@ export const bodyHarvestPack: GamePack = {
             },
         ],
         pinRules: [],
+        pinCategories: [
+            { id: PIN_CATEGORIES.vehicles, label: 'Vehicles', shownByDefault: true },
+            { id: PIN_CATEGORIES.signposts, label: 'Signposts', shownByDefault: true },
+            /* where each mission sends Adam: a spoiler until asked for */
+            { id: PIN_CATEGORIES.missionTargets, label: 'Mission targets', shownByDefault: false },
+        ],
     },
     ui: { statusStrip },
     describeState: state => {
