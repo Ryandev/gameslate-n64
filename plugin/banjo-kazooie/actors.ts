@@ -1,3 +1,4 @@
+/*! Derived from banjo.decomp/banjo-kazooie (CC0 1.0, its contributors); see THIRD_PARTY_NOTICES.md */
 import type { Bytes, EnemyActor, NpcActor } from '@gameslate/sdk';
 import type { GameMemory } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
@@ -11,19 +12,26 @@ import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.j
  * `(w << 8) >>> 22` (bits 23-14), and despawn_flag is `w << 28` tested for sign (bit 3).
  */
 
-/* every actor holds a marker, and the marker pool is 0xE0 long (func_803329AC, code_A5BC0.c) */
+/* the array itself grows without limit (actor_new reallocs it), but every actor takes a marker
+ * from a pool of 0xE0 (func_803329AC, code_A5BC0.c), so no more actors than that can live */
 export const ACTOR_CAPACITY = 0xe0;
 /* Actor + 0x44 holds unk44_31:8, modelCacheIndex:10, unk44_14:10, despawn_flag:1, ... */
 const ACTOR_FLAGS_WORD = 0x44;
 const ACTOR_ID_SHIFT = 14;
 const ACTOR_ID_MASK = 0x3ff;
 const DESPAWN_BIT = 1 << 3;
+/* the highest actor_e the decomp defines; no ActorInfo names a higher id */
+const LAST_ACTOR_ID = C.ACTOR_3CB_UNKNOWN;
+/* a sample is retried when the game moved the array between its reads */
+const ACTOR_READ_ATTEMPTS = 3;
 /* KSEG0 RDRAM, with the Expansion Pak's 8 MB */
 const RDRAM_START = 0x80000000;
 const RDRAM_END = 0x80800000;
 
 /** One used slot of the actor array. */
 export interface BkActorSlot {
+    /** the actor's ActorMarker, a guest address */
+    marker: number;
     actorId: number;
     /** marker_despawn sets it; the actor is freed at the end of the frame (func_803283D4) */
     despawned: boolean;
@@ -126,19 +134,19 @@ export const NPCS: ReadonlyMap<number, string> = new Map([
     [C.ACTOR_37F_LOGGO, 'Loggo'],
 ]);
 
-/** The map's actors: enemies and NPCs the tables name, less those despawning. Ids are slot
- * numbers, which hold while no earlier actor is freed. */
+/** The map's actors: enemies and NPCs the tables name, less those despawning. Each is keyed by
+ * its marker (a pooled struct the actor keeps when __actor_free moves it into a freed slot). */
 export function bkActors(slots: readonly BkActorSlot[]): { enemies: EnemyActor[]; npcs: NpcActor[] } {
     const enemies: EnemyActor[] = [];
     const npcs: NpcActor[] = [];
-    slots.forEach((slot, index) => {
-        if (slot.despawned) return;
-        const dot = (label: string) => ({ id: `actor-${index}`, label, x: slot.x, y: slot.y, z: slot.z });
+    for (const slot of slots) {
+        if (slot.despawned) continue;
+        const dot = (label: string) => ({ id: `actor-${slot.marker.toString(16)}`, label, x: slot.x, y: slot.y, z: slot.z });
         const enemy = ENEMIES.get(slot.actorId);
         if (enemy !== undefined) enemies.push(dot(enemy));
         const npc = NPCS.get(slot.actorId);
         if (npc !== undefined) npcs.push(dot(npc));
-    });
+    }
     return { enemies, npcs };
 }
 
@@ -146,33 +154,77 @@ function readSlot(bytes: Bytes, index: number): BkActorSlot {
     const at = index * SIZES.Actor;
     const flags = bytes.readUInt32BE(at + ACTOR_FLAGS_WORD);
     const position = at + O['Actor.position'];
-    const slot = {
+    return {
+        marker: bytes.readUInt32BE(at + O['Actor.marker']),
         actorId: (flags >>> ACTOR_ID_SHIFT) & ACTOR_ID_MASK,
         despawned: (flags & DESPAWN_BIT) !== 0,
         x: bytes.readFloatBE(position),
         y: bytes.readFloatBE(position + 4),
         z: bytes.readFloatBE(position + 8),
     };
-    if (![slot.x, slot.y, slot.z].every(Number.isFinite)) throw new Error(`Banjo-Kazooie actor slot ${index} has no finite position`);
-    return slot;
 }
 
-/** The used slots of the actor array, in three reads: the pointer, the header, the slots. */
-export function readActorSlots(memory: GameMemory): BkActorSlot[] {
+/* what is wrong with a slot, if anything: a value no live actor can hold */
+function slotProblem(slot: BkActorSlot, index: number): string | null {
+    if (![slot.x, slot.y, slot.z].every(Number.isFinite)) return `slot ${index} has no finite position`;
+    if (slot.actorId > LAST_ACTOR_ID) return `slot ${index} has actor id 0x${slot.actorId.toString(16)}, past actor_e's last (0x${LAST_ACTOR_ID.toString(16)})`;
+    return null;
+}
+
+interface ArrayHead {
+    array: number;
+    count: number;
+    capacity: number;
+}
+
+function readHead(memory: GameMemory): ArrayHead {
     const pointer = memory.read(BigInt(S.suBaddieActorArray), 4);
     if (!pointer) throw new Error("Banjo-Kazooie's suBaddieActorArray doesn't read");
     const array = pointer.readUInt32BE(0);
     /* NULL until actor_new's first spawn in a map, and again once actorArray_free runs */
-    if (array === 0) return [];
+    if (array === 0) return { array, count: 0, capacity: 0 };
     if (array < RDRAM_START || array >= RDRAM_END) throw new Error(`Banjo-Kazooie's actor array at 0x${array.toString(16)} is outside RDRAM`);
     const header = memory.read(BigInt(array), SIZES.ActorArray);
     if (!header) throw new Error(`Banjo-Kazooie's actor array at 0x${array.toString(16)} doesn't read`);
-    const count = header.readInt32BE(O['ActorArray.cnt']);
-    const capacity = header.readInt32BE(O['ActorArray.max_cnt']);
-    if (count < 0 || count > capacity || count > ACTOR_CAPACITY)
-        throw new Error(`Banjo-Kazooie's actor array holds ${count} of ${capacity}, past the ${ACTOR_CAPACITY} markers an actor needs`);
-    if (count === 0) return [];
-    const data = memory.read(BigInt(array + O['ActorArray.data']), count * SIZES.Actor);
-    if (!data) throw new Error(`Banjo-Kazooie's ${count} actors at 0x${array.toString(16)} don't read`);
-    return Array.from({ length: count }, (_, index) => readSlot(data, index));
+    return { array, count: header.readInt32BE(O['ActorArray.cnt']), capacity: header.readInt32BE(O['ActorArray.max_cnt']) };
+}
+
+type Sample = { kind: 'read'; slots: BkActorSlot[] } | { kind: 'moved' } | { kind: 'odd'; why: string };
+
+function sampleOnce(memory: GameMemory): Sample {
+    const head = readHead(memory);
+    const { array, count, capacity } = head;
+    let slots: BkActorSlot[] = [];
+    let why: string | null = null;
+    if (count < 0 || count > capacity || count > ACTOR_CAPACITY) {
+        why = `holds ${count} of ${capacity}, past the ${ACTOR_CAPACITY} markers an actor needs`;
+    } else if (count > 0) {
+        const data = memory.read(BigInt(array + O['ActorArray.data']), count * SIZES.Actor);
+        if (!data) throw new Error(`Banjo-Kazooie's ${count} actors at 0x${array.toString(16)} don't read`);
+        slots = Array.from({ length: count }, (_, index) => readSlot(data, index));
+        why = slots.map(slotProblem).find(p => p !== null) ?? null;
+    }
+    if (array === 0) return { kind: 'read', slots };
+    const again = readHead(memory);
+    if (again.array !== array || again.count !== count || again.capacity !== capacity) return { kind: 'moved' };
+    return why === null ? { kind: 'read', slots } : { kind: 'odd', why };
+}
+
+/**
+ * The used slots of the actor array, sampled like a seqlock: the pointer and header, the slots,
+ * then the pointer and header again. actor_new counts a slot before it writes it, and a realloc
+ * moves the array, so a sample the game changed under it, or one with an impossible value, is
+ * retried. Returns null (actors unknown this poll) when the array kept moving; throws when
+ * every sample was steady and still impossible, since that is no tear.
+ */
+export function readActorSlots(memory: GameMemory): BkActorSlot[] | null {
+    const problems: string[] = [];
+    for (let attempt = 0; attempt < ACTOR_READ_ATTEMPTS; attempt++) {
+        const sample = sampleOnce(memory);
+        if (sample.kind === 'read') return sample.slots;
+        if (sample.kind === 'odd') problems.push(sample.why);
+    }
+    const last = problems[problems.length - 1];
+    if (problems.length === ACTOR_READ_ATTEMPTS && last !== undefined) throw new Error(`Banjo-Kazooie's actor array ${last}`);
+    return null;
 }

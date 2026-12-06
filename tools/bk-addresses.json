@@ -73,7 +73,8 @@
     "ActorArray.cnt",
     "ActorArray.max_cnt",
     "ActorArray.data",
-    "Actor.position"
+    "Actor.position",
+    "Actor.marker"
   ],
   "sizes": [
     "AssetROMHead",
@@ -686,6 +687,7 @@
     "ACTOR_3C0_GRUNTLING_BLACK": "ACTOR_3C0_GRUNTLING_BLACK",
     "ACTOR_3C1_PURPLE_TEEHEE": "ACTOR_3C1_PURPLE_TEEHEE",
     "ACTOR_46_JIGGY": "ACTOR_46_JIGGY",
-    "ACTOR_203_NOTE_DOOR": "ACTOR_203_NOTE_DOOR"
+    "ACTOR_203_NOTE_DOOR": "ACTOR_203_NOTE_DOOR",
+    "ACTOR_3CB_UNKNOWN": "ACTOR_3CB_UNKNOWN"
   }
 }

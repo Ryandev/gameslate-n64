@@ -43,6 +43,7 @@ export const OFFSETS = {
     "ActorArray.max_cnt": 0x4,
     "ActorArray.data": 0x8,
     "Actor.position": 0x4,
+    "Actor.marker": 0x0,
 } as const;
 
 export const SIZES = {
@@ -646,4 +647,5 @@ export const CONSTANTS = {
     ACTOR_3C1_PURPLE_TEEHEE: 961,
     ACTOR_46_JIGGY: 70,
     ACTOR_203_NOTE_DOOR: 515,
+    ACTOR_3CB_UNKNOWN: 971,
 } as const;

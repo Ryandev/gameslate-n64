@@ -81,8 +81,9 @@ export interface BkRaw {
     learnedAbilities: number;
     position: { x: number; y: number; z: number };
     yawDeg: number;
-    /** the actor array's used slots, read in play (normal and paused modes) only */
-    actors: readonly BkActorSlot[];
+    /** the actor array's used slots, read in play only; null outside play, or when the game
+     * kept moving the array under the poll (actors unknown) */
+    actors: readonly BkActorSlot[] | null;
 }
 
 /** The game's score bit for an id: byte (id - 1) / 8, bit id & 7 (jiggyscore_isCollected). */
@@ -123,7 +124,9 @@ const SHOW_MODES: ReadonlySet<number> = new Set([
 ]);
 const TITLE_MAPS: ReadonlySet<number> = new Set([C.MAP_1E_CS_START_NINTENDO, C.MAP_1F_CS_START_RAREWARE]);
 
-function phaseOf(raw: BkRaw, place: BkPlace | undefined): GameState['phase'] {
+type BkScene = Pick<BkRaw, 'gameMode' | 'mapId'>;
+
+function phaseOf(raw: BkScene, place: BkPlace | undefined): GameState['phase'] {
     /* game_setMode(2) runs every map change (game_changeMap), 1 the Start-to-skip that precedes it */
     if (raw.gameMode === C.GAME_MODE_1_UNKNOWN || raw.gameMode === C.GAME_MODE_2_UNKNOWN) return 'loading';
     if (DEMO_MODES.has(raw.gameMode)) return 'menu';
@@ -136,7 +139,7 @@ function phaseOf(raw: BkRaw, place: BkPlace | undefined): GameState['phase'] {
     return raw.gameMode === C.GAME_MODE_4_PAUSED ? 'paused' : 'in_stage';
 }
 
-function placeOf(raw: BkRaw): BkPlace | undefined {
+function placeOf(raw: BkScene): BkPlace | undefined {
     if (raw.gameMode !== C.GAME_MODE_3_NORMAL && raw.gameMode !== C.GAME_MODE_4_PAUSED) return undefined;
     const place = placeByMapId(raw.mapId);
     if (!place) throw new Error(`Banjo-Kazooie map ${raw.mapId} is not a place`);
@@ -181,6 +184,12 @@ function heldCounters(raw: BkRaw): Record<string, number> {
     };
 }
 
+/** In a world, playing or paused: where Banjo, his actors and his HUD are live. */
+function isPlaying(raw: BkScene): boolean {
+    const phase = phaseOf(raw, placeOf(raw));
+    return phase === 'in_stage' || phase === 'paused';
+}
+
 function locationOf(place: BkPlace | undefined, phase: GameState['phase']): string {
     if (phase === 'cutscene') return 'cutscene';
     if (!place || phase === 'title' || phase === 'menu') return 'menus';
@@ -191,7 +200,7 @@ function locationOf(place: BkPlace | undefined, phase: GameState['phase']): stri
 export function bkState(raw: BkRaw, asOf: number): GameState {
     const place = placeOf(raw);
     const phase = phaseOf(raw, place);
-    const playing = phase === 'in_stage' || phase === 'paused';
+    const playing = isPlaying(raw);
     /*
      * file select loads each file's scores as the cursor passes it (gameSelect.c), and the demos
      * play their own; anywhere else (a map change keeps the old map, a cutscene, Bottles' bonus)
@@ -204,7 +213,7 @@ export function bkState(raw: BkRaw, asOf: number): GameState {
         provenance: { source: 'ram', asOf },
         locationId: locationOf(place, phase),
         position: playing ? { ...raw.position, headingDeg: raw.yawDeg } : null,
-        ...(playing ? bkActors(raw.actors) : {}),
+        ...(playing && raw.actors ? bkActors(raw.actors) : {}),
         inventory: fileChosen ? MOVES.filter(m => ((raw.learnedAbilities >>> m.ability) & 1) === 1).map(m => m.id) : [],
         objectives: {},
         flags: fileChosen ? saveFlags(raw) : {},
@@ -232,10 +241,9 @@ function readRaw(memory: GameMemory): BkRaw | null {
     const gameMode = mode.readInt32BE(0);
     /* BSS zero until game_init's first game_setMode: no game yet */
     if (gameMode === 0) return null;
-    const inPlay = gameMode === C.GAME_MODE_3_NORMAL || gameMode === C.GAME_MODE_4_PAUSED;
+    const scene = { gameMode, mapId: map.readInt32BE(0) };
     return {
-        gameMode,
-        mapId: map.readInt32BE(0),
+        ...scene,
         items: Array.from({ length: ITEM_SLOTS }, (_, i) => items.readInt32BE(i * 4)),
         noteScores: Array.from(notes.data),
         jiggies: Uint8Array.from(jiggies.data),
@@ -244,7 +252,7 @@ function readRaw(memory: GameMemory): BkRaw | null {
         learnedAbilities: abilities.readUInt32BE(0),
         position: { x: position.readFloatBE(0), y: position.readFloatBE(4), z: position.readFloatBE(8) },
         yawDeg: yaw.readFloatBE(0),
-        actors: inPlay ? readActorSlots(memory) : [],
+        actors: isPlaying(scene) ? readActorSlots(memory) : null,
     };
 }
 

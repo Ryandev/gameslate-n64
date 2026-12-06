@@ -140,6 +140,9 @@ where the code came from. Derived from it:
   and the exit actors of `nodeprop_getExitActorId`.
 - `plugin/banjo-kazooie/map-models.ts`: each map's models, from `sMapModelDescriptions`
   (`src/core2/mapModel.c`).
+- `plugin/banjo-kazooie/actors.ts`: the live actor array as `actor_new`, `__actor_free` and
+  `actorArray_findActorFromActorId` keep and read it (`src/core2/code_9E370.c`, `include/prop.h`),
+  bounded by the marker pool of `func_803329AC` (`src/core2/code_A5BC0.c`).
 
 ## Unstripped/decomp_dk64
 
