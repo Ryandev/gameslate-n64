@@ -361,10 +361,8 @@ describe('Body Harvest', () => {
     it('streams what Adam carries as items, in the list\'s order', () => {
         expect(bodyHarvestState(raw({ carried: [2, 5, 9] }), 0).inventory).toEqual(['carried_2', 'carried_5', 'carried_9']);
         expect(bodyHarvestState(raw({ carried: [11, 12] }), 0).inventory).toEqual(['carried_11', 'carried_12']);
-        /* id 10 is the level's own weapon: named in four levels, numbered on the Comet */
-        expect(bodyHarvestState(raw({ carried: [2, 10] }), 0).inventory).toEqual(['carried_2', 'carried_10_greece']);
-        expect(bodyHarvestState(raw({ level: C.LEVEL_SIBERIA, carried: [10] }), 0).inventory).toEqual(['carried_10_siberia']);
-        expect(bodyHarvestState(raw({ level: C.LEVEL_COMET, carried: [10] }), 0).inventory).toEqual(['carried_10']);
+        /* id 10 is one item in every level: the grid has one cell for it */
+        expect(bodyHarvestState(raw({ level: C.LEVEL_SIBERIA, carried: [2, 10] }), 0).inventory).toEqual(['carried_2', 'carried_10']);
         expect(bodyHarvestState(raw({ carried: [] }), 0).inventory).toEqual([]);
         /* not read: left out (the grid shows "Not tracked"), not "carries nothing" */
         expect(bodyHarvestState(raw({ carried: null }), 0)).not.toHaveProperty('inventory');
@@ -380,8 +378,7 @@ describe('Body Harvest', () => {
         /* all seven slots used, the last one too, and the byte after them not an item */
         [3, 4, 6, 7, 8, 9, 10].forEach((id, slot) => c.write(SYMBOLS.weaponSlots + slot, 1, id));
         c.write(SYMBOLS.weaponSlots + 7, 1, 0x7f);
-        /* id 10 as Greece's own weapon */
-        const all = ['carried_3', 'carried_4', 'carried_6', 'carried_7', 'carried_8', 'carried_9', 'carried_10_greece'];
+        const all = ['carried_3', 'carried_4', 'carried_6', 'carried_7', 'carried_8', 'carried_9', 'carried_10'];
         for (const mode of [...MODES.keys()].filter(m => m !== C.GAMEPLAY_MODE_FRONTEND)) {
             c.write(SYMBOLS.gameplayMode, 4, mode);
             expect(bodyHarvestSource.createSession(c.memory)?.poll()?.inventory, `mode ${mode}`).toEqual(all);
@@ -428,7 +425,9 @@ describe('Body Harvest', () => {
             "A Fuel refill is carried: the vehicle menu's refuel entry uses it to fill the tank",
         ]);
         expect(bodyHarvestPack.describeState?.(bodyHarvestState(raw({ carried: [2] }), 0))).toEqual(['Greece, 1916', 'Adam on foot: 600 hit points', 'Carrying: Pistol']);
-        expect(bodyHarvestPack.describeState?.(bodyHarvestState(raw({ level: C.LEVEL_JAVA, carried: [2, 3, 10] }), 0))).toEqual(['Java, 1941', 'Adam on foot: 600 hit points', 'Carrying: Pistol, Shotgun, Starburst']);
+        expect(bodyHarvestPack.describeState?.(bodyHarvestState(raw({ level: C.LEVEL_JAVA, carried: [2, 3, 10] }), 0))).toEqual(['Java, 1941', 'Adam on foot: 600 hit points', 'Carrying: Pistol, Shotgun, Starburst (the level\'s alien weapon)']);
+        /* the Comet's has no name of its own: the cell's */
+        expect(bodyHarvestPack.describeState?.(bodyHarvestState(raw({ level: C.LEVEL_COMET, carried: [10] }), 0))).toEqual(['The Comet', 'Adam on foot: 600 hit points', 'Carrying: Alien weapon']);
         /* loading: no hit points, but the list is read */
         expect(bodyHarvestPack.describeState?.(bodyHarvestState(raw({ mode: C.GAMEPLAY_MODE_LOADING_LEVEL, carried: [2] }), 0))).toEqual(['Greece, 1916', 'Carrying: Pistol']);
         /* the frontend: the list isn't read, so nothing is said about it */

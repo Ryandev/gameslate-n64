@@ -4,6 +4,10 @@
 export const PLACE_IDS = ['frontend', 'greece', 'java', 'america', 'siberia', 'comet'] as const;
 export type PlaceId = (typeof PLACE_IDS)[number];
 
+/** The levels: every place but the frontend. */
+export type LevelId = Exclude<PlaceId, 'frontend'>;
+export const isLevelId = (id: string): id is LevelId => id !== 'frontend' && PLACE_IDS.some(place => place === id);
+
 /** Each place's name (tools/registry-specs.ts lists them all); typed by the place ids, so a place
  * without a name doesn't compile. */
 export const PLACES: Readonly<Record<PlaceId, string>> = {

@@ -362,9 +362,12 @@ page names the selected id from a string table. Find that code (it matches the R
 each id takes is a fact), read every name from the ROM at its entry in a ROM-gated test, and commit
 the names (item names are fine). Watch the lookup's bounds: Body Harvest's page indexes a
 six-entry pointer table by ids 13 to 17, running into the French and German forms of another
-string, so those ids have no name to take and stay numbered. An id whose name depends on the level
-(Body Harvest's 10: Tri-Spinner, Starburst, Lightning Gun, Disruptor, none on the Comet) streams as
-one item per level that names it, plus the plain id where none does (2026-12-06).
+string, so those ids have no name to take and stay numbered. A ROM-gated test must compare values
+the ROM decides (dereference the pointers and check the strings), not two expressions of the same
+address. An id whose name depends on the level (Body Harvest's 10: Tri-Spinner, Starburst,
+Lightning Gun, Disruptor, none on the Comet) keeps one item with a generic label ("Alien weapon"):
+one item per level would leave grid cells that never fill and a count over cells that can't be
+held. Give the AI the level's name in `describeState` (2026-12-06).
 
 **Reading:** read whole blocks (the save struct in one read) where the values sit together.
 Sample with `seqlockSample(readFrameCounter, readPayload)` (from `@gameslate/sdk/plugin`) so a
@@ -1682,7 +1685,8 @@ the plugin repos) in the same change as the fix. The next game should not have t
   in `describeState`. Count each level's missions from the ROM's stream into one committed table
   that a ROM-gated census checks, and bound the AI's bit reader by it: Body Harvest's level end sets
   all 32 completion bits. Before planning a `labels` asset, check the game has titles at all: Body
-  Harvest's US mission streams hold no text but three "no description" placeholders, so its
+  Harvest's US mission streams hold no text but three slots of the game's empty-description
+  placeholder (a slot starting 0x6E), so its
   missions stay "Mission N", with a gated test that finds no text (2026-12-06).
 - **Find when a save bit is written before you document a "saved at stage end" gap.** Kirby 64's
   README said a shard showed only once the stage saved on exit; the pickup routine calls the save

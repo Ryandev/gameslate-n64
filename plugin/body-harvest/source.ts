@@ -1,7 +1,7 @@
 import type { Bytes, EnemyActor, GamePhase, GameState, NpcActor, Position3D } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS, SIZES, SYMBOLS } from './addresses.js';
-import { CARRIED_SLOTS, carriedItemIn, readCarried } from './carried.js';
+import { CARRIED_SLOTS, carriedItemId, readCarried } from './carried.js';
 import { MISSION_SETS, wordToFlagSet } from './mission-sets.js';
 import type { PlaceId } from './places.js';
 
@@ -192,7 +192,7 @@ export function bodyHarvestState(raw: BodyHarvestRaw, asOf: number): GameState {
         ...(live ? actorsOf(raw.aliens) : {}),
         ...(raw.missions ? { flagSets: missionFlagSets(raw.missions) } : {}),
         /* left out where it isn't read (the frontend): not "carries nothing" */
-        ...(raw.carried ? { inventory: raw.carried.map(id => carriedItemIn(id, place)) } : {}),
+        ...(raw.carried ? { inventory: raw.carried.map(carriedItemId) } : {}),
         objectives: {},
         flags: {},
         phase,

@@ -14,6 +14,9 @@ export const MISSION_SETS = {
     failed: 'missionsFailed',
 } as const;
 
+/** One of the three mission words' flag sets. */
+export type MissionSet = (typeof MISSION_SETS)[keyof typeof MISSION_SETS];
+
 const BITS_PER_BYTE = 8;
 const WORD_BYTES = 4;
 
@@ -26,7 +29,7 @@ const byteOf = (mission: number) => mission >> 3;
 const maskOf = (mission: number) => 1 << (mission & (BITS_PER_BYTE - 1));
 
 /** Mission `mission` (its ordinal from 0) has its bit set in a word. Unknown while the words aren't read. */
-export const missionBit = (set: string, mission: number): Condition => ({ bit: { set, index: byteOf(mission), mask: maskOf(mission) } });
+export const missionBit = (set: MissionSet, mission: number): Condition => ({ bit: { set, index: byteOf(mission), mask: maskOf(mission) } });
 
 /** Mission `mission` is over: completed or failed. */
 export function missionFinished(mission: number): Condition {
@@ -34,7 +37,8 @@ export function missionFinished(mission: number): Condition {
 }
 
 /** The missions below `count` whose bit a streamed word sets; undefined while the word isn't read. */
-export function missionsSet(word: readonly number[] | undefined, count: number): number[] | undefined {
+export function missionsSet(flagSets: Readonly<Record<string, readonly number[]>> | undefined, set: MissionSet, count: number): number[] | undefined {
+    const word = flagSets?.[set];
     if (word === undefined) return undefined;
     return Array.from({ length: count }, (_, m) => m).filter(m => {
         const byte = word[byteOf(m)];

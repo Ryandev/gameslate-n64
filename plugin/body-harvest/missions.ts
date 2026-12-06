@@ -124,7 +124,7 @@ function readObject(s: Stream): MissionObject {
     }
 }
 
-/* a slot starting 6E (the "n" of the ROM's placeholder "no description") shows no text of its own;
+/* a slot starting 6E (the game's empty-description placeholder) shows no text of its own;
  * nor does a completion or failure slot (1, 2) starting 64, which asks for the default message */
 const NO_DESCRIPTION = 0x6e;
 const DEFAULT_MESSAGE = 0x64;

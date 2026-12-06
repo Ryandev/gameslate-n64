@@ -1,9 +1,9 @@
 import { noLabelsContext, type GamePack, type GameState, type PackViewContext, type StatusStripView } from '@gameslate/sdk';
-import { CARRIED_ITEMS, carriedItemId, FUEL_REFILL } from './carried.js';
-import { isLevelId, LEVEL_MISSIONS, MISSION_COUNTS, missionId } from './level-missions.js';
-import { MISSION_SETS, missionsSet } from './mission-sets.js';
+import { ALIEN_WEAPON, alienWeaponIn, CARRIED_ITEMS, carriedItemId, FUEL_REFILL } from './carried.js';
+import { LEVEL_MISSIONS, MISSION_COUNTS, missionId } from './level-missions.js';
+import { MISSION_SETS, missionsSet, type MissionSet } from './mission-sets.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
-import { PLACES, type PlaceId } from './places.js';
+import { isLevelId, PLACES, type PlaceId } from './places.js';
 import { FUEL_GAUGE_FULL, GAME_ID, LOW_FUEL } from './source.js';
 
 /*
@@ -19,15 +19,18 @@ const LOW_HIT_POINTS = ADAM_FULL_HIT_POINTS / 4;
 /* the fuel as the HUD's gauge shows it: a share of FUEL_GAUGE_FULL */
 const fuelPct = (fuel: number) => Math.round((fuel / FUEL_GAUGE_FULL) * 100);
 
-/* the carried items' names, in the list's order */
-function carriedLabels(inventory: readonly string[]): string[] {
-    return CARRIED_ITEMS.filter(item => inventory.includes(item.id)).map(item => item.label);
+/* the carried items' names, in the list's order: id 10 by the level's own name where it has one */
+function carriedLabels(inventory: readonly string[], place: string): string[] {
+    const alienWeapon = alienWeaponIn(place);
+    return CARRIED_ITEMS.filter(item => inventory.includes(item.id)).map(item =>
+        item.id === carriedItemId(ALIEN_WEAPON) && alienWeapon !== undefined ? `${alienWeapon} (the level's alien weapon)` : item.label,
+    );
 }
 
 /* what Adam carries, for the AI: nothing said where the list isn't read (the frontend) */
-function carriedFacts(inventory: readonly string[] | undefined): string[] {
+function carriedFacts(inventory: readonly string[] | undefined, place: string): string[] {
     if (inventory === undefined) return [];
-    const carried = carriedLabels(inventory);
+    const carried = carriedLabels(inventory, place);
     return [
         ...(carried.length === 0 ? [] : [`Carrying: ${carried.join(', ')}`]),
         /* the game's own answer to low fuel, when he has it */
@@ -39,8 +42,8 @@ function carriedFacts(inventory: readonly string[] | undefined): string[] {
 function missionFacts(state: GameState, context: PackViewContext): string[] {
     const level = state.locationId;
     if (!isLevelId(level)) return [];
-    const line = (what: string, set: string): string[] => {
-        const missions = missionsSet(state.flagSets?.[set], MISSION_COUNTS[level]);
+    const line = (what: string, set: MissionSet): string[] => {
+        const missions = missionsSet(state.flagSets, set, MISSION_COUNTS[level]);
         if (missions === undefined || missions.length === 0) return [];
         return [`${what}: ${missions.map(m => context.missionTitle(missionId(level, m))).join(', ')}`];
     };
@@ -144,7 +147,7 @@ export const bodyHarvestPack: GamePack = {
             place,
             ...(c.hitPoints === undefined ? [] : [`${c.onFoot === 1 ? 'Adam on foot' : 'In a vehicle'}: ${c.hitPoints} hit points`]),
             ...(c.fuel === undefined ? [] : [`Fuel: ${fuelPct(c.fuel)}% of the gauge`]),
-            ...carriedFacts(state.inventory),
+            ...carriedFacts(state.inventory, state.locationId),
             ...missionFacts(state, context),
         ];
     },

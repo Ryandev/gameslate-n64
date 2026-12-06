@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { LEVEL_MISSIONS, MISSION_COUNTS, missionId } from './level-missions.js';
 import { MISSION_SETS, missionsSet, wordToFlagSet } from './mission-sets.js';
 import { bodyHarvestPack } from './pack.js';
+import { isLevelId } from './places.js';
 
 const state = (locationId: string, words?: { active?: number; completed?: number; failed?: number }): GameState => ({
     provenance: { source: 'ram', asOf: 0 },
@@ -69,13 +70,26 @@ describe("Body Harvest's Missions panel", () => {
     });
 });
 
+describe('the levels', () => {
+    it.each([
+        ['frontend', false],
+        ['greece', true],
+        ['comet', true],
+        ['nowhere', false],
+    ])('%s is a level: %s', (id, level) => {
+        expect(isLevelId(id)).toBe(level);
+    });
+});
+
 describe("Body Harvest's mission words for the AI", () => {
     it('reads the missions a word sets, below the level\'s count, and nothing while unread', () => {
-        expect(missionsSet(wordToFlagSet(bit(0) | bit(9) | bit(22)), 23)).toEqual([0, 9, 22]);
+        const sets = (word: number[]) => ({ [MISSION_SETS.completed]: word });
+        expect(missionsSet(sets(wordToFlagSet(bit(0) | bit(9) | bit(22))), MISSION_SETS.completed, 23)).toEqual([0, 9, 22]);
         /* the game's end-of-level sets every completion bit: only the level's missions count */
-        expect(missionsSet(wordToFlagSet(0xffffffff), 23)).toHaveLength(23);
-        expect(missionsSet(undefined, 23)).toBeUndefined();
-        expect(() => missionsSet([0xff], 23)).toThrow(/1 bytes has no bit for mission 8/);
+        expect(missionsSet(sets(wordToFlagSet(0xffffffff)), MISSION_SETS.completed, 23)).toHaveLength(23);
+        expect(missionsSet(undefined, MISSION_SETS.completed, 23)).toBeUndefined();
+        expect(missionsSet(sets(wordToFlagSet(bit(0))), MISSION_SETS.active, 23)).toBeUndefined();
+        expect(() => missionsSet(sets([0xff]), MISSION_SETS.completed, 23)).toThrow(/1 bytes has no bit for mission 8/);
     });
 
     it('tells the AI which missions are under way, completed and failed, by their titles', () => {
@@ -88,6 +102,11 @@ describe("Body Harvest's mission words for the AI", () => {
             'Missions failed: Mission 8',
         ]);
         expect(facts(state('frontend', { active: bit(0) }))).toEqual([]);
+        /* each level's own count: Siberia's end-of-level sets all 32 bits, and it has 22 missions */
+        const upTo = (n: number) => Array.from({ length: n }, (_, m) => `Mission ${m + 1}`).join(', ');
+        expect(facts(state('siberia', { completed: 0xffffffff }))).toEqual([`Missions completed: ${upTo(22)}`]);
+        /* Java's 24th, bit 23 */
+        expect(facts(state('java', { completed: bit(23) }))).toEqual(['Missions completed: Mission 24']);
         /* the titles the panel shows: an extracted label replaces the number */
         const labelled = createPackViewContext(bodyHarvestPack.catalogue, { 'greece.mission-5': 'A label' });
         expect(bodyHarvestPack.describeState?.(state('greece', { active: bit(4) }), labelled)).toContain('Missions under way: A label');

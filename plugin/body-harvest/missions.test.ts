@@ -35,7 +35,7 @@ describe("Body Harvest's mission stream", () => {
 
     it.each([
         ['no text', [], false],
-        /* 6E: the game's "no description", in any slot */
+        /* 6E: the game's empty-description placeholder, in any slot */
         ['a 6E placeholder', [[0x6e, 0x41]], false],
         ['6E in every slot', [[0x6e], [0x6e], [0x6e]], false],
         /* 64 in the completion or failure slot asks for the default message */
