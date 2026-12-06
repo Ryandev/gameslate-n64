@@ -154,7 +154,7 @@ describe('tools/registry-specs.ts', () => {
         expect(bk.locations).toHaveProperty(bkState({ ...bkRaw, gameMode: BK.GAME_MODE_2_UNKNOWN }, 0).locationId);
         /* Conker reports a level's slug, `cutscene` or `menus`, in play or loading */
         const conker = readSpec(out, 'conkers-bad-fur-day');
-        const conkerRaw: ConkerRaw = { playerMask: 1, level: 0, levelChange: 0, frontEndState: 0, cutsceneState: 0, paused: false, multiplayer: false, lives: 3, score: 0, energy: 6, position: { x: 0, y: 0, z: 0 }, facing: 0, actors: null };
+        const conkerRaw: ConkerRaw = { playerMask: 1, level: 0, levelChange: 0, frontEndState: 0, cutsceneState: 0, paused: false, multiplayer: false, lives: 3, score: 0, energy: 6, position: { x: 0, y: 0, z: 0 }, facing: 0, saveSlot: -1, taskBits: new Array<number>(0x1b).fill(0), cutsceneCashOffset: -1, raceCashScale: null, actors: null };
         for (const l of CONKER_LEVELS)
             for (const [levelChange, frontEndState] of [[0, 0], [3, 0], [0, 6], [0, 8]] as const) {
                 const state = conkerState({ ...conkerRaw, level: l.id, levelChange, frontEndState }, 0);

@@ -12,7 +12,8 @@
     "rombank.h",
     "conker/level.h",
     "conker/actor.h",
-    "conker/collision.h"
+    "conker/collision.h",
+    "conker/script.h"
   ],
   "clang": {
     "args": [
@@ -50,7 +51,11 @@
     "movement_obj",
     "gLevelAssetLists",
     "gGroupedObjectDefaults",
-    "gCurrentActor"
+    "gCurrentActor",
+    "gTaskDoneBits",
+    "gCurrentSaveSlot",
+    "gTaskWorkingSet",
+    "gCutsceneCashOffset"
   ],
   "offsets": [
     "Actor.xpos",
@@ -103,7 +108,17 @@
     "Actor.listpos",
     "SpawnRecord.type",
     "Actor.attach_char",
-    "Actor.lifting"
+    "Actor.lifting",
+    "IdRecord.TaskID",
+    "IdRecord.BssOffset",
+    "IdRecord.NextTaskPtr",
+    "IdRecordList.count",
+    "IdRecordList.head",
+    "Struct1509B570.unk64",
+    "SpawnRecord.removed",
+    "SpawnRecord.x",
+    "SpawnRecord.y",
+    "SpawnRecord.z"
   ],
   "sizes": [
     "Actor",
@@ -115,7 +130,9 @@
     "ObjectSpawn",
     "TriggerZone",
     "GroupedObjectDefaults",
-    "SpawnRecord"
+    "SpawnRecord",
+    "IdRecord",
+    "IdRecordList"
   ],
   "expectSizes": {
     "Actor": "0x32C",
@@ -127,7 +144,9 @@
     "ObjectSpawn": "0x44",
     "TriggerZone": "0x34",
     "GroupedObjectDefaults": "0xC",
-    "SpawnRecord": "0x30"
+    "SpawnRecord": "0x30",
+    "IdRecord": "0x20",
+    "IdRecordList": "0xC"
   },
   "constants": {
     "LEVEL_W1_BULL_PADDOCK": "LEVEL_W1_BULL_PADDOCK",
@@ -294,6 +313,14 @@
     "MODEL_MECHANICAL_FISH_BOMB": "MODEL_MECHANICAL_FISH_BOMB",
     "MODEL_VILLAGER_BROWN_HAT": "MODEL_VILLAGER_BROWN_HAT",
     "MODEL_VILLAGER_STRIPED_BONNET": "MODEL_VILLAGER_STRIPED_BONNET",
-    "MODEL_COUNT_BATULA_BAT": "MODEL_COUNT_BATULA_BAT"
+    "MODEL_COUNT_BATULA_BAT": "MODEL_COUNT_BATULA_BAT",
+    "TASK_82": "TASK_82",
+    "TASK_83": "TASK_83",
+    "TASK_CA": "TASK_CA",
+    "TASK_COUNT": "TASK_COUNT",
+    "ZONE_TYPE_CONTEXT": "ZONE_TYPE_CONTEXT",
+    "MODEL_MONEY": "MODEL_MONEY",
+    "MODEL_MONEY_ALTERNATE": "MODEL_MONEY_ALTERNATE",
+    "MODEL_MONEY_BAG": "MODEL_MONEY_BAG"
   }
 }

@@ -401,7 +401,7 @@ const flat = (y: number, at = 0, material = 0): ConkerTriangle =>
         ],
         material,
     );
-const level = (triangles: ConkerTriangle[], spawns: SpawnPoint[] = [], water: WaterSurface[] = [], objects: ConkerTriangle[] = []): ConkerLevelData => ({ triangles, objects, spawns, water });
+const level = (triangles: ConkerTriangle[], spawns: SpawnPoint[] = [], water: WaterSurface[] = [], objects: ConkerTriangle[] = []): ConkerLevelData => ({ triangles, objects, spawns, water, cash: [], contextPads: [] });
 const BANDS = ['#3b3a2e', '#545240', '#6e6b52', '#8a8667'];
 const HAZARD = '#b4432f';
 const WATER_FILL = '#2f6f9f';

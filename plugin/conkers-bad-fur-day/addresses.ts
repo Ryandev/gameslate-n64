@@ -2,7 +2,7 @@
  * Addresses from the conker decompilation (commit b7370dd), by
  * gameslate-plugin addresses conker-addresses.json:
  * - symbols from symbol_addrs.us.txt;
- * - offsets, sizes and constants from a probe of version.h, ultra64.h, structs.h, conker/game.h, conker/rom.h, rombank.h, conker/level.h, conker/actor.h, conker/collision.h,
+ * - offsets, sizes and constants from a probe of version.h, ultra64.h, structs.h, conker/game.h, conker/rom.h, rombank.h, conker/level.h, conker/actor.h, conker/collision.h, conker/script.h,
  *   compiled by clang-18 --target=mips-unknown-linux-gnu -mabi=32 -fno-pic -std=gnu89 -fsigned-char -D_LANGUAGE_C -D_FINALROM -DF3DEX_GBI_2 -D_MIPS_SZLONG=32 -DVERSION=VERSION_US -ffreestanding -nostdinc -isystem /usr/lib/llvm-18/lib/clang/18/include -Wno-everything.
  * Generated: rerun `gameslate-plugin addresses` rather than editing.
  */
@@ -19,6 +19,10 @@ export const SYMBOLS = {
     gLevelAssetLists: 0x80082b20,
     gGroupedObjectDefaults: 0x800a26c0,
     gCurrentActor: 0x800d154c,
+    gTaskDoneBits: 0x800d2e4c,
+    gCurrentSaveSlot: 0x8008fda8,
+    gTaskWorkingSet: 0x800d2f48,
+    gCutsceneCashOffset: 0x800c3c9e,
 } as const;
 
 export const OFFSETS = {
@@ -73,6 +77,16 @@ export const OFFSETS = {
     "SpawnRecord.type": 0x4,
     "Actor.attach_char": 0x65,
     "Actor.lifting": 0x13c,
+    "IdRecord.TaskID": 0x0,
+    "IdRecord.BssOffset": 0xa,
+    "IdRecord.NextTaskPtr": 0x18,
+    "IdRecordList.count": 0x0,
+    "IdRecordList.head": 0x4,
+    "Struct1509B570.unk64": 0x64,
+    "SpawnRecord.removed": 0x2,
+    "SpawnRecord.x": 0x6,
+    "SpawnRecord.y": 0x8,
+    "SpawnRecord.z": 0xa,
 } as const;
 
 export const SIZES = {
@@ -86,6 +100,8 @@ export const SIZES = {
     TriggerZone: 0x34,
     GroupedObjectDefaults: 0xc,
     SpawnRecord: 0x30,
+    IdRecord: 0x20,
+    IdRecordList: 0xc,
 } as const;
 
 export const CONSTANTS = {
@@ -254,4 +270,12 @@ export const CONSTANTS = {
     MODEL_VILLAGER_BROWN_HAT: 156,
     MODEL_VILLAGER_STRIPED_BONNET: 157,
     MODEL_COUNT_BATULA_BAT: 162,
+    TASK_82: 130,
+    TASK_83: 131,
+    TASK_CA: 202,
+    TASK_COUNT: 204,
+    ZONE_TYPE_CONTEXT: 11,
+    MODEL_MONEY: 60,
+    MODEL_MONEY_ALTERNATE: 64,
+    MODEL_MONEY_BAG: 87,
 } as const;

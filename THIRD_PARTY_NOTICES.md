@@ -59,7 +59,8 @@ its source reads (`conker/include/structs.h`, `conker/include/conker/rom.h`,
   (`src/init/Boot/BootMain/bootmain.c`) unpacks it.
 - `plugin/conkers-bad-fur-day/level-reader.ts`: a level's models, spawn points, objects and zones,
   as `level_loadModels`, `player_loadSpawnPoints`, `level_spawnObjects` and `zone_loadObjects` read
-  them.
+  them, its cash records as `level_loadSpawnTable` and `collision_trySpawnRecord` read them, and its
+  context zones as `zone_updateActor` and `text_queueObjectText` use them.
 - `plugin/conkers-bad-fur-day/water.ts`: the water props and zones, as
   `collision_findPropsInBox`, `zone_updateActor`, `zone_computeAllBounds` and `zone_isOutside`
   find them.
@@ -75,6 +76,13 @@ its source reads (`conker/include/structs.h`, `conker/include/conker/rom.h`,
   `effect_killAndSplitActor` (`src/game/Effects/ContactEffects/contacteffects.c`) and
   `actor_seatRider` (`movement.c`) handle them, the types an actor takes on its way out, and the
   names of `enum CharacterType` (`conker/include/structs.h`).
+- `plugin/conkers-bad-fur-day/chapters.ts`: the Chapters menu's scenes, as `save_updateListPage`,
+  `script_loadResourceTable`, `script_areResourceDepsLoaded` and `save_startListSelection`
+  (`src/game/Save/FrontEnd/frontend.c`, `src/game/Script/TaskTable/tasktable.c`) read them.
+- `plugin/conkers-bad-fur-day/progress.ts`: the save's task bits and the HUD's cash, as
+  `script_reallocTaskDoneBits` and `script_findTask` (`src/game/Script/TaskSet/taskset.c`),
+  `save_readFile` (`src/game/Save/SaveData/savedata.c`) and `hud_drawSinglePlayerHud`
+  (`src/game/Hud/HudOverlay/hudoverlay.c`) handle them.
 
 ```text
 MIT License

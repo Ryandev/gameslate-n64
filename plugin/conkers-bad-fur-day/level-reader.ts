@@ -3,7 +3,7 @@ import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
 import { modelTriangles, type ConkerTriangle } from './collision.js';
 import { objectTriangles, type GroupedDefaults } from './objects.js';
 import { fileEntries, type AssetTree } from './rom-table.js';
-import { propWater, readObjectSpawns, readTriggerZones, zoneWater, type WaterSurface } from './water.js';
+import { propWater, readObjectSpawns, readTriggerZones, zoneWater, type TriggerZone, type WaterSurface } from './water.js';
 
 /*
  * A level from the ROM, along the game's load path:
@@ -19,6 +19,12 @@ import { propWater, readObjectSpawns, readTriggerZones, zoneWater, type WaterSur
  * - the water props and zones (water.ts): level_spawnObjects reads bank 0x0B's file for the level and
  *   bank 0x0C's entry 2, zone_loadObjects bank 0x0C's entry 5. A missing file gives the game none.
  * - the same two object lists' solid collision, level_buildCollisionTris' map 2 (objects.ts).
+ * - the cash: level_loadSpawnTable's records (bank 0x0E's file for the level) of the two cash
+ *   models, MODEL_MONEY and MODEL_MONEY_ALTERNATE. Every one in the US ROM is `removed`: the game
+ *   doesn't spawn it as the level loads (collision_trySpawnRecord), a task's script brings it out.
+ * - the context pads: ZONE_TYPE_CONTEXT zones of the zone file, where standing gives Conker's B
+ *   button its context (zone_updateActor, text_queueObjectText). An `inactive` one is off until a
+ *   script turns it on.
  */
 
 export interface SpawnPoint {
@@ -36,7 +42,49 @@ export interface ConkerLevelData {
     spawns: SpawnPoint[];
     /** the water props' and water zones' surfaces */
     water: WaterSurface[];
+    cash: CashRecord[];
+    contextPads: ContextPad[];
 }
+
+/** a cash spawn record: its index in the level's spawn table, and where it stands */
+export interface CashRecord {
+    index: number;
+    x: number;
+    y: number;
+    z: number;
+}
+
+/** a context zone: its index in the zone file, its base, and whether it starts off */
+export interface ContextPad {
+    index: number;
+    x: number;
+    y: number;
+    z: number;
+    inactive: boolean;
+}
+
+const CASH_MODELS: ReadonlySet<number> = new Set([C.MODEL_MONEY, C.MODEL_MONEY_ALTERNATE]);
+/* TriggerZone.kind: the zone type in bits 7-2 (ZONE_TYPE) */
+const ZONE_TYPE_SHIFT = 2;
+/* zone_isOutside skips a zone whose `inactive` is exactly 1 */
+const ZONE_INACTIVE = 1;
+
+/** The cash records of a level's spawn table (bank 0x0E), whole 0x30-byte SpawnRecords. */
+export function readCashRecords(file: Uint8Array): CashRecord[] {
+    if (file.length % SIZES.SpawnRecord !== 0) throw new Error(`spawn table: ${file.length} bytes is not whole ${SIZES.SpawnRecord}-byte records`);
+    const v = new DataView(file.buffer, file.byteOffset, file.byteLength);
+    return Array.from({ length: file.length / SIZES.SpawnRecord }, (_, index) => index).flatMap(index => {
+        const at = index * SIZES.SpawnRecord;
+        if (!CASH_MODELS.has(v.getUint8(at + O['SpawnRecord.type']))) return [];
+        return [{ index, x: v.getInt16(at + O['SpawnRecord.x']), y: v.getInt16(at + O['SpawnRecord.y']), z: v.getInt16(at + O['SpawnRecord.z']) }];
+    });
+}
+
+/** The context zones among a level's zones. */
+export const contextPads = (zones: readonly TriggerZone[]): ContextPad[] =>
+    zones.flatMap((z, index) =>
+        z.kind >> ZONE_TYPE_SHIFT === C.ZONE_TYPE_CONTEXT ? [{ index, x: z.pos[0], y: z.pos[1], z: z.pos[2], inactive: z.inactive === ZONE_INACTIVE }] : [],
+    );
 
 const MESH_MODEL = 0;
 const HIDDEN_COLLISION_MODEL = 3;
@@ -69,6 +117,8 @@ export function levelReader(tree: AssetTree, groupedDefaults: GroupedDefaults): 
         const ungrouped = tree.file(C.ROM_BANK_0B, level);
         const grouped = tree.file(C.ROM_BANK_0C, level, GROUPED_OBJECTS_ENTRY);
         const zones = tree.file(C.ROM_BANK_0C, level, ZONES_ENTRY);
+        const zoneRecords = zones ? readTriggerZones(zones) : [];
+        const spawnTable = tree.file(C.ROM_BANK_0E, level);
         const ungroupedObjects = ungrouped ? readObjectSpawns(ungrouped) : [];
         const groupedObjects = grouped ? readObjectSpawns(grouped) : [];
         const objectModels = { level: entries, object: (id: number) => tree.file(C.ROM_BANK_03, id), grouped: groupedDefaults };
@@ -79,8 +129,10 @@ export function levelReader(tree: AssetTree, groupedDefaults: GroupedDefaults): 
             water: [
                 ...propWater(ungroupedObjects, 'ungrouped', entries),
                 ...propWater(groupedObjects, 'grouped', entries),
-                ...(zones ? zoneWater(readTriggerZones(zones)) : []),
+                ...zoneWater(zoneRecords),
             ],
+            cash: spawnTable ? readCashRecords(spawnTable) : [],
+            contextPads: contextPads(zoneRecords),
         };
     };
 }

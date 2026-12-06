@@ -238,6 +238,9 @@ function windmill() {
     const c = console64('NFUE.0');
     c.write(S.gMatchState + O['MatchState.playerMask'], 2, 1);
     c.write(S.level, 4, C.LEVEL_THE_WINDMILL);
+    /* the task bits the HUD reads: allocated at boot (script_reallocTaskDoneBits), no save slot */
+    c.write(S.gTaskDoneBits, 4, 0x80300000 | 0);
+    c.write(S.gCurrentSaveSlot, 1, -1);
     writeActor(c, 0, { model: C.MODEL_CONKER, player: 0, record: 0, x: 1, y: 2, z: 3 });
     writeActor(c, 5, { model: C.MODEL_TEDIZ, record: 30, x: 50, y: 0, z: 60 });
     writeActor(c, 6, { model: C.MODEL_QUEEN_BEE, record: 31, x: -50, y: 0, z: -60, facing: 0xc000 });
@@ -281,6 +284,8 @@ describe("Conker's actors in the source", () => {
         const c = console64('NFUE.0');
         c.write(S.gMatchState + O['MatchState.playerMask'], 2, 1);
         c.write(S.level, 4, C.LEVEL_THE_WINDMILL);
+        c.write(S.gTaskDoneBits, 4, 0x80300000 | 0);
+        c.write(S.gCurrentSaveSlot, 1, -1);
         expect(conkerSource.createSession(c.memory)?.poll()).toMatchObject({ enemies: [], npcs: [] });
     });
 

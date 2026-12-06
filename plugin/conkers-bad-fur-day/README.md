@@ -24,23 +24,23 @@ map:
     rivalsOrPlayers: none
   pins:
     exits: true
-    collectiblesOrItems: false
+    collectiblesOrItems: true
     objectives: false
     autoHideCollected: false
     customNotes: false
     wayfinding: false
 panels:
-  vitals: [health, tails, cash]
+  vitals: [health, tails, cash, chaptersReached, scenesReached]
   inventory:
     items: none
     equipment: false
     counters: true
     icons: none
   missions:
-    main: false
+    main: true
     side: false
     collectibles: false
-  reference: []
+  reference: [chapters]
   timelines: false
   ai:
     stateFacts: true
@@ -85,6 +85,9 @@ panels:
     - **Ids**: the slot and the spawn record (`listpos`). An actor keeps its slot for life (`actor_alloc` takes a free slot, `actor_remove` clears it in place; only `actor_swapSlots` moves one, and only players), and the record tells apart a slot's later occupants.
     - **Torn reads**: `collision_spawnObject` clears the slot, then sets `type` and the position, and only then the model; `collision_createChildObject` sets `attach_char` before the model; a split's copy has a dying type from the start; a removal clears from `type` up. So a poll caught in those sees no model, a left-out slot or a free slot rather than a named dot where the actor never was; code that writes an actor in another order could still show one for a poll. A sample with an impossible value (a model past the 187 of `gModelDefs`, a position that is no number) is read again, up to 3 times; then the actors are unknown for that poll (logged, lists left out), and after 3 such polls in a row the read throws. A poll that reads no actors (a menu, a load) ends the run.
     - **Facing**: `Actor.langle`, as Conker's.
+  - **Cash** (category `cash`): a pin for each spot where the level's spawn table (bank 0x0E, `level_loadSpawnTable`) stands a cash record (`MODEL_MONEY` or `MODEL_MONEY_ALTERNATE`), labelled with how many stand there (`Cash ×3`). Every US record is `removed`, so the game doesn't spawn it as the level loads (`collision_trySpawnRecord`): a task's script brings it out. The multiplayer Heist's money bag isn't cash and isn't pinned.
+    - **No collected state**: a plain point of interest. The records are the level's own, reloaded with it, so nothing per wad survives taking it; the task that pays it has a done bit, but which task's script brings out which record lives in the task scripts, which aren't read.
+  - **Context pads** (category `context-pads`): a pin for each `ZONE_TYPE_CONTEXT` zone, at its base: standing in one gives Conker's B button its context (`zone_updateActor`, `text_queueObjectText`). Most are off when the level loads (`inactive` 1, which `zone_isOutside` skips) until a task's script turns them on; the pin says which.
   - **Entrances**: a pin for each spawn point (bank 0x0C, entry 6), where `player_getSpawnPoint` puts Conker as he arrives. Every mapped level has the file. Without one the game would use the first record of a spawn block every level shares, which says nothing about the level, so such a level is refused rather than drawn without entrances.
 
 ## Vitals, Inventory, Missions & Reference
@@ -104,8 +107,18 @@ panels:
 - **Conker**: in play (`gFrontEndState` 0):
   - **Chocolate**: `Actor.energy`, as the HUD's `playeroverlay` draws it.
   - **Tails**: as the HUD draws them, up to 99. On the single-player HUD that's the stored lives less the one in use. The multiplayer overlay (`gIsMultiplayer`) draws them as stored.
-  - **Cash**: the stored score, with 0x7D00 as 1000000 as the HUD draws it. Multiplayer has none: there the score is kills and points.
-- **AI**: chips for a hint in this level and for low chocolate.
+  - **Cash**: as `hud_drawSinglePlayerHud` draws it. Multiplayer has none: there the score is kills and points.
+    - The stored score, with 0x7D00 as 1000000.
+    - **The lava race**: while task 0x82 is done and 0x83 isn't, the score scaled by task 0x83's thirds (its BSS's `unk64`, found in the task working set as `script_getTaskBss` finds it), and none while that task isn't loaded or its scale is 0.
+    - **A cutscene** (`gCutsceneStates[0]` 1) with `gCutsceneCashOffset` set: none for an offset of 0, 1000000 for 0x7D00, otherwise the score less the offset. Never under 0.
+- **The save's progress** (`progress.ts`, `chapters.ts`): the task bits, `gTaskDoneBits`' 0x1B bytes, streamed as the `tasks` flag set.
+  - **Whose**: only with a save slot in use (`gCurrentSaveSlot` 0-2) and in play (`gFrontEndState` 0), loads and cutscenes included. A game from the Chapters menu has no slot and marks its scene's tasks done (`save_startListSelection`), and in the menus the bits are the best file the EEPROM scan found (`save_readFile`): neither is sent, so the missions read as unknown there.
+  - **The pointer moves**: `script_reallocTaskDoneBits` copies the array to a new heap block now and then, so the pointer is read on each side of the bytes and a moved array is read again (3 tries, then a throw).
+  - **Missions**: a main mission per chapter, in the Chapters menu's order, with a step per scene (62 in all). A scene is done when the menu would list it: the bit of the one task its resource entry names (`script_areResourceDepsLoaded`). A chapter is done when all its scenes are listed. Scene steps are named by the level the scene starts in (`gTaskManifest`); the menu's own names are game text and stay out.
+  - **Counters**: chapters reached (the menu lists a chapter with a listed scene, and always the first) and scenes reached.
+  - **The table** (`chapters.ts`): each scene's task, start cash and level, the ROM's numbers, checked against the player's ROM by the ROM-gated test. Chapter titles are ours, from places.
+- **Reference**: a Chapters section, an entry per chapter in our own words: what happens there, its places, and the cash the Chapters menu starts its first and last scene with. Each is revealed once one of its scenes is reached; the first always.
+- **AI**: chips for a hint in this level, for what's left in the save's chapters (with its cash and progress counts), for what the B pads here do, and for low chocolate. The state facts carry the save's progress.
 
 ## Known Gaps
 
@@ -114,16 +127,22 @@ panels:
 - **Water props the US ROM doesn't have are refused**, not guessed at: one with an object model (bank 0x03), one turned, one that reaches past its cull radius, and water in a gate zone.
 - **Objects are drawn where the level places them**: a door that swings, a platform that moves or an object the game removes is drawn as the level starts, and one a script turns on later isn't drawn. Their ceilings don't shut water props out (the mesh's do). One US object reaches past the cull radius its record presets, so the game may not find its far parts; it's drawn whole.
 - **Places without a map**: the multiplayer Arena (level 42) and the cut or test levels the ROM has no models for (the molehole, the war zone, the missile silo and others).
-- Chapters reached, the save's progress and the context-sensitive pad are not read.
+- **Cash has no collected state**: see Map. Wads per chapter are censused, but what each pays isn't: payouts are in the task scripts, which aren't read, so the census can't check the wads against the cash the game pays.
+- **Context pads aren't told apart**: each is a `Context pad`; what B does there (its context id) isn't named. One pad, the raptor nest's zone 5, stands over the nest's open middle, where no floor is drawn as the level loads.
+- **The Chapters menu merges files**: the game lists the scenes of the best save the EEPROM scan found, and unlocks some with cheats (`D_800E9D00`) and the Heist's last scene by a seen-text bit; the phone shows the loaded slot's own bits.
+- **A slot's progress a few frames early**: `gCurrentSaveSlot` is set when a slot is chosen, before its EEPROM read lands; the fade to play takes longer than the read, so this hasn't been seen to matter.
+- The HUD hides tails until task 0xCA (the first death) when a save slot is in use; the phone shows them anyway.
 - In multiplayer only P1 is read: no rivals, scores or teams. Other players and bots (actors with `playernumber` set) aren't sent as dots.
 - **Characters the tables don't place** aren't shown, so the lists can miss them: the monk goblin, the scarecrow, the dinosaur baby, Jugga, the Clang goblin, the earthworm and the bone worm, the brontosaurus, Reagan, Poppet, Carl and Quentin, the Grotesque, the red-loincloth leopard and the wasp larva. Neither their names nor the hit, chase and targeting code read so far settle whether they're hostile. Unnamed models, vehicles and turrets aren't shown either. The rest of the split is by the character's part in the story; the code has no enemy flag. A carried character (`attach_char` set) shows no dot while carried, Heinrich included while Conker holds him. An enemy a level script links to an object (`script_attachToObject`, the actor commands that set `attach_char`) would also show no dot while linked; which models the scripts link isn't censused yet. Actors haven't been seen live.
-- **Cash during cutscenes and the Heist**: the HUD's other cash figures aren't followed. During a cutscene it counts from `gCutsceneCashOffset`, and while the Heist's tasks 82 and 83 run it scales by their progress. The HUD also hides tails until task CA when a save slot is in use. In those windows the phone shows the stored score and tails.
 - The chocolate cap (the HUD's six) isn't checked against the code, so health has no max.
 
 ## Verification
 
 - `source.test.ts` drives the decoder with synthetic memory laid out by `addresses.ts`.
 - `actors.test.ts` pins the actor tables (sizes, one entry per model), which slots become dots (players, free slots, the overflow slot, unnamed models, each dying type, attached actors and ridden mounts left out), their ids and facing, the size of every read (one read of the whole array, and none outside play or before the first match), actors while paused and in multiplayer, the retries, the unknown poll and the throw after 3 (a poll without actors breaking the run), on synthetic memory. **With `CONKER_ROM` set**, a census of every read level's spawn table (bank 0x0E): every read level has one but five (the animation, hits, Ed's test levels, the cut present cutscene and the flooded raptor nest), every table model is placed somewhere except three the code turns another model into (the extinguished fire imp and two Tediz models), every placed model is under 187, and the 927 records hold 459 enemies and 129 NPCs.
+- `progress.test.ts` pins the HUD's cash (the sentinel, each lava race scale, an unloaded task, each cutscene offset, the floor at 0, and the refusals), the chapters and scenes listed for given bits, progress only with a slot, the moved pointer read again (and the throw when it keeps moving), and the working set walk (found, unloaded, a torn list refused). `source.test.ts` drives the progress through the decoder: in play, loading and cutscenes, none without a slot or in the menus, and the poll at the decomp's addresses.
+- `chapters.test.ts` pins the missions and reference (a scene by its task bit, a chapter by all of them, unknown without a slot, reveals, the menu cash as the HUD shows it) and that every story level is in one chapter. **With `CONKER_ROM` set**: every chapter's scenes, task, start cash and level match the ROM's resource tables, `gMenuListCategorySizes` and `gTaskManifest`; and the census: 55 cash records at 49 spots (training 1, Windy 8, Bats Tower 8, the barn 5, the sewer 4, Uga Buga 8, Spooky 0, the war 2, the bank job 19) and 66 context pads (5, 12, 14, 9, 3, 11, 2, 10, 0), every one over a drawn floor but the raptor nest's pad 5.
+- `pins.test.ts` pins the cash and context records read from hand-made level files, and their pins (one per cash spot with its count, no collected state, the declared categories).
 - `map.test.ts` pins the asset table, the display-list walker, the spawn points and the drawing on hand-made bytes, and the extractor's refusals.
 - `objects.test.ts` pins where an object's vertex lands (each angle, the order they turn, scale before turn), which objects are solid (status, `inactive`, the grouped defaults), their models and materials, and the game data segment's read, on hand-made bytes.
 - `water.test.ts` pins the object and zone records, which objects and zones hold water, whether each zone shape holds a point (turns, tilts and the s16 truncation), and the water height (props, ceilings, surface type 8, zones) on hand-made bytes.

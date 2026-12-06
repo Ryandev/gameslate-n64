@@ -3,12 +3,23 @@ import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { actorReader, conkerActors, type ActorReader, type ConkerActorSlot } from './actors.js';
 import { OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { getLevel } from './levels.js';
+import {
+    fileProgress,
+    hudCash,
+    needsRaceScale,
+    readCutsceneCashOffset,
+    readRaceCashScale,
+    readSaveSlot,
+    readTaskBits,
+    type RaceCashScale,
+} from './progress.js';
 
 /*
  * Conker's Bad Fur Day, US (ROM header NFUE, version 0). The sholdee/conker-decomp decompilation
  * builds this ROM byte for byte (sha1 4cbadd3c…); addresses, offsets, sizes and the level ids come
  * from tools/conker-addresses.json through `gameslate-plugin addresses`. The other actors come from
- * movement_obj (actors.ts), read only while Conker is placed in a level.
+ * movement_obj (actors.ts), read only while Conker is placed in a level; the save's progress and the
+ * HUD's cash adjustments from the task bits (progress.ts).
  */
 
 export const GAME_ID = 'conkers-bad-fur-day';
@@ -25,9 +36,6 @@ const FRONT_END_STARTUP = 11;
 const BOOT_REQUEST = 5;
 /* gCutsceneStates[0] 1: a cutscene is playing in this level (ZONE_QUERY_CUTSCENE_PLAYING) */
 const CUTSCENE_PLAYING = 1;
-/* the single-player HUD draws a score of 0x7D00 as 1000000 (hud_drawSinglePlayerHud) */
-const CASH_SENTINEL = 0x7d00;
-const CASH_SHOWN_FOR_SENTINEL = 1000000;
 const BINARY_ANGLE_TURN = 65536;
 
 /** What one poll reads. */
@@ -51,10 +59,21 @@ export interface ConkerRaw {
     position: { x: number; y: number; z: number };
     /** Actor.langle, the facing angle: a binary angle, 65536 to the turn */
     facing: number;
+    /** gCurrentSaveSlot: the save slot played, -1 for none */
+    saveSlot: number;
+    /** gTaskDoneBits' 0x1B bytes, read in play after the first match; null elsewhere */
+    taskBits: readonly number[] | null;
+    /** gCutsceneCashOffset: what a playing cutscene takes off the HUD's cash, -1 for nothing */
+    cutsceneCashOffset: number;
+    /** task 0x83's money scale, read only while the HUD uses it (progress.ts); null otherwise */
+    raceCashScale: RaceCashScale | null;
     /** movement_obj's used slots, read only while Conker is placed; null elsewhere, or when every
      * sample of the poll held an impossible value (actors unknown) */
     actors: readonly ConkerActorSlot[] | null;
 }
+
+/** what a poll reads first: where the game is, and Conker */
+type RawCore = Omit<ConkerRaw, 'actors' | 'saveSlot' | 'taskBits' | 'cutsceneCashOffset' | 'raceCashScale'>;
 
 /* the HUD draws at most 99 */
 const MOST_SHOWN = 99;
@@ -62,7 +81,6 @@ const MOST_SHOWN = 99;
  * (hud_drawSinglePlayerHud); the multiplayer overlay draws the lives as stored (playeroverlay) */
 const tailsShown = (lives: number, multiplayer: boolean): number =>
     Math.min(multiplayer || lives === 0 ? lives : lives - 1, MOST_SHOWN);
-const cashShown = (score: number): number => (score === CASH_SENTINEL ? CASH_SHOWN_FOR_SENTINEL : score);
 
 type Mode = 'play' | 'menu' | 'credits' | 'startup';
 
@@ -75,7 +93,7 @@ function modeOf(frontEndState: number): Mode {
     throw new Error(`Conker gFrontEndState ${frontEndState} is past gFrontEndStateHandlers`);
 }
 
-function phaseOf(raw: Omit<ConkerRaw, 'actors'>, mode: Mode, kind: ReturnType<typeof getLevel>['kind']): GameState['phase'] {
+function phaseOf(raw: RawCore, mode: Mode, kind: ReturnType<typeof getLevel>['kind']): GameState['phase'] {
     if (raw.levelChange !== 0) return 'loading';
     /* the startup scene plays in the cutscene level (save_initMenu) */
     if (mode === 'startup') return 'title';
@@ -86,10 +104,10 @@ function phaseOf(raw: Omit<ConkerRaw, 'actors'>, mode: Mode, kind: ReturnType<ty
 }
 
 /** Before boot's first match starts, and while a level change has cleared it: no state. */
-const beforeMatch = (raw: Omit<ConkerRaw, 'actors'>) => raw.playerMask === 0 && (raw.levelChange === 0 || raw.levelChange === BOOT_REQUEST);
+const beforeMatch = (raw: RawCore) => raw.playerMask === 0 && (raw.levelChange === 0 || raw.levelChange === BOOT_REQUEST);
 
 /** Whether Conker is placed in a level: where his position, his counts and the other actors are live. */
-function placedIn(raw: Omit<ConkerRaw, 'actors'>): boolean {
+function placedIn(raw: RawCore): boolean {
     const lvl = getLevel(raw.level);
     const mode = modeOf(raw.frontEndState);
     const phase = phaseOf(raw, mode, lvl.kind);
@@ -97,7 +115,7 @@ function placedIn(raw: Omit<ConkerRaw, 'actors'>): boolean {
 }
 
 /** Whether a poll reads the other actors: in a match, with Conker placed. */
-const readsActors = (raw: Omit<ConkerRaw, 'actors'>): boolean => !beforeMatch(raw) && placedIn(raw);
+const readsActors = (raw: RawCore): boolean => !beforeMatch(raw) && placedIn(raw);
 
 /** Raw values in, a GameState out (pure: the tests drive it); null before the first match starts. */
 export function conkerState(raw: ConkerRaw, asOf: number): GameState | null {
@@ -107,6 +125,8 @@ export function conkerState(raw: ConkerRaw, asOf: number): GameState | null {
     const phase = phaseOf(raw, mode, lvl.kind);
     const placed = placedIn(raw);
     const locationId = locationOf(mode, lvl);
+    /* the save's progress wherever a file is played, loads and cutscenes included */
+    const progress = mode === 'play' && raw.taskBits ? fileProgress(raw.saveSlot, raw.taskBits) : null;
     return {
         phase,
         provenance: { source: 'ram', asOf },
@@ -117,15 +137,20 @@ export function conkerState(raw: ConkerRaw, asOf: number): GameState | null {
         inventory: [],
         objectives: {},
         flags: {},
-        counters: placed
-            ? {
-                  health: raw.energy,
-                  tails: tailsShown(raw.lives, raw.multiplayer),
-                  /* in multiplayer the score is kills and points, not cash */
-                  ...(raw.multiplayer ? {} : { cash: cashShown(raw.score) }),
-              }
-            : {},
+        ...(progress?.flagSets ? { flagSets: progress.flagSets } : {}),
+        counters: {
+            ...(placed ? placedCounters(raw) : {}),
+            ...progress?.counters,
+        },
     };
+}
+
+function placedCounters(raw: ConkerRaw): Record<string, number> {
+    const counts = { health: raw.energy, tails: tailsShown(raw.lives, raw.multiplayer) };
+    /* in multiplayer the score is kills and points, not cash */
+    if (raw.multiplayer) return counts;
+    if (!raw.taskBits) throw new Error('Conker is placed but the task bits, which the HUD reads, were not');
+    return { ...counts, cash: hudCash(raw.score, raw.taskBits, raw.raceCashScale, raw.cutsceneState, raw.cutsceneCashOffset) };
 }
 
 function locationOf(mode: Mode, lvl: ReturnType<typeof getLevel>): string {
@@ -166,10 +191,18 @@ function readRaw(memory: GameMemory, actors: ActorReader): ConkerRaw | null {
         },
         facing: actor.readUInt16BE(O['Actor.langle']),
     };
+    const taskBits = !beforeMatch(raw) && modeOf(raw.frontEndState) === 'play' ? readTaskBits(memory) : null;
+    const progress = {
+        ...raw,
+        saveSlot: readSaveSlot(memory),
+        taskBits,
+        cutsceneCashOffset: readCutsceneCashOffset(memory),
+        raceCashScale: taskBits && needsRaceScale(taskBits) ? readRaceCashScale(memory) : null,
+    };
     /* movement_obj is 21 KB: read it only where the state reports actors */
-    if (readsActors(raw)) return { ...raw, actors: actors.read() };
+    if (readsActors(raw)) return { ...progress, actors: actors.read() };
     actors.skip();
-    return { ...raw, actors: null };
+    return { ...progress, actors: null };
 }
 
 export const conkerSource: GamePlugin = {

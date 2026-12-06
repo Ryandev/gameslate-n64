@@ -1,0 +1,187 @@
+import fs from 'node:fs';
+import { checkCatalogue, evaluate, type GameState } from '@gameslate/sdk';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { readRom } from '../rom.js';
+import { CONSTANTS as C, SYMBOLS } from './addresses.js';
+import { CHAPTERS, chapterOfLevel, SCENE_COUNT, TASK_BYTES } from './chapters.js';
+import { levelReader, type ConkerLevelData } from './level-reader.js';
+import { LEVELS } from './levels.js';
+import { levelSurfaces } from './map.js';
+import { readOf } from './model-bytes.js';
+import { groupedDefaults, readGameData } from './objects.js';
+import { conkerPack } from './pack.js';
+import { assetTree, fileEntries, type AssetTree } from './rom-table.js';
+
+const bitsWith = (...tasks: number[]) => {
+    const bits = new Array<number>(TASK_BYTES).fill(0);
+    for (const t of tasks) bits[t >> 3] = (bits[t >> 3] ?? 0) | (1 << (t & 7));
+    return bits;
+};
+const stateWith = (bits: number[] | null): GameState => ({
+    phase: 'in_stage',
+    provenance: { source: 'ram', asOf: 0 },
+    locationId: 'the-windmill',
+    position: null,
+    inventory: [],
+    objectives: {},
+    flags: {},
+    ...(bits ? { flagSets: { tasks: bits } } : {}),
+    counters: {},
+});
+const catalogue = conkerPack.catalogue;
+const chapter = (slug: string) => {
+    const found = catalogue.missions.find(m => m.id === `chapter-${slug}`);
+    if (!found) throw new Error(`no chapter ${slug}`);
+    return found;
+};
+
+describe('the chapters as missions and reference', () => {
+    it('is a valid catalogue: 9 chapters of 62 scenes, every scene task once', () => {
+        expect(checkCatalogue(catalogue)).toEqual([]);
+        expect([CHAPTERS.length, SCENE_COUNT]).toEqual([9, 62]);
+        const tasks = CHAPTERS.flatMap(ch => ch.scenes.map(s => s.task));
+        expect(new Set(tasks).size).toBe(tasks.length);
+        expect(tasks.every(t => t >= 0 && t < C.TASK_COUNT)).toBe(true);
+    });
+
+    it("marks a scene by its task's bit, a chapter done once all its scenes are, and unknown without a slot", () => {
+        const windy = chapter('windy');
+        const [first, second] = windy.steps ?? [];
+        if (!first || !second) throw new Error('no steps');
+        expect(first.label).toBe('Scene 1: the windmill');
+        expect(evaluate(first.done, stateWith(bitsWith(0x0a)))).toBe('met');
+        expect(evaluate(second.done, stateWith(bitsWith(0x0a)))).toBe('unmet');
+        expect(evaluate(windy.done, stateWith(bitsWith(0x0a, 0x75)))).toBe('unmet');
+        expect(evaluate(windy.done, stateWith(bitsWith(0x0a, 0x75, 0x84, 0x85, 0x78, 0x1c, 0x0b, 0x27)))).toBe('met');
+        expect(evaluate(windy.done, stateWith(null))).toBe('unknown');
+    });
+
+    it('reveals a chapter once one of its scenes is reached, the first always, with its places and menu cash', () => {
+        const entries = catalogue.reference[0]?.entries ?? [];
+        expect(entries.map(e => e.id)).toEqual(CHAPTERS.map(ch => `chapter-${ch.slug}`));
+        expect(entries[0]?.revealWhen).toBeUndefined();
+        const heist = entries.find(e => e.id === 'chapter-heist');
+        if (!heist?.revealWhen) throw new Error('no heist reveal');
+        expect(evaluate(heist.revealWhen, stateWith(bitsWith(0xb1)))).toBe('met');
+        expect(evaluate(heist.revealWhen, stateWith(bitsWith(0x0a)))).toBe('unmet');
+        /* 0x7D00 is shown as the HUD shows it */
+        expect(heist.rows?.find(r => r.label === 'Cash from the Chapters menu')?.detail).toBe('$2,210 at its first scene, $1,000,000 at its last');
+        expect(entries.every(e => (e.notes?.length ?? 0) > 0)).toBe(true);
+    });
+
+    it('puts every story level in one chapter, and no other level', () => {
+        const story = LEVELS.filter(l => l.kind === 'play');
+        const placed = CHAPTERS.flatMap(ch => ch.levels);
+        expect(new Set(placed).size).toBe(placed.length);
+        expect(story.filter(l => !chapterOfLevel(l.id)).map(l => l.slug)).toEqual([]);
+        expect(placed.every(id => story.some(l => l.id === id))).toBe(true);
+    });
+
+    it('describes the save for the AI with the rest of the state', () => {
+        const state = { ...stateWith(null), counters: { health: 3, tails: 2, cash: 400, chaptersReached: 3, scenesReached: 12 } };
+        expect(conkerPack.describeState?.(state)).toEqual(['the windmill', '3 chocolate, 2 tails, $400', 'save slot: 3 of 9 chapters, 12 of 62 scenes reached']);
+        expect(() => conkerPack.describeState?.({ ...state, counters: { scenesReached: 1 } })).toThrow(/without the other/);
+    });
+});
+
+/*
+ * Against the player's own US ROM, when given: CONKER_ROM=<.z64>. Nothing read from it is
+ * committed; the table in chapters.ts is checked against it.
+ */
+const ROM_PATH = process.env.CONKER_ROM;
+/* rom_loadPathTable(…, 3, 8, 0, category): bank 8, entry 0, then the chapter */
+const ROM_BANK_08 = 8;
+/* a scene entry: a fixup list, then the start score (u16) at 0x10 and the one dependency at 0x12 */
+const SCENE_ENTRY_BYTES = 20;
+const START_CASH_AT = 0x10;
+const DEPENDENCY_AT = 0x12;
+const MANIFEST_ENTRY_BYTES = 0x14;
+const MANIFEST_LEVEL_AT = 8;
+/* gTaskManifest and gMenuListCategorySizes, in the game data segment (symbol_addrs.us.txt) */
+const TASK_MANIFEST = 0x80087430;
+const MENU_LIST_CATEGORY_SIZES = 0x800ab804;
+/* the stories' cash and pads, on 2026-12-06: a change to the reader or the chapters shows here */
+const CASH_PER_CHAPTER = { training: 1, windy: 8, 'bats-tower': 8, barn: 5, sewer: 4, 'uga-buga': 8, spooky: 0, war: 2, heist: 19 };
+const CASH_SPOTS = 49;
+/*
+ * The raptor nest's context zone 5 (off when the level loads) stands over the nest's open middle,
+ * 224 units from the nearest drawn vertex: whatever Conker stands on there comes with its task.
+ */
+const OFF_FLOOR = [`uga-buga:${C.LEVEL_W1_RAPTOR_NEST}:context-5`];
+const PADS_PER_CHAPTER = { training: 5, windy: 12, 'bats-tower': 14, barn: 9, sewer: 3, 'uga-buga': 11, spooky: 2, war: 10, heist: 0 };
+
+describe.runIf(ROM_PATH)('a US ROM', () => {
+    let tree: AssetTree | null = null;
+    let data = new Uint8Array();
+    let read: (id: number) => ConkerLevelData = () => {
+        throw new Error('not read');
+    };
+    beforeAll(() => {
+        const bytes = new Uint8Array(fs.readFileSync(ROM_PATH ?? ''));
+        const rom = readRom({ name: 'conker', size: bytes.length, read: (o, n) => bytes.subarray(o, o + n) }).bytes;
+        tree = assetTree(readOf(rom));
+        data = readGameData(readOf(rom));
+        read = levelReader(tree, groupedDefaults(readOf(rom)));
+    }, 120_000);
+
+    it("lists the Chapters menu's scenes: each one's task, start cash and level as the ROM has them", () => {
+        if (!tree) throw new Error('no ROM');
+        const v = new DataView(data.buffer, data.byteOffset, data.byteLength);
+        const inData = (vram: number) => vram - SYMBOLS.gLevelAssetLists;
+        CHAPTERS.forEach((ch, category) => {
+            const entries = fileEntries(tree?.file(ROM_BANK_08, 0, category) ?? new Uint8Array());
+            /* the menu shows gMenuListCategorySizes[category] - 1 scenes: entry 0 is the name */
+            expect([ch.slug, v.getInt8(inData(MENU_LIST_CATEGORY_SIZES) + category) - 1]).toEqual([ch.slug, ch.scenes.length]);
+            const fromRom = entries.slice(1).map(e => {
+                if (!e || e.length !== SCENE_ENTRY_BYTES) throw new Error(`${ch.slug}: a scene entry of ${e?.length} bytes`);
+                const ev = new DataView(e.buffer, e.byteOffset, e.byteLength);
+                const task = ev.getUint16(DEPENDENCY_AT);
+                return { task, startCash: ev.getUint16(START_CASH_AT), level: v.getUint16(inData(TASK_MANIFEST) + task * MANIFEST_ENTRY_BYTES + MANIFEST_LEVEL_AT) };
+            });
+            expect([ch.slug, fromRom]).toEqual([ch.slug, ch.scenes]);
+        });
+    });
+
+    /*
+     * The census: every cash and context pad pin lies over a floor the map draws, and the counts
+     * per chapter are pinned. Per spot for cash: a task brings several records out at one spot.
+     */
+    it('pins the cash and context pads of every story level over a drawn floor', () => {
+        if (!tree) throw new Error('no ROM');
+        const cash: Record<string, number> = {};
+        const pads: Record<string, number> = {};
+        let spots = 0;
+        const offFloor: string[] = [];
+        for (const ch of CHAPTERS) {
+            cash[ch.slug] = 0;
+            pads[ch.slug] = 0;
+            for (const id of ch.levels) {
+                const lvl = read(id);
+                const floors = levelSurfaces(lvl.triangles, lvl.water, lvl.objects).filter(s => s.kind !== 'wall' && s.kind !== 'ceiling');
+                const over = (p: { x: number; z: number }) => floors.some(({ corners: [a, b, c] }) => inPlan(p, a, b, c));
+                for (const c of lvl.cash) if (!over(c)) offFloor.push(`${ch.slug}:${id}:cash-${c.index}`);
+                for (const p of lvl.contextPads) if (!over(p)) offFloor.push(`${ch.slug}:${id}:context-${p.index}`);
+                cash[ch.slug] = (cash[ch.slug] ?? 0) + lvl.cash.length;
+                pads[ch.slug] = (pads[ch.slug] ?? 0) + lvl.contextPads.length;
+                spots += new Set(lvl.cash.map(c => `${c.x},${c.y},${c.z}`)).size;
+            }
+        }
+        expect(offFloor).toEqual(OFF_FLOOR);
+        expect(cash).toEqual(CASH_PER_CHAPTER);
+        expect(pads).toEqual(PADS_PER_CHAPTER);
+        expect(spots).toBe(CASH_SPOTS);
+    });
+});
+
+/** whether a point lies over a triangle in plan (x/z) */
+function inPlan(p: { x: number; z: number }, a: readonly number[], b: readonly number[], c: readonly number[]): boolean {
+    const [ax, , az] = a;
+    const [bx, , bz] = b;
+    const [cx, , cz] = c;
+    if (ax === undefined || az === undefined || bx === undefined || bz === undefined || cx === undefined || cz === undefined) return false;
+    const d = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
+    if (d === 0) return false;
+    const u = ((p.x - ax) * (cz - az) - (cx - ax) * (p.z - az)) / d;
+    const w = ((bx - ax) * (p.z - az) - (p.x - ax) * (bz - az)) / d;
+    return u >= 0 && w >= 0 && u + w <= 1;
+}

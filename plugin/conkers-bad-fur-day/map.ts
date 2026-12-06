@@ -2,7 +2,8 @@
 import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { affineOf, padWithCalibration, projectionFor, svgAt, type Projection, type Vec3 as PlanePoint } from '../topdown.js';
 import type { ConkerTriangle, Vec3 } from './collision.js';
-import type { ConkerLevelData, SpawnPoint } from './level-reader.js';
+import type { CashRecord, ConkerLevelData, ContextPad, SpawnPoint } from './level-reader.js';
+import { PIN_CATEGORIES } from './pin-categories.js';
 import { facesDown, waterHeightAt } from './under-water.js';
 import type { WaterSurface } from './water.js';
 
@@ -159,6 +160,42 @@ const entranceLandmarks = (spawns: readonly SpawnPoint[]): MapLandmark[] =>
         spoilerFree: true,
     }));
 
+/*
+ * A pin per place cash stands, with how many records stand there (a script brings several out at
+ * one spot). No per-wad flag exists to mark one taken: the records are the level's, reloaded with
+ * it, and which task's script brings each out isn't read, so a wad has no collected state.
+ */
+function cashLandmarks(cash: readonly CashRecord[]): MapLandmark[] {
+    const spots = new Map<string, CashRecord[]>();
+    for (const c of cash) {
+        const key = `${c.x},${c.y},${c.z}`;
+        spots.set(key, [...(spots.get(key) ?? []), c]);
+    }
+    return [...spots.values()].map(records => {
+        const [first] = records;
+        if (!first) throw new Error('a cash spot with no records');
+        return {
+            id: `cash-${first.index}`,
+            label: records.length === 1 ? 'Cash' : `Cash ×${records.length}`,
+            world: [first.x, first.y, first.z],
+            kind: 'poi',
+            category: PIN_CATEGORIES.cash,
+            context: 'Not out when the level loads: a task brings it out.',
+        };
+    });
+}
+
+/* A pin per context zone, at its base: where B does something. */
+const contextLandmarks = (pads: readonly ContextPad[]): MapLandmark[] =>
+    pads.map(p => ({
+        id: `context-${p.index}`,
+        label: 'Context pad',
+        world: [p.x, p.y, p.z],
+        kind: 'poi',
+        category: PIN_CATEGORIES.contextPads,
+        context: p.inactive ? 'Off when the level loads: a task turns it on.' : 'On from the start.',
+    }));
+
 /** A level's floorplan and its location, one layer for the whole level. */
 export function levelToLocation(place: { id: string; name: string }, level: ConkerLevelData): { drawing: FloorplanDrawing; location: ConkerLocation } {
     const shown = levelSurfaces(level.triangles, level.water, level.objects).filter(s => s.kind !== 'ceiling');
@@ -167,6 +204,8 @@ export function levelToLocation(place: { id: string; name: string }, level: Conk
         ...shown.flatMap(s => s.corners.map(plain)),
         ...level.water.flatMap(w => (w.source === 'prop' ? w.outline.map(plain) : [])),
         ...level.spawns.map((s): PlanePoint => [s.x, s.y, s.z]),
+        ...level.cash.map((c): PlanePoint => [c.x, c.y, c.z]),
+        ...level.contextPads.map((c): PlanePoint => [c.x, c.y, c.z]),
     ]);
     return {
         drawing: levelToDrawing(p, shown, level.water),
@@ -185,7 +224,7 @@ export function levelToLocation(place: { id: string; name: string }, level: Conk
                         affine: affineOf(p),
                         headingOffsetDeg: HEADING_OFFSET_DEG,
                         headingSign: HEADING_SIGN,
-                        landmarks: padWithCalibration(p, entranceLandmarks(level.spawns)),
+                        landmarks: padWithCalibration(p, [...entranceLandmarks(level.spawns), ...cashLandmarks(level.cash), ...contextLandmarks(level.contextPads)]),
                     },
                 ],
             },

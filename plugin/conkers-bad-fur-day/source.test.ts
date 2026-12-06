@@ -19,6 +19,10 @@ const RAW: ConkerRaw = {
     energy: 4,
     position: { x: 120, y: -40, z: 900 },
     facing: 0x4000,
+    saveSlot: -1,
+    taskBits: new Array<number>(0x1b).fill(0),
+    cutsceneCashOffset: -1,
+    raceCashScale: null,
     actors: null,
 };
 
@@ -116,12 +120,41 @@ describe("Conker's Bad Fur Day", () => {
         c.writeFloat(S.movement_obj + O['Actor.zpos'], 1400);
         c.write(S.movement_obj + O['Actor.langle'], 2, -0x8000);
         c.write(S.gPaused, 1, 1);
+        /* save slot 1, with the bank's first scene (task 0x2A) reached; a cutscene's offset set but none playing */
+        c.write(S.gCurrentSaveSlot, 1, 1);
+        c.write(S.gTaskDoneBits, 4, 0x80300000 | 0);
+        c.write(0x80300000 + 5, 1, 0x04);
+        c.write(S.gCutsceneCashOffset, 2, 50);
         expect(conkerSource.createSession(c.memory)?.poll()).toMatchObject({
             phase: 'paused',
             locationId: 'barn-outside',
             position: { x: -300, y: 25, z: 1400, headingDeg: 180 },
-            counters: { health: 5, tails: 5, cash: 1250 },
+            counters: { health: 5, tails: 5, cash: 1250, chaptersReached: 2, scenesReached: 1 },
+            flagSets: { tasks: [0, 0, 0, 0, 0, 0x04, ...new Array<number>(21).fill(0)] },
         });
+        /* the cutscene's offset counts once one plays */
+        c.write(S.gCutsceneStates, 1, 1);
+        expect(conkerSource.createSession(c.memory)?.poll()?.counters?.cash).toBe(1200);
+    });
+
+    it("sends a slot's progress in play, loads and cutscenes included, and none without a slot or in the menus", () => {
+        const bits = new Array<number>(0x1b).fill(0);
+        bits[1] = 0x04; /* task 0x0A: Windy's first scene */
+        const withSlot = { ...RAW, saveSlot: 0, taskBits: bits };
+        const progress = { chaptersReached: 2, scenesReached: 1 };
+        expect(conkerState(withSlot, 0)).toMatchObject({ counters: progress, flagSets: { tasks: bits } });
+        expect(conkerState({ ...withSlot, levelChange: 3 }, 0)).toMatchObject({ phase: 'loading', counters: progress });
+        expect(conkerState({ ...withSlot, cutsceneState: 1 }, 0)).toMatchObject({ phase: 'cutscene', counters: { ...progress, cash: 200 } });
+        expect(conkerState({ ...withSlot, level: C.LEVEL_GENERIC_CUTSCENES }, 0)).toMatchObject({ phase: 'cutscene', counters: progress });
+        /* a game started from the Chapters menu, or the menus' scanned bits: no progress */
+        for (const state of [conkerState({ ...withSlot, saveSlot: -1 }, 0), conkerState({ ...withSlot, frontEndState: 3, taskBits: null }, 0), conkerState({ ...withSlot, frontEndState: 3 }, 0)]) {
+            expect(state).not.toHaveProperty('flagSets');
+            expect(state?.counters).not.toHaveProperty('scenesReached');
+        }
+    });
+
+    it('refuses Conker placed without the task bits the HUD reads', () => {
+        expect(() => conkerState({ ...RAW, taskBits: null }, 0)).toThrow(/task bits/);
     });
 
     it('reads no state from a console still at its zeros', () => {
