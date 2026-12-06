@@ -2,7 +2,7 @@ import type { Condition } from '@gameslate/sdk';
 import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
 import { scanSetupAiLists } from './ai.js';
 import { DIFFICULTIES, HELD_ITEMS } from './data.js';
-import { OBJECT, pickupCollectedBy, PICKUP_TYPES, walkPropDefs } from './pickups.js';
+import { OBJECT, pickupCollectedBy, PICKUP_TYPES, setUpAt, walkPropDefs } from './pickups.js';
 import { levelFiles, unpackRz, type GeData, type StanTile, type Vec3 } from './stan.js';
 import type { Rom } from '../rom.js';
 
@@ -215,7 +215,7 @@ function readSpawnPadIndex(view: DataView, bytesLen: number): number | null {
 
 /* `prop.c:1501`: `flags = 1 << (lvlGetSelectedDifficulty() + 4)` skips objects per solo difficulty */
 const hiddenFromFlags2 = (flags2: number): GeDifficultyId[] =>
-    DIFFICULTIES.filter(d => (flags2 & (1 << (d.value + 4))) !== 0).map(d => d.id);
+    DIFFICULTIES.filter(d => !setUpAt(flags2, d.value)).map(d => d.id);
 
 const hiddenBelowDifficulty = (minDifficulty: number): GeDifficultyId[] =>
     DIFFICULTIES.filter(d => d.value < minDifficulty).map(d => d.id);

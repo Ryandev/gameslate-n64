@@ -3,7 +3,7 @@ import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { classifyChrs, readChrs, readPropRoom, type GeChr } from './chrs.js';
 import { DIFFICULTIES, HELD_ITEMS, STAGES } from './data.js';
-import { OBJECT, PICKUP_TYPES, takenFlags, walkPropDefs, type PickupRead, type PropDefSlot } from './pickups.js';
+import { OBJECT, PICKUP_TYPES, pickupTaken, takenFlags, walkPropDefs, type PickupRead, type PropDefSlot } from './pickups.js';
 import { isComplete } from '../leads.js';
 
 /*
@@ -55,6 +55,8 @@ export interface GePickups {
     /** g_CurrentPlayer->prop */
     bondProp: number;
     objects: PickupRead[];
+    /** the pickups seen taken since the stage loaded */
+    latched: ReadonlySet<number>;
 }
 
 export interface GeBond {
@@ -363,53 +365,100 @@ const PROPDEF_CHUNK_BYTES = 0x1000;
 const OBJECT_READ_BYTES = OBJECT.runtimeBitflags + 4;
 
 function walkRamPropDefs(memory: GameMemory, base: number): PropDefSlot[] | null {
-    const chunks = new Map<number, Bytes | null>();
+    const chunks = new Map<number, Bytes>();
     return walkPropDefs(off => {
         const typeAt = off + O['PropDefHeaderRecord.type'];
         const first = typeAt - (typeAt % PROPDEF_CHUNK_BYTES);
-        if (!chunks.has(first)) chunks.set(first, memory.read(at(base + first), PROPDEF_CHUNK_BYTES));
-        return chunks.get(first)?.readUInt8(typeAt - first) ?? null;
+        let chunk = chunks.get(first);
+        if (!chunk) {
+            const bytes = Math.min(PROPDEF_CHUNK_BYTES, RAM_END - (base + first));
+            chunk = bytes > 0 ? (memory.read(at(base + first), bytes) ?? undefined) : undefined;
+            if (!chunk) return null;
+            chunks.set(first, chunk);
+        }
+        return typeAt - first < chunk.length ? chunk.readUInt8(typeAt - first) : null;
     });
 }
 
-export type PickupSlotCache = Map<string, PropDefSlot[]>;
-
-/* The pickups' records through g_CurrentSetup.propDefs (prop.c rebases it onto the loaded file),
- * and each held one's prop->parent. */
-function readPickups(memory: GameMemory, stageNum: number, cache: PickupSlotCache): GePickups | undefined | null {
-    const base = pointer(memory, S.g_CurrentSetup + O['stagesetup.propDefs']);
-    const player = pointer(memory, S.g_CurrentPlayer);
-    if (!inRam(base) || !inRam(player)) return undefined;
-    const bondProp = pointer(memory, player + O['struct player.prop']);
-    if (bondProp === null) return null;
-    const key = `${stageNum}:${base}`;
-    let slots = cache.get(key);
-    if (!slots) {
-        const walked = walkRamPropDefs(memory, base);
-        if (!walked) return null;
-        slots = walked.filter(s => PICKUP_TYPES.has(s.type));
-        cache.clear();
-        cache.set(key, slots);
-    }
-    const objects: PickupRead[] = [];
-    for (const slot of slots) {
-        const o = memory.read(at(base + slot.at), OBJECT_READ_BYTES);
-        if (!o) return null;
-        const prop = o.readUInt32BE(OBJECT.prop);
-        const parent = prop !== 0 ? pointer(memory, prop + O['PropRecord.parent']) : undefined;
-        if (parent === null) return null;
-        objects.push({
-            index: slot.index,
-            flags2: o.readUInt32BE(OBJECT.flags2),
-            prop,
-            runtimeBitflags: o.readUInt32BE(OBJECT.runtimeBitflags),
-            ...(parent !== undefined ? { parent } : {}),
-        });
-    }
-    return { bondProp, objects };
+/** A pickup's slot with its record as the stage loaded it: obj and pad tell a record weaponCreate
+ * reused, and flags2 is the setup's (a reused record's is the new weapon's). */
+interface PickupSlot extends PropDefSlot {
+    obj: number;
+    pad: number;
+    flags2: number;
 }
 
-function readRaw(memory: GameMemory, pickupSlots: PickupSlotCache): GeRaw | null {
+/** One stage visit's pickups: their slots, and those seen taken (taken stays taken). */
+interface PickupVisit {
+    key: string;
+    slots: PickupSlot[];
+    latched: Set<number>;
+}
+
+export interface PickupVisits {
+    current: PickupVisit | undefined;
+}
+
+function walkPickups(memory: GameMemory, base: number): PickupSlot[] | null {
+    const walked = walkRamPropDefs(memory, base);
+    if (!walked) return null;
+    const slots: PickupSlot[] = [];
+    for (const slot of walked.filter(s => PICKUP_TYPES.has(s.type))) {
+        const o = memory.read(at(base + slot.at), OBJECT_READ_BYTES);
+        if (!o) return null;
+        slots.push({ ...slot, obj: o.readUInt16BE(OBJECT.obj), pad: o.readUInt16BE(OBJECT.pad), flags2: o.readUInt32BE(OBJECT.flags2) });
+    }
+    return slots;
+}
+
+function readPickup(memory: GameMemory, base: number, slot: PickupSlot): PickupRead | null {
+    const o = memory.read(at(base + slot.at), OBJECT_READ_BYTES);
+    if (!o) return null;
+    const prop = o.readUInt32BE(OBJECT.prop);
+    if (prop !== 0 && !inRam(prop)) return null;
+    const parent = prop !== 0 ? pointer(memory, prop + O['PropRecord.parent']) : undefined;
+    if (parent === null) return null;
+    return {
+        index: slot.index,
+        flags2: slot.flags2,
+        prop,
+        model: o.readUInt32BE(OBJECT.model),
+        runtimeBitflags: o.readUInt32BE(OBJECT.runtimeBitflags),
+        reused: o.readUInt16BE(OBJECT.obj) !== slot.obj || o.readUInt16BE(OBJECT.pad) !== slot.pad,
+        ...(parent !== undefined ? { parent } : {}),
+    };
+}
+
+/* The pickups' records through g_CurrentSetup.propDefs (prop.c rebases it onto the loaded file),
+ * and each held one's prop->parent; undefined (ending the visit) until the stage has its setup
+ * and Bond his prop. */
+function readPickups(memory: GameMemory, stageNum: number, visits: PickupVisits): GePickups | undefined | null {
+    const base = pointer(memory, S.g_CurrentSetup + O['stagesetup.propDefs']);
+    const player = pointer(memory, S.g_CurrentPlayer);
+    const bondProp = inRam(player) ? pointer(memory, player + O['struct player.prop']) : 0;
+    if (bondProp === null) return null;
+    if (!inRam(base) || !inRam(bondProp)) {
+        visits.current = undefined;
+        return undefined;
+    }
+    const key = `${stageNum}:${base}`;
+    if (visits.current?.key !== key) {
+        const slots = walkPickups(memory, base);
+        if (!slots) return null;
+        visits.current = { key, slots, latched: new Set() };
+    }
+    const visit = visits.current;
+    const objects: PickupRead[] = [];
+    for (const slot of visit.slots) {
+        const o = readPickup(memory, base, slot);
+        if (!o) return null;
+        objects.push(o);
+    }
+    for (const o of objects) if (pickupTaken(o, bondProp) === true) visit.latched.add(o.index);
+    return { bondProp, objects, latched: new Set(visit.latched) };
+}
+
+function readRaw(memory: GameMemory, pickupVisits: PickupVisits): GeRaw | null {
     const values = {
         stageNum: word(memory, S.g_StageNum),
         menu: word(memory, S.current_menu),
@@ -429,7 +478,9 @@ function readRaw(memory: GameMemory, pickupSlots: PickupSlotCache): GeRaw | null
     const bond = solo ? readBond(memory) : undefined;
     const objectives = solo ? readObjectives(memory) : [];
     const chrs = solo ? readChrs(memory) : undefined;
-    const pickups = solo && bond?.position ? readPickups(memory, values.stageNum, pickupSlots) : undefined;
+    const pickups = solo && bond?.position ? readPickups(memory, values.stageNum, pickupVisits) : undefined;
+    /* off a stage (or loading) the visit ends: a reload sets every pickup up again */
+    if (pickups === undefined) pickupVisits.current = undefined;
     if (bond === null || objectives === null || chrs === null || pickups === null) return null;
     return {
         stageNum: values.stageNum,
@@ -455,10 +506,10 @@ export const geSource: GamePlugin = {
     supportedBuildIds: new Map([['NGEE.0', { region: 'ge007-us (decomp, matching sha1)' }]]),
     executableHints: [],
     createSession: memory => {
-        const pickupSlots: PickupSlotCache = new Map();
+        const pickupVisits: PickupVisits = { current: undefined };
         return {
             poll: () => {
-                const raw = readRaw(memory, pickupSlots);
+                const raw = readRaw(memory, pickupVisits);
                 return raw ? geState(raw, Date.now()) : null;
             },
             close: () => undefined,

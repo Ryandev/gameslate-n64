@@ -127,9 +127,12 @@
     "struct criteria_picture.tag_id",
     "SetupIntroSpawn.index",
     "SetupIntroSpawn.is_demo_playback",
+    "ObjectRecord.obj",
+    "ObjectRecord.pad",
     "ObjectRecord.flags",
     "ObjectRecord.flags2",
     "ObjectRecord.prop",
+    "ObjectRecord.model",
     "ObjectRecord.runtime_bitflags",
     "PropRecord.parent"
   ],

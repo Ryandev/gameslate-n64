@@ -320,9 +320,10 @@ describe('GoldenEye 007', () => {
         const PICKUPS: GePickups = {
             bondProp: BOND_PROP,
             objects: [
-                { index: 4, flags2: 0, prop: 0, runtimeBitflags: 0 },
-                { index: 6, flags2: 0, prop: 0x80240000, runtimeBitflags: 0, parent: 0 },
+                { index: 4, flags2: 0, prop: 0, model: 0x80250000, runtimeBitflags: 0, reused: false },
+                { index: 6, flags2: 0, prop: 0x80240000, model: 0x80260000, runtimeBitflags: 0, parent: 0, reused: false },
             ],
+            latched: new Set(),
         };
         const TAKEN = { taken_33_4: true, taken_33_6: false };
 
@@ -363,29 +364,48 @@ describe('GoldenEye 007', () => {
         };
         const base = 0x80300000;
         const PROPS = { inWorld: 0x80310000, held: 0x80311000, inCrate: 0x80312000 };
+        /* any set-up object has a model; a record's default */
+        const MODEL = 0x80400000;
         /* the records in order, each at the offset its predecessors' sizes give */
-        const layout = (types: number[]) => {
+        const layout = (types: number[], listAt = base) => {
             let off = 0;
             return types.map(type => {
-                const at = base + off;
+                const at = listAt + off;
                 off += (PROPDEF_WORDS[type] ?? 0) * 4;
                 return { at, type };
             });
         };
-        const writeList = (c: ReturnType<typeof console64>, records: Array<{ type: number; flags2?: number; prop?: number; rb?: number; parent?: number }>) => {
-            const placed = layout([...records.map(r => r.type), C.PROPDEF_END]);
+        interface Rec {
+            type: number;
+            obj?: number;
+            pad?: number;
+            flags2?: number;
+            prop?: number;
+            model?: number;
+            rb?: number;
+            parent?: number;
+        }
+        const writeRecord = (c: ReturnType<typeof console64>, at: number, r: Rec) => {
+            c.write(at + OBJECT.obj, 2, r.obj ?? 0);
+            c.write(at + OBJECT.pad, 2, r.pad ?? 0);
+            c.write(at + OBJECT.flags2, 4, r.flags2 ?? 0);
+            c.write(at + OBJECT.prop, 4, r.prop ?? 0);
+            c.write(at + OBJECT.model, 4, r.model ?? MODEL);
+            c.write(at + OBJECT.runtimeBitflags, 4, r.rb ?? 0);
+            if (r.prop) c.write(r.prop + O['PropRecord.parent'], 4, r.parent ?? 0);
+        };
+        const writeList = (c: ReturnType<typeof console64>, records: Rec[], listAt = base) => {
+            const placed = layout([...records.map(r => r.type), C.PROPDEF_END], listAt);
             placed.forEach(({ at, type }, i) => {
                 c.write(at + O['PropDefHeaderRecord.type'], 1, type);
                 const r = records[i];
-                if (!r) return;
-                c.write(at + OBJECT.flags2, 4, r.flags2 ?? 0);
-                c.write(at + OBJECT.prop, 4, r.prop ?? 0);
-                c.write(at + OBJECT.runtimeBitflags, 4, r.rb ?? 0);
-                if (r.prop) c.write(r.prop + O['PropRecord.parent'], 4, r.parent ?? 0);
+                if (r) writeRecord(c, at, r);
             });
-            c.write(S.g_CurrentSetup + O['stagesetup.propDefs'], 4, base);
-            return placed;
+            c.write(S.g_CurrentSetup + O['stagesetup.propDefs'], 4, listAt);
+            return placed.map(p => p.at);
         };
+        const takenOf = (flags: Record<string, unknown> | undefined) =>
+            Object.fromEntries(Object.entries(flags ?? {}).filter(([f]) => f.startsWith('taken_')));
 
         it("reads each pickup's record through g_CurrentSetup.propDefs", () => {
             const c = inDam();
@@ -398,14 +418,95 @@ describe('GoldenEye 007', () => {
                 { type: C.PROPDEF_COLLECTABLE, prop: PROPS.inCrate, parent: 0x80313000 },
                 { type: C.PROPDEF_COLLECTABLE, rb: RUNTIMEBITFLAG_REMOVE },
                 { type: C.PROPDEF_PROP },
+                /* never set up: domakedefaultobj found no floor for it */
+                { type: C.PROPDEF_ARMOUR, model: 0 },
             ]);
             const session = geSource.createSession(c.memory);
-            const taken = () => Object.fromEntries(Object.entries(session?.poll()?.flags ?? {}).filter(([f]) => f.startsWith('taken_')));
+            const taken = () => takenOf(session?.poll()?.flags);
             expect(taken()).toEqual({ taken_33_1: true, taken_33_2: false, taken_33_3: true, taken_33_5: false, taken_33_6: false });
             /* Bond takes the weapon: the next poll reads it, through the walk kept from the first */
-            c.write((placed[2]?.at ?? 0) + OBJECT.prop, 4, 0);
-            c.write((placed[1]?.at ?? 0) + O['PropDefHeaderRecord.type'], 1, 0);
+            c.write((placed[2] ?? 0) + OBJECT.prop, 4, 0);
+            c.write((placed[1] ?? 0) + O['PropDefHeaderRecord.type'], 1, 0);
             expect(taken()).toMatchObject({ taken_33_2: true });
+        });
+
+        /* weaponCreate out of slots: setupFindObjForReuse hands it a COLLECTABLE record, and
+         * create_new_item_instance_of_model writes a blank weapon over it */
+        const reuse = (c: ReturnType<typeof console64>, at: number) =>
+            writeRecord(c, at, { type: C.PROPDEF_COLLECTABLE, obj: 0x99, pad: 1, prop: 0x80320000, model: 0x80420000, parent: 0 });
+        const AK = { type: C.PROPDEF_COLLECTABLE, obj: 0x5a, pad: 7, prop: PROPS.inWorld, parent: 0 };
+
+        it('keeps a pickup Bond took taken when its record is reused for another weapon', () => {
+            const c = inDam();
+            const [ak = 0] = writeList(c, [AK]);
+            const session = geSource.createSession(c.memory);
+            expect(takenOf(session?.poll()?.flags)).toEqual({ taken_33_0: false });
+            c.write(ak + OBJECT.prop, 4, 0);
+            expect(takenOf(session?.poll()?.flags)).toEqual({ taken_33_0: true });
+            reuse(c, ak);
+            expect(takenOf(session?.poll()?.flags)).toEqual({ taken_33_0: true });
+        });
+
+        it("reads no flag for a record reused before Bond was seen taking it", () => {
+            const c = inDam();
+            const [ak = 0] = writeList(c, [AK]);
+            const session = geSource.createSession(c.memory);
+            expect(takenOf(session?.poll()?.flags)).toEqual({ taken_33_0: false });
+            reuse(c, ak);
+            expect(takenOf(session?.poll()?.flags)).toEqual({});
+        });
+
+        it('forgets what was taken once the stage is left, so a replay starts untaken', () => {
+            const c = inDam();
+            const [ak = 0] = writeList(c, [{ ...AK, prop: 0 }]);
+            const session = geSource.createSession(c.memory);
+            expect(takenOf(session?.poll()?.flags)).toEqual({ taken_33_0: true });
+            c.write(S.current_menu, 4, C.MENU_MISSION_COMPLETE);
+            session?.poll();
+            /* the same stage reloads into the same place, the AK lying there again */
+            c.write(S.current_menu, 4, C.MENU_RUN_STAGE);
+            writeRecord(c, ak, AK);
+            expect(takenOf(session?.poll()?.flags)).toEqual({ taken_33_0: false });
+        });
+
+        it.each([
+            ['another stage loaded at the same place', base],
+            ['another stage loaded elsewhere', 0x80500000],
+        ])('walks the list again for %s', (_, facilityAt) => {
+            const c = inDam();
+            writeList(c, [{ type: C.PROPDEF_GUARD }, { ...AK, prop: 0 }]);
+            const session = geSource.createSession(c.memory);
+            expect(takenOf(session?.poll()?.flags)).toEqual({ taken_33_1: true });
+            c.write(S.g_StageNum, 4, C.LEVELID_FACILITY);
+            writeList(c, [AK, { type: C.PROPDEF_ARMOUR }, { type: C.PROPDEF_ARMOUR, prop: 0 }], facilityAt);
+            expect(takenOf(session?.poll()?.flags)).toEqual({ taken_34_0: false, taken_34_1: true, taken_34_2: true });
+        });
+
+        it('reads a list that ends near the top of RAM', () => {
+            const c = inDam();
+            const listAt = 0x80800000 - 0x100;
+            writeList(c, [{ ...AK, prop: 0 }], listAt);
+            expect(takenOf(geSource.createSession(c.memory)?.poll()?.flags)).toEqual({ taken_33_0: true });
+        });
+
+        it.each([
+            ['no player yet', (c: ReturnType<typeof console64>) => c.write(S.g_CurrentPlayer, 4, 0)],
+            ['Bond without his prop yet', (c: ReturnType<typeof console64>) => c.write(0x80200000 + O['struct player.prop'], 4, 0)],
+        ])('reads no taken flags with %s', (_, unset) => {
+            const c = inDam();
+            writeList(c, [{ ...AK, prop: 0 }]);
+            unset(c);
+            expect(takenOf(geSource.createSession(c.memory)?.poll()?.flags)).toEqual({});
+        });
+
+        it.each([
+            ['outside RAM (a KSEG1 mirror)', 0xa0310000],
+            ['past the end of RAM', 0x807ffff0],
+        ])("refuses the poll for a pickup's prop %s", (_, prop) => {
+            const c = inDam();
+            writeList(c, [{ ...AK, prop: 0 }]);
+            c.write(base + OBJECT.prop, 4, prop);
+            expect(geSource.createSession(c.memory)?.poll()).toBeNull();
         });
 
         it('reads none while the setup pointer is outside RAM', () => {

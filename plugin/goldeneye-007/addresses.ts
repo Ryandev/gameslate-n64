@@ -86,9 +86,12 @@ export const OFFSETS = {
     "struct criteria_picture.tag_id": 0x4,
     "SetupIntroSpawn.index": 0x4,
     "SetupIntroSpawn.is_demo_playback": 0x8,
+    "ObjectRecord.obj": 0x0,
+    "ObjectRecord.pad": 0x2,
     "ObjectRecord.flags": 0x4,
     "ObjectRecord.flags2": 0x8,
     "ObjectRecord.prop": 0xc,
+    "ObjectRecord.model": 0x10,
     "ObjectRecord.runtime_bitflags": 0x60,
     "PropRecord.parent": 0x1c,
 } as const;

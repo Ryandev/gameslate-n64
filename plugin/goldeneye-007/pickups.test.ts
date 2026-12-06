@@ -7,6 +7,7 @@ import {
     pickupCollectedBy,
     pickupTaken,
     RUNTIMEBITFLAG_REMOVE,
+    setUpAt,
     takenFlag,
     takenFlags,
     walkPropDefs,
@@ -18,14 +19,16 @@ const CRATE_PROP = 0x80220000;
 const GUARD_PROP = 0x80230000;
 const IN_WORLD = 0x80240000;
 const RUNTIMEBITFLAG_TAGGED = 0x10;
-const DONT_LOAD_AGENT = 1 << (C.DIFFICULTY_AGENT + 4);
+const MODEL = 0x80250000;
+const NONE = new Set<number>();
 
-const pickup = (o: Partial<PickupRead>): PickupRead => ({ index: 7, flags2: 0, prop: IN_WORLD, runtimeBitflags: 0, parent: 0, ...o });
+const pickup = (o: Partial<PickupRead>): PickupRead => ({ index: 7, flags2: 0, prop: IN_WORLD, model: MODEL, runtimeBitflags: 0, parent: 0, reused: false, ...o });
 
 describe('GoldenEye 007 pickups', () => {
     it('reads ObjectRecord where the compiled code does, past the header the probe drops', () => {
-        /* objFree: lw/sw 0x10 (prop); objTick: lw 0x64, andi 0x4 (REMOVE); setup flags 0x8, flags2 0xc */
-        expect(OBJECT).toEqual({ flags: 0x8, flags2: 0xc, prop: 0x10, runtimeBitflags: 0x64 });
+        /* objFree: lw/sw 0x10 (prop), lw 0x14 (model, never stored); objInit: sw 0x14, 0x10;
+         * objTick: lw 0x64, andi 0x4 (REMOVE); setup obj 0x4, pad 0x6, flags 0x8, flags2 0xc */
+        expect(OBJECT).toEqual({ obj: 0x4, pad: 0x6, flags: 0x8, flags2: 0xc, prop: 0x10, model: 0x14, runtimeBitflags: 0x64 });
         expect(RUNTIMEBITFLAG_REMOVE).toBe(0x4);
     });
 
@@ -37,14 +40,35 @@ describe('GoldenEye 007 pickups', () => {
         ['held by Bond (a key, a tagged object)', pickup({ parent: BOND_PROP }), true],
         ['still inside its crate', pickup({ parent: CRATE_PROP }), false],
         ['handed to a guard by its AI', pickup({ parent: GUARD_PROP }), false],
+        ['never set up (no floor for it)', pickup({ prop: 0, parent: undefined, model: 0 }), undefined],
+        ['whose record now holds another weapon', pickup({ reused: true }), undefined],
+        ['whose record was freed for another weapon', pickup({ prop: 0, parent: undefined, reused: true }), undefined],
     ])('reads a pickup %s', (_, o, taken) => {
         expect(pickupTaken(o, BOND_PROP)).toBe(taken);
     });
 
     it('gives a flag per pickup the setup made at this difficulty, none for one it skipped', () => {
-        const objects = [pickup({ index: 3, prop: 0, parent: undefined }), pickup({ index: 9 }), pickup({ index: 12, flags2: DONT_LOAD_AGENT, prop: 0, parent: undefined })];
-        expect(takenFlags(C.LEVELID_DAM, C.DIFFICULTY_AGENT, { bondProp: BOND_PROP, objects })).toEqual({ taken_33_3: true, taken_33_9: false });
-        expect(takenFlags(C.LEVELID_DAM, C.DIFFICULTY_SECRET, { bondProp: BOND_PROP, objects })).toEqual({ taken_33_3: true, taken_33_9: false, taken_33_12: true });
+        const objects = [pickup({ index: 3, prop: 0, parent: undefined }), pickup({ index: 9 }), pickup({ index: 12, flags2: C.PROPFLAG2_DONT_LOAD_AGENT, prop: 0, parent: undefined })];
+        expect(takenFlags(C.LEVELID_DAM, C.DIFFICULTY_AGENT, { bondProp: BOND_PROP, objects, latched: NONE })).toEqual({ taken_33_3: true, taken_33_9: false });
+        expect(takenFlags(C.LEVELID_DAM, C.DIFFICULTY_SECRET, { bondProp: BOND_PROP, objects, latched: NONE })).toEqual({ taken_33_3: true, taken_33_9: false, taken_33_12: true });
+    });
+
+    it.each([
+        ['a pickup seen taken earlier, its record since reused', pickup({ index: 4, reused: true }), new Set([4]), { taken_33_4: true }],
+        ['a pickup seen taken earlier, back in the world', pickup({ index: 4 }), new Set([4]), { taken_33_4: true }],
+        ['a reused record not seen taken', pickup({ index: 4, reused: true }), NONE, {}],
+        ['a pickup never set up', pickup({ index: 4, prop: 0, parent: undefined, model: 0 }), NONE, {}],
+        ['a latched pickup the setup skips at this difficulty', pickup({ index: 4, flags2: C.PROPFLAG2_DONT_LOAD_AGENT }), new Set([4]), {}],
+    ])('reads %s', (_, o, latched, flags) => {
+        expect(takenFlags(C.LEVELID_DAM, C.DIFFICULTY_AGENT, { bondProp: BOND_PROP, objects: [o], latched })).toEqual(flags);
+    });
+
+    it.each([
+        [C.PROPFLAG2_DONT_LOAD_AGENT, C.DIFFICULTY_AGENT],
+        [C.PROPFLAG2_DONT_LOAD_SECRET, C.DIFFICULTY_SECRET],
+        [C.PROPFLAG2_DONT_LOAD_00, C.DIFFICULTY_00],
+    ])('skips a pickup with flags2 %i at difficulty %i only', (flags2, skipped) => {
+        for (const d of [C.DIFFICULTY_AGENT, C.DIFFICULTY_SECRET, C.DIFFICULTY_00]) expect(setUpAt(flags2, d)).toBe(d !== skipped);
     });
 
     it("collects a pin by its stage's flag, unknown where the flag isn't streamed", () => {
