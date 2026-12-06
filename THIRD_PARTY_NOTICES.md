@@ -168,6 +168,8 @@ where the code came from. Derived from it:
 - `plugin/banjo-kazooie/warps.ts`: where each warp leads, `sWarpFunctions`
   (`src/core2/code_AD110.c`) entry by entry, from its functions (`src/core2/code_956B0.c`,
   `src/CC/ma/clanker.c` and the others the table names).
+- `plugin/banjo-kazooie/map.ts`: a warp node's box, position ± radius on each axis, as
+  `func_80307CA0` (`src/core2/gccube.c`) tests Banjo against it.
 - `plugin/banjo-kazooie/props.ts`: which model props collide (`func_803311D4`, `func_80331638`,
   `func_803319C0` in `src/core2/code_A5BC0.c`, `propModelList_getModel` in
   `src/core2/propModelList.c`) and where their models are placed (`collisionList_intersectLineGlobal`

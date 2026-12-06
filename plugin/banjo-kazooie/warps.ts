@@ -161,6 +161,12 @@ export const BK_WARPS: readonly BkWarp[] = [
     /* 0x7a warp_mmmEnterDiningRoomChimney */ to(C.MAP_26_MMM_NAPPERS_ROOM, C.WARP_MMM_DINING_2_CHIMNEY),
     /* 0x7b warp_mmmEnterWellTop */ to(C.MAP_25_MMM_WELL, C.WARP_MMM_WELL_1_TOP_ENTRANCE),
     /* 0x7c warp_mmmEnterTumblarShed */ to(C.MAP_24_MMM_TUMBLARS_SHED, C.WARP_MMM_SHED_1_ENTRANCE),
+    /*
+     * It warps only while map flag 2 is clear, and sets it as it queues the warp (1.8 s later), so
+     * the box can't queue it twice; gsworld.c clears every map flag when a map loads, and only the
+     * church door clears it again (mmmspawnqueue.c), so each visit's first entry always warps: no
+     * condition the player meets.
+     */
     /* 0x7d func_8031DAE0 */ to(C.MAP_1C_MMM_CHURCH, C.WARP_MMM_CHURCH_1_ENTRANCE),
     /* 0x7e warp_mmmEnterChurchSecretRoom */ to(C.MAP_2B_MMM_SECRET_CHURCH_ROOM, C.WARP_MMM_CHURCH_WINDOW_1_ENTRANCE),
     /* 0x7f func_8031DC10 */ to(C.MAP_2F_MMM_WATERDRAIN_BARREL, C.WARP_MMM_DRAINPIPE_1_TOP_ENTRANCE, PUMPKIN),
@@ -337,6 +343,7 @@ export const BK_WARPS: readonly BkWarp[] = [
     /* 0x12a warp_ccwExitWinterNabnutWindow */ to(C.MAP_46_CCW_WINTER, C.WARP_CCW_WINTER_4_NABNUT_WINDOW),
     /* 0x12b warp_gvEnterSNSChamber */ to(C.MAP_92_GV_SNS_CHAMBER, C.WARP_GV_EGG_ROOM_5_ENTRANCE),
     /* 0x12c warp_gvExitSNSChamber */ to(C.MAP_12_GV_GOBIS_VALLEY, C.WARP_GV_A_EGG_ROOM),
+    /* exit 4 of the lair cutscene: a bare literal in code_956B0.c, which has no enum for that map's exits */
     /* 0x12d warp_lairEnterLairFromSMLevel */ either(to(C.MAP_69_GL_MM_LOBBY, C.WARP_GL_MM_LOBBY_12_ENTRANCE), to(C.MAP_82_CS_ENTERING_GL_MACHINE_ROOM, 4), 'the first time'),
     /* 0x12e func_80334430 */ NOT_A_WARP,
     /* 0x12f func_80334430 */ NOT_A_WARP,

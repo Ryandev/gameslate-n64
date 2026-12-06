@@ -1,3 +1,4 @@
+/*! Derived from banjo.decomp/banjo-kazooie (CC0 1.0, its contributors); see THIRD_PARTY_NOTICES.md */
 import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { affineOf, padWithCalibration, projectionFor, svgAt, type Projection, type Vec3 as PlanePoint } from '../topdown.js';
 import type { BkSurface, Vec3 } from './collision.js';
@@ -89,7 +90,7 @@ function exitLandmarks(map: BkMap): MapLandmark[] {
         });
 }
 
-/* two nodes' boxes (position ± radius on each axis) overlap: one doorway */
+/* two nodes' boxes overlap: one doorway. A box is position ± radius on each axis, as func_80307CA0 (gccube.c) tests Banjo against it */
 const overlap = (a: BkWarpNode, b: BkWarpNode) =>
     Math.abs(a.x - b.x) < a.radius + b.radius && Math.abs(a.y - b.y) < a.radius + b.radius && Math.abs(a.z - b.z) < a.radius + b.radius;
 

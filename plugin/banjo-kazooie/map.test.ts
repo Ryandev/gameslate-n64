@@ -396,6 +396,16 @@ describe('setup files (gsworld_load, the cube code)', () => {
         expect(readSetup(setup).actors).toEqual([{ actorId: 0x16, x: 7, y: 8, z: 9 }]);
     });
 
+    /* the other-node list (0x06, 0x07) holds NodeProp-sized records too (the probe's sizeof) */
+    it('reads warp nodes from the other-node list at the same stride', () => {
+        expect(SIZES.OtherNode).toBe(SIZES.NodeProp);
+        const setup = oneCell(bytes(3, 0x06, 2, 0x07, warpBytes(0x16, [1, 2, 3], 40), warpBytes(0x17, [4, 5, 6], 60), 0x08, 0, 0x09));
+        expect(readSetup(setup).warps).toEqual([
+            { warp: 0x16, x: 1, y: 2, z: 3, radius: 40 },
+            { warp: 0x17, x: 4, y: 5, z: 6, radius: 60 },
+        ]);
+    });
+
     it('skips sections 2 before the cubes, and allows a missing list indicator only for an empty list', () => {
         const empty = bytes(2, 1, 1, s32s(0, 0, 0, 0, 0, 0), 3, 0x0a, 0, 0x08, 0, 1, 0);
         expect(readSetup(empty).exits).toEqual([]);
@@ -719,7 +729,9 @@ describe('the Banjo-Kazooie map (map.ts)', () => {
             /* joins the two 0x9f boxes above, which don't touch each other */
             { warp: 0x9f, x: 650, y: 0, z: 100, radius: 30 },
         ];
-        const pins = mapToLocation({ id: 'x', name: 'X' }, { ...MAP, warps }).location.map?.layers[0]?.landmarks.filter(l => l.kind === 'exit');
+        const landmarks = mapToLocation({ id: 'x', name: 'X' }, { ...MAP, warps }).location.map?.layers[0]?.landmarks;
+        expect(landmarks?.map(l => l.id)).toEqual(['exit-1', 'exit-91', 'exit-91-2', 'warp-22', 'warp-22-2', 'warp-102', 'warp-159']);
+        const pins = landmarks?.filter(l => l.kind === 'exit');
         expect(pins?.map(l => [l.id, l.label, l.world])).toEqual([
             ['warp-22', "To Mumbo's Skull", [140, 5, 100]],
             ['warp-22-2', "To Mumbo's Skull", [800, 0, 800]],
@@ -735,6 +747,27 @@ describe('the Banjo-Kazooie map (map.ts)', () => {
         ];
         const pins = mapToLocation({ id: 'x', name: 'X' }, { ...MAP, warps }).location.map?.layers[0]?.landmarks.filter(l => l.kind === 'exit');
         expect(pins?.map(l => l.id)).toEqual(['warp-22', 'warp-22-2']);
+    });
+
+    it('keeps boxes apart in height or depth as two doorways', () => {
+        for (const [dy, dz] of [[200, 0], [0, 200]] as const) {
+            const warps = [
+                { warp: 0x16, x: 0, y: 0, z: 0, radius: 50 },
+                { warp: 0x16, x: 0, y: dy, z: dz, radius: 50 },
+            ];
+            const pins = mapToLocation({ id: 'x', name: 'X' }, { ...MAP, warps }).location.map?.layers[0]?.landmarks.filter(l => l.kind === 'exit');
+            expect([dy, dz, pins?.map(l => l.id)]).toEqual([dy, dz, ['warp-22', 'warp-22-2']]);
+        }
+    });
+
+    /* a small room's way out often sits past its walls: the drawing is framed on it */
+    it('frames the drawing on a warp pin outside the drawn surfaces', () => {
+        const location = mapToLocation({ id: 'x', name: 'X' }, { ...MAP, warps: [{ warp: 0x16, x: 500, y: 0, z: 1600, radius: 50 }] }).location.map;
+        const only = location?.layers[0];
+        const pin = only?.landmarks.find(l => l.id === 'warp-22');
+        if (!location || !only || !pin) throw new Error('no pin');
+        const p = worldToMapPoint(only, { x: pin.world[0], y: pin.world[1], z: pin.world[2], headingDeg: 0 });
+        expect([p.u > 0 && p.u < location.viewBox[0], p.v > 0 && p.v < location.viewBox[1]]).toEqual([true, true]);
     });
 
     it('refuses a warp past the table and one to a cut map', () => {
