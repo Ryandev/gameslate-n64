@@ -66,8 +66,44 @@ export const ACTOR = {
     facing: 0x138,
     unitPtr: 0x168,
     hitInfo: 0x174,
+    /* u8: 3 once killed (func_80044658, 1E360.s:44541), until the pool frees the slot */
     activeListState: 0x17d,
+    /*
+     * PlacedEntry*: the area entry the actor was spawned from (func_80048BD8,
+     * actormanager.s:4185); zeroed when the slot is freed (func_800468E8, actormanager.s:1635)
+     */
+    spawnEntry: 0x1d8,
 } as const;
+
+/** `activeListState` of a killed actor */
+export const ACTOR_KILLED = 3;
+
+/*
+ * An AreaSlot (0xA94 bytes, laid out by func_8006D508, 6DF40.s:146): the area header copy from
+ * +0x04, its one-cell placement grid at +0x128 (`+0x60` points there), the cell's s16 entry count
+ * at +0x12C and its entry pointer at +0x130, aimed at the 150 16-byte entries from +0x134.
+ * func_8006D85C (6DF40.s:396) copies the ROM's 12-byte entries in order (refusing 150 or more),
+ * so entry k here is entry k of the area's list in the ROM.
+ */
+export const AREA_SLOT = {
+    areaId: 0x01,
+    gridPtr: 0x60,
+    grid: 0x128,
+    count: 0x12c,
+    entriesPtr: 0x130,
+    entries: 0x134,
+    ENTRY_STRIDE: 0x10,
+    MAX_ENTRIES: 150,
+} as const;
+
+/*
+ * An entry's first word while its actor is out: func_80059FD4 (frameManager.s:1345) spawns the
+ * actor, links it (func_80048E9C, actormanager.s:4397) and writes -1 over the word
+ * (func_8006D340, 6DF40.s:11). Going off screen or into a hazard writes the word back before the
+ * kill (func_80048CA4, actormanager.s:4249); being eaten kills it without (func_80032984,
+ * 1E360.s:24140), so the word stays -1 with no actor left on it.
+ */
+export const ENTRY_OUT = 0xffffffff;
 
 /** Static ROM tables in main .data (VROM = VRAM - 0x80000000 + 0xC00; yoshisstory-us.yaml:206). */
 export const ROM_TABLES = {

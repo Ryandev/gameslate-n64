@@ -1,10 +1,14 @@
-import type { EnemyActor, GameState } from '@gameslate/sdk';
+import type { Bytes, EnemyActor, GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import {
     ACTOR,
+    ACTOR_KILLED,
+    AREA_SLOT,
+    ENTRY_OUT,
     FRUITS_PER_LEVEL,
     LEVELS_PER_PAGE,
     PAGES,
+    ROM_TABLES,
     SCENES,
     YOSHIS,
     YS,
@@ -20,6 +24,8 @@ import {
     SPECIAL_HEART_CAST_ID,
     UFN_SHY_GUY,
     YOSHI_COLOURS,
+    goneBit,
+    goneSet,
 } from './courses.js';
 
 /*
@@ -56,6 +62,12 @@ export interface YsLiveRoom {
     actors: YsLiveActor[];
 }
 
+/** The active area's placement list, as the bits `goneSet` streams (courses.ts). */
+export interface YsGoneEntries {
+    areaId: number;
+    bits: number[];
+}
+
 /** What one poll reads. */
 export interface YsRaw {
     scene: number;
@@ -70,6 +82,7 @@ export interface YsRaw {
     luckyFruit?: number;
     specialHearts?: number;
     liveRoom?: YsLiveRoom;
+    gone?: YsGoneEntries;
 }
 
 function phaseOf(scene: number): GameState['phase'] | null {
@@ -148,6 +161,7 @@ export function ysState(raw: YsRaw, asOf: number): GameState | null {
         inventory,
         objectives: {},
         flags: inLevel ? { allFruit: raw.fruitCount >= FRUITS_PER_LEVEL } : {},
+        ...(phase === 'in_stage' && raw.gone ? { flagSets: { [goneSet(raw.gone.areaId)]: raw.gone.bits } } : {}),
         counters,
     };
 }
@@ -167,7 +181,7 @@ function readActiveAreaId(memory: GameMemory): number | null {
     return null;
 }
 
-function readLiveRoom(memory: GameMemory): YsLiveRoom | undefined {
+function readLiveRoom(memory: GameMemory, poolBuf: Bytes | null): YsLiveRoom | undefined {
     const areaId = readActiveAreaId(memory);
     if (areaId === null) return undefined;
 
@@ -189,7 +203,6 @@ function readLiveRoom(memory: GameMemory): YsLiveRoom | undefined {
         }
     }
 
-    const poolBuf = memory.read(at(YS.actorPool), ACTOR.SLOTS * ACTOR.STRIDE);
     const actors: YsLiveActor[] = [];
     if (poolBuf) {
         for (let i = 0; i < ACTOR.SLOTS; i++) {
@@ -247,6 +260,70 @@ function readLiveRoom(memory: GameMemory): YsLiveRoom | undefined {
     return { areaId, ...(yoshi ? { yoshi } : {}), actors };
 }
 
+/** Entries an actor is out on: any allocated, not killed actor's spawn entry. */
+function entriesWithActor(poolBuf: Bytes): Set<number> {
+    const owned = new Set<number>();
+    for (let i = 0; i < ACTOR.SLOTS; i++) {
+        const base = i * ACTOR.STRIDE;
+        if (poolBuf.readUInt32BE(base + ACTOR.magic) !== ACTOR.MAGIC_VALUE) continue;
+        if (poolBuf.readUInt8(base + ACTOR.poolState) !== 0) continue;
+        if (poolBuf.readUInt8(base + ACTOR.activeListState) === ACTOR_KILLED) continue;
+        const entry = poolBuf.readUInt32BE(base + ACTOR.spawnEntry);
+        if (entry !== 0) owned.add(entry);
+    }
+    return owned;
+}
+
+interface PlacementList {
+    areaId: number;
+    entriesAt: number;
+    count: number;
+    words: Bytes;
+}
+
+/** The active AreaSlot's placement list, or undefined unless the slot has the shape func_8006D508 gives it. */
+function readPlacementList(memory: GameMemory): PlacementList | undefined {
+    const slot = memory.read(at(YS.areaSlotPtr), 4)?.readUInt32BE(0) ?? 0;
+    const head = memory.read(at(slot), AREA_SLOT.entries);
+    if (!head) return undefined;
+    const areaId = head.readUInt8(AREA_SLOT.areaId);
+    const count = head.readInt16BE(AREA_SLOT.count);
+    if (
+        areaId >= ROM_TABLES.AREA_COUNT ||
+        head.readUInt32BE(AREA_SLOT.gridPtr) !== slot + AREA_SLOT.grid ||
+        head.readUInt32BE(AREA_SLOT.grid) !== slot + AREA_SLOT.count ||
+        head.readUInt32BE(AREA_SLOT.entriesPtr) !== slot + AREA_SLOT.entries ||
+        count < 0 ||
+        count >= AREA_SLOT.MAX_ENTRIES
+    ) {
+        return undefined;
+    }
+    const entriesAt = slot + AREA_SLOT.entries;
+    const words = memory.read(at(entriesAt), count * AREA_SLOT.ENTRY_STRIDE);
+    return words ? { areaId, entriesAt, count, words } : undefined;
+}
+
+/*
+ * A bit per entry out (ENTRY_OUT) in the list read before the pool and again after it, with no
+ * actor on it. The game takes an entry out after it spawns the actor and puts it back before it
+ * kills one, so an entry the pool read raced is in neither state twice: read once, a melon
+ * coming on screen or going off it would flicker eaten.
+ */
+function readGoneEntries(memory: GameMemory, before: PlacementList, poolBuf: Bytes): YsGoneEntries | undefined {
+    const after = memory.read(at(before.entriesAt), before.count * AREA_SLOT.ENTRY_STRIDE);
+    if (!after) return undefined;
+    const owned = entriesWithActor(poolBuf);
+    const bits = new Array<number>(Math.ceil(before.count / 8)).fill(0);
+    for (let k = 0; k < before.count; k++) {
+        const word = k * AREA_SLOT.ENTRY_STRIDE;
+        const out = before.words.readUInt32BE(word) === ENTRY_OUT && after.readUInt32BE(word) === ENTRY_OUT;
+        if (!out || owned.has(before.entriesAt + word)) continue;
+        const { index, mask } = goneBit(k);
+        bits[index] = (bits[index] ?? 0) | mask;
+    }
+    return { areaId: before.areaId, bits };
+}
+
 function readRaw(memory: GameMemory): YsRaw | null {
     const scene = memory.read(at(YS.scene), 1);
     const choice = memory.read(at(YS.page), 2);
@@ -268,7 +345,11 @@ function readRaw(memory: GameMemory): YsRaw | null {
     const specialHearts = rawSpecial !== undefined && rawSpecial >= 0 && rawSpecial <= 3 ? rawSpecial : undefined;
 
     const sceneNum = scene.readUInt8(0);
-    const liveRoom = sceneNum === SCENES.LEVEL ? readLiveRoom(memory) : undefined;
+    const inLevel = sceneNum === SCENES.LEVEL;
+    const placed = inLevel ? readPlacementList(memory) : undefined;
+    const poolBuf = inLevel ? memory.read(at(YS.actorPool), ACTOR.SLOTS * ACTOR.STRIDE) : null;
+    const liveRoom = inLevel ? readLiveRoom(memory, poolBuf) : undefined;
+    const gone = placed && poolBuf ? readGoneEntries(memory, placed, poolBuf) : undefined;
     return {
         scene: sceneNum,
         page: choice.readUInt8(0),
@@ -282,6 +363,7 @@ function readRaw(memory: GameMemory): YsRaw | null {
         ...(luckyFruit !== undefined ? { luckyFruit } : {}),
         ...(specialHearts !== undefined ? { specialHearts } : {}),
         ...(liveRoom ? { liveRoom } : {}),
+        ...(gone ? { gone } : {}),
     };
 }
 

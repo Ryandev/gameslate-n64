@@ -1,6 +1,6 @@
 import type { GamePack } from '@gameslate/sdk';
-import { FRUITS_PER_LEVEL, LEVELS_PER_PAGE, PAGES } from './addresses.js';
-import { FRUIT_NAMES, LUCKY_FRUIT_DISPLAY, YOSHI_COLOURS, YOSHI_DISPLAY } from './courses.js';
+import { FRUITS_PER_LEVEL, LEVELS_PER_PAGE, PAGES, ROM_TABLES } from './addresses.js';
+import { FRUIT_NAMES, LUCKY_FRUIT_DISPLAY, YOSHI_COLOURS, YOSHI_DISPLAY, goneSet } from './courses.js';
 import { GAME_ID } from './source.js';
 
 /*
@@ -30,7 +30,8 @@ export const ysPack: GamePack = {
             { id: 'score', label: 'Score' },
             { id: 'levelsCleared', label: 'Levels cleared', max: PAGES * LEVELS_PER_PAGE },
         ],
-        flagSets: [],
+        /* each area's placement list while Yoshi is in it, which the melon pins read (courses.ts) */
+        flagSets: Array.from({ length: ROM_TABLES.AREA_COUNT }, (_, areaId) => goneSet(areaId)),
         inventoryLayouts: [
             {
                 kind: 'counters',

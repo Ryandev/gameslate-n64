@@ -116,3 +116,13 @@ export const NON_HOSTILE_PROP_UFNS: ReadonlySet<number> = new Set([
     0x00cad550, // Moving lift / platform
     0x00cddae0, // Rotating / rail platform
 ]);
+
+/*
+ * What the reader streams while Yoshi is in an area: a flag set per area (`gone-<areaId>`), a bit
+ * per entry of the area's placement list (entry k is bit k & 7 of byte k >> 3), set when the
+ * entry's object left without being put back this visit. Only a melon pin reads it: for a fruit
+ * that means eaten (addresses.ts, ENTRY_OUT), while an enemy's bit means defeated or anything else.
+ * The set is absent for any other area, so its pins read unknown there.
+ */
+export const goneSet = (areaId: number) => `gone-${areaId}`;
+export const goneBit = (entryIndex: number) => ({ index: entryIndex >> 3, mask: 1 << (entryIndex & 7) });

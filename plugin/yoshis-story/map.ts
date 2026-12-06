@@ -1,5 +1,5 @@
 import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
-import type { YsCourseSpec } from './courses.js';
+import { goneBit, goneSet, type YsCourseSpec } from './courses.js';
 import type { YsRoom, YsTileKind } from './level.js';
 import type { Vec3 } from '../topdown.js';
 
@@ -222,7 +222,14 @@ function roomLandmarks(room: YsRoom, roomOrder: number): MapLandmark[] {
             pins.push({ id: `heart-${heartIdx++}`, label: f.label, world, kind: 'poi', spoilerFree: false });
         } else if (f.kind === 'melon') {
             melonIdx++;
-            pins.push({ id: `melon-${melonIdx}`, label: `Melon ${melonIdx}`, world, kind: 'poi', spoilerFree: false });
+            pins.push({
+                id: `melon-${melonIdx}`,
+                label: `Melon ${melonIdx}`,
+                world,
+                kind: 'poi',
+                spoilerFree: false,
+                collectedBy: { bit: { set: goneSet(room.areaId), ...goneBit(f.entryIndex) } },
+            });
         }
     }
 

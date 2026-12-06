@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SCENES, YS } from './addresses.js';
+import { ACTOR, ACTOR_KILLED, AREA_SLOT, ENTRY_OUT, ROM_TABLES, SCENES, YS } from './addresses.js';
+import { goneSet } from './courses.js';
 import { levelId, ysSource, ysState, type YsRaw } from './source.js';
 import { ysPack } from './pack.js';
 import { console64 } from '../fake-console.js';
@@ -118,5 +119,122 @@ describe("Yoshi's Story: states it doesn't know", () => {
         c.write(YS.currentYoshi, 4, currentYoshi);
         c.write(YS.fruitCount, 4, fruitCount);
         expect(ysSource.createSession(c.memory)?.poll()).toBeNull();
+    });
+});
+
+/* The active area's placement list in RAM, as func_8006D508 lays out an AreaSlot (addresses.ts) */
+describe("Yoshi's Story: placement entries gone this visit", () => {
+    const SLOT = 0x80101000;
+    const AREA = 43;
+    const entryAt = (k: number) => SLOT + AREA_SLOT.entries + k * AREA_SLOT.ENTRY_STRIDE;
+
+    function stage(count: number) {
+        const c = console64('NYSE.0');
+        c.write(YS.scene, 1, SCENES.LEVEL);
+        c.write(YS.currentYoshi, 4, 0);
+        c.write(YS.areaSlotPtr, 4, SLOT);
+        c.write(SLOT + AREA_SLOT.areaId, 1, AREA);
+        c.write(SLOT + AREA_SLOT.gridPtr, 4, SLOT + AREA_SLOT.grid);
+        c.write(SLOT + AREA_SLOT.grid, 4, SLOT + AREA_SLOT.count);
+        c.write(SLOT + AREA_SLOT.count, 2, count);
+        c.write(SLOT + AREA_SLOT.entriesPtr, 4, SLOT + AREA_SLOT.entries);
+        /* every entry still waiting in the list: a melon's word, 0x4034 and its instance */
+        for (let k = 0; k < count; k++) c.write(entryAt(k), 4, (0x4034 << 16) | k);
+        const actorOn = (slot: number, k: number, opts: { poolState?: number; listState?: number } = {}) => {
+            const a = YS.actorPool + slot * ACTOR.STRIDE;
+            c.write(a + ACTOR.magic, 4, ACTOR.MAGIC_VALUE);
+            c.write(a + ACTOR.poolState, 1, opts.poolState ?? 0);
+            c.write(a + ACTOR.activeListState, 1, opts.listState ?? 2);
+            c.write(a + ACTOR.spawnEntry, 4, entryAt(k));
+        };
+        const takeOut = (k: number) => c.write(entryAt(k), 4, ENTRY_OUT | 0);
+        const poll = () => ysSource.createSession(c.memory)?.poll();
+        return { c, actorOn, takeOut, poll };
+    }
+
+    it.each([
+        ['an entry still in the list', () => undefined, 0],
+        ['an entry out on a live actor', (s: ReturnType<typeof stage>) => (s.takeOut(3), s.actorOn(5, 3)), 0],
+        /* the actor is spawned and linked before it joins the active list (func_80059FD4) */
+        ['an entry out on an actor not yet listed', (s: ReturnType<typeof stage>) => (s.takeOut(3), s.actorOn(5, 3, { listState: 0 })), 0],
+        ['an entry out with no actor (eaten)', (s: ReturnType<typeof stage>) => s.takeOut(3), 1 << 3],
+        ['an entry out on a killed actor', (s: ReturnType<typeof stage>) => (s.takeOut(3), s.actorOn(5, 3, { listState: ACTOR_KILLED })), 1 << 3],
+        ['an entry out on a freed slot', (s: ReturnType<typeof stage>) => (s.takeOut(3), s.actorOn(5, 3, { poolState: 1 })), 1 << 3],
+        ['an actor on another entry', (s: ReturnType<typeof stage>) => (s.takeOut(3), s.actorOn(5, 4)), 1 << 3],
+    ])('reads %s', (_, arrange, firstByte) => {
+        const s = stage(12);
+        arrange(s);
+        expect(s.poll()?.flagSets).toEqual({ [goneSet(AREA)]: [firstByte, 0] });
+    });
+
+    /* the game runs on while the reader reads: a change lands just before or just after the pool read */
+    function pollRacing(s: ReturnType<typeof stage>, change: () => void, when: 'before' | 'after') {
+        const memory = {
+            ...s.c.memory,
+            read: (address: bigint, n: number) => {
+                const pool = address === BigInt(YS.actorPool);
+                if (pool && when === 'before') change();
+                const bytes = s.c.memory.read(address, n);
+                if (pool && when === 'after') change();
+                return bytes;
+            },
+        };
+        return ysSource.createSession(memory)?.poll()?.flagSets;
+    }
+
+    type Stage = ReturnType<typeof stage>;
+    it.each([
+        /* func_80059FD4: spawn and link the actor, then write -1 over its entry */
+        ['a melon spawning', () => undefined, (s: Stage) => (s.actorOn(5, 3), s.takeOut(3)), 'after'],
+        /* func_80048CC0, then the kill: the word goes back first */
+        [
+            'a melon leaving the screen',
+            (s: Stage) => (s.takeOut(3), s.actorOn(5, 3)),
+            (s: Stage) => (s.c.write(entryAt(3), 4, (0x4034 << 16) | 3), s.actorOn(5, 3, { listState: ACTOR_KILLED })),
+            'before',
+        ],
+    ] as const)('reads no melon eaten while the pool read races %s', (_, arrange, change, when) => {
+        const s = stage(12);
+        arrange(s);
+        expect(pollRacing(s, () => change(s), when)).toEqual({ [goneSet(AREA)]: [0, 0] });
+    });
+
+    it('sets entry k as bit k & 7 of byte k >> 3', () => {
+        const s = stage(20);
+        s.takeOut(0);
+        s.takeOut(9);
+        s.takeOut(19);
+        expect(s.poll()?.flagSets).toEqual({ [goneSet(AREA)]: [0x01, 0x02, 0x08] });
+    });
+
+    it.each([
+        ['no active slot', (s: ReturnType<typeof stage>) => s.c.write(YS.areaSlotPtr, 4, 0)],
+        ['a grid pointer elsewhere', (s: ReturnType<typeof stage>) => s.c.write(SLOT + AREA_SLOT.gridPtr, 4, 0x80300000)],
+        ['a cell pointer elsewhere', (s: ReturnType<typeof stage>) => s.c.write(SLOT + AREA_SLOT.grid, 4, 0x80300000)],
+        ['an entry pointer elsewhere', (s: ReturnType<typeof stage>) => s.c.write(SLOT + AREA_SLOT.entriesPtr, 4, 0x80300000)],
+        ['a list past the 150 entries it holds', (s: ReturnType<typeof stage>) => s.c.write(SLOT + AREA_SLOT.count, 2, AREA_SLOT.MAX_ENTRIES)],
+        ['a negative count', (s: ReturnType<typeof stage>) => s.c.write(SLOT + AREA_SLOT.count, 2, -1)],
+        ['an area id past the table', (s: ReturnType<typeof stage>) => s.c.write(SLOT + AREA_SLOT.areaId, 1, 177)],
+        ['the level-clear tally', (s: ReturnType<typeof stage>) => s.c.write(YS.scene, 1, SCENES.LEVEL_CLEAR)],
+        ['the storybook', (s: ReturnType<typeof stage>) => s.c.write(YS.scene, 1, SCENES.STORYBOOK)],
+    ])('streams no list for %s', (_, arrange) => {
+        const s = stage(12);
+        s.takeOut(3);
+        arrange(s);
+        expect(s.poll()?.flagSets).toBeUndefined();
+    });
+
+    it.each([
+        ['a level', SCENES.LEVEL, { [goneSet(AREA)]: [0x08] }],
+        ['the level-clear tally', SCENES.LEVEL_CLEAR, undefined],
+        ['the storybook', SCENES.STORYBOOK, undefined],
+    ])('decodes a read list only in %s', (_, scene, expected) => {
+        expect(ysState({ ...RAW, scene, gone: { areaId: AREA, bits: [0x08] } }, 0)?.flagSets).toEqual(expected);
+    });
+
+    it('declares a flag set for every area', () => {
+        const declared = new Set(ysPack.catalogue.flagSets);
+        expect(declared.size).toBe(ROM_TABLES.AREA_COUNT);
+        for (let a = 0; a < ROM_TABLES.AREA_COUNT; a++) expect(declared.has(goneSet(a))).toBe(true);
     });
 });

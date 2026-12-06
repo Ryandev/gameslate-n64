@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import {
     AssetOutputSchema,
+    evaluate,
     LocationMetaSchema,
     selectMapLayer,
     worldToMapPoint,
@@ -9,11 +10,11 @@ import {
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ACTOR, SCENES, YS } from './addresses.js';
 import { ysExtractor } from './assets.js';
-import { UFN_SHY_GUY, UFN_WARP_VASE, YS_COURSE_SPECS } from './courses.js';
+import { MELON_CAST_IDS, UFN_SHY_GUY, UFN_WARP_VASE, YS_COURSE_SPECS, goneSet } from './courses.js';
 import { decompressCmpr } from './cmpr.js';
 import { readYsCourseRooms, type YsRoom, type YsTileKind } from './level.js';
 import { COLOURS, courseToLocation } from './map.js';
-import { ysSource } from './source.js';
+import { ysSource, ysState, type YsRaw } from './source.js';
 import { readRom, type Rom } from '../rom.js';
 import { console64 } from '../fake-console.js';
 
@@ -61,11 +62,11 @@ describe("Yoshi's Story CMPR decompression, course floorplans & live Actor pool"
             spawnX: 32,
             spawnY: 96,
             features: [
-                { kind: 'start', label: 'Start', x: 32, y: 96 },
-                { kind: 'melon', label: 'Melon', x: 96, y: 48 },
-                { kind: 'miss-warp', label: 'Miss Warp 1', x: 160, y: 96 },
-                { kind: 'warp-vase', label: 'Warp Vase', x: 256, y: 96 },
-                { kind: 'special-heart', label: 'Special Heart', x: 200, y: 32 },
+                { kind: 'start', label: 'Start', x: 32, y: 96, entryIndex: 0 },
+                { kind: 'melon', label: 'Melon', x: 96, y: 48, entryIndex: 1 },
+                { kind: 'miss-warp', label: 'Miss Warp 1', x: 160, y: 96, entryIndex: 2 },
+                { kind: 'warp-vase', label: 'Warp Vase', x: 256, y: 96, entryIndex: 3 },
+                { kind: 'special-heart', label: 'Special Heart', x: 200, y: 32, entryIndex: 4 },
             ],
         };
         const roomB: YsRoom = {
@@ -97,6 +98,46 @@ describe("Yoshi's Story CMPR decompression, course floorplans & live Actor pool"
         const topPt = worldToMapPoint(map.layers[0]!, { x: 64, y: 0, z: 16, headingDeg: 90 });
         const bottomPt = worldToMapPoint(map.layers[0]!, { x: 64, y: 0, z: 112, headingDeg: 90 });
         expect(topPt.v).toBeLessThan(bottomPt.v);
+    });
+
+    it.each([
+        ['eaten in its area', { areaId: 25, bits: [0x02] }, 'met'],
+        ['still there', { areaId: 25, bits: [0x00] }, 'unmet'],
+        ['another entry gone', { areaId: 25, bits: [0xfd] }, 'unmet'],
+        ['another area loaded', { areaId: 43, bits: [0xff] }, 'unknown'],
+        ['no list read', undefined, 'unknown'],
+    ] as const)('marks a melon pin by its entry: %s', (_, gone, expected) => {
+        const room: YsRoom = {
+            areaId: 25,
+            widthPx: 320,
+            heightPx: 128,
+            tilesX: 20,
+            tilesY: 8,
+            tiles: new Array<YsTileKind>(160).fill('empty'),
+            spawnX: 32,
+            spawnY: 96,
+            features: [
+                { kind: 'heart-fruit', label: 'Heart Fruit', x: 64, y: 48, entryIndex: 0 },
+                { kind: 'melon', label: 'Melon', x: 96, y: 48, entryIndex: 1 },
+            ],
+        };
+        const { location } = courseToLocation(YS_COURSE_SPECS[0]!, [room]);
+        const pin = (location.map as LocationMapConfig).layers[0]!.landmarks.find(l => l.id === 'melon-1');
+        expect(pin?.collectedBy).toEqual({ bit: { set: goneSet(25), index: 0, mask: 0x02 } });
+        const raw: YsRaw = {
+            scene: SCENES.LEVEL,
+            page: 0,
+            level: 0,
+            clearedLevels: 0,
+            fruitCount: 1,
+            melons: 1,
+            score: 0,
+            currentYoshi: 0,
+            petals: 8,
+            ...(gone ? { gone: { areaId: gone.areaId, bits: [...gone.bits] } } : {}),
+        };
+        const state = ysState(raw, 0);
+        expect(state && pin?.collectedBy && evaluate(pin.collectedBy, state)).toBe(expected);
     });
 
     it('lists 24 course maps for NYSE.0 and explains missing or non-US ROMs', () => {
@@ -210,5 +251,35 @@ describe.skipIf(!romPath)("Yoshi's Story US ROM course & area extraction (all 24
             }
         }
         expect(totalRooms).toBe(120);
+    });
+
+    it('gives each placed melon a pin read from its own area and list entry', () => {
+        let melonPins = 0;
+        for (const spec of YS_COURSE_SPECS) {
+            const rooms = readYsCourseRooms(rom, spec);
+            const { location } = courseToLocation(spec, rooms);
+            (location.map as LocationMapConfig).layers.forEach((layer, i) => {
+                const room = rooms[i]!;
+                const melons = room.features.filter(f => f.kind === 'melon');
+                const pins = layer.landmarks.filter(l => l.id.startsWith('melon-'));
+                expect(pins.map(p => p.collectedBy)).toEqual(
+                    melons.map(m => ({ bit: { set: goneSet(room.areaId), index: m.entryIndex >> 3, mask: 1 << (m.entryIndex & 7) } })),
+                );
+                for (const m of melons) expect(m.entryIndex).toBeLessThan(150);
+                melonPins += pins.length;
+            });
+        }
+        /* entries seen leaving as the melon counter rose in the BizHawk TAS snapshots */
+        const melonEntries = (areaId: number) =>
+            YS_COURSE_SPECS.flatMap(spec => readYsCourseRooms(rom, spec))
+                .find(r => r.areaId === areaId)
+                ?.features.filter(f => f.kind === 'melon')
+                .map(f => f.entryIndex);
+        expect(melonEntries(43)).toEqual([98]);
+        expect(melonEntries(51)).toEqual([117, 118]);
+        expect(melonEntries(120)).toEqual([72, 73]);
+        /* the census of MELON_CAST_IDS placements across the 24 courses' areas */
+        expect(MELON_CAST_IDS.size).toBe(4);
+        expect(melonPins).toBe(168);
     });
 });

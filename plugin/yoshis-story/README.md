@@ -61,6 +61,7 @@ panels:
 ## Map
 
 - **Multi-Room Side-Scrolling Course Maps (`done`)**: Renders every course area's 16×16 super-block terrain collision grid (`UnitHeader` + `superBlockMap` + `collisionTilePool`) over a warm slate storybook mat (`#1b2938`), merging contiguous solid ground, angled slopes, bright walkable grass/ledge caps (`#86efac`), gold jump-through platforms (`#facc15`), and water volumes, with landmarks for Stage Start, Miss Warps 1–4, Warp Vases, Warp Pipes, Doors, Special Hearts, Heart Fruits, and Melons.
+- **Melon pins show as eaten**: each pin placed from a melon (`castId` `0x4034`, `0x45BC`, `0x45BF`, `0x45F3`, the ones `func_8002B088` counts as melons; 168 across the 24 courses) carries `collectedBy`, a bit of the `gone-<areaId>` flag set: its entry in the area's placement list. The game copies that list in ROM order into the area's slot (`AreaSlot + 0x134`, 16 bytes an entry, `func_8006D85C`), writes `-1` over an entry's first word while its actor is out (`func_8006D340`), and writes the word back when the actor leaves the screen or falls into a hazard (`func_80048CA4`; the fruit overlay at ROM `0xCAFDD0`, which the decomp leaves unsplit, was read from the ROM and has no other way out). Eating it kills the actor without that (`func_80032984`), so an entry reading `-1` with no live actor on it (`Actor + 0x1D8`) is an eaten melon. The reader streams the set for the active area only, from the slot `D_800F843C` points at, checked against the shape `func_8006D508` gives it; the pins of every other area, the level-clear tally and the menus read unknown.
 - **Live Yoshi, Enemies & Collectibles**: Tracks the active `areaId` (`D_800F843C` -> `AreaSlot + 0x01`), Yoshi's live `(x, y)` coordinates and facing arrow (`D_800F8828`), and active Shy Guys, other stage enemies, uncollected Melons, Heart Fruits, Special Hearts, and Miss Warps from the 100-slot `Actor` pool (`D_800C88E0`).
 
 ## Vitals, Inventory, Missions & Reference
@@ -70,9 +71,13 @@ panels:
 
 ## Known Gaps
 
+- Melon pins read only the area Yoshi is in: the game keeps up to 11 areas' lists, but the reader follows only the active one, so an eaten melon in another area shows uneaten until Yoshi goes back. A list the game drops and reloads from the ROM (an area evicted, a level restarted) brings its melons back, and so do the pins.
+- Only melons placed as melons have pins (168 in all), far short of 30 a level: the rest come from objects placed under other cast ids, not yet traced, so they have no pin.
+
 - Pause-menu detection is not yet distinguished from active stage play (`in_stage`).
 - Yoshi colours: Green (0), Blue (3) and Light Blue (4) are checked against TAS snapshots (the Yoshi on screen against `currentYoshi`), and every Yoshi's favourite fruit against the fruit table (ROM `0xCB0C4C`: a 4-bit taste per Yoshi, read by `func_8002B470`). Red (1) and Pink (5) both favour apples, and White (6) and Black (7) every fruit; which of each pair is which is not yet seen on screen, so only those labels could be swapped.
 
 ## Verification
 
 - Verified offline against Bobmario511's 100% BizHawk TAS (`drive tas`) and across all 24 courses (`120` rooms) against the US ROM in `map.test.ts`.
+- Melon pins: the reader run over the TAS's BizHawk snapshots (RDRAM) marks 1-2's first melon (area 51, entry 117) uneaten while its actor is out and eaten once the melon counter goes 0 to 1 with Yoshi past it, 1-1's (area 43, entry 98) and 2-1's second (area 120, entry 73) eaten as the counter rises, and every other placed melon uneaten; in every snapshot the slot's entry count matched the ROM list's. The screenshots don't show the moment of eating, so the pin against the screen is still to check live: in 1-2, eat the first melon and watch its pin on the map turn collected.

@@ -33,6 +33,8 @@ export interface YsPlacedFeature {
     label: string;
     x: number;
     y: number;
+    /** its index in the area's placement list, which the game keeps in RAM in the same order */
+    entryIndex: number;
 }
 
 export interface YsRoom {
@@ -108,19 +110,48 @@ function classifyTileWord(tileWord: number): YsTileKind {
     return 'empty';
 }
 
-function classifyPlacedFeature(castId: number, ufn: number, x: number, y: number): YsPlacedFeature | null {
-    if (castId === CAST_YOSHI) return { kind: 'start', label: 'Start', x, y };
-    if (MELON_CAST_IDS.has(castId)) return { kind: 'melon', label: 'Melon', x, y };
-    if (castId === HEART_FRUIT_CAST_ID) return { kind: 'heart-fruit', label: 'Heart Fruit', x, y };
-    if (castId === SPECIAL_HEART_CAST_ID) return { kind: 'special-heart', label: 'Special Heart', x, y };
-    if (MISS_WARP_CAST_IDS.has(castId)) {
-        return { kind: 'miss-warp', label: `Miss Warp ${castId - 0x4506}`, x, y };
-    }
-    if (ufn === UFN_WARP_VASE) return { kind: 'warp-vase', label: 'Warp Vase', x, y };
-    if (ufn === UFN_WARP_PIPE) return { kind: 'warp-pipe', label: 'Warp Pipe', x, y };
-    if (ufn === UFN_DOOR) return { kind: 'door', label: 'Door', x, y };
-    if (TELEPORTER_UFNS.has(ufn)) return { kind: 'exit', label: 'Area Warp', x, y };
+function classifyPlacedFeature(castId: number, ufn: number): Pick<YsPlacedFeature, 'kind' | 'label'> | null {
+    if (castId === CAST_YOSHI) return { kind: 'start', label: 'Start' };
+    if (MELON_CAST_IDS.has(castId)) return { kind: 'melon', label: 'Melon' };
+    if (castId === HEART_FRUIT_CAST_ID) return { kind: 'heart-fruit', label: 'Heart Fruit' };
+    if (castId === SPECIAL_HEART_CAST_ID) return { kind: 'special-heart', label: 'Special Heart' };
+    if (MISS_WARP_CAST_IDS.has(castId)) return { kind: 'miss-warp', label: `Miss Warp ${castId - 0x4506}` };
+    if (ufn === UFN_WARP_VASE) return { kind: 'warp-vase', label: 'Warp Vase' };
+    if (ufn === UFN_WARP_PIPE) return { kind: 'warp-pipe', label: 'Warp Pipe' };
+    if (ufn === UFN_DOOR) return { kind: 'door', label: 'Door' };
+    if (TELEPORTER_UFNS.has(ufn)) return { kind: 'exit', label: 'Area Warp' };
     return null;
+}
+
+interface PlacedEntry {
+    castId: number;
+    x: number;
+    y: number;
+}
+
+/** The area's placement list: its grid's one cell, 12-byte entries in the order the game copies them. */
+function readPlacementList(ctx: RomReaderContext, gridSeg: number): PlacedEntry[] {
+    const gridBytes = readSegBytes(ctx.rom, ctx.segBases, gridSeg, 4);
+    const cellSeg = new DataView(gridBytes.buffer, gridBytes.byteOffset, gridBytes.byteLength).getUint32(0);
+    if (cellSeg === 0) return [];
+    const cellHdr = readSegBytes(ctx.rom, ctx.segBases, cellSeg, 8);
+    const chv = new DataView(cellHdr.buffer, cellHdr.byteOffset, cellHdr.byteLength);
+    const count = chv.getUint16(0);
+    const entriesSeg = chv.getUint32(4);
+    if (count === 0 || entriesSeg === 0) return [];
+    const entries = readSegBytes(ctx.rom, ctx.segBases, entriesSeg, count * 12);
+    const ev = new DataView(entries.buffer, entries.byteOffset, entries.byteLength);
+    if (count * 12 > ev.byteLength) throw new Error(`placement list of ${count} entries runs past its data`);
+    return Array.from({ length: count }, (_, k) => ({
+        castId: ev.getUint16(k * 12),
+        x: ev.getFloat32(k * 12 + 4),
+        y: ev.getFloat32(k * 12 + 8),
+    }));
+}
+
+function hasCollisionPool(ctx: RomReaderContext, unitSeg: number): boolean {
+    const uh = readSegBytes(ctx.rom, ctx.segBases, unitSeg, 0x64);
+    return uh.byteLength >= 0x64 && new DataView(uh.buffer, uh.byteOffset, uh.byteLength).getUint32(0x50) !== 0;
 }
 
 function parseAreaRoom(ctx: RomReaderContext, areaId: number, ah: Uint8Array): YsRoom | null {
@@ -132,52 +163,29 @@ function parseAreaRoom(ctx: RomReaderContext, areaId: number, ah: Uint8Array): Y
     const gridSeg = ahv.getUint32(0x5c);
     if (gridW === 0 || gridH === 0 || gridSeg === 0) return null;
 
-    const cellCount = gridW * gridH;
-    const gridBytes = readSegBytes(ctx.rom, ctx.segBases, gridSeg, cellCount * 4);
-    const gv = new DataView(gridBytes.buffer, gridBytes.byteOffset, gridBytes.byteLength);
+    /* func_8006D85C loads only the grid's first cell, so the RAM list is that cell's */
+    if (gridW * gridH !== 1) throw new Error(`area ${areaId}: a ${gridW}x${gridH} placement grid, but the game loads one cell`);
+    const placed = readPlacementList(ctx, gridSeg);
 
     let collisionUnitSeg = 0;
     const features: YsPlacedFeature[] = [];
     let spawnX = defaultSpawnX;
     let spawnY = defaultSpawnY;
 
-    for (let c = 0; c < cellCount; c++) {
-        if (c * 4 + 4 > gv.byteLength) break;
-        const cellSeg = gv.getUint32(c * 4);
-        if (cellSeg === 0) continue;
-        const cellHdr = readSegBytes(ctx.rom, ctx.segBases, cellSeg, 8);
-        if (cellHdr.byteLength < 8) continue;
-        const chv = new DataView(cellHdr.buffer, cellHdr.byteOffset, cellHdr.byteLength);
-        const count = chv.getUint16(0);
-        const entriesSeg = chv.getUint32(4);
-        if (count === 0 || entriesSeg === 0) continue;
-        const entries = readSegBytes(ctx.rom, ctx.segBases, entriesSeg, count * 12);
-        const ev = new DataView(entries.buffer, entries.byteOffset, entries.byteLength);
-
-        for (let k = 0; k < count && k * 12 + 12 <= ev.byteLength; k++) {
-            const at = k * 12;
-            const castId = ev.getUint16(at);
-            const x = ev.getFloat32(at + 4);
-            const y = ev.getFloat32(at + 8);
-            const ce = ctx.castDb.get(castId);
-            if ((castId >>> 14) === 2 && ce?.unitSeg && collisionUnitSeg === 0) {
-                const uh = readSegBytes(ctx.rom, ctx.segBases, ce.unitSeg, 0x64);
-                const uhv = new DataView(uh.buffer, uh.byteOffset, uh.byteLength);
-                if (uh.byteLength >= 0x64 && uhv.getUint32(0x50) !== 0) {
-                    collisionUnitSeg = ce.unitSeg;
-                }
-            }
-            if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
-            const feat = classifyPlacedFeature(castId, ce?.ufn ?? 0, x, y);
-            if (feat) {
-                if (feat.kind === 'start') {
-                    spawnX = x;
-                    spawnY = y;
-                }
-                features.push(feat);
-            }
+    placed.forEach(({ castId, x, y }, entryIndex) => {
+        const ce = ctx.castDb.get(castId);
+        if (castId >>> 14 === 2 && ce?.unitSeg && collisionUnitSeg === 0 && hasCollisionPool(ctx, ce.unitSeg)) {
+            collisionUnitSeg = ce.unitSeg;
         }
-    }
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+        const kind = classifyPlacedFeature(castId, ce?.ufn ?? 0);
+        if (!kind) return;
+        if (kind.kind === 'start') {
+            spawnX = x;
+            spawnY = y;
+        }
+        features.push({ ...kind, x, y, entryIndex });
+    });
 
     if (collisionUnitSeg === 0) return null;
     const uh = readSegBytes(ctx.rom, ctx.segBases, collisionUnitSeg, 0x64);
