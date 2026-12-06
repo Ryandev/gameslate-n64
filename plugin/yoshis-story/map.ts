@@ -172,7 +172,7 @@ export function roomToDrawing(room: YsRoom, fit: RoomFit): FloorplanDrawing {
         if (cx < left || cx > right || cy < top || cy > bottom) continue;
         if (f.kind === 'warp-vase' || f.kind === 'warp-pipe' || f.kind === 'door' || f.kind === 'miss-warp') {
             warpGlyphs.push(discPath(cx, cy, 4));
-        } else if (f.kind === 'melon') {
+        } else if (f.kind === 'melon' || f.kind === 'held-melon') {
             melonGlyphs.push(discPath(cx, cy, 2.8));
         }
     }
@@ -209,6 +209,7 @@ function roomLandmarks(room: YsRoom, roomOrder: number): MapLandmark[] {
     ];
 
     let melonIdx = 0;
+    let heldIdx = 0;
     let heartIdx = 0;
     let warpIdx = 0;
     for (const f of room.features) {
@@ -229,6 +230,19 @@ function roomLandmarks(room: YsRoom, roomOrder: number): MapLandmark[] {
                 kind: 'poi',
                 spoilerFree: false,
                 collectedBy: { bit: { set: goneSet(room.areaId), ...goneBit(f.entryIndex) } },
+            });
+        } else if (f.kind === 'held-melon') {
+            heldIdx++;
+            pins.push({
+                id: `held-melon-${heldIdx}`,
+                label: f.label,
+                world,
+                kind: 'poi',
+                spoilerFree: false,
+                /* nothing in RAM says this one was eaten, so its pin claims no collected state */
+                ...(f.record === 'entry'
+                    ? { collectedBy: { bit: { set: goneSet(room.areaId), ...goneBit(f.entryIndex) } } }
+                    : {}),
             });
         }
     }

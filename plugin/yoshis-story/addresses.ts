@@ -79,6 +79,28 @@ export const ACTOR = {
 export const ACTOR_KILLED = 3;
 
 /*
+ * The actor manager's other pools: D_800D9800 holds up to 150 pool pointers (the list
+ * func_80044EC0 sets up, 1E360.s:45191), 0 where there is none. A pool is a u32 next index, a u32
+ * count and the address of its first element (func_800464BC, actormanager.s:1326). An element is
+ * 0x280 bytes: a u8 in use, then an Actor from +4 (func_80046448, actormanager.s:1295). Freeing
+ * one clears the byte and the actor's spawn entry (func_800468E8, actormanager.s:1635). Fruit
+ * that another object spawns, such as a melon a holder spawns, lives in one of these, not in
+ * D_800C88E0. Seen across the TAS snapshots: at most 31 pools and 30 elements in one;
+ * MAX_ELEMENTS only bounds a bad read.
+ */
+export const SUB_POOLS = {
+    list: 0x800d9800,
+    MAX_POOLS: 150,
+    count: 0x4,
+    first: 0x8,
+    HEADER_BYTES: 0xc,
+    ELEMENT_STRIDE: 0x280,
+    inUse: 0x0,
+    actor: 0x4,
+    MAX_ELEMENTS: 64,
+} as const;
+
+/*
  * An AreaSlot (0xA94 bytes, laid out by func_8006D508, 6DF40.s:146): the area header copy from
  * +0x04, its one-cell placement grid at +0x128 (`+0x60` points there), the cell's s16 entry count
  * at +0x12C and its entry pointer at +0x130, aimed at the 150 16-byte entries from +0x134.
@@ -103,7 +125,9 @@ export const AREA_SLOT = {
  * kill (func_80048CA4, actormanager.s:4249), and so does leaving the area for every actor not
  * already killed (func_80043F00, 1E360.s:44000, through func_80048CF8, actormanager.s:4275);
  * being eaten kills it without (func_80032984, 1E360.s:24140), so the word stays -1 with no actor
- * left on it.
+ * left on it. An actor can share its entry with one it spawns (func_80048BE8,
+ * actormanager.s:4191) or hand it over (func_80048C00, actormanager.s:4199), so the actor on an
+ * entry may not be the one placed there.
  */
 export const ENTRY_OUT = 0xffffffff;
 

@@ -1600,6 +1600,13 @@ the plugin repos) in the same change as the fix. The next game should not have t
   header and scan it for `jal`s into main. That lists every way out: Yoshi's fruit overlay has
   one of its own, which writes the word back, and eating it is Yoshi's code (gameslate-n64,
   2026-12-06).
+- **An entry's holder can be another object's child, in another pool.** Yoshi's Story's Shy Guys
+  and bubbles spawn the melon they hold and share their entry with it, or hand it over when the
+  melon is taken, and that melon lives in one of the actor manager's sub-pools, not the main
+  actor pool. A reader that scans only the main pool calls the entry eaten while the melon is
+  still out. Scan every pool an actor can live in, and stream nothing when one can't be read. A
+  holder that spawns its prize with no entry leaves no record at all: pin it with no collected
+  state and say so in Known Gaps (gameslate-n64, 2026-12-06).
 - **"Freed" is "taken" only when every other way to free the object leaves a mark.** GoldenEye
   frees body armour and an untagged gun when Bond takes it (`objFree` sets `obj->prop` to NULL),
   and frees a destroyed object, a detonated mine and a recycled projectile the same way. Those go

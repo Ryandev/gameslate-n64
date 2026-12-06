@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACTOR, ACTOR_KILLED, AREA_SLOT, ENTRY_OUT, ROM_TABLES, SCENES, YS } from './addresses.js';
+import { ACTOR, ACTOR_KILLED, AREA_SLOT, ENTRY_OUT, ROM_TABLES, SCENES, SUB_POOLS, YS } from './addresses.js';
 import { goneSet } from './courses.js';
 import { levelId, ysSource, ysState, type YsRaw } from './source.js';
 import { ysPack } from './pack.js';
@@ -172,6 +172,66 @@ describe("Yoshi's Story: placement entries gone this visit", () => {
         expect(s.poll()?.flagSets).toEqual({ [goneSet(AREA)]: [firstByte, 0] });
     });
 
+    /* a pool at POOL listed in slot `listSlot` of D_800D9800, its `count` elements from POOL + 0x10 */
+    const POOL = 0x80200000;
+    function subPool(s: Stage, count: number, listSlot = 3) {
+        const first = POOL + 0x10;
+        s.c.write(SUB_POOLS.list + listSlot * 4, 4, POOL);
+        s.c.write(POOL + SUB_POOLS.count, 4, count);
+        s.c.write(POOL + SUB_POOLS.first, 4, first);
+        const elementAt = (k: number) => first + k * SUB_POOLS.ELEMENT_STRIDE;
+        const actorOn = (k: number, entry: number, opts: { inUse?: number; listState?: number; magic?: number } = {}) => {
+            const a = elementAt(k) + SUB_POOLS.actor;
+            s.c.write(elementAt(k) + SUB_POOLS.inUse, 1, opts.inUse ?? 1);
+            s.c.write(a + ACTOR.magic, 4, opts.magic ?? ACTOR.MAGIC_VALUE);
+            /* func_80046804 marks a live one 2 here, where D_800C88E0 has 0 */
+            s.c.write(a + ACTOR.poolState, 1, 2);
+            s.c.write(a + ACTOR.activeListState, 1, opts.listState ?? 0);
+            s.c.write(a + ACTOR.spawnEntry, 4, entryAt(entry));
+        };
+        return { actorOn };
+    }
+
+    type Stage = ReturnType<typeof stage>;
+    it.each([
+        /* a Shy Guy's melon, or one let out of its holder, holds the entry from another pool */
+        ['a melon in another pool', (s: Stage) => subPool(s, 30).actorOn(1, 3), 0],
+        ['one in the pool listed last', (s: Stage) => subPool(s, 30, SUB_POOLS.MAX_POOLS - 1).actorOn(29, 3), 0],
+        ['a freed element', (s: Stage) => subPool(s, 30).actorOn(1, 3, { inUse: 0 }), 1 << 3],
+        ['a killed melon', (s: Stage) => subPool(s, 30).actorOn(1, 3, { listState: ACTOR_KILLED }), 1 << 3],
+        ['an element without the actor magic', (s: Stage) => subPool(s, 30).actorOn(1, 3, { magic: 0 }), 1 << 3],
+        ['an element past the count', (s: Stage) => subPool(s, 30).actorOn(30, 3), 1 << 3],
+        ['an empty pool', (s: Stage) => subPool(s, 0), 1 << 3],
+    ] as const)('reads an entry out held in %s', (_, arrange, firstByte) => {
+        const s = stage(12);
+        s.takeOut(3);
+        arrange(s);
+        expect(s.poll()?.flagSets).toEqual({ [goneSet(AREA)]: [firstByte, 0] });
+    });
+
+    it.each([
+        ['the pool list cannot be read', (s: Stage) => s, SUB_POOLS.list],
+        ['a pool header cannot be read', (s: Stage) => subPool(s, 30), POOL],
+        ['a pool cannot be read', (s: Stage) => subPool(s, 30), POOL + 0x10],
+    ] as const)('streams no list when %s, as an owner there would be missed', (_, arrange, unreadable) => {
+        const s = stage(12);
+        s.takeOut(3);
+        arrange(s);
+        const memory = { ...s.c.memory, read: (a: bigint, n: number) => (a === BigInt(unreadable) ? null : s.c.memory.read(a, n)) };
+        expect(ysSource.createSession(memory)?.poll()?.flagSets).toBeUndefined();
+    });
+
+    it.each([
+        ['a pool pointer outside KSEG0', (s: Stage) => s.c.write(SUB_POOLS.list, 4, POOL & 0x1fffffff)],
+        ['a count past MAX_ELEMENTS', (s: Stage) => subPool(s, SUB_POOLS.MAX_ELEMENTS + 1)],
+        ['a first element outside KSEG0', (s: Stage) => (subPool(s, 30), s.c.write(POOL + SUB_POOLS.first, 4, 0x10))],
+    ] as const)('streams no list for %s', (_, arrange) => {
+        const s = stage(12);
+        s.takeOut(3);
+        arrange(s);
+        expect(s.poll()?.flagSets).toBeUndefined();
+    });
+
     /* the game runs on while the reader reads: a change lands just before or just after the pool read */
     function pollRacing(s: ReturnType<typeof stage>, change: () => void, when: 'before' | 'after') {
         const memory = {
@@ -187,7 +247,6 @@ describe("Yoshi's Story: placement entries gone this visit", () => {
         return ysSource.createSession(memory)?.poll()?.flagSets;
     }
 
-    type Stage = ReturnType<typeof stage>;
     it.each([
         /* func_80059FD4: spawn and link the actor, then write -1 over its entry */
         ['a melon spawning', () => undefined, (s: Stage) => (s.actorOn(5, 3), s.takeOut(3)), 'after'],
@@ -198,6 +257,16 @@ describe("Yoshi's Story: placement entries gone this visit", () => {
             (s: Stage) => (s.c.write(entryAt(3), 4, (0x4034 << 16) | 3), s.actorOn(5, 3, { listState: ACTOR_KILLED })),
             'before',
         ],
+        /* func_80048C00: the melon takes the entry and its holder lets it go, in either pool order */
+        ...(['before', 'after'] as const).map(
+            when =>
+                [
+                    `a holder handing its melon the entry (${when})`,
+                    (s: Stage) => (s.takeOut(3), s.actorOn(5, 3)),
+                    (s: Stage) => (subPool(s, 30).actorOn(1, 3), s.c.write(YS.actorPool + 5 * ACTOR.STRIDE + ACTOR.spawnEntry, 4, 0)),
+                    when,
+                ] as const,
+        ),
     ] as const)('reads no melon eaten while the pool read races %s', (_, arrange, change, when) => {
         const s = stage(12);
         arrange(s);

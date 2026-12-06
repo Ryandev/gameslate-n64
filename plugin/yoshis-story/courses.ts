@@ -90,6 +90,40 @@ export const SPECIAL_HEART_CAST_ID = 0x4074;
 export const MISS_WARP_CAST_IDS: ReadonlySet<number> = new Set([0x4507, 0x4508, 0x4509, 0x450a]);
 export const COIN_CAST_IDS: ReadonlySet<number> = new Set([0x406f, 0x4070, 0x466b, 0x473c, 0x473d]);
 
+/**
+ * What tells a held melon eaten: `entry` when the melon takes its holder's placement entry, so
+ * the entry stays out with no actor on it once the melon is eaten, as a placed melon's does;
+ * `none` when the melon is spawned with no entry and nothing in RAM records it.
+ */
+export type YsMelonRecord = 'entry' | 'none';
+
+/*
+ * Placements that are not a melon but give one, each found where its object's code (the overlay
+ * at its unit's ufn, which the decomp leaves unsplit) spawns castId 0x4034. With `entry`, the
+ * melon takes the holder's entry: shared when it spawns (func_80048BE8) or handed over when it
+ * leaves the holder (func_80048C00). The other melon givers (lucky-fruit holders, clusters
+ * with a varying count, and objects not yet traced) are in the README's Known Gaps.
+ */
+export const MELON_HOLDERS: ReadonlyMap<number, { label: string; record: YsMelonRecord }> = new Map([
+    /* ufn 0xB6BD00 (Shy Guys and fruit bubbles; on screen in 1-1, a melon in a bubble): spawns the melon and shares its entry */
+    [0x41d5, { label: 'Melon (bubble)', record: 'entry' }],
+    /* the same overlay: an item actor 0x41CE holds the melon (its item 5) and spawns it with no entry */
+    [0x452e, { label: 'Melon (held)', record: 'none' }],
+    [0x46ac, { label: 'Melon (held)', record: 'none' }],
+    /* ufns 0xCE2980 and 0xCDDAE0: carry the melon, and hand it the entry when it is taken */
+    [0x419c, { label: 'Melon (carried)', record: 'entry' }],
+    [0x4186, { label: 'Melon (carried)', record: 'entry' }],
+    /* ufn 0xDC3330: carries the melon, spawned with no entry */
+    [0x4581, { label: 'Melon (carried)', record: 'none' }],
+    /* ufns 0xEB9C70 and 0xB81370: turn into the melon, sharing the entry, then kill themselves */
+    [0x4728, { label: 'Melon (from object)', record: 'entry' }],
+    [0x40b5, { label: 'Melon (from object)', record: 'entry' }],
+    /* ufn 0xE08200: lets out a melon with no entry */
+    [0x4603, { label: 'Melon (from object)', record: 'none' }],
+    /* ufn 0xC77340: nothing on screen until Yoshi finds it, then a melon with no entry */
+    [0x414f, { label: 'Hidden Melon', record: 'none' }],
+]);
+
 /** UnitHeader + 0x08 (`ufn` overlay VROM / behavior entry) values for warps, props, and Shy Guys. */
 export const UFN_SHY_GUY = 0x00b6bd00;
 export const UFN_WARP_VASE = 0x00c77ca0;
@@ -121,7 +155,8 @@ export const NON_HOSTILE_PROP_UFNS: ReadonlySet<number> = new Set([
  * What the reader streams while Yoshi is in an area: a flag set per area (`gone-<areaId>`), a bit
  * per entry of the area's placement list (entry k is bit k & 7 of byte k >> 3), set when the
  * entry's object left without being put back this visit. Only a melon pin reads it: for a fruit
- * that means eaten (addresses.ts, ENTRY_OUT), while an enemy's bit means defeated or anything else.
+ * that means eaten (addresses.ts, ENTRY_OUT), and for a holder whose melon takes its entry
+ * (MELON_HOLDERS, `entry`) that its melon was eaten, while an enemy's bit means defeated or anything else.
  * The set is absent for any other area, so its pins read unknown there.
  */
 export const goneSet = (areaId: number) => `gone-${areaId}`;

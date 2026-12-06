@@ -10,6 +10,7 @@ import {
     PAGES,
     ROM_TABLES,
     SCENES,
+    SUB_POOLS,
     YOSHIS,
     YS,
 } from './addresses.js';
@@ -263,18 +264,54 @@ function readLiveRoom(memory: GameMemory, poolBuf: Bytes | null): YsLiveRoom | u
     return { areaId, ...(yoshi ? { yoshi } : {}), actors };
 }
 
-/** Entries an actor is out on: any allocated, not killed actor's spawn entry. */
+/** The spawn entry of the actor at `base`, unless it has none or is killed. */
+function heldEntry(buf: Bytes, base: number): number | undefined {
+    if (buf.readUInt32BE(base + ACTOR.magic) !== ACTOR.MAGIC_VALUE) return undefined;
+    if (buf.readUInt8(base + ACTOR.activeListState) === ACTOR_KILLED) return undefined;
+    const entry = buf.readUInt32BE(base + ACTOR.spawnEntry);
+    return entry === 0 ? undefined : entry;
+}
+
+/** Entries an actor in D_800C88E0 is out on: any allocated, not killed actor's spawn entry. */
 function entriesWithActor(poolBuf: Bytes): Set<number> {
     const owned = new Set<number>();
     for (let i = 0; i < ACTOR.SLOTS; i++) {
         const base = i * ACTOR.STRIDE;
-        if (poolBuf.readUInt32BE(base + ACTOR.magic) !== ACTOR.MAGIC_VALUE) continue;
         if (poolBuf.readUInt8(base + ACTOR.poolState) !== 0) continue;
-        if (poolBuf.readUInt8(base + ACTOR.activeListState) === ACTOR_KILLED) continue;
-        const entry = poolBuf.readUInt32BE(base + ACTOR.spawnEntry);
-        if (entry !== 0) owned.add(entry);
+        const entry = heldEntry(poolBuf, base);
+        if (entry !== undefined) owned.add(entry);
     }
     return owned;
+}
+
+/*
+ * Adds the entries actors in the other pools (SUB_POOLS) are out on: a melon another placement
+ * spawns or lets out lives there. False when a pool can't be read whole: with an owner
+ * missed, an entry would read eaten while its melon is still out.
+ */
+function addSubPoolEntries(memory: GameMemory, owned: Set<number>): boolean {
+    const list = memory.read(at(SUB_POOLS.list), SUB_POOLS.MAX_POOLS * 4);
+    if (!list) return false;
+    for (let i = 0; i < SUB_POOLS.MAX_POOLS; i++) {
+        const pool = list.readUInt32BE(i * 4);
+        if (pool === 0) continue;
+        if (!isRamPtr(pool)) return false;
+        const head = memory.read(at(pool), SUB_POOLS.HEADER_BYTES);
+        if (!head) return false;
+        const count = head.readUInt32BE(SUB_POOLS.count);
+        const first = head.readUInt32BE(SUB_POOLS.first);
+        if (count === 0) continue;
+        if (count > SUB_POOLS.MAX_ELEMENTS || !isRamPtr(first)) return false;
+        const elements = memory.read(at(first), count * SUB_POOLS.ELEMENT_STRIDE);
+        if (!elements) return false;
+        for (let k = 0; k < count; k++) {
+            const element = k * SUB_POOLS.ELEMENT_STRIDE;
+            if (elements.readUInt8(element + SUB_POOLS.inUse) === 0) continue;
+            const entry = heldEntry(elements, element + SUB_POOLS.actor);
+            if (entry !== undefined) owned.add(entry);
+        }
+    }
+    return true;
 }
 
 interface PlacementList {
@@ -308,15 +345,16 @@ function readPlacementList(memory: GameMemory): PlacementList | undefined {
 }
 
 /*
- * A bit per entry out (ENTRY_OUT) in the list read before the pool and again after it, with no
- * actor on it. The game takes an entry out after it spawns the actor and puts it back before it
+ * A bit per entry out (ENTRY_OUT) in the list read before the pools and again after them, with no
+ * actor on it in any pool. The game takes an entry out after it spawns the actor and puts it back before it
  * kills one, so an entry the pool read raced is in neither state twice: read once, a melon
  * coming on screen or going off it would flicker eaten.
  */
 function readGoneEntries(memory: GameMemory, before: PlacementList, poolBuf: Bytes): YsGoneEntries | undefined {
+    const owned = entriesWithActor(poolBuf);
+    if (!addSubPoolEntries(memory, owned)) return undefined;
     const after = memory.read(at(before.entriesAt), before.count * AREA_SLOT.ENTRY_STRIDE);
     if (!after) return undefined;
-    const owned = entriesWithActor(poolBuf);
     const bits = new Array<number>(Math.ceil(before.count / 8)).fill(0);
     for (let k = 0; k < before.count; k++) {
         const word = k * AREA_SLOT.ENTRY_STRIDE;

@@ -10,7 +10,7 @@ import {
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ACTOR, SCENES, YS } from './addresses.js';
 import { ysExtractor } from './assets.js';
-import { MELON_CAST_IDS, UFN_SHY_GUY, UFN_WARP_VASE, YS_COURSE_SPECS, goneSet } from './courses.js';
+import { MELON_CAST_IDS, MELON_HOLDERS, UFN_SHY_GUY, UFN_WARP_VASE, YS_COURSE_SPECS, goneSet } from './courses.js';
 import { decompressCmpr } from './cmpr.js';
 import { readYsCourseRooms, type YsRoom, type YsTileKind } from './level.js';
 import { COLOURS, courseToLocation } from './map.js';
@@ -138,6 +138,72 @@ describe("Yoshi's Story CMPR decompression, course floorplans & live Actor pool"
         };
         const state = ysState(raw, 0);
         expect(state && pin?.collectedBy && evaluate(pin.collectedBy, state)).toBe(expected);
+    });
+
+    describe('a melon another placement holds', () => {
+        const room: YsRoom = {
+            areaId: 25,
+            widthPx: 320,
+            heightPx: 128,
+            tilesX: 20,
+            tilesY: 8,
+            tiles: new Array<YsTileKind>(160).fill('empty'),
+            spawnX: 32,
+            spawnY: 96,
+            features: [
+                { kind: 'melon', label: 'Melon', x: 64, y: 48, entryIndex: 0 },
+                { kind: 'held-melon', label: 'Melon (bubble)', record: 'entry', x: 96, y: 48, entryIndex: 9 },
+                { kind: 'held-melon', label: 'Hidden Melon', record: 'none', x: 128, y: 48, entryIndex: 10 },
+            ],
+        };
+        const pins = () => (courseToLocation(YS_COURSE_SPECS[0]!, [room]).location.map as LocationMapConfig).layers[0]!.landmarks;
+        const stateWith = (bits: number[]) =>
+            ysState(
+                {
+                    scene: SCENES.LEVEL,
+                    page: 0,
+                    level: 0,
+                    clearedLevels: 0,
+                    fruitCount: 1,
+                    melons: 1,
+                    score: 0,
+                    currentYoshi: 0,
+                    petals: 8,
+                    gone: { areaId: 25, bits },
+                },
+                0,
+            )!;
+
+        it('gets its own pin, placed melons keeping their numbers', () => {
+            expect(pins().map(p => [p.id, p.label])).toEqual([
+                ['start', 'Stage Start'],
+                ['melon-1', 'Melon 1'],
+                ['held-melon-1', 'Melon (bubble)'],
+                ['held-melon-2', 'Hidden Melon'],
+            ]);
+        });
+
+        it.each([
+            ['eaten (its entry gone)', [0x00, 0x02], 'met'],
+            ['still held', [0x00, 0x00], 'unmet'],
+            ['another entry gone', [0xff, 0xfd], 'unmet'],
+        ] as const)('reads a melon whose holder hands it the entry: %s', (_, bits, expected) => {
+            const pin = pins().find(p => p.id === 'held-melon-1');
+            expect(pin?.collectedBy).toEqual({ bit: { set: goneSet(25), index: 1, mask: 0x02 } });
+            expect(evaluate(pin!.collectedBy!, stateWith([...bits]))).toBe(expected);
+        });
+
+        it('claims nothing for a melon spawned with no entry, even with its holder gone', () => {
+            expect(pins().find(p => p.id === 'held-melon-2')?.collectedBy).toBeUndefined();
+        });
+
+        it('draws a held melon on the map like a placed one', () => {
+            const placedOnly = courseToLocation(YS_COURSE_SPECS[0]!, [{ ...room, features: room.features.slice(0, 1) }]).drawings[0]!.drawing;
+            const both = courseToLocation(YS_COURSE_SPECS[0]!, [room]).drawings[0]!.drawing;
+            const melonPaths = (d: typeof both) => d.layers.find(l => l.fill === COLOURS.melonMarker)?.paths.length;
+            expect(melonPaths(placedOnly)).toBe(1);
+            expect(melonPaths(both)).toBe(3);
+        });
     });
 
     it('lists 24 course maps for NYSE.0 and explains missing or non-US ROMs', () => {
@@ -281,5 +347,40 @@ describe.skipIf(!romPath)("Yoshi's Story US ROM course & area extraction (all 24
         /* the census of MELON_CAST_IDS placements across the 24 courses' areas */
         expect(MELON_CAST_IDS.size).toBe(4);
         expect(melonPins).toBe(168);
+    });
+
+    it('pins each held melon, tracked only where its holder hands it the entry', () => {
+        const kinds = new Map<string, number>();
+        for (const spec of YS_COURSE_SPECS) {
+            const rooms = readYsCourseRooms(rom, spec);
+            const { location } = courseToLocation(spec, rooms);
+            (location.map as LocationMapConfig).layers.forEach((layer, i) => {
+                const room = rooms[i]!;
+                const held = room.features.filter(f => f.kind === 'held-melon');
+                const pins = layer.landmarks.filter(l => l.id.startsWith('held-melon-'));
+                expect(pins.map(p => p.collectedBy)).toEqual(
+                    held.map(m =>
+                        m.record === 'entry'
+                            ? { bit: { set: goneSet(room.areaId), index: m.entryIndex >> 3, mask: 1 << (m.entryIndex & 7) } }
+                            : undefined,
+                    ),
+                );
+                for (const m of held) {
+                    const key = `${m.label} (${m.record})`;
+                    kinds.set(key, (kinds.get(key) ?? 0) + 1);
+                }
+            });
+        }
+        /* the census of MELON_HOLDERS placements across the 24 courses' areas, by cast id */
+        expect(Object.fromEntries(kinds)).toEqual({
+            'Melon (bubble) (entry)': 81, // 0x41D5
+            'Melon (held) (none)': 72, // 0x452E 51, 0x46AC 21
+            'Melon (carried) (entry)': 29, // 0x419C 10, 0x4186 19
+            'Melon (carried) (none)': 4, // 0x4581
+            'Melon (from object) (entry)': 12, // 0x4728 8, 0x40B5 4
+            'Melon (from object) (none)': 12, // 0x4603
+            'Hidden Melon (none)': 101, // 0x414F
+        });
+        expect(MELON_HOLDERS.size).toBe(10);
     });
 });

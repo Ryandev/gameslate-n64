@@ -3,6 +3,7 @@ import {
     CAST_YOSHI,
     HEART_FRUIT_CAST_ID,
     MELON_CAST_IDS,
+    MELON_HOLDERS,
     MISS_WARP_CAST_IDS,
     SPECIAL_HEART_CAST_ID,
     TELEPORTER_UFNS,
@@ -10,6 +11,7 @@ import {
     UFN_WARP_PIPE,
     UFN_WARP_VASE,
     type YsCourseSpec,
+    type YsMelonRecord,
 } from './courses.js';
 import type { Rom } from '../rom.js';
 import { decompressCmpr } from './cmpr.js';
@@ -28,14 +30,20 @@ const TILE_PX = 16;
 
 export type YsTileKind = 'empty' | 'solid' | 'slope' | 'platform' | 'water';
 
-export interface YsPlacedFeature {
-    kind: 'start' | 'melon' | 'heart-fruit' | 'special-heart' | 'miss-warp' | 'warp-vase' | 'warp-pipe' | 'door' | 'exit';
-    label: string;
+/** What a placement is: a held melon also says what records it eaten (courses.ts, MELON_HOLDERS). */
+export type YsFeatureKind =
+    | {
+          kind: 'start' | 'melon' | 'heart-fruit' | 'special-heart' | 'miss-warp' | 'warp-vase' | 'warp-pipe' | 'door' | 'exit';
+          label: string;
+      }
+    | { kind: 'held-melon'; label: string; record: YsMelonRecord };
+
+export type YsPlacedFeature = YsFeatureKind & {
     x: number;
     y: number;
     /** its index in the area's placement list, which the game keeps in RAM in the same order */
     entryIndex: number;
-}
+};
 
 export interface YsRoom {
     areaId: number;
@@ -110,9 +118,11 @@ function classifyTileWord(tileWord: number): YsTileKind {
     return 'empty';
 }
 
-function classifyPlacedFeature(castId: number, ufn: number): Pick<YsPlacedFeature, 'kind' | 'label'> | null {
+export function classifyPlacedFeature(castId: number, ufn: number): YsFeatureKind | null {
     if (castId === CAST_YOSHI) return { kind: 'start', label: 'Start' };
     if (MELON_CAST_IDS.has(castId)) return { kind: 'melon', label: 'Melon' };
+    const holder = MELON_HOLDERS.get(castId);
+    if (holder) return { kind: 'held-melon', ...holder };
     if (castId === HEART_FRUIT_CAST_ID) return { kind: 'heart-fruit', label: 'Heart Fruit' };
     if (castId === SPECIAL_HEART_CAST_ID) return { kind: 'special-heart', label: 'Special Heart' };
     if (MISS_WARP_CAST_IDS.has(castId)) return { kind: 'miss-warp', label: `Miss Warp ${castId - 0x4506}` };
