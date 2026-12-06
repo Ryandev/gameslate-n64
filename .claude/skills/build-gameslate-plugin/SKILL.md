@@ -1606,7 +1606,11 @@ the plugin repos) in the same change as the fix. The next game should not have t
   actor pool. A reader that scans only the main pool calls the entry eaten while the melon is
   still out. Scan every pool an actor can live in, and stream nothing when one can't be read. A
   holder that spawns its prize with no entry leaves no record at all: pin it with no collected
-  state and say so in Known Gaps (gameslate-n64, 2026-12-06).
+  state and say so in Known Gaps. And a prize still attached as its holder's child dies with it:
+  a kill that takes the children and puts no entry back leaves "out, no actor" for a prize
+  nobody took. Track a holder only when every way it ends (its overlay's kills and the main
+  code's) leaves its prize free or puts the entry back; Yoshi's Shy Guys didn't pass, the
+  objects that spawn a free melon and then kill themselves did (gameslate-n64, 2026-12-06).
 - **"Freed" is "taken" only when every other way to free the object leaves a mark.** GoldenEye
   frees body armour and an untagged gun when Bond takes it (`objFree` sets `obj->prop` to NULL),
   and frees a destroyed object, a detonated mine and a recycled projectile the same way. Those go

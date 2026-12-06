@@ -85,8 +85,10 @@ export const ACTOR_KILLED = 3;
  * 0x280 bytes: a u8 in use, then an Actor from +4 (func_80046448, actormanager.s:1295). Freeing
  * one clears the byte and the actor's spawn entry (func_800468E8, actormanager.s:1635). Fruit
  * that another object spawns, such as a melon a holder spawns, lives in one of these, not in
- * D_800C88E0. Seen across the TAS snapshots: at most 31 pools and 30 elements in one;
- * MAX_ELEMENTS only bounds a bad read.
+ * D_800C88E0. An actor keeps its element's index + 1 in a u8 at Actor + 5 (func_80046448), and
+ * freeing finds the element by it, with 0 a fault and 0xFF "no element" (func_800468E8): so a pool
+ * the game can free from has at most 254 elements, MAX_ELEMENTS. Seen across the TAS snapshots:
+ * at most 31 pools and 30 elements in one.
  */
 export const SUB_POOLS = {
     list: 0x800d9800,
@@ -97,7 +99,7 @@ export const SUB_POOLS = {
     ELEMENT_STRIDE: 0x280,
     inUse: 0x0,
     actor: 0x4,
-    MAX_ELEMENTS: 64,
+    MAX_ELEMENTS: 254,
 } as const;
 
 /*

@@ -197,6 +197,11 @@ export function roomToDrawing(room: YsRoom, fit: RoomFit): FloorplanDrawing {
     };
 }
 
+/* a feature kind with no pin: the switch below fails to compile until the new kind gets a case */
+function unpinned(feature: never): never {
+    throw new Error(`no pin for a placed feature: ${JSON.stringify(feature)}`);
+}
+
 function roomLandmarks(room: YsRoom, roomOrder: number): MapLandmark[] {
     const pins: MapLandmark[] = [
         {
@@ -213,37 +218,50 @@ function roomLandmarks(room: YsRoom, roomOrder: number): MapLandmark[] {
     let heartIdx = 0;
     let warpIdx = 0;
     for (const f of room.features) {
-        if (f.kind === 'start') continue;
         const world: Vec3 = [Math.round(f.x), 0, Math.round(f.y)];
-        if (f.kind === 'miss-warp') {
-            pins.push({ id: `misswarp-${warpIdx++}`, label: f.label, world, kind: 'poi', spoilerFree: true });
-        } else if (f.kind === 'warp-vase' || f.kind === 'warp-pipe' || f.kind === 'door' || f.kind === 'exit') {
-            pins.push({ id: `warp-${warpIdx++}`, label: f.label, world, kind: 'exit', spoilerFree: true });
-        } else if (f.kind === 'special-heart' || f.kind === 'heart-fruit') {
-            pins.push({ id: `heart-${heartIdx++}`, label: f.label, world, kind: 'poi', spoilerFree: false });
-        } else if (f.kind === 'melon') {
-            melonIdx++;
-            pins.push({
-                id: `melon-${melonIdx}`,
-                label: `Melon ${melonIdx}`,
-                world,
-                kind: 'poi',
-                spoilerFree: false,
-                collectedBy: { bit: { set: goneSet(room.areaId), ...goneBit(f.entryIndex) } },
-            });
-        } else if (f.kind === 'held-melon') {
-            heldIdx++;
-            pins.push({
-                id: `held-melon-${heldIdx}`,
-                label: f.label,
-                world,
-                kind: 'poi',
-                spoilerFree: false,
-                /* nothing in RAM says this one was eaten, so its pin claims no collected state */
-                ...(f.record === 'entry'
-                    ? { collectedBy: { bit: { set: goneSet(room.areaId), ...goneBit(f.entryIndex) } } }
-                    : {}),
-            });
+        switch (f.kind) {
+            case 'start':
+                break;
+            case 'miss-warp':
+                pins.push({ id: `misswarp-${warpIdx++}`, label: f.label, world, kind: 'poi', spoilerFree: true });
+                break;
+            case 'warp-vase':
+            case 'warp-pipe':
+            case 'door':
+            case 'exit':
+                pins.push({ id: `warp-${warpIdx++}`, label: f.label, world, kind: 'exit', spoilerFree: true });
+                break;
+            case 'special-heart':
+            case 'heart-fruit':
+                pins.push({ id: `heart-${heartIdx++}`, label: f.label, world, kind: 'poi', spoilerFree: false });
+                break;
+            case 'melon':
+                melonIdx++;
+                pins.push({
+                    id: `melon-${melonIdx}`,
+                    label: `Melon ${melonIdx}`,
+                    world,
+                    kind: 'poi',
+                    spoilerFree: false,
+                    collectedBy: { bit: { set: goneSet(room.areaId), ...goneBit(f.entryIndex) } },
+                });
+                break;
+            case 'held-melon':
+                heldIdx++;
+                pins.push({
+                    id: `held-melon-${heldIdx}`,
+                    label: f.label,
+                    world,
+                    kind: 'poi',
+                    spoilerFree: false,
+                    /* nothing in RAM says this one was eaten, so its pin claims no collected state */
+                    ...(f.record === 'entry'
+                        ? { collectedBy: { bit: { set: goneSet(room.areaId), ...goneBit(f.entryIndex) } } }
+                        : {}),
+                });
+                break;
+            default:
+                return unpinned(f);
         }
     }
 

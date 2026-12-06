@@ -174,11 +174,11 @@ describe("Yoshi's Story: placement entries gone this visit", () => {
 
     /* a pool at POOL listed in slot `listSlot` of D_800D9800, its `count` elements from POOL + 0x10 */
     const POOL = 0x80200000;
-    function subPool(s: Stage, count: number, listSlot = 3) {
-        const first = POOL + 0x10;
-        s.c.write(SUB_POOLS.list + listSlot * 4, 4, POOL);
-        s.c.write(POOL + SUB_POOLS.count, 4, count);
-        s.c.write(POOL + SUB_POOLS.first, 4, first);
+    function subPool(s: Stage, count: number, listSlot = 3, pool = POOL) {
+        const first = pool + 0x10;
+        s.c.write(SUB_POOLS.list + listSlot * 4, 4, pool);
+        s.c.write(pool + SUB_POOLS.count, 4, count);
+        s.c.write(pool + SUB_POOLS.first, 4, first);
         const elementAt = (k: number) => first + k * SUB_POOLS.ELEMENT_STRIDE;
         const actorOn = (k: number, entry: number, opts: { inUse?: number; listState?: number; magic?: number } = {}) => {
             const a = elementAt(k) + SUB_POOLS.actor;
@@ -202,6 +202,13 @@ describe("Yoshi's Story: placement entries gone this visit", () => {
         ['an element without the actor magic', (s: Stage) => subPool(s, 30).actorOn(1, 3, { magic: 0 }), 1 << 3],
         ['an element past the count', (s: Stage) => subPool(s, 30).actorOn(30, 3), 1 << 3],
         ['an empty pool', (s: Stage) => subPool(s, 0), 1 << 3],
+        /* the pools before the owner's are read past, empty or holding other entries */
+        ['a pool after an empty one', (s: Stage) => (subPool(s, 0, 1, POOL + 0x10000), subPool(s, 30, 5).actorOn(2, 3)), 0],
+        [
+            'a pool after one with other entries',
+            (s: Stage) => (subPool(s, 30, 1, POOL + 0x10000).actorOn(0, 4), subPool(s, 30, 5).actorOn(2, 3)),
+            0,
+        ],
     ] as const)('reads an entry out held in %s', (_, arrange, firstByte) => {
         const s = stage(12);
         s.takeOut(3);
@@ -217,27 +224,39 @@ describe("Yoshi's Story: placement entries gone this visit", () => {
         const s = stage(12);
         s.takeOut(3);
         arrange(s);
-        const memory = { ...s.c.memory, read: (a: bigint, n: number) => (a === BigInt(unreadable) ? null : s.c.memory.read(a, n)) };
+        const log: string[] = [];
+        const memory = {
+            ...s.c.memory,
+            read: (a: bigint, n: number) => (a === BigInt(unreadable) ? null : s.c.memory.read(a, n)),
+            log: (message: string) => log.push(message),
+        };
         expect(ysSource.createSession(memory)?.poll()?.flagSets).toBeUndefined();
+        expect(log).toEqual([expect.stringContaining(`0x${unreadable.toString(16)}`)]);
     });
 
     it.each([
-        ['a pool pointer outside KSEG0', (s: Stage) => s.c.write(SUB_POOLS.list, 4, POOL & 0x1fffffff)],
-        ['a count past MAX_ELEMENTS', (s: Stage) => subPool(s, SUB_POOLS.MAX_ELEMENTS + 1)],
-        ['a first element outside KSEG0', (s: Stage) => (subPool(s, 30), s.c.write(POOL + SUB_POOLS.first, 4, 0x10))],
-    ] as const)('streams no list for %s', (_, arrange) => {
+        ['a pool pointer outside KSEG0', (s: Stage) => s.c.write(SUB_POOLS.list, 4, POOL & 0x1fffffff), 'pool 0 points outside RAM (0x200000)'],
+        ['a count past MAX_ELEMENTS', (s: Stage) => subPool(s, SUB_POOLS.MAX_ELEMENTS + 1), 'counts 255 elements'],
+        [
+            'a first element outside KSEG0',
+            (s: Stage) => (subPool(s, 30), s.c.write(POOL + SUB_POOLS.first, 4, 0x10)),
+            "pool 3's elements point outside RAM (0x10)",
+        ],
+    ] as const)('streams no list for %s, and logs why', (_, arrange, why) => {
         const s = stage(12);
         s.takeOut(3);
         arrange(s);
-        expect(s.poll()?.flagSets).toBeUndefined();
+        const log: string[] = [];
+        expect(ysSource.createSession({ ...s.c.memory, log: (m: string) => log.push(m) })?.poll()?.flagSets).toBeUndefined();
+        expect(log).toEqual([expect.stringContaining(why)]);
     });
 
     /* the game runs on while the reader reads: a change lands just before or just after the pool read */
-    function pollRacing(s: ReturnType<typeof stage>, change: () => void, when: 'before' | 'after') {
+    function pollRacing(s: ReturnType<typeof stage>, change: () => void, when: 'before' | 'after', at: number = YS.actorPool) {
         const memory = {
             ...s.c.memory,
             read: (address: bigint, n: number) => {
-                const pool = address === BigInt(YS.actorPool);
+                const pool = address === BigInt(at);
                 if (pool && when === 'before') change();
                 const bytes = s.c.memory.read(address, n);
                 if (pool && when === 'after') change();
@@ -271,6 +290,16 @@ describe("Yoshi's Story: placement entries gone this visit", () => {
         const s = stage(12);
         arrange(s);
         expect(pollRacing(s, () => change(s), when)).toEqual({ [goneSet(AREA)]: [0, 0] });
+    });
+
+    /* the other pools are read before the list's second read, or a melon there leaving the screen reads eaten */
+    it('reads no melon eaten while a melon in another pool leaves the screen during its read', () => {
+        const s = stage(12);
+        s.takeOut(3);
+        const melon = subPool(s, 30);
+        melon.actorOn(1, 3);
+        const leave = () => (s.c.write(entryAt(3), 4, (0x4034 << 16) | 3), melon.actorOn(1, 3, { listState: ACTOR_KILLED }));
+        expect(pollRacing(s, leave, 'before', POOL + 0x10)).toEqual({ [goneSet(AREA)]: [0, 0] });
     });
 
     it('reads a full list of 149 entries', () => {

@@ -91,31 +91,48 @@ export const MISS_WARP_CAST_IDS: ReadonlySet<number> = new Set([0x4507, 0x4508, 
 export const COIN_CAST_IDS: ReadonlySet<number> = new Set([0x406f, 0x4070, 0x466b, 0x473c, 0x473d]);
 
 /**
- * What tells a held melon eaten: `entry` when the melon takes its holder's placement entry, so
- * the entry stays out with no actor on it once the melon is eaten, as a placed melon's does;
- * `none` when the melon is spawned with no entry and nothing in RAM records it.
+ * What tells a held melon eaten: `entry` when the melon takes its holder's placement entry and
+ * every way the holder ends leaves the entry with the melon or puts it back, so the entry stays
+ * out with no actor on it only once the melon is eaten, as a placed melon's does; `none` otherwise.
  */
 export type YsMelonRecord = 'entry' | 'none';
 
 /*
  * Placements that are not a melon but give one, each found where its object's code (the overlay
- * at its unit's ufn, which the decomp leaves unsplit) spawns castId 0x4034. With `entry`, the
- * melon takes the holder's entry: shared when it spawns (func_80048BE8) or handed over when it
- * leaves the holder (func_80048C00). The other melon givers (lucky-fruit holders, clusters
- * with a varying count, and objects not yet traced) are in the README's Known Gaps.
+ * at its unit's ufn, which the decomp leaves unsplit) spawns castId 0x4034. A melon that is its
+ * holder's child (Actor + 0x188) dies with it: func_800447C8 kills an actor's children with it and
+ * writes no entry back, so a holder killed that way before its melon leaves takes the entry out
+ * with no actor on it, and nothing says the melon wasn't eaten. The other melon givers
+ * (lucky-fruit holders, clusters with a varying count, and objects not yet traced) are in the
+ * README's Known Gaps.
  */
 export const MELON_HOLDERS: ReadonlyMap<number, { label: string; record: YsMelonRecord }> = new Map([
-    /* ufn 0xB6BD00 (Shy Guys and fruit bubbles; on screen in 1-1, a melon in a bubble): spawns the melon and shares its entry */
-    [0x41d5, { label: 'Melon (bubble)', record: 'entry' }],
+    /*
+     * ufn 0xB6BD00 (Shy Guys and fruit bubbles; on screen in 1-1, a melon in a bubble): spawns
+     * the melon as its child and shares its entry (func_80048BE8). The overlay never lets the
+     * melon go and kills itself and its children at 0x804017D8 with no write-back.
+     */
+    [0x41d5, { label: 'Melon (bubble)', record: 'none' }],
     /* the same overlay: an item actor 0x41CE holds the melon (its item 5) and spawns it with no entry */
     [0x452e, { label: 'Melon (held)', record: 'none' }],
     [0x46ac, { label: 'Melon (held)', record: 'none' }],
-    /* ufns 0xCE2980 and 0xCDDAE0: carry the melon, and hand it the entry when it is taken */
-    [0x419c, { label: 'Melon (carried)', record: 'entry' }],
-    [0x4186, { label: 'Melon (carried)', record: 'entry' }],
+    /*
+     * ufns 0xCE2980 and 0xCDDAE0: Shy Guys carrying the melon as their child, handing it the entry
+     * (func_80048C00) only when it leaves them: on Yoshi's tongue (cast 0x400C), on a message, or
+     * found detached on a later frame. Any of main's 28 calls to func_800447C8 that reaches a
+     * carrier before then takes the melon with it and leaves the entry out; not all are traced.
+     */
+    [0x419c, { label: 'Melon (carried)', record: 'none' }],
+    [0x4186, { label: 'Melon (carried)', record: 'none' }],
     /* ufn 0xDC3330: carries the melon, spawned with no entry */
     [0x4581, { label: 'Melon (carried)', record: 'none' }],
-    /* ufns 0xEB9C70 and 0xB81370: turn into the melon, sharing the entry, then kill themselves */
+    /*
+     * ufns 0xEB9C70 (0x807C3194) and 0xB81370 (0x80422064): spawn the melon, share the entry
+     * with it, then kill themselves with func_800447C8, which writes nothing back. The melon
+     * outlives that kill, so it is no child of theirs and alone holds the entry. When the spawn
+     * fails they write the entry back first (func_80048CC0); 0xB81370's other self-kills
+     * (func_800445A4) write it back too, and no other call in either overlay kills them.
+     */
     [0x4728, { label: 'Melon (from object)', record: 'entry' }],
     [0x40b5, { label: 'Melon (from object)', record: 'entry' }],
     /* ufn 0xE08200: lets out a melon with no entry */

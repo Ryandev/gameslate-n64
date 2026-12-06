@@ -51,11 +51,11 @@ describe("Yoshi's Story melons held by another placement", () => {
     it.each([
         /* a melon placed as one */
         ['0x4034', 0x4034, { kind: 'melon', label: 'Melon' }],
-        ['0x41d5', 0x41d5, { kind: 'held-melon', label: 'Melon (bubble)', record: 'entry' }],
+        ['0x41d5', 0x41d5, { kind: 'held-melon', label: 'Melon (bubble)', record: 'none' }],
         ['0x452e', 0x452e, { kind: 'held-melon', label: 'Melon (held)', record: 'none' }],
         ['0x46ac', 0x46ac, { kind: 'held-melon', label: 'Melon (held)', record: 'none' }],
-        ['0x419c', 0x419c, { kind: 'held-melon', label: 'Melon (carried)', record: 'entry' }],
-        ['0x4186', 0x4186, { kind: 'held-melon', label: 'Melon (carried)', record: 'entry' }],
+        ['0x419c', 0x419c, { kind: 'held-melon', label: 'Melon (carried)', record: 'none' }],
+        ['0x4186', 0x4186, { kind: 'held-melon', label: 'Melon (carried)', record: 'none' }],
         ['0x4581', 0x4581, { kind: 'held-melon', label: 'Melon (carried)', record: 'none' }],
         ['0x4728', 0x4728, { kind: 'held-melon', label: 'Melon (from object)', record: 'entry' }],
         ['0x40b5', 0x40b5, { kind: 'held-melon', label: 'Melon (from object)', record: 'entry' }],
@@ -74,11 +74,11 @@ describe("Yoshi's Story melons held by another placement", () => {
     it('numbers a held melon by its place in the list like any feature', () => {
         const ctx = romWith([
             [MELON, 96, 48],
-            [0x41d5, 120, 64],
+            [0x4728, 120, 64],
         ]);
         expect(readPlacedFeatures(ctx, 7, ONE_CELL).features).toEqual([
             { kind: 'melon', label: 'Melon', x: 96, y: 48, entryIndex: 0 },
-            { kind: 'held-melon', label: 'Melon (bubble)', record: 'entry', x: 120, y: 64, entryIndex: 1 },
+            { kind: 'held-melon', label: 'Melon (from object)', record: 'entry', x: 120, y: 64, entryIndex: 1 },
         ]);
     });
 });

@@ -284,26 +284,33 @@ function entriesWithActor(poolBuf: Bytes): Set<number> {
     return owned;
 }
 
+const hex = (address: number) => `0x${address.toString(16)}`;
+
 /*
  * Adds the entries actors in the other pools (SUB_POOLS) are out on: a melon another placement
  * spawns or lets out lives there. False when a pool can't be read whole: with an owner
  * missed, an entry would read eaten while its melon is still out.
  */
 function addSubPoolEntries(memory: GameMemory, owned: Set<number>): boolean {
+    const fail = (why: string) => {
+        memory.log?.(`gone entries unknown this poll: ${why}`);
+        return false;
+    };
     const list = memory.read(at(SUB_POOLS.list), SUB_POOLS.MAX_POOLS * 4);
-    if (!list) return false;
+    if (!list) return fail(`the pool list at ${hex(SUB_POOLS.list)} can't be read`);
     for (let i = 0; i < SUB_POOLS.MAX_POOLS; i++) {
         const pool = list.readUInt32BE(i * 4);
         if (pool === 0) continue;
-        if (!isRamPtr(pool)) return false;
+        if (!isRamPtr(pool)) return fail(`pool ${i} points outside RAM (${hex(pool)})`);
         const head = memory.read(at(pool), SUB_POOLS.HEADER_BYTES);
-        if (!head) return false;
+        if (!head) return fail(`pool ${i}'s header at ${hex(pool)} can't be read`);
         const count = head.readUInt32BE(SUB_POOLS.count);
         const first = head.readUInt32BE(SUB_POOLS.first);
         if (count === 0) continue;
-        if (count > SUB_POOLS.MAX_ELEMENTS || !isRamPtr(first)) return false;
+        if (count > SUB_POOLS.MAX_ELEMENTS) return fail(`pool ${i} at ${hex(pool)} counts ${count} elements`);
+        if (!isRamPtr(first)) return fail(`pool ${i}'s elements point outside RAM (${hex(first)})`);
         const elements = memory.read(at(first), count * SUB_POOLS.ELEMENT_STRIDE);
-        if (!elements) return false;
+        if (!elements) return fail(`pool ${i}'s ${count} elements at ${hex(first)} can't be read`);
         for (let k = 0; k < count; k++) {
             const element = k * SUB_POOLS.ELEMENT_STRIDE;
             if (elements.readUInt8(element + SUB_POOLS.inUse) === 0) continue;
@@ -352,6 +359,8 @@ function readPlacementList(memory: GameMemory): PlacementList | undefined {
  */
 function readGoneEntries(memory: GameMemory, before: PlacementList, poolBuf: Bytes): YsGoneEntries | undefined {
     const owned = entriesWithActor(poolBuf);
+    /* D_800C88E0 is read before the other pools: func_80048C00 gives the melon its holder's entry
+     * before it clears the holder's, so one handed over between the reads is seen in one of them */
     if (!addSubPoolEntries(memory, owned)) return undefined;
     const after = memory.read(at(before.entriesAt), before.count * AREA_SLOT.ENTRY_STRIDE);
     if (!after) return undefined;

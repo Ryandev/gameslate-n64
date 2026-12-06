@@ -152,7 +152,7 @@ describe("Yoshi's Story CMPR decompression, course floorplans & live Actor pool"
             spawnY: 96,
             features: [
                 { kind: 'melon', label: 'Melon', x: 64, y: 48, entryIndex: 0 },
-                { kind: 'held-melon', label: 'Melon (bubble)', record: 'entry', x: 96, y: 48, entryIndex: 9 },
+                { kind: 'held-melon', label: 'Melon (from object)', record: 'entry', x: 96, y: 48, entryIndex: 9 },
                 { kind: 'held-melon', label: 'Hidden Melon', record: 'none', x: 128, y: 48, entryIndex: 10 },
             ],
         };
@@ -178,7 +178,7 @@ describe("Yoshi's Story CMPR decompression, course floorplans & live Actor pool"
             expect(pins().map(p => [p.id, p.label])).toEqual([
                 ['start', 'Stage Start'],
                 ['melon-1', 'Melon 1'],
-                ['held-melon-1', 'Melon (bubble)'],
+                ['held-melon-1', 'Melon (from object)'],
                 ['held-melon-2', 'Hidden Melon'],
             ]);
         });
@@ -349,7 +349,7 @@ describe.skipIf(!romPath)("Yoshi's Story US ROM course & area extraction (all 24
         expect(melonPins).toBe(168);
     });
 
-    it('pins each held melon, tracked only where its holder hands it the entry', () => {
+    it("pins each held melon, tracked only where the melon takes its holder's entry and outlives it", () => {
         const kinds = new Map<string, number>();
         for (const spec of YS_COURSE_SPECS) {
             const rooms = readYsCourseRooms(rom, spec);
@@ -373,10 +373,9 @@ describe.skipIf(!romPath)("Yoshi's Story US ROM course & area extraction (all 24
         }
         /* the census of MELON_HOLDERS placements across the 24 courses' areas, by cast id */
         expect(Object.fromEntries(kinds)).toEqual({
-            'Melon (bubble) (entry)': 81, // 0x41D5
+            'Melon (bubble) (none)': 81, // 0x41D5
             'Melon (held) (none)': 72, // 0x452E 51, 0x46AC 21
-            'Melon (carried) (entry)': 29, // 0x419C 10, 0x4186 19
-            'Melon (carried) (none)': 4, // 0x4581
+            'Melon (carried) (none)': 33, // 0x419C 10, 0x4186 19, 0x4581 4
             'Melon (from object) (entry)': 12, // 0x4728 8, 0x40B5 4
             'Melon (from object) (none)': 12, // 0x4603
             'Hidden Melon (none)': 101, // 0x414F
