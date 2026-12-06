@@ -1,6 +1,7 @@
-import type { GamePack, GameState, StatusStripView } from '@gameslate/sdk';
+import { noLabelsContext, type GamePack, type GameState, type PackViewContext, type StatusStripView } from '@gameslate/sdk';
 import { CARRIED_ITEMS, carriedItemId, FUEL_REFILL } from './carried.js';
-import { MISSION_SETS } from './mission-sets.js';
+import { isLevelId, LEVEL_MISSIONS, MISSION_COUNTS, missionId } from './level-missions.js';
+import { MISSION_SETS, missionsSet } from './mission-sets.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { PLACES, type PlaceId } from './places.js';
 import { FUEL_GAUGE_FULL, GAME_ID, LOW_FUEL } from './source.js';
@@ -32,6 +33,18 @@ function carriedFacts(inventory: readonly string[] | undefined): string[] {
         /* the game's own answer to low fuel, when he has it */
         ...(inventory.includes(carriedItemId(FUEL_REFILL)) ? ["A Fuel refill is carried: the vehicle menu's refuel entry uses it to fill the tank"] : []),
     ];
+}
+
+/* the level's missions by state, for the AI, by the titles the panel shows: nothing while the words aren't read */
+function missionFacts(state: GameState, context: PackViewContext): string[] {
+    const level = state.locationId;
+    if (!isLevelId(level)) return [];
+    const line = (what: string, set: string): string[] => {
+        const missions = missionsSet(state.flagSets?.[set], MISSION_COUNTS[level]);
+        if (missions === undefined || missions.length === 0) return [];
+        return [`${what}: ${missions.map(m => context.missionTitle(missionId(level, m))).join(', ')}`];
+    };
+    return [...line('Missions under way', MISSION_SETS.active), ...line('Missions completed', MISSION_SETS.completed), ...line('Missions failed', MISSION_SETS.failed)];
 }
 
 function isPlaceId(id: string): id is PlaceId {
@@ -80,7 +93,7 @@ export const bodyHarvestPack: GamePack = {
             /* a vehicle's, as a share of the HUD's gauge */
             { id: 'fuel', label: 'Fuel', max: FUEL_GAUGE_FULL, format: 'percent' },
         ],
-        /* the mission words (source.ts), which the mission-target pins hide by */
+        /* the mission words (source.ts): the missions' status, and what the mission-target pins hide by */
         flagSets: Object.values(MISSION_SETS),
         inventoryLayouts: [
             /* fuel only in a vehicle with a gauge: on foot it doesn't apply */
@@ -88,7 +101,8 @@ export const bodyHarvestPack: GamePack = {
             /* the HUD picker's list: in a vehicle with weapons of its own, those replace Adam's (set aside) */
             { kind: 'slotGrid', id: 'carried', title: 'Weapons ready', columns: 6, slots: CARRIED_ITEMS.map(item => item.id) },
         ],
-        missions: [],
+        /* each level's, once started there (level-missions.ts) */
+        missions: LEVEL_MISSIONS,
         collectibles: [],
         reference: [],
         chips: [
@@ -123,7 +137,7 @@ export const bodyHarvestPack: GamePack = {
         ],
     },
     ui: { statusStrip },
-    describeState: state => {
+    describeState: (state, context = noLabelsContext(bodyHarvestPack.catalogue)) => {
         const c = state.counters ?? {};
         const place = placeName(state.locationId);
         return [
@@ -131,6 +145,7 @@ export const bodyHarvestPack: GamePack = {
             ...(c.hitPoints === undefined ? [] : [`${c.onFoot === 1 ? 'Adam on foot' : 'In a vehicle'}: ${c.hitPoints} hit points`]),
             ...(c.fuel === undefined ? [] : [`Fuel: ${fuelPct(c.fuel)}% of the gauge`]),
             ...carriedFacts(state.inventory),
+            ...missionFacts(state, context),
         ];
     },
 };

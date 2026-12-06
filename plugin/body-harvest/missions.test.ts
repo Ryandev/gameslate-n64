@@ -33,6 +33,24 @@ describe("Body Harvest's mission stream", () => {
         expect(map.missionCount).toBe(2);
     });
 
+    it.each([
+        ['no text', [], false],
+        /* 6E: the game's "no description", in any slot */
+        ['a 6E placeholder', [[0x6e, 0x41]], false],
+        ['6E in every slot', [[0x6e], [0x6e], [0x6e]], false],
+        /* 64 in the completion or failure slot asks for the default message */
+        ['64 in slots 1 and 2', [[0x6e], [0x64], [0x64]], false],
+        ['64 in slot 0, which is text', [[0x64, 0x41]], true],
+        ['text of its own', [[0x41, 0x42]], true],
+        ['text after a placeholder', [[0x6e], [0x41]], true],
+        ['text in a fourth slot, past the 64 slots', [[0x6e], [0x64], [0x64], [0x64]], true],
+    ])('says whether a mission has text of its own: %s', (_, slots, described) => {
+        const text = slots.flatMap(slot => [0x90, ...slot]);
+        const map = readMissionMap(file([...text, ...plain], [0x90, 0x41, ...plain]));
+        /* the second mission has text: each mission is told apart */
+        expect(map.described).toEqual([described, true]);
+    });
+
     it('walks every kind of test, so the operands never read as entries or commands', () => {
         const tests = [
             /* distance: object 89 n 8B object, with the optional 88 first */

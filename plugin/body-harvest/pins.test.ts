@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { readLevelTables, type LevelTables, type VehicleStart } from './level-tables.js';
 import { DRAWING_SIZE, affine, project } from './map.js';
 import { missionFinished } from './mission-sets.js';
+import { MISSION_COUNTS } from './level-missions.js';
 import { readMissionMap, type MissionMap } from './missions.js';
 import { levelPins, objectPoint, OPENS_LATER } from './pins.js';
 import { LEVELS } from './source.js';
@@ -32,7 +33,7 @@ const tables = (over: Partial<LevelTables> = {}): LevelTables => ({
     missions: new Uint8Array(),
     ...over,
 });
-const noMissions: MissionMap = { missionCount: 0, entries: [], placedVehicles: new Set() };
+const noMissions: MissionMap = { missionCount: 0, described: [], entries: [], placedVehicles: new Set() };
 const labels = (pins: MapLandmark[]) => pins.map(p => p.label);
 
 describe("Body Harvest's pins", () => {
@@ -76,6 +77,7 @@ describe("Body Harvest's pins", () => {
         const t = tables({ vehicleStarts: [start(9, 1, 2, 50, -3, 4)] });
         const missions: MissionMap = {
             missionCount: 3,
+            described: [false, false, false],
             entries: [
                 { mission: 0, scanner: false, object: { kind: 'building', index: 7 } },
                 /* the same building again for the scanner: one pin */
@@ -101,6 +103,7 @@ describe("Body Harvest's pins", () => {
     it('pins a building once for each mission that marks it', () => {
         const missions: MissionMap = {
             missionCount: 2,
+            described: [false, false],
             entries: [
                 { mission: 0, scanner: false, object: { kind: 'building', index: 7 } },
                 { mission: 1, scanner: true, object: { kind: 'building', index: 7 } },
@@ -140,7 +143,8 @@ describe("Body Harvest's pins", () => {
  * Against the player's own ROM, when given (BH_ROM=<US .z64>; nothing from it is committed): the
  * tables walk to where the loader's own checks pass, the mission streams parse to the decomp's
  * counts (docs/mission-data-runtime.md: 23, 24, 23, 22 and 24 missions; 3, 2, 9, 12 and 4 map
- * entries), and every pin lands on the drawing.
+ * entries; no mission with text of its own, so no titles to extract), and every pin lands on the
+ * drawing.
  */
 const ROM_PATH = process.env.BH_ROM;
 
@@ -160,6 +164,8 @@ describe.runIf(ROM_PATH)("a Body Harvest US ROM's pins", () => {
             return {
                 id,
                 missions: m.missionCount,
+                /* no mission has text of its own: nothing to extract as a title */
+                described: m.described.filter(Boolean).length,
                 mapEntries: m.entries.length,
                 starts: t.vehicleStarts.length,
                 placed: m.placedVehicles.size,
@@ -172,11 +178,11 @@ describe.runIf(ROM_PATH)("a Body Harvest US ROM's pins", () => {
         });
         /* starts include Adam's slot 0; vehicles leave out him, lock category 2, those on a path and the mission-placed */
         expect(census).toEqual([
-            { id: 'greece', missions: 23, mapEntries: 3, starts: 90, placed: 1, vehicles: 82, onPath: 3, opensLater: 7, signposts: 32, targets: 3 },
-            { id: 'java', missions: 24, mapEntries: 2, starts: 84, placed: 1, vehicles: 82, onPath: 1, opensLater: 5, signposts: 27, targets: 1 },
-            { id: 'america', missions: 23, mapEntries: 9, starts: 83, placed: 0, vehicles: 82, onPath: 0, opensLater: 4, signposts: 32, targets: 4 },
-            { id: 'siberia', missions: 22, mapEntries: 12, starts: 55, placed: 1, vehicles: 49, onPath: 0, opensLater: 8, signposts: 10, targets: 9 },
-            { id: 'comet', missions: 24, mapEntries: 4, starts: 1, placed: 0, vehicles: 0, onPath: 0, opensLater: 0, signposts: 0, targets: 4 },
+            { id: 'greece', missions: MISSION_COUNTS.greece, described: 0, mapEntries: 3, starts: 90, placed: 1, vehicles: 82, onPath: 3, opensLater: 7, signposts: 32, targets: 3 },
+            { id: 'java', missions: MISSION_COUNTS.java, described: 0, mapEntries: 2, starts: 84, placed: 1, vehicles: 82, onPath: 1, opensLater: 5, signposts: 27, targets: 1 },
+            { id: 'america', missions: MISSION_COUNTS.america, described: 0, mapEntries: 9, starts: 83, placed: 0, vehicles: 82, onPath: 0, opensLater: 4, signposts: 32, targets: 4 },
+            { id: 'siberia', missions: MISSION_COUNTS.siberia, described: 0, mapEntries: 12, starts: 55, placed: 1, vehicles: 49, onPath: 0, opensLater: 8, signposts: 10, targets: 9 },
+            { id: 'comet', missions: MISSION_COUNTS.comet, described: 0, mapEntries: 4, starts: 1, placed: 0, vehicles: 0, onPath: 0, opensLater: 0, signposts: 0, targets: 4 },
         ]);
     });
 });

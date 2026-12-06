@@ -22,11 +22,24 @@ export function wordToFlagSet(word: number): number[] {
     return Array.from({ length: WORD_BYTES }, (_, i) => (word >>> (i * BITS_PER_BYTE)) & 0xff);
 }
 
-const missionBit = (set: string, mission: number): Condition => ({
-    bit: { set, index: mission >> 3, mask: 1 << (mission & (BITS_PER_BYTE - 1)) },
-});
+const byteOf = (mission: number) => mission >> 3;
+const maskOf = (mission: number) => 1 << (mission & (BITS_PER_BYTE - 1));
 
-/** Mission `mission` (its ordinal from 0) is over: completed or failed. Unknown while the words aren't read. */
+/** Mission `mission` (its ordinal from 0) has its bit set in a word. Unknown while the words aren't read. */
+export const missionBit = (set: string, mission: number): Condition => ({ bit: { set, index: byteOf(mission), mask: maskOf(mission) } });
+
+/** Mission `mission` is over: completed or failed. */
 export function missionFinished(mission: number): Condition {
     return { any: [missionBit(MISSION_SETS.completed, mission), missionBit(MISSION_SETS.failed, mission)] };
+}
+
+/** The missions below `count` whose bit a streamed word sets; undefined while the word isn't read. */
+export function missionsSet(word: readonly number[] | undefined, count: number): number[] | undefined {
+    if (word === undefined) return undefined;
+    return Array.from({ length: count }, (_, m) => m).filter(m => {
+        const byte = word[byteOf(m)];
+        /* the source streams all four bytes: a shorter set isn't the word */
+        if (byte === undefined) throw new Error(`Body Harvest: a mission word of ${word.length} bytes has no bit for mission ${m}`);
+        return (byte & maskOf(m)) !== 0;
+    });
 }

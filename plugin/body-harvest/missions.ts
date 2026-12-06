@@ -29,6 +29,8 @@ export interface MapEntry {
 
 export interface MissionMap {
     missionCount: number;
+    /** per mission, in stream order: whether a text slot holds text of its own (not a placeholder) */
+    described: boolean[];
     /** every AC/AE entry, in stream order */
     entries: MapEntry[];
     /** vehicle slots any 9C command names */
@@ -122,15 +124,28 @@ function readObject(s: Stream): MissionObject {
     }
 }
 
-/* text bytes are the publisher's: stepped over, never kept */
-function skipText(s: Stream): void {
-    while (s.peek() === TEXT) {
+/* a slot starting 6E (the "n" of the ROM's placeholder "no description") shows no text of its own;
+ * nor does a completion or failure slot (1, 2) starting 64, which asks for the default message */
+const NO_DESCRIPTION = 0x6e;
+const DEFAULT_MESSAGE = 0x64;
+const DEFAULT_MESSAGE_SLOTS = new Set([1, 2]);
+const ownText = (slot: number, first: number) => first !== NO_DESCRIPTION && !(first === DEFAULT_MESSAGE && DEFAULT_MESSAGE_SLOTS.has(slot));
+
+/*
+ * Text bytes are the publisher's: stepped over, never kept. Returns whether any slot holds text of
+ * its own, so a level whose missions have none is known to have no titles to extract.
+ */
+function skipText(s: Stream): boolean {
+    let described = false;
+    for (let slot = 0; s.peek() === TEXT; slot++) {
         s.take();
+        if (ownText(slot, s.peek())) described = true;
         /* a slot holds at least one character, whatever its value */
         do {
             if (TEXT_ESCAPES.has(s.take())) s.take();
         } while (!TEXT_ENDS.has(s.peek()) && s.peek() !== TEXT);
     }
+    return described;
 }
 
 function readObjectTest(s: Stream): void {
@@ -214,11 +229,12 @@ export function readMissionMap(bytes: Uint8Array): MissionMap {
     const s = new Stream(bytes);
     const entries: MapEntry[] = [];
     const placedVehicles = new Set<number>();
+    const described: boolean[] = [];
     skipHeader(s);
     let mission = 0;
     while (s.peek() !== END) {
         if (mission === MAX_MISSIONS) throw new Error(`Body Harvest: the mission stream holds more than ${MAX_MISSIONS} missions`);
-        skipText(s);
+        described.push(skipText(s));
         while (s.peek() === MAP_ENTRY || s.peek() === SCANNER_ENTRY) {
             const scanner = s.take() === SCANNER_ENTRY;
             entries.push({ mission, scanner, object: readObject(s) });
@@ -227,5 +243,5 @@ export function readMissionMap(bytes: Uint8Array): MissionMap {
         readCommandLists(s, placedVehicles);
         mission++;
     }
-    return { missionCount: mission, entries, placedVehicles };
+    return { missionCount: mission, described, entries, placedVehicles };
 }
