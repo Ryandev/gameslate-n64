@@ -80,7 +80,8 @@ describe('the cash and context pad pins (map.ts)', () => {
         triangles: [flat(0)],
         objects: [],
         water: [],
-        spawns: [{ index: 0, x: 100, y: 0, z: 100 }],
+        /* the training area's scenes start at points 0, 0 and 6 (chapters.ts) */
+        spawns: Array.from({ length: 7 }, (_, index) => ({ index, x: 100 + index * 10, y: 0, z: 100 })),
         cash: [
             { index: 4, x: 200, y: 0, z: 100, removed: true, scriptId: 9 },
             { index: 7, x: 200, y: 0, z: 100, removed: true, scriptId: 12 },
@@ -116,13 +117,13 @@ describe('the cash and context pad pins (map.ts)', () => {
     });
 
     it("marks a spot taken by its task's done bit only when a task brings out every record there", () => {
-        expect(pins.filter(p => p.collectedBy !== undefined).map(p => [p.id, p.collectedBy])).toEqual([['cash-5', taskDone(0x09)]]);
+        expect(pins.filter(p => p.category === PIN_CATEGORIES.cash && p.collectedBy !== undefined).map(p => [p.id, p.collectedBy])).toEqual([['cash-5', taskDone(0x09)]]);
     });
 
     it('draws every cash and context pin inside the drawing, one off the floor included', () => {
         if (!map || !layer) throw new Error('no map');
         const pinned = pins.filter(p => p.category !== undefined);
-        expect(pinned.length).toBe(7);
+        expect(pinned.length).toBe(9);
         for (const l of pinned) {
             const p = worldToMapPoint(layer, { x: l.world[0], y: l.world[1], z: l.world[2], headingDeg: 0 });
             expect([l.id, p.u >= 0 && p.u <= map.viewBox[0] + 1e-6 && p.v >= 0 && p.v <= map.viewBox[1] + 1e-6]).toEqual([l.id, true]);
@@ -131,7 +132,24 @@ describe('the cash and context pad pins (map.ts)', () => {
 
     it('declares every category it pins in, and no other', () => {
         expect(conkerPack.catalogue.pinCategories?.map(c => c.id).sort()).toEqual(Object.values(PIN_CATEGORIES).sort());
-        expect(new Set(pins.flatMap(p => (p.category ? [p.category] : []))).size).toBe(2);
+        expect(new Set(pins.flatMap(p => (p.category ? [p.category] : []))).size).toBe(3);
+    });
+
+    it("pins each point a scene starts at as an objective, reached by the scenes' bits", () => {
+        expect(pins.filter(p => p.category === PIN_CATEGORIES.sceneStarts).map(({ id, label, world, kind, collectedBy }) => ({ id, label, world, kind, collectedBy }))).toEqual([
+            { id: 'scene-start-0', label: 'Scene start: The training area, scenes 1, 2', world: [100, 0, 100], kind: 'objective', collectedBy: { all: [taskDone(0x00), taskDone(0x04)] } },
+            { id: 'scene-start-6', label: 'Scene start: The training area, scene 3', world: [160, 0, 100], kind: 'objective', collectedBy: taskDone(0x06) },
+        ]);
+    });
+
+    it('pins no scene start in a level no scene starts in, and takes a point past the level as its first, as the game does', () => {
+        const none = levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, level).location.map?.layers[0]?.landmarks ?? [];
+        expect(none.some(p => p.category === PIN_CATEGORIES.sceneStarts)).toBe(false);
+        const short = levelToLocation({ id: 'training', name: 'the training area', level: C.LEVEL_W1_TRAINING }, { ...level, spawns: level.spawns.slice(0, 2) }).location.map?.layers[0]?.landmarks ?? [];
+        expect(short.filter(p => p.category === PIN_CATEGORIES.sceneStarts).map(p => [p.id, p.world])).toEqual([
+            ['scene-start-0', [100, 0, 100]],
+            ['scene-start-6', [100, 0, 100]],
+        ]);
     });
 
     it('pins every context zone, saying which start off', () => {

@@ -114,6 +114,8 @@ export const conkerPack: GamePack = {
         pinCategories: [
             { id: PIN_CATEGORIES.cash, label: 'Cash', shownByDefault: true, icon: 'bonus' },
             { id: PIN_CATEGORIES.contextPads, label: 'Context pads', shownByDefault: true, icon: 'switch' },
+            /* where later scenes of the story start: off until the player asks */
+            { id: PIN_CATEGORIES.sceneStarts, label: 'Scene starts', shownByDefault: false, icon: 'flag' },
         ],
         variants: [{ id: 'multiplayer', label: 'Multiplayer' }],
     },

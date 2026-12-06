@@ -417,7 +417,7 @@ describe("a Conker level's map (map.ts)", () => {
             { index: 2, x: 500, y: 0, z: 2000 },
         ],
     );
-    const { drawing, location } = levelToLocation({ id: 'training', name: 'the training area', level: C.LEVEL_W1_TRAINING }, LEVEL);
+    const { drawing, location } = levelToLocation({ id: 'training', name: 'the training area', level: C.LEVEL__W3_ED_TEST }, LEVEL);
     const map = location.map;
     const layer = map?.layers[0];
     if (!map || !layer) throw new Error('no map');
@@ -452,13 +452,13 @@ describe("a Conker level's map (map.ts)", () => {
     });
 
     it('adds corners on the drawing to a level with fewer than three spawn points', () => {
-        const { location: few } = levelToLocation({ id: 'x', name: 'X', level: C.LEVEL_W1_TRAINING }, level([flat(0)], [{ index: 0, x: 10, y: 0, z: 10 }]));
+        const { location: few } = levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, level([flat(0)], [{ index: 0, x: 10, y: 0, z: 10 }]));
         expect(few.map?.layers[0]?.landmarks.map(l => l.kind)).toEqual(['entry', 'calibration', 'calibration']);
     });
 
     it('draws floors low to high in four bands, hazards over their band, walls as lines, and no ceilings', () => {
         const triangles = [flat(300), flat(0), tri(DOWN), flat(100, 0, 0x0e), flat(200), flat(100), tri([[0, 0, 0], [100, 0, 0], [0, 100, 0]])];
-        const { drawing: d } = levelToLocation({ id: 'x', name: 'X', level: C.LEVEL_W1_TRAINING }, level(triangles));
+        const { drawing: d } = levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, level(triangles));
         expect(d.layers.map(l => [l.fill ?? l.stroke, l.paths.length])).toEqual([
             [BANDS[0], 1],
             [HAZARD, 1],
@@ -471,7 +471,7 @@ describe("a Conker level's map (map.ts)", () => {
 
     it('keeps to two layers a band however hazards and floors interleave', () => {
         const striped = Array.from({ length: 400 }, (_, i) => flat(i, 0, i % 2 === 0 ? 0x0e : 0));
-        const { drawing: d } = levelToLocation({ id: 'x', name: 'X', level: C.LEVEL_W1_TRAINING }, level(striped));
+        const { drawing: d } = levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, level(striped));
         expect(d.layers.map(l => [l.fill, l.paths.length])).toEqual(BANDS.flatMap(b => [[b, 50], [HAZARD, 50]]));
     });
 
@@ -481,19 +481,19 @@ describe("a Conker level's map (map.ts)", () => {
             [100, 0, 5000],
             [0, 0, 5100],
         ];
-        const alone = levelToLocation({ id: 'x', name: 'X', level: C.LEVEL_W1_TRAINING }, level([flat(0)])).drawing;
-        expect(levelToLocation({ id: 'x', name: 'X', level: C.LEVEL_W1_TRAINING }, level([flat(0), tri(far)])).drawing.height).toBe(alone.height);
+        const alone = levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, level([flat(0)])).drawing;
+        expect(levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, level([flat(0), tri(far)])).drawing.height).toBe(alone.height);
         /* a water prop's surface is drawn, so it widens the frame; a zone isn't */
         const props = level([flat(0)], [], [{ source: 'prop', outline: far }]);
-        expect(levelToLocation({ id: 'x', name: 'X', level: C.LEVEL_W1_TRAINING }, props).drawing.height).toBeGreaterThan(alone.height);
+        expect(levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, props).drawing.height).toBeGreaterThan(alone.height);
         const zones = level([flat(0)], [], [{ source: 'zone', zone: { ...ZONE, kind: ZONE_BOX, pos: [50, -100, 5050], size: [50, 100, 50] }, surface: 0 }]);
-        expect(levelToLocation({ id: 'x', name: 'X', level: C.LEVEL_W1_TRAINING }, zones).drawing.height).toBe(alone.height);
+        expect(levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, zones).drawing.height).toBe(alone.height);
     });
 
     it('draws a floor under water as water, under the ground of its band, and a water prop at its surface', () => {
         const surface: WaterSurface = { source: 'prop', outline: [[0, 50, 0], [0, 50, 100], [100, 50, 0]] };
         const dry = [10, 60, 100, 110, 200, 210].map(y => flat(y, 900));
-        const { drawing: d } = levelToLocation({ id: 'x', name: 'X', level: C.LEVEL_W1_TRAINING }, level([flat(0), ...dry], [], [surface]));
+        const { drawing: d } = levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, level([flat(0), ...dry], [], [surface]));
         /* eight fills, two a band: the floor under the surface (water) and ground at 10, the surface and ground at 60, … */
         expect(d.layers.map(l => [l.fill, l.paths.length])).toEqual([
             [WATER_FILL, 1],
@@ -523,7 +523,7 @@ describe("a Conker level's map (map.ts)", () => {
     });
 
     it('draws a level whose only floor is water', () => {
-        const { drawing: d } = levelToLocation({ id: 'x', name: 'X', level: C.LEVEL_W1_TRAINING }, level([flat(0, 0, 8)]));
+        const { drawing: d } = levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, level([flat(0, 0, 8)]));
         expect(d.layers.map(l => l.fill)).toEqual([WATER_FILL]);
     });
 
@@ -532,13 +532,13 @@ describe("a Conker level's map (map.ts)", () => {
         const kinds = (water: WaterSurface[], material = 0) => levelSurfaces([flat(0, 0, material), flat(0, 900)], water, []).map(s => s.kind);
         expect(kinds([], 8)).toEqual(['water', 'floor']);
         expect(kinds([deep])).toEqual(['water', 'floor']);
-        const { drawing: d } = levelToLocation({ id: 'x', name: 'X', level: C.LEVEL_W1_TRAINING }, level([flat(0, 900)], [], [deep]));
+        const { drawing: d } = levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, level([flat(0, 900)], [], [deep]));
         expect(d.layers.map(l => l.fill)).toEqual([BANDS[0]]);
     });
 
     it("draws the objects' floors with the mesh's, by height, hazards and walls alike, and bounds the drawing by them", () => {
         const objects = [flat(300, 0, 0x0e), flat(200), tri([[0, 0, 0], [100, 0, 0], [0, 100, 0]]), tri(DOWN)];
-        const { drawing: d } = levelToLocation({ id: 'x', name: 'X', level: C.LEVEL_W1_TRAINING }, level([flat(0), flat(100)], [], [], objects));
+        const { drawing: d } = levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, level([flat(0), flat(100)], [], [], objects));
         expect(d.layers.map(l => [l.fill ?? l.stroke, l.paths.length])).toEqual([
             [BANDS[0], 1],
             [BANDS[1], 1],
@@ -546,9 +546,9 @@ describe("a Conker level's map (map.ts)", () => {
             [HAZARD, 1],
             ['#e2e8f0', 1],
         ]);
-        const alone = levelToLocation({ id: 'x', name: 'X', level: C.LEVEL_W1_TRAINING }, level([flat(0)])).drawing;
+        const alone = levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, level([flat(0)])).drawing;
         const far = level([flat(0)], [], [], [tri([[0, 0, 5000], [0, 0, 5100], [100, 0, 5000]])]);
-        expect(levelToLocation({ id: 'x', name: 'X', level: C.LEVEL_W1_TRAINING }, far).drawing.height).toBeGreaterThan(alone.height);
+        expect(levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, far).drawing.height).toBeGreaterThan(alone.height);
     });
 
     it("draws an object's floor under water as water, but lets no object ceiling shut a water prop out", () => {
@@ -560,7 +560,7 @@ describe("a Conker level's map (map.ts)", () => {
     });
 
     it('refuses a level with no floor', () => {
-        expect(() => levelToLocation({ id: 'x', name: 'X', level: C.LEVEL_W1_TRAINING }, level([tri(DOWN), tri([[0, 0, 0], [100, 0, 0], [0, 100, 0]])]))).toThrow(/x: no floor to draw/);
+        expect(() => levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, level([tri(DOWN), tri([[0, 0, 0], [100, 0, 0], [0, 100, 0]])]))).toThrow(/x: no floor to draw/);
     });
 });
 

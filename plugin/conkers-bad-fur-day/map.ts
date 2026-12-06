@@ -4,6 +4,7 @@ import { affineOf, padWithCalibration, projectionFor, svgAt, type Projection, ty
 import type { ConkerTriangle, Vec3 } from './collision.js';
 import type { CashRecord, ConkerLevelData, ContextPad, SpawnPoint } from './level-reader.js';
 import { cashTakenBy } from './cash.js';
+import { CHAPTERS, taskDone, type ConkerChapter } from './chapters.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { facesDown, waterHeightAt } from './under-water.js';
 import type { WaterSurface } from './water.js';
@@ -194,6 +195,41 @@ function cashLandmarks(level: number, cash: readonly CashRecord[]): MapLandmark[
     });
 }
 
+/*
+ * A pin per spawn point a scene of the Chapters menu starts at (chapters.ts): save_startListSelection
+ * puts Conker at the scene task's spawn point with no link followed. Reached once the menu lists the
+ * scene (its task's bit); a point several scenes start at is reached once all are. These are where
+ * scenes start, not where their goals are done: the goals are tested in the task scripts.
+ */
+function sceneStartLandmarks(level: number, spawns: readonly SpawnPoint[]): MapLandmark[] {
+    const here = new Map<number, { chapter: ConkerChapter; number: number; task: number }[]>();
+    for (const chapter of CHAPTERS)
+        chapter.scenes.forEach((s, i) => {
+            if (s.level === level) here.set(s.spawn, [...(here.get(s.spawn) ?? []), { chapter, number: i + 1, task: s.task }]);
+        });
+    return [...here].map(([spawn, scenes]) => {
+        /* player_getSpawnPoint takes an index past the level's points as 0 */
+        const point = spawns[spawn] ?? spawns[0];
+        if (!point) throw new Error(`level ${level}: a scene starts at spawn point ${spawn} of none`);
+        const named = [...new Set(scenes.map(s => s.chapter))].map(ch => {
+            const numbers = scenes.filter(s => s.chapter === ch).map(s => s.number);
+            return `${ch.title}, scene${numbers.length > 1 ? 's' : ''} ${numbers.join(', ')}`;
+        });
+        const done = scenes.map(s => taskDone(s.task));
+        const [only] = done;
+        if (!only) throw new Error(`level ${level}: a scene start with no scenes`);
+        return {
+            id: `scene-start-${spawn}`,
+            label: `Scene start: ${named.join('; ')}`,
+            world: [point.x, point.y, point.z],
+            kind: 'objective',
+            category: PIN_CATEGORIES.sceneStarts,
+            collectedBy: done.length === 1 ? only : { all: done },
+            context: 'The Chapters menu starts the scene here. Reached once the menu lists it.',
+        };
+    });
+}
+
 /* A pin per context zone, at its base: where B does something. */
 const contextLandmarks = (pads: readonly ContextPad[]): MapLandmark[] =>
     pads.map(p => ({
@@ -233,7 +269,7 @@ export function levelToLocation(place: { id: string; name: string; level: number
                         affine: affineOf(p),
                         headingOffsetDeg: HEADING_OFFSET_DEG,
                         headingSign: HEADING_SIGN,
-                        landmarks: padWithCalibration(p, [...entranceLandmarks(level.spawns), ...cashLandmarks(place.level, level.cash), ...contextLandmarks(level.contextPads)]),
+                        landmarks: padWithCalibration(p, [...entranceLandmarks(level.spawns), ...cashLandmarks(place.level, level.cash), ...contextLandmarks(level.contextPads), ...sceneStartLandmarks(place.level, level.spawns)]),
                     },
                 ],
             },

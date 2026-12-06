@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { checkCatalogue, evaluate, getActiveChips, type GameState } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readRom } from '../rom.js';
-import { CONSTANTS as C, SYMBOLS } from './addresses.js';
+import { CONSTANTS as C, SIZES, SYMBOLS } from './addresses.js';
 import { CHAPTERS, chapterOfLevel, SCENE_COUNT, TASK_BYTES } from './chapters.js';
 import { levelReader, type ConkerLevelData } from './level-reader.js';
 import { LEVELS } from './levels.js';
@@ -107,6 +107,9 @@ const SCENE_ENTRY_BYTES = 20;
 const DEPENDENCY_AT = 0x12;
 const MANIFEST_ENTRY_BYTES = 0x14;
 const MANIFEST_LEVEL_AT = 8;
+/* ResourceDescriptor.packedSpawnPoint, of which script_getTaskSpawnPoint takes the low 12 bits */
+const MANIFEST_SPAWN_AT = 10;
+const SPAWN_INDEX_MASK = 0xfff;
 /* gTaskManifest and gMenuListCategorySizes, in the game data segment (symbol_addrs.us.txt) */
 const TASK_MANIFEST = 0x80087430;
 const MENU_LIST_CATEGORY_SIZES = 0x800ab804;
@@ -136,7 +139,7 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         read = levelReader(tree, groupedDefaults(readOf(rom)));
     }, 120_000);
 
-    it("lists the Chapters menu's scenes: each one's task and level as the ROM has them", () => {
+    it("lists the Chapters menu's scenes: each one's task, level and spawn point as the ROM has them", () => {
         if (!tree) throw new Error('no ROM');
         const v = new DataView(data.buffer, data.byteOffset, data.byteLength);
         const inData = (vram: number) => vram - SYMBOLS.gLevelAssetLists;
@@ -148,7 +151,13 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
                 if (!e || e.length !== SCENE_ENTRY_BYTES) throw new Error(`${ch.slug}: a scene entry of ${e?.length} bytes`);
                 const ev = new DataView(e.buffer, e.byteOffset, e.byteLength);
                 const task = ev.getUint16(DEPENDENCY_AT);
-                return { task, level: v.getUint16(inData(TASK_MANIFEST) + task * MANIFEST_ENTRY_BYTES + MANIFEST_LEVEL_AT) };
+                const entry = inData(TASK_MANIFEST) + task * MANIFEST_ENTRY_BYTES;
+                const spawn = v.getUint16(entry + MANIFEST_SPAWN_AT) & SPAWN_INDEX_MASK;
+                const level = v.getUint16(entry + MANIFEST_LEVEL_AT);
+                /* player_getSpawnPoint takes an index past the level's points as 0: the US ROM has none */
+                const points = tree?.file(C.ROM_BANK_0C, level, 6)?.length ?? 0;
+                expect([ch.slug, task, spawn < points / SIZES.SpawnPoint]).toEqual([ch.slug, task, true]);
+                return { task, level, spawn };
             });
             expect([ch.slug, fromRom]).toEqual([ch.slug, ch.scenes]);
         });
