@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C } from './addresses.js';
 import {
+    capacityCounter,
     CAULDRON_PAIRS,
     CHEATO_CODES,
     FORMS,
@@ -83,19 +84,20 @@ describe('Banjo-Kazooie lair tables', () => {
 
     it("enters Cheato's codes at FILEPROG_BE on, doubling 100 eggs, 50 red and 10 gold feathers", () => {
         expect(CHEATO_CODES.map(c => c.enteredFlag)).toEqual([C.FILEPROG_BE_CHEATO_BLUEEGGS, C.FILEPROG_BE_CHEATO_BLUEEGGS + 1, C.FILEPROG_BE_CHEATO_BLUEEGGS + 2]);
-        expect(CHEATO_CODES.map(c => [c.capacityCounter, c.capacity])).toEqual([
+        expect(CHEATO_CODES.map(c => [capacityCounter(c), c.capacity])).toEqual([
             ['eggsMax', 100],
             ['redFeathersMax', 50],
             ['goldFeathersMax', 10],
         ]);
     });
 
-    it('pairs each warp cauldron with its partner (setup field - 1, xor 1), less the unused fourth pair', () => {
-        for (const p of CAULDRON_PAIRS) {
-            const [a, b] = p.progressFlags.map(f => f - C.FILEPROG_49_PINK_CAULDRON_1_ACTIVE);
-            expect(a !== undefined && (a ^ 1) === b && a % 2 === 0).toBe(true);
-        }
-        expect(CAULDRON_PAIRS.flatMap(p => p.progressFlags)).toEqual([0x49, 0x4a, 0x4b, 0x4c, 0x4d, 0x4e, 0x51, 0x52]);
+    it('pairs each warp cauldron with its partner (selector - 1, xor 1), less the never-placed fifth pair', () => {
+        expect(CAULDRON_PAIRS.map(p => p.progressFlags)).toEqual([
+            [0x49, 0x4a],
+            [0x4b, 0x4c],
+            [0x4d, 0x4e],
+            [0x51, 0x52],
+        ]);
     });
 
     it('gives each lair route its own bit and id', () => {

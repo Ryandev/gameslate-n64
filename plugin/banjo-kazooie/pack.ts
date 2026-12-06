@@ -3,6 +3,7 @@ import { CONSTANTS as C } from './addresses.js';
 import { HONEYCOMBS, JIGGIES } from './collectibles.js';
 import { BK_PLACES, getLevel, NOTE_LEVELS } from './maps.js';
 import {
+    capacityCounter,
     CAULDRON_PAIRS,
     cauldronFlag,
     CHEATO_CODES,
@@ -182,12 +183,10 @@ export const bkPack: GamePack = {
             { id: 'health', label: 'Honeycombs', role: 'health', max: 'healthMax' },
             { id: 'healthMax', label: 'Honeycomb health', max: HEALTH_CHEAT_MAX },
             { id: 'lives', label: 'Lives' },
-            { id: 'eggs', label: 'Eggs', max: 'eggsMax' },
-            { id: 'eggsMax', label: 'Egg capacity' },
-            { id: 'redFeathers', label: 'Red feathers', max: 'redFeathersMax' },
-            { id: 'redFeathersMax', label: 'Red feather capacity' },
-            { id: 'goldFeathers', label: 'Gold feathers', max: 'goldFeathersMax' },
-            { id: 'goldFeathersMax', label: 'Gold feather capacity' },
+            ...CHEATO_CODES.flatMap(c => [
+                { id: c.counter, label: c.label, max: capacityCounter(c) },
+                { id: capacityCounter(c), label: c.capacityLabel },
+            ]),
             { id: 'jinjos', label: 'Jinjos', max: JINJOS_PER_LEVEL },
             ...JINJO_COLOURS.map(j => ({ id: jinjoCounter(j.slug), label: j.label, max: 1 })),
             { id: 'air', label: 'Air' },

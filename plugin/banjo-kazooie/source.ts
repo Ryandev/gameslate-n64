@@ -5,6 +5,7 @@ import { CONSTANTS as C, SYMBOLS as S } from './addresses.js';
 import { HONEYCOMBS, JIGGIES } from './collectibles.js';
 import { NOTE_LEVELS, placeByMapId, type BkPlace } from './maps.js';
 import {
+    capacityCounter,
     CAULDRON_PAIRS,
     cauldronFlag,
     CHEATO_CODES,
@@ -207,7 +208,7 @@ export function saveCounters(raw: BkRaw): Record<string, number> {
         puzzlesDone: PUZZLES.filter(p => puzzlePiecesPlaced(raw.progressFlags, p) === p.pieces).length,
         worldsOpen: WORLD_ENTRANCES.filter(w => progressBit(raw.progressFlags, w.progressFlag)).length,
     };
-    for (const c of CHEATO_CODES) counters[c.capacityCounter] = progressBit(raw.progressFlags, c.enteredFlag) ? c.capacity * 2 : c.capacity;
+    for (const c of CHEATO_CODES) counters[capacityCounter(c)] = progressBit(raw.progressFlags, c.enteredFlag) ? c.capacity * 2 : c.capacity;
     for (const level of NOTE_LEVELS) counters[notesCounter(level.slug)] = noteScore(raw, level.id);
     for (const p of PUZZLES) counters[puzzleCounter(p)] = puzzlePiecesPlaced(raw.progressFlags, p);
     return counters;

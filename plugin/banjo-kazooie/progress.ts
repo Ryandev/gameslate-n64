@@ -106,8 +106,11 @@ export interface BkCheatoCode {
     progressFlag: number;
     /** entered at the sandcastle */
     enteredFlag: number;
-    /** the counter holding what the item can be carried up to: `capacity`, doubled once entered */
-    capacityCounter: string;
+    /** the counter of what it doubles, its label, and its capacity's label (`capacityCounter`) */
+    counter: 'eggs' | 'redFeathers' | 'goldFeathers';
+    label: string;
+    capacityLabel: string;
+    /** what the item can be carried up to before the code is entered; doubled once it is */
     capacity: number;
 }
 
@@ -117,7 +120,9 @@ export const CHEATO_CODES: readonly BkCheatoCode[] = [
         effect: 'egg capacity',
         progressFlag: C.FILEPROG_AD_CHEATO_BLUEEGGS_UNLOCKED,
         enteredFlag: C.FILEPROG_BE_CHEATO_BLUEEGGS,
-        capacityCounter: 'eggsMax',
+        counter: 'eggs',
+        label: 'Eggs',
+        capacityLabel: 'Egg capacity',
         capacity: 100,
     },
     {
@@ -125,7 +130,9 @@ export const CHEATO_CODES: readonly BkCheatoCode[] = [
         effect: 'red feather capacity',
         progressFlag: C.FILEPROG_AE_CHEATO_REDFEATHERS_UNLOCKED,
         enteredFlag: C.FILEPROG_BF_CHEATO_REDFEATHERS,
-        capacityCounter: 'redFeathersMax',
+        counter: 'redFeathers',
+        label: 'Red feathers',
+        capacityLabel: 'Red feather capacity',
         capacity: 50,
     },
     {
@@ -133,7 +140,9 @@ export const CHEATO_CODES: readonly BkCheatoCode[] = [
         effect: 'gold feather capacity',
         progressFlag: C.FILEPROG_AF_CHEATO_GOLDFEATHERS_UNLOCKED,
         enteredFlag: C.FILEPROG_C0_CHEATO_GOLDFEATHERS,
-        capacityCounter: 'goldFeathersMax',
+        counter: 'goldFeathers',
+        label: 'Gold feathers',
+        capacityLabel: 'Gold feather capacity',
         capacity: 10,
     },
 ];
@@ -194,11 +203,12 @@ export const LAIR_ROUTES: ReadonlyArray<{ slug: string; title: string; progressF
 export const DOOR_OF_GRUNTY_FLAG = C.FILEPROG_E2_DOOR_OF_GRUNTY_OPEN;
 
 /*
- * The warp cauldrons, two to a pair: each sets FILEPROG_49 + (its setup field - 1) once Banjo
+ * The warp cauldrons, two to a pair: each sets FILEPROG_49 + (its setup selector - 1) once Banjo
  * wakes it (cauldron.c, chWarpCauldron_getFileProgressFlagIndex), and one warps to its partner
- * (field - 1 xor 1) only once that one is awake too (marker.c). The fourth pair's bits
- * (FILEPROG_4F, FILEPROG_50) are named unused in the decomp. Pairs are numbered, not coloured:
- * the enum's colour names haven't been checked against the game.
+ * (selector - 1 xor 1) only once that one is awake too (marker.c). cauldron.c's tint table has a
+ * fifth row, for selectors 7 and 8 (FILEPROG_4F, FILEPROG_50), but no setup file places a
+ * cauldron with either (map.test.ts's ROM census), so the game has four pairs. Pairs are
+ * numbered, not coloured: the enum's colour names haven't been checked against the game.
  */
 export const CAULDRON_PAIRS: ReadonlyArray<{ slug: string; progressFlags: readonly [number, number] }> = [
     { slug: 'pair-1', progressFlags: [C.FILEPROG_49_PINK_CAULDRON_1_ACTIVE, C.FILEPROG_4A_PINK_CAULDRON_2_ACTIVE] },
@@ -249,6 +259,8 @@ export function getForm(id: number) {
 export const noteDoorFlag = (d: BkNoteDoor) => `note_door_${d.notes}`;
 export const puzzleCounter = (p: BkPuzzle) => `puzzle_${p.slug}`;
 export const cheatoFlag = (slug: string) => `cheato_${slug}`;
+/** the counter holding what a code's item can be carried up to */
+export const capacityCounter = (c: BkCheatoCode) => `${c.counter}Max`;
 export const cheatoEnteredFlag = (slug: string) => `cheato_entered_${slug}`;
 export const worldOpenFlag = (slug: string) => `world_open_${slug}`;
 export const lairRouteFlag = (slug: string) => `lair_${slug}`;

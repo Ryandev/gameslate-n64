@@ -150,17 +150,18 @@ describe('Banjo-Kazooie lair progress', () => {
         /* the third water switch's level, which drains; a world's opening cutscene seen; the unused cauldrons */
         [0x27, undefined],
         [0x28, undefined],
-        [0x4f, undefined],
-        [0x50, undefined],
+        [C.FILEPROG_4F_UNUSED_CAULDRON_1_ACTIVE, undefined],
+        [C.FILEPROG_50_UNUSED_CAULDRON_2_ACTIVE, undefined],
     ])('reads progress bit %i as %s, and nothing else', (bit, flag) => {
         expect(opened({ ...RAW, progressFlags: withProgress([bit]) })).toEqual(flag === undefined ? [] : [flag]);
     });
 
-    const missionStatus = (id: string, bits: readonly number[], scene: Partial<BkRaw> = {}) => {
+    const getMission = (id: string) => {
         const mission = bkPack.catalogue.missions.find(m => m.id === id);
         if (!mission) throw new Error(`no mission ${id}`);
-        return evaluate(mission.done, bkState({ ...RAW, ...scene, progressFlags: withProgress(bits) }, 0));
+        return mission;
     };
+    const missionStatus = (id: string, bits: readonly number[]) => evaluate(getMission(id).done, bkState({ ...RAW, progressFlags: withProgress(bits) }, 0));
     const ALL_WORLDS = [0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39];
 
     it.each([
@@ -189,8 +190,28 @@ describe('Banjo-Kazooie lair progress', () => {
         ['given by Cheato only', [C.FILEPROG_AE_CHEATO_REDFEATHERS_UNLOCKED], 'unmet'],
         ['given and entered', [C.FILEPROG_AE_CHEATO_REDFEATHERS_UNLOCKED, C.FILEPROG_BF_CHEATO_REDFEATHERS], 'met'],
         ["another code's entered", [C.FILEPROG_BE_CHEATO_BLUEEGGS, C.FILEPROG_C0_CHEATO_GOLDFEATHERS], 'unmet'],
+        /* the sandcastle takes a code only once Cheato has given it (__maCastle_cheatoCodeUnlocked,
+         * castle.c), but the entered bit alone doubles the capacity, so it alone finishes the code */
+        ['entered without being given', [C.FILEPROG_BF_CHEATO_REDFEATHERS], 'met'],
     ])("finishes Cheato's second code %s: %s", (_, bits, status) => {
         expect(missionStatus('cheato_code-2', bits)).toBe(status);
+    });
+
+    it("marks Cheato's code given but not entered, step by step", () => {
+        const state = bkState({ ...RAW, progressFlags: withProgress([C.FILEPROG_AE_CHEATO_REDFEATHERS_UNLOCKED]) }, 0);
+        expect(getMission('cheato_code-2').steps?.map(s => [s.id, evaluate(s.done, state)])).toEqual([
+            ['given', 'met'],
+            ['entered', 'unmet'],
+        ]);
+    });
+
+    it.each([
+        ['lair_grate-rbb-puzzle', C.FILEPROG_C2_GRATE_TO_RBB_PUZZLE_OPEN],
+        ['lair_water-level-2', C.FILEPROG_25_LAIR_WATER_LEVEL_2],
+        ['door_of_grunty_open', C.FILEPROG_E2_DOOR_OF_GRUNTY_OPEN],
+    ])('finishes %s on its bit, and not without it', (id, bit) => {
+        expect(missionStatus(id, [bit])).toBe('met');
+        expect(missionStatus(id, [])).toBe('unmet');
     });
 
     it.each([

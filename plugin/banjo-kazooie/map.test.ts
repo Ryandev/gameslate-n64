@@ -14,6 +14,7 @@ import { MAP_MODELS } from './map-models.js';
 import { BK_LOCATIONS, NOTE_LEVELS } from './maps.js';
 import { BK_WARPS } from './warps.js';
 import { placeVertex, propSurfaces } from './props.js';
+import { CAULDRON_PAIRS } from './progress.js';
 import { EXIT_ACTORS, readSetup, SETUP_ASSET_BASE, type BkExit, type BkModelProp } from './setup.js';
 
 /* ---------- hand-made bytes ---------- */
@@ -347,9 +348,9 @@ describe('setup files (gsworld_load, the cube code)', () => {
         ]);
         /* every category-6 node in file order, exits or not; the other category's node is left out */
         expect(readSetup(setup).actors).toEqual([
-            { actorId: C.ACTOR_15_UNKNOWN, x: -5, y: 6, z: -7 },
-            { actorId: C.ACTOR_2_UNKNOWN + 0x40, x: 2, y: 2, z: 2 },
-            { actorId: C.ACTOR_1_UNKNOWN, x: 8, y: 9, z: 10 },
+            { actorId: C.ACTOR_15_UNKNOWN, selector: 0x1ff, x: -5, y: 6, z: -7 },
+            { actorId: C.ACTOR_2_UNKNOWN + 0x40, selector: 0x1ff, x: 2, y: 2, z: 2 },
+            { actorId: C.ACTOR_1_UNKNOWN, selector: 0x1ff, x: 8, y: 9, z: 10 },
         ]);
         /* cell 0's two zeroed props are sprites */
         expect(readSetup(setup).modelProps).toEqual([]);
@@ -393,7 +394,7 @@ describe('setup files (gsworld_load, the cube code)', () => {
             { warp: 0x9f, x: -4, y: 0, z: 4, radius: 0x1ff },
         ]);
         /* and the actor node beside them is no warp */
-        expect(readSetup(setup).actors).toEqual([{ actorId: 0x16, x: 7, y: 8, z: 9 }]);
+        expect(readSetup(setup).actors).toEqual([{ actorId: 0x16, selector: 0x1ff, x: 7, y: 8, z: 9 }]);
     });
 
     /* the other-node list (0x06, 0x07) holds NodeProp-sized records too (the probe's sizeof) */
@@ -587,11 +588,12 @@ describe('model props in the setup file (code7AF80_initCubeFromFile)', () => {
         expect(() => readSetup(propCell(propBytes({ flags: 1 })))).toThrow(/is an actor prop/);
     });
 
-    it('reads the actor markers alongside the exits', () => {
-        const setup = oneCell(props(nodeBytes(EXIT_CATEGORY, C.ACTOR_1_UNKNOWN, [1, 2, 3]), nodeBytes(EXIT_CATEGORY, 0x46, [4, 5, 6]), nodeBytes(EXIT_CATEGORY + 1, 0x46, [7, 8, 9])));
+    /* the selector is the 9 bits above the category, which the spawned actor keeps (code_A5BC0.c) */
+    it('reads the actor markers alongside the exits, with their selector', () => {
+        const setup = oneCell(props(nodeBytes(EXIT_CATEGORY, C.ACTOR_1_UNKNOWN, [1, 2, 3], 1), nodeBytes(EXIT_CATEGORY, 0x46, [4, 5, 6], 0x108), nodeBytes(EXIT_CATEGORY + 1, 0x46, [7, 8, 9])));
         expect(readSetup(setup).actors).toEqual([
-            { actorId: C.ACTOR_1_UNKNOWN, x: 1, y: 2, z: 3 },
-            { actorId: 0x46, x: 4, y: 5, z: 6 },
+            { actorId: C.ACTOR_1_UNKNOWN, selector: 1, x: 1, y: 2, z: 3 },
+            { actorId: 0x46, selector: 0x108, x: 4, y: 5, z: 6 },
         ]);
     });
 });
@@ -987,6 +989,30 @@ describe.runIf(ROM_PATH)('a US 1.0 ROM', () => {
      * add `1 << colour` up to 0x1f at most. Mumbo's Mountain's green one isn't placed: a smashed
      * hut spawns it (BUNDLE_3_MM_HUT_JINJO_GREEN, code_41FB0.c), once a visit (mm_resetHuts).
      */
+    /*
+     * The warp cauldrons (progress.ts): each wakes FILEPROG_49 + selector - 1 (cauldron.c), and
+     * cauldron.c's tint table has a fifth row, for selectors 7 and 8. No setup file places a
+     * cauldron with either, so their bits (FILEPROG_4F, FILEPROG_50) are never set, and the pack
+     * has four pairs. Each placed selector is the one its pair's bit takes.
+     */
+    it('places each warp cauldron once, none with selector 7 or 8', () => {
+        const placed: Array<[string, number]> = [];
+        for (const place of BK_LOCATIONS) {
+            for (const a of readSetup(asset(SETUP_ASSET_BASE + place.mapId)).actors) if (a.actorId === C.ACTOR_23B_WARP_CAULDRON) placed.push([place.slug, a.selector]);
+        }
+        expect(placed.sort((a, b) => a[1] - b[1])).toEqual([
+            ['gl-ttc-and-cc-puzzle', 1],
+            ['gl-fp-lobby', 2],
+            ['gl-fp-lobby', 3],
+            ['gl-rbb-lobby', 4],
+            ['gl-red-cauldron-room', 5],
+            ['gl-ccw-lobby', 6],
+            ['gl-furnace-fun', 9],
+            ['gl-dingpot', 10],
+        ]);
+        expect(CAULDRON_PAIRS.flatMap(p => p.progressFlags)).toEqual(placed.map(([, selector]) => C.FILEPROG_49_PINK_CAULDRON_1_ACTIVE + selector - 1));
+    });
+
     it('places one Jinjo of each colour in each Jinjo world, and none elsewhere', () => {
         const colours: readonly number[] = [C.ACTOR_60_JINJO_BLUE, C.ACTOR_62_JINJO_GREEN, C.ACTOR_5F_JINJO_ORANGE, C.ACTOR_61_JINJO_PINK, C.ACTOR_5E_JINJO_YELLOW];
         const perLevel = new Map<number, number[]>();

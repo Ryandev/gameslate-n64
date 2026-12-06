@@ -51,6 +51,8 @@ export interface BkModelProp {
 /** A node prop of category PROP_1_CATEGORY_6_ACTOR (6): an actor marker the setup file places. */
 export interface BkPlacedActor {
     actorId: number;
+    /** the node's 9-bit selector, which the spawned actor keeps as actorTypeSpecificField (code_A5BC0.c) */
+    selector: number;
     x: number;
     y: number;
     z: number;
@@ -214,7 +216,7 @@ class Stream {
  */
 const PLAYER_MARKER_BIT = 0;
 const BIT0 = 0x1;
-const RADIUS_SHIFT = 7;
+const SELECTOR_SHIFT = 7;
 
 /*
  * The category is bits 1–6 of the u16 just before the actor id (the word at +4 in the compiled
@@ -238,13 +240,13 @@ function readNodes(s: Stream, start: number, size: number, out: BkSetup): void {
         const actorId = s.view.getUint16(node + O['NodeProp.actorId']);
         const p = node + O['NodeProp.position'];
         const where = { x: s.view.getInt16(p), y: s.view.getInt16(p + 2), z: s.view.getInt16(p + 4) };
+        const word = s.view.getUint16(node + CATEGORY_AT);
         if (category === PROP_1_CATEGORY_3_WARP) {
-            const word = s.view.getUint16(node + CATEGORY_AT);
             const parked = (word & BIT0) !== 0;
-            if (!parked && s.view.getUint8(node + O['NodeProp.markerId']) === PLAYER_MARKER_BIT) out.warps.push({ warp: actorId, ...where, radius: word >>> RADIUS_SHIFT });
+            if (!parked && s.view.getUint8(node + O['NodeProp.markerId']) === PLAYER_MARKER_BIT) out.warps.push({ warp: actorId, ...where, radius: word >>> SELECTOR_SHIFT });
             continue;
         }
-        out.actors.push({ actorId, ...where });
+        out.actors.push({ actorId, selector: word >>> SELECTOR_SHIFT, ...where });
         const exit = EXIT_BY_ACTOR.get(actorId);
         if (exit !== undefined) out.exits.push({ exit, ...where });
     }

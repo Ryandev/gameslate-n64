@@ -191,8 +191,12 @@ where the code came from. Derived from it:
 - `plugin/banjo-kazooie/progress.ts`: the save's progress bits as `bitfieldarray_getBit` and
   `bitfieldarray_getNBits` read them (`src/core2/code_98CB0.c`), the puzzles' sizes and fields
   from `PICTURE_INFO` (`src/lair/jigsawpicture.c`), the note doors' costs from
-  `note_door_cost_data` (`src/lair/lairspawnqueue.c`), Cheato's codes (`src/lair/ch/cheato.c`) and
-  each Jinjo colour's bit as `__chJinjo_collected` sets it (`src/core2/ch/jinjo.c`).
+  `note_door_cost_data` (`src/lair/lairspawnqueue.c`), Cheato's codes (`src/lair/ch/cheato.c`),
+  each Jinjo colour's bit as `__chJinjo_collected` sets it (`src/core2/ch/jinjo.c`), the world
+  entrances, grates and pipes as their actors set them (`src/lair/lairspawnqueue.c`), the warp
+  cauldrons' bits and pairing (`src/lair/ch/cauldron.c`, `src/core2/ba/marker.c`), the switches'
+  and breakables' bits (`src/core2/ba/marker.c`, `src/core2/code_4C020.c`), the codes entered at
+  the sandcastle (`src/TTC/ma/castle.c`) and the capacities they double (`src/core2/code_BEF20.c`).
 
 ## Unstripped/decomp_dk64
 
