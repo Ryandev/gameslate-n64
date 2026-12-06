@@ -286,6 +286,8 @@ export function readLevel(rom: Rom, script: LevelScript): Sm64LevelData {
         for (const { op, at, view } of commands(resolve(segments, address), what)) {
             if (UNFOLLOWED.has(op)) throw new Error(`${what}: command ${hex(op)} at offset ${hex(at)} changes the script's flow, which this reader doesn't follow`);
             if (LOADS.has(op)) segments.set(view.getUint16(2), loadSegment(rom, op, view));
+            /* the global scripts (0x15, not walked) load models too: a static object drawn with
+             * one of theirs is refused (display-lists.ts staticObjectsLook) */
             else if (op === CMD.LOAD_MODEL_FROM_GEO) models.set(view.getInt16(2), view.getUint32(4));
             else if (op === CMD.AREA) {
                 if (open !== null) throw new Error(`${what}: area ${view.getUint8(2)} starts inside area ${open}`);

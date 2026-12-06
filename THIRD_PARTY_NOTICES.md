@@ -282,8 +282,9 @@ n64decomp contributors, dedicated to the public domain under CC0 1.0 Universal
 where the code came from. Derived from it:
 
 - `plugin/super-mario-64/level-script.ts`: the level-script commands of `include/level_commands.h`
-  and `src/engine/level_script.c` (`OBJECT_WITH_ACTS` and `MACRO_OBJECTS` as
-  `level_cmd_place_object` and `level_cmd_set_macro_objects` read them), and the level table and
+  and `src/engine/level_script.c` (`OBJECT_WITH_ACTS`, its model byte included, `MACRO_OBJECTS`
+  and `LOAD_MODEL_FROM_GEO` as `level_cmd_place_object`, `level_cmd_set_macro_objects` and
+  `level_cmd_load_model_from_geo` read them), and the level table and
   shared segments of `levels/scripts.c`.
 - `plugin/super-mario-64/collision.ts`: the collision data as `load_area_terrain`,
   `load_static_surfaces`, `surface_has_force` and `read_surface_data` read it
@@ -293,8 +294,8 @@ where the code came from. Derived from it:
   static floor under a point as `find_floor` finds it (`src/engine/surface_collision.c`, with
   the partition order of `add_surface_to_cell` in `surface_load.c`).
 - `plugin/super-mario-64/special-presets.ts`: the shape of `sSpecialObjectPresets`
-  (`include/special_presets.inc.c`) and of `sMacroObjectPresets` before it
-  (`include/macro_presets.inc.c`), read from the player's ROM.
+  (`include/special_presets.inc.c`, its model field included) and of `sMacroObjectPresets` before
+  it (`include/macro_presets.inc.c`, its model field included), read from the player's ROM.
 - `plugin/super-mario-64/objects.ts`: written from the decomp's code, not copied from it. Which
   objects an area spawns and where (`spawn_objects_from_info`, `spawn_macro_objects`,
   `convert_rotation`, `spawn_special_objects`), the behaviour-script commands and their lengths
@@ -309,9 +310,11 @@ where the code came from. Derived from it:
   (`sExclamationBoxContents`), the star doors' star counts (`interact_door`), and the act masks
   `level_cmd_place_object` tests.
 - `plugin/super-mario-64/display-lists.ts`: written from the decomp's code, not copied from it.
-  The geo layout's commands and their lengths and nesting (`src/engine/geo_layout.c`), the
-  drawing layers (`include/sm64.h`), and the F3D_OLD display-list commands the levels are built
-  with (`include/PR/gbi.h`).
+  The geo layout's commands and their lengths and nesting (`src/engine/geo_layout.c`,
+  `GEO_BILLBOARD` among them, from `include/geo_commands.h`), the drawing layers
+  (`include/sm64.h`), the F3D_OLD display-list commands the levels are built with
+  (`include/PR/gbi.h`), and the static objects drawn with their models (`bhvStaticObject`,
+  `data/behavior_data.c`; `special_level_geo_03`, `include/special_presets.inc.c`).
 - `plugin/super-mario-64/floors.ts`: the surface types of `include/surface_terrains.h` that
   are lava and quicksand.
 - `plugin/super-mario-64/source.ts`: the red coins and secrets taken this visit, as

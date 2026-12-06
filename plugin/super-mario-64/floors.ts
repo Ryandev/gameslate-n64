@@ -201,7 +201,11 @@ export function floorLayers(
     const drawn = look
         .filter(t => surfaceKind(t.corners) === 'floor')
         .flatMap(t => {
-            const i = SAMPLE_WEIGHTS.map(w => support(pointIn(t.corners, w))).find(found => found !== null) ?? null;
+            let i: number | null = null;
+            for (const w of SAMPLE_WEIGHTS) {
+                i = support(pointIn(t.corners, w));
+                if (i !== null) break;
+            }
             const floor = i === null ? undefined : floors[i];
             return floor && i !== null ? [{ t, band: bandOf(i), style: styleOf({ type: floor.type, corners: t.corners }, regions) }] : [];
         });

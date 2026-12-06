@@ -42,6 +42,8 @@ export interface VisualTriangle {
 
 export interface AreaLook {
     triangles: VisualTriangle[];
+    /** how many display lists were left out as camera-facing sprites (GEO_BILLBOARD) */
+    billboarded: number;
 }
 
 const hex = (n: number) => `0x${n.toString(16)}`;
@@ -120,8 +122,9 @@ export function geoDisplayLists(segments: Segments, geo: number): { lists: GeoLi
         if (!d) throw new Error(`geo layout ${hex(geo)} closes more nodes than it opens`);
         return d;
     };
-    /* a list the map leaves out, counted by why */
-    const leaveOut = (by: Placing) => (by.billboard ? billboarded++ : transformed++);
+    /* a list the map leaves out, counted by why: a move first, so a list both moved and
+     * billboarded is still refused */
+    const leaveOut = (by: Placing) => (by.moved ? transformed++ : billboarded++);
     const draw = (address: number, by: Placing, layer: number) => {
         if (by.billboard || by.moved) leaveOut(by);
         else lists.push({ address, scale: by.scale, layer });
@@ -236,7 +239,7 @@ export type TextureColours = Map<string, Rgb | null>;
  * alpha), so their own colour isn't what the player sees there.
  */
 export function lookOf(segments: Segments, geo: number, colours: TextureColours = new Map()): AreaLook {
-    return { triangles: drawGeo(segments, geo, colours, scale => v => [v[0] * scale, v[1] * scale, v[2] * scale]) };
+    return drawGeo(segments, geo, colours, scale => v => [v[0] * scale, v[1] * scale, v[2] * scale]);
 }
 
 /*
@@ -250,21 +253,26 @@ export function lookOf(segments: Segments, geo: number, colours: TextureColours 
  * The triangles of the static objects an area places, each drawn with the geo layout its model
  * id was loaded with (`models`, from the level's LOAD_MODEL_FROM_GEO commands) at its spawn pose.
  */
-export function staticObjectsLook(placements: readonly Placement[], models: ReadonlyMap<number, number>, segments: Segments, colours: TextureColours = new Map()): VisualTriangle[] {
-    return placements
-        .filter(p => p.behaviour === S.bhvStaticObject)
-        .flatMap(p => {
-            const geo = models.get(p.model);
-            if (geo === undefined) throw new Error(`a static object at ${p.position.join(', ')} is drawn with model ${p.model}, which the level doesn't load`);
-            /* the game's object matrix (mtxf_rotate_zxy_and_translate), as its collision uses it */
-            const rows = transformRows({ position: [...p.position], angles: [...p.angles], scale: 1 });
-            return drawGeo(segments, geo, colours, scale => v => transformVertex(rows, [v[0] * scale, v[1] * scale, v[2] * scale]));
-        });
+export function staticObjectsLook(placements: readonly Placement[], models: ReadonlyMap<number, number>, segments: Segments, colours: TextureColours = new Map()): AreaLook {
+    const look: AreaLook = { triangles: [], billboarded: 0 };
+    for (const p of placements) {
+        if (p.behaviour !== S.bhvStaticObject) continue;
+        /* readLevel reads only the level's own LOAD_MODEL_FROM_GEOs, not the global scripts': a
+         * static object drawn with a model only those load is refused here */
+        const geo = models.get(p.model);
+        if (geo === undefined) throw new Error(`a static object at ${p.position.join(', ')} is drawn with model ${p.model}, which the level doesn't load`);
+        /* the game's object matrix (mtxf_rotate_zxy_and_translate), as its collision uses it */
+        const rows = transformRows({ position: [...p.position], angles: [...p.angles], scale: 1 });
+        const drawn = drawGeo(segments, geo, colours, scale => v => transformVertex(rows, [v[0] * scale, v[1] * scale, v[2] * scale]));
+        for (const t of drawn.triangles) look.triangles.push(t);
+        look.billboarded += drawn.billboarded;
+    }
+    return look;
 }
 
 /** A geo layout's display lists run as coloured triangles, each vertex placed by `placeAt` its list's scale. */
-function drawGeo(segments: Segments, geo: number, colours: TextureColours, placeAt: (scale: number) => Place): VisualTriangle[] {
-    const { lists, transformed } = geoDisplayLists(segments, geo);
+function drawGeo(segments: Segments, geo: number, colours: TextureColours, placeAt: (scale: number) => Place): AreaLook {
+    const { lists, transformed, billboarded } = geoDisplayLists(segments, geo);
     /* none in the US ROM: a list the map would have to leave out is refused, not dropped */
     if (transformed > 0) throw new Error(`geo layout ${hex(geo)} moves or turns ${transformed} display lists, which the map doesn't follow`);
     const triangles: VisualTriangle[] = [];
@@ -330,7 +338,7 @@ function drawGeo(segments: Segments, geo: number, colours: TextureColours, place
         state.place = placeAt(list.scale);
         run(list.address);
     }
-    return triangles;
+    return { triangles, billboarded };
 }
 
 function loadVertices(segments: Segments, state: DlState, w0: number, w1: number): void {

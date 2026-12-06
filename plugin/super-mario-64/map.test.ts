@@ -28,6 +28,17 @@ const words = (...ws: number[]) => {
     return out;
 };
 
+/*
+ * A static object (bhvStaticObject, as special_level_geo_03 places Castle Grounds' central
+ * tower): special preset 0x65, drawn with model 0x16, which the synthetic level script loads
+ * from the geo layout at 0x08000340 (LOAD_MODEL_FROM_GEO). Turned a quarter, its one triangle
+ * lands on the square floor beside the red one, clear of the water box.
+ */
+const STATIC_PRESET = 0x65;
+const STATIC_MODEL = 0x16;
+const STATIC_GEO = 0x08000340;
+const STATIC_AT: Vec3 = [600, 0, -700];
+
 /* a square floor at y 0 from (-1000, -1000) to (1000, 1000), one raised floor, one wall, one ceiling */
 const VERTICES = [
     [-1000, 0, -1000],
@@ -47,13 +58,15 @@ const COLLISION = words(
     /* SURFACE_DEATH_PLANE, and a triangle with no area */
     0x0a, 2, 0, 3, 2, 0, 0, 0,
     0x41,
-    /* special objects, one of each preset type (4 to 7 words); the preset is the word's low byte */
-    0x43, 5,
+    /* special objects, one of each preset type (4 to 7 words); the preset is the word's low byte;
+     * then the static object, turned a quarter (rotation 0x40) */
+    0x43, 6,
     0x01, 1, 2, 3,
     0x08, 1, 2, 3, 90,
     0x14, 1, 2, 3, 90, 7,
     0x1e, 1, 2, 3, 4, 5, 6,
     0x0125, 1, 2, 3, 90,
+    STATIC_PRESET, ...STATIC_AT, 0x40,
     /* environment regions: id, x1, z1, x2, z2, height: water, gas, and one no query reads */
     0x44, 3,
     0, -500, -400, 500, 600, 100,
@@ -65,7 +78,7 @@ const COLLISION = words(
 );
 
 /* preset id → SPTYPE_*, as a preset table gives them */
-const PRESETS: ReadonlyMap<number, number> = new Map([[0x01, 0], [0x08, 1], [0x14, 2], [0x1e, 3], [0x25, 4]]);
+const PRESETS: ReadonlyMap<number, number> = new Map([[0x01, 0], [0x08, 1], [0x14, 2], [0x1e, 3], [0x25, 4], [STATIC_PRESET, 1]]);
 
 describe('Super Mario 64 collision data (surface_load.c)', () => {
     it.each([
@@ -108,6 +121,7 @@ describe('Super Mario 64 collision data (surface_load.c)', () => {
             [0x14, [1, 2, 3], 90, 7],
             [0x1e, [1, 2, 3], 0, 0],
             [0x25, [1, 2, 3], 90, 0],
+            [STATIC_PRESET, STATIC_AT, 0x40, 0],
         ]);
     });
 
@@ -223,14 +237,15 @@ describe('Super Mario 64 water and gas (find_water_level, find_poison_gas_level)
 });
 
 /* A preset table laid out as sSpecialObjectPresets: null start, entries, null end. */
-function presetTable(entries: ReadonlyArray<readonly [number, number, number, number?]>) {
+function presetTable(entries: ReadonlyArray<readonly [number, number, number, number?, number?]>) {
     const out = new Uint8Array((entries.length + 2) * 8);
     const v = new DataView(out.buffer);
     v.setUint8(1, 1);
-    entries.forEach(([id, type, behaviour, defParam = 0], i) => {
+    entries.forEach(([id, type, behaviour, defParam = 0, model = 0], i) => {
         v.setUint8((i + 1) * 8, id);
         v.setUint8((i + 1) * 8 + 1, type);
         v.setUint8((i + 1) * 8 + 2, defParam);
+        v.setUint8((i + 1) * 8 + 3, model);
         v.setUint32((i + 1) * 8 + 4, behaviour);
     });
     v.setUint8((entries.length + 1) * 8, 0xff);
@@ -252,7 +267,10 @@ function withStartByte2() {
 }
 /* the type-4 preset (SPTYPE_DEF_PARAM_AND_YROT) has a defParam of its own */
 const DEF_PARAM = 9;
-const PRESET_TABLE = presetTable([...PRESETS].map(([id, type], i) => [id, type, 0x13000100 + i * 0x40, type === 4 ? DEF_PARAM : 0] as const));
+/* each preset's behaviour (the static one's bhvStaticObject) and model: distinct, and none its defParam */
+const presetBehaviour = (id: number, i: number) => (id === STATIC_PRESET ? S.bhvStaticObject : 0x13000100 + i * 0x40);
+const presetModel = (id: number, i: number) => (id === STATIC_PRESET ? STATIC_MODEL : 0x30 + i);
+const PRESET_TABLE = presetTable([...PRESETS].map(([id, type], i) => [id, type, presetBehaviour(id, i), type === 4 ? DEF_PARAM : 0, presetModel(id, i)] as const));
 
 
 /* An MIO0 block of nothing but literals (mio0.ts reads it as any other). */
@@ -342,17 +360,9 @@ const SOLID_OBJECT = object(0x1f, [3000, 300, 0], [-12, 180, 12], 0x05020000, SO
 const PIPE_AT: Vec3 = [-600, 0, -900];
 const PIPE_MODEL = 0x12;
 const PIPE = object(0x1f, PIPE_AT, [0, 0, 0], 0, S.bhvWarpPipe, PIPE_MODEL);
-/*
- * A static object (bhvStaticObject) in area 1, drawn with model 0x16, which the level script
- * loads from the geo layout at 0x08000340 (LOAD_MODEL_FROM_GEO): under GEO_CULLING_RADIUS, one
- * display list (0x08000360) of one unlit triangle in its vertices' blue (0x08000380). Turned a
- * quarter, it lands on the square floor beside the red triangle, clear of the water box.
- */
+/* the static object's model (STATIC_GEO): under GEO_CULLING_RADIUS, one display list
+ * (0x08000360) of one unlit triangle in its vertices' blue (0x08000380) */
 const BLUE: readonly [number, number, number] = [0, 0, 255];
-const STATIC_MODEL = 0x16;
-const STATIC_GEO = 0x08000340;
-const STATIC_AT: Vec3 = [600, 0, -700];
-const STATIC_OBJECT = object(0x1f, STATIC_AT, [0, 90, 0], 0, S.bhvStaticObject, STATIC_MODEL);
 const STATIC_MODEL_GEO = [0x20000834, 0x04000000, 0x15010000, 0x08000360, 0x05000000, 0x01000000];
 const STATIC_MODEL_LIST = [0xb6000000, 0x00020000, 0x04200030, 0x08000380, 0xbf000000, 0x00000a14, 0xb8000000, 0];
 const STATIC_MODEL_VERTICES = words(...[[0, 0, 0], [0, 0, 200], [200, 0, 200]].flatMap(p => [...p, 0, 0, 0, 0x0000, 0xffff - 0x10000]));
@@ -454,7 +464,6 @@ function syntheticRom(opts: RomOptions = {}) {
             : [
                   ...SOLID_OBJECT,
                   ...PIPE,
-                  ...STATIC_OBJECT,
                   /* placed in no act (no mask bit, or only bits 6 and 7, which no act tests), and one
                    * already killed: none spawns */
                   ...object(0x00, [0, 0, 0], [0, 0, 0], 0, SOLID_BEHAVIOUR),
@@ -513,7 +522,6 @@ describe('reading levels from the ROM (level_script.c)', () => {
                 /* OBJECT's acts 0x1F is every act, as level_cmd_place_object reads it */
                 { behaviour: SOLID_BEHAVIOUR, model: 0, position: [3000, 300, 0], angles: [-2184, -0x8000, 2184], param1: 5, param2: 2, acts: ACT_BITS },
                 { behaviour: S.bhvWarpPipe, model: PIPE_MODEL, position: PIPE_AT, angles: [0, 0, 0], param1: 0, param2: 0, acts: ACT_BITS },
-                { behaviour: S.bhvStaticObject, model: STATIC_MODEL, position: STATIC_AT, angles: [0, 0x4000, 0], param1: 0, param2: 0, acts: ACT_BITS },
             ],
             [],
         ]);
@@ -575,7 +583,9 @@ describe('the special-object preset table (special-presets.ts)', () => {
         /* the type-4 preset's defParam, and none for the others */
         expect([...findSpecialPresets(romOf()).defParams]).toEqual([[0, 0], ...[...PRESETS].map(([id, type]) => [id, type === 4 ? DEF_PARAM : 0]), [0xff, 0]]);
         /* and each one's behaviour, none (0) for the null entries */
-        expect([...findSpecialPresets(romOf()).behaviours]).toEqual([[0, 0], ...[...PRESETS.keys()].map((id, i) => [id, 0x13000100 + i * 0x40]), [0xff, 0]]);
+        expect([...findSpecialPresets(romOf()).behaviours]).toEqual([[0, 0], ...[...PRESETS.keys()].map((id, i) => [id, presetBehaviour(id, i)]), [0xff, 0]]);
+        /* and each one's model (its fourth byte), none (0) for the null entries */
+        expect([...findSpecialPresets(romOf()).models]).toEqual([[0, 0], ...[...PRESETS.keys()].map((id, i) => [id, presetModel(id, i)]), [0xff, 0]]);
     });
 
     it('reads a table of exactly 256 entries, the nulls included', () => {
@@ -658,7 +668,7 @@ describe('the Super Mario 64 extractor', () => {
         expect(fills).toContain(HAZARD_COLOURS.water);
         /* the triangle the geo layout draws over the floor, in its texture's colour, shaded for the floor's band */
         expect(fills.filter(f => [0, 1, 2, 3, 4, 5].some(band => shade(RED, band) === f))).toHaveLength(1);
-        /* and the static object's model, where it stands, in its own colour */
+        /* and the static special object's model, where it stands, in its own colour */
         expect(fills.filter(f => [0, 1, 2, 3, 4, 5].some(band => shade(BLUE, band) === f))).toHaveLength(1);
         expect([1, 2].map(area => selectMapLayer(map, { x: 0, y: 0, z: 0, headingDeg: 0, roomId: roomOf(LEVEL, area) }, null, 0).layerId)).toEqual([
             'castle-grounds-area-1',
@@ -672,8 +682,7 @@ describe('the Super Mario 64 extractor', () => {
             if (area1?.kind !== 'floorplan') throw new Error('no area 1');
             return area1.drawing.layers.filter(l => l.fill).flatMap(l => l.paths).length;
         };
-        /* the solid object's and the macro one's two floors each, and the static object's drawn triangle */
-        expect(floorPaths(syntheticRom()) - floorPaths(syntheticRom({ noObjects: true }))).toBe(5);
+        expect(floorPaths(syntheticRom()) - floorPaths(syntheticRom({ noObjects: true }))).toBe(4);
         expect(floorPaths(syntheticRom({ noObjects: true })) - floorPaths(syntheticRom({ noObjects: true, noSpecialObject: true }))).toBe(2);
     });
 
@@ -957,7 +966,7 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
             return r > 2 * g ? 'red' : Math.max(r, g, b) - Math.min(r, g, b) < 30 ? 'stone' : 'other';
         };
         expect(shown.filter(({ fill }) => kindOf(fill) === 'red').length).toBeGreaterThan(roof.length / 2);
-        /* the tower: all above y 4500 (the main roof's highest floor is at 3908) */
+        /* the tower: all above y 4500, over the main roof */
         expect(new Set(shown.filter(({ y }) => y > 4500).map(({ fill }) => kindOf(fill)))).toEqual(new Set(['red', 'stone']));
     });
 

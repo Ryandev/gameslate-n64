@@ -42,23 +42,29 @@ describe("an area's floors, coloured as the game draws them (floors.ts)", () => 
         expect(layers.map(l => l.fill)).toEqual([HAZARD_COLOURS.lava, shade(FALLBACK, 3), shade(GRASS, 3)]);
     });
 
-    /* the castle's flat roof: a large drawn triangle whose centre lies where the floor beneath is
-     * far higher (the central tower), or where there is none */
-    it("draws a triangle whose centre has no floor at its height by a corner third's, in that floor's band", () => {
-        const big: readonly [Vec3, Vec3, Vec3] = [
-            [0, 0, 0],
-            [0, 0, 900],
-            [900, 0, 900],
-        ];
-        /* a floor 1500 up under its centre (300, 600), and the roof's own floor at its first corner only */
-        const tower: Surface = { type: 0, kind: 'floor', corners: tri(1500, 200, 500) };
-        const roof: Surface = { type: 0, kind: 'floor', corners: [[-100, 0, -100], [-100, 0, 400], [400, 0, 400]] };
-        const layers = floorLayers(path, [roof, tower], [], [{ corners: big, colour: DIRT }]);
-        expect(layers).toEqual([
-            { fill: shade(FALLBACK, 0), paths: [path(roof.corners)] },
-            { fill: shade(DIRT, 0), paths: [path(big)] },
-            { fill: shade(FALLBACK, 3), paths: [path(tower.corners)] },
-        ]);
+    /*
+     * The castle's flat roof: a large drawn triangle whose centre lies where the floor beneath is
+     * far higher (the central tower), or where there is none, finds its floor by a corner third's
+     * centre, tried in corner order after its own. The big triangle (0,0)-(0,900)-(900,900) has
+     * its centre at (300, 600) and its corner thirds' at (150, 300), (150, 750) and (600, 750).
+     */
+    const BIG: readonly [Vec3, Vec3, Vec3] = [
+        [0, 0, 0],
+        [0, 0, 900],
+        [900, 0, 900],
+    ];
+    /* a small floor triangle at height y with (x, z) inside it */
+    const around = (x: number, z: number, y = 0): Surface => ({ type: 0, kind: 'floor', corners: [[x - 60, y, z - 120], [x - 60, y, z + 60], [x + 60, y, z + 60]] });
+    it.each([
+        ['under its first corner, the floor under its centre 1500 up', [around(150, 300), around(300, 600, 1500)], 0],
+        ['under its second corner only', [around(150, 750)], 0],
+        ['under its third corner only', [around(600, 750)], 0],
+        /* the centre's floor ranks higher than the corner's, so the band says which was taken */
+        ['under its centre and a corner: the centre', [around(150, 300, -10), around(300, 600, 10)], 3],
+    ])('draws a large triangle by its floor %s', (_, floors, band) => {
+        const fills = floorLayers(path, floors, [], [{ corners: BIG, colour: DIRT }]).map(l => l.fill);
+        expect(fills).toContain(shade(DIRT, band));
+        expect(fills.filter(f => f === shade(DIRT, 0) || f === shade(DIRT, 3))).toHaveLength(1);
     });
 
     it('finds the floor under a triangle at negative coordinates, across grid cells', () => {

@@ -112,7 +112,7 @@ export function sm64Extractor(): AssetExtractor {
                         regions,
                         start: data.start?.area === a.index ? [data.start.x, data.start.y, data.start.z] : null,
                         pins: areaPins(placed, { course: courseByNum(level.course), room: roomOf(level.num, a.index), actNames: courseActNames(level.course) }),
-                        look: [...lookOf(data.segments, a.geo).triangles, ...staticObjectsLook(placements, data.models, data.segments)],
+                        look: [...lookOf(data.segments, a.geo).triangles, ...staticObjectsLook(placements, data.models, data.segments).triangles],
                     };
                 });
             });
