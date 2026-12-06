@@ -340,9 +340,10 @@ bytes away would not have. Take the full mark from the draw call, not the per-ty
 bar's scale is what the player sees.
 
 **An item list where the run shows only a few ids:** stream the list (its address and layout
-are proved by one change the HUD shows), name the ids the HUD showed, and number the rest
-("Weapon 12") until a run shows them; don't take the decomp's guessed names. Body Harvest's
-replay showed two of seventeen (2026-12-06).
+are proved by one change the HUD shows), name the ids the HUD showed or the code's behaviour
+proves (Body Harvest's id 1 is the item the refuel menu consumes: "Fuel refill"), and number
+the rest ("Weapon 9") until a run shows them; don't take the decomp's guessed names. Body
+Harvest's replay showed two of seventeen (2026-12-06).
 
 **Reading:** read whole blocks (the save struct in one read) where the values sit together.
 Sample with `seqlockSample(readFrameCounter, readPayload)` (from `@gameslate/sdk/plugin`) so a
