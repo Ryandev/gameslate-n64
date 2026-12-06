@@ -12,7 +12,8 @@
  * - 0x0043 (TERRAIN_LOAD_OBJECTS): a count, then that many special objects, each a preset id
  *   (the word's low byte), x, y, z and 0 to 3 more words by the preset's type
  *   (spawn_special_objects in src/game/macro_special_objects.c). The types come from the game's
- *   own preset table (special-presets.ts); the objects themselves are skipped.
+ *   own preset table (special-presets.ts). Types 1, 2 and 4 begin those words with the object's
+ *   y rotation; objects.ts spawns them.
  * - 0x0044 (TERRAIN_LOAD_ENVIRONMENT): a count, then that many regions of six words: id, x1, z1,
  *   x2, z2, height, the order find_water_level reads them in (surface_collision.c;
  *   load_environmental_regions' names for them are unused and wrong). The game treats an id
@@ -47,28 +48,41 @@ export interface EnvironmentRegion {
     y: number;
 }
 
+/** A special object as the collision data places it. */
+export interface SpecialObject {
+    preset: number;
+    position: Vec3;
+    /** its y rotation word, as the data gives it (0 for the types that have none) */
+    rotation: number;
+}
+
 export interface AreaCollision {
     surfaces: Surface[];
     /** in the data's order, which is the order the game's queries search */
     regions: EnvironmentRegion[];
+    specials: SpecialObject[];
 }
 
 /** Each special-object preset's type (SPTYPE_*), by preset id: special-presets.ts. */
 export type SpecialPresetTypes = ReadonlyMap<number, number>;
 
-const LOAD = { VERTICES: 0x40, CONTINUE: 0x41, END: 0x42, OBJECTS: 0x43, ENVIRONMENT: 0x44 } as const;
+export const LOAD = { VERTICES: 0x40, CONTINUE: 0x41, END: 0x42, OBJECTS: 0x43, ENVIRONMENT: 0x44 } as const;
 /* TERRAIN_LOAD_IS_SURFACE_TYPE_LOW / _HIGH */
 const SURFACE_TYPE_LOW_END = 0x40;
 const SURFACE_TYPE_HIGH_START = 0x65;
+
+/** Whether a section word is a surface type (TERRAIN_LOAD_IS_SURFACE_TYPE_LOW or _HIGH). */
+export const isSurfaceType = (word: number) => word >= 0 && (word < SURFACE_TYPE_LOW_END || word >= SURFACE_TYPE_HIGH_START);
 /* surface_has_force: SURFACE_0004, FLOWING_WATER, DEEP_MOVING_QUICKSAND,
  * SHALLOW_MOVING_QUICKSAND, MOVING_QUICKSAND, HORIZONTAL_WIND, INSTANT_MOVING_QUICKSAND */
-const HAS_FORCE: ReadonlySet<number> = new Set([0x04, 0x0e, 0x24, 0x25, 0x27, 0x2c, 0x2d]);
+export const HAS_FORCE: ReadonlySet<number> = new Set([0x04, 0x0e, 0x24, 0x25, 0x27, 0x2c, 0x2d]);
 /* the words a special object has after its preset id and x, y, z, by SPTYPE_* (0..4). The
  * game's default case reads none for any other type, but the preset table holds none
  * (special-presets.ts refuses a table that does), so another type is refused here too. */
 const SPECIAL_EXTRA_WORDS: readonly number[] = [0, 1, 2, 3, 1];
 const SPECIAL_PRESET_MASK = 0xff;
-const SPECIAL_POSITION_WORDS = 3;
+/* SPTYPE_YROT_NO_PARAMS, SPTYPE_PARAMS_AND_YROT and SPTYPE_DEF_PARAM_AND_YROT read a y rotation first */
+const SPECIAL_ROTATED: ReadonlySet<number> = new Set([1, 2, 4]);
 /* find_water_level: an id below this is water; find_poison_gas_level: from it up, a multiple of
  * GAS_ID_STEP is gas */
 const FIRST_NON_WATER_ID = 50;
@@ -108,6 +122,7 @@ export function readCollision(bytes: Uint8Array, presets: SpecialPresetTypes): A
     let vertices: Vec3[] | null = null;
     const surfaces: Surface[] = [];
     const regions: EnvironmentRegion[] = [];
+    const specials: SpecialObject[] = [];
     for (;;) {
         const kind = word();
         if (kind === LOAD.END) break;
@@ -121,7 +136,9 @@ export function readCollision(bytes: Uint8Array, presets: SpecialPresetTypes): A
                 if (type === undefined) throw new Error(`collision data: special object ${i} has preset 0x${preset.toString(16)}, which the preset table lacks`);
                 const extra = SPECIAL_EXTRA_WORDS[type];
                 if (extra === undefined) throw new Error(`collision data: special object ${i}'s preset 0x${preset.toString(16)} has type ${type}, not 0..4`);
-                for (let w = 0; w < SPECIAL_POSITION_WORDS + extra; w++) word();
+                const position: Vec3 = [word(), word(), word()];
+                const words = Array.from({ length: extra }, word);
+                specials.push({ preset, position, rotation: SPECIAL_ROTATED.has(type) ? (words[0] ?? 0) : 0 });
             }
             continue;
         }
@@ -138,7 +155,7 @@ export function readCollision(bytes: Uint8Array, presets: SpecialPresetTypes): A
             vertices = Array.from({ length: word() }, (): Vec3 => [word(), word(), word()]);
             continue;
         }
-        if (kind < 0 || (kind >= SURFACE_TYPE_LOW_END && kind < SURFACE_TYPE_HIGH_START))
+        if (!isSurfaceType(kind))
             throw new Error(`collision data: section 0x${kind.toString(16)} at byte ${at - BYTES_PER_WORD} is not a surface type`);
         if (!vertices) throw new Error('collision data: surfaces before any vertices');
         const known = vertices;
@@ -156,7 +173,7 @@ export function readCollision(bytes: Uint8Array, presets: SpecialPresetTypes): A
             if (surfaceKindOf) surfaces.push({ type: kind, kind: surfaceKindOf, corners });
         }
     }
-    return { surfaces, regions };
+    return { surfaces, regions, specials };
 }
 
 /* find_water_level / find_poison_gas_level: the first region of the kind whose box holds the

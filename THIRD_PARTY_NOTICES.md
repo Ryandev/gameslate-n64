@@ -236,15 +236,26 @@ n64decomp contributors, dedicated to the public domain under CC0 1.0 Universal
 where the code came from. Derived from it:
 
 - `plugin/super-mario-64/level-script.ts`: the level-script commands of `include/level_commands.h`
-  and `src/engine/level_script.c`, and the level table of `levels/scripts.c`.
+  and `src/engine/level_script.c` (`OBJECT_WITH_ACTS` and `MACRO_OBJECTS` as
+  `level_cmd_place_object` and `level_cmd_set_macro_objects` read them), and the level table and
+  shared segments of `levels/scripts.c`.
 - `plugin/super-mario-64/collision.ts`: the collision data as `load_area_terrain`,
   `load_static_surfaces`, `surface_has_force` and `read_surface_data` read it
   (`src/engine/surface_load.c`), with the surface types of `include/surface_terrains.h`, the
-  special objects as `spawn_special_objects` skips through them (`src/game/macro_special_objects.c`)
+  special objects as `spawn_special_objects` reads them (`src/game/macro_special_objects.c`)
   and the environment regions as `find_water_level` and `find_poison_gas_level` read them
   (`src/engine/surface_collision.c`).
 - `plugin/super-mario-64/special-presets.ts`: the shape of `sSpecialObjectPresets`
-  (`include/special_presets.inc.c`), read from the player's ROM.
+  (`include/special_presets.inc.c`) and of `sMacroObjectPresets` before it
+  (`include/macro_presets.inc.c`), read from the player's ROM.
+- `plugin/super-mario-64/objects.ts`: written from the decomp's code, not copied from it. Which
+  objects an area spawns and where (`spawn_objects_from_info`, `spawn_macro_objects`,
+  `convert_rotation`, `spawn_special_objects`), the behaviour-script commands and their lengths
+  (`data/behavior_data.c`, `src/engine/behavior_script.c`), the native inits that move a solid
+  object, the object collision model and its transform (`load_object_collision_model`,
+  `transform_object_vertices`, `obj_build_transform_from_pos_and_angle`,
+  `mtxf_rotate_zxy_and_translate`, `obj_apply_scale_to_matrix`) and the sine table's values
+  (`include/trig_tables.inc.c`).
 - `plugin/super-mario-64/levels.ts`: each level's course, from `levels/level_defines.h`.
 
 ## madler/zlib: puff.c

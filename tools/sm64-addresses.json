@@ -16,7 +16,8 @@
     "object_fields.h",
     "object_constants.h",
     "game/object_list_processor.h",
-    "game/memory.h"
+    "game/memory.h",
+    "macro_presets.h"
   ],
   "stubHeaders": [],
   "clang": {
@@ -125,7 +126,10 @@
     "bhvYoshi",
     "bhvDorrie",
     "bhvMantaRay",
-    "bhvMario"
+    "bhvMario",
+    "bhv_small_bomp_init",
+    "bhv_wf_sliding_platform_init",
+    "bhv_ssl_moving_pyramid_wall_init"
   ],
   "offsets": [
     "struct MarioState.action",
@@ -204,7 +208,13 @@
     "OBJECT_POOL_CAPACITY": "OBJECT_POOL_CAPACITY",
     "ACTIVE_FLAG_ACTIVE": "ACTIVE_FLAG_ACTIVE",
     "KOOPA_BP_KOOPA_THE_QUICK_BOB": "KOOPA_BP_KOOPA_THE_QUICK_BOB",
-    "KOOPA_BP_KOOPA_THE_QUICK_THI": "KOOPA_BP_KOOPA_THE_QUICK_THI"
+    "KOOPA_BP_KOOPA_THE_QUICK_THI": "KOOPA_BP_KOOPA_THE_QUICK_THI",
+    "O_POS_INDEX": "O_POS_INDEX",
+    "O_FACE_ANGLE_INDEX": "O_FACE_ANGLE_INDEX",
+    "RESPAWN_INFO_DONT_RESPAWN": "RESPAWN_INFO_DONT_RESPAWN",
+    "PYRAMID_WALL_BP_POSITION_MIDDLE": "PYRAMID_WALL_BP_POSITION_MIDDLE",
+    "PYRAMID_WALL_BP_POSITION_LOW": "PYRAMID_WALL_BP_POSITION_LOW",
+    "macro_count": "macro_count"
   },
   "expectSizes": {
     "struct HudDisplay": "0xE",

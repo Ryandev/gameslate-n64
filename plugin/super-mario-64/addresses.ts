@@ -2,7 +2,7 @@
  * Addresses from the sm64 decompilation (commit 9921382), by
  * gameslate-plugin addresses sm64-addresses.json:
  * - symbols from build/us/sm64.us.map;
- * - offsets, sizes and constants from a probe of ultra64.h, types.h, sm64.h, course_table.h, game/area.h, game/level_update.h, game/save_file.h, game/camera.h, level_table.h, object_fields.h, object_constants.h, game/object_list_processor.h, game/memory.h,
+ * - offsets, sizes and constants from a probe of ultra64.h, types.h, sm64.h, course_table.h, game/area.h, game/level_update.h, game/save_file.h, game/camera.h, level_table.h, object_fields.h, object_constants.h, game/object_list_processor.h, game/memory.h, macro_presets.h,
  *   compiled by clang-18 --target=mips-unknown-linux-gnu -mabi=32 -fno-pic -std=gnu89 -D_LANGUAGE_C -D_MIPS_SZLONG=32 -DVERSION_US=1 -DF3D_OLD=1 -D_FINALROM=1 -DTARGET_N64=1 -DNON_MATCHING=1 -DAVOID_UB=1 -ffreestanding -nostdinc -isystem /usr/lib/llvm-18/lib/clang/18/include -Wno-everything.
  * Generated: rerun `gameslate-plugin addresses` rather than editing.
  */
@@ -87,6 +87,9 @@ export const SYMBOLS = {
     bhvDorrie: 0x13004f90,
     bhvMantaRay: 0x13004370,
     bhvMario: 0x13002ec0,
+    bhv_small_bomp_init: 0x802ed78c,
+    bhv_wf_sliding_platform_init: 0x802eddfc,
+    bhv_ssl_moving_pyramid_wall_init: 0x802efcd0,
 } as const;
 
 export const OFFSETS = {
@@ -169,4 +172,10 @@ export const CONSTANTS = {
     ACTIVE_FLAG_ACTIVE: 1,
     KOOPA_BP_KOOPA_THE_QUICK_BOB: 2,
     KOOPA_BP_KOOPA_THE_QUICK_THI: 3,
+    O_POS_INDEX: 6,
+    O_FACE_ANGLE_INDEX: 18,
+    RESPAWN_INFO_DONT_RESPAWN: 255,
+    PYRAMID_WALL_BP_POSITION_MIDDLE: 1,
+    PYRAMID_WALL_BP_POSITION_LOW: 2,
+    macro_count: 366,
 } as const;

@@ -1,6 +1,7 @@
 /*! Derived from n64decomp/sm64 (CC0 1.0, n64decomp contributors) */
 import { mio0Decode } from '../mio0.js';
 import type { Rom } from '../rom.js';
+import { CONSTANTS as C } from './addresses.js';
 
 /*
  * Where each level's collision data sits in the ROM, found the way the game loads it
@@ -11,9 +12,15 @@ import type { Rom } from '../rom.js';
  * - level_main_scripts_entry JUMP_LINKs to script_exec_level_table: one JUMP_IF(OP_EQ, level,
  *   script_exec_<level>) per level, each an EXECUTE(0x0E, ROM start, end, level_<level>_entry)
  *   that loads the level's script raw into segment 0x0E.
+ * - Before that jump, level_main_scripts_entry loads the segments every level shares: the
+ *   behaviour scripts (0x13) and the common actors' data (0x03, 0x04).
  * - A level's script loads its data segments (LOAD_RAW raw, LOAD_MIO0 MIO0-packed), then for each
  *   AREA(index, geo) gives TERRAIN(collision), a segmented address, before END_AREA. MARIO_POS
  *   is where the level starts Mario.
+ * - Inside an AREA, OBJECT_WITH_ACTS places an object (level_cmd_place_object: its model, x, y,
+ *   z and angles in degrees, which the game turns into s16 angle units as `deg * 0x8000 / 180`,
+ *   its behaviour parameter and its behaviour script) for the acts its mask names, and
+ *   MACRO_OBJECTS points at the area's macro object list (level_cmd_set_macro_objects).
  *
  * A command is an opcode byte and its length in bytes; arguments are big-endian.
  */
@@ -30,8 +37,10 @@ const CMD = {
     LOAD_MIO0: 0x18,
     AREA: 0x1f,
     END_AREA: 0x20,
+    OBJECT: 0x24,
     MARIO_POS: 0x2b,
     TERRAIN: 0x2e,
+    MACRO_OBJECTS: 0x39,
 } as const;
 
 /*
@@ -66,32 +75,58 @@ const EXECUTE_BYTES = 0x10;
 const MAX_COMMANDS = 4096;
 const SEGMENT_SHIFT = 24;
 const OFFSET_MASK = 0xffffff;
+/* level_cmd_place_object: an angle in degrees becomes deg * 0x8000 / 180 */
+const HALF_TURN = 0x8000;
+const HALF_TURN_DEG = 180;
+const BYTE = 0xff;
+/* spawn_objects_from_info: a behaviour parameter whose third byte is RESPAWN_INFO_DONT_RESPAWN
+ * marks an object already killed or collected, which isn't spawned */
+const DONT_RESPAWN_MASK = C.RESPAWN_INFO_DONT_RESPAWN << 8;
 
-/** A segment as the level script loaded it: its bytes. */
-type Segments = Map<number, Uint8Array>;
+/** Segments as the scripts loaded them: their bytes, by segment number. */
+export type Segments = ReadonlyMap<number, Uint8Array>;
+
+/** An object as the game spawns it, before its behaviour runs (objects.ts). */
+export interface Placement {
+    /** its behaviour script, a segmented address (segment 0x13) */
+    behaviour: number;
+    position: readonly [number, number, number];
+    /** pitch, yaw and roll in s16 angle units (0x10000 a turn) */
+    angles: readonly [number, number, number];
+    /** oBhvParams2ndByte */
+    param2: number;
+}
 
 export interface Sm64Area {
     index: number;
     /** the area's collision data (TERRAIN), from its start to the end of its segment */
     collision: Uint8Array;
+    /** the objects its OBJECT commands place in some act and that spawn on a fresh load */
+    objects: Placement[];
+    /** its macro object list (MACRO_OBJECTS), from its start to the end of its segment */
+    macroObjects: Uint8Array | null;
 }
 
 export interface Sm64LevelData {
     areas: Sm64Area[];
     /** MARIO_POS: the area and point the level starts Mario at */
     start: { area: number; x: number; y: number; z: number } | null;
+    /** the segments loaded once the level script has run, the shared ones included */
+    segments: Segments;
 }
 
 export interface LevelScript {
     segment: Uint8Array;
     entry: number;
+    /** the segments level_main_scripts_entry loads before it reaches the level table */
+    shared: Segments;
 }
 
 const hex = (n: number) => `0x${n.toString(16)}`;
 const segmentOf = (address: number) => address >>> SEGMENT_SHIFT;
 
 /** The bytes a segmented address points at, to the end of its segment. */
-function resolve(segments: Segments, address: number): Uint8Array {
+export function resolve(segments: Segments, address: number): Uint8Array {
     const seg = segmentOf(address);
     const bytes = segments.get(seg);
     if (!bytes) throw new Error(`segment ${hex(seg)} is not loaded (address ${hex(address)})`);
@@ -154,17 +189,21 @@ function scriptsSegment(rom: Rom): { bytes: Uint8Array; entry: number } {
  */
 export function levelScripts(rom: Rom, levels: ReadonlySet<number>): Map<number, LevelScript> {
     const scripts = scriptsSegment(rom);
-    const segments: Segments = new Map([[SCRIPTS_SEGMENT, scripts.bytes]]);
+    const segments = new Map([[SCRIPTS_SEGMENT, scripts.bytes]]);
+    /* every level script shares this map, filled as the walk passes the loads */
+    const shared = new Map<number, Uint8Array>();
     const found = new Map<number, LevelScript>();
     const visited = new Set<number>();
     const walk = (address: number) => {
         if (visited.has(address)) return;
         visited.add(address);
         for (const { op, view } of commands(resolve(segments, address), `script ${hex(address)}`)) {
+            if ((op === CMD.LOAD_RAW || op === CMD.LOAD_MIO0) && found.size > 0) throw new Error(`script ${hex(address)} loads a segment after the level table`);
+            if (op === CMD.LOAD_RAW || op === CMD.LOAD_MIO0) shared.set(view.getUint16(2), loadSegment(rom, op, view));
             if (op === CMD.JUMP_LINK && segmentOf(view.getUint32(4)) === SCRIPTS_SEGMENT) walk(view.getUint32(4));
             if (op === CMD.JUMP_IF && view.getUint8(2) === OP_EQ) {
                 const level = view.getInt32(4);
-                const script = levelExecute(rom, resolve(segments, view.getUint32(8)));
+                const script = levelExecute(rom, resolve(segments, view.getUint32(8)), shared);
                 if (!script && levels.has(level)) throw new Error(`level ${level}'s JUMP_IF does not EXECUTE a level script into 0x0E`);
                 if (script && found.has(level)) throw new Error(`level ${level} is in the level table twice`);
                 if (script) found.set(level, script);
@@ -178,17 +217,41 @@ export function levelScripts(rom: Rom, levels: ReadonlySet<number>): Map<number,
 }
 
 /* script_exec_<level>: EXECUTE(0x0E, start, end, entry) */
-function levelExecute(rom: Rom, bytes: Uint8Array): LevelScript | null {
+function levelExecute(rom: Rom, bytes: Uint8Array, shared: Segments): LevelScript | null {
     if (bytes.length < EXECUTE_BYTES) return null;
     const view = new DataView(bytes.buffer, bytes.byteOffset, EXECUTE_BYTES);
     if (view.getUint8(0) !== CMD.EXECUTE || view.getUint8(1) !== EXECUTE_BYTES || view.getUint16(2) !== LEVEL_SCRIPT_SEGMENT) return null;
-    return { segment: romRange(rom, view.getUint32(4), view.getUint32(8)), entry: view.getUint32(12) };
+    return { segment: romRange(rom, view.getUint32(4), view.getUint32(8)), entry: view.getUint32(12), shared };
+}
+
+/* LOAD_RAW / LOAD_MIO0(segment, ROM start, end) */
+const loadSegment = (rom: Rom, op: number, view: DataView) => {
+    const bytes = romRange(rom, view.getUint32(4), view.getUint32(8));
+    return op === CMD.LOAD_MIO0 ? mio0Decode(bytes) : bytes;
+};
+
+/* OBJECT_WITH_ACTS: placed in no act, or already killed, it never spawns */
+function placementOf(view: DataView): Placement | null {
+    const acts = view.getUint8(2);
+    const param = view.getUint32(16);
+    if (acts === 0 || (param & DONT_RESPAWN_MASK) === DONT_RESPAWN_MASK) return null;
+    /* C's integer division truncates toward zero, and the result is kept as an s16 */
+    const angle = (at: number) => (Math.trunc((view.getInt16(at) * HALF_TURN) / HALF_TURN_DEG) << 16) >> 16;
+    return {
+        behaviour: view.getUint32(20),
+        position: [view.getInt16(4), view.getInt16(6), view.getInt16(8)],
+        angles: [angle(10), angle(12), angle(14)],
+        param2: (param >>> 16) & BYTE,
+    };
 }
 
 /** A level's areas and their collision, as its script loads them. */
 export function readLevel(rom: Rom, script: LevelScript): Sm64LevelData {
-    const segments: Segments = new Map([[LEVEL_SCRIPT_SEGMENT, script.segment]]);
+    const segments = new Map([...script.shared, [LEVEL_SCRIPT_SEGMENT, script.segment]]);
     const areas: Sm64Area[] = [];
+    /* what the open area's OBJECT and MACRO_OBJECTS commands give, kept at its END_AREA */
+    let objects: Placement[] = [];
+    let macroObjects: Uint8Array | null = null;
     let start: Sm64LevelData['start'] = null;
     let open: number | null = null;
     const visited = new Set<number>();
@@ -198,22 +261,29 @@ export function readLevel(rom: Rom, script: LevelScript): Sm64LevelData {
         const what = `level script ${hex(address)}`;
         for (const { op, at, view } of commands(resolve(segments, address), what)) {
             if (UNFOLLOWED.has(op)) throw new Error(`${what}: command ${hex(op)} at offset ${hex(at)} changes the script's flow, which this reader doesn't follow`);
-            if (op === CMD.LOAD_RAW || op === CMD.LOAD_MIO0) {
-                const bytes = romRange(rom, view.getUint32(4), view.getUint32(8));
-                segments.set(view.getUint16(2), op === CMD.LOAD_MIO0 ? mio0Decode(bytes) : bytes);
-            } else if (op === CMD.AREA) {
+            if (op === CMD.LOAD_RAW || op === CMD.LOAD_MIO0) segments.set(view.getUint16(2), loadSegment(rom, op, view));
+            else if (op === CMD.AREA) {
                 if (open !== null) throw new Error(`${what}: area ${view.getUint8(2)} starts inside area ${open}`);
                 open = view.getUint8(2);
+                [objects, macroObjects] = [[], null];
             } else if (op === CMD.END_AREA) {
                 const ended = open;
                 if (ended === null) throw new Error(`${what}: END_AREA outside an area`);
-                if (!areas.some(a => a.index === ended)) throw new Error(`${what}: area ${ended} ends without a TERRAIN`);
+                const area = areas.find(a => a.index === ended);
+                if (!area) throw new Error(`${what}: area ${ended} ends without a TERRAIN`);
+                [area.objects, area.macroObjects] = [objects, macroObjects];
                 open = null;
             } else if (op === CMD.TERRAIN) {
                 const index = open;
                 if (index === null) throw new Error(`${what}: TERRAIN outside an area`);
                 if (areas.some(a => a.index === index)) throw new Error(`${what}: area ${index} has two TERRAINs`);
-                areas.push({ index, collision: resolve(segments, view.getUint32(4)) });
+                areas.push({ index, collision: resolve(segments, view.getUint32(4)), objects: [], macroObjects: null });
+            } else if (op === CMD.OBJECT || op === CMD.MACRO_OBJECTS) {
+                /* gathered afresh at each AREA, so those outside an area, which the game ignores
+                 * (sCurrAreaIndex is -1), are dropped */
+                if (op === CMD.MACRO_OBJECTS) macroObjects = resolve(segments, view.getUint32(4));
+                const placed = op === CMD.OBJECT ? placementOf(view) : null;
+                if (placed) objects.push(placed);
             } else if (op === CMD.MARIO_POS)
                 start = { area: view.getUint8(2), x: view.getInt16(6), y: view.getInt16(8), z: view.getInt16(10) };
             /* a level's own sub-scripts (0x0E) may hold areas; the global ones (0x15) load models */
@@ -222,5 +292,5 @@ export function readLevel(rom: Rom, script: LevelScript): Sm64LevelData {
         }
     };
     walk(script.entry);
-    return { areas, start };
+    return { areas, start, segments };
 }

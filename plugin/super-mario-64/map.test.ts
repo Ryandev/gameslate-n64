@@ -8,7 +8,8 @@ import { gasLevelAt, readCollision, surfaceKind, waterLevelAt, type EnvironmentR
 import { levelScripts, readLevel, type LevelScript } from './level-script.js';
 import { MAPPED_LOCATIONS, roomOf, SM64_LEVELS } from './levels.js';
 import { placeToLocation, styleOf } from './map.js';
-import { findSpecialPresets } from './special-presets.js';
+import { areaPlacements, placedObjectSurfaces, solidObjectOf, SINE_TABLE } from './objects.js';
+import { findMacroPresets, findSpecialPresets } from './special-presets.js';
 
 const file = (name: string, bytes: Uint8Array) => ({
     name,
@@ -79,7 +80,7 @@ describe('Super Mario 64 collision data (surface_load.c)', () => {
     });
 
     it('reads vertices, surfaces by type, force words, special objects by preset type, regions, and on to the end', () => {
-        const { surfaces, regions } = readCollision(COLLISION, PRESETS);
+        const { surfaces, regions, specials } = readCollision(COLLISION, PRESETS);
         expect(surfaces.map(s => [s.type, s.kind])).toEqual([
             [0, 'floor'],
             [0, 'floor'],
@@ -96,6 +97,14 @@ describe('Super Mario 64 collision data (surface_load.c)', () => {
         expect(surfaces[0]?.corners).toEqual([[-1000, 0, -1000], [-1000, 0, 1000], [1000, 0, 1000]]);
         /* after the force word, the next section was read as a section, not as a vertex index */
         expect(surfaces[5]?.type).toBe(0x0a);
+        /* types 1, 2 and 4 lead with a y rotation; 0 and 3 have none */
+        expect(specials.map(o => [o.preset, o.position, o.rotation])).toEqual([
+            [0x01, [1, 2, 3], 0],
+            [0x08, [1, 2, 3], 90],
+            [0x14, [1, 2, 3], 90],
+            [0x1e, [1, 2, 3], 0],
+            [0x25, [1, 2, 3], 90],
+        ]);
     });
 
     it('keeps reading surfaces after a TERRAIN_LOAD_CONTINUE, as load_area_terrain does', () => {
@@ -214,6 +223,37 @@ const START: Vec3 = [250, 0, -400];
 const WANTED: ReadonlySet<number> = new Set(SM64_LEVELS.map(l => l.num));
 /* area 2's collision, raw in segment 8: one floor of SURFACE_NOT_SLIPPERY */
 const AREA_2_COLLISION = words(0x40, 3, 0, 0, 0, 0, 0, 100, 100, 0, 0, 0x15, 1, 0, 1, 2, 0x41, 0x42);
+/* a solid object's model, at 0x08000100: a 200-unit square floor around its origin */
+const OBJECT_MODEL = words(0x40, 4, -100, 0, -100, 100, 0, -100, 100, 0, 100, -100, 0, 100, 0x00, 2, 0, 3, 2, 0, 2, 1, 0x41, 0x42);
+/* area 1's macro objects, at 0x08000180: one of the solid preset, turned a quarter, and the end */
+const SOLID_MACRO = 7;
+const MACRO_LIST = words((0x20 << 9) | (SOLID_MACRO + 31), -3000, 0, 0, 0, -1);
+/* the behaviour segment (0x13): each special preset's script (0x13000100 + i × 0x40) and the
+ * macro presets' (0x13000000) do nothing, but preset 0x08's (0x13000140) and 0x13000300 load the model */
+const SOLID_BEHAVIOUR = 0x13000300;
+const BEHAVIOUR_SEGMENT = new Uint8Array(0x400);
+{
+    const v = new DataView(BEHAVIOUR_SEGMENT.buffer);
+    for (let at = 0; at < 0x300; at += 0x40) v.setUint32(at + 4, 0x08000000);
+    for (const at of [0x140, 0x300]) [0x00000000, 0x2a000000, 0x08000100, 0x08000000].forEach((w, i) => v.setUint32(at + i * 4, w));
+}
+/* sMacroObjectPresets, just before the special table: macro_count entries, one of them solid */
+const MACRO_TABLE = new Uint8Array(C.macro_count * 8);
+{
+    const v = new DataView(MACRO_TABLE.buffer);
+    for (let i = 0; i < C.macro_count; i++) v.setUint32(i * 8, i === SOLID_MACRO ? SOLID_BEHAVIOUR : 0x13000000);
+}
+/* OBJECT_WITH_ACTS(model 0, x, y, z, angles in degrees, bhvParam, bhv, acts) */
+const object = (acts: number, [x, y, z]: Vec3, [ax, ay, az]: Vec3, param: number, behaviour: number) => [
+    0x24180000 | (acts << 8),
+    ((x & 0xffff) << 16) | (y & 0xffff),
+    ((z & 0xffff) << 16) | (ax & 0xffff),
+    ((ay & 0xffff) << 16) | (az & 0xffff),
+    param,
+    behaviour,
+];
+/* area 1's solid object: 3000 along x, turned −12° / 180° / 12° (pitch, yaw, roll) */
+const SOLID_OBJECT = object(0x1f, [3000, 300, 0], [-12, 180, 12], 0x00020000, SOLID_BEHAVIOUR);
 
 type RomOptions = Partial<
     Record<
@@ -227,7 +267,10 @@ type RomOptions = Partial<
         | 'wrongLength'
         | 'unknownCommand'
         | 'noPresetTable'
-        | 'secondPresetTable',
+        | 'secondPresetTable'
+        | 'noObjects'
+        | 'loadAfterTable'
+        | 'noSpecialObject',
         boolean
     >
 >;
@@ -255,14 +298,23 @@ function syntheticRom(opts: RomOptions = {}) {
     bytes.set(AREA_2_COLLISION, SEG8);
     /* the special-object preset table, in the game code's data (4-byte aligned) */
     if (!opts.noPresetTable) bytes.set(PRESET_TABLE, 0x5000);
+    bytes.set(MACRO_TABLE, 0x5000 - MACRO_TABLE.length);
+    const BEHAVIOURS = 0x7000;
+    bytes.set(BEHAVIOUR_SEGMENT, BEHAVIOURS);
+    /* preset 0x08's script then begins its loop at once, loading nothing */
+    if (opts.noSpecialObject) v.setUint32(BEHAVIOURS + 0x144, 0x08000000);
+    bytes.set(OBJECT_MODEL, SEG8 + 0x100);
+    bytes.set(MACRO_LIST, SEG8 + 0x180);
     if (opts.secondPresetTable) bytes.set(PRESET_TABLE, 0x6004);
     const cmd = (at: number, ...ws: number[]) => ws.forEach((w, i) => v.setUint32(at + i * 4, w >>> 0));
     /* the intro, twice as in levels/intro/script.c */
     cmd(0x400, 0x01100015, SCRIPTS, SCRIPTS + 0x200, 0x15000000);
     cmd(0x500, 0x01100015, SCRIPTS, SCRIPTS + 0x200, 0x15000000);
     if (opts.secondScriptsSegment) cmd(0x600, 0x01100015, SCRIPTS, SCRIPTS + 0x300, 0x15000000);
-    /* level_main_scripts_entry: an EXECUTE of the menu (not followed), the JUMP_LINK, EXIT */
-    cmd(SCRIPTS, 0x00100014, 0x8000, 0x8100, 0x14000000, 0x06080000, 0x15000040, 0x02040000);
+    /* level_main_scripts_entry: the behaviour segment's LOAD_RAW, an EXECUTE of the menu (not
+     * followed), the JUMP_LINK, EXIT */
+    const lateLoad = opts.loadAfterTable ? [0x170c0005, SEG8, SEG8 + 0x200] : [];
+    cmd(SCRIPTS, 0x170c0013, BEHAVIOURS, BEHAVIOURS + BEHAVIOUR_SEGMENT.length, 0x00100014, 0x8000, 0x8100, 0x14000000, 0x06080000, 0x15000040, ...lateLoad, 0x02040000);
     /* script_exec_level_table: GET_OR_SET; JUMP_IF(OP_NEQ, LEVEL_BOB, a real EXECUTE), which
      * must not be read as Bob-omb Battlefield's; a menu's JUMP_IF(OP_EQ, -1, an EXIT); the
      * level's; EXIT */
@@ -270,7 +322,7 @@ function syntheticRom(opts: RomOptions = {}) {
     cmd(SCRIPTS + 0x5c, 0x0c0c0200, LEVEL, opts.levelNotExecuted ? 0x150000e0 : 0x15000080);
     cmd(SCRIPTS + 0x68, ...(opts.levelTwice ? [0x0c0c0200, LEVEL, 0x150000c0] : []), 0x02040000);
     /* script_exec_castle_grounds, another level's EXECUTE, and an EXIT */
-    cmd(SCRIPTS + 0x80, 0x0010000e, LEVEL_SCRIPT, LEVEL_SCRIPT + 0x100, 0x0e000000, 0x07040000);
+    cmd(SCRIPTS + 0x80, 0x0010000e, LEVEL_SCRIPT, LEVEL_SCRIPT + 0x200, 0x0e000000, 0x07040000);
     cmd(SCRIPTS + 0xc0, 0x0010000e, OTHER_LEVEL_SCRIPT, OTHER_LEVEL_SCRIPT + 0x100, 0x0e000000, 0x07040000);
     cmd(SCRIPTS + 0xe0, 0x02040000);
     /* level_castle_grounds_entry */
@@ -278,21 +330,32 @@ function syntheticRom(opts: RomOptions = {}) {
         LEVEL_SCRIPT,
         0x1b040000,
         0x180c0007, SEG7, SEG7 + seg7.length,
-        0x170c0008, SEG8, SEG8 + AREA_2_COLLISION.length,
+        0x170c0008, SEG8, SEG8 + 0x200,
         0x06080000, 0x15000000,
         ...(opts.terrainOutsideArea ? [0x2e080000, 0x07000000] : []),
+        /* an object outside any area, which the game ignores */
+        ...object(0x1f, [0, 0, 0], [0, 0, 0], 0, SOLID_BEHAVIOUR),
         0x1f080100, 0x0e000080,
+        ...(opts.noObjects
+            ? []
+            : [
+                  ...SOLID_OBJECT,
+                  /* placed in no act, and one already killed: neither spawns */
+                  ...object(0x00, [0, 0, 0], [0, 0, 0], 0, SOLID_BEHAVIOUR),
+                  ...object(0x1f, [0, 0, 0], [0, 0, 0], 0x0000ff00, SOLID_BEHAVIOUR),
+                  0x39080000, 0x08000180,
+              ]),
         0x2e080000, 0x07000000,
         ...(opts.secondTerrain ? [0x2e080000, 0x07000000] : []),
         0x20040000,
-        0x06080000, 0x0e000080,
+        0x06080000, 0x0e000100,
         ...(opts.unfollowedJump ? [0x05080000, 0x0e000000] : []),
         ...(opts.areaWithoutTerrain ? [0x1f080300, 0x0e000080, 0x20040000] : []),
         0x2b0c0100, (180 << 16) | (START[0] & 0xffff), ((START[1] & 0xffff) << 16) | (START[2] & 0xffff),
         opts.wrongLength ? 0x02050000 : opts.unknownCommand ? 0x23040000 : 0x02040000,
     );
     /* its sub-script: area 2 */
-    cmd(LEVEL_SCRIPT + 0x80, 0x1f080200, 0x0e000080, 0x2e080000, 0x08000000, 0x20040000, 0x07040000);
+    cmd(LEVEL_SCRIPT + 0x100, 0x1f080200, 0x0e000080, 0x2e080000, 0x08000000, 0x20040000, 0x07040000);
     return bytes;
 }
 
@@ -319,14 +382,29 @@ describe('reading levels from the ROM (level_script.c)', () => {
         expect(level.start).toEqual({ area: 1, x: START[0], y: START[1], z: START[2] });
         expect(level.areas.map(a => a.index)).toEqual([1, 2]);
         const presets = findSpecialPresets(rom);
-        expect(readCollision(level.areas[0]?.collision ?? new Uint8Array(), presets).surfaces).toHaveLength(7);
-        expect(readCollision(level.areas[1]?.collision ?? new Uint8Array(), presets).surfaces.map(s => s.type)).toEqual([0x15]);
+        expect(readCollision(level.areas[0]?.collision ?? new Uint8Array(), presets.types).surfaces).toHaveLength(7);
+        expect(readCollision(level.areas[1]?.collision ?? new Uint8Array(), presets.types).surfaces.map(s => s.type)).toEqual([0x15]);
+    });
+
+    it("collects an area's placed objects as the game spawns them, its macro list, and the shared segments", () => {
+        const rom = romOf();
+        const level = readLevel(rom, scriptOf());
+        /* the one outside an area, the one in no act and the one already killed are left out */
+        expect(level.areas.map(a => a.objects)).toEqual([
+            /* degrees become deg × 0x8000 / 180, truncated toward zero (±2184.5 → ±2184), as an s16 */
+            [{ behaviour: SOLID_BEHAVIOUR, position: [3000, 300, 0], angles: [-2184, -0x8000, 2184], param2: 2 }],
+            [],
+        ]);
+        expect(level.areas.map(a => a.macroObjects?.subarray(0, MACRO_LIST.length))).toEqual([MACRO_LIST, undefined]);
+        expect(level.segments.get(0x13)).toEqual(BEHAVIOUR_SEGMENT);
+        expect(findMacroPresets(rom, findSpecialPresets(rom))[SOLID_MACRO]).toEqual({ behaviour: SOLID_BEHAVIOUR, param: 0 });
     });
 
     it.each([
         ['two different scripts segments', { secondScriptsSegment: true }, /found 2/],
         ["a level's JUMP_IF that EXECUTEs no level script", { levelNotExecuted: true }, /level 16's JUMP_IF does not EXECUTE/],
         ['a level in the table twice', { levelTwice: true }, /level 16 is in the level table twice/],
+        ['a segment loaded after the level table', { loadAfterTable: true }, /loads a segment after the level table/],
     ])('refuses %s', (_, opts: RomOptions, error) => {
         expect(() => levelScripts(romOf(opts), WANTED)).toThrow(error);
     });
@@ -346,13 +424,13 @@ describe('reading levels from the ROM (level_script.c)', () => {
 
 describe('the special-object preset table (special-presets.ts)', () => {
     it('reads each preset type, the null entries included, from the one table in the ROM', () => {
-        expect([...findSpecialPresets(romOf())]).toEqual([[0, 1], ...PRESETS, [0xff, 0]]);
+        expect([...findSpecialPresets(romOf()).types]).toEqual([[0, 1], ...PRESETS, [0xff, 0]]);
     });
 
     it('reads a table of exactly 256 entries, the nulls included', () => {
         const bytes = syntheticRom({ noPresetTable: true });
         bytes.set(presetTable(Array.from({ length: 254 }, (_, i) => [(i % 200) + 1, 0, 0x13000100] as const)), 0x5000);
-        expect(findSpecialPresets(readRom(file('sm64.z64', bytes))).get(0xff)).toBe(0);
+        expect(findSpecialPresets(readRom(file('sm64.z64', bytes))).types.get(0xff)).toBe(0);
     });
 
     it('refuses a table cut off by the end of the ROM', () => {
@@ -365,7 +443,7 @@ describe('the special-object preset table (special-presets.ts)', () => {
     it('keeps the first entry for a preset id, as the game finds it', () => {
         const bytes = syntheticRom({ noPresetTable: true });
         bytes.set(presetTable([[0x01, 2, 0x13000100], [0x01, 0, 0x13000140]]), 0x5000);
-        expect(findSpecialPresets(readRom(file('sm64.z64', bytes))).get(0x01)).toBe(2);
+        expect(findSpecialPresets(readRom(file('sm64.z64', bytes))).types.get(0x01)).toBe(2);
     });
 
     it.each([
@@ -419,6 +497,16 @@ describe('the Super Mario 64 extractor', () => {
             'castle-grounds-area-1',
             'castle-grounds-area-2',
         ]);
+    });
+
+    it("draws the area's solid objects with its own surfaces: the special, macro and placed objects", () => {
+        const floorPaths = (bytes: Uint8Array) => {
+            const area1 = outputsOf(bytes, 'castle-grounds').find(o => o.kind === 'floorplan' && o.id === 'castle-grounds-area-1');
+            if (area1?.kind !== 'floorplan') throw new Error('no area 1');
+            return area1.drawing.layers.filter(l => l.fill).flatMap(l => l.paths).length;
+        };
+        expect(floorPaths(syntheticRom()) - floorPaths(syntheticRom({ noObjects: true }))).toBe(4);
+        expect(floorPaths(syntheticRom({ noObjects: true })) - floorPaths(syntheticRom({ noObjects: true, noSpecialObject: true }))).toBe(2);
     });
 
     it('refuses a place whose level the ROM has no script for', () => {
@@ -577,13 +665,13 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
     it("finds the one preset table and reads every area's collision data to its end", () => {
         const rom = readRom(file('sm64', bytes));
         const presets = findSpecialPresets(rom);
-        expect([presets.get(0), presets.get(0xff)]).toEqual([1, 0]);
-        expect([...presets.values()].every(t => t >= 0 && t <= 4)).toBe(true);
+        expect([presets.types.get(0), presets.types.get(0xff)]).toEqual([1, 0]);
+        expect([...presets.types.values()].every(t => t >= 0 && t <= 4)).toBe(true);
         const scripts = levelScripts(rom, WANTED);
         for (const l of SM64_LEVELS) {
             const script = scripts.get(l.num);
             if (!script) throw new Error(`no level ${l.num}`);
-            for (const a of readLevel(rom, script).areas) expect(() => readCollision(a.collision, presets)).not.toThrow();
+            for (const a of readLevel(rom, script).areas) expect(() => readCollision(a.collision, presets.types)).not.toThrow();
         }
     });
 
@@ -626,7 +714,7 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         expect(layer.landmarks[0]).toMatchObject({ id: 'start', world: [x, y, z] });
         const p = worldToMapPoint(layer, { x, y, z, headingDeg: 0 });
         expect([p.u > 0 && p.u < map.viewBox[0], p.v > 0 && p.v < map.viewBox[1]]).toEqual([true, true]);
-        const floors = readCollision(level.areas[0]?.collision ?? new Uint8Array(), findSpecialPresets(rom)).surfaces.filter(s => s.kind === 'floor');
+        const floors = readCollision(level.areas[0]?.collision ?? new Uint8Array(), findSpecialPresets(rom).types).surfaces.filter(s => s.kind === 'floor');
         const side = (a: Vec3, b: Vec3) => (b[0] - a[0]) * (z - a[2]) - (b[2] - a[2]) * (x - a[0]);
         const under = floors.filter(({ corners: [a, b, c] }) => {
             const s = [side(a, b), side(b, c), side(c, a)];
@@ -634,4 +722,74 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         });
         expect(under.some(f => f.corners.every(v => Math.abs(v[1] - y) <= 50))).toBe(true);
     });
+
+    /*
+     * The objects' floors, counted: every object an area spawns that has no collision of its own
+     * (coins, stars, enemies, spawners) is "on a floor" when a drawn floor lies under it, from 100
+     * below it to 10 above. Solid objects raise the count, and the counts are pinned exactly from
+     * the US ROM: a yaw of the wrong sign, a lost native init or a lost macro rotation each moves
+     * them (to 1091, 1091 and 1093). Objects of every act are counted together, so a point can sit
+     * where another act's object stands (Jolly Roger Bay's act 6 star, in the act 1 ship's place).
+     */
+    it('stands more of the spawned objects on a floor once solid objects are drawn', () => {
+        const rom = readRom(file('sm64', bytes));
+        const presets = findSpecialPresets(rom);
+        const macros = findMacroPresets(rom, presets);
+        const scripts = levelScripts(rom, WANTED);
+        const counts = new Map<string, [number, number]>();
+        for (const l of SM64_LEVELS) {
+            const script = scripts.get(l.num);
+            if (!script) throw new Error(`no level ${l.num}`);
+            const data = readLevel(rom, script);
+            const behaviours = data.segments.get(0x13) ?? new Uint8Array();
+            for (const a of data.areas) {
+                const collision = readCollision(a.collision, presets.types);
+                const placements = areaPlacements(a, collision.specials, presets, macros);
+                const points = placements.filter(p => solidObjectOf(behaviours, p) === null).map(p => p.position);
+                const floors = (surfaces: Surface[]) => surfaces.filter(f => f.kind === 'floor' && !UNDRAWN_TYPES.has(f.type));
+                const staticFloors = floors(collision.surfaces);
+                const withObjects = [...staticFloors, ...floors(placedObjectSurfaces(placements, data.segments))];
+                const [before, after] = counts.get(l.key) ?? [0, 0];
+                counts.set(l.key, [before + onFloor(points, staticFloors), after + onFloor(points, withObjects)]);
+            }
+        }
+        const total = [...counts.values()].reduce(([b, a], [cb, ca]) => [b + cb, a + ca], [0, 0]);
+        expect(total).toEqual([1062, 1090]);
+        /* Whomp's Fortress, the Fire Sea's arena (its tilting floor), Lethal Lava Land and Jolly Roger Bay */
+        expect([counts.get('wf'), counts.get('bitfs-arena'), counts.get('lll'), counts.get('jrb')]).toEqual([
+            [39, 40],
+            [0, 1],
+            [85, 93],
+            [32, 38],
+        ]);
+    });
+
+    it("holds the game's sine table: the ROM has its 5120 f32s", () => {
+        const table = new Uint8Array(SINE_TABLE.length * 4);
+        const v = new DataView(table.buffer);
+        SINE_TABLE.forEach((s, i) => v.setFloat32(i * 4, s));
+        expect(Buffer.from(bytes).indexOf(Buffer.from(table))).toBeGreaterThan(0);
+    });
 });
+
+/* the surface types map.ts leaves out: the death plane, intangible and camera-boundary surfaces */
+const UNDRAWN_TYPES: ReadonlySet<number> = new Set([0x0a, 0x12, 0x72]);
+const FLOOR_BELOW = 100;
+const FLOOR_ABOVE = 10;
+
+/** How many of the points have a floor under them, within FLOOR_BELOW below to FLOOR_ABOVE above. */
+function onFloor(points: readonly Vec3[], floors: readonly Surface[]): number {
+    return points.filter(([x, y, z]) =>
+        floors.some(({ corners: [a, b, c] }) => {
+            const side = (p: Vec3, q: Vec3) => (q[0] - p[0]) * (z - p[2]) - (q[2] - p[2]) * (x - p[0]);
+            const s = [side(a, b), side(b, c), side(c, a)];
+            if (!(s.every(n => n >= 0) || s.every(n => n <= 0))) return false;
+            /* the plane's height at (x, z), from its normal */
+            const nx = (b[1] - a[1]) * (c[2] - b[2]) - (b[2] - a[2]) * (c[1] - b[1]);
+            const ny = (b[2] - a[2]) * (c[0] - b[0]) - (b[0] - a[0]) * (c[2] - b[2]);
+            const nz = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+            const h = a[1] - (nx * (x - a[0]) + nz * (z - a[2])) / ny;
+            return h >= y - FLOOR_BELOW && h <= y + FLOOR_ABOVE;
+        }),
+    ).length;
+}
