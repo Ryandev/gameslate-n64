@@ -80,8 +80,8 @@ const placeOf = (level: string) => {
 };
 
 /*
- * A save item held, as its flag in the file's slot rather than `has`: outside a file the slot
- * isn't streamed, so a step is unknown there, not "to do" (the inventory is empty off a file)
+ * A save item held, as its flag in the file's slot: outside a file the slot isn't streamed, so a
+ * step is unknown there, not "to do"
  */
 function held(itemId: string): Condition {
     const item = SAVE_ITEMS.find(i => i.id === itemId);

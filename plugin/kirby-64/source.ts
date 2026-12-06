@@ -233,7 +233,8 @@ export function kirby64State(raw: Kirby64Raw, asOf: number): GameState {
     const level = playing ? levelId(raw.world, raw.level) : null;
     const entities = playing ? buildStageEntities(raw.liveRoom) : { position: null };
     const abilityDef = playing ? ABILITY_BY_ID.get(raw.ability) : undefined;
-    const inventory: string[] = abilityDef ? [`ability_${abilityDef.slug}`] : [];
+    /* the ability, in play only: none there is a known none, elsewhere left out (not tracked) */
+    const inventory = playing ? { inventory: abilityDef ? [`ability_${abilityDef.slug}`] : [] } : {};
     const counters: Record<string, number> = {};
     if (playing) {
         counters.lives = raw.lives - HUD_LIVES_OFFSET;
@@ -254,7 +255,7 @@ export function kirby64State(raw: Kirby64Raw, asOf: number): GameState {
         locationId: playing ? (level ?? `world-${raw.world}-${raw.level}`) : 'menus',
         ...entities,
         ...(fileLoaded ? { flagSets: { [SHARD_SET]: [...raw.shards] } } : {}),
-        inventory,
+        ...inventory,
         objectives: {},
         flags: {},
         counters,

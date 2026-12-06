@@ -173,7 +173,8 @@ export function pm64State(raw: Pm64Raw, asOf: number): GameState | null {
             ? { x: raw.pos[0], y: raw.pos[1], z: raw.pos[2], headingDeg: raw.yawDeg, roomId: raw.map }
             : null,
         ...(actors ? { enemies: actors.enemies, npcs: actors.npcs } : {}),
-        inventory: playing ? inventoryOf(raw.player) : [],
+        /* the file's items, in play only: left out at the menus (not tracked), so `has` reads unknown */
+        ...(playing ? { inventory: inventoryOf(raw.player) } : {}),
         ...(playing && partner ? { equipped: `partner_${partner.id}` } : {}),
         objectives: {},
         flags: !playing

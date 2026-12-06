@@ -178,7 +178,6 @@ export function mp1State(raw: Mp1Raw, asOf: number): GameState {
         locationId: locationOf(kind, raw),
         ...(kind === 'minigame' || kind === 'board' ? { variant: kind } : {}),
         ...(kind === 'board' ? boardEntities(raw) : { position: null }),
-        inventory: [],
         objectives: {},
         flags: party
             ? Object.fromEntries(raw.players.map((p, i) => [`p${i + 1}Cpu`, (p.flags & PLAYER_IS_CPU) !== 0]))

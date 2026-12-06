@@ -184,9 +184,8 @@ export function fzxState(raw: FzxRaw, asOf: number): GameState {
         ...(variant
             ? { enemies: raw.rivals.filter(r => !outOfRace(r.stateFlags)).map(r => rivalActor(r, raw.players)) }
             : {}),
-        inventory: variant
-            ? [...(pilot ? [`pilot_${pilot}`] : []), ...(machine ? [`machine_${machine}`] : [])]
-            : [],
+        /* the racer's pilot and machine, read in a race only: left out at the menus (not tracked) */
+        ...(variant ? { inventory: [...(pilot ? [`pilot_${pilot}`] : []), ...(machine ? [`machine_${machine}`] : [])] } : {}),
         objectives: {},
         flags: variant
             ? {

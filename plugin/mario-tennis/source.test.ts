@@ -28,7 +28,6 @@ describe('Mario Tennis', () => {
             provenance: { source: 'ram', asOf: 0 },
             locationId: 'match',
             position: null,
-            inventory: [],
             objectives: {},
             flags: {},
             counters: {

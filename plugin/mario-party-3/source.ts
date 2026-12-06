@@ -331,7 +331,6 @@ export function mp3State(raw: Mp3Raw, asOf: number): GameState {
         locationId: name === undefined ? 'menus' : locationOf(kind, name, raw),
         ...(kind === 'minigame' || kind === 'board' || kind === 'duel' ? { variant: kind } : {}),
         ...entities,
-        inventory: [],
         objectives: {},
         flags: party
             ? Object.fromEntries(playersIn(raw, duel).map((p, i) => [`p${i + 1}Cpu`, (p.stat & C.PLAYER_IS_CPU) !== 0]))

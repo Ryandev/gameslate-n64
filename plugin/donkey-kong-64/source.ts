@@ -205,7 +205,8 @@ export function dk64State(raw: Dk64Raw, asOf: number): GameState | null {
                 ? { x: raw.player.x, y: raw.player.y, z: raw.player.z, headingDeg: (raw.player.yaw * 360) / YAW_TURN }
                 : null,
         ...(playing && raw.actors ? dk64Actors(raw.actors) : {}),
-        inventory: progress ? progress.items : [],
+        /* the file's items, in a file only: left out off one (not tracked) */
+        ...(progress ? { inventory: progress.items } : {}),
         objectives: {},
         flags: {},
         ...(slot ? { flagSets: { [FILE_FLAG_SET]: Array.from(slot.data) } } : {}),

@@ -95,8 +95,9 @@ export const gePack: GamePack = {
         const c = state.counters ?? {};
         const open = Object.entries(state.objectives).filter(([, s]) => s !== 'complete');
         const rightName = state.equipped ? state.equipped.slice('item_'.length).replaceAll('_', ' ') : undefined;
+        /* an unread inventory names no other hand */
         const otherHand = state.inventory
-            .find(id => id !== state.equipped)
+            ?.find(id => id !== state.equipped)
             ?.slice('item_'.length)
             .replaceAll('_', ' ');
         const heldLine = rightName

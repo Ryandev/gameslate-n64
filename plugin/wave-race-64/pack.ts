@@ -72,7 +72,8 @@ export const wr64Pack: GamePack = {
     describeState: state => {
         if (state.phase !== 'in_stage') return [];
         const c = state.counters ?? {};
-        const rider = state.inventory.find(id => id.startsWith('rider_'));
+        /* an unread inventory names no rider */
+        const rider = state.inventory?.find(id => id.startsWith('rider_'));
         return [
             `racing ${state.locationId} (${state.variant ?? '?'}${state.difficulty ? `, ${state.difficulty}` : ''})`,
             ...(c.place !== undefined ? [`place ${c.place}`] : []),

@@ -229,7 +229,8 @@ export function dkrState(raw: DkrRaw, asOf: number): GameState {
         locationId: locationOf(place, phase),
         position: player ? { x: player.x, y: player.y, z: player.z, headingDeg: (player.yaw / FULL_TURN) * 360 } : null,
         ...(player ? { enemies: raw.rivals.map((r, i) => rivalActor(r, i, place)) } : {}),
-        inventory: fileChosen ? DOOR_WORLDS.filter(w => bit(raw.save.keys, WORLD_IDS[w])).map(w => `key-${w}`) : [],
+        /* the file's keys: left out before one is in play, and in Tracks mode (not tracked) */
+        ...(fileChosen ? { inventory: DOOR_WORLDS.filter(w => bit(raw.save.keys, WORLD_IDS[w])).map(w => `key-${w}`) } : {}),
         objectives: {},
         /* gIsInTracksMode starts TRUE (menu.c), so it says something only in a level */
         flags: {

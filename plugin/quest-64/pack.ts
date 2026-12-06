@@ -17,6 +17,16 @@ const itemLabel = (id: string) => {
 
 const placeName = (id: string) => [...Q64_MAPS.values()].find(([slug]) => slug === id)?.[1] ?? id;
 
+function describePouch(inventory: readonly string[], c: Readonly<Record<string, number>>): string {
+    const pouch = inventory.map(id => {
+        const label = itemLabel(id);
+        const held = c[heldCounter(id)];
+        if (held === undefined) throw new Error(`Quest 64's pouch holds ${id} but not how many`);
+        return held > 1 ? `${label} ×${held}` : label;
+    });
+    return pouch.length > 0 ? `pouch: ${pouch.join(', ')}` : 'the pouch is empty';
+}
+
 export const q64Pack: GamePack = {
     id: GAME_ID,
     title: 'Quest 64',
@@ -78,17 +88,12 @@ export const q64Pack: GamePack = {
         if (state.locationId === 'menus') return [];
         const c = state.counters ?? {};
         const beaten = Q64_BOSSES.filter(b => state.flags[bossFlag(b)]).length;
-        const pouch = state.inventory.map(id => {
-            const label = itemLabel(id);
-            const held = c[heldCounter(id)];
-            if (held === undefined) throw new Error(`Quest 64's pouch holds ${id} but not how many`);
-            return held > 1 ? `${label} ×${held}` : label;
-        });
         return [
             `at ${placeName(state.locationId)}, day ${c.day ?? '?'}`,
             `${beaten} of ${Q64_BOSSES.length} bosses beaten`,
             `HP ${c.hp ?? '?'} of ${c.maxHp ?? '?'}, MP ${c.mp ?? '?'} of ${c.maxMp ?? '?'}, agility ${c.agility ?? '?'}, defence ${c.defense ?? '?'}`,
-            pouch.length > 0 ? `pouch: ${pouch.join(', ')}` : 'the pouch is empty',
+            /* an unread pouch says nothing, not "empty" */
+            ...(state.inventory ? [describePouch(state.inventory, c)] : []),
         ];
     },
 };

@@ -26,8 +26,11 @@ function courseName(id: string): string {
 }
 
 function golferName(state: GameState): string {
-    const golfer = GOLFERS.find(g => state.inventory.includes(`golfer_${g.id}`));
-    if (!golfer) throw new Error(`a Mario Golf round has its golfer on the tee, not ${state.inventory.join(', ')}`);
+    /* a round always reads whose turn it is (source.ts) */
+    if (!state.inventory) throw new Error('a Mario Golf round has its golfer on the tee read');
+    const inventory = state.inventory;
+    const golfer = GOLFERS.find(g => inventory.includes(`golfer_${g.id}`));
+    if (!golfer) throw new Error(`a Mario Golf round has its golfer on the tee, not ${inventory.join(', ')}`);
     return golfer.name;
 }
 

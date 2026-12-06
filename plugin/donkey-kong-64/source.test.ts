@@ -141,12 +141,13 @@ describe('Donkey Kong 64', () => {
         /* multiplayer plays on a scratch slot; the menus come before a file is chosen */
         const multi = dk64State({ ...RAW, map: C.MAP_BATTLE_ARENA, world: 10, playerCount: 2 }, 0);
         expect(multi?.counters).not.toHaveProperty('keys');
-        expect(multi?.inventory).toEqual([]);
+        /* the file's items aren't read off a file: left out (not tracked), not "none held" */
+        expect(multi).not.toHaveProperty('inventory');
         const menu = dk64State({ ...RAW, map: C.MAP_MAIN_MENU, world: SHOPS }, 0);
-        expect(menu?.inventory).toEqual([]);
+        expect(menu).not.toHaveProperty('inventory');
         /* review: no world on the menus, where "World: a shop" would reach the AI's LIVE_STATE */
         expect(menu?.counters).toEqual({});
-        expect(dk64State({ ...RAW, menuMode: 3 }, 0)?.inventory).toEqual([]);
+        expect(dk64State({ ...RAW, menuMode: 3 }, 0)).not.toHaveProperty('inventory');
         /* the save isn't checked where it isn't shown: a sector table the game never holds goes unread before a file */
         expect(dk64State({ ...RAW, map: C.MAP_STARTUP, world: CUTSCENES, save: { ...SAVE, sectors: [0, 0, 0, 0] } }, 0)).toMatchObject({ phase: 'title' });
         expect(() => dk64State({ ...RAW, save: { ...SAVE, sectors: [0, 0, 0, 0] } }, 0)).toThrow(/gEepromSectorSlot/);

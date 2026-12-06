@@ -206,9 +206,8 @@ export function mk64State(
         variant: MODES[raw.mode],
         position: racing && pos ? positionOf(raw.mirror, raw.yaw, pos) : null,
         ...(racing && raw.rivals ? { enemies: raw.rivals.map(r => rivalActor(raw.mirror, r)) } : {}),
-        inventory: racing
-            ? [...(driver ? [`driver_${driver}`] : []), ...(item ? [`item_${item}`] : [])]
-            : [],
+        /* the driver and held item, read in a race only: left out at the menus (not tracked) */
+        ...(racing ? { inventory: [...(driver ? [`driver_${driver}`] : []), ...(item ? [`item_${item}`] : [])] } : {}),
         objectives: {},
         flags: won?.flags ?? {},
         counters: {

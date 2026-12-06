@@ -33,6 +33,8 @@ describe('Star Fox 64', () => {
         ['an unknown level id', { ...SF64_FLYING, level: 42 }, { locationId: 'level-42' }],
     ])('%s', (_, raw, expected) => {
         expect(sf64State(raw, 0)).toMatchObject(expected);
+        /* the pack reads no item list anywhere: inventory is left out (not tracked), not "holds nothing" */
+        expect(sf64State(raw, 0)).not.toHaveProperty('inventory');
     });
 
     it('leaves a wingman who is down untracked, not at 0', () => {

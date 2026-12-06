@@ -66,11 +66,11 @@ describe('GoldenEye 007', () => {
         ['the credits', { ...IN_DAM, stageNum: C.LEVELID_CUBA }, { phase: 'cutscene', locationId: 'credits' }],
         /* review: g_CameraMode keeps the last stage's mode while the next one loads; the new
          * player has no prop until the intro setup gives it one and sets the camera */
-        ['the next stage loading under a stale camera', { ...IN_DAM, bond: { ...BOND, position: undefined } }, { phase: 'loading', locationId: 'dam', counters: {}, inventory: [], objectives: {} }],
+        ['the next stage loading under a stale camera', { ...IN_DAM, bond: { ...BOND, position: undefined } }, { phase: 'loading', locationId: 'dam', counters: {}, objectives: {} }],
         ['the next stage loading under a stale exit cinema', { ...IN_DAM, cameraMode: C.CAMERAMODE_POSEND, bond: { ...BOND, position: undefined } }, { phase: 'loading' }],
         ['the cast roll after the credits', { ...MENUS, menu: C.MENU_DISPLAY_CAST, selectedStage: C.LEVELID_CUBA }, { phase: 'cutscene', locationId: 'credits' }],
         /* the attract demo replays a real stage with its own save and difficulty */
-        ['the attract demo', { ...IN_DAM, demo: true, completed: [7] }, { phase: 'title', locationId: 'menus', inventory: [], counters: {}, objectives: {} }],
+        ['the attract demo', { ...IN_DAM, demo: true, completed: [7] }, { phase: 'title', locationId: 'menus', counters: {}, objectives: {} }],
         ['the title', { ...MENUS, menu: C.MENU_GOLDENEYE_LOGO }, { phase: 'title', locationId: 'menus' }],
         ['the gun barrel', { ...MENUS, menu: C.MENU_EYE_INTRO }, { phase: 'title' }],
         ['the cast roll', { ...MENUS, menu: C.MENU_DISPLAY_CAST }, { phase: 'title' }],
@@ -93,6 +93,14 @@ describe('GoldenEye 007', () => {
         ],
     ])('reads %s', (_, raw, expected) => {
         expect(geState(raw, 0)).toMatchObject(expected);
+    });
+
+    it.each([
+        ['the next stage loading', { ...IN_DAM, bond: { ...BOND, position: undefined } }],
+        ['the attract demo', { ...IN_DAM, demo: true, completed: [7] }],
+        ['the folders', { ...MENUS, menu: C.MENU_FILE_SELECT }],
+    ])("leaves what Bond holds out on %s, where he isn't read (not tracked, not empty)", (_, raw) => {
+        expect(geState(raw, 0)).not.toHaveProperty('inventory');
     });
 
     it('reads Bond while he plays', () => {
@@ -136,6 +144,9 @@ describe('GoldenEye 007', () => {
         expect(mixed.equipped).toBe('item_rcp90');
         expect(mixed.flags.dualWield).toBe(true);
         expect(gePack.describeState?.(mixed)).toContain('dual-wielding rcp90 + d5k');
+        /* an unread inventory names no other hand: the flag and the right hand still say what's known */
+        const { inventory: _, ...unread } = mixed;
+        expect(gePack.describeState?.(unread)).toContain('dual-wielding rcp90');
 
         const twin = geState({ ...IN_DAM, bond: { ...BOND, weapon: C.ITEM_FNP90, leftWeapon: C.ITEM_FNP90 } }, 0);
         expect(twin.inventory).toEqual(['item_rcp90']);
@@ -292,13 +303,10 @@ describe('GoldenEye 007', () => {
         c.write(S.current_menu, 4, C.MENU_RUN_STAGE);
         c.write(S.g_CameraMode, 4, C.CAMERAMODE_FP);
         c.write(S.selected_folder_num, 4, -1);
-        expect(geSource.createSession(c.memory)?.poll()).toMatchObject({
-            phase: 'loading',
-            locationId: 'dam',
-            counters: {},
-            position: null,
-            inventory: [],
-        });
+        const state = geSource.createSession(c.memory)?.poll();
+        expect(state).toMatchObject({ phase: 'loading', locationId: 'dam', counters: {}, position: null });
+        /* Bond isn't read while it loads: what he holds is left out (not tracked), not empty */
+        expect(state).not.toHaveProperty('inventory');
     });
 
     it('reads the next stage as loading while its player has no prop, under a stale camera', () => {

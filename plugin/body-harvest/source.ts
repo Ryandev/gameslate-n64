@@ -191,9 +191,8 @@ export function bodyHarvestState(raw: BodyHarvestRaw, asOf: number): GameState {
         position: vehicle ? positionOf(vehicle) : null,
         ...(live ? actorsOf(raw.aliens) : {}),
         ...(raw.missions ? { flagSets: missionFlagSets(raw.missions) } : {}),
-        /* not read (the frontend) is streamed as none, as other packs do at menus: the sdk has no
-         * "inventory unknown" yet (README, Limitations) */
-        inventory: (raw.carried ?? []).map(carriedItemId),
+        /* left out where it isn't read (the frontend): not "carries nothing" */
+        ...(raw.carried ? { inventory: raw.carried.map(carriedItemId) } : {}),
         objectives: {},
         flags: {},
         phase,

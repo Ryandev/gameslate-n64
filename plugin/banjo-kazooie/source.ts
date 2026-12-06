@@ -275,7 +275,8 @@ export function bkState(raw: BkRaw, asOf: number): GameState {
         locationId: locationOf(place, phase),
         position: playing ? { ...raw.position, headingDeg: raw.yawDeg } : null,
         ...(playing && raw.actors ? bkActors(raw.actors) : {}),
-        inventory: fileChosen ? MOVES.filter(m => ((raw.learnedAbilities >>> m.ability) & 1) === 1).map(m => m.id) : [],
+        /* the moves are the file's: none chosen, they're left out (not tracked), not "none learned" */
+        ...(fileChosen ? { inventory: MOVES.filter(m => ((raw.learnedAbilities >>> m.ability) & 1) === 1).map(m => m.id) } : {}),
         objectives: {},
         flags: {
             ...(fileChosen ? saveFlags(raw) : {}),

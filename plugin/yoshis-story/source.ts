@@ -139,7 +139,8 @@ export function ysState(raw: YsRaw, asOf: number): GameState | null {
     const cleared = popcount((raw.clearedLevels & STORYBOOK_MASK) >>> 0);
     const entities = phase === 'in_stage' ? buildLiveEntities(raw.liveRoom) : { position: null };
     const yoshiDef = inLevel ? YOSHI_COLOURS[raw.currentYoshi] : undefined;
-    const inventory: string[] = yoshiDef ? [`yoshi_${yoshiDef.slug}`] : [];
+    /* the Yoshi in a level; on the storybook it's left out (not tracked) */
+    const inventory = inLevel ? { inventory: yoshiDef ? [`yoshi_${yoshiDef.slug}`] : [] } : {};
     const counters: Record<string, number> = { levelsCleared: cleared };
     if (inLevel) {
         counters.yoshiColour = raw.currentYoshi;
@@ -159,7 +160,7 @@ export function ysState(raw: YsRaw, asOf: number): GameState | null {
         provenance: { source: 'ram', asOf },
         locationId: inLevel ? levelId(raw.page, raw.level) : 'storybook',
         ...entities,
-        inventory,
+        ...inventory,
         objectives: {},
         flags: inLevel ? { allFruit: raw.fruitCount >= FRUITS_PER_LEVEL } : {},
         ...(phase === 'in_stage' && raw.gone ? { flagSets: { [goneSet(raw.gone.areaId)]: raw.gone.bits } } : {}),

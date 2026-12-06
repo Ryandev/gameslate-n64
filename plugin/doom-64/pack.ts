@@ -68,6 +68,12 @@ const LEVEL_COUNTS = [
 
 const AMMO_LABELS = { bullets: 'Bullets', shells: 'Shells', cells: 'Cells', rockets: 'Rockets' } as const;
 
+function describeKeys(inventory: readonly string[]): string {
+    const keys = inventory.filter(i => i.startsWith('key_')).map(i => label(i.slice('key_'.length)));
+    return keys.length ? `keys: ${keys.join(', ')}` : 'no keys';
+}
+
+/* the keys only where the inventory is read: an unread one says nothing, not "no keys" */
 function describeLevel(state: GameState): string[] {
     const c = state.counters ?? {};
     const counter = (id: string) => {
@@ -80,12 +86,11 @@ function describeLevel(state: GameState): string[] {
     const skill = SKILLS.find(s => s === state.difficulty);
     if (!skill) throw new Error(`${state.difficulty} is not a Doom 64 skill`);
     const ammo = AMMO.map(a => `${counter(a)} ${a}`).join(', ');
-    const keys = state.inventory.filter(i => i.startsWith('key_')).map(i => label(i.slice('key_'.length)));
     return [
         `${placeName(state.locationId)} on ${SKILL_NAMES[skill]}`,
         `health ${health}, armor ${armor}; ${ammo}`,
         `this level: ${level}`,
-        keys.length ? `keys: ${keys.join(', ')}` : 'no keys',
+        ...(state.inventory ? [describeKeys(state.inventory)] : []),
     ];
 }
 

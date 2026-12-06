@@ -90,7 +90,7 @@ pinned.
 - **Not tracked:** pickups with a tid (a minority of the pins; every thing that waits to spawn has one) show as not tracked, and their pin says so: `Fade Out Thing` (action 242) removes things by tid with no pickup.
 - **Not tracked:** a pickup taken before GameSlate attached, or not seen since the level last started (a new `gamemap` or `end_time`, a death's reload included, or a poll outside a level or unread), stays unknown: a pickup is collected only once the source has seen it lying in the ring in this instance of the level and then seen it gone.
 - **Not tracked:** a secret sector whose tag a `Modify Sector Flags` action (220) names isn't tracked; on the US ROM no action names a secret sector (the ROM test checks it).
-- **Not tracked:** between levels the inventory is empty: the stats screen, the story text and the menus don't read `players[0]` (after Quit Game it still holds the last game's player), so the weapon and key grids show nothing held there.
+- **Not tracked:** between levels the inventory is not tracked: the stats screen, the story text and the menus don't read `players[0]` (after Quit Game it still holds the last game's player), so the weapon and key grids read "Not tracked" there.
 - **Not shown:** a level with no secrets (or no items) shows "—", not the game's 100%: the sdk's `percent` format leaves a share of a zero total unknown. Some levels count no secrets.
 - **Not shown:** monsters aren't pinned where they're placed: they show live instead. Monsters a level spawns later (`MTF_SPAWN`) show once spawned, like any other; their pins aren't drawn beforehand.
 - **Not shown:** the map is flat, seen from above (no 3D tilt), and items have no icons.

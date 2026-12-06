@@ -439,12 +439,17 @@ describe('Banjo-Kazooie state', () => {
         }
     });
 
-    it("leaves the save out on file select and in the demos, which show other files' scores", () => {
+    it("leaves the save out on the title, file select and in the demos, which show other files' scores", () => {
         const raw = { ...RAW, jiggies: withBits(0xd, [1]), learnedAbilities: 1 << C.ABILITY_5_CLIMB };
-        for (const state of [bkState({ ...raw, mapId: C.MAP_91_FILE_SELECT }, 0), bkState({ ...raw, gameMode: C.GAME_MODE_7_ATTRACT_DEMO }, 0)]) {
+        for (const state of [
+            bkState({ ...raw, mapId: C.MAP_1F_CS_START_RAREWARE }, 0),
+            bkState({ ...raw, mapId: C.MAP_91_FILE_SELECT }, 0),
+            bkState({ ...raw, gameMode: C.GAME_MODE_7_ATTRACT_DEMO }, 0),
+        ]) {
             expect(state.flags).toEqual({});
             expect(state.counters).toEqual({});
-            expect(state.inventory).toEqual([]);
+            /* the moves too: left out (not tracked), not none learned */
+            expect(state).not.toHaveProperty('inventory');
         }
     });
 

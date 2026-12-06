@@ -40,6 +40,8 @@ describe('Dr. Mario 64', () => {
         ["the story ending's message", { ...RAW, mainNo: C.MAIN_TECHMES }, { phase: 'cutscene' }],
     ])('reads %s', (_, raw, expected) => {
         expect(dm64State(raw, 0)).toMatchObject(expected);
+        /* the pack reads no item list anywhere: inventory is left out (not tracked), not "holds nothing" */
+        expect(dm64State(raw, 0)).not.toHaveProperty('inventory');
     });
 
     it('shows only the other bottles in play: none alone, one against the computer, three in 4P', () => {

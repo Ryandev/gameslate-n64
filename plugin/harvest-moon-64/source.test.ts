@@ -144,7 +144,7 @@ describe('Harvest Moon 64', () => {
      * shop.c) or a fox facing east (an unnamed id in 139..146) threw away the whole state */
     it.each([121, 122, 140, 186, 203])('keeps heldItem %i out of the rucksack', heldItem => {
         const state = hm64State({ ...RAW, heldItem }, 0);
-        expect(state.inventory.filter(id => id.startsWith('item-'))).toEqual([]);
+        expect(state.inventory?.filter(id => id.startsWith('item-'))).toEqual([]);
         expect(state.counters).toHaveProperty('heldItem', heldItem);
     });
 
@@ -176,8 +176,8 @@ describe('Harvest Moon 64', () => {
         expect(hm64Source.createSession(memory)?.poll()).toBeNull();
     });
 
-    it('owns nothing on the title', () => {
-        expect(hm64State({ ...RAW, mode: C.TITLE_SCREEN, keyItems: slots(C.MAX_KEY_ITEMS, 99) }, 0).inventory).toEqual([]);
+    it('reads no inventory on the title: left out (not tracked), not "owns nothing"', () => {
+        expect(hm64State({ ...RAW, mode: C.TITLE_SCREEN, keyItems: slots(C.MAX_KEY_ITEMS, 99) }, 0)).not.toHaveProperty('inventory');
     });
 
     it('lays out tools and key items and lists what Pete owns for the AI', () => {
@@ -188,6 +188,9 @@ describe('Harvest Moon 64', () => {
         const lines = hm64Pack.describeState?.(hm64State({ ...RAW, keyItems: slots(C.MAX_KEY_ITEMS, 8), rucksack: slots(8, 20, 13) }, 0)) ?? [];
         expect(lines.slice(3)).toEqual(['tools: Hoe, Sickle, Ax, Hammer, Watering Can', 'key items: Gold Pendant', 'rucksack: Egg, Turnip']);
         expect((hm64Pack.describeState?.(hm64State({ ...RAW, toolSlots: slots(9) }, 0)) ?? []).slice(3)).toEqual(['tools: none', 'key items: none', 'rucksack: empty']);
+        /* an unread inventory says nothing, not "none" */
+        const { inventory: _, ...unread } = hm64State({ ...RAW, toolSlots: slots(9) }, 0);
+        expect(hm64Pack.describeState?.(unread)).toHaveLength(3);
     });
 
     it('refuses to describe an item the catalogue does not have', () => {

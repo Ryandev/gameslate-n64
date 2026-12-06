@@ -125,7 +125,7 @@ panels:
 
 ## Limitations
 
-- **Not tracked:** off a file (the startup screens, the main menu, the attract demo) the pins' collected state and the missions' steps read unknown, not to do: they read the file's flags.
+- **Not tracked:** off a file (the startup screens, the main menu, the attract demo) the pins' collected state and the missions' steps read unknown, not to do: they read the file's flags. The item grids read "Not tracked" there too: the file's items are left out, not "none held".
 - **Not shown:** 52 of the 201 golden bananas have no pin.
     - 12 a script hands out (races, minecarts, instrument pads, the Aztec vulture, the Japes boulder and the like): they register their flag at run time (`flagTempRegister`), which isn't followed.
     - Snide's 40: they're the blueprints' turn-ins.

@@ -19,8 +19,19 @@ const LOW_HIT_POINTS = ADAM_FULL_HIT_POINTS / 4;
 const fuelPct = (fuel: number) => Math.round((fuel / FUEL_GAUGE_FULL) * 100);
 
 /* the carried items' names, in the list's order */
-function carriedLabels(state: GameState): string[] {
-    return CARRIED_ITEMS.filter(item => state.inventory.includes(item.id)).map(item => item.label);
+function carriedLabels(inventory: readonly string[]): string[] {
+    return CARRIED_ITEMS.filter(item => inventory.includes(item.id)).map(item => item.label);
+}
+
+/* what Adam carries, for the AI: nothing said where the list isn't read (the frontend) */
+function carriedFacts(inventory: readonly string[] | undefined): string[] {
+    if (inventory === undefined) return [];
+    const carried = carriedLabels(inventory);
+    return [
+        ...(carried.length === 0 ? [] : [`Carrying: ${carried.join(', ')}`]),
+        /* the game's own answer to low fuel, when he has it */
+        ...(inventory.includes(carriedItemId(FUEL_REFILL)) ? ["A Fuel refill is carried: the vehicle menu's refuel entry uses it to fill the tank"] : []),
+    ];
 }
 
 function isPlaceId(id: string): id is PlaceId {
@@ -98,7 +109,7 @@ export const bodyHarvestPack: GamePack = {
             {
                 id: 'low-fuel',
                 label: 'Low on fuel',
-                prompt: 'In Body Harvest I am in {location} and my vehicle is low on fuel. How can I refuel, or where can I find another vehicle?',
+                prompt: 'In Body Harvest I am in {location} and my vehicle is low on fuel ({counter:fuel} of the gauge). How can I refuel, or where can I find another vehicle?',
                 /* where the HUD flashes the gauge; fuel is read only in a vehicle with one */
                 when: { counter: 'fuel', lte: LOW_FUEL },
             },
@@ -115,14 +126,11 @@ export const bodyHarvestPack: GamePack = {
     describeState: state => {
         const c = state.counters ?? {};
         const place = placeName(state.locationId);
-        const carried = carriedLabels(state);
         return [
             place,
             ...(c.hitPoints === undefined ? [] : [`${c.onFoot === 1 ? 'Adam on foot' : 'In a vehicle'}: ${c.hitPoints} hit points`]),
             ...(c.fuel === undefined ? [] : [`Fuel: ${fuelPct(c.fuel)}% of the gauge`]),
-            ...(carried.length === 0 ? [] : [`Carrying: ${carried.join(', ')}`]),
-            /* the game's own answer to low fuel, when he has it */
-            ...(state.inventory.includes(carriedItemId(FUEL_REFILL)) ? ['A Fuel refill is carried: the vehicle menu\'s refuel entry uses it to fill the tank'] : []),
+            ...carriedFacts(state.inventory),
         ];
     },
 };

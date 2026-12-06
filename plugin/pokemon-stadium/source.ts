@@ -59,7 +59,6 @@ export function stadiumState(gameState: number, asOf: number): GameState {
     return {
         provenance: { source: 'ram', asOf },
         position: null,
-        inventory: [],
         objectives: {},
         flags: {},
         phase: mode.phase,

@@ -96,7 +96,9 @@ describe('Doom 64', () => {
         ['the finale', { drawerStatus: 3 }, 'cutscene', 'story'],
     ])('reads %s', (_, change, phase, locationId) => {
         const state = d64State({ ...LEVEL, ...change }, 0);
-        expect(state).toMatchObject({ phase, locationId, inventory: [], flags: {} });
+        expect(state).toMatchObject({ phase, locationId, flags: {} });
+        /* players[0] isn't read there: the inventory is left out (not tracked), not empty */
+        expect(state).not.toHaveProperty('inventory');
         expect(state.counters).toEqual({});
         expect(state).not.toHaveProperty('flagSets');
     });
@@ -563,6 +565,13 @@ describe('Doom 64', () => {
         expect(d64Pack.describeState?.(d64State({ ...LEVEL, drawerStatus: 0 }, 0))).toEqual(['Menus']);
         expect(d64Pack.describeState?.(d64State({ ...LEVEL, drawerStatus: 2 }, 0))).toEqual(['The story text']);
         expect(d64Pack.describeState?.(d64State(LEVEL, 0))?.at(-1)).toBe('no keys');
+        /* an inventory not read says nothing about keys, rather than "no keys" */
+        const { inventory: _, ...unread } = d64State(LEVEL, 0);
+        expect(d64Pack.describeState?.(unread)).toEqual([
+            'Staging Area (MAP01) on Bring it on!',
+            'health 100, armor 0; 50 bullets, 0 shells, 0 cells, 0 rockets',
+            'this level: 3 of 55 kills, 1 of 33 items, 0 of 4 secrets found',
+        ]);
     });
 
     it('refuses to describe a level without its status bar', () => {

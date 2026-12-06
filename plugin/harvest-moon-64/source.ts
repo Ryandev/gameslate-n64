@@ -151,9 +151,10 @@ export function hm64State(raw: Hm64Raw, asOf: number): GameState {
                   }
                 : null,
         ...(phase === 'in_stage' && raw.npcs && raw.npcs.length > 0 ? { npcs: raw.npcs } : {}),
-        inventory: inGame
-            ? [...new Set([...ownedOf('tool', [...raw.toolSlots, ...raw.toolbox]), ...ownedOf('key', raw.keyItems), ...ownedOf('item', raw.rucksack)])]
-            : [],
+        /* the file's tools and items, in the game only: left out at the menus and demos (not tracked) */
+        ...(inGame
+            ? { inventory: [...new Set([...ownedOf('tool', [...raw.toolSlots, ...raw.toolbox]), ...ownedOf('key', raw.keyItems), ...ownedOf('item', raw.rucksack)])] }
+            : {}),
         objectives: {},
         flags: inGame ? milestoneFlags(raw.lifeEvents) : {},
         counters: inGame

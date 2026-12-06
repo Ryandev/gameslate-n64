@@ -33,10 +33,19 @@ describe('Mario Kart 64', () => {
         expect(mk64State(raw, null, 0)).toMatchObject(expected);
     });
 
+    it('names the held item for the AI only from an inventory that was read', () => {
+        const racing = mk64State({ ...MK64_RACING, driver: 7, item: 5 }, null, 0);
+        const facts = mk64Pack.describeState?.(racing) ?? [];
+        expect(facts).toContain('holding red shell');
+        const { inventory: _, ...unread } = racing;
+        expect(mk64Pack.describeState?.(unread)).toEqual(facts.filter(f => f !== 'holding red shell'));
+    });
+
     it('lists the driver and the held item while racing, and nothing in the menus', () => {
         const racing = mk64State({ ...MK64_RACING, driver: 7, item: 5 }, null, 0);
         expect(racing.inventory).toEqual(['driver_bowser', 'item_red_shell']);
-        expect(mk64State({ ...MK64_RACING, gameState: 1, item: 5 }, null, 0).inventory).toEqual([]);
+        /* the menus don't read the driver: left out (not tracked), not empty */
+        expect(mk64State({ ...MK64_RACING, gameState: 1, item: 5 }, null, 0)).not.toHaveProperty('inventory');
         expect(mk64State(MK64_RACING, null, 0).inventory).toEqual(['driver_mario']);
     });
 

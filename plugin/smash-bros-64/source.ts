@@ -239,7 +239,6 @@ export function ssbState(raw: SsbRaw, asOf: number): GameState {
         locationId: battle ? stageId(battle.gkind) : 'menus',
         ...(battle && kind ? { variant: kind } : {}),
         ...(battle && kind ? battleEntities(raw, kind, battle.gkind) : { position: null }),
-        inventory: [],
         objectives: {},
         flags: {
             ...unlockFlags(raw.unlockMask),

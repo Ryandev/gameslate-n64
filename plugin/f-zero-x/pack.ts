@@ -152,7 +152,8 @@ export const fzxPack: GamePack = {
         const c = state.counters ?? {};
         const records = recordFacts(state.locationId, c);
         if (state.phase !== 'in_stage') return records;
-        const pilot = state.inventory.find(id => id.startsWith('pilot_'));
+        /* an unread inventory names no pilot */
+        const pilot = state.inventory?.find(id => id.startsWith('pilot_'));
         return [
             `racing ${state.locationId} (${state.variant ?? '?'}${state.difficulty ? `, ${state.difficulty}` : ''})`,
             `place ${c.place ?? '?'}, lap ${c.lap ?? '-'} of ${c.laps ?? '-'}, energy ${c.energy ?? '?'} of ${c.maxEnergy ?? '?'}`,

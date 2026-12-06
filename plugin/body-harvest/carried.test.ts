@@ -78,8 +78,13 @@ describe.runIf(SNAPSHOTS)("the replay's carried list and fuel", () => {
             .flatMap(frame => bodyHarvestSource.createSession(rdramMemory(new Uint8Array(fs.readFileSync(path.join(SNAPSHOTS ?? '', frame, 'rdram.bin')))))?.poll() ?? []);
 
     it('carries the pistol, then a vehicle\'s weapon, and nothing the HUD never showed', () => {
-        const lists = states().map(s => s.inventory.join());
-        expect(new Set(lists)).toEqual(new Set(['', 'carried_2', 'carried_11']));
+        const all = states();
+        /* the frontend's list isn't read: left out there, and read everywhere else */
+        expect(all.every(s => (s.locationId === 'frontend') === (s.inventory === undefined))).toBe(true);
+        const lists = all.flatMap(s => (s.inventory ? [s.inventory.join()] : []));
+        expect(lists.every(l => ['', 'carried_2', 'carried_11'].includes(l))).toBe(true);
+        expect(lists).toContain('carried_2');
+        expect(lists).toContain('carried_11');
         /* the pistol until Adam boards a vehicle with its own weapon, and that from then on */
         const first11 = lists.indexOf('carried_11');
         expect(lists.slice(first11).every(l => l === 'carried_11')).toBe(true);

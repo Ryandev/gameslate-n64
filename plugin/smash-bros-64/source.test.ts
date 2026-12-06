@@ -32,6 +32,8 @@ describe('Super Smash Bros.', () => {
         ],
     ])('reads %s', (_, raw, expected) => {
         expect(ssbState(raw, 0)).toMatchObject(expected);
+        /* the pack reads no item list anywhere: inventory is left out (not tracked), not "holds nothing" */
+        expect(ssbState(raw, 0)).not.toHaveProperty('inventory');
     });
 
     /* review, 2026-11-30: each of these was wrong before (sc1pchallenger.c, sc1pmanager.c, ifcommon.c) */

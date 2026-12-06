@@ -59,7 +59,9 @@ describe('Paper Mario', () => {
         ['battle', S.state_step_battle],
     ])('reads the title screen\'s demo in the %s mode as the title, with nothing of its play', (_, step) => {
         const demo = pm64State({ ...RAW, step, demoState: 1, story: 0, player: { ...PLAYER, equippedBadges: [0x80] } }, 0);
-        expect(demo).toMatchObject({ phase: 'title', locationId: 'menus', inventory: [], counters: {}, flags: {} });
+        expect(demo).toMatchObject({ phase: 'title', locationId: 'menus', counters: {}, flags: {} });
+        /* the items too: left out (not tracked), so `has` reads unknown rather than "not held" */
+        expect(demo).not.toHaveProperty('inventory');
     });
 
     it("reports no state for a mode it doesn't know, rather than guess", () => {

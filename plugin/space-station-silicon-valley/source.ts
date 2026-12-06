@@ -67,7 +67,6 @@ export interface SsvRaw {
 const base = (asOf: number): Omit<GameState, 'phase' | 'locationId'> => ({
     provenance: { source: 'ram', asOf },
     position: null,
-    inventory: [],
     objectives: {},
     flags: {},
     counters: {},

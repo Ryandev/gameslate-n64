@@ -52,7 +52,7 @@ describe('F-Zero X', () => {
         ['a mode change', { ...RACING, changeState: 2 }, { phase: 'loading', locationId: 'menus' }],
         ['boot (gGameMode -1)', { ...RACING, gameMode: -1 }, { phase: 'loading' }],
         /* the attract races run in the race modes with gTitleDemoState set (game.c) */
-        ['an attract race', { ...RACING, titleDemo: 1, difficulty: C.MASTER }, { phase: 'title', locationId: 'menus', inventory: [] }],
+        ['an attract race', { ...RACING, titleDemo: 1, difficulty: C.MASTER }, { phase: 'title', locationId: 'menus' }],
     ])('reads %s', (_, raw, expected) => {
         expect(fzxState(raw, 0)).toMatchObject(expected);
     });
@@ -87,12 +87,23 @@ describe('F-Zero X', () => {
         expect(fzxState({ ...RACING, gameMode: C.GAMEMODE_TIME_ATTACK }, 0)).not.toHaveProperty('difficulty');
     });
 
+    it('names the pilot for the AI only from an inventory that was read', () => {
+        const racing = fzxState(racer({ character: C.BLOOD_FALCON }), 0);
+        const facts = fzxPack.describeState?.(racing) ?? [];
+        expect(facts).toContain('piloting as blood falcon');
+        const { inventory: _, ...unread } = racing;
+        expect(fzxPack.describeState?.(unread)).toEqual(facts.filter(f => f !== 'piloting as blood falcon'));
+    });
+
     it('lists the pilot and machine while racing, and nothing in the menus', () => {
         expect(fzxState(racer({ character: C.BLOOD_FALCON }), 0).inventory).toEqual([
             'pilot_blood_falcon',
             'machine_blood_falcon',
         ]);
-        expect(fzxState({ ...RACING, gameMode: 8 }, 0).inventory).toEqual([]);
+        /* the menus don't read the racer: left out (not tracked), not empty */
+        expect(fzxState({ ...RACING, gameMode: 8 }, 0)).not.toHaveProperty('inventory');
+        /* nor an attract race's racer, which isn't the player's */
+        expect(fzxState({ ...RACING, titleDemo: 1 }, 0)).not.toHaveProperty('inventory');
     });
 
     it.each([

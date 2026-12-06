@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { modeOf, wr64Source, wr64State, type Wr64Raw, type Wr64Rider } from './source.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { console64 } from '../fake-console.js';
+import { wr64Pack } from './pack.js';
 
 const SUNNY_BEACH = 1;
 const NOT_PAUSED = -1;
@@ -46,16 +47,24 @@ describe('Wave Race 64', () => {
         ['the race results', { ...RACING, gameState: C.GAME_STATE_RACE_RESULTS }, { phase: 'menu', locationId: 'sunny-beach', flags: { results: true } }],
         ['the stunt results', { ...RACING, gameMode: C.GMODE_STUNT, gameState: C.GAME_STATE_STUNT_MODE_RESULTS }, { phase: 'menu', variant: 'stunt' }],
         ['the time trial results', { ...RACING, gameMode: C.GMODE_TIME_TRIALS, gameState: C.GAME_STATE_TIME_TRIALS_RESULTS }, { phase: 'menu', variant: 'time_trial' }],
-        ['the title', { ...RACING, gameState: C.GAME_STATE_TITLE_SCREEN }, { phase: 'title', locationId: 'menus', inventory: [], counters: {} }],
-        ['the attract demo', { ...RACING, gameState: C.GAME_STATE_DEMO }, { phase: 'title', locationId: 'menus', inventory: [] }],
+        ['the title', { ...RACING, gameState: C.GAME_STATE_TITLE_SCREEN }, { phase: 'title', locationId: 'menus', counters: {} }],
+        ['the attract demo', { ...RACING, gameState: C.GAME_STATE_DEMO }, { phase: 'title', locationId: 'menus' }],
         ['the demo fading out', { ...RACING, gameState: C.GAME_STATE_8 }, { phase: 'title' }],
         ['boot', { ...RACING, gameState: C.GAME_STATE_BOOT_UP }, { phase: 'loading', locationId: 'menus' }],
         ['the award ceremony', { ...RACING, gameState: C.GAME_STATE_CEREMONY }, { phase: 'cutscene', locationId: 'menus' }],
         /* seen live: the "Press START" title and the main menu are both GAME_STATE_MAIN_MENU */
         ['the main menu', { ...RACING, gameState: C.GAME_STATE_MAIN_MENU }, { phase: 'menu', locationId: 'menus' }],
-        ['rider select', { ...RACING, gameState: 0x0a }, { phase: 'menu', locationId: 'menus', inventory: [] }],
+        ['rider select', { ...RACING, gameState: 0x0a }, { phase: 'menu', locationId: 'menus' }],
     ])('reads %s', (_, raw, expected) => {
         expect(wr64State(raw, 0)).toMatchObject(expected);
+    });
+
+    it.each([
+        ['the title', { ...RACING, gameState: C.GAME_STATE_TITLE_SCREEN }],
+        ['the attract demo', { ...RACING, gameState: C.GAME_STATE_DEMO }],
+        ['rider select', { ...RACING, gameState: 0x0a }],
+    ])("leaves the rider out on %s, off a course (not tracked, not empty)", (_, raw) => {
+        expect(wr64State(raw, 0)).not.toHaveProperty('inventory');
     });
 
     it('counts place and lap in a Championship race', () => {
@@ -83,6 +92,14 @@ describe('Wave Race 64', () => {
     it('gives the difficulty only in the Championship', () => {
         expect(wr64State({ ...RACING, gameMode: C.GMODE_TIME_TRIALS }, 0)).not.toHaveProperty('difficulty');
         expect(wr64State({ ...RACING, course: C.DOLPHIN_PARK }, 0)).not.toHaveProperty('difficulty');
+    });
+
+    it('names the rider for the AI only from an inventory that was read', () => {
+        const racing = wr64State({ ...RACING, rider: { ...RACING.rider, riderId: C.RIDER_MJETER } }, 0);
+        const facts = wr64Pack.describeState?.(racing) ?? [];
+        expect(facts).toContain('riding as miles jeter');
+        const { inventory: _, ...unread } = racing;
+        expect(wr64Pack.describeState?.(unread)).toEqual(facts.filter(f => f !== 'riding as miles jeter'));
     });
 
     it.each([

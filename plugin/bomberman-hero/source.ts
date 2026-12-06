@@ -80,7 +80,6 @@ export function bhState(raw: BhRaw, asOf: number): GameState {
         provenance: { source: 'ram', asOf },
         locationId: mapLocationId(raw.map.index),
         position: phase === 'in_stage' ? positionOf(raw.player) : null,
-        inventory: [],
         objectives: {},
         flags: {},
         counters: { ...hudCounters(raw), planet: raw.map.planet, area: raw.map.area, stage: raw.map.stage },

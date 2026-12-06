@@ -141,7 +141,8 @@ describe('Kirby 64 copy abilities', () => {
     it('shows no ability on the title, whatever the word holds', () => {
         const state = kirby64State({ ...RAW, state: 3, ability: 14 }, 0);
         expect(state.counters).not.toHaveProperty('ability');
-        expect(state.inventory).toEqual([]);
+        /* left out (not tracked), not "no ability" */
+        expect(state).not.toHaveProperty('inventory');
     });
 
     it.each([36, -1, 0x3f800000])('refuses an ability word of %s: the address is wrong', value => {

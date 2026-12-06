@@ -75,6 +75,8 @@ describe('Mario Party 3', () => {
         ['a board index past the enum', { ...RAW, board: 7 }, { locationId: 'board-7' }],
     ])('reads %s', (_, raw, expected) => {
         expect(mp3State(raw, 0)).toMatchObject(expected);
+        /* the pack reads no item list anywhere: inventory is left out (not tracked), not "holds nothing" */
+        expect(mp3State(raw, 0)).not.toHaveProperty('inventory');
     });
 
     it("counts each player's character, coins, stars and items, and who's a CPU", () => {

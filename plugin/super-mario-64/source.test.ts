@@ -75,7 +75,7 @@ describe('Super Mario 64 state', () => {
         ['the courtyard', { ...RAW, courseNum: C.COURSE_NONE, levelNum: C.LEVEL_CASTLE_COURTYARD }, { locationId: 'castle-courtyard' }],
         /* the cake ending spawns no Mario */
         ['the ending', { ...RAW, inLevel: false, courseNum: C.COURSE_CAKE_END, levelNum: C.LEVEL_ENDING }, { phase: 'cutscene', locationId: 'ending' }],
-        ["the title's attract demo", { ...RAW, demo: true }, { phase: 'menu', locationId: 'menus', position: null, counters: {}, inventory: [] }],
+        ["the title's attract demo", { ...RAW, demo: true }, { phase: 'menu', locationId: 'menus', position: null, counters: {} }],
         ['the credits flythrough', { ...RAW, credits: true }, { phase: 'cutscene', locationId: 'bob', position: null }],
         ['a bonus course', { ...RAW, courseNum: COURSE_PSS }, { locationId: 'pss' }],
     ])('reads %s', (_, raw, expected) => {
@@ -100,8 +100,10 @@ describe('Super Mario 64 state', () => {
         const save = { ...withStars(COURSE_BOB, 0x7f), flags: C.SAVE_FLAG_HAVE_WING_CAP };
         const state = sm64State({ ...RAW, inLevel: false, save }, 0);
         expect(state.counters).toEqual({});
-        expect(state.inventory).toEqual([]);
+        /* the caps and keys too: left out (not tracked), so `has` reads unknown */
+        expect(state).not.toHaveProperty('inventory');
         expect(state.flags).toEqual({});
+        expect(sm64State({ ...RAW, demo: true, save }, 0)).not.toHaveProperty('inventory');
     });
 
     it('keeps the save in the ending, once a file has been played', () => {

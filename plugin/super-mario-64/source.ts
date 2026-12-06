@@ -193,6 +193,19 @@ function actorsOfPool(pool: Sm64Pool, roomOf: (area: number) => number) {
 
 const takenFlags = (taken: readonly Sm64Taken[], room: number) => Object.fromEntries(taken.map(t => [takenFlag(room, t.x, t.y, t.z), t.taken]));
 
+/* the caps switched on and the keys held, from the file's flags */
+function fileItems(has: (id: Sm64SaveFlag) => boolean): string[] {
+    return Object.entries({
+        'wing-cap': has('wingCapSwitch'),
+        'metal-cap': has('metalCapSwitch'),
+        'vanish-cap': has('vanishCapSwitch'),
+        'basement-key': has('basementKey') || has('basementUnlocked'),
+        'upstairs-key': has('upstairsKey') || has('upstairsUnlocked'),
+    })
+        .filter(([, held]) => held)
+        .map(([id]) => id);
+}
+
 /** Raw values in, a GameState out (pure: the tests drive it). */
 export function sm64State(raw: Sm64Raw, asOf: number): GameState {
     const phase = phaseOf(raw);
@@ -211,15 +224,8 @@ export function sm64State(raw: Sm64Raw, asOf: number): GameState {
         locationId: locationOf(raw),
         position: playing ? { x: m.x, y: m.y, z: m.z, headingDeg: (m.yaw / FULL_TURN) * 360, roomId: roomOf(raw.levelNum, raw.areaIndex) } : null,
         ...(playing && raw.pool ? actorsOfPool(raw.pool, area => roomOf(raw.levelNum, area)) : {}),
-        inventory: !fileChosen ? [] : Object.entries({
-            'wing-cap': has('wingCapSwitch'),
-            'metal-cap': has('metalCapSwitch'),
-            'vanish-cap': has('vanishCapSwitch'),
-            'basement-key': has('basementKey') || has('basementUnlocked'),
-            'upstairs-key': has('upstairsKey') || has('upstairsUnlocked'),
-        })
-            .filter(([, has]) => has)
-            .map(([id]) => id),
+        /* the file's caps and keys: left out before a file is chosen (not tracked) */
+        ...(fileChosen ? { inventory: fileItems(has) } : {}),
         objectives: {},
         flags: {
             ...stars,

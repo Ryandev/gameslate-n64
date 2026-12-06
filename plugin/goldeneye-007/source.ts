@@ -217,7 +217,8 @@ export function geState(raw: GeRaw, asOf: number): GameState {
         ...(mission ? { difficulty: DIFFICULTIES[raw.difficulty]?.id } : {}),
         position: bond?.position ?? null,
         ...(bond && raw.chrs ? actorsOf(raw.chrs) : {}),
-        inventory: heldIds,
+        /* what Bond holds, in a solo mission only: left out elsewhere (not tracked) */
+        ...(bond ? { inventory: heldIds } : {}),
         equipped: held ? `item_${held.id}` : null,
         objectives: solo ? objectivesOf(raw.objectives, raw.difficulty) : {},
         flags: {

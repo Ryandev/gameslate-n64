@@ -147,7 +147,6 @@ export function dm64State(raw: Dm64Raw, asOf: number): GameState {
               : (PLAYER_MODES[raw.gamesel] ?? `mode-${raw.gamesel}`),
         ...(playing && rules ? { variant: rules } : {}),
         position: null,
-        inventory: [],
         objectives: {},
         flags: playing
             ? {

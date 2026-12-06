@@ -327,13 +327,13 @@ describe('Body Harvest', () => {
         expect(bodyHarvestState(r, 0).counters?.fuel).toBe(fuel);
     });
 
-    /* the prompt names no fuel figure: chips write a percent counter's raw value (sdk 0.3.33); the facts give the share */
-    it("fills the low-fuel chip's prompt", () => {
+    /* the fuel as the gauge shows it: chips fill a percent counter as its card does (sdk 0.3.35) */
+    it("fills the low-fuel chip's prompt with the fuel's share of the gauge", () => {
         const chip = bodyHarvestPack.catalogue.chips.find(c => c.id === 'low-fuel');
         if (!chip) throw new Error('the pack has a low-fuel chip');
         const state = bodyHarvestState(raw({ vehicle: { ...SOMEWHERE, typeIndex: 1, hitPoints: 100, fuel: 5056 } }), 0);
         expect(fillChipText(chip.prompt, { location: 'Greece, 1916' }, state, bodyHarvestPack.catalogue.counters)).toBe(
-            'In Body Harvest I am in Greece, 1916 and my vehicle is low on fuel. How can I refuel, or where can I find another vehicle?',
+            'In Body Harvest I am in Greece, 1916 and my vehicle is low on fuel (25% of the gauge). How can I refuel, or where can I find another vehicle?',
         );
     });
 
@@ -362,8 +362,9 @@ describe('Body Harvest', () => {
         expect(bodyHarvestState(raw({ carried: [2, 5, 9] }), 0).inventory).toEqual(['carried_2', 'carried_5', 'carried_9']);
         expect(bodyHarvestState(raw({ carried: [11, 12] }), 0).inventory).toEqual(['carried_11', 'carried_12']);
         expect(bodyHarvestState(raw({ carried: [] }), 0).inventory).toEqual([]);
-        expect(bodyHarvestState(raw({ carried: null }), 0).inventory).toEqual([]);
-        for (const item of bodyHarvestState(raw({ carried: [1, 17] }), 0).inventory) {
+        /* not read: left out (the grid shows "Not tracked"), not "carries nothing" */
+        expect(bodyHarvestState(raw({ carried: null }), 0)).not.toHaveProperty('inventory');
+        for (const item of bodyHarvestState(raw({ carried: [1, 17] }), 0).inventory ?? ['the list read']) {
             expect(bodyHarvestPack.catalogue.items.map(i => i.id), item).toContain(item);
         }
     });
@@ -379,9 +380,11 @@ describe('Body Harvest', () => {
             c.write(SYMBOLS.gameplayMode, 4, mode);
             expect(bodyHarvestSource.createSession(c.memory)?.poll()?.inventory, `mode ${mode}`).toEqual(all);
         }
-        /* the frontend keeps the last level's list */
+        /* the frontend keeps the last level's list: not read there, so left out, not empty */
         c.write(SYMBOLS.gameplayMode, 4, C.GAMEPLAY_MODE_FRONTEND);
-        expect(bodyHarvestSource.createSession(c.memory)?.poll()?.inventory).toEqual([]);
+        const frontend = bodyHarvestSource.createSession(c.memory)?.poll();
+        expect(frontend?.locationId).toBe('frontend');
+        expect(frontend).not.toHaveProperty('inventory');
     });
 
     it('reads no slots before boot, nor in a mode no one has described, so junk there names the mode', () => {
@@ -421,6 +424,8 @@ describe('Body Harvest', () => {
         expect(bodyHarvestPack.describeState?.(bodyHarvestState(raw({ carried: [2] }), 0))).toEqual(['Greece, 1916', 'Adam on foot: 600 hit points', 'Carrying: Pistol']);
         /* loading: no hit points, but the list is read */
         expect(bodyHarvestPack.describeState?.(bodyHarvestState(raw({ mode: C.GAMEPLAY_MODE_LOADING_LEVEL, carried: [2] }), 0))).toEqual(['Greece, 1916', 'Carrying: Pistol']);
+        /* the frontend: the list isn't read, so nothing is said about it */
+        expect(bodyHarvestPack.describeState?.(bodyHarvestState(raw({ mode: C.GAMEPLAY_MODE_FRONTEND, carried: null }), 0))).toEqual(['The title and file select']);
     });
 
     it.each([

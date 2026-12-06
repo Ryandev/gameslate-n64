@@ -22,7 +22,6 @@ describe('Space Station Silicon Valley', () => {
             provenance: { source: 'ram', asOf: 0 },
             locationId: 'level-19',
             position: null,
-            inventory: [],
             objectives: {},
             flags: {},
             counters: { score: 4750, levelsOpen: 14 },

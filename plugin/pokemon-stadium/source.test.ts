@@ -39,6 +39,8 @@ describe('Pokémon Stadium', () => {
         [C.STATE_BATTLE_NOW_2P, 'in_stage', 'battle-now'],
     ])('reads state %s as %s at %s', (gameState, phase, place) => {
         expect(at(gameState)).toEqual([phase, place]);
+        /* the pack reads no item list anywhere: inventory is left out (not tracked), not "holds nothing" */
+        expect(stadiumState(gameState, 0)).not.toHaveProperty('inventory');
     });
 
     it('refuses a state the retail game never enters, or one the decomp has no name for', () => {

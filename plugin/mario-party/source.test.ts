@@ -90,6 +90,8 @@ describe('Mario Party', () => {
         ['the opening', { ...RAW, overlay: 0x61 }, { phase: 'cutscene', locationId: 'menus' }],
     ])('reads %s', (_, raw, expected) => {
         expect(mp1State(raw, 0)).toMatchObject(expected);
+        /* the pack reads no item list anywhere: inventory is left out (not tracked), not "holds nothing" */
+        expect(mp1State(raw, 0)).not.toHaveProperty('inventory');
     });
 
     it("counts each player's character, coins, stars and bonus-star tallies, and who's a CPU", () => {

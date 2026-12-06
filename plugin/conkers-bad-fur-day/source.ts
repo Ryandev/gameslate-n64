@@ -134,7 +134,6 @@ export function conkerState(raw: ConkerRaw, asOf: number): GameState | null {
         ...(raw.multiplayer ? { variant: 'multiplayer' } : {}),
         position: placed ? { ...raw.position, headingDeg: (raw.facing * 360) / BINARY_ANGLE_TURN } : null,
         ...(placed && raw.actors ? conkerActors(raw.actors) : {}),
-        inventory: [],
         objectives: {},
         flags: {},
         ...(progress?.flagSets ? { flagSets: progress.flagSets } : {}),

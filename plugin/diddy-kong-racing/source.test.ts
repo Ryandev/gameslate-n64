@@ -138,7 +138,8 @@ describe('Diddy Kong Racing state', () => {
             const state = dkrState(raw, 0);
             expect(state.flags).not.toHaveProperty('win_ancient-lake');
             expect(state.counters).not.toHaveProperty('balloons');
-            expect(state.inventory).toEqual([]);
+            /* the keys too: left out (not tracked), not "none held" */
+            expect(state).not.toHaveProperty('inventory');
         }
         expect(dkrState({ ...RAW, tracksMode: true }, 0).flags.tracksMode).toBe(true);
         expect(dkrState({ ...RAW, gameMode: C.GAMEMODE_MENU }, 0).flags).toEqual({});
@@ -290,7 +291,7 @@ describe('Diddy Kong Racing memory', () => {
         c.write(S.gIsInTracksMode, 4, 1);
         const state = dkrSource.createSession(c.memory)?.poll();
         expect(state?.flags).toEqual({ tracksMode: true });
-        expect(state?.inventory).toEqual([]);
+        expect(state).not.toHaveProperty('inventory');
     });
 
     it("reads a boss's vehicle and names the boss", () => {

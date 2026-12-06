@@ -125,7 +125,8 @@ export function q64State(raw: Q64Raw, asOf: number): GameState {
         /* the submap is the room; GameState keeps a room only inside position */
         position: inGame ? { ...at(raw.pos, raw.heading), roomId: raw.submap } : null,
         ...actors,
-        inventory: inGame ? pouchOf(raw.pouch) : [],
+        /* the pouch, in the game only: left out at the menus (not tracked) */
+        ...(inGame ? { inventory: pouchOf(raw.pouch) } : {}),
         objectives: {},
         flags: inGame
             ? {

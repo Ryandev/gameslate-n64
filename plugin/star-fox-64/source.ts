@@ -211,7 +211,6 @@ export function sf64State(raw: Sf64Raw, asOf: number): GameState {
         locationId,
         difficulty: raw.expert ? 'expert' : 'normal',
         ...(flying && raw.flight ? flightOf(raw.flight, locationId) : { position: null }),
-        inventory: [],
         objectives: {},
         flags: save?.flags ?? {},
         counters: {

@@ -65,6 +65,8 @@ describe("Conker's Bad Fur Day", () => {
         const state = conkerState({ ...RAW, ...change }, 0);
         if (expected === null) expect(state).toBeNull();
         else expect(state).toMatchObject(expected);
+        /* the pack reads no item list anywhere: inventory is left out (not tracked), not "holds nothing" */
+        if (state) expect(state).not.toHaveProperty('inventory');
     });
 
     it('sends the actors in play and none on a menu screen over the level', () => {

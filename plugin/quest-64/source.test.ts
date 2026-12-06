@@ -218,12 +218,16 @@ describe('Quest 64', () => {
         ['the title Controller Pak menu', { mode: MODE.PAUSED, state: 0x160, map: -1 }],
         ['a map transition', { state: 0x40 }],
     ])('reads no pouch on %s', (_name, over) => {
-        expect(q64State({ ...RAW, ...over, pouch: pouchWith(3, 0xfe) }, 0).inventory).toEqual([]);
+        /* left out (not tracked), not an empty pouch */
+        expect(q64State({ ...RAW, ...over, pouch: pouchWith(3, 0xfe) }, 0)).not.toHaveProperty('inventory');
     });
 
     it('lists the pouch for the AI in menu order and lays every item out in the grid', () => {
         expect(q64Pack.describeState?.(q64State({ ...RAW, pouch: pouchWith(9, 4, 4) }, 0))[3]).toBe("pouch: Celine's bell, Dragon's potion ×2");
         expect(q64Pack.describeState?.(q64State(RAW, 0))[3]).toBe('the pouch is empty');
+        /* an unread pouch says nothing, not "empty" */
+        const { inventory: _, ...unread } = q64State(RAW, 0);
+        expect(q64Pack.describeState?.(unread)).toHaveLength(3);
         const grid = q64Pack.catalogue.inventoryLayouts.find(l => l.id === 'pouch');
         expect(grid).toMatchObject({ kind: 'slotGrid', slots: Q64_ITEMS.map(i => i.id) });
         expect(new Set(Q64_ITEMS.map(i => i.id)).size).toBe(26);

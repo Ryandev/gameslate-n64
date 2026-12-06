@@ -74,7 +74,7 @@ panels:
 
 ## Limitations
 
-- **Not tracked:** on the menus and in Tracks mode the save (balloons, keys, amulet pieces, trophies, missions) isn't read: Tracks mode merges every save into the settings (`menu.c`) and on the menus no file is chosen yet, so it is left out (untracked, not "none") there.
+- **Not tracked:** on the menus and in Tracks mode the save (balloons, keys, amulet pieces, trophies, missions) isn't read: Tracks mode merges every save into the settings (`menu.c`) and on the menus no file is chosen yet, so it is left out (untracked, not "none") there, and the key slots read "Not tracked".
 - **Not shown:** balloons, bananas, silver coins, keys and amulet pieces have no map pins, and neither have doors, exits or objectives: the only pins are player 1's starts (the frontmatter's `exits`, `collectiblesOrItems` and `objectives: false`).
 - **Not shown:** the silver coins picked up in the current race: only whether each track's silver coin challenge is won.
 - **Not shown:** lap and race times, the vehicle, and T.T.'s time trial ghosts aren't read.
@@ -88,7 +88,6 @@ panels:
 - **Can be wrong:** objects whose model follows the save are drawn as on a new file: the Wizpig head with no amulet pieces, the rocket signpost with no gold trophies, Adventure One's level doors, each door's model as placed (a door's model changes as its races are won). The lighthouse signpost is drawn though it goes once its cutscene has played.
 - **Can be wrong:** Smokey's two races start him in the air, above nothing drawn.
 - **Can be wrong:** Central Area's map takes in the sea around the island, so the hub itself is small in the frame.
-- **Can be wrong:** on the menus and in Tracks mode the key slots show empty: the save's keys are unknown there, but an inventory has no "unknown" (the `keys` counter is left out, so it does read as unknown).
 - **Can be wrong:** the adventure's save bits (balloons, keys, trophies, bosses) have been checked against the decomp's code, not yet against a played file.
 - **Not supported:** any build but the US 1.1 ROM (`NDYE.1`).
 

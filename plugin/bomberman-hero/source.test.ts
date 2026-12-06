@@ -30,7 +30,6 @@ describe('Bomberman Hero', () => {
             provenance: { source: 'ram', asOf: 0 },
             locationId: 'map-02',
             position: { x: 5054, y: 360, z: -82, headingDeg: 229.1 },
-            inventory: [],
             objectives: {},
             flags: {},
             counters: { health: 4, healthMax: 4, bombs: 3, fire: 2, gems: 26, score: 3500, planet: 1, area: 1, stage: 1 },

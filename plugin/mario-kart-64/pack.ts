@@ -154,7 +154,8 @@ export const mk64Pack: GamePack = {
     describeState: state => {
         if (state.phase !== 'in_stage') return [];
         const counters = state.counters ?? {};
-        const held = state.inventory.find(id => id.startsWith('item_'));
+        /* an unread inventory names no item */
+        const held = state.inventory?.find(id => id.startsWith('item_'));
         return [
             `racing ${state.locationId} (${state.variant ?? '?'}, ${state.difficulty ?? '?'})`,
             `place ${counters.place ?? '?'}, lap ${counters.lap ?? '?'} of 3`,

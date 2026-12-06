@@ -125,7 +125,8 @@ describe('Mario Golf', () => {
     it('has no round counters outside a round', () => {
         const state = mgState({ scene: C.SCENE_MENU, gameMode: C.GAME_MODE_STROKE }, 0);
         expect(state.counters).toEqual({});
-        expect(state.inventory).toEqual([]);
+        /* no golfer is read: left out (not tracked), not empty */
+        expect(state).not.toHaveProperty('inventory');
     });
 
     it.each([
@@ -165,6 +166,9 @@ describe('Mario Golf', () => {
             'Yoshi (computer) has taken 1 stroke on this hole',
         );
         expect(mgPack.describeState?.(mgState(round({ playerCount: 1, players: [MARIO] }), 0))).toHaveLength(2);
+        /* a round always reads whose turn it is: one without is a broken state, not "no golfer" */
+        const { inventory: _, ...unread } = mgState(ROUND, 0);
+        expect(() => mgPack.describeState?.(unread)).toThrow(/golfer on the tee read/);
     });
 
     it("refuses to tell the AI about a golfer or mode it doesn't know", () => {

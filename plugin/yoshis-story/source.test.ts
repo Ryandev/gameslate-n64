@@ -30,6 +30,14 @@ describe("Yoshi's Story", () => {
         expect(ysState(raw, 0)).toMatchObject(expected);
     });
 
+    it.each([
+        ['the storybook menus', { ...RAW, scene: SCENES.STORYBOOK }],
+        ['Yoshi select', { ...RAW, scene: SCENES.YOSHI_SELECT }],
+    ])("leaves the Yoshi out on %s, outside a level (not tracked, not empty)", (_, raw) => {
+        expect(ysState(raw, 0)).not.toHaveProperty('inventory');
+        expect(ysState(RAW, 0)?.inventory).toHaveLength(1);
+    });
+
     it("gives no state for a scene it hasn't seen", () => {
         expect(ysState({ ...RAW, scene: 3 }, 0)).toBeNull();
     });

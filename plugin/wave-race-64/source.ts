@@ -165,7 +165,8 @@ export function wr64State(raw: Wr64Raw, asOf: number): GameState {
         ...(mode === 'championship' ? { difficulty: DIFFICULTIES[raw.difficulty]?.id } : {}),
         position: p1 ? placeOf(p1) : null,
         ...(mode && raw.riders ? { enemies: others.map(r => riderActor(r, mode)) } : {}),
-        inventory: mode && rider ? [`rider_${rider.id}`] : [],
+        /* the rider, on a course only: left out at the menus (not tracked) */
+        ...(mode && rider ? { inventory: [`rider_${rider.id}`] } : {}),
         objectives: {},
         flags: mode ? { results: RESULTS_STATES.has(raw.gameState) } : {},
         counters: mode ? raceCounters(raw, mode) : {},

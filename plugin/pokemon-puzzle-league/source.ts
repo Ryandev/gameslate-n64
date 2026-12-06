@@ -113,7 +113,7 @@ const PHASES: Record<Exclude<Screen, 'boot'>, GameState['phase']> = {
 export function pplState(raw: PplRaw, asOf: number): GameState | null {
     const screen = screenOf(raw.main, raw.status);
     if (screen === 'boot') return null;
-    const base = { phase: PHASES[screen], provenance: { source: 'ram' as const, asOf }, position: null, inventory: [], objectives: {} };
+    const base = { phase: PHASES[screen], provenance: { source: 'ram' as const, asOf }, position: null, objectives: {} };
     if (screen === 'title' || screen === 'menu' || screen === 'cutscene') return { ...base, locationId: 'menus', flags: {}, counters: {} };
     if (raw.typeMenu >= HOW_TO_PLAY_FIRST && raw.typeMenu <= HOW_TO_PLAY_LAST)
         return { ...base, phase: 'cutscene', locationId: 'how-to-play', flags: {}, counters: {} };

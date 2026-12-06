@@ -16,6 +16,14 @@ const MAX_AFFECTION = 255;
 
 const listOr = (names: string[], none: string) => (names.length > 0 ? names.join(', ') : none);
 
+function describeOwned(inventory: readonly string[]): string[] {
+    return [
+        `tools: ${listOr(ownedNamesOf('tool', inventory), 'none')}`,
+        `key items: ${listOr(ownedNamesOf('key', inventory), 'none')}`,
+        `rucksack: ${listOr(ownedNamesOf('item', inventory), 'empty')}`,
+    ];
+}
+
 export const hm64Pack: GamePack = {
     id: GAME_ID,
     title: 'Harvest Moon 64',
@@ -96,9 +104,8 @@ export const hm64Pack: GamePack = {
             `${state.variant ?? '?'} ${c.day ?? '?'}, year ${c.year ?? '?'}, ${time}, at ${place}`,
             `${c.gold ?? '?'} gold, stamina ${c.stamina ?? '?'} of ${c.maxStamina ?? '?'}`,
             `${HM64_MISSIONS.filter(m => evaluate(m.done, state) === 'met').length} of ${HM64_MISSIONS.length} milestones reached`,
-            `tools: ${listOr(ownedNamesOf('tool', state.inventory), 'none')}`,
-            `key items: ${listOr(ownedNamesOf('key', state.inventory), 'none')}`,
-            `rucksack: ${listOr(ownedNamesOf('item', state.inventory), 'empty')}`,
+            /* an unread inventory says nothing, not "none" */
+            ...(state.inventory ? describeOwned(state.inventory) : []),
         ];
     },
 };

@@ -128,10 +128,10 @@ export interface D64Raw {
     itemsSeen: readonly string[];
 }
 
+/* no inventory: players[0] is read only in a level (levelState), so elsewhere it's left out, not empty */
 const base = (asOf: number): Omit<GameState, 'phase' | 'locationId'> => ({
     provenance: { source: 'ram', asOf },
     position: null,
-    inventory: [],
     objectives: {},
     flags: {},
     counters: {},

@@ -27,7 +27,6 @@ describe('Castlevania: Legacy of Darkness', () => {
             provenance: { source: 'ram', asOf: 0 },
             locationId: 'castle-wall',
             position: null,
-            inventory: [],
             objectives: {},
             flags: {},
             counters: { health: 4445, jewels: 53 },

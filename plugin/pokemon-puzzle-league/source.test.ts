@@ -34,7 +34,6 @@ describe('Pokémon Puzzle League', () => {
             locationId: 'endless',
             variant: '2d',
             position: null,
-            inventory: [],
             objectives: {},
             flags: { roundOver: false },
             counters: { score: 610, speedLevel: 2, timeSec: 131, players: 1 },
