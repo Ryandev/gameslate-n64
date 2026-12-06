@@ -5,7 +5,7 @@ import { ACT_BITS, type Placement } from './level-script.js';
 import { recordsTaken, takenFlag } from './levels.js';
 import { PIN_CATEGORIES, type Sm64PinCategory } from './pin-categories.js';
 import type { Sm64SaveFlag } from './source.js';
-import { actStarTitle, starFlag, type Sm64Course } from './stars.js';
+import { actStarTitle, cannonFlag, starFlag, type Sm64Course } from './stars.js';
 
 /*
  * The pins of an area: the things a player hunts on a course, where the game places them as the
@@ -25,7 +25,10 @@ import { actStarTitle, starFlag, type Sm64Course } from './stars.js';
  * Stars won from bosses, races and NPCs are spawned by their C code where the fight or race
  * ends, so they have no placement and no pin.
  *
- * Collected: a star by its save bit. A red coin, secret, 1-up or 1-up box placed by a macro
+ * Collected: a star by its save bit, a cannon (opened) by its course's cannon bit, which the
+ * course's Bob-omb Buddy sets (save_file_set_cannon_unlocked) and bhv_cannon_closed_init reads to
+ * swap the lid for an open cannon (bhvCannon); the castle grounds' cannon is placed open
+ * (macro_cannon_open) and has no pin. A red coin, secret, 1-up or 1-up box placed by a macro
  * object or an OBJECT command is taken for the rest of the visit once
  * unload_deactivated_objects_in_list sets RESPAWN_INFO_DONT_RESPAWN in the macro list entry or
  * SpawnInfo it was spawned from, which the reader reads (takenFlag); levels.ts recordsTaken says
@@ -60,6 +63,8 @@ interface PinKind {
     star?: number;
     /** what must hold for the game to keep it: without it the object is gone, though not taken */
     needs?: Condition;
+    /** a closed cannon, opened by its course's save bit */
+    cannon?: true;
 }
 
 const RED_COINS_PER_STAR = 8;
@@ -173,7 +178,7 @@ function kindOf(p: Placement): PinKind | null {
         case S.bhvHidden1UpInPoleSpawner:
             return HIDDEN_ONE_UP;
         case S.bhvCannonClosed:
-            return { category: PIN_CATEGORIES.cannons, label: 'Cannon', context: "A cannon. It opens once Mario talks to this course's pink Bob-omb Buddy.", kind: 'poi' };
+            return { category: PIN_CATEGORIES.cannons, label: 'Cannon', context: "A cannon. It opens once Mario talks to this course's pink Bob-omb Buddy.", kind: 'poi', cannon: true };
         case S.bhvWarpPipe:
             return { category: PIN_CATEGORIES.pipes, label: 'Warp pipe', context: 'A pipe Mario can jump into to warp.', kind: 'exit' };
         case S.bhvStarDoor:
@@ -203,6 +208,13 @@ function takenBy(kind: PinKind, p: Placement, source: Source, room: number): Con
     const [x, y, z] = p.position;
     const taken: Condition = { flag: takenFlag(room, x, y, z) };
     return kind.needs ? { all: [taken, kind.needs] } : taken;
+}
+
+/* a cannon is open once its course's save bit is set; every closed cannon is in a course */
+function cannonOpenedBy(kind: PinKind, place: PinPlace): Condition | undefined {
+    if (!kind.cannon) return undefined;
+    if (!place.course) throw new Error('a closed cannon outside a course: the pack reads cannon bits for courses 1..24 only');
+    return { flag: cannonFlag(place.course.slug) };
 }
 
 /* a double door is two objects, one per half: one pin between them */
@@ -239,9 +251,9 @@ export function areaPins(placements: AreaPlacements, place: PinPlace): MapLandma
             const n = (counts.get(kind.category) ?? 0) + 1;
             counts.set(kind.category, n);
             const hiddenWhen = anyOf(notInActs(p.acts), kind.needs && { not: kind.needs });
-            const collectedBy = takenBy(kind, p, source, place.room);
+            const collectedBy = takenBy(kind, p, source, place.room) ?? cannonOpenedBy(kind, place);
             /* the category and kind as the kind table writes them */
-            const { star: _star, needs: _needs, label: _label, context: _context, ...shown } = kind;
+            const { star: _star, needs: _needs, cannon: _cannon, label: _label, context: _context, ...shown } = kind;
             pins.push({
                 id: `${kind.category}-${n}`,
                 world: [x, y, z],

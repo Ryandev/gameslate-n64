@@ -103,6 +103,25 @@ describe('Super Mario 64 pins (pins.ts)', () => {
         expect(evaluate(pin?.collectedBy ?? { flag: 'none' }, sm64State(raw(0b011), 0))).toBe('unmet');
     });
 
+    /* save_file_is_cannon_unlocked: course c's cannon is bit 7 of courseStars[c], the byte after its own stars' */
+    const withBytes = (bytes: Record<number, number>, over: Partial<Sm64Raw> = {}) =>
+        sm64State({ ...RAW, save: { ...RAW.save, courseStars: RAW.save.courseStars.map((b, i) => bytes[i] ?? b) }, ...over }, 0);
+    const WMOTR = { course: courseByNum(23), room: roomOf(31, 1), actNames: [] };
+
+    it.each([
+        ['open: bit 7 of the next course\'s byte', BOB, { [COURSE_BOB]: 0x80 }, {}, 'met'],
+        ['open, with that course\'s stars too', BOB, { [COURSE_BOB]: 0xff }, {}, 'met'],
+        ['closed: only its stars, bit 7 clear', BOB, { [COURSE_BOB]: 0x7f }, {}, 'unmet'],
+        ['closed: bit 7 of its own stars\' byte is the course before\'s cannon', BOB, { [COURSE_BOB - 1]: 0x80 }, {}, 'unmet'],
+        ['open in Wing Mario over the Rainbow: bit 7 of byte 23', WMOTR, { 23: 0x80 }, {}, 'met'],
+        ['closed in Wing Mario over the Rainbow when only another course\'s cannon is open', WMOTR, { [COURSE_BOB]: 0x80 }, {}, 'unmet'],
+        ['unknown on the menus, where no file is chosen', BOB, { [COURSE_BOB]: 0x80 }, { inLevel: false }, 'unknown'],
+        ['unknown on the menus, not closed', BOB, {}, { inLevel: false }, 'unknown'],
+    ] as const)('shows a cannon %s', (_, place, bytes, over, status) => {
+        const [pin] = areaPins(only('macros', placed(S.bhvCannonClosed)), place);
+        expect(evaluate(pin?.collectedBy ?? { flag: 'none' }, withBytes(bytes, over))).toBe(status);
+    });
+
     const collectedByOf = (source: keyof AreaPlacements, p: Placement) => areaPins(only(source, p), BOB)[0]?.collectedBy;
 
     it.each([
@@ -208,6 +227,7 @@ describe('Super Mario 64 pins (pins.ts)', () => {
         ['a star its course lacks', placed(S.bhvStar, { param1: 7 }), BOB, /star with index 7 in Bob-omb Battlefield/],
         ['a star in the castle', placed(S.bhvStar), CASTLE, /star with index 0 in the castle/],
         ['a ! box with contents the table lacks', placed(S.bhvExclamationBox, { param2: 99 }), BOB, /contents 99/],
+        ['a closed cannon in the castle', placed(S.bhvCannonClosed), CASTLE, /closed cannon outside a course/],
     ])('refuses %s', (_, p, place, error) => {
         expect(() => areaPins(only('objects', p), place)).toThrow(error);
     });

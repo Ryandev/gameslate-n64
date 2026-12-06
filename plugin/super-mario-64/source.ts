@@ -4,7 +4,7 @@ import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { actorsOf, BEHAVIOUR_SEGMENT, checkBehaviourBase, placesMario, type Sm64Object } from './actors.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { CASTLE_PLACES, DONT_RESPAWN_MASK, recordsTaken, roomOf, takenFlag } from './levels.js';
-import { CASTLE_STARS, castleStarFlag, courseByNum, SM64_COURSES, starFlag } from './stars.js';
+import { cannonFlag, CASTLE_STARS, castleStarFlag, courseByNum, SM64_COURSES, starFlag } from './stars.js';
 
 /*
  * Super Mario 64, US (ROM header NSME, version 0). The n64decomp/sm64 decomp builds this ROM
@@ -36,6 +36,8 @@ const HEALTH_WEDGE_SHIFT = 8;
 export const MAX_WEDGES = 8;
 /* SAVE_FLAG_TO_STAR_FLAG: the castle's secret stars sit at bits 24..28 of the flags */
 const CASTLE_STAR_SHIFT = 24;
+/* save_file_is_cannon_unlocked: course c's cannon is bit 7 of courseStars[c], the byte after its stars' */
+const CANNON_OPEN_BIT = 1 << 7;
 const FULL_TURN = 0x10000;
 
 const M = 'struct MarioState';
@@ -166,6 +168,17 @@ export function starFlags(save: Sm64Raw['save']): Record<string, boolean> {
     return flags;
 }
 
+/** Each course's cannon, open or not, from the save. */
+export function cannonFlags(save: Sm64Raw['save']): Record<string, boolean> {
+    return Object.fromEntries(
+        SM64_COURSES.map(course => {
+            const bits = save.courseStars[course.num];
+            if (bits === undefined) throw new Error(`Super Mario 64 save has no cannon byte for course ${course.num}`);
+            return [cannonFlag(course.slug), (bits & CANNON_OPEN_BIT) !== 0];
+        }),
+    );
+}
+
 /** A main course's best coin count, from the save. */
 function coinScoreOf(save: Sm64Raw['save'], courseNum: number): number {
     const score = save.coinScores[courseNum - 1];
@@ -210,7 +223,7 @@ export function sm64State(raw: Sm64Raw, asOf: number): GameState {
         objectives: {},
         flags: {
             ...stars,
-            ...(fileChosen ? saveFlags : {}),
+            ...(fileChosen ? { ...saveFlags, ...cannonFlags(raw.save) } : {}),
             ...(playing && cap ? { [`${cap}CapOn`]: true } : {}),
             ...(playing && raw.taken ? takenFlags(raw.taken, roomOf(raw.levelNum, raw.areaIndex)) : {}),
         },

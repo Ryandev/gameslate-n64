@@ -1,8 +1,9 @@
 /*
  * Super Mario 64's 120 Power Stars as the save file holds them (src/game/save_file.c,
  * save_file_get_star_flags): course c's stars are bits of courseStars[c - 1] (bit 6 is a main
- * course's 100-coin star; bit 7 of courseStars[c], the next course's byte, is course c's cannon), and the castle's five
- * secret stars are bits 24..28 of the file's flags (SAVE_FLAG_COLLECTED_TOAD_STAR_1 on).
+ * course's 100-coin star), and the castle's five secret stars are bits 24..28 of the file's flags
+ * (SAVE_FLAG_COLLECTED_TOAD_STAR_1 on). Course c's cannon is open when bit 7 of courseStars[c],
+ * the next course's byte, is set (save_file_is_cannon_unlocked).
  *
  * Course numbers and order are levels/course_defines.h. The stars are numbered, not named: the
  * act names are the game's text, which isn't committed (data-licensing.md); the map's star pins
@@ -65,6 +66,8 @@ export const courseByNum = (num: number) => SM64_COURSES.find(c => c.num === num
 
 export const starFlag = (courseSlug: string, bit: number) => `star_${courseSlug}_${bit + 1}`;
 export const castleStarFlag = (bit: number) => `star_castle_${bit + 1}`;
+/** Set once the course's Bob-omb Buddy has opened its cannons (save_file_set_cannon_unlocked). */
+export const cannonFlag = (courseSlug: string) => `cannon_${courseSlug}`;
 
 export const TOTAL_STARS = SM64_COURSES.reduce((n, c) => n + c.stars.length, 0) + CASTLE_STARS.length;
 

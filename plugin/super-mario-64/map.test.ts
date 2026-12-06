@@ -13,7 +13,7 @@ import { areaPlacements, macroPlacements, placedObjectSurfaces, solidObjectOf, s
 import { areaPins } from './pins.js';
 import { TAKEN_PRESETS } from './source.js';
 import { findMacroPresets, findSpecialPresets } from './special-presets.js';
-import { courseByNum, SM64_COURSES } from './stars.js';
+import { cannonFlag, courseByNum, SM64_COURSES } from './stars.js';
 
 const file = (name: string, bytes: Uint8Array) => ({
     name,
@@ -1055,6 +1055,24 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
             expect.stringContaining('all 8 red coins'),
             expect.stringContaining('all 5 secrets'),
         ]);
+    });
+
+    /* save_file_is_cannon_unlocked reads the bit of the course being played: each closed cannon's
+     * pin reads its own course's bit (the castle grounds' cannon is placed open and has no pin) */
+    it("opens each closed cannon by its own course's cannon bit", () => {
+        const byFlag: Record<string, number> = {};
+        for (const [id, outputs] of built.entries())
+            for (const layer of locationOf(outputs).map?.layers ?? [])
+                for (const pin of layer.landmarks)
+                    if (pin.category === 'cannons') {
+                        const flag = pin.collectedBy && 'flag' in pin.collectedBy ? pin.collectedBy.flag : 'none';
+                        expect(flag, `${id} ${pin.id}`).toBe(cannonFlag(id));
+                        byFlag[flag] = (byFlag[flag] ?? 0) + 1;
+                    }
+        expect(byFlag).toEqual({
+            cannon_bob: 6, cannon_wf: 1, cannon_jrb: 1, cannon_ccm: 3, cannon_ssl: 1, cannon_sl: 1,
+            cannon_wdw: 1, cannon_ttm: 1, cannon_thi: 1, cannon_rr: 1, cannon_wmotr: 2,
+        });
     });
 
     it("holds the game's sine table: the ROM has its 5120 f32s", () => {
