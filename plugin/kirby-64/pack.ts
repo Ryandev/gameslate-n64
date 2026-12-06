@@ -1,5 +1,6 @@
 import type { GamePack } from '@gameslate/sdk';
 import { ABILITY_BY_ID, ABILITY_DISPLAY, abilityLabel, BASES, K64_ABILITIES } from './abilities.js';
+import { SHARD_SET } from './shards.js';
 import { GAME_ID, LEVEL_NAMES, SHARDS_PER_STAGE, STAGES, WORLDS } from './source.js';
 
 /*
@@ -37,7 +38,8 @@ export const kirby64Pack: GamePack = {
             ...SHARD_WORLDS.map(w => ({ id: `shards_${w.id}`, label: w.name, max: w.stages.length * SHARDS_PER_STAGE })),
             ...STAGES.map(s => ({ id: `shards_${s.id}`, label: s.name, max: SHARDS_PER_STAGE })),
         ],
-        flagSets: [],
+        /* the file's shard bits (shards.ts), which each extracted shard pin is collected by */
+        flagSets: [SHARD_SET],
         inventoryLayouts: [
             { kind: 'counters', id: 'kirby', title: 'Kirby', counters: ['hp', 'lives', 'stars', 'ability'] },
             {

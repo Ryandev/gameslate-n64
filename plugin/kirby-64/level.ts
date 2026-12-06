@@ -44,7 +44,9 @@ export interface K64DoorPin {
 }
 
 export interface K64ShardPin {
-    shardNumber: number;
+    /** the spawn's `saveToEeprom`: stage ordinal (STAGES) * 3 + the shard's bit in its stage's save byte
+     * (the pickup's func_800B9CB4 sets bit `saveIndex % 3`; shards.ts) */
+    saveIndex: number;
     nodeIndex: number;
     pos: Vec3;
 }
@@ -268,9 +270,8 @@ function parseRoomBlock(
                 const ez = view.getFloat32(posAt + 8);
                 if ([ex, ey, ez].every(c => Number.isFinite(c) && Math.abs(c) <= MAX_COORD)) {
                     if (bankId === 3 && entityId === 7) {
-                        const saveIdx = view.getInt16(eo + O['struct Entity.saveToEeprom']);
                         shards.push({
-                            shardNumber: saveIdx >= 0 ? (saveIdx % 3) + 1 : shards.length + 1,
+                            saveIndex: view.getInt16(eo + O['struct Entity.saveToEeprom']),
                             nodeIndex: nodeNum,
                             pos: [ex, ey, ez],
                         });

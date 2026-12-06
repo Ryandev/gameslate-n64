@@ -3,9 +3,10 @@ import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { ABILITY_BY_ID, isAbilityValue } from './abilities.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { buildRoomPath, projectToRoomMap, type RawPathNode, type RoomPath } from './path.js';
+import { SHARD_BYTES, SHARD_SET, SHARDS_PER_STAGE, shardSlot } from './shards.js';
 import { LEVEL_NAMES, levelId, STAGES, WORLDS } from './stages.js';
 
-export { LEVEL_NAMES, levelId, STAGES, WORLDS };
+export { LEVEL_NAMES, levelId, SHARD_BYTES, SHARDS_PER_STAGE, STAGES, WORLDS };
 
 /*
  * Kirby 64: The Crystal Shards, US (ROM header NK4E, version 0). The farisawan-2000/kirby64
@@ -48,7 +49,7 @@ export const ADDRESSES = {
     gKirbyStars: S.gKirbyStars,
     /** s32, symbol_addrs.txt; the file's percentage */
     savePercentComplete: S.savePercentComplete,
-    /** u8[24]: shard bits of world * 4 + stage, bit n for shard n (func_80153294_ovl4) */
+    /** u8[24]: the file's shard bits, set at pickup (shards.ts) */
     shards: 0x800d6bc8,
     /** SOA track arrays (0x70 = 112 slots; slot 0 is Kirby, slots 1..111 are room entities; track.c:14-153) */
     trackJobs: 0x800dd710,
@@ -122,10 +123,6 @@ const FILE_STATES: ReadonlySet<number> = new Set([
     STATE.ENDING_B,
 ]);
 
-/** shard slots per world in the shard array; each stage before the boss holds three shards */
-const SLOTS_PER_WORLD = 4;
-export const SHARDS_PER_STAGE = 3;
-export const SHARD_BYTES = 24;
 const HUD_LIVES_OFFSET = 1;
 
 export interface Kirby64TrackActor {
@@ -182,7 +179,7 @@ function phaseOf(state: number, paused = false): GameState['phase'] {
 const shardBits = (byte: number) => (byte & 1) + ((byte >> 1) & 1) + ((byte >> 2) & 1);
 
 function shardCounters(shards: readonly number[]): Record<string, number> {
-    const perStage = STAGES.map(s => [`shards_${s.id}`, shardBits(shards[s.world * SLOTS_PER_WORLD + s.level] ?? 0)] as const);
+    const perStage = STAGES.map(s => [`shards_${s.id}`, shardBits(shards[shardSlot(s.world, s.level)] ?? 0)] as const);
     const perWorld = WORLDS.slice(0, -1).map((world, w) => [
         `shards_${world.id}`,
         perStage.filter((_, i) => STAGES[i]?.world === w).reduce((sum, [, n]) => sum + n, 0),
@@ -244,7 +241,10 @@ export function kirby64State(raw: Kirby64Raw, asOf: number): GameState {
         counters.stars = raw.stars;
         counters.ability = raw.ability;
     }
-    if (FILE_STATES.has(raw.state)) {
+    /* the file's shard bits are its own only once a file is loaded (not the title, its demos, the
+     * file select or the boss rush); elsewhere the pins read unknown */
+    const fileLoaded = FILE_STATES.has(raw.state);
+    if (fileLoaded) {
         counters.percent = raw.percent;
         Object.assign(counters, shardCounters(raw.shards));
     }
@@ -253,6 +253,7 @@ export function kirby64State(raw: Kirby64Raw, asOf: number): GameState {
         provenance: { source: 'ram', asOf },
         locationId: playing ? (level ?? `world-${raw.world}-${raw.level}`) : 'menus',
         ...entities,
+        ...(fileLoaded ? { flagSets: { [SHARD_SET]: [...raw.shards] } } : {}),
         inventory,
         objectives: {},
         flags: {},
