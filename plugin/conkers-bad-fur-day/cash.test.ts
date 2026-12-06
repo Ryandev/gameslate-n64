@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readRom } from '../rom.js';
-import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
+import { CONSTANTS as C } from './addresses.js';
 import { CASH_TASKS, cashTakenBy } from './cash.js';
 import { taskDone } from './chapters.js';
-import { readCashRecords } from './level-reader.js';
+import { readCashRecords, readLevelTasks } from './level-reader.js';
 import { readOf } from './model-bytes.js';
-import { assetTree, fileEntries, type AssetTree } from './rom-table.js';
+import { assetTree, type AssetTree } from './rom-table.js';
 import { spawnedRecords } from './task-scripts.js';
 
 describe('when a cash spot is taken (cash.ts)', () => {
@@ -46,18 +46,6 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         tree = assetTree(readOf(readRom({ name: 'conker', size: bytes.length, read: (o, n) => bytes.subarray(o, o + n) }).bytes));
     }, 120_000);
 
-    /* the tasks a level loads: its settings file's header and id list (collision_loadMapSettings) */
-    const levelTasks = (t: AssetTree, level: number): number[] => {
-        const file = t.file(C.ROM_BANK_15, level);
-        if (!file) return [];
-        const entries = fileEntries(file);
-        const header = entries[O['LevelSettingsAsset.header'] / SIZES.RomTableEntry];
-        const ids = entries[O['LevelSettingsAsset.idList'] / SIZES.RomTableEntry];
-        const count = header?.[O['LevelHeader.taskCount']] ?? 0;
-        if (count > 0 && !ids) throw new Error(`level ${level}: ${count} tasks and no id list`);
-        return Array.from({ length: count }, (_, k) => (ids ? new DataView(ids.buffer, ids.byteOffset, ids.byteLength).getUint16(k * 2) : -1));
-    };
-
     it('brings out each cash record by the tasks cash.ts lists, never in a DONE entry', () => {
         const t = tree;
         if (!t) throw new Error('no ROM');
@@ -71,7 +59,7 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
             const cash = spawns ? readCashRecords(spawns) : [];
             if (cash.length === 0) continue;
             records += cash.length;
-            const tasks = levelTasks(t, level);
+            const tasks = readLevelTasks(t, level);
             const spawned = new Map(tasks.map(id => [id, spawnedRecords(t.file(C.ROM_BANK_14, id) ?? new Uint8Array(), level)]));
             const atSpot = new Map<string, number[]>();
             for (const c of cash) atSpot.set(`${c.x},${c.y},${c.z},${c.removed}`, [...(atSpot.get(`${c.x},${c.y},${c.z},${c.removed}`) ?? []), c.index]);

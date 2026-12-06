@@ -2,9 +2,9 @@
 import { OFFSETS as O, SIZES } from './addresses.js';
 
 /*
- * A reader of Conker's task scripts (bank 0x14, one task per id), for the ROM-gated tests only: it
- * finds which task brings out which spawn record. Nothing here ships (live.ts and assets.ts don't
- * import it). The instruction set is the decomp's docs/formats/script.md, from the hand-written
+ * A reader of Conker's task scripts (bank 0x14, one task per id). The ROM-gated tests use it to find
+ * which task brings out which spawn record; the extractor (later-water.ts) to find which task turns
+ * on and places water. live.ts doesn't import it. The instruction set is the decomp's docs/formats/script.md, from the hand-written
  * interpreter (game/Script/ScriptInterp/scriptinterp.s, script_runTask):
  * - a u16 word: bits 0-5 the opcode, bit 6 a 32-bit first immediate, bits 13-15, 10-12 and 7-9 the
  *   addressing modes of operands 1-3; gScriptOperandSlots[op] (rotatearoundy.c) is 1 + the operand
@@ -19,7 +19,10 @@ import { OFFSETS as O, SIZES } from './addresses.js';
  * both ways; a builtin returns unknown, except TASK_QUERY_LEVEL, which is the level the task runs
  * in (tasks such as the bees' bring out other records by level). The BSS starts zeroed
  * (script_allocTaskBss) and is carried from START to INIT to RUN, which runs again until its BSS
- * settles; a slot two paths leave different is unknown. Each instruction is visited a bounded
+ * settles; a slot two paths leave different is unknown. DONE runs twice: on that BSS, as when the
+ * task is done during play, and on a zeroed one (`loadDone`), as a level load runs it for a task
+ * already done (script_getTask with reload skips START; script_runTasks runs only DONE). A call
+ * reached past a branch on an unknown value is `guarded`: the run can't say it always happens. Each instruction is visited a bounded
  * number of times per entry, so a loop on an unknown bound ends.
  */
 
@@ -36,12 +39,16 @@ const isImmediate = (mode: number) => mode === 3 || mode === 4 || mode === 6;
 const DATA_OFFSET_AT = O['IdRecord.DataOffset'];
 const ENTRY_AT = { init: O['IdRecord.InitOffset'], run: O['IdRecord.RunOffset'], purge: O['IdRecord.PurgeOffset'], done: O['IdRecord.DoneOffset'] } as const;
 const CODE_START = SIZES.IdRecord;
-export type TaskEntry = 'start' | 'init' | 'run' | 'purge' | 'done';
+export type TaskEntry = 'start' | 'init' | 'run' | 'purge' | 'done' | 'loadDone';
 
 export const BUILTIN_START = 3;
 export const BUILTIN_QUERY = 5;
+export const BUILTIN_COMMAND = 6;
 const CLASS_SHIFT = 12;
+const ID_MASK = 0xfff;
 export const CLASS_ACTOR = 2;
+export const CLASS_OBJECT = 3;
+export const CLASS_ZONE = 4;
 const CLASS_TASK = 5;
 /* enum TaskQuery (US): TASK_QUERY_LEVEL */
 const TASK_QUERY_LEVEL = 28;
@@ -93,6 +100,8 @@ export interface ScriptCall {
     /** args[0] is the last word pushed */
     args: Value[];
     entry: TaskEntry;
+    /** reached past a branch on an unknown value */
+    guarded: boolean;
 }
 
 const STACK_TOP = 0x17fc;
@@ -110,6 +119,7 @@ interface Frame {
     bss: Bss;
     /* sp before each script call's pushes, to restore on return */
     calls: number[];
+    guarded: boolean;
 }
 
 const bssRead = (bss: Bss, at: number): Value => (bss.has(at) ? (bss.get(at) ?? null) : 0);
@@ -152,7 +162,7 @@ export function traceTask(file: Uint8Array, level: number, onCall: (call: Script
         const exits: Bss[] = [];
         const visits = new Map<number, number>();
         let steps = 0;
-        const work: Frame[] = [{ pc: start, fp: STACK_TOP, sp: STACK_TOP, result: null, stack: new Map(), bss: new Map(bss), calls: [] }];
+        const work: Frame[] = [{ pc: start, fp: STACK_TOP, sp: STACK_TOP, result: null, stack: new Map(), bss: new Map(bss), calls: [], guarded: false }];
         for (let s = work.pop(); s; s = work.pop()) {
             for (;;) {
                 const at = byPc.get(s.pc);
@@ -236,7 +246,10 @@ export function traceTask(file: Uint8Array, level: number, onCall: (call: Script
             case OP.jnz: {
                 const [c, to] = [read(d), read(a)];
                 if (to === null) return 'stop';
-                if (c === null) return { ...s, pc: to, stack: new Map(s.stack), bss: new Map(s.bss), calls: [...s.calls] };
+                if (c === null) {
+                    s.guarded = true;
+                    return { ...s, pc: to, stack: new Map(s.stack), bss: new Map(s.bss), calls: [...s.calls] };
+                }
                 if ((c === 0) === (insn.op === OP.jz)) s.pc = to;
                 return null;
             }
@@ -244,7 +257,7 @@ export function traceTask(file: Uint8Array, level: number, onCall: (call: Script
                 if (!d) throw new Error(`task script: a call with no target at 0x${insn.pc.toString(16)}`);
                 if (d.mode === MODE.builtin) {
                     const args = Array.from({ length: ARGS_SEEN }, (_, i) => (s.sp + 4 * i < STACK_TOP ? (s.stack.get(s.sp + 4 * i) ?? null) : null));
-                    onCall({ builtin: d.value, args, entry });
+                    onCall({ builtin: d.value, args, entry, guarded: s.guarded });
                     const [cmd, opcode] = args;
                     s.result = d.value === BUILTIN_QUERY && cmd !== null && cmd !== undefined && cmd >> CLASS_SHIFT === CLASS_TASK && opcode === TASK_QUERY_LEVEL ? level : null;
                     return null;
@@ -293,6 +306,7 @@ export function traceTask(file: Uint8Array, level: number, onCall: (call: Script
     }
     run('purge', entryAt('purge'), bss);
     run('done', entryAt('done'), bss);
+    run('loadDone', entryAt('done'), new Map());
 }
 
 /** The spawn record ids (unique_id) a task brings out with `start` in `level`, apart by whether only its DONE entry does. */
@@ -301,7 +315,32 @@ export function spawnedRecords(file: Uint8Array, level: number): { live: Set<num
     const done = new Set<number>();
     traceTask(file, level, ({ builtin, args: [cmd], entry }) => {
         if (builtin !== BUILTIN_START || cmd === null || cmd === undefined || (cmd & 0xffff) >> CLASS_SHIFT !== CLASS_ACTOR) return;
-        (entry === 'done' ? done : live).add(cmd & 0xfff);
+        (entry === 'done' || entry === 'loadDone' ? done : live).add(cmd & ID_MASK);
     });
     return { live, done };
+}
+
+/** A command a task gives an object (by unique_id) or a zone (by index). */
+export interface TargetCommand {
+    entry: TaskEntry;
+    target: 'object' | 'zone';
+    id: number;
+    opcode: number;
+    /** the command's parameters (cmd->a[0..]), unknown as null */
+    params: Value[];
+    guarded: boolean;
+}
+
+/** The commands a task's entries give objects and zones in `level`, each once. */
+export function targetCommands(file: Uint8Array, level: number): TargetCommand[] {
+    const seen = new Map<string, TargetCommand>();
+    traceTask(file, level, ({ builtin, args: [cmd, opcode, ...params], entry, guarded }) => {
+        if (builtin !== BUILTIN_COMMAND || cmd === null || cmd === undefined || opcode === null || opcode === undefined) return;
+        const cls = (cmd & 0xffff) >> CLASS_SHIFT;
+        if (cls !== CLASS_OBJECT && cls !== CLASS_ZONE) return;
+        const command: TargetCommand = { entry, target: cls === CLASS_OBJECT ? 'object' : 'zone', id: cmd & ID_MASK, opcode, params, guarded };
+        const key = JSON.stringify(command);
+        if (!seen.has(key)) seen.set(key, command);
+    });
+    return [...seen.values()];
 }

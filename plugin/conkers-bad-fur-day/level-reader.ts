@@ -2,7 +2,9 @@
 import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
 import { modelTriangles, type ConkerTriangle } from './collision.js';
 import { objectTriangles, type GroupedDefaults } from './objects.js';
+import { laterWater, type LaterWater } from './later-water.js';
 import { fileEntries, type AssetTree } from './rom-table.js';
+import { targetCommands } from './task-scripts.js';
 import { propWater, readObjectSpawns, readTriggerZones, zoneWater, type TriggerZone, type WaterSurface } from './water.js';
 
 /*
@@ -18,6 +20,10 @@ import { propWater, readObjectSpawns, readTriggerZones, zoneWater, type TriggerZ
  *   models for has one (the ROM-gated test).
  * - the water props and zones (water.ts): level_spawnObjects reads bank 0x0B's file for the level and
  *   bank 0x0C's entry 2, zone_loadObjects bank 0x0C's entry 5. A missing file gives the game none.
+ * - the water the level's tasks turn on later (later-water.ts): the tasks it loads, its settings'
+ *   gLevelTaskIds (bank 0x15's file for the level: entry 0 the LevelHeader with taskCount, entry 1
+ *   the u16 ids; collision_loadMapSettings), and their scripts (bank 0x14, one file per task id).
+ *   A level without the settings file loads no tasks.
  * - the same two object lists' solid collision, level_buildCollisionTris' map 2 (objects.ts).
  * - the cash: level_loadSpawnTable's records (bank 0x0E's file for the level) of the two cash
  *   models, MODEL_MONEY and MODEL_MONEY_ALTERNATE, with `removed`: a record whose `removed` is 1 the
@@ -41,8 +47,10 @@ export interface ConkerLevelData {
     /** map 2's solid triangles: the objects', placed in the level, with their materials */
     objects: ConkerTriangle[];
     spawns: SpawnPoint[];
-    /** the water props' and water zones' surfaces */
+    /** the water props' and water zones' surfaces that are on when the level loads */
     water: WaterSurface[];
+    /** the water its tasks turn on later */
+    laterWater: LaterWater[];
     cash: CashRecord[];
     contextPads: ContextPad[];
 }
@@ -111,6 +119,21 @@ export function readSpawnPoints(file: Uint8Array): SpawnPoint[] {
     });
 }
 
+/** The ids of the tasks a level loads (gLevelTaskIds), in its settings' order. */
+export function readLevelTasks(tree: AssetTree, level: number): number[] {
+    const file = tree.file(C.ROM_BANK_15, level);
+    if (!file) return [];
+    const entries = fileEntries(file);
+    const header = entries[O['LevelSettingsAsset.header'] / SIZES.RomTableEntry];
+    const ids = entries[O['LevelSettingsAsset.idList'] / SIZES.RomTableEntry];
+    if (!header) throw new Error(`level ${level}: settings with no header`);
+    const count = header[O['LevelHeader.taskCount']] ?? 0;
+    if (count === 0) return [];
+    if (!ids || ids.length < count * 2) throw new Error(`level ${level}: ${count} tasks and an id list of ${ids?.length ?? 0} bytes`);
+    const v = new DataView(ids.buffer, ids.byteOffset, ids.byteLength);
+    return Array.from({ length: count }, (_, k) => v.getUint16(k * 2));
+}
+
 /** A reader of the ROM's levels by `enum LevelId`, with the grouped objects' defaults from its game data. */
 export function levelReader(tree: AssetTree, groupedDefaults: GroupedDefaults): (level: number) => ConkerLevelData {
     return level => {
@@ -140,6 +163,19 @@ export function levelReader(tree: AssetTree, groupedDefaults: GroupedDefaults): 
                 ...propWater(groupedObjects, 'grouped', entries),
                 ...zoneWater(zoneRecords),
             ],
+            laterWater: laterWater(
+                [
+                    { list: 'ungrouped', objects: ungroupedObjects },
+                    { list: 'grouped', objects: groupedObjects },
+                ],
+                zoneRecords,
+                entries,
+                readLevelTasks(tree, level).map(id => {
+                    const script = tree.file(C.ROM_BANK_14, id);
+                    if (!script) throw new Error(`level ${level}: task ${id} has no script`);
+                    return { id, commands: targetCommands(script, level) };
+                }),
+            ),
             cash: spawnTable ? readCashRecords(spawnTable) : [],
             contextPads: contextPads(zoneRecords),
         };

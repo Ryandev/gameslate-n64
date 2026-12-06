@@ -80,6 +80,7 @@ describe('the cash and context pad pins (map.ts)', () => {
         triangles: [flat(0)],
         objects: [],
         water: [],
+        laterWater: [],
         /* the training area's scenes start at points 0, 0 and 6 (chapters.ts) */
         spawns: Array.from({ length: 7 }, (_, index) => ({ index, x: 100 + index * 10, y: 0, z: 100 })),
         cash: [

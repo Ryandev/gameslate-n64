@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { OFFSETS as O, SIZES } from './addresses.js';
-import { disassemble, spawnedRecords } from './task-scripts.js';
+import { disassemble, spawnedRecords, targetCommands } from './task-scripts.js';
 
 /* operand modes and opcodes (docs/formats/script.md) */
 const FRAME = 0;
@@ -117,6 +117,45 @@ describe('task scripts (task-scripts.ts)', () => {
 
     it('keeps what only the DONE entry brings out apart', () => {
         expect(ids(task({ start: fn(spawn(imm(0x2003))), done: spawn(imm(0x2004)) }))).toEqual({ live: [3], done: [4] });
+    });
+
+    /* command(cmd, opcode, a[0..]): pushed last to first, so args[0] is the command word */
+    const command = (word: number, opcode: number, params: Arg[] = []) => [
+        ...[...params].reverse().flatMap(p => insn(op.push, [p])),
+        ...insn(op.push, [imm(opcode)]),
+        ...insn(op.push, [imm(word)]),
+        ...insn(op.call, [[BUILTIN, 6]]),
+    ];
+
+    it('reads the commands objects and zones are given, with their parameters, and no other class', () => {
+        const done = [...command(0x30f4, 2, [imm(0x7fff), imm(3950), local(-4)]), ...command(0x4024, 0), ...command(0x2005, 0)];
+        /* the words past a command's own are what earlier pushes left on the stack */
+        const read = targetCommands(task({ start: fn([]), done }), 0).filter(c => c.entry === 'loadDone');
+        expect(read.map(c => ({ ...c, params: c.params.slice(0, 3) }))).toEqual([
+            { entry: 'loadDone', target: 'object', id: 0xf4, opcode: 2, params: [0x7fff, 3950, null], guarded: false },
+            { entry: 'loadDone', target: 'zone', id: 0x24, opcode: 0, params: [12532, 2, 0x7fff], guarded: false },
+        ]);
+    });
+
+    it('runs DONE again on a zeroed BSS, as a level load runs it for a task already done', () => {
+        /* INIT leaves 0x30f4 in bss[0]; DONE gives that word a command */
+        const file = task({ start: fn([]), init: insn(op.mov, [bss(0), imm(0x30f4)]), done: [...insn(op.push, [imm(0)]), ...insn(op.push, [bss(0)]), ...insn(op.call, [[BUILTIN, 6]])] });
+        const byEntry = targetCommands(file, 0).map(c => [c.entry, c.id]);
+        expect(byEntry).toEqual([['done', 0xf4]]);
+    });
+
+    it('marks a command past a branch on an unknown value guarded, and one past a known branch not', () => {
+        const query = [...insn(op.push, [imm(0x91)]), ...insn(op.push, [imm(0x2000)]), ...insn(op.call, [[BUILTIN, 5]]), ...insn(op.mov, [local(-4), [RESULT, 0]])];
+        const first = command(0x30f4, 0);
+        const at = SIZES.IdRecord + 4 + first.length + query.length;
+        const after = at + 6;
+        const code = [...first, ...query, ...insn(op.jz, [local(-4), imm(after)]), ...command(0x30f5, 0)];
+        expect(targetCommands(task({ start: fn(code) }), 0).map(c => [c.id, c.guarded])).toEqual([
+            [0xf4, false],
+            [0xf5, true],
+        ]);
+        const known = [...insn(op.mov, [local(-4), imm(1)]), ...insn(op.jz, [local(-4), imm(0x7fff)]), ...command(0x30f6, 0)];
+        expect(targetCommands(task({ start: fn(known) }), 0).map(c => [c.id, c.guarded])).toEqual([[0xf6, false]]);
     });
 
     it('refuses an opcode past the table', () => {

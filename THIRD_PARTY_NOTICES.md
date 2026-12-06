@@ -86,10 +86,14 @@ its source reads (`conker/include/structs.h`, `conker/include/conker/rom.h`,
 - `plugin/conkers-bad-fur-day/cash.ts`: which tasks bring out each cash record, and when it is
   gone for good, as `script_spawnActor` (`src/game/Script/ActorCmd/actorcmd.c`),
   `script_getTask` and `script_runTasks` (`src/game/Script/TaskSet/taskset.c`) handle them.
-- `plugin/conkers-bad-fur-day/task-scripts.ts` (tests only, not bundled): the task scripts'
-  instruction set as `docs/formats/script.md` describes `script_runTask`
+- `plugin/conkers-bad-fur-day/task-scripts.ts` (in the asset extractor, not the live bundle): the
+  task scripts' instruction set as `docs/formats/script.md` describes `script_runTask`
   (`src/game/Script/ScriptInterp/scriptinterp.s`), and the tasks a level loads as
   `collision_loadMapSettings` (`src/game/Collision/MapSettings/mapsettings.c`) reads them.
+- `plugin/conkers-bad-fur-day/later-water.ts`: water a task turns on later, as
+  `script_worldObjectCommand` (`src/game/Script/ObjectCmd/objectcmd.c`), `script_zoneCommand`
+  (`src/game/Script/ZoneCmd/zonecmd.c`), `zone_setDisabled` and `zone_setPosition`
+  (`src/game/Zone/ZoneState/zonestate.c`) handle it.
 
 ```text
 MIT License

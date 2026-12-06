@@ -7,6 +7,7 @@ import { cashTakenBy } from './cash.js';
 import { CHAPTERS, taskDone, type ConkerChapter } from './chapters.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { facesDown, waterHeightAt } from './under-water.js';
+import type { LaterWater } from './later-water.js';
 import type { WaterSurface } from './water.js';
 
 /*
@@ -31,6 +32,9 @@ import type { WaterSurface } from './water.js';
  * covers. Water sits under the ground and hazards of its height band. A hazard floor stays a
  * hazard under water: it still hurts Conker standing on it, which is what the map warns of.
  *
+ * Water a task turns on later (later-water.ts) is drawn paler, in its lasting on state, where the
+ * floor isn't water already, with a pin per task that reads done once the task is.
+ *
  * A level is one place with no rooms the game tells apart, so it is one layer.
  *
  * Heading: actor_moveHorizontal moves Conker along actor_splitVelocity of his angle, which for a
@@ -53,10 +57,11 @@ const COLOURS = {
     ground: ['#3b3a2e', '#545240', '#6e6b52', '#8a8667'],
     hazard: '#b4432f',
     water: '#2f6f9f',
+    laterWater: '#7fa9c9',
     walls: '#e2e8f0',
 };
 
-export type ConkerSurfaceKind = 'floor' | 'hazard' | 'water' | 'wall' | 'ceiling';
+export type ConkerSurfaceKind = 'floor' | 'hazard' | 'water' | 'later-water' | 'wall' | 'ceiling';
 
 export interface ConkerSurface {
     kind: ConkerSurfaceKind;
@@ -66,7 +71,7 @@ export interface ConkerSurface {
 export type ConkerLocation = LocalManifest['locations'][string];
 
 /** What a collision triangle is on the map, or null when it has no area. */
-export function surfaceKind(t: ConkerTriangle): Exclude<ConkerSurfaceKind, 'water'> | null {
+export function surfaceKind(t: ConkerTriangle): Exclude<ConkerSurfaceKind, 'water' | 'later-water'> | null {
     const [a, b, c] = t.corners;
     const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
     const [vx, vy, vz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
@@ -83,16 +88,21 @@ const middle = ([a, b, c]: ConkerTriangle['corners']): Vec3 => [(a[0] + b[0] + c
 
 /**
  * The surfaces of a level's mesh triangles and its objects', those with no area left out: a floor
- * under water is water. Only the mesh's ceilings shut water props out (under-water.ts).
+ * under water is water, and one only the `later` water puts under it is later water. Only the
+ * mesh's ceilings shut water props out (under-water.ts).
  */
-export function levelSurfaces(triangles: readonly ConkerTriangle[], water: readonly WaterSurface[], objects: readonly ConkerTriangle[]): ConkerSurface[] {
+export function levelSurfaces(triangles: readonly ConkerTriangle[], water: readonly WaterSurface[], objects: readonly ConkerTriangle[], later: readonly WaterSurface[] = []): ConkerSurface[] {
     const ceilings = triangles.filter(facesDown);
+    const withLater = [...water, ...later];
     return [...triangles, ...objects].flatMap((t): ConkerSurface[] => {
         const kind = surfaceKind(t);
         if (kind === 'floor') {
             const at = middle(t.corners);
-            const height = waterHeightAt(at, t.material, ceilings, water);
-            return [{ kind: height !== null && height >= at[1] ? 'water' : 'floor', corners: t.corners }];
+            const under = (w: readonly WaterSurface[]) => {
+                const height = waterHeightAt(at, t.material, ceilings, w);
+                return height !== null && height >= at[1];
+            };
+            return [{ kind: under(water) ? 'water' : later.length > 0 && under(withLater) ? 'later-water' : 'floor', corners: t.corners }];
         }
         return kind ? [{ kind, corners: t.corners }] : [];
     });
@@ -100,7 +110,7 @@ export function levelSurfaces(triangles: readonly ConkerTriangle[], water: reado
 
 /* what is filled on the map, from the mesh or from the water props and zones */
 interface Fill {
-    kind: 'floor' | 'hazard' | 'water';
+    kind: 'floor' | 'hazard' | 'water' | 'later-water';
     outline: ConkerTriangle['corners'];
 }
 
@@ -109,6 +119,7 @@ function fillOf(s: ConkerSurface): Fill[] {
         case 'floor':
         case 'hazard':
         case 'water':
+        case 'later-water':
             return [{ kind: s.kind, outline: s.corners }];
         case 'wall':
         case 'ceiling':
@@ -120,8 +131,8 @@ const plain = (v: Vec3): PlanePoint => [v[0], v[1], v[2]];
 const outlinePath = (p: Projection, outline: readonly Vec3[]) => `M${outline.map(v => svgAt(p, plain(v))).join('L')}Z`;
 
 /*
- * Floors, water and hazards in height bands by rank, low to high; in each band water, then ground,
- * then hazards: at most three layers a band. (Lava and ground interleave by height in the volcano
+ * Floors, water and hazards in height bands by rank, low to high; in each band water, later water,
+ * then ground, then hazards: at most four layers a band. (Lava and ground interleave by height in the volcano
  * levels, so a layer per run of one colour would pass the drawing's cap.)
  */
 function floorLayers(p: Projection, fills: readonly Fill[]): FloorplanLayer[] {
@@ -131,16 +142,19 @@ function floorLayers(p: Projection, fills: readonly Fill[]): FloorplanLayer[] {
         const of = (kind: Fill['kind']) => inBand.filter(f => f.kind === kind).map(f => outlinePath(p, f.outline));
         return [
             { fill: COLOURS.water, paths: of('water') },
+            { fill: COLOURS.laterWater, paths: of('later-water') },
             { fill: ground, paths: of('floor') },
             { fill: COLOURS.hazard, paths: of('hazard') },
         ].filter(layer => layer.paths.length > 0);
     });
 }
 
-/** A level drawn from above: its surfaces, and the water props' surfaces. */
-export function levelToDrawing(p: Projection, surfaces: readonly ConkerSurface[], water: readonly WaterSurface[]): FloorplanDrawing {
+const propFills = (water: readonly WaterSurface[], kind: 'water' | 'later-water'): Fill[] => water.flatMap((w): Fill[] => (w.source === 'prop' ? [{ kind, outline: w.outline }] : []));
+
+/** A level drawn from above: its surfaces, and the water props' surfaces, those turned on later apart. */
+export function levelToDrawing(p: Projection, surfaces: readonly ConkerSurface[], water: readonly WaterSurface[], later: readonly WaterSurface[] = []): FloorplanDrawing {
     const walls = surfaces.filter(s => s.kind === 'wall').map(s => outlinePath(p, s.corners));
-    const fills = [...surfaces.flatMap(fillOf), ...water.flatMap((w): Fill[] => (w.source === 'prop' ? [{ kind: 'water', outline: w.outline }] : []))];
+    const fills = [...surfaces.flatMap(fillOf), ...propFills(water, 'water'), ...propFills(later, 'later-water')];
     return {
         width: p.width,
         height: p.height,
@@ -230,6 +244,21 @@ function sceneStartLandmarks(level: number, spawns: readonly SpawnPoint[]): MapL
     });
 }
 
+/*
+ * A pin per task that turns water on for good once done (later-water.ts), at the middle of that
+ * water: done once the task is, when the water is on as the level loads.
+ */
+const laterWaterLandmarks = (later: readonly LaterWater[]): MapLandmark[] =>
+    later.map(w => ({
+        id: `later-water-${w.task}`,
+        label: 'Water, later',
+        world: [w.pin[0], w.pin[1], w.pin[2]],
+        kind: 'poi',
+        category: PIN_CATEGORIES.laterWater,
+        collectedBy: taskDone(w.task),
+        context: 'Off when the level loads; a task turns it on. Drawn pale blue where it then lies. Done once that task is: from then on it is on as the level loads. While the task runs it may come and go, or stand elsewhere.',
+    }));
+
 /* A pin per context zone, at its base: where B does something. */
 const contextLandmarks = (pads: readonly ContextPad[]): MapLandmark[] =>
     pads.map(p => ({
@@ -243,17 +272,18 @@ const contextLandmarks = (pads: readonly ContextPad[]): MapLandmark[] =>
 
 /** A level's floorplan and its location, one layer for the whole level. */
 export function levelToLocation(place: { id: string; name: string; level: number }, level: ConkerLevelData): { drawing: FloorplanDrawing; location: ConkerLocation } {
-    const shown = levelSurfaces(level.triangles, level.water, level.objects).filter(s => s.kind !== 'ceiling');
+    const later = level.laterWater.flatMap(w => w.surfaces);
+    const shown = levelSurfaces(level.triangles, level.water, level.objects, later).filter(s => s.kind !== 'ceiling');
     if (!shown.some(s => s.kind !== 'wall')) throw new Error(`${place.id}: no floor to draw`);
     const p = projectionFor([
         ...shown.flatMap(s => s.corners.map(plain)),
-        ...level.water.flatMap(w => (w.source === 'prop' ? w.outline.map(plain) : [])),
+        ...[...level.water, ...later].flatMap(w => (w.source === 'prop' ? w.outline.map(plain) : [])),
         ...level.spawns.map((s): PlanePoint => [s.x, s.y, s.z]),
         ...level.cash.map((c): PlanePoint => [c.x, c.y, c.z]),
         ...level.contextPads.map((c): PlanePoint => [c.x, c.y, c.z]),
     ]);
     return {
-        drawing: levelToDrawing(p, shown, level.water),
+        drawing: levelToDrawing(p, shown, level.water, later),
         location: {
             name: place.name,
             map: {
@@ -269,7 +299,7 @@ export function levelToLocation(place: { id: string; name: string; level: number
                         affine: affineOf(p),
                         headingOffsetDeg: HEADING_OFFSET_DEG,
                         headingSign: HEADING_SIGN,
-                        landmarks: padWithCalibration(p, [...entranceLandmarks(level.spawns), ...cashLandmarks(place.level, level.cash), ...contextLandmarks(level.contextPads), ...sceneStartLandmarks(place.level, level.spawns)]),
+                        landmarks: padWithCalibration(p, [...entranceLandmarks(level.spawns), ...cashLandmarks(place.level, level.cash), ...contextLandmarks(level.contextPads), ...sceneStartLandmarks(place.level, level.spawns), ...laterWaterLandmarks(level.laterWater)]),
                     },
                 ],
             },

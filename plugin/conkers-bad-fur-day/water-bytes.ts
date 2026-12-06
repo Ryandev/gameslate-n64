@@ -3,7 +3,7 @@ import type { ObjectSpawn, TriggerZone } from './water.js';
 
 /* Hand-made object and zone records for the tests, laid out by addresses.ts. */
 
-export const OBJECT: ObjectSpawn = { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1], displayList: 1, modelId: 0, cullRadiusXZ: 0, flags: 0x51, inactive: 0, material: 0 };
+export const OBJECT: ObjectSpawn = { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1], displayList: 1, modelId: 0, cullRadiusXZ: 0, flags: 0x51, inactive: 0, id: 0, material: 0 };
 
 export function objectBytes(o: ObjectSpawn): Uint8Array {
     const out = new Uint8Array(SIZES.ObjectSpawn);
@@ -22,9 +22,10 @@ export function objectBytes(o: ObjectSpawn): Uint8Array {
     v.setUint16(O['ObjectSpawn.cullRadiusXZ'], o.cullRadiusXZ);
     v.setUint8(O['ObjectSpawn.flags'], o.flags);
     v.setUint8(O['ObjectSpawn.inactive'], o.inactive);
+    v.setUint8(O['ObjectSpawn.id'], o.id);
     v.setUint32(O['ObjectSpawn.material'], o.material);
     /* neighbours the reader must not pick up */
-    out[O['ObjectSpawn.flags'] + 1] = 0xff;
+    out[O['ObjectSpawn.flags'] - 1] = 0xff;
     out[O['ObjectSpawn.inactive'] + 1] = 0xff;
     return out;
 }

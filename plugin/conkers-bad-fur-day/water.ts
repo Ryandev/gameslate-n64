@@ -9,7 +9,7 @@ import { modelTriangles, type Vec3 } from './collision.js';
  * - a water prop's surface: an object whose `object_status & 0x60` is 0x40 or 0x60.
  *   collision_findPropsInBox (PropBoxQuery) puts such objects in the set the probe reads only for
  *   water (gSurfSetB), with no height test, and skips an object while `inactive` is set: a script
- *   turns those on later, so they aren't drawn. Every triangle of the object's display list counts
+ *   turns those on later (later-water.ts). Every triangle of the object's display list counts
  *   (collision_gatherPropGroundTris), wherever it faces.
  * - a water zone (zone_updateActor, game/Zone/ZoneState/zonestate.c): a ZONE_TYPE_CHAR_FLAGS
  *   TriggerZone with subTypeData 2 holds the surface at the top of its shape, y + ySize, for an
@@ -40,6 +40,8 @@ export interface ObjectSpawn {
     cullRadiusXZ: number;
     flags: number;
     inactive: number;
+    /** unique_id, by which scripts name it (gfx_findObjectById); 0 has the game pick a free one */
+    id: number;
     /** the collision material of an object model without per-triangle materials (an s32 in the decomp; read unsigned like every other material word, whose low 5 bits are the surface type) */
     material: number;
 }
@@ -97,6 +99,7 @@ export function readObjectSpawns(file: Uint8Array): ObjectSpawn[] {
         cullRadiusXZ: v.getUint16(at + O['ObjectSpawn.cullRadiusXZ']),
         flags: v.getUint8(at + O['ObjectSpawn.flags']),
         inactive: v.getUint8(at + O['ObjectSpawn.inactive']),
+        id: v.getUint8(at + O['ObjectSpawn.id']),
         material: v.getUint32(at + O['ObjectSpawn.material']),
     }));
 }
@@ -115,18 +118,18 @@ export function readTriggerZones(file: Uint8Array): TriggerZone[] {
     }));
 }
 
-/** Whether the probe counts an object's surfaces as water from the level's start. */
-function isWaterProp(o: ObjectSpawn, list: ObjectList): boolean {
+/** Whether the probe counts an object's surfaces as water while it's on. */
+export function isWaterProp(o: ObjectSpawn, list: ObjectList): boolean {
     if (list === 'grouped' && o.displayList === 0) return false;
-    return WATER_STATUS.has(o.flags & WATER_STATUS_MASK) && o.inactive === 0;
+    return WATER_STATUS.has(o.flags & WATER_STATUS_MASK);
 }
 
 const hasPlanArea = ([a, b, c]: readonly [Vec3, Vec3, Vec3]) => (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]) !== 0;
 
-/** The water surfaces of an object list: each triangle of each water object, placed in the level. */
+/** The water surfaces of an object list's objects that are on: each triangle of each, placed in the level. */
 export function propWater(objects: readonly ObjectSpawn[], list: ObjectList, levelModels: readonly (Uint8Array | null)[]): WaterSurface[] {
     return objects.flatMap((o, i) => {
-        if (!isWaterProp(o, list)) return [];
+        if (!isWaterProp(o, list) || o.inactive !== 0) return [];
         const what = `${list} object ${i}`;
         if (!LEVEL_MODEL_LISTS.has(o.displayList)) throw new Error(`${what}: water with display list ${o.displayList}, not a level model`);
         if (o.rot.some(r => r !== 0)) throw new Error(`${what}: water turned by ${o.rot.join(', ')}`);
@@ -176,10 +179,17 @@ export function zoneHolds(z: TriggerZone, [x, y, zz]: Vec3): boolean {
     }
 }
 
-/** The water zones a level starts with, in file order, each with the surface it holds (y + ySize). */
+/** Whether a zone holds water while it's on (flag 4 leaves it out of the tests for good). */
+export const isWaterZone = (z: TriggerZone): boolean =>
+    z.kind >> ZONE_TYPE_SHIFT === C.ZONE_TYPE_CHAR_FLAGS && z.subTypeData === WATER_ZONE && (z.flags & ZONE_UNTESTED) === 0;
+
+/** Whether a zone is off (zone_setDisabled's 1; the tests skip only exactly 1). */
+export const isZoneOff = (z: TriggerZone): boolean => z.inactive === ZONE_INACTIVE;
+
+/** The water zones that are on, in file order, each with the surface it holds (y + ySize). */
 export function zoneWater(zones: readonly TriggerZone[]): WaterSurface[] {
     return zones
-        .filter(z => z.kind >> ZONE_TYPE_SHIFT === C.ZONE_TYPE_CHAR_FLAGS && z.subTypeData === WATER_ZONE && z.inactive !== ZONE_INACTIVE && (z.flags & ZONE_UNTESTED) === 0)
+        .filter(z => isWaterZone(z) && !isZoneOff(z))
         .map((z): WaterSurface => {
             if ((z.kind & ZONE_AREA_MASK) === C.ZONE_AREA_GATE) throw new Error(`zone at ${z.pos.join(', ')}: water in a gate, which holds Conker only as he crosses it`);
             return { source: 'zone', zone: z, surface: z.pos[1] + z.size[1] };

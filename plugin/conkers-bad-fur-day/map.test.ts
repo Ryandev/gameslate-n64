@@ -9,6 +9,7 @@ import { conkerExtractor, fileRead, mappedLevels } from './assets.js';
 import { displayListTriangles, modelTriangles, type ConkerTriangle, type Vec3 } from './collision.js';
 import { levelReader, readSpawnPoints, type ConkerLevelData, type SpawnPoint } from './level-reader.js';
 import { LEVELS } from './levels.js';
+import { taskDone } from './chapters.js';
 import { levelSurfaces, levelToLocation, surfaceKind, type ConkerSurface } from './map.js';
 import { groupedDefaults, objectTriangles, type GroupedDefaults } from './objects.js';
 import { assetTree, fileEntries, US_BANK_COUNT, US_ROOT_TABLE, type AssetTree, type RomRead } from './rom-table.js';
@@ -402,10 +403,11 @@ const flat = (y: number, at = 0, material = 0): ConkerTriangle =>
         ],
         material,
     );
-const level = (triangles: ConkerTriangle[], spawns: SpawnPoint[] = [], water: WaterSurface[] = [], objects: ConkerTriangle[] = []): ConkerLevelData => ({ triangles, objects, spawns, water, cash: [], contextPads: [] });
+const level = (triangles: ConkerTriangle[], spawns: SpawnPoint[] = [], water: WaterSurface[] = [], objects: ConkerTriangle[] = []): ConkerLevelData => ({ triangles, objects, spawns, water, laterWater: [], cash: [], contextPads: [] });
 const BANDS = ['#3b3a2e', '#545240', '#6e6b52', '#8a8667'];
 const HAZARD = '#b4432f';
 const WATER_FILL = '#2f6f9f';
+const LATER_WATER_FILL = '#7fa9c9';
 const drawnAngle = (du: number, dv: number) => ((((Math.atan2(du, -dv) * 180) / Math.PI) % 360) + 360) % 360;
 
 describe("a Conker level's map (map.ts)", () => {
@@ -559,6 +561,28 @@ describe("a Conker level's map (map.ts)", () => {
         expect(levelSurfaces([], [surface], [lid, flat(0)]).map(s => s.kind)).toEqual(['ceiling', 'water']);
     });
 
+    it('draws water a task turns on later paler, only where the floor is not water already, and pins it done by its task', () => {
+        const now: WaterSurface = { source: 'prop', outline: [[0, 50, 0], [0, 50, 100], [100, 50, 0]] };
+        const later: WaterSurface = { source: 'prop', outline: [[900, 50, 0], [900, 50, 100], [1000, 50, 0]] };
+        const deep: WaterSurface = { source: 'prop', outline: [[0, 80, 0], [0, 80, 100], [100, 80, 0]] };
+        expect(levelSurfaces([flat(0), flat(0, 900), flat(0, 2000)], [now], [], [later, deep]).map(s => s.kind)).toEqual(['water', 'later-water', 'floor']);
+        expect(levelSurfaces([flat(0, 900)], [now], []).map(s => s.kind)).toEqual(['floor']);
+        const lvl = { ...level([flat(0), flat(0, 900)], [], [now]), laterWater: [{ task: 0x44, surfaces: [later], pin: [950, 50, 50] as const }] };
+        const { drawing: d, location: loc } = levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, lvl);
+        /* by height, a band each: the floors at 0 (water, then later water), then the surfaces at 50, each its own colour */
+        expect(d.layers.map(l => [l.fill, l.paths.length])).toEqual([
+            [WATER_FILL, 1],
+            [LATER_WATER_FILL, 1],
+            [WATER_FILL, 1],
+            [LATER_WATER_FILL, 1],
+        ]);
+        const pins = loc.map?.layers[0]?.landmarks.filter(l => l.category === 'later-water');
+        expect(pins?.map(l => [l.id, l.label, l.world, l.kind, l.collectedBy])).toEqual([['later-water-68', 'Water, later', [950, 50, 50], 'poi', taskDone(0x44)]]);
+        /* its surface widens the frame as a prop's does */
+        const far = { ...level([flat(0)]), laterWater: [{ task: 1, surfaces: [{ source: 'prop' as const, outline: [[0, 0, 5000], [0, 0, 5100], [100, 0, 5000]] as [Vec3, Vec3, Vec3] }], pin: [0, 0, 5000] as const }] };
+        expect(levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, far).drawing.height).toBeGreaterThan(levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, level([flat(0)])).drawing.height);
+    });
+
     it('refuses a level with no floor', () => {
         expect(() => levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, level([tri(DOWN), tri([[0, 0, 0], [100, 0, 0], [0, 100, 0]])]))).toThrow(/x: no floor to draw/);
     });
@@ -710,7 +734,14 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         /* the console-order copy, so the maps and this file's reads share one buffer whatever the dump's byte order */
         built = new Map(places.map(p => [p.slug, extractor.buildAsset(p.slug, [file('conker', rom)])]));
         gameDataDefaults = groupedDefaults(readOf(rom));
-        read = levelReader(assetTree(readOf(rom)), gameDataDefaults);
+        /* each level read once: the tests below go over every place several times */
+        const reader = levelReader(assetTree(readOf(rom)), gameDataDefaults);
+        const levels = new Map<number, ConkerLevelData>();
+        read = id => {
+            const level = levels.get(id) ?? reader(id);
+            levels.set(id, level);
+            return level;
+        };
         tree = assetTree(readOf(rom));
     }, 120_000);
 
@@ -758,6 +789,26 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
                 if (w.source === 'zone') expect([place.slug, w.zone.size[1] > 0]).toEqual([place.slug, true]);
                 else expect([place.slug, w.outline.flat().every(Number.isFinite)]).toEqual([place.slug, true]);
             }
+        }
+    });
+
+    /* the water off at load that a task's DONE entry turns on, census of 2026-12-06: the paddock's, the barn arena's flood, the tank tunnel's and the poo cabin's */
+    it('draws the water tasks turn on later, by the task that does, paler, and pins it', () => {
+        const later = places.flatMap(p => {
+            const lw = read(p.id).laterWater;
+            return lw.length > 0 ? [[p.id, lw.map(w => w.task), lw.map(w => w.surfaces.filter(s => s.source === 'zone').length)]] : [];
+        });
+        expect(later).toEqual([
+            [C.LEVEL_W1_BULL_PADDOCK, [0x84], [0]],
+            [C.LEVEL_W1_BARN_ARENA, [0x44], [1]],
+            [C.LEVEL_W2_TANKTUNNEL, [0x9c], [0]],
+            [C.LEVEL_W1_POO_CABIN, [0x78], [7]],
+        ]);
+        for (const p of places.filter(q => later.some(([id]) => id === q.id))) {
+            const floorplan = built.get(p.slug)?.find(o => o.kind === 'floorplan');
+            const fills = floorplan?.kind === 'floorplan' ? floorplan.drawing.layers.filter(l => l.fill === LATER_WATER_FILL).length : 0;
+            const pins = locationOf(built.get(p.slug) ?? []).layers[0]?.landmarks.filter(l => l.category === 'later-water').length;
+            expect([p.slug, fills > 0, pins]).toEqual([p.slug, true, 1]);
         }
     });
 
