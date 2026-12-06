@@ -104,8 +104,9 @@ describe('Banjo-Kazooie lair progress', () => {
         [C.FILEPROG_3B_NOTE_DOOR_180_OPEN, 'note_door_180'],
         [C.FILEPROG_3F_NOTE_DOOR_640_OPEN, 'note_door_640'],
         [C.FILEPROG_45_NOTE_DOOR_882_OPEN, 'note_door_882'],
-        [C.FILEPROG_AD_CHEATO_BLUEEGGS_UNLOCKED, 'cheato_blue-eggs'],
-        [C.FILEPROG_AF_CHEATO_GOLDFEATHERS_UNLOCKED, 'cheato_gold-feathers'],
+        [C.FILEPROG_AD_CHEATO_BLUEEGGS_UNLOCKED, 'cheato_code-1'],
+        [C.FILEPROG_AE_CHEATO_REDFEATHERS_UNLOCKED, 'cheato_code-2'],
+        [C.FILEPROG_AF_CHEATO_GOLDFEATHERS_UNLOCKED, 'cheato_code-3'],
     ])('reads progress bit %i as %s, and nothing else', (bit, flag) => {
         expect(opened({ ...RAW, progressFlags: withProgress([bit]) })).toEqual([flag]);
     });
@@ -117,6 +118,9 @@ describe('Banjo-Kazooie lair progress', () => {
         ['cc', [0x60, 0x62], 5, true],
         ['bgs', [0x63, 0x64, 0x65], 7, true],
         ['fp', [0x69], 8, true],
+        ['gv', [0x6a, 0x6d], 9, true],
+        ['mmm', [0x6f, 0x71], 10, true],
+        ['rbb', [0x74, 0x75], 12, true],
         ['ccw', [0x76, 0x77, 0x78, 0x79], 15, true],
         ['dog', [0x7a, 0x7b, 0x7c, 0x7d], 15, false],
         ['dog', [0x7a, 0x7d, 0x7e], 25, true],
@@ -124,7 +128,9 @@ describe('Banjo-Kazooie lair progress', () => {
     ])('reads the %s puzzle from bits %j: %i placed, done %s', (slug, bits, placed, done) => {
         const raw = { ...RAW, progressFlags: withProgress(bits) };
         expect(saveCounters(raw)[`puzzle_${slug}`]).toBe(placed);
-        expect(saveFlags(raw)[`puzzle_${slug}`]).toBe(done);
+        const mission = bkPack.catalogue.missions.find(m => m.id === `puzzle_${slug}`);
+        expect(mission && evaluate(mission.done, bkState(raw, 0))).toBe(done ? 'met' : 'unmet');
+        expect(saveFlags(raw)).not.toHaveProperty(`puzzle_${slug}`);
         expect(saveCounters(raw).puzzlesDone).toBe(done ? 1 : 0);
         for (const other of PUZZLES.filter(p => p.slug !== slug)) expect(saveCounters(raw)[`puzzle_${other.slug}`]).toBe(0);
     });
@@ -148,7 +154,7 @@ describe('Banjo-Kazooie lair progress', () => {
         expect(state.flags).not.toHaveProperty('note_door_50');
         expect(state.counters).not.toHaveProperty('noteDoorsOpen');
         expect(state.counters).not.toHaveProperty('puzzle_mm');
-        for (const id of ['note_door_50', 'puzzle_mm', 'cheato_blue-eggs']) {
+        for (const id of ['note_door_50', 'puzzle_mm', 'cheato_code-1']) {
             const mission = bkPack.catalogue.missions.find(m => m.id === id);
             expect(mission && evaluate(mission.done, state)).toBe('unknown');
         }
@@ -190,7 +196,7 @@ describe('Banjo-Kazooie form and Jinjos', () => {
     ])('leaves the form unknown on %s, even with no form in memory', (_, scene) => {
         const state = bkState({ ...RAW, ...scene, transformation: 0, items: items({ [C.ITEM_12_JINJOS]: 0x1f }) }, 0);
         expect(Object.keys(state.flags ?? {}).filter(k => k.startsWith('form_'))).toEqual([]);
-        expect(state.inventory.filter(i => i.startsWith('jinjo-'))).toEqual([]);
+        expect(Object.keys(state.counters ?? {}).filter(k => k.startsWith('jinjo'))).toEqual([]);
         const chip = bkPack.catalogue.chips.find(c => c.id === 'transformed');
         expect(chip?.when && evaluate(chip.when, state)).toBe('unknown');
     });
@@ -205,14 +211,27 @@ describe('Banjo-Kazooie form and Jinjos', () => {
     });
 
     it.each([
-        [0b00001, ['jinjo-blue']],
-        [0b10110, ['jinjo-green', 'jinjo-orange', 'jinjo-yellow']],
-        [0b01000, ['jinjo-pink']],
-        [0x1f, ['jinjo-blue', 'jinjo-green', 'jinjo-orange', 'jinjo-pink', 'jinjo-yellow']],
-    ])('holds the Jinjos of mask %i as items', (mask, jinjos) => {
-        const state = bkState({ ...RAW, items: items({ ...{ [C.ITEM_12_JINJOS]: mask } }), learnedAbilities: 1 << C.ABILITY_5_CLIMB }, 0);
-        expect(state.inventory).toEqual(['move-climb', ...jinjos]);
-        expect(state.counters?.jinjos).toBe(jinjos.length);
+        [0, []],
+        [0b00001, ['blue']],
+        [0b10110, ['green', 'orange', 'yellow']],
+        [0b01000, ['pink']],
+        [0x1f, ['blue', 'green', 'orange', 'pink', 'yellow']],
+    ])('reads the Jinjos of mask %i colour by colour', (mask, found) => {
+        const counters = bkState({ ...RAW, items: items({ [C.ITEM_12_JINJOS]: mask }) }, 0).counters ?? {};
+        for (const colour of ['blue', 'green', 'orange', 'pink', 'yellow']) expect([colour, counters[`jinjo_${colour}`]]).toEqual([colour, found.includes(colour) ? 1 : 0]);
+        expect(counters.jinjos).toBe(found.length);
+    });
+
+    it('leaves the Jinjo colours out, not at 0, outside play', () => {
+        const state = bkState({ ...RAW, mapId: C.MAP_91_FILE_SELECT, items: items({ [C.ITEM_12_JINJOS]: 0 }) }, 0);
+        expect(state.counters).not.toHaveProperty('jinjo_blue');
+        const layout = bkPack.catalogue.inventoryLayouts.find(l => l.id === 'jinjos');
+        expect(layout?.kind === 'counters' && layout.counters.every(id => state.counters?.[id] === undefined)).toBe(true);
+        expect(layout?.kind === 'counters' && layout.hideMissing).toBeFalsy();
+    });
+
+    it('refuses a Jinjo mask past all five colours', () => {
+        expect(() => bkState({ ...RAW, items: items({ [C.ITEM_12_JINJOS]: 0x20 }) }, 0)).toThrow(/Jinjo mask 32 is past all five/);
     });
 
     it('tells the AI the form, the note doors and the puzzles', () => {
@@ -258,7 +277,6 @@ describe('Banjo-Kazooie state', () => {
     });
 
     it('counts the Jinjos found from their colour mask, not the mask itself', () => {
-        expect(bkState({ ...RAW, items: items({ [C.ITEM_12_JINJOS]: 0x20 }) }, 0).counters?.jinjos).toBe(0);
         const raw = { ...RAW, items: items({ [C.ITEM_12_JINJOS]: 0b10110 }) };
         expect(bkState(raw, 0).counters?.jinjos).toBe(3);
         expect(bkState({ ...RAW, items: items({ [C.ITEM_12_JINJOS]: 0x1f }) }, 0).counters?.jinjos).toBe(5);
@@ -307,6 +325,14 @@ describe('the Banjo-Kazooie pack', () => {
         expect(missions.filter(m => m.id.startsWith('cheato_'))).toHaveLength(3);
         const door = missions.find(m => m.id === 'note_door_180');
         expect(door?.progress).toEqual({ counter: 'notes', target: 180 });
+        expect(missions.find(m => m.id === 'puzzle_cc')?.progress).toEqual({ counter: 'puzzle_cc', target: 5 });
+        expect(missions.find(m => m.id === 'puzzle_double-health')?.group).toBe('side');
+        expect(missions.find(m => m.id === 'puzzle_dog')?.group).toBe('main');
+        expect(missions.filter(m => m.id.startsWith('cheato_')).map(m => m.title)).toEqual([
+            "Cheato's code 1 (egg capacity)",
+            "Cheato's code 2 (red feather capacity)",
+            "Cheato's code 3 (gold feather capacity)",
+        ]);
         const notes = missions.find(m => m.id === 'notes_gv');
         const noteScores = RAW.noteScores.map((_, level) => (level === C.LEVEL_7_GOBIS_VALLEY ? 100 : 0));
         expect(notes && evaluate(notes.done, bkState({ ...RAW, noteScores }, 0))).toBe('met');
@@ -353,9 +379,9 @@ describe('Banjo-Kazooie memory', () => {
         c.write(S.learnedAbilities, 4, 1 << C.ABILITY_F_DIVE);
         c.write(S.sMumboTokenScore + 1, 1, 1 << 2);
         /* note door 180 (bit 0x3B: byte 7, bit 3) and two TTC pieces (bit 0x5F: byte 11, bit 7) */
-        c.write(S.gFileProgressFlags + 8 + 7, 1, 1 << 3);
-        c.write(S.gFileProgressFlags + 8 + 11, 1, 1 << 7);
-        c.write(S.bsStoredState + 8, 1, C.TRANSFORM_4_WALRUS);
+        c.write(S.fileProgressBits + 7, 1, 1 << 3);
+        c.write(S.fileProgressBits + 11, 1, 1 << 7);
+        c.write(S.bsStoredStateTransformation, 1, C.TRANSFORM_4_WALRUS);
         c.write(S.D_80385F30 + C.ITEM_12_JINJOS * 4, 4, 0b01000);
         c.writeFloat(S.sPlayerPosition + 8, -42.5);
         c.writeFloat(S.yaw_deg, 270);
@@ -363,9 +389,9 @@ describe('Banjo-Kazooie memory', () => {
             phase: 'paused',
             locationId: 'gv-gobis-valley',
             position: { z: -42.5, headingDeg: 270 },
-            inventory: ['move-dive', 'jinjo-pink'],
-            counters: { eggs: 77, notes_gv: 64, jiggies: 1, honeycombs: 1, mumboTokensFound: 1, noteDoorsOpen: 1, puzzle_ttc: 2, puzzle_mm: 0, puzzlesDone: 1 },
-            flags: { 'jiggy_mmm-loggo': true, 'honeycomb_mm-hill': true, note_door_50: false, note_door_180: true, puzzle_ttc: true, form_walrus: true, form_banjo: false },
+            inventory: ['move-dive'],
+            counters: { eggs: 77, notes_gv: 64, jiggies: 1, honeycombs: 1, mumboTokensFound: 1, noteDoorsOpen: 1, puzzle_ttc: 2, puzzle_mm: 0, puzzlesDone: 1, jinjo_pink: 1, jinjo_blue: 0, jinjos: 1 },
+            flags: { 'jiggy_mmm-loggo': true, 'honeycomb_mm-hill': true, note_door_50: false, note_door_180: true, form_walrus: true, form_banjo: false },
         });
     });
 

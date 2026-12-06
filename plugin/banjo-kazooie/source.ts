@@ -11,13 +11,13 @@ import {
     FORMS,
     getForm,
     JINJO_COLOURS,
-    jinjoItem,
+    ALL_JINJOS_MASK,
+    jinjoCounter,
     NOTE_DOORS,
     noteDoorFlag,
     progressBit,
     PUZZLES,
     puzzleCounter,
-    puzzleFlag,
     puzzlePiecesPlaced,
 } from './progress.js';
 
@@ -36,9 +36,9 @@ import {
  *   id & 7, the game's own indexing (jiggyscore.c, honeycombscore.c, mumboscore.c);
  * - learnedAbilities, a bit per ability_e (ability_hasLearned, abilityprogress.c);
  * - sPlayerPosition (a file-static: playerposition.c's .bss + 0) and yaw_deg, in degrees;
- * - gFileProgressFlags' bits, 0x25 bytes at +8 (fileProgressFlag_get: `addiu a0, 8` on
- *   gFileProgressFlags; fileProgressFlag_getSizeAndPtr gives the size), read in progress.ts;
- * - bsStoredState.transformation, u8 at +8 (bsStoredState_getTransformation: `lbu v0, 8`);
+ * - gFileProgressFlags' bits (fileProgressBits) and bsStoredState.transformation, u8
+ *   (bsStoredStateTransformation): both fields of structs declared in .c files, placed by the
+ *   address spec's `statics` with their accessors' loads as evidence; the bits read in progress.ts;
  * - the actor array, suBaddieActorArray (actors.ts).
  */
 
@@ -58,9 +58,8 @@ const HONEYCOMB_BYTES = 3; /* sHoneycombScore[3] */
 const MUMBO_TOKEN_BYTES = 16; /* MUMBOSCORE_SIZE */
 const GAME_MODE_OFFSET = 4;
 const MAP_OFFSET = 4;
-const PROGRESS_BITS_OFFSET = 8;
+/* fileProgressFlag_getSizeAndPtr */
 const PROGRESS_BYTES = 0x25;
-const TRANSFORMATION_OFFSET = 8;
 
 /** Abilities the player learns, by item id: ability_e less camera control (known from the start)
  * and the first note door (a tutorial marker, not a move). */
@@ -164,13 +163,12 @@ function placeOf(raw: BkScene): BkPlace | undefined {
     return place;
 }
 
-/** The save's flags: every jiggy and honeycomb piece, note door, finished puzzle and Cheato code. */
+/** The save's flags: every jiggy and honeycomb piece, note door and Cheato code. */
 export function saveFlags(raw: BkRaw): Record<string, boolean> {
     const flags: Record<string, boolean> = {};
     for (const j of JIGGIES) flags[jiggyFlag(j.slug)] = scoreBit(raw.jiggies, j.id);
     for (const h of HONEYCOMBS) flags[honeycombFlag(h.slug)] = scoreBit(raw.honeycombs, h.id);
     for (const d of NOTE_DOORS) flags[noteDoorFlag(d)] = progressBit(raw.progressFlags, d.progressFlag);
-    for (const p of PUZZLES) flags[puzzleFlag(p)] = puzzlePiecesPlaced(raw.progressFlags, p) === p.pieces;
     for (const c of CHEATO_CODES) flags[cheatoFlag(c.slug)] = progressBit(raw.progressFlags, c.progressFlag);
     return flags;
 }
@@ -199,8 +197,7 @@ function heldCounters(raw: BkRaw): Record<string, number> {
         eggs: itemCount(raw, C.ITEM_D_EGGS),
         redFeathers: itemCount(raw, C.ITEM_F_RED_FEATHER),
         goldFeathers: itemCount(raw, C.ITEM_10_GOLD_FEATHER),
-        /* a mask, one bit per colour (progress.ts), so counted */
-        jinjos: jinjosHeld(raw).length,
+        ...jinjoCounters(raw),
         health: itemCount(raw, C.ITEM_14_HEALTH),
         healthMax: itemCount(raw, C.ITEM_15_HEALTH_TOTAL),
         lives: itemCount(raw, C.ITEM_16_LIFE),
@@ -215,10 +212,13 @@ function formFlags(raw: BkRaw): Record<string, boolean> {
     return Object.fromEntries(FORMS.map(f => [formFlag(f.slug), f === current]));
 }
 
-/** The Jinjos found this visit, as items, from the colour mask. */
-function jinjosHeld(raw: BkRaw): string[] {
+/** The Jinjos found this visit: a counter per colour (0 or 1) and their count, from the mask. */
+function jinjoCounters(raw: BkRaw): Record<string, number> {
     const mask = itemCount(raw, C.ITEM_12_JINJOS);
-    return JINJO_COLOURS.filter(j => ((mask >>> j.bit) & 1) === 1).map(j => jinjoItem(j.slug));
+    /* one Jinjo of each colour a world (map.test.ts's ROM census), so no visit adds past all five */
+    if (mask < 0 || mask > ALL_JINJOS_MASK) throw new Error(`Banjo-Kazooie Jinjo mask ${mask} is past all five colours`);
+    const found = JINJO_COLOURS.map(j => [jinjoCounter(j.slug), (mask >>> j.bit) & 1] as const);
+    return { ...Object.fromEntries(found), jinjos: found.filter(([, f]) => f === 1).length };
 }
 
 /** In a world, playing or paused: where Banjo, his actors and his HUD are live. */
@@ -251,10 +251,7 @@ export function bkState(raw: BkRaw, asOf: number): GameState {
         locationId: locationOf(place, phase),
         position: playing ? { ...raw.position, headingDeg: raw.yawDeg } : null,
         ...(playing && raw.actors ? bkActors(raw.actors) : {}),
-        inventory: [
-            ...(fileChosen ? MOVES.filter(m => ((raw.learnedAbilities >>> m.ability) & 1) === 1).map(m => m.id) : []),
-            ...(playing ? jinjosHeld(raw) : []),
-        ],
+        inventory: fileChosen ? MOVES.filter(m => ((raw.learnedAbilities >>> m.ability) & 1) === 1).map(m => m.id) : [],
         objectives: {},
         flags: {
             ...(fileChosen ? saveFlags(raw) : {}),
@@ -278,8 +275,8 @@ function readRaw(memory: GameMemory): BkRaw | null {
     const honeycombs = memory.read(at(S.sHoneycombScore), HONEYCOMB_BYTES);
     const mumboTokens = memory.read(at(S.sMumboTokenScore), MUMBO_TOKEN_BYTES);
     const abilities = memory.read(at(S.learnedAbilities), 4);
-    const progress = memory.read(at(S.gFileProgressFlags + PROGRESS_BITS_OFFSET), PROGRESS_BYTES);
-    const transformation = memory.read(at(S.bsStoredState + TRANSFORMATION_OFFSET), 1);
+    const progress = memory.read(at(S.fileProgressBits), PROGRESS_BYTES);
+    const transformation = memory.read(at(S.bsStoredStateTransformation), 1);
     const position = memory.read(at(S.sPlayerPosition), 12);
     const yaw = memory.read(at(S.yaw_deg), 4);
     if (!mode || !map || !items || !notes || !jiggies || !honeycombs || !mumboTokens || !abilities || !progress || !transformation || !position || !yaw)

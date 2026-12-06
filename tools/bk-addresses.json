@@ -42,9 +42,7 @@
     "sMumboTokenScore",
     "learnedAbilities",
     "yaw_deg",
-    "suBaddieActorArray",
-    "gFileProgressFlags",
-    "bsStoredState"
+    "suBaddieActorArray"
   ],
   "statics": {
     "sPlayerPosition": {
@@ -52,6 +50,18 @@
       "section": ".bss",
       "offset": "0x0",
       "evidence": "playerPosition_get: lui/addiu a1, .bss+0 (playerPosition_getY reads .bss+4)"
+    },
+    "fileProgressBits": {
+      "object": "build/us.v10/src/core2/code_98CB0.c.o",
+      "section": ".bss",
+      "offset": "0x8",
+      "evidence": "gFileProgressFlags (.bss+0, a struct declared in the .c) .unk8: fileProgressFlag_get passes lui/addiu a0, gFileProgressFlags+8 to bitfieldarray_getBit; fileProgressFlag_getSizeAndPtr gives 0x25 bytes"
+    },
+    "bsStoredStateTransformation": {
+      "object": "build/us.v10/src/core2/bsStoredState.c.o",
+      "section": ".bss",
+      "offset": "0x8",
+      "evidence": "bsStoredState (.bss+0, a struct declared in the .c) .transformation, u8: bsStoredState_getTransformation is lui v0, bsStoredState; lbu v0, 8(v0)"
     }
   },
   "offsets": [

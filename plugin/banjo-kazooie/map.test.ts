@@ -11,7 +11,7 @@ import { readModelCollision, surfaceKind, type BkSurface, type Vec3 } from './co
 import { mapReader, type BkMap } from './map-reader.js';
 import { mapToLocation } from './map.js';
 import { MAP_MODELS } from './map-models.js';
-import { BK_LOCATIONS } from './maps.js';
+import { BK_LOCATIONS, NOTE_LEVELS } from './maps.js';
 import { BK_WARPS } from './warps.js';
 import { placeVertex, propSurfaces } from './props.js';
 import { EXIT_ACTORS, readSetup, SETUP_ASSET_BASE, type BkExit, type BkModelProp } from './setup.js';
@@ -982,6 +982,29 @@ describe.runIf(ROM_PATH)('a US 1.0 ROM', () => {
      * US 1.0 ROM's (2026-12-06); a prop turned the other way, by half its angle, or unscaled
      * stands fewer. The three markers inside Clanker are the ones that set its moving props going.
      */
+    /*
+     * The Jinjo mask's bound (source.ts): each world has one Jinjo of each colour, so a visit can
+     * add `1 << colour` up to 0x1f at most. Mumbo's Mountain's green one isn't placed: a smashed
+     * hut spawns it (BUNDLE_3_MM_HUT_JINJO_GREEN, code_41FB0.c), once a visit (mm_resetHuts).
+     */
+    it('places one Jinjo of each colour in each Jinjo world, and none elsewhere', () => {
+        const colours: readonly number[] = [C.ACTOR_60_JINJO_BLUE, C.ACTOR_62_JINJO_GREEN, C.ACTOR_5F_JINJO_ORANGE, C.ACTOR_61_JINJO_PINK, C.ACTOR_5E_JINJO_YELLOW];
+        const perLevel = new Map<number, number[]>();
+        for (const place of BK_LOCATIONS) {
+            for (const a of readSetup(asset(SETUP_ASSET_BASE + place.mapId)).actors) {
+                const colour = colours.indexOf(a.actorId);
+                if (colour < 0) continue;
+                const counts = perLevel.get(place.level) ?? [0, 0, 0, 0, 0];
+                counts[colour] = (counts[colour] ?? 0) + 1;
+                perLevel.set(place.level, counts);
+            }
+        }
+        expect(new Set(perLevel.keys())).toEqual(new Set(NOTE_LEVELS.map(l => l.id)));
+        for (const [level, counts] of perLevel) {
+            expect([level, counts]).toEqual([level, level === C.LEVEL_1_MUMBOS_MOUNTAIN ? [1, 0, 1, 1, 1] : [1, 1, 1, 1, 1]]);
+        }
+    });
+
     it('stands more actor markers on a drawn floor with the model props', () => {
         let without = 0;
         let withProps = 0;

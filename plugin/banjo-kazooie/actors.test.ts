@@ -65,7 +65,7 @@ function withActors(slots: readonly FakeActor[], capacity = slots.length) {
     c.write(S.sGameState + 4, 4, C.GAME_MODE_3_NORMAL);
     c.write(S.sGsWorldData + 4, 4, C.MAP_2_MM_MUMBOS_MOUNTAIN);
     /* clearScoreStates leaves Banjo himself before any play (bsStoredState_clear) */
-    c.write(S.bsStoredState + 8, 1, C.TRANSFORM_1_BANJO);
+    c.write(S.bsStoredStateTransformation, 1, C.TRANSFORM_1_BANJO);
     c.write(S.suBaddieActorArray, 4, ARRAY);
     c.write(ARRAY + O['ActorArray.cnt'], 4, slots.length);
     c.write(ARRAY + O['ActorArray.max_cnt'], 4, capacity);

@@ -18,9 +18,9 @@ export const SYMBOLS = {
     learnedAbilities: 0x8037c3a0,
     yaw_deg: 0x8037c690,
     suBaddieActorArray: 0x8036e560,
-    gFileProgressFlags: 0x803831a0,
-    bsStoredState: 0x8037d180,
     sPlayerPosition: 0x8037c5a0,
+    fileProgressBits: 0x803831a8,
+    bsStoredStateTransformation: 0x8037d188,
 } as const;
 
 export const OFFSETS = {

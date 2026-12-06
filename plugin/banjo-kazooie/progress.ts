@@ -56,9 +56,18 @@ export interface BkPuzzle {
     /** the placed count's field: its first bit and width */
     progressFlag: number;
     widthBits: number;
+    /** a bonus picture rather than one that opens a world or the final door */
+    bonus?: true;
 }
 
-const puzzle = (slug: string, name: string, pieces: number, widthBits: number, progressFlag: number): BkPuzzle => ({ slug, name, pieces, widthBits, progressFlag });
+const puzzle = (slug: string, name: string, pieces: number, widthBits: number, progressFlag: number, more: { bonus?: true } = {}): BkPuzzle => ({
+    slug,
+    name,
+    pieces,
+    widthBits,
+    progressFlag,
+    ...more,
+});
 
 /* PICTURE_INFO, in its order */
 export const PUZZLES: readonly BkPuzzle[] = [
@@ -72,7 +81,7 @@ export const PUZZLES: readonly BkPuzzle[] = [
     puzzle('rbb', 'Rusty Bucket Bay', 12, 4, C.FILEPROG_72_RBB_PUZZLE_PIECES_PLACED),
     puzzle('ccw', 'Click Clock Wood', 15, 4, C.FILEPROG_76_CCW_PUZZLE_PIECES_PLACED),
     puzzle('dog', 'Door of Grunty', 25, 5, C.FILEPROG_7A_DOG_PUZZLE_PIECES_PLACED),
-    puzzle('double-health', 'Double health', 4, 3, C.FILEPROG_7F_DOUBLE_HEALTH_PUZZLE_PIECES_PLACED),
+    puzzle('double-health', 'Double health', 4, 3, C.FILEPROG_7F_DOUBLE_HEALTH_PUZZLE_PIECES_PLACED, { bonus: true }),
 ];
 
 /** Pieces placed in a picture; more than it takes is no state the podium leaves. */
@@ -82,12 +91,19 @@ export function puzzlePiecesPlaced(bytes: Uint8Array, p: BkPuzzle): number {
     return placed;
 }
 
-/** The codes Cheato gives in the lair (cheato.c sets FILEPROG_AD_CHEATO_BLUEEGGS_UNLOCKED + page). */
-export const CHEATO_CODES: ReadonlyArray<{ slug: string; code: string; progressFlag: number }> = [
-    { slug: 'blue-eggs', code: 'BLUEEGGS', progressFlag: C.FILEPROG_AD_CHEATO_BLUEEGGS_UNLOCKED },
-    { slug: 'red-feathers', code: 'REDFEATHERS', progressFlag: C.FILEPROG_AE_CHEATO_REDFEATHERS_UNLOCKED },
-    { slug: 'gold-feathers', code: 'GOLDFEATHERS', progressFlag: C.FILEPROG_AF_CHEATO_GOLDFEATHERS_UNLOCKED },
+/*
+ * The codes Cheato gives in the lair (cheato.c sets FILEPROG_AD_CHEATO_BLUEEGGS_UNLOCKED + page),
+ * named by number and by what each doubles (item_adjustByDiffWithHud, code_BEF20.c: eggs 100 to
+ * 200, red feathers 50 to 100, gold feathers 10 to 20). The code words are the game's text.
+ */
+export const CHEATO_CODES: ReadonlyArray<{ slug: string; effect: string; progressFlag: number }> = [
+    { slug: 'code-1', effect: 'egg capacity', progressFlag: C.FILEPROG_AD_CHEATO_BLUEEGGS_UNLOCKED },
+    { slug: 'code-2', effect: 'red feather capacity', progressFlag: C.FILEPROG_AE_CHEATO_REDFEATHERS_UNLOCKED },
+    { slug: 'code-3', effect: 'gold feather capacity', progressFlag: C.FILEPROG_AF_CHEATO_GOLDFEATHERS_UNLOCKED },
 ];
+
+/* the colours' mask when all five are found (jinjo.c tests for it) */
+export const ALL_JINJOS_MASK = 0x1f;
 
 /*
  * A Jinjo adds `1 << (marker id + 6)` to the Jinjo item, and the compiled shift (sllv) keeps the
@@ -117,6 +133,8 @@ export const FORMS: ReadonlyArray<{ slug: string; label: string; id: number }> =
     { slug: 'washing-machine', label: 'the washing machine', id: C.TRANSFORM_7_WISHWASHY },
 ];
 
+export const isTransformed = (form: { id: number }) => form.id !== C.TRANSFORM_1_BANJO;
+
 export function getForm(id: number) {
     const form = FORMS.find(f => f.id === id);
     if (!form) throw new Error(`Banjo-Kazooie transformation ${id} is not a form`);
@@ -124,8 +142,7 @@ export function getForm(id: number) {
 }
 
 export const noteDoorFlag = (d: BkNoteDoor) => `note_door_${d.notes}`;
-export const puzzleFlag = (p: BkPuzzle) => `puzzle_${p.slug}`;
 export const puzzleCounter = (p: BkPuzzle) => `puzzle_${p.slug}`;
 export const cheatoFlag = (slug: string) => `cheato_${slug}`;
 export const formFlag = (slug: string) => `form_${slug}`;
-export const jinjoItem = (slug: string) => `jinjo-${slug}`;
+export const jinjoCounter = (slug: string) => `jinjo_${slug}`;

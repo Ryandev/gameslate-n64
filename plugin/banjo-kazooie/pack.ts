@@ -1,4 +1,5 @@
 import type { CatalogueMission, GamePack } from '@gameslate/sdk';
+import { CONSTANTS as C } from './addresses.js';
 import { HONEYCOMBS, JIGGIES } from './collectibles.js';
 import { BK_PLACES, getLevel, NOTE_LEVELS } from './maps.js';
 import {
@@ -6,13 +7,13 @@ import {
     cheatoFlag,
     formFlag,
     FORMS,
+    isTransformed,
     JINJO_COLOURS,
-    jinjoItem,
+    jinjoCounter,
     NOTE_DOORS,
     noteDoorFlag,
     PUZZLES,
     puzzleCounter,
-    puzzleFlag,
 } from './progress.js';
 import {
     GAME_ID,
@@ -72,9 +73,7 @@ const noteMissions: CatalogueMission[] = NOTE_LEVELS.map(l => ({
     done: { counter: notesCounter(l.slug), gte: NOTES_PER_LEVEL },
 }));
 
-const LAIR = "Gruntilda's Lair";
-/* the double-health picture is a bonus; every other one opens a world or the final door */
-const BONUS_PUZZLES: ReadonlySet<string> = new Set(['double-health']);
+const LAIR = getLevel(C.LEVEL_6_LAIR).name;
 
 const noteDoorMissions: CatalogueMission[] = NOTE_DOORS.map(d => ({
     id: noteDoorFlag(d),
@@ -86,23 +85,23 @@ const noteDoorMissions: CatalogueMission[] = NOTE_DOORS.map(d => ({
 }));
 
 const puzzleMissions: CatalogueMission[] = PUZZLES.map(p => ({
-    id: puzzleFlag(p),
+    id: puzzleCounter(p),
     title: `${p.name} puzzle (${p.pieces} ${p.pieces === 1 ? 'jiggy' : 'jiggies'})`,
-    group: BONUS_PUZZLES.has(p.slug) ? 'side' : 'main',
+    group: p.bonus ? 'side' : 'main',
     section: LAIR,
-    done: { flag: puzzleFlag(p) },
+    done: { counter: puzzleCounter(p), gte: p.pieces },
     progress: { counter: puzzleCounter(p), target: p.pieces },
 }));
 
 const cheatoMissions: CatalogueMission[] = CHEATO_CODES.map(c => ({
     id: cheatoFlag(c.slug),
-    title: `Cheato's code: ${c.code}`,
+    title: `Cheato's code ${c.slug.slice(-1)} (${c.effect})`,
     group: 'side',
     section: LAIR,
     done: { flag: cheatoFlag(c.slug) },
 }));
 
-const transformed = { any: FORMS.filter(f => f.slug !== 'banjo').map(f => ({ flag: formFlag(f.slug) })) };
+const transformed = { any: FORMS.filter(isTransformed).map(f => ({ flag: formFlag(f.slug) })) };
 
 const LOCATIONS: Readonly<Record<string, string>> = {
     menus: 'the menus',
@@ -127,10 +126,7 @@ export const bkPack: GamePack = {
     /* raw game units, as every N64 pack: no map scales them yet */
     world: { unitsPerMeter: 1 },
     catalogue: {
-        items: [
-            ...MOVES.map(m => ({ id: m.id, label: m.label, category: 'moves', short: m.label.split(' ')[0] })),
-            ...JINJO_COLOURS.map(j => ({ id: jinjoItem(j.slug), label: j.label, category: 'jinjos', short: j.label.split(' ')[0] })),
-        ],
+        items: MOVES.map(m => ({ id: m.id, label: m.label, category: 'moves', short: m.label.split(' ')[0] })),
         counters: [
             { id: 'jiggies', label: 'Jiggies', max: JIGGY_COUNT },
             { id: 'notes', label: 'Notes (best per world)', max: NOTE_TOTAL },
@@ -148,6 +144,7 @@ export const bkPack: GamePack = {
             { id: 'redFeathers', label: 'Red feathers', max: RED_FEATHERS_MAX },
             { id: 'goldFeathers', label: 'Gold feathers', max: GOLD_FEATHERS_MAX },
             { id: 'jinjos', label: 'Jinjos', max: JINJOS_PER_LEVEL },
+            ...JINJO_COLOURS.map(j => ({ id: jinjoCounter(j.slug), label: j.label, max: 1 })),
             { id: 'air', label: 'Air' },
             { id: 'mumboTokens', label: 'Mumbo tokens held' },
         ],
@@ -155,7 +152,7 @@ export const bkPack: GamePack = {
         inventoryLayouts: [
             { kind: 'counters', id: 'banjo', title: 'Banjo', counters: ['health', 'lives', 'eggs', 'redFeathers', 'goldFeathers', 'mumboTokens'] },
             { kind: 'counters', id: 'world', title: 'This world', counters: ['levelNotes', 'jinjos'] },
-            { kind: 'slotGrid', id: 'jinjos', title: 'Jinjos found here', columns: 5, slots: JINJO_COLOURS.map(j => jinjoItem(j.slug)) },
+            { kind: 'counters', id: 'jinjos', title: 'Jinjos found here', counters: JINJO_COLOURS.map(j => jinjoCounter(j.slug)) },
             { kind: 'counters', id: 'progress', title: 'Progress', counters: ['jiggies', 'notes', 'honeycombs', 'mumboTokensFound'] },
             { kind: 'counters', id: 'lair', title: 'Lair', counters: ['noteDoorsOpen', 'puzzlesDone'] },
             { kind: 'counters', id: 'puzzles', title: 'Puzzle pieces placed', counters: PUZZLES.map(puzzleCounter) },
@@ -207,7 +204,7 @@ export const bkPack: GamePack = {
             ...(c.health !== undefined ? [`${c.health} of ${c.healthMax ?? '?'} honeycombs of health, ${c.lives ?? '?'} lives`] : []),
             ...(c.levelNotes !== undefined ? [`${c.levelNotes} notes this visit`] : []),
             ...(c.noteDoorsOpen !== undefined ? [`${c.noteDoorsOpen} of ${NOTE_DOORS.length} note doors open, ${c.puzzlesDone ?? '?'} of ${PUZZLES.length} puzzles finished`] : []),
-            ...FORMS.filter(f => f.slug !== 'banjo' && state.flags?.[formFlag(f.slug)] === true).map(f => `Banjo is ${f.label}`),
+            ...FORMS.filter(f => isTransformed(f) && state.flags?.[formFlag(f.slug)] === true).map(f => `Banjo is ${f.label}`),
         ];
     },
 };
