@@ -940,7 +940,13 @@ the plugin repos) in the same change as the fix. The next game should not have t
   (pins in maps an earlier release left are reported, and a rebuild replaces them), so run it
   on a real build before a release. Mark spoilers
   `shownByDefault: false`. Renaming an id leaves maps built by earlier releases on the old id
-  until the player rebuilds them (gameslate-n64, 2026-12-06).
+  until the player rebuilds them (gameslate-n64, 2026-12-06). When a category's pin `context`
+  ends with the answer (how a secret opens), set its `cardSentences` (sdk 0.3.28) to the leading
+  sentences the spot card may show; the AI still gets all of it. The core keys on no category
+  id (Doom's `secrets`, 2026-12-06). Emit those leading sentences for every pin, even when the
+  fact behind one is missing: a Doom secret with no pin to place it by dropped its "where"
+  sentence, so a two-sentence card showed how it opens. A sentence ends at `.`, `?` or `!`
+  before a space.
 - **An "exit" node may be where the player arrives, not what sends them on.** Banjo-Kazooie's
   numbered entrance markers are arrival spots; the ways out are separate trigger boxes whose
   destination comes from the warp function table the box's id selects. Read the code that fires
