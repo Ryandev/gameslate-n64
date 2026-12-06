@@ -100,8 +100,10 @@ export const AREA_SLOT = {
  * An entry's first word while its actor is out: func_80059FD4 (frameManager.s:1345) spawns the
  * actor, links it (func_80048E9C, actormanager.s:4397) and writes -1 over the word
  * (func_8006D340, 6DF40.s:11). Going off screen or into a hazard writes the word back before the
- * kill (func_80048CA4, actormanager.s:4249); being eaten kills it without (func_80032984,
- * 1E360.s:24140), so the word stays -1 with no actor left on it.
+ * kill (func_80048CA4, actormanager.s:4249), and so does leaving the area for every actor not
+ * already killed (func_80043F00, 1E360.s:44000, through func_80048CF8, actormanager.s:4275);
+ * being eaten kills it without (func_80032984, 1E360.s:24140), so the word stays -1 with no actor
+ * left on it.
  */
 export const ENTRY_OUT = 0xffffffff;
 

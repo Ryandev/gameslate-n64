@@ -161,6 +161,11 @@ describe("Yoshi's Story: placement entries gone this visit", () => {
         ['an entry out on a killed actor', (s: ReturnType<typeof stage>) => (s.takeOut(3), s.actorOn(5, 3, { listState: ACTOR_KILLED })), 1 << 3],
         ['an entry out on a freed slot', (s: ReturnType<typeof stage>) => (s.takeOut(3), s.actorOn(5, 3, { poolState: 1 })), 1 << 3],
         ['an actor on another entry', (s: ReturnType<typeof stage>) => (s.takeOut(3), s.actorOn(5, 4)), 1 << 3],
+        [
+            'an entry out on a slot without the actor magic',
+            (s: ReturnType<typeof stage>) => (s.takeOut(3), s.actorOn(5, 3), s.c.write(YS.actorPool + 5 * ACTOR.STRIDE + ACTOR.magic, 4, 0)),
+            1 << 3,
+        ],
     ])('reads %s', (_, arrange, firstByte) => {
         const s = stage(12);
         arrange(s);
@@ -199,6 +204,49 @@ describe("Yoshi's Story: placement entries gone this visit", () => {
         expect(pollRacing(s, () => change(s), when)).toEqual({ [goneSet(AREA)]: [0, 0] });
     });
 
+    it('reads a full list of 149 entries', () => {
+        const s = stage(AREA_SLOT.MAX_ENTRIES - 1);
+        s.takeOut(148);
+        const bits = s.poll()?.flagSets?.[goneSet(AREA)];
+        expect(bits).toHaveLength(19);
+        expect(bits?.[18]).toBe(0x10);
+    });
+
+    /* reads of the given guest address fail once the pool has been read, or always */
+    function pollFailing(s: ReturnType<typeof stage>, address: number, from: 'start' | 'after pool') {
+        let poolRead = from === 'start';
+        const memory = {
+            ...s.c.memory,
+            read: (at: bigint, n: number) => {
+                if (at === BigInt(YS.actorPool)) poolRead = true;
+                return poolRead && at === BigInt(address) ? null : s.c.memory.read(at, n);
+            },
+        };
+        return ysSource.createSession(memory)?.poll();
+    }
+
+    it('streams no list when the second read of it fails', () => {
+        const s = stage(12);
+        s.takeOut(3);
+        expect(pollFailing(s, entryAt(0), 'after pool')?.flagSets).toBeUndefined();
+    });
+
+    it('streams no list and no area when the slot pointer cannot be read', () => {
+        const s = stage(12);
+        s.takeOut(3);
+        /* the fallback area byte says 43, but an unreadable pointer is not "no slot" */
+        s.c.write(YS.areaFallback, 1, AREA);
+        s.actorOn(0, 0);
+        s.c.write(YS.actorPool + ACTOR.castId, 2, 0x4001);
+        s.c.write(YS.yoshiPtr, 4, YS.actorPool);
+        const state = pollFailing(s, YS.areaSlotPtr, 'start');
+        expect(state?.flagSets).toBeUndefined();
+        expect(state?.position).toBeNull();
+        /* and with the pointer readable but empty, the fallback names the area */
+        s.c.write(YS.areaSlotPtr, 4, 0);
+        expect(s.poll()?.position).toMatchObject({ roomId: AREA });
+    });
+
     it('sets entry k as bit k & 7 of byte k >> 3', () => {
         const s = stage(20);
         s.takeOut(0);
@@ -209,6 +257,17 @@ describe("Yoshi's Story: placement entries gone this visit", () => {
 
     it.each([
         ['no active slot', (s: ReturnType<typeof stage>) => s.c.write(YS.areaSlotPtr, 4, 0)],
+        [
+            /* a physical address: the same bytes, its own pointers consistent, but not a KSEG0 pointer the game makes */
+            'a slot pointer outside KSEG0',
+            (s: ReturnType<typeof stage>) => {
+                const phys = SLOT & 0x1fffffff;
+                s.c.write(YS.areaSlotPtr, 4, phys);
+                s.c.write(SLOT + AREA_SLOT.gridPtr, 4, phys + AREA_SLOT.grid);
+                s.c.write(SLOT + AREA_SLOT.grid, 4, phys + AREA_SLOT.count);
+                s.c.write(SLOT + AREA_SLOT.entriesPtr, 4, phys + AREA_SLOT.entries);
+            },
+        ],
         ['a grid pointer elsewhere', (s: ReturnType<typeof stage>) => s.c.write(SLOT + AREA_SLOT.gridPtr, 4, 0x80300000)],
         ['a cell pointer elsewhere', (s: ReturnType<typeof stage>) => s.c.write(SLOT + AREA_SLOT.grid, 4, 0x80300000)],
         ['an entry pointer elsewhere', (s: ReturnType<typeof stage>) => s.c.write(SLOT + AREA_SLOT.entriesPtr, 4, 0x80300000)],

@@ -50,7 +50,7 @@ export interface YsRoom {
     features: YsPlacedFeature[];
 }
 
-interface RomReaderContext {
+export interface RomReaderContext {
     rom: Rom;
     segBases: number[];
     castDb: Map<number, { unitSeg: number; ufn: number }>;
@@ -130,23 +130,61 @@ interface PlacedEntry {
 }
 
 /** The area's placement list: its grid's one cell, 12-byte entries in the order the game copies them. */
-function readPlacementList(ctx: RomReaderContext, gridSeg: number): PlacedEntry[] {
-    const gridBytes = readSegBytes(ctx.rom, ctx.segBases, gridSeg, 4);
+function readPlacementList(ctx: RomReaderContext, areaId: number, grid: PlacementGrid): PlacedEntry[] {
+    /* func_8006D85C loads only the grid's first cell, so the RAM list is that cell's */
+    if (grid.width * grid.height !== 1) {
+        throw new Error(`area ${areaId}: a ${grid.width}x${grid.height} placement grid, but the game loads one cell`);
+    }
+    const hex = (seg: number) => `0x${seg.toString(16)}`;
+    const gridBytes = readSegBytes(ctx.rom, ctx.segBases, grid.seg, 4);
+    if (gridBytes.byteLength < 4) throw new Error(`area ${areaId}: placement grid ${hex(grid.seg)} is under 4 bytes`);
     const cellSeg = new DataView(gridBytes.buffer, gridBytes.byteOffset, gridBytes.byteLength).getUint32(0);
     if (cellSeg === 0) return [];
     const cellHdr = readSegBytes(ctx.rom, ctx.segBases, cellSeg, 8);
+    if (cellHdr.byteLength < 8) throw new Error(`area ${areaId}: placement cell ${hex(cellSeg)} is under 8 bytes`);
     const chv = new DataView(cellHdr.buffer, cellHdr.byteOffset, cellHdr.byteLength);
     const count = chv.getUint16(0);
     const entriesSeg = chv.getUint32(4);
     if (count === 0 || entriesSeg === 0) return [];
     const entries = readSegBytes(ctx.rom, ctx.segBases, entriesSeg, count * 12);
     const ev = new DataView(entries.buffer, entries.byteOffset, entries.byteLength);
-    if (count * 12 > ev.byteLength) throw new Error(`placement list of ${count} entries runs past its data`);
+    if (count * 12 > ev.byteLength) {
+        throw new Error(`area ${areaId}: placement list ${hex(entriesSeg)} of ${count} entries runs past its data`);
+    }
     return Array.from({ length: count }, (_, k) => ({
         castId: ev.getUint16(k * 12),
         x: ev.getFloat32(k * 12 + 4),
         y: ev.getFloat32(k * 12 + 8),
     }));
+}
+
+export interface PlacementGrid {
+    width: number;
+    height: number;
+    seg: number;
+}
+
+/**
+ * The area's placed features, each with its index in the placement list, and the first placed
+ * background unit that carries a collision pool (0 if none does).
+ */
+export function readPlacedFeatures(
+    ctx: RomReaderContext,
+    areaId: number,
+    grid: PlacementGrid,
+): { features: YsPlacedFeature[]; collisionUnitSeg: number } {
+    let collisionUnitSeg = 0;
+    const features: YsPlacedFeature[] = [];
+    readPlacementList(ctx, areaId, grid).forEach(({ castId, x, y }, entryIndex) => {
+        const ce = ctx.castDb.get(castId);
+        if (castId >>> 14 === 2 && ce?.unitSeg && collisionUnitSeg === 0 && hasCollisionPool(ctx, ce.unitSeg)) {
+            collisionUnitSeg = ce.unitSeg;
+        }
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+        const kind = classifyPlacedFeature(castId, ce?.ufn ?? 0);
+        if (kind) features.push({ ...kind, x, y, entryIndex });
+    });
+    return { features, collisionUnitSeg };
 }
 
 function hasCollisionPool(ctx: RomReaderContext, unitSeg: number): boolean {
@@ -163,29 +201,10 @@ function parseAreaRoom(ctx: RomReaderContext, areaId: number, ah: Uint8Array): Y
     const gridSeg = ahv.getUint32(0x5c);
     if (gridW === 0 || gridH === 0 || gridSeg === 0) return null;
 
-    /* func_8006D85C loads only the grid's first cell, so the RAM list is that cell's */
-    if (gridW * gridH !== 1) throw new Error(`area ${areaId}: a ${gridW}x${gridH} placement grid, but the game loads one cell`);
-    const placed = readPlacementList(ctx, gridSeg);
-
-    let collisionUnitSeg = 0;
-    const features: YsPlacedFeature[] = [];
-    let spawnX = defaultSpawnX;
-    let spawnY = defaultSpawnY;
-
-    placed.forEach(({ castId, x, y }, entryIndex) => {
-        const ce = ctx.castDb.get(castId);
-        if (castId >>> 14 === 2 && ce?.unitSeg && collisionUnitSeg === 0 && hasCollisionPool(ctx, ce.unitSeg)) {
-            collisionUnitSeg = ce.unitSeg;
-        }
-        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-        const kind = classifyPlacedFeature(castId, ce?.ufn ?? 0);
-        if (!kind) return;
-        if (kind.kind === 'start') {
-            spawnX = x;
-            spawnY = y;
-        }
-        features.push({ ...kind, x, y, entryIndex });
-    });
+    const { features, collisionUnitSeg } = readPlacedFeatures(ctx, areaId, { width: gridW, height: gridH, seg: gridSeg });
+    const start = features.filter(f => f.kind === 'start').at(-1);
+    const spawnX = start?.x ?? defaultSpawnX;
+    const spawnY = start?.y ?? defaultSpawnY;
 
     if (collisionUnitSeg === 0) return null;
     const uh = readSegBytes(ctx.rom, ctx.segBases, collisionUnitSeg, 0x64);

@@ -171,7 +171,10 @@ const isRamPtr = (ptr: number) => ptr >= KSEG0_START && ptr < KSEG0_END;
 const validCoord = (n: number) => Number.isFinite(n) && Math.abs(n) <= MAX_STAGE_COORD;
 
 function readActiveAreaId(memory: GameMemory): number | null {
-    const slotPtr = memory.read(at(YS.areaSlotPtr), 4)?.readUInt32BE(0) ?? 0;
+    const slotBuf = memory.read(at(YS.areaSlotPtr), 4);
+    if (!slotBuf) return null;
+    /* no slot (D_800F843C not a pointer): the game itself falls back to D_800F8438 */
+    const slotPtr = slotBuf.readUInt32BE(0);
     if (isRamPtr(slotPtr)) {
         const areaByte = memory.read(at(slotPtr + 1), 1)?.readUInt8(0);
         if (areaByte !== undefined && areaByte < 177) return areaByte;
@@ -283,7 +286,8 @@ interface PlacementList {
 
 /** The active AreaSlot's placement list, or undefined unless the slot has the shape func_8006D508 gives it. */
 function readPlacementList(memory: GameMemory): PlacementList | undefined {
-    const slot = memory.read(at(YS.areaSlotPtr), 4)?.readUInt32BE(0) ?? 0;
+    const slot = memory.read(at(YS.areaSlotPtr), 4)?.readUInt32BE(0);
+    if (slot === undefined || !isRamPtr(slot)) return undefined;
     const head = memory.read(at(slot), AREA_SLOT.entries);
     if (!head) return undefined;
     const areaId = head.readUInt8(AREA_SLOT.areaId);
