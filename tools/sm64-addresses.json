@@ -124,7 +124,8 @@
     "bhvTuxiesMother",
     "bhvYoshi",
     "bhvDorrie",
-    "bhvMantaRay"
+    "bhvMantaRay",
+    "bhvMario"
   ],
   "offsets": [
     "struct MarioState.action",

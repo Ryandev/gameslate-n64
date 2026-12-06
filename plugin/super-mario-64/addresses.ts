@@ -86,6 +86,7 @@ export const SYMBOLS = {
     bhvYoshi: 0x13004538,
     bhvDorrie: 0x13004f90,
     bhvMantaRay: 0x13004370,
+    bhvMario: 0x13002ec0,
 } as const;
 
 export const OFFSETS = {

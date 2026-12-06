@@ -46,7 +46,10 @@ it('builds, passes the core checks, and reads a race in the sandbox', async () =
     const sm = console64('NSME.0');
     const behaviourBase = 0x390000;
     const goomba = SM64_S.gObjectPool + 5 * SM64_SIZES['struct Object'];
-    sm.write(SM64_S.gMarioObject, 4, 0x80361000);
+    const mario = SM64_S.gObjectPool + 10 * SM64_SIZES['struct Object'];
+    sm.write(SM64_S.gMarioObject, 4, mario);
+    sm.write(mario + SM64_O['struct Object.activeFlags'], 2, SM64_C.ACTIVE_FLAG_ACTIVE);
+    sm.write(mario + SM64_O['struct Object.behavior'], 4, 0x80000000 | (behaviourBase + (SM64_S.bhvMario & 0xffffff)));
     sm.write(SM64_S.sSegmentTable + BEHAVIOUR_SEGMENT * 4, 4, behaviourBase);
     sm.write(SM64_S.gCurrSaveFileNum, 2, 1);
     sm.write(SM64_S.gCurrLevelNum, 2, SM64_C.LEVEL_BOB);

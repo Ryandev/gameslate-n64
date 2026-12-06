@@ -114,6 +114,22 @@ describe('Super Mario 64 collision data (surface_load.c)', () => {
     ])('refuses %s', (_, bytes, error) => {
         expect(() => readCollision(bytes, PRESETS)).toThrow(error);
     });
+
+    it('refuses a special object whose preset has a type outside 0..4', () => {
+        expect(() => readCollision(words(0x43, 1, 0x02, 0, 0, 0, 0x42), new Map([[0x02, 5]]))).toThrow(/preset 0x2 has type 5, not 0..4/);
+    });
+
+    it.each([
+        [0, 'water'],
+        [49, 'water'],
+        [50, 'gas'],
+        [60, 'gas'],
+        [51, null],
+        [55, null],
+    ])('reads region id %i as %s, as the game queries it', (id, kind) => {
+        const { regions } = readCollision(words(0x44, 1, id, -1, -1, 1, 1, 0, 0x42), PRESETS);
+        expect(regions.map(r => r.kind)).toEqual(kind ? [kind] : []);
+    });
 });
 
 const region = (kind: EnvironmentRegion['kind'], y: number, [x1, z1, x2, z2] = [-1000, -1000, 1000, 1000]): EnvironmentRegion => ({ id: kind === 'water' ? 0 : 50, kind, x1, z1, x2, z2, y });
@@ -121,7 +137,8 @@ const region = (kind: EnvironmentRegion['kind'], y: number, [x1, z1, x2, z2] = [
 describe('Super Mario 64 water and gas (find_water_level, find_poison_gas_level)', () => {
     it.each([
         ['inside the box', 0, 0, 100],
-        ['on its edge, which the game leaves out', 1000, 0, null],
+        ['on its x edge, which the game leaves out', 1000, 0, null],
+        ['on its z edge, likewise', 0, -1000, null],
         ['outside it', 0, 1500, null],
     ])('finds the water %s', (_, x, z, level) => {
         expect(waterLevelAt([region('water', 100)], x, z)).toBe(level);
@@ -167,6 +184,12 @@ function withEnd(type: number, behaviour: number) {
     const v = new DataView(table.buffer);
     v.setUint8(16 + 1, type);
     v.setUint32(16 + 4, behaviour);
+    return table;
+}
+/* a one-entry table whose null start has defParam set */
+function withStartByte2() {
+    const table = presetTable([[0x01, 0, 0x13000100]]);
+    table[2] = 1;
     return table;
 }
 const PRESET_TABLE = presetTable([...PRESETS].map(([id, type], i) => [id, type, 0x13000100 + i * 0x40] as const));
@@ -326,6 +349,19 @@ describe('the special-object preset table (special-presets.ts)', () => {
         expect([...findSpecialPresets(romOf())]).toEqual([[0, 1], ...PRESETS, [0xff, 0]]);
     });
 
+    it('reads a table of exactly 256 entries, the nulls included', () => {
+        const bytes = syntheticRom({ noPresetTable: true });
+        bytes.set(presetTable(Array.from({ length: 254 }, (_, i) => [(i % 200) + 1, 0, 0x13000100] as const)), 0x5000);
+        expect(findSpecialPresets(readRom(file('sm64.z64', bytes))).get(0xff)).toBe(0);
+    });
+
+    it('refuses a table cut off by the end of the ROM', () => {
+        const bytes = syntheticRom({ noPresetTable: true });
+        const unended = PRESET_TABLE.subarray(0, PRESET_TABLE.length - 8);
+        bytes.set(unended, bytes.length - unended.length);
+        expect(() => findSpecialPresets(readRom(file('sm64.z64', bytes)))).toThrow(/found 0/);
+    });
+
     it('keeps the first entry for a preset id, as the game finds it', () => {
         const bytes = syntheticRom({ noPresetTable: true });
         bytes.set(presetTable([[0x01, 2, 0x13000100], [0x01, 0, 0x13000140]]), 0x5000);
@@ -338,6 +374,8 @@ describe('the special-object preset table (special-presets.ts)', () => {
         ['an entry of an unknown type', { noPresetTable: true }, presetTable([[0x01, 5, 0x13000100]]), /found 0/],
         ['an entry with no behaviour', { noPresetTable: true }, presetTable([[0x01, 0, 0]]), /found 0/],
         ['no entry between the nulls', { noPresetTable: true }, presetTable([]), /found 0/],
+        ['a null start with its third byte set', { noPresetTable: true }, withStartByte2(), /found 0/],
+        ['more than 256 entries', { noPresetTable: true }, presetTable(Array.from({ length: 255 }, (_, i) => [(i % 200) + 1, 0, 0x13000100] as const)), /found 0/],
         ['a null end with a behaviour', { noPresetTable: true }, withEnd(0, 0x13000100), /found 0/],
         ['a null end with a type', { noPresetTable: true }, withEnd(1, 0), /found 0/],
     ])('refuses a ROM with %s', (_, opts: RomOptions, table, error) => {
@@ -374,6 +412,9 @@ describe('the Super Mario 64 extractor', () => {
             ['castle-grounds-area-2', [roomOf(LEVEL, 2)]],
         ]);
         expect(map.layers.map(l => l.landmarks.some(p => p.id === 'start'))).toEqual([true, false]);
+        /* area 1's water box covers the low floors: the extractor passes the regions to the drawing */
+        const area1 = outputs.find(o => o.kind === 'floorplan' && o.id === 'castle-grounds-area-1');
+        expect(area1?.kind === 'floorplan' && area1.drawing.layers.map(l => l.fill)).toContain('#2f6f9f');
         expect([1, 2].map(area => selectMapLayer(map, { x: 0, y: 0, z: 0, headingDeg: 0, roomId: roomOf(LEVEL, area) }, null, 0).layerId)).toEqual([
             'castle-grounds-area-1',
             'castle-grounds-area-2',

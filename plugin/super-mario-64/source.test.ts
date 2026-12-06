@@ -24,8 +24,7 @@ const RAW: Sm64Raw = {
     areaIndex: 1,
     mario: { flags: 0, x: 100, y: 200, z: -300, yaw: 0x4000, coins: 12, stars: 3, lives: 4, health: 0x880, },
     save: NO_STARS,
-    behaviourBase: 0,
-    objects: [],
+    pool: null,
 };
 
 const withStars = (course: number, bits: number) => ({
@@ -199,10 +198,16 @@ describe('Super Mario 64 map room (levels.ts roomOf)', () => {
 /* where levels/scripts.c's LOAD_RAW put the behaviour segment: any physical address will do */
 const BEHAVIOUR_BASE = 0x00390000;
 
-/** A console in a level: Mario spawned, the behaviour segment loaded, file 1. */
+/* Mario's slot in the pool: the other tests leave it alone */
+const MARIO_SLOT = 10;
+const MARIO_AT = S.gObjectPool + MARIO_SLOT * SIZES['struct Object'];
+
+/** A console in a level: Mario spawned in the pool, the behaviour segment loaded, file 1. */
 function inLevel() {
     const c = console64('NSME.0');
-    c.write(S.gMarioObject, 4, 0x80361000);
+    c.write(S.gMarioObject, 4, MARIO_AT);
+    c.write(MARIO_AT + O['struct Object.activeFlags'], 2, C.ACTIVE_FLAG_ACTIVE);
+    c.write(MARIO_AT + O['struct Object.behavior'], 4, behaviourAt(S.bhvMario));
     c.write(S.sSegmentTable + BEHAVIOUR_SEGMENT * 4, 4, BEHAVIOUR_BASE);
     c.write(S.gCurrSaveFileNum, 2, 1);
     c.write(S.gCurrCourseNum, 2, COURSE_BOB);
@@ -278,7 +283,7 @@ describe('Super Mario 64 memory', () => {
 /* an object's behaviour pointer as create_object stores it: virtual, in the loaded segment */
 const behaviourAt = (script: number) => (0x80000000 | (BEHAVIOUR_BASE + (script & 0xffffff))) >>> 0;
 const OBJ: Sm64Object = { slot: 3, behavior: behaviourAt(S.bhvGoomba), areaIndex: 1, x: 10, y: 20, z: 30, yaw: 0x4000, bhvParam2: 0 };
-const withObjects = (...objects: Sm64Object[]): Sm64Raw => ({ ...RAW, behaviourBase: BEHAVIOUR_BASE, objects });
+const withObjects = (...objects: Sm64Object[]): Sm64Raw => ({ ...RAW, pool: { behaviourBase: BEHAVIOUR_BASE, marioBehavior: behaviourAt(S.bhvMario), objects } });
 
 describe('Super Mario 64 actors (actors.ts)', () => {
     it('reports an empty pool as no actors, not as untracked', () => {
@@ -331,8 +336,24 @@ describe('Super Mario 64 actors (actors.ts)', () => {
         expect(() => sm64State(withObjects({ ...OBJ, areaIndex: -1 }), 0)).toThrow(/area -1 is not 0..7/);
     });
 
-    it('lists every behaviour in the one segment the scripts are linked in', () => {
+    it("takes the behaviour segment from the scripts' own addresses: 0x13, as levels/scripts.c loads it", () => {
         expect(BEHAVIOUR_SEGMENT).toBe(0x13);
+    });
+
+    it('leaves actors untracked, not empty, when the pool was not read', () => {
+        const state = sm64State({ ...RAW, pool: null }, 0);
+        expect(state).not.toHaveProperty('enemies');
+        expect(state).not.toHaveProperty('npcs');
+        expect(state.position).not.toBeNull();
+    });
+
+    it.each([
+        ['a base off by a page', BEHAVIOUR_BASE + 0x1000, behaviourAt(S.bhvMario)],
+        ['no segment loaded', 0, behaviourAt(S.bhvMario)],
+        ["Mario's object holding another script", BEHAVIOUR_BASE, behaviourAt(S.bhvGoomba)],
+    ])("refuses a pool whose base doesn't place Mario's script at bhvMario: %s", (_, behaviourBase, marioBehavior) => {
+        const raw: Sm64Raw = { ...RAW, pool: { behaviourBase, marioBehavior, objects: [] } };
+        expect(() => sm64State(raw, 0)).toThrow(/doesn't place Mario's script/);
     });
 });
 
@@ -410,6 +431,40 @@ describe('Super Mario 64 object pool in memory', () => {
     it('refuses a level with no behaviour segment loaded', () => {
         const c = inLevel();
         c.write(S.sSegmentTable + BEHAVIOUR_SEGMENT * 4, 4, 0);
-        expect(() => sm64Source.createSession(c.memory)?.poll()).toThrow(/no behaviour segment/);
+        expect(() => sm64Source.createSession(c.memory)?.poll()).toThrow(/segment at 0x0 doesn't place Mario's script/);
+    });
+
+    it("reads Mario's script from the slot gMarioObject points at", () => {
+        const c = inLevel();
+        /* a wrong base the Goomba in another slot would satisfy */
+        spawn(c, 0, S.bhvMario, { x: 0, y: 0, z: 0, yaw: 0, area: 1 });
+        c.write(MARIO_AT + O[`${OB}.behavior`], 4, behaviourAt(S.bhvGoomba));
+        expect(() => sm64Source.createSession(c.memory)?.poll()).toThrow(/doesn't place Mario's script/);
+    });
+
+    it.each([
+        ['between two slots', MARIO_AT + 4],
+        ['before the pool', S.gObjectPool - SIZES[OB]],
+        ['past it', S.gObjectPool + C.OBJECT_POOL_CAPACITY * SIZES[OB]],
+    ])('refuses a gMarioObject %s', (_, address) => {
+        const c = inLevel();
+        c.write(S.gMarioObject, 4, address);
+        expect(() => sm64Source.createSession(c.memory)?.poll()).toThrow(/is not a slot of the object pool/);
+    });
+
+    it('keeps Mario and the save, with actors untracked, when the pool read fails', () => {
+        const c = inLevel();
+        const memory = { ...c.memory, read: (address: bigint, n: number) => (address === BigInt(S.gObjectPool) ? null : c.memory.read(address, n)) };
+        const state = sm64Source.createSession(memory)?.poll();
+        expect(state).toMatchObject({ phase: 'in_stage', position: { roomId: 73 } });
+        expect(state).not.toHaveProperty('enemies');
+        expect(state).not.toHaveProperty('npcs');
+    });
+
+    it('reads no segment base out of play, so an unloaded one there is no error', () => {
+        const c = inLevel();
+        c.write(S.sSegmentTable + BEHAVIOUR_SEGMENT * 4, 4, 0);
+        c.write(S.gCurrDemoInput, 4, 0x80300000);
+        expect(sm64Source.createSession(c.memory)?.poll()).toMatchObject({ phase: 'menu' });
     });
 });

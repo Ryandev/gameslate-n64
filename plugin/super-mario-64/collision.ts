@@ -63,8 +63,9 @@ const SURFACE_TYPE_HIGH_START = 0x65;
 /* surface_has_force: SURFACE_0004, FLOWING_WATER, DEEP_MOVING_QUICKSAND,
  * SHALLOW_MOVING_QUICKSAND, MOVING_QUICKSAND, HORIZONTAL_WIND, INSTANT_MOVING_QUICKSAND */
 const HAS_FORCE: ReadonlySet<number> = new Set([0x04, 0x0e, 0x24, 0x25, 0x27, 0x2c, 0x2d]);
-/* the words a special object has after its preset id and x, y, z, by SPTYPE_* (0..4); any
- * other type has none, as spawn_special_objects' default case reads none */
+/* the words a special object has after its preset id and x, y, z, by SPTYPE_* (0..4). The
+ * game's default case reads none for any other type, but the preset table holds none
+ * (special-presets.ts refuses a table that does), so another type is refused here too. */
 const SPECIAL_EXTRA_WORDS: readonly number[] = [0, 1, 2, 3, 1];
 const SPECIAL_PRESET_MASK = 0xff;
 const SPECIAL_POSITION_WORDS = 3;
@@ -118,7 +119,9 @@ export function readCollision(bytes: Uint8Array, presets: SpecialPresetTypes): A
                 const type = presets.get(preset);
                 /* the game would search past its table's end for it */
                 if (type === undefined) throw new Error(`collision data: special object ${i} has preset 0x${preset.toString(16)}, which the preset table lacks`);
-                for (let w = 0; w < SPECIAL_POSITION_WORDS + (SPECIAL_EXTRA_WORDS[type] ?? 0); w++) word();
+                const extra = SPECIAL_EXTRA_WORDS[type];
+                if (extra === undefined) throw new Error(`collision data: special object ${i}'s preset 0x${preset.toString(16)} has type ${type}, not 0..4`);
+                for (let w = 0; w < SPECIAL_POSITION_WORDS + extra; w++) word();
             }
             continue;
         }

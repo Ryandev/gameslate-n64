@@ -1,4 +1,4 @@
-import type { EnemyActor } from '@gameslate/sdk';
+import type { EnemyActor, NpcActor } from '@gameslate/sdk';
 import { CONSTANTS as C, SYMBOLS as S } from './addresses.js';
 
 /*
@@ -8,7 +8,13 @@ import { CONSTANTS as C, SYMBOLS as S } from './addresses.js';
  * segmented_to_virtual(behavior)), so a script is matched by its offset in that segment:
  * the object's address less sSegmentTable[0x13], against the map's segmented address.
  * Behaviours not listed here (coins, particles, platforms, spawners, Mario) are left out: the
- * contract has no generic actor, and a dot per coin would bury the ones that matter.
+ * contract has no generic actor, and a dot per coin would bury the ones that matter. So that a
+ * wrong segment base can't pass as "no actors", Mario's own object must resolve to bhvMario.
+ *
+ * A poll can land mid-spawn: allocate_object marks a reused slot active and zeroes its fields
+ * before create_object writes `behavior` (curBhvCommand keeps the old occupant's script too, so
+ * it can't tell), and the caller sets the position after that. Such a slot shows its old
+ * occupant at the origin for that one poll; the next poll reads it whole.
  */
 
 export type Sm64ActorKind = 'enemy' | 'npc';
@@ -101,6 +107,19 @@ const BY_OFFSET: ReadonlyMap<number, { kind: Sm64ActorKind; label: string }> = n
 const KOOPA_OFFSET = S.bhvKoopa & SEGMENT_OFFSET_MASK;
 const KOOPA_THE_QUICK = new Set<number>([C.KOOPA_BP_KOOPA_THE_QUICK_BOB, C.KOOPA_BP_KOOPA_THE_QUICK_THI]);
 
+const MARIO_OFFSET = S.bhvMario & SEGMENT_OFFSET_MASK;
+
+/** A behaviour pointer's offset in the behaviour segment, loaded at `behaviourBase`. */
+const offsetIn = (behavior: number, behaviourBase: number) => (behavior & PHYSICAL_MASK) - behaviourBase;
+
+/** Throws unless Mario's object's behaviour lands on bhvMario: the segment base is right. */
+export function checkBehaviourBase(marioBehavior: number, behaviourBase: number): void {
+    if (offsetIn(marioBehavior, behaviourBase) !== MARIO_OFFSET)
+        throw new Error(
+            `Super Mario 64's behaviour segment at 0x${behaviourBase.toString(16)} doesn't place Mario's script (0x${(marioBehavior >>> 0).toString(16)}) at bhvMario`,
+        );
+}
+
 /** One active slot of gObjectPool, as read. */
 export interface Sm64Object {
     slot: number;
@@ -119,7 +138,7 @@ export interface Sm64Object {
 
 /** What an object is, or undefined for a behaviour the table doesn't name. */
 export function classifyObject(obj: Pick<Sm64Object, 'behavior' | 'bhvParam2'>, behaviourBase: number) {
-    const offset = (obj.behavior & PHYSICAL_MASK) - behaviourBase;
+    const offset = offsetIn(obj.behavior, behaviourBase);
     if (offset === KOOPA_OFFSET && KOOPA_THE_QUICK.has(obj.bhvParam2)) return { kind: 'npc' as const, label: 'Koopa the Quick' };
     return BY_OFFSET.get(offset);
 }
@@ -127,7 +146,7 @@ export function classifyObject(obj: Pick<Sm64Object, 'behavior' | 'bhvParam2'>, 
 /** The pool's named actors, split by kind, with roomId from each object's own area. */
 export function actorsOf(objects: readonly Sm64Object[], behaviourBase: number, roomOf: (area: number) => number) {
     const enemies: EnemyActor[] = [];
-    const npcs: EnemyActor[] = [];
+    const npcs: NpcActor[] = [];
     for (const obj of objects) {
         const what = classifyObject(obj, behaviourBase);
         if (!what) continue;
