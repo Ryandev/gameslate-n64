@@ -15,6 +15,16 @@ describe('the top-down projection (topdown.ts)', () => {
         expect(p.height).toBe(Math.ceil(100 * p.scale + 2 * PADDING));
     });
 
+    it('refuses no points, and a point whose x or z is not a finite number', () => {
+        expect(() => projectionFor([])).toThrow(/no points to frame the drawing on/);
+        for (const bad of [Number.NaN, Infinity, -Infinity]) {
+            expect(() => projectionFor([[0, 0, 0], [bad, 0, 5]])).toThrow(new RegExp(`a point to frame has x ${bad}`));
+            expect(() => projectionFor([[0, 0, 0], [5, 0, bad]])).toThrow(new RegExp(`a point to frame has z ${bad}`));
+        }
+        /* a height that isn't a number doesn't frame anything */
+        expect(projectionFor([[0, Number.NaN, 0], [10, 0, 10]]).minX).toBe(0);
+    });
+
     /* the sandbox's QuickJS refuses a call of more than 65535 arguments, as Math.min(...xs) would make */
     it('frames more points than a call takes arguments', () => {
         const points = Array.from({ length: 300_000 }, (_, i): Vec3 => [i % 1000, 0, Math.floor(i / 1000)]);

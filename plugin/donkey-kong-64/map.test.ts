@@ -583,6 +583,10 @@ describe('the placed models (objects.ts)', () => {
     it('reads each placed model from its own probed offsets, and none without a setup', () => {
         const ps = [at([1.5, -2.25, 3], [10, 20, 30], 0.75, 7), at([-400, 50, 1e4], [0, 270, 0], 3, 0x2ac)];
         expect(readPlacements(setupOf(ps))).toEqual(ps);
+        /* modelType is an s16 (model.h): 0x8000 and up read negative */
+        const high = setupOf([at([0, 0, 0])]);
+        new DataView(high.buffer).setUint16(4 + O['ModelAssetEntry.modelType'], 0x8001);
+        expect(readPlacements(high)[0]?.modelType).toBe(-0x7fff);
         expect(readPlacements(null)).toEqual([]);
         expect(readPlacements(words(0, 0))).toEqual([]);
     });
@@ -808,6 +812,16 @@ describe('the map reader (map-reader.ts)', () => {
         if (!(modelSizes instanceof Uint8Array)) throw new Error('no model sizes');
         past.set(0x1a, sizes.map((e, i) => (i === 4 ? modelSizes.subarray(0, 4) : e)));
         expect(() => readerFor(past)(0)).toThrow(/model 1 is past the table of unpacked sizes/);
+        /* the setups' own table of sizes, cut to map 0's: map 1 (which shares map 0's files) is past it */
+        const setupSizes = sizes[9];
+        if (!(setupSizes instanceof Uint8Array)) throw new Error('no setup sizes');
+        const setupPast = mapTables();
+        setupPast.set(0x1a, sizes.map((e, i) => (i === 9 ? setupSizes.subarray(0, 4) : e)));
+        expect(readerFor(setupPast)(0).objects).toHaveLength(2);
+        expect(() => readerFor(setupPast)(1)).toThrow(/the setup of map 1 is past the table of unpacked sizes/);
+        /* a placed model type that reads negative (an s16 of 0x8000 or more) has no asset */
+        const negative = mapTables({ setup: setupOf([{ modelType: -0x7fff, position: [0, 0, 0], rotation: [0, 0, 0], scale: 1 }]) });
+        expect(() => readerFor(negative)(0)).toThrow(/no asset -32767 in table 4/);
     });
 
     it('refuses a map with no file, one past the table of sizes, and a file of the wrong size', () => {
@@ -1128,8 +1142,13 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
 
     /*
      * The object floors' own check: some spawn points stand on a placed model's floor, nearer than
-     * on any floor of the map's own, which only a model placed, turned and scaled where the game
-     * puts it can give.
+     * on any floor of the map's own. It shows the floors are placed and scaled where the game puts
+     * them, but it can't tell a turn's sign: a census (2026-12-06) found the spawns on objects stand
+     * on unturned or symmetric models, and every turned model's floor inside its map's extent
+     * whichever way it turns, so neither makes a ROM check. The signs and the order of the turns
+     * rest on the placer goldens and the matrix oracle above, and on reading the decomp's
+     * modelSlotBuildTriangleBuffer with the gu conventions the N64 SDK documents (checked against
+     * the decomp's own copy of guRotateF in review).
      */
     it('draws object floors, and some spawn points stand on one rather than on the map\'s own floors', () => {
         let objectFloorCount = 0;
