@@ -19,7 +19,7 @@ import type { Rgb, VisualTriangle } from './display-lists.js';
  * drawn low to high, each band darker the lower it is. A band is drawn water, gas, lava and
  * quicksand first, then ground (the fallback, then the game's colours), so a lower hazard in a
  * band never covers a higher floor in it; the game's colours go in order of their mean height in
- * the band. Water and gas take a floor whose centre lies under the
+ * the band, weighted by area. Water and gas take a floor whose centre lies under the
  * surface, as the game's own query finds it there (collision.ts waterLevelAt: the first water box
  * holding the point); lava and quicksand are the supporting floor's surface type, since that is
  * what Mario touches. A drawing holds at most 100 layers, so the game's colours are merged into
@@ -171,10 +171,15 @@ export function shade(rgb: Rgb, band: number): string {
     return `#${hex2(rgb[0] * k)}${hex2(rgb[1] * k)}${hex2(rgb[2] * k)}`;
 }
 
-/* the mean height of pieces' centres: a band's colours are drawn in this order, so the one
- * lying higher covers the lower where they overlap from above (the castle tower's stone ledges
- * over the red roof below them), whatever their order in the palette */
-const meanHeight = (pieces: readonly Piece[]) => pieces.reduce((sum, p) => sum + centreOf(p.corners)[1], 0) / pieces.length;
+/* the mean height of pieces' centres, weighted by the area they cover from above: a band's
+ * colours are drawn in this order, so the one lying higher covers the lower where they overlap
+ * (the castle tower's stone ledges over the red roof below them), whatever their order in the
+ * palette, and a sliver high up doesn't lift a colour spread wide below */
+const meanHeight = (pieces: readonly Piece[]) => {
+    const area = pieces.reduce((sum, p) => sum + planArea(p.corners), 0);
+    if (area <= 0) throw new Error('a colour whose pieces cover no area');
+    return pieces.reduce((sum, p) => sum + centreOf(p.corners)[1] * planArea(p.corners), 0) / area;
+};
 
 interface Piece {
     corners: readonly [Vec3, Vec3, Vec3];

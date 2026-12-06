@@ -9,7 +9,7 @@ import { ACT_BITS, levelScripts, readLevel, type LevelScript } from './level-scr
 import { MAPPED_LOCATIONS, recordsTaken, roomOf, SM64_LEVELS, takenFlag } from './levels.js';
 import { FALLBACK, HAZARD_COLOURS, shade, styleOf } from './floors.js';
 import { placeToLocation } from './map.js';
-import { objectsLook } from './display-lists.js';
+import { lookOf, objectsLook, staticObjects } from './display-lists.js';
 import { areaPlacements, macroPlacements, solidObjectOf, solidObjects, solidObjectSurfaces, specialPlacements, SINE_TABLE } from './objects.js';
 import { areaPins } from './pins.js';
 import { TAKEN_PRESETS } from './source.js';
@@ -741,7 +741,19 @@ describe('the Super Mario 64 extractor', () => {
 
     it("colours a solid object's floor with its model, loaded by a global script, where the object spawns", () => {
         const greens = (bytes: Uint8Array) => area1Layers(bytes).filter(l => [0, 1, 2, 3, 4, 5].some(band => shade(GREEN, band) === l.fill));
-        expect(greens(syntheticRom()).flatMap(l => l.paths)).toHaveLength(1);
+        const paths = greens(syntheticRom()).flatMap(l => l.paths);
+        expect(paths).toHaveLength(1);
+        /* where the object spawns: its model's (0, 0, 0), (0, 0, 100), (100, 0, 100) turned a
+         * quarter, (x, z) to (z, -x), and moved to (-3000, 0, 0) */
+        const layer = locationOf(outputsOf(syntheticRom(), 'castle-grounds')).map?.layers.find(l => l.id === 'castle-grounds-area-1');
+        if (!layer) throw new Error('no area 1 layer');
+        const spawned: Vec3[] = [[-3000, 0, 0], [-2900, 0, 0], [-2900, 0, -100]];
+        const drawn = [...(paths[0] ?? '').matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map(m => [Number(m[1]), Number(m[2])]);
+        expect(drawn).toHaveLength(3);
+        for (const [x, y, z] of spawned) {
+            const p = worldToMapPoint(layer, { x, y, z, headingDeg: 0 });
+            expect(drawn.some(([u = NaN, v = NaN]) => Math.abs(u - p.u) < 0.1 && Math.abs(v - p.v) < 0.1)).toBe(true);
+        }
         expect(greens(syntheticRom({ noObjects: true }))).toEqual([]);
     });
 
@@ -869,6 +881,47 @@ describe('the Super Mario 64 map (map.ts)', () => {
  * Against the player's own ROM, when one is given (SM64_ROM=<path to the US .z64, .v64 or
  * .n64>): nothing from it is committed, so without it these don't run.
  */
+/* the lists the look leaves out, by area, model and why (see the test using it) */
+const LEFT_OUT: Record<string, string[]> = {
+    'castle-inside-1': ['model 0x1d x2: 10 transformed', 'model 0x22 x1: 7 transformed', 'model 0x23 x2: 14 transformed', 'model 0x24 x2: 14 transformed', 'model 0x25 x4: 28 transformed', 'model 0x26 x2: 10 transformed', 'model 0x27 x1: 5 transformed'],
+    'castle-inside-2': ['model 0x1d x1: 5 transformed', 'model 0x22 x3: 21 transformed', 'model 0x25 x2: 14 transformed'],
+    'castle-inside-3': ['model 0x1d x3: 15 transformed', 'model 0x22 x1: 7 transformed', 'model 0x25 x2: 14 transformed', 'model 0x29 x1: 5 transformed'],
+    'castle-grounds-1': ['model 0x26 x2: 10 transformed', 'model 0x29 x1: 5 transformed', 'model 0x89 x1: 4 switched'],
+    'castle-courtyard-1': ['model 0x27 x1: 5 transformed'],
+    'bbh-1': ['model 0x1d x25: 125 transformed', 'model 0x81 x2: 4 switched', 'model 0x89 x5: 20 switched'],
+    'ccm-1': ['model 0x27 x1: 5 transformed', 'model 0x89 x2: 8 switched'],
+    'ccm-2': ['model 0x27 x1: 5 transformed', 'model 0x89 x1: 4 switched'],
+    'hmc-1': ['model 0x1d x4: 20 transformed', 'model 0x1f x6: 30 transformed', 'model 0x20 x2: 10 transformed', 'model 0x68 x1: 19 transformed', 'model 0x81 x5: 10 switched', 'model 0x89 x7: 28 switched'],
+    'ssl-1': ['model 0x81 x2: 4 switched', 'model 0x89 x5: 20 switched'],
+    'ssl-2': ['model 0x4 x3: 3 distant', 'model 0x89 x2: 8 switched'],
+    'bob-1': ['model 0x81 x3: 6 switched', 'model 0x89 x4: 16 switched'],
+    'sl-1': ['model 0x57 x1: 15 transformed', 'model 0x89 x3: 12 switched'],
+    'sl-2': ['model 0x89 x3: 12 switched'],
+    'wdw-1': ['model 0x81 x12: 24 switched', 'model 0x89 x7: 28 switched'],
+    'wdw-2': ['model 0x81 x12: 24 switched', 'model 0x89 x4: 16 switched'],
+    'jrb-1': ['model 0x81 x10: 20 switched', 'model 0x89 x5: 20 switched'],
+    'jrb-2': ['model 0x89 x1: 4 switched'],
+    'thi-1': ['model 0x89 x3: 12 switched'],
+    'thi-2': ['model 0x81 x30: 60 switched', 'model 0x89 x2: 8 switched'],
+    'ttc-1': ['model 0x89 x13: 52 switched'],
+    'rr-1': ['model 0x81 x1: 2 switched', 'model 0x89 x4: 16 switched'],
+    'bitdw-1': ['model 0x81 x4: 8 switched', 'model 0x89 x4: 16 switched'],
+    'vcutm-1': ['model 0x55 x1: 4 switched', 'model 0x89 x4: 16 switched'],
+    'bitfs-1': ['model 0x89 x4: 16 switched'],
+    'bits-1': ['model 0x67 x1: 14 transformed', 'model 0x89 x1: 4 switched'],
+    'lll-1': ['model 0x89 x2: 8 switched'],
+    'ddd-2': ['model 0x81 x14: 28 switched', 'model 0x89 x2: 8 switched'],
+    'wf-1': ['model 0x3 x1: 1 distant', 'model 0x4 x1: 1 distant', 'model 0x8 x1: 1 distant', 'model 0xa x1: 1 distant', 'model 0xe x1: 1 distant', 'model 0x67 x3: 42 transformed', 'model 0x89 x1: 4 switched', 'model 0xae x2: 2 distant', 'model 0xaf x1: 1 distant'],
+    'pss-1': ['model 0x89 x1: 4 switched'],
+    'cotmc-1': ['model 0x55 x1: 4 switched', 'model 0x89 x3: 12 switched'],
+    'totwc-1': ['model 0x3 x22: 22 billboarded', 'model 0x55 x1: 4 switched', 'model 0x89 x1: 4 switched'],
+    'wmotr-1': ['model 0x89 x7: 28 switched'],
+    'ttm-1': ['model 0x81 x2: 4 switched', 'model 0x89 x1: 4 switched'],
+    'ttm-2': ['model 0x37 x1: 1 billboarded', 'model 0x38 x1: 1 billboarded', 'model 0x39 x1: 1 billboarded', 'model 0x3a x1: 1 billboarded'],
+    'ttm-3': ['model 0x37 x2: 2 billboarded', 'model 0x38 x1: 1 billboarded', 'model 0x39 x1: 1 billboarded', 'model 0x3a x2: 2 billboarded'],
+    'ttm-4': ['model 0x38 x1: 1 billboarded', 'model 0x39 x1: 1 billboarded', 'model 0x3a x1: 1 billboarded'],
+    'bitdw-arena-1': ['model 0x3 x16: 16 billboarded'],
+};
 const ROM_PATH = process.env.SM64_ROM;
 describe.runIf(ROM_PATH)('a US ROM', () => {
     let bytes = new Uint8Array();
@@ -1020,6 +1073,48 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
      * object's state, is seen in a game colour from above. The exclamation and breakable boxes,
      * whose colour their state picks, are left out.
      */
+    /*
+     * What the map leaves out of the look, pinned for every area: the area layout's billboards,
+     * and each model an object is drawn with that leaves lists out, with how many objects and
+     * lists, and why (transformed: animated parts and the moves above them; switched: cases the
+     * object's state picks; distant: far stand-ins; billboarded: sprites). The extractor has no
+     * log, so a new omission shows here.
+     */
+    it('leaves out of the look exactly these lists, by area, model and why', () => {
+        const rom = readRom(file('sm64', bytes));
+        const presets = findSpecialPresets(rom);
+        const macros = findMacroPresets(rom, presets);
+        const scripts = levelScripts(rom, new Set(SM64_LEVELS.map(l => l.num)));
+        const reasons = ['transformed', 'switched', 'distant', 'billboarded'] as const;
+        const leftOut: Record<string, string[]> = {};
+        for (const level of SM64_LEVELS) {
+            const script = scripts.get(level.num);
+            if (!script) throw new Error(`no script for ${level.key}`);
+            const data = readLevel(rom, script);
+            for (const area of data.areas) {
+                const { surfaces, specials } = readCollision(area.collision, presets.types);
+                const placements = areaPlacements(area, specials, presets, macros);
+                const rows: string[] = [];
+                const own = lookOf(data.segments, area.geo);
+                if (own.billboarded > 0) rows.push(`layout: ${own.billboarded} billboarded`);
+                const byModel = new Map<number, { objects: number; counts: Record<(typeof reasons)[number], number> }>();
+                for (const o of [...staticObjects(placements), ...solidObjects(placements, data.segments, staticFloorFinder(surfaces))]) {
+                    const look = objectsLook([o], data.models, data.segments);
+                    if (reasons.every(r => look[r] === 0)) continue;
+                    const seen = byModel.get(o.model) ?? { objects: 0, counts: { transformed: 0, switched: 0, distant: 0, billboarded: 0 } };
+                    seen.objects++;
+                    for (const r of reasons) seen.counts[r] += look[r];
+                    byModel.set(o.model, seen);
+                }
+                for (const [model, { objects, counts }] of [...byModel].sort(([a], [b]) => a - b))
+                    rows.push(`model 0x${model.toString(16)} x${objects}: ${reasons.filter(r => counts[r] > 0).map(r => `${counts[r]} ${r}`).join(', ')}`);
+                if (rows.length > 0) leftOut[`${level.key}-${area.index}`] = rows;
+            }
+        }
+        expect(leftOut).toEqual(LEFT_OUT);
+    });
+
+    /* MODEL_EXCLAMATION_BOX and MODEL_BREAKABLE_BOX (include/model_ids.h) */
     const EXCLAMATION_BOX = 0x89;
     const BREAKABLE_BOX = 0x81;
     it.each([

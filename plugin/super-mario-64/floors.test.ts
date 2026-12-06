@@ -81,11 +81,16 @@ describe("an area's floors, coloured as the game draws them (floors.ts)", () => 
         expect(layers.map(l => l.fill)).toEqual([HAZARD_COLOURS.lava, ...[0, 1, 2, 3, 4, 5].map(band => shade(FALLBACK, band)), shade(DIRT, 5)]);
     });
 
-    /* the castle tower's stone ledges over the red roof below them, both in the top band */
-    it("draws a band's colours in order of their height, the higher over the lower, whatever their order in the palette", () => {
-        /* one floor, grass drawn 30 above it and dirt 30 below; the grass comes first in the palette */
-        const layers = floorLayers(path, [floor(0)], [], [drawn(30, GRASS), drawn(-30, DIRT)]);
-        expect(layers.map(l => l.fill)).toEqual([shade(FALLBACK, 0), shade(DIRT, 0), shade(GRASS, 0)]);
+    /* the castle tower's stone ledges over the red roof below them, both in the top band; one
+     * floor, each colour drawn on it, the first listed first in the palette */
+    const sliver: VisualTriangle = { corners: tri(38, 100, 10), colour: DIRT };
+    it.each([
+        ['the palette-first colour higher', [drawn(30, GRASS), drawn(-30, DIRT)], [DIRT, GRASS]],
+        ['the palette-first colour lower', [drawn(-30, GRASS), drawn(30, DIRT)], [GRASS, DIRT]],
+        /* dirt's mean height is 4 by pieces, about -30 by area: a sliver up high doesn't lift it over the grass at 0 */
+        ['a colour mostly lower, with a sliver higher', [drawn(-30, DIRT), sliver, drawn(0, GRASS)], [DIRT, GRASS]],
+    ])("draws a band's colours by their height weighted by area, the higher over the lower: %s", (_, look, order) => {
+        expect(floorLayers(path, [floor(0)], [], look).map(l => l.fill)).toEqual([shade(FALLBACK, 0), ...order.map(c => shade(c, 0))]);
     });
 });
 

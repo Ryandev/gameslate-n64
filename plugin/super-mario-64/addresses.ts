@@ -88,6 +88,7 @@ export const SYMBOLS = {
     bhvMantaRay: 0x13004370,
     bhvMario: 0x13002ec0,
     bhv_small_bomp_init: 0x802ed78c,
+    geo_switch_area: 0x8029dbd4,
     bhv_wf_sliding_platform_init: 0x802eddfc,
     bhv_ssl_moving_pyramid_wall_init: 0x802efcd0,
     bhv_ttm_rolling_log_init: 0x802f336c,

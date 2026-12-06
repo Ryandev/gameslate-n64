@@ -20,13 +20,16 @@ import { transformRows, transformVertex, type Pose } from './objects.js';
  * are the lists those nodes carry themselves. A list under GEO_BILLBOARD (0x14) is a sprite the
  * game turns to face the camera (the Wing Cap tower's clouds, Tall, Tall Mountain's smileys, the
  * spheres round Bowser's first arena): it has no footprint from above, so it is left out and
- * counted apart. GEO_RENDER_RANGE (0x0D) draws what hangs under it only while the camera is
- * between its two distances: the map is drawn as if from close by, so a range that doesn't
- * start at or before 0 is a far stand-in for a nearer model, and left out. GEO_SWITCH_CASE (0x0E)
- * draws one of its children, picked by a function: in an area's layout it picks the room Mario
- * is in (geo_switch_area), and the map shows every room, so all are drawn; in an object's model
- * it picks by the object's state (an exclamation box's colour), which the map doesn't know, so
- * they are left out and counted. GEO_CLOSE_NODE only steps back up a depth
+ * counted apart. In an object's model, the moving nodes are animated parts, or fixed moves that
+ * only ever hold animated parts in the US ROM (the castle's doors, Whomps), so they are left out
+ * and counted together as transformed. GEO_RENDER_RANGE (0x0D) draws what hangs under it only
+ * while the camera is between its two distances: the map is drawn as if from close by, so in an
+ * object's model a range that doesn't hold distance 0 is a far stand-in for a nearer model, left
+ * out and counted. GEO_SWITCH_CASE (0x0E) draws one of its children, picked by a function: in an
+ * object's model it picks by the object's state (an exclamation box's colour), which the map
+ * doesn't know, so its cases are left out and counted. An area's layout has no render range in
+ * the US ROM, and its switches pick the room Mario is in (geo_switch_area), so every case is
+ * drawn, as the map shows every room; any other range or switch there is refused. GEO_CLOSE_NODE only steps back up a depth
  * (geo_layout_cmd_close_node), so a layout may close once more than it opens as long as no node
  * follows (the castle's doors, "more close than open nodes" in the decomp).
  *
@@ -52,10 +55,12 @@ export interface AreaLook {
     triangles: VisualTriangle[];
     /** how many display lists were left out as camera-facing sprites (GEO_BILLBOARD) */
     billboarded: number;
-    /** how many were left out because an object's model moves or turns them (an animated part) */
-    moved: number;
+    /** how many were left out because an object's model moves or turns them (its animated parts) */
+    transformed: number;
     /** how many were left out as cases an object's state picks from (GEO_SWITCH_CASE) */
     switched: number;
+    /** how many were left out as an object's far stand-ins (GEO_RENDER_RANGE not holding 0) */
+    distant: number;
 }
 
 const hex = (n: number) => `0x${n.toString(16)}`;
@@ -131,8 +136,8 @@ interface Placing {
     distant: boolean;
 }
 
-/** What a GEO_SWITCH_CASE picks from: rooms in an area's layout, an object's states in its model. */
-export type SwitchCases = 'rooms' | 'states';
+/** What a geo layout draws: an area, or an object's model (its switches and ranges differ). */
+export type GeoOf = 'area' | 'object';
 
 /** The lists a geo layout draws, and how many it leaves out, by why. */
 export interface GeoLists {
@@ -140,6 +145,7 @@ export interface GeoLists {
     transformed: number;
     billboarded: number;
     switched: number;
+    distant: number;
 }
 
 /**
@@ -148,8 +154,8 @@ export interface GeoLists {
  * switch cases picked by state (none of them returned). As geo_layout.c builds the graph, an
  * opened node's children hang under the last node made at its depth.
  */
-export function geoDisplayLists(segments: Segments, geo: number, cases: SwitchCases = 'rooms'): GeoLists {
-    const out: GeoLists = { lists: [], transformed: 0, billboarded: 0, switched: 0 };
+export function geoDisplayLists(segments: Segments, geo: number, of: GeoOf): GeoLists {
+    const out: GeoLists = { lists: [], transformed: 0, billboarded: 0, switched: 0, distant: 0 };
     let commands = 0;
     /* per open depth: how its parent places it, and the last node made at it */
     const root: Placing = { scale: 1, moved: false, billboard: false, switched: false, distant: false };
@@ -159,13 +165,12 @@ export function geoDisplayLists(segments: Segments, geo: number, cases: SwitchCa
         if (!d) throw new Error(`geo layout ${hex(geo)} makes a node after closing more nodes than it opens`);
         return d;
     };
-    /* a list the map leaves out, counted by why: a move first, so a list both moved and
-     * billboarded is still refused in an area's layout; a far stand-in isn't counted, as the
-     * nearer model is drawn in its place */
+    /* a list the map leaves out, counted by why: a move first, so a moved list is still refused
+     * in an area's layout whatever else is above it */
     const leaveOut = (by: Placing) => {
-        if (by.distant) return;
         if (by.moved) out.transformed++;
         else if (by.switched) out.switched++;
+        else if (by.distant) out.distant++;
         else out.billboarded++;
     };
     const draw = (address: number, by: Placing, layer: number) => {
@@ -177,7 +182,10 @@ export function geoDisplayLists(segments: Segments, geo: number, cases: SwitchCa
         if (op === GEO_SCALE) return { ...parent, scale: (parent.scale * v.getUint32(at + 4)) / SCALE_ONE };
         if (op === GEO.BILLBOARD) return { ...parent, billboard: true };
         if (GEO_TRANSFORMS.has(op)) return { ...parent, moved: true };
-        if (op === GEO.SWITCH_CASE && cases === 'states') return { ...parent, switched: true };
+        if (op === GEO.SWITCH_CASE && of === 'object') return { ...parent, switched: true };
+        if (op === GEO.SWITCH_CASE && v.getUint32(at + 4) !== S.geo_switch_area)
+            throw new Error(`geo layout ${hex(geo)} switches by ${hex(v.getUint32(at + 4))}, not geo_switch_area, in an area's layout`);
+        if (op === GEO.RENDER_RANGE && of === 'area') throw new Error(`geo layout ${hex(geo)} has a render range in an area's layout`);
         /* geo_process_level_of_detail: drawn while min <= distance < max */
         if (op === GEO.RENDER_RANGE && !(v.getInt16(at + 4) <= 0 && 0 < v.getInt16(at + 6))) return { ...parent, distant: true };
         return parent;
@@ -287,9 +295,9 @@ export type TextureColours = Map<string, Rgb | null>;
  * alpha), so their own colour isn't what the player sees there.
  */
 export function lookOf(segments: Segments, geo: number, colours: TextureColours = new Map()): AreaLook {
-    const look = drawGeo(segments, geo, 'rooms', colours, scale => v => [v[0] * scale, v[1] * scale, v[2] * scale]);
+    const look = drawGeo(segments, geo, 'area', colours, scale => v => [v[0] * scale, v[1] * scale, v[2] * scale]);
     /* none in the US ROM: a list the area would have to leave out is refused, not dropped */
-    if (look.moved > 0) throw new Error(`geo layout ${hex(geo)} moves or turns ${look.moved} display lists, which the map doesn't follow`);
+    if (look.transformed > 0) throw new Error(`geo layout ${hex(geo)} moves or turns ${look.transformed} display lists, which the map doesn't follow`);
     return look;
 }
 
@@ -308,9 +316,10 @@ export interface ModelledObject {
 
 /*
  * Solid objects (objects.ts) are drawn too, at the pose their collision is placed by: where they
- * spawn, so one that moves (Rainbow Ride's carpets, a platform on a track) is drawn where it
- * starts (README, Limitations). Their animated parts (a Whomp's body, the castle's doors) and
- * their models' state-picked cases (an exclamation box's colour) are left out and counted.
+ * spawn, so one that moves (Rainbow Ride's swings, Whomp's Fortress's sliding platforms) is
+ * drawn where it starts (README, Limitations). Their animated parts (a Whomp's body, the
+ * castle's doors), their models' state-picked cases (an exclamation box's colour) and far
+ * stand-ins are left out and counted.
  */
 
 /* MODEL_NONE: an object spawned with it has no graph node (gLoadedGraphNodes[0] is never
@@ -328,7 +337,7 @@ export function staticObjects(placements: readonly Placement[]): ModelledObject[
  * (mtxf_rotate_zxy_and_translate, with the scale), as its collision uses it.
  */
 export function objectsLook(objects: readonly ModelledObject[], models: Models, segments: Segments, colours: TextureColours = new Map()): AreaLook {
-    const look: AreaLook = { triangles: [], billboarded: 0, moved: 0, switched: 0 };
+    const look: AreaLook = { triangles: [], billboarded: 0, transformed: 0, switched: 0, distant: 0 };
     for (const { model, pose } of objects) {
         if (model === MODEL_NONE) continue;
         const loaded = models.get(model);
@@ -337,21 +346,26 @@ export function objectsLook(objects: readonly ModelledObject[], models: Models, 
         const drawn = drawModel(segments, loaded, colours, scale => v => transformVertex(rows, [v[0] * scale, v[1] * scale, v[2] * scale]));
         for (const t of drawn.triangles) look.triangles.push(t);
         look.billboarded += drawn.billboarded;
-        look.moved += drawn.moved;
+        look.transformed += drawn.transformed;
         look.switched += drawn.switched;
+        look.distant += drawn.distant;
     }
     return look;
 }
 
 function drawModel(segments: Segments, model: Model, colours: TextureColours, placeAt: (scale: number) => Place): AreaLook {
-    if (model.kind === 'geo') return drawGeo(segments, model.address, 'states', colours, placeAt);
-    return { triangles: drawLists(segments, [{ address: model.address, scale: 1, layer: model.layer }], colours, placeAt), billboarded: 0, moved: 0, switched: 0 };
+    switch (model.kind) {
+        case 'geo':
+            return drawGeo(segments, model.address, 'object', colours, placeAt);
+        case 'list':
+            return { triangles: drawLists(segments, [{ address: model.address, scale: 1, layer: model.layer }], colours, placeAt), billboarded: 0, transformed: 0, switched: 0, distant: 0 };
+    }
 }
 
 /** A geo layout's display lists run as coloured triangles, each vertex placed by `placeAt` its list's scale. */
-function drawGeo(segments: Segments, geo: number, cases: SwitchCases, colours: TextureColours, placeAt: (scale: number) => Place): AreaLook {
-    const { lists, transformed, billboarded, switched } = geoDisplayLists(segments, geo, cases);
-    return { triangles: drawLists(segments, lists, colours, placeAt), billboarded, moved: transformed, switched };
+function drawGeo(segments: Segments, geo: number, of: GeoOf, colours: TextureColours, placeAt: (scale: number) => Place): AreaLook {
+    const { lists, ...leftOut } = geoDisplayLists(segments, geo, of);
+    return { triangles: drawLists(segments, lists, colours, placeAt), ...leftOut };
 }
 
 /** Display lists run as the RSP would, as coloured triangles; those on a translucent layer are left out. */

@@ -129,6 +129,7 @@
     "bhvMantaRay",
     "bhvMario",
     "bhv_small_bomp_init",
+    "geo_switch_area",
     "bhv_wf_sliding_platform_init",
     "bhv_ssl_moving_pyramid_wall_init",
     "bhv_ttm_rolling_log_init",
