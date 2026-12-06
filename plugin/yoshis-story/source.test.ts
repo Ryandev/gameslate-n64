@@ -35,7 +35,11 @@ describe("Yoshi's Story", () => {
         ['Yoshi select', { ...RAW, scene: SCENES.YOSHI_SELECT }],
     ])("leaves the Yoshi out on %s, outside a level (not tracked, not empty)", (_, raw) => {
         expect(ysState(raw, 0)).not.toHaveProperty('inventory');
+    });
+
+    it('lists the Yoshi in a level, and refuses a colour past the table: a level always has one', () => {
         expect(ysState(RAW, 0)?.inventory).toHaveLength(1);
+        expect(() => ysState({ ...RAW, currentYoshi: 99 }, 0)).toThrow(/current Yoshi is 99/);
     });
 
     it("gives no state for a scene it hasn't seen", () => {

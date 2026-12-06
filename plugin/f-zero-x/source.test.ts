@@ -87,6 +87,11 @@ describe('F-Zero X', () => {
         expect(fzxState({ ...RACING, gameMode: C.GAMEMODE_TIME_ATTACK }, 0)).not.toHaveProperty('difficulty');
     });
 
+    it('refuses a racer character past the pilots in a race, a wrong read, and ignores it in the menus', () => {
+        expect(() => fzxState(racer({ character: 30 }), 0)).toThrow(/character is 30, not one of the 30 pilots/);
+        expect(fzxState({ ...RACING, gameMode: 8, racer: { ...RACING.racer, character: 30 } }, 0)).not.toHaveProperty('inventory');
+    });
+
     it('names the pilot for the AI only from an inventory that was read', () => {
         const racing = fzxState(racer({ character: C.BLOOD_FALCON }), 0);
         const facts = fzxPack.describeState?.(racing) ?? [];

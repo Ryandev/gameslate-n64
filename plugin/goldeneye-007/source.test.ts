@@ -162,6 +162,15 @@ describe('GoldenEye 007', () => {
     });
 
     it.each([
+        ['-1', -1],
+        ['past ITEM_IDS', C.ITEM_IDS_MAX],
+    ])("leaves what Bond holds out while his hands aren't set up (weapon %s)", (_, weapon) => {
+        const state = geState({ ...IN_DAM, bond: { ...BOND, weapon } }, 0);
+        expect(state).not.toHaveProperty('inventory');
+        expect(state).not.toHaveProperty('equipped');
+    });
+
+    it.each([
         [C.DIFFICULTY_AGENT, { objective_a: 'complete' }],
         [C.DIFFICULTY_SECRET, { objective_a: 'complete', objective_b: 'incomplete' }],
         [C.DIFFICULTY_00, { objective_a: 'complete', objective_b: 'incomplete', objective_c: 'failed' }],
@@ -320,7 +329,10 @@ describe('GoldenEye 007', () => {
         c.writeFloat(player + O['struct player.bondhealth'], 1);
         /* a garbage weapon must not sink the poll */
         c.write(player + O['struct player.hands[0].weaponnum'], 4, 7);
-        expect(geSource.createSession(c.memory)?.poll()).toMatchObject({ phase: 'loading', locationId: 'facility', counters: {}, equipped: null });
+        const state = geSource.createSession(c.memory)?.poll();
+        expect(state).toMatchObject({ phase: 'loading', locationId: 'facility', counters: {} });
+        /* Bond isn't read while it loads: what he holds is left out with his inventory */
+        expect(state).not.toHaveProperty('equipped');
     });
 
     describe('placed pickups', () => {

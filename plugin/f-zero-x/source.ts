@@ -172,6 +172,8 @@ export function fzxState(raw: FzxRaw, asOf: number): GameState {
     const phase = phaseOf(raw);
     const variant = phase === 'title' || phase === 'loading' ? undefined : MODE_VARIANTS[modeOf(raw)];
     const pilot = PILOTS[raw.racer.character]?.id;
+    /* in a race the racer is read: a character past the pilots is a wrong read, not "no pilot" */
+    if (variant && !pilot) throw new Error(`F-Zero X's racer character is ${raw.racer.character}, not one of the ${PILOTS.length} pilots`);
     const machine = machineId(raw.racer.character, raw.racer.customType);
     return {
         phase,

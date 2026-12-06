@@ -204,10 +204,14 @@ export function geState(raw: GeRaw, asOf: number): GameState {
     const solo = !raw.demo && inStage(raw) && phase !== 'loading';
     const mission = solo || (!raw.demo && DEBRIEF_MENUS.has(raw.menu));
     const bond = solo ? raw.bond : undefined;
-    const held = bond ? HELD_ITEMS.find(i => i.value === bond.weapon) : undefined;
+    /* a weapon outside ITEM_IDS is hands not set up yet (readBond reads no ammo then), so what
+     * Bond holds is unknown; inside, HELD_ITEMS names the weapons (0..ITEM_CAMERA) and the gadgets
+     * and mission items after them are real items no slot shows */
+    const hands = bond && bond.weapon >= 0 && bond.weapon < C.ITEM_IDS_MAX ? bond : undefined;
+    const held = hands ? HELD_ITEMS.find(i => i.value === hands.weapon) : undefined;
     const leftHeld =
-        bond && bond.leftWeapon !== undefined && bond.leftWeapon > C.ITEM_FIST
-            ? HELD_ITEMS.find(i => i.value === bond.leftWeapon)
+        hands && hands.leftWeapon !== undefined && hands.leftWeapon > C.ITEM_FIST
+            ? HELD_ITEMS.find(i => i.value === hands.leftWeapon)
             : undefined;
     const heldIds = [...new Set([held, leftHeld].filter(i => i !== undefined).map(i => `item_${i.id}`))];
     return {
@@ -217,9 +221,8 @@ export function geState(raw: GeRaw, asOf: number): GameState {
         ...(mission ? { difficulty: DIFFICULTIES[raw.difficulty]?.id } : {}),
         position: bond?.position ?? null,
         ...(bond && raw.chrs ? actorsOf(raw.chrs) : {}),
-        /* what Bond holds, in a solo mission only: left out elsewhere (not tracked) */
-        ...(bond ? { inventory: heldIds } : {}),
-        equipped: held ? `item_${held.id}` : null,
+        /* what Bond holds, in a solo mission with his hands set up: left out elsewhere (not tracked) */
+        ...(hands ? { inventory: heldIds, equipped: held ? `item_${held.id}` : null } : {}),
         objectives: solo ? objectivesOf(raw.objectives, raw.difficulty) : {},
         flags: {
             ...(solo && raw.pickups ? takenFlags(raw.stageNum, raw.difficulty, raw.pickups) : {}),

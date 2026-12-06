@@ -139,8 +139,10 @@ export function ysState(raw: YsRaw, asOf: number): GameState | null {
     const cleared = popcount((raw.clearedLevels & STORYBOOK_MASK) >>> 0);
     const entities = phase === 'in_stage' ? buildLiveEntities(raw.liveRoom) : { position: null };
     const yoshiDef = inLevel ? YOSHI_COLOURS[raw.currentYoshi] : undefined;
+    /* a level always has a Yoshi: a colour past the table is a wrong read */
+    if (inLevel && !yoshiDef) throw new Error(`Yoshi's Story's current Yoshi is ${raw.currentYoshi}, not one of the ${YOSHI_COLOURS.length} colours`);
     /* the Yoshi in a level; on the storybook it's left out (not tracked) */
-    const inventory = inLevel ? { inventory: yoshiDef ? [`yoshi_${yoshiDef.slug}`] : [] } : {};
+    const inventory = yoshiDef ? { inventory: [`yoshi_${yoshiDef.slug}`] } : {};
     const counters: Record<string, number> = { levelsCleared: cleared };
     if (inLevel) {
         counters.yoshiColour = raw.currentYoshi;

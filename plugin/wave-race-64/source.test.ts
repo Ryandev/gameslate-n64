@@ -67,6 +67,11 @@ describe('Wave Race 64', () => {
         expect(wr64State(raw, 0)).not.toHaveProperty('inventory');
     });
 
+    it('refuses an unknown rider on a course, a wrong read, and ignores it off one', () => {
+        expect(() => wr64State({ ...RACING, rider: { ...RACING.rider, riderId: 4 } }, 0)).toThrow(/rider is 4, not one of the 4/);
+        expect(wr64State({ ...RACING, gameState: C.GAME_STATE_TITLE_SCREEN, rider: { ...RACING.rider, riderId: 4 } }, 0)).not.toHaveProperty('inventory');
+    });
+
     it('counts place and lap in a Championship race', () => {
         expect(wr64State(RACING, 0).counters).toEqual({ place: 2, lap: 2, laps: 3 });
     });

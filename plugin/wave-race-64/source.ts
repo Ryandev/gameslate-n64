@@ -147,11 +147,17 @@ function riderActor(rider: Wr64Rider, mode: ModeId) {
     };
 }
 
+/* the player's rider on a course: an id past the four is a wrong read */
+function riderOf(riderId: number): (typeof RIDERS)[number] {
+    const rider = RIDERS[riderId];
+    if (!rider) throw new Error(`Wave Race 64's rider is ${riderId}, not one of the ${RIDERS.length}`);
+    return rider;
+}
+
 /** Raw values in, a GameState out (pure: the tests drive it). */
 export function wr64State(raw: Wr64Raw, asOf: number): GameState {
     const course = COURSES[raw.course];
     const mode = onCourse(raw) && course ? modeOf(raw.gameMode, raw.course) : undefined;
-    const rider = RIDERS[raw.rider.riderId];
     const riders = mode ? (raw.riders ?? []) : [];
     /* a slot that couldn't be read is missing, so player 1 is found by slot, not by order */
     const p1 = riders.find(r => r.slot === 0);
@@ -166,7 +172,7 @@ export function wr64State(raw: Wr64Raw, asOf: number): GameState {
         position: p1 ? placeOf(p1) : null,
         ...(mode && raw.riders ? { enemies: others.map(r => riderActor(r, mode)) } : {}),
         /* the rider, on a course only: left out at the menus (not tracked) */
-        ...(mode && rider ? { inventory: [`rider_${rider.id}`] } : {}),
+        ...(mode ? { inventory: [`rider_${riderOf(raw.rider.riderId).id}`] } : {}),
         objectives: {},
         flags: mode ? { results: RESULTS_STATES.has(raw.gameState) } : {},
         counters: mode ? raceCounters(raw, mode) : {},

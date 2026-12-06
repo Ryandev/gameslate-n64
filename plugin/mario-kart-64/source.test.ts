@@ -33,6 +33,17 @@ describe('Mario Kart 64', () => {
         expect(mk64State(raw, null, 0)).toMatchObject(expected);
     });
 
+    it.each([
+        ['a driver past the eight', { driver: 8 }, /driver is 8, not one of the 8/],
+        ['a negative driver (s8)', { driver: -1 }, /driver is -1/],
+        ['an item past the table', { item: 16 }, /item is 16, past the 15 items/],
+        ['a negative item (s16)', { item: -1 }, /item is -1/],
+    ])('refuses %s while racing, a wrong read', (_, change, message) => {
+        expect(() => mk64State({ ...MK64_RACING, ...change }, null, 0)).toThrow(message);
+        /* the menus don't read them, so junk there doesn't matter */
+        expect(mk64State({ ...MK64_RACING, ...change, gameState: 1 }, null, 0)).not.toHaveProperty('inventory');
+    });
+
     it('names the held item for the AI only from an inventory that was read', () => {
         const racing = mk64State({ ...MK64_RACING, driver: 7, item: 5 }, null, 0);
         const facts = mk64Pack.describeState?.(racing) ?? [];

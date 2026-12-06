@@ -54,6 +54,8 @@ describe('Castlevania: Legacy of Darkness', () => {
         const state = cvlodState(raw({ titleScene: 0x2c, map: 0x00, health: 10000, jewels: 0 }), 0);
         expect(state).toMatchObject({ phase: 'title', locationId: 'menus' });
         expect(state.counters).toEqual({});
+        /* no item list is read: left out (not tracked), not "holds nothing" */
+        expect(state).not.toHaveProperty('inventory');
         expect(cvlodPack.describeState?.(state)).toEqual(['Menus']);
     });
 

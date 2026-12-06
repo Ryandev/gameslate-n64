@@ -82,7 +82,8 @@ describe.runIf(SNAPSHOTS)("the replay's carried list and fuel", () => {
         /* the frontend's list isn't read: left out there, and read everywhere else */
         expect(all.every(s => (s.locationId === 'frontend') === (s.inventory === undefined))).toBe(true);
         const lists = all.flatMap(s => (s.inventory ? [s.inventory.join()] : []));
-        expect(lists.every(l => ['', 'carried_2', 'carried_11'].includes(l))).toBe(true);
+        /* in a level Adam always carries something (the pistol from loading Greece, frame 899): an empty list there is a misread */
+        expect(lists.every(l => ['carried_2', 'carried_11'].includes(l))).toBe(true);
         expect(lists).toContain('carried_2');
         expect(lists).toContain('carried_11');
         /* the pistol until Adam boards a vehicle with its own weapon, and that from then on */

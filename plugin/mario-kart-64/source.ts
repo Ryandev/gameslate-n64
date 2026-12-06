@@ -187,6 +187,14 @@ function rivalActor(mirror: number, rival: Mk64Rival) {
     };
 }
 
+/* the driver and item in a race: a value past either table is a wrong read, and only item 0 is none */
+function heldOf(raw: Mk64Raw): { driver: string; item: string | undefined } {
+    const driver = DRIVERS[raw.driver];
+    if (!driver) throw new Error(`Mario Kart 64's driver is ${raw.driver}, not one of the ${DRIVERS.length}`);
+    if (raw.item < 0 || raw.item >= ITEMS.length) throw new Error(`Mario Kart 64's item is ${raw.item}, past the ${ITEMS.length - 1} items`);
+    return { driver: driver.id, item: ITEMS[raw.item]?.id };
+}
+
 /** Raw values in, a GameState out (pure: the tests drive it). */
 export function mk64State(
     raw: Mk64Raw,
@@ -196,8 +204,7 @@ export function mk64State(
     const phase = phaseOf(raw);
     const racing = raw.gameState === GAME_STATE.racing;
     const won = raw.gpPoints ? trophies(raw.gpPoints) : null;
-    const driver = DRIVERS[raw.driver]?.id;
-    const item = ITEMS[raw.item]?.id;
+    const held = racing ? heldOf(raw) : null;
     return {
         phase,
         provenance: { source: 'ram', asOf },
@@ -207,7 +214,7 @@ export function mk64State(
         position: racing && pos ? positionOf(raw.mirror, raw.yaw, pos) : null,
         ...(racing && raw.rivals ? { enemies: raw.rivals.map(r => rivalActor(raw.mirror, r)) } : {}),
         /* the driver and held item, read in a race only: left out at the menus (not tracked) */
-        ...(racing ? { inventory: [...(driver ? [`driver_${driver}`] : []), ...(item ? [`item_${item}`] : [])] } : {}),
+        ...(held ? { inventory: [`driver_${held.driver}`, ...(held.item ? [`item_${held.item}`] : [])] } : {}),
         objectives: {},
         flags: won?.flags ?? {},
         counters: {
