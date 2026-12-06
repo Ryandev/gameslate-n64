@@ -1,8 +1,9 @@
-import type { GameState, NpcActor, Position3D } from '@gameslate/sdk';
+import type { Bytes, GameState, NpcActor, Position3D } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { ADDRESSES as A, LEVELS_OPEN_BYTES } from './addresses.js';
 import { ANIMALS } from './animals.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './decomp.js';
+import { CELL_SLOTS, cellFingerprint, cellsSet, placementSlot } from './flag-sets.js';
 import { LEVELS, levelId } from './levels.js';
 
 /*
@@ -62,6 +63,8 @@ export interface SsvRaw {
     current: number;
     /** the first gNumAnimalsInLevel slots (null for one the game leaves empty), or null when the level isn't running */
     animals: Array<SsvAnimal | null> | null;
+    /** per placement, the fingerprint of the live power cell in its slot or 0 (flag-sets.ts), or null when the level isn't running */
+    cells: number[] | null;
 }
 
 const base = (asOf: number): Omit<GameState, 'phase' | 'locationId'> => ({
@@ -124,14 +127,31 @@ export function ssvState(raw: SsvRaw, asOf: number): GameState {
     if (raw.level === INTRO) return { ...base(asOf), phase: 'title', locationId: 'intro' };
     if (raw.level === BANK_SELECT) return { ...base(asOf), phase: 'menu', locationId: 'bank-select' };
     if (!LEVELS.has(raw.level)) throw new Error(`level byte 0x${raw.level.toString(16)} isn't a level`);
-    if (raw.animals && !levelRunning(raw)) throw new Error('animals read while the level is not running');
+    if ((raw.animals || raw.cells) && !levelRunning(raw)) throw new Error('level objects read while the level is not running');
+    if (raw.cells && raw.cells.length !== CELL_SLOTS) throw new Error(`${raw.cells.length} object slots, not ${CELL_SLOTS}`);
     return {
         ...base(asOf),
         phase: 'in_stage',
         locationId: levelId(raw.level),
         counters: { score: raw.score, levelsOpen },
+        ...(raw.cells ? { flagSets: { [cellsSet(raw.level)]: raw.cells } } : {}),
         ...actors(raw),
     };
+}
+
+/**
+ * gObjects (D_801E9EB8) → one byte per placement: the start position's fingerprint while its slot
+ * holds a power cell not yet taken (its ObjectData is entry OBJECT_POWERCELL_2 of the table at
+ * unk0, and unk26C, which run_commands sets as it counts the cell, is clear), else 0.
+ */
+export function objectsToCells(objects: Bytes): number[] {
+    if (objects.length !== SIZES.Objects) throw new Error(`gObjects is ${objects.length} bytes, not ${SIZES.Objects}`);
+    const cellData = objects.readUInt32BE(O['Objects.unk0']) + C.OBJECT_POWERCELL_2 * SIZES.ObjectData;
+    return Array.from({ length: CELL_SLOTS }, (_, index) => {
+        const at = O['Objects.objects'] + placementSlot(index) * SIZES.Entity;
+        const live = objects.readUInt32BE(at + O['Entity.unk16C']) === cellData && objects.readUInt8(at + O['Entity.unk26C']) === 0;
+        return live ? cellFingerprint(objects.readInt16BE(at + O['Entity.waypointStartXPos']), objects.readInt16BE(at + O['Entity.waypointStartZPos'])) : 0;
+    });
 }
 
 const inRdram = (pointer: number) => pointer >= RDRAM_START && pointer < RDRAM_END;
@@ -193,10 +213,12 @@ function readRaw(memory: GameMemory): SsvRaw | null {
         ready: ready.readUInt16BE(0),
         current: current.readInt16BE(0),
         animals: null,
+        cells: null,
     };
     if (!levelRunning(raw)) return raw;
     const animals = readAnimals(memory);
-    return animals ? { ...raw, animals } : null;
+    const objects = memory.read(BigInt(S.D_801E9EB8), SIZES.Objects);
+    return animals && objects ? { ...raw, animals, cells: objectsToCells(objects) } : null;
 }
 
 export const ssvSource: GamePlugin = {

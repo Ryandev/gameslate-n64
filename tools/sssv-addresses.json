@@ -7,7 +7,8 @@
     "ultra64.h",
     "common.h",
     "animals.h",
-    "levels.h"
+    "levels.h",
+    "objects.h"
   ],
   "clang": {
     "args": [
@@ -42,7 +43,10 @@
     "gCurrentAnimalIndex",
     "gNumAnimalsInLevel",
     "D_803F2D50",
-    "D_80204280"
+    "D_80204280",
+    "gTasksCompleted",
+    "gPlayerEeprom",
+    "D_801E9EB8"
   ],
   "offsets": [
     "GameState.score",
@@ -60,19 +64,44 @@
     "Position.yPos",
     "struct035.animalType",
     "LevelConfig.ready",
-    "Animal.movementMode"
+    "Animal.movementMode",
+    "GameState.powercells",
+    "Objects.unk0",
+    "Objects.objects",
+    "Entity.waypointStartXPos",
+    "Entity.waypointStartZPos",
+    "Entity.unk16C",
+    "Entity.unk26C",
+    "PlayerEeprom.level",
+    "PlayerEeprom.speciesSeen",
+    "struct090.id",
+    "struct090.x",
+    "struct090.z",
+    "struct090.y"
   ],
   "sizes": [
     "GameState",
     "struct050",
     "Animal2",
-    "Position"
+    "Position",
+    "Entity",
+    "Objects",
+    "PlayerEeprom",
+    "ObjectData",
+    "struct090",
+    "Progress"
   ],
   "expectSizes": {
     "GameState": "0x20",
     "struct050": "0xFFE0",
     "Animal2": "0x8",
-    "Position": "0xC"
+    "Position": "0xC",
+    "Entity": "0x270",
+    "Objects": "0x1A118",
+    "PlayerEeprom": "0x40",
+    "ObjectData": "0x9C",
+    "struct090": "0x16",
+    "Progress": "0x1"
   },
   "constants": {
     "BIG_CELEBRATION_PARADE": "BIG_CELEBRATION_PARADE",
@@ -83,6 +112,15 @@
     "EVO": "EVO",
     "EVO_SHELLSUIT": "EVO_SHELLSUIT",
     "MOVEMENT_MODE_DEACTIVATED": "MOVEMENT_MODE_DEACTIVATED",
-    "MOVEMENT_MODE_DELETED": "MOVEMENT_MODE_DELETED"
+    "MOVEMENT_MODE_DELETED": "MOVEMENT_MODE_DELETED",
+    "MAX_OBJECTS": "MAX_OBJECTS",
+    "AID_MAX_ANIMALS": "AID_MAX_ANIMALS",
+    "OBJECT_POWERCELL_2": "OBJECT_POWERCELL_2",
+    "OBJECT_ENTRANCE_TELEPORTER": "OBJECT_ENTRANCE_TELEPORTER",
+    "OBJECT_EXIT_TELEPORTER": "OBJECT_EXIT_TELEPORTER",
+    "GIVE_A_DOG_A_BONUS": "GIVE_A_DOG_A_BONUS",
+    "WALRACE_64": "WALRACE_64",
+    "EVOS_ESCAPE": "EVOS_ESCAPE",
+    "PUNCHUP_PYRAMID": "PUNCHUP_PYRAMID"
   }
 }

@@ -1,13 +1,14 @@
 import type { AssetList, AssetOutput, InputFile } from '@gameslate/sdk';
 import type { AssetExtractor } from '@gameslate/sdk/plugin';
-import { readTerrain } from './level.js';
+import { readLevel } from './level.js';
 import { LEVELS, levelId } from './levels.js';
 import { terrainToLocation } from './map.js';
+import { placementsToPins } from './pins.js';
 import { peekBuildId, readRom, type Rom } from '../rom.js';
 
 /*
  * Space Station Silicon Valley's level maps, built from the player's own US ROM on their PC: one
- * floorplan and one location per level, from its terrain grid. Only the US ROM: the level table's
+ * floorplan and one location per level, from its terrain grid, pinned with the objects it places. Only the US ROM: the level table's
  * offset is its overlay's.
  */
 
@@ -43,7 +44,8 @@ export function ssvExtractor(): AssetExtractor {
             const entry = [...LEVELS].find(([level]) => levelId(level) === id);
             if (!entry) throw new Error(`Space Station Silicon Valley has no level ${id}`);
             const [level, name] = entry;
-            const { drawing, location } = terrainToLocation(readTerrain(romOf(inputs).bytes, level), { id, name });
+            const { terrain, placements } = readLevel(romOf(inputs).bytes, level);
+            const { drawing, location } = terrainToLocation(terrain, { id, name, pins: placementsToPins(level, placements, id) });
             return [
                 { kind: 'floorplan', id, drawing },
                 { kind: 'location', id, location },

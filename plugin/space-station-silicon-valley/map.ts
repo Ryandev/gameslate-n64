@@ -1,4 +1,4 @@
-import type { FloorplanDrawing, FloorplanLayer, LocalManifest } from '@gameslate/sdk';
+import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { CELL_UNITS, GRID_X0, GRID_Z0, HEIGHT_UNITS, pointAt, POINTS_X, POINTS_Z, WATER_UNITS, type Terrain } from './level.js';
 import { lighten, padWithCorners, type Vec3 } from '../topdown.js';
 
@@ -155,8 +155,8 @@ export function terrainToDrawing(t: Terrain, p: Projection): FloorplanDrawing {
     return { width: p.width, height: p.height, background: COLOURS.background, layers: [...ground.filter(l => l.paths.length), water, raised, walls] };
 }
 
-/** A level's floorplan and its location (one layer, the whole terrain grid). */
-export function terrainToLocation(t: Terrain, opts: { id: string; name: string }): { drawing: FloorplanDrawing; location: SsvLocation } {
+/** A level's floorplan and its location (one layer, the whole terrain grid), with its pins. */
+export function terrainToLocation(t: Terrain, opts: { id: string; name: string; pins?: MapLandmark[] }): { drawing: FloorplanDrawing; location: SsvLocation } {
     const p = levelProjection();
     const corners: Vec3[] = [
         [cellX(0), 0, cellZ(0)],
@@ -178,7 +178,7 @@ export function terrainToLocation(t: Terrain, opts: { id: string; name: string }
                     affine: affineOf(p),
                     headingOffsetDeg: HEADING_OFFSET_DEG,
                     headingSign: HEADING_SIGN,
-                    landmarks: padWithCorners([], corners, i => `corner-${i}`),
+                    landmarks: padWithCorners(opts.pins ?? [], corners, i => `corner-${i}`),
                 },
             ],
         },

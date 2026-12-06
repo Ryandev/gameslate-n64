@@ -1,4 +1,5 @@
 /*! Derived from mkst/sssv (CC0 1.0, Mark Street and contributors); see THIRD_PARTY_NOTICES.md */
+import { OFFSETS as O, SIZES } from './decomp.js';
 import { rncPackedLength, rncUnpack } from './rnc.js';
 
 /*
@@ -19,6 +20,10 @@ export const LEVEL_TABLE_ROM = 0x7b72a8;
 export const LEVEL_TABLE_ENTRIES = 36;
 const TERMINATOR = 3;
 export const TERRAIN_SECTION = 9;
+/* `.cob`, the static objects `load_level_data_sections` spawns in order (its case 0) */
+export const PLACEMENT_SECTION = 0;
+/* a DataSection: an s16 count, then the records */
+const SECTION_HEADER_BYTES = 2;
 export const POINTS_X = 65;
 export const POINTS_Z = 97;
 export const POINT_BYTES = 8;
@@ -93,13 +98,55 @@ export function parseTerrain(bytes: Uint8Array): Terrain {
     return { points };
 }
 
-/** A level's terrain, from the ROM (big-endian bytes). */
-export function readTerrain(rom: Uint8Array, level: number): Terrain {
-    const { start, end } = levelRange(rom, level);
-    const terrain = levelSections(rom.subarray(start, end)).get(TERRAIN_SECTION);
-    if (!terrain) throw new Error(`level ${level} has no terrain section`);
-    return parseTerrain(terrain);
+/** One static object a level places (struct090), with its index in the section. */
+export interface Placement {
+    /** its place in the section: the n-th object spawned, so the game's object slot MAX_OBJECTS - n */
+    index: number;
+    /** the object id (objects.h) */
+    id: number;
+    /** world units: x and z across the ground, y up */
+    x: number;
+    z: number;
+    y: number;
 }
+
+/** Section 0's records, in the order the game spawns them. */
+export function parsePlacements(bytes: Uint8Array): Placement[] {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if (bytes.length < SECTION_HEADER_BYTES) throw new Error('the placement section has no count');
+    const count = view.getInt16(0);
+    const size = SECTION_HEADER_BYTES + count * SIZES.struct090;
+    if (count < 0 || bytes.length !== size) throw new Error(`the placement section is ${bytes.length} bytes for ${count} objects, not ${size}`);
+    return Array.from({ length: count }, (_, index) => {
+        const at = SECTION_HEADER_BYTES + index * SIZES.struct090;
+        return {
+            index,
+            id: view.getUint16(at + O['struct090.id']),
+            x: view.getInt16(at + O['struct090.x']),
+            z: view.getInt16(at + O['struct090.z']),
+            y: view.getInt16(at + O['struct090.y']),
+        };
+    });
+}
+
+/** What the map is built from: a level's terrain and its placed objects. */
+export interface Level {
+    terrain: Terrain;
+    placements: Placement[];
+}
+
+/** A level's terrain and placements, from the ROM (big-endian bytes). A level without placements places none. */
+export function readLevel(rom: Uint8Array, level: number): Level {
+    const { start, end } = levelRange(rom, level);
+    const sections = levelSections(rom.subarray(start, end));
+    const terrain = sections.get(TERRAIN_SECTION);
+    if (!terrain) throw new Error(`level ${level} has no terrain section`);
+    const placements = sections.get(PLACEMENT_SECTION);
+    return { terrain: parseTerrain(terrain), placements: placements ? parsePlacements(placements) : [] };
+}
+
+/** A level's terrain, from the ROM (big-endian bytes). */
+export const readTerrain = (rom: Uint8Array, level: number): Terrain => readLevel(rom, level).terrain;
 
 /** The point at file indexes (i, j). */
 export function pointAt(t: Terrain, i: number, j: number): TerrainPoint {

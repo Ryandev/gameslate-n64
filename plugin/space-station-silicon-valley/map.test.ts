@@ -1,12 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { AssetOutputSchema, Bytes, LocationMetaSchema, type FloorplanDrawing } from '@gameslate/sdk';
+import { AssetOutputSchema, Bytes, evaluate, LocationMetaSchema, type FloorplanDrawing } from '@gameslate/sdk';
 import type { GameMemory } from '@gameslate/sdk/plugin';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ssvExtractor } from './assets.js';
-import { CELL_UNITS, GRID_X0, GRID_Z0, groundHeight, parseTerrain, readTerrain, type Terrain } from './level.js';
+import { OFFSETS as O, SYMBOLS as S } from './decomp.js';
+import { cellsSet } from './flag-sets.js';
+import { CELL_UNITS, GRID_X0, GRID_Z0, groundHeight, parseTerrain, readLevel, readTerrain, type Terrain } from './level.js';
 import { LEVELS, levelId } from './levels.js';
 import { affineOf, cellTop, cellWet, HEADING_OFFSET_DEG, HEADING_SIGN, levelProjection, terrainToDrawing, terrainToLocation } from './map.js';
+import { placementsToPins } from './pins.js';
 import { ssvSource } from './source.js';
 import { romFile, syntheticRom, terrainBytes, terrainLevel } from './synthetic-rom.js';
 
@@ -168,6 +171,17 @@ const ROM_PATH = process.env.SSSV_ROM;
 const SNAPSHOTS = process.env.SSSV_SNAPSHOTS;
 /* world units an animal's origin may sit under the interpolated ground (the replay's lowest was 8) */
 const BURIED_SLACK = 8;
+/* the pause screen's slots per level */
+const CELLS_PER_LEVEL = 15;
+/* the snapshot folder has a placed cell taken in at least these: 070000, 082500, 125000 */
+const TAKEN_AT_LEAST = 3;
+/* (the snapshot before, the pickup): Swamp Of Eternal Stench, Jungle Jumps twice, Whirlwind Tour */
+const PICKUPS = [
+    ['069000', '069604'],
+    ['081229', '081671'],
+    ['081671', '081859'],
+    ['122620', '122660'],
+] as const;
 /* the replay put 21 of its 74 placed snapshots within a unit of the ground */
 const ON_GROUND_AT_LEAST = 20;
 
@@ -207,5 +221,51 @@ describe.runIf(ROM_PATH)('a Space Station Silicon Valley US ROM', () => {
         }
         console.log(`on the ground, ${onGround.length} of ${placed}: ${onGround.join(', ')}`);
         expect(onGround.length).toBeGreaterThanOrEqual(ON_GROUND_AT_LEAST);
+    });
+
+    /*
+     * gGameState.powercells counts the cells taken this visit (func_802FCA08, reset at level
+     * init), placed or spawned by the script; the pins see only the placed ones. On a level that
+     * places all 15 the two agree; elsewhere the pins may count fewer, never more.
+     */
+    it.runIf(SNAPSHOTS)('marks as many placed cells taken as the game counts in every running-level snapshot', () => {
+        const frames = fs.readdirSync(SNAPSHOTS ?? '').filter(f => fs.existsSync(path.join(SNAPSHOTS ?? '', f, 'rdram.bin')));
+        const taken: string[] = [];
+        let checked = 0;
+        for (const frame of frames) {
+            const ram = new Uint8Array(fs.readFileSync(path.join(SNAPSHOTS ?? '', frame, 'rdram.bin')));
+            const state = ssvSource.createSession(rdramMemory(ram))?.poll();
+            const level = Number(state?.locationId.slice('level-'.length));
+            if (!state?.flagSets?.[cellsSet(level)]) continue;
+            checked++;
+            const pins = placementsToPins(level, readLevel(bytes, level).placements, state.locationId).filter(p => p.collectedBy);
+            const met = pins.filter(p => evaluate(p.collectedBy ?? { flag: 'none' }, state) === 'met').length;
+            const counted = new DataView(ram.buffer).getInt16((S.gGameState + O['GameState.powercells']) & 0x1fffffff);
+            if (pins.length === CELLS_PER_LEVEL) expect(met, `${frame} (${state.locationId})`).toBe(counted);
+            else expect(met, `${frame} (${state.locationId})`).toBeLessThanOrEqual(counted);
+            if (met) taken.push(`${frame} (${state.locationId}: ${met})`);
+        }
+        console.log(`cells taken in ${taken.length} of ${checked}: ${taken.join(', ')}`);
+        expect(taken.length).toBeGreaterThanOrEqual(TAKEN_AT_LEAST);
+    });
+
+    /*
+     * The replay's pickups, each snapshot taken as gGameState.powercells rose (--watch), with the
+     * one before it: the screen shows the purple cell at Evo and the score counting up by 1000.
+     * The pin taken between the two must be the one under him.
+     */
+    /* only in a folder from a run that watched the count (README, Verification) */
+    it.runIf(PICKUPS.every(pair => pair.every(f => fs.existsSync(path.join(SNAPSHOTS ?? '', f, 'rdram.bin')))) && SNAPSHOTS)('takes the pin under Evo at each pickup the replay watched', () => {
+        const poll = (frame: string) => ssvSource.createSession(rdramMemory(new Uint8Array(fs.readFileSync(path.join(SNAPSHOTS ?? '', frame, 'rdram.bin')))))?.poll();
+        for (const [before, at] of PICKUPS) {
+            const [a, b] = [poll(before), poll(at)];
+            if (!a || !b?.position) throw new Error(`${at}: Evo is placed`);
+            const level = Number(b.locationId.slice('level-'.length));
+            const cells = placementsToPins(level, readLevel(bytes, level).placements, b.locationId).flatMap(p => (p.collectedBy ? [{ ...p, collectedBy: p.collectedBy }] : []));
+            const newly = cells.filter(p => evaluate(p.collectedBy, a) === 'unmet' && evaluate(p.collectedBy, b) === 'met');
+            expect(newly.map(p => p.id), at).toHaveLength(1);
+            const [x = 0, , z = 0] = newly[0]?.world ?? [];
+            expect(Math.hypot(x - b.position.x, z - b.position.z), at).toBeLessThan(CELL_UNITS);
+        }
     });
 });

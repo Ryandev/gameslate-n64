@@ -1,10 +1,12 @@
 import type { GamePack, GameState } from '@gameslate/sdk';
+import { cellsSet } from './flag-sets.js';
 import { LEVELS, PLACES } from './levels.js';
+import { PIN_CATEGORIES } from './pin-categories.js';
 import { GAME_ID } from './source.js';
 
 /*
- * What Space Station Silicon Valley means to GameSlate in its first cut: the level, the score and
- * how many levels are open (source.ts). Every condition names an id this file declares.
+ * What Space Station Silicon Valley means to GameSlate: the level, the score, how many levels are
+ * open and the power cells still out in the level (source.ts, flag-sets.ts). Every condition names an id this file declares.
  */
 
 export function placeName(id: string): string {
@@ -30,7 +32,7 @@ export const ssvPack: GamePack = {
             { id: 'score', label: 'Score' },
             { id: 'levelsOpen', label: 'Levels open', max: LEVELS.size },
         ],
-        flagSets: [],
+        flagSets: [...LEVELS.keys()].map(cellsSet),
         inventoryLayouts: [{ kind: 'counters', id: 'progress', title: 'Progress', counters: ['score', 'levelsOpen'] }],
         missions: [],
         collectibles: [],
@@ -51,6 +53,10 @@ export const ssvPack: GamePack = {
             },
         ],
         pinRules: [],
+        pinCategories: [
+            { id: PIN_CATEGORIES.powerCells, label: 'Power cells', shownByDefault: true, icon: 'item' },
+            { id: PIN_CATEGORIES.teleporters, label: 'Teleporters', shownByDefault: true, icon: 'door' },
+        ],
     },
     describeState: state => (state.phase === 'in_stage' ? describeLevel(state) : [placeName(state.locationId)]),
 };

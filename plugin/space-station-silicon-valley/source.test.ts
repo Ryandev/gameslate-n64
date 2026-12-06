@@ -1,15 +1,16 @@
-import { evaluate } from '@gameslate/sdk';
+import { Bytes, evaluate } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { console64 } from '../fake-console.js';
 import { ADDRESSES as A, LEVELS_OPEN_BYTES } from './addresses.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './decomp.js';
 import { placeName, ssvPack } from './pack.js';
-import { ssvSource, ssvState, type SsvAnimal, type SsvRaw } from './source.js';
+import { cellFingerprint } from './flag-sets.js';
+import { objectsToCells, ssvSource, ssvState, type SsvAnimal, type SsvRaw } from './source.js';
 
 /* the replay at frame 62500: Jungle Doldrums, 4750 on the HUD, these 14 levels' bytes on */
 const OPEN_AT_62500 = [0, 1, 2, 3, 4, 5, 6, 7, 0x0a, 0x0b, 0x0c, 0x0d, 0x11, 0x12];
 const openBytes = (on: readonly number[]) => Array.from({ length: LEVELS_OPEN_BYTES }, (_, i) => (on.includes(i) ? 1 : 0));
-const LEVEL: SsvRaw = { level: 0x13, score: 4750, levelsOpen: openBytes(OPEN_AT_62500), loadedLevel: 0x13, ready: 1, current: 0, animals: null };
+const LEVEL: SsvRaw = { level: 0x13, score: 4750, levelsOpen: openBytes(OPEN_AT_62500), loadedLevel: 0x13, ready: 1, current: 0, animals: null, cells: null };
 /* the replay at frame 15000: Evo in a dog (31) on Smashing Start, facing 0x40 steps (90°) */
 const DOG: SsvAnimal = { type: 31, x: 1820.5, z: 2470.25, y: 425, yRotation: 0x40, movementMode: 0 };
 const RAM: SsvAnimal = { type: 36, x: 900, z: 1200, y: 600, yRotation: 0, movementMode: 0 };
@@ -236,5 +237,86 @@ describe('Space Station Silicon Valley', () => {
         expect(ssvPack.describeState?.(ssvState({ ...LEVEL, level: 0x24 }, 0))).toEqual(['The intro']);
         const state = ssvState(LEVEL, 0);
         expect(() => ssvPack.describeState?.({ ...state, counters: { score: 1 } })).toThrow(/open levels/);
+    });
+
+    describe('Space Station Silicon Valley power cells', () => {
+        const TABLE = 0x80400000;
+        const CELL_DATA = TABLE + C.OBJECT_POWERCELL_2 * SIZES.ObjectData;
+        /* gObjects with placement n's slot (MAX_OBJECTS - n) set as asked */
+        function objects(slots: ReadonlyArray<{ placement: number; data: number; taken?: boolean; x: number; z: number }>) {
+            const c = console64('NSVE.0');
+            c.write(S.D_801E9EB8 + O['Objects.unk0'], 4, TABLE);
+            for (const s of slots) {
+                const at = S.D_801E9EB8 + O['Objects.objects'] + (C.MAX_OBJECTS - s.placement) * SIZES.Entity;
+                c.write(at + O['Entity.unk16C'], 4, s.data);
+                c.write(at + O['Entity.unk26C'], 1, s.taken ? 1 : 0);
+                c.write(at + O['Entity.waypointStartXPos'], 2, s.x);
+                c.write(at + O['Entity.waypointStartZPos'], 2, s.z);
+            }
+            return c;
+        }
+        const read = (c: ReturnType<typeof console64>) => {
+            const bytes = c.memory.read(BigInt(S.D_801E9EB8), SIZES.Objects);
+            if (!bytes) throw new Error('gObjects reads');
+            return objectsToCells(bytes);
+        };
+
+        it("fingerprints each placement's slot while it holds a power cell not yet taken", () => {
+            const cells = read(
+                objects([
+                    { placement: 0, data: CELL_DATA, x: 1000, z: 2000 },
+                    { placement: 2, data: CELL_DATA, x: -100, z: 3000 },
+                    { placement: 3, data: CELL_DATA, taken: true, x: 50, z: 60 },
+                    { placement: 4, data: CELL_DATA - SIZES.ObjectData, x: 50, z: 60 },
+                    { placement: C.MAX_OBJECTS, data: CELL_DATA, x: 7, z: 8 },
+                ]),
+            );
+            expect(cells).toHaveLength(C.MAX_OBJECTS + 1);
+            expect([cells[0], cells[1], cells[2], cells[3], cells[4], cells[C.MAX_OBJECTS]]).toEqual([
+                cellFingerprint(1000, 2000),
+                0,
+                cellFingerprint(-100, 3000),
+                0,
+                0,
+                cellFingerprint(7, 8),
+            ]);
+            expect(cells.filter(b => b !== 0)).toHaveLength(3);
+        });
+
+        it('fingerprints 1..255, so 0 always means no live cell', () => {
+            for (const [x, z] of [[0, 0], [-1, -1], [32767, -32768], [254, 0], [0, 254]]) expect(cellFingerprint(x ?? 0, z ?? 0)).toBeGreaterThanOrEqual(1);
+            expect(Math.max(...[...Array(300).keys()].map(z => cellFingerprint(0, z)))).toBe(255);
+        });
+
+        it('streams the cells as the level\'s own set, only while the level runs', () => {
+            const cells = Array.from({ length: C.MAX_OBJECTS + 1 }, (_, i) => (i === 5 ? 9 : 0));
+            expect(ssvState({ ...RUNNING, cells }, 0).flagSets).toEqual({ 'cells-level-01': cells });
+            expect(ssvState(LEVEL, 0)).not.toHaveProperty('flagSets');
+            expect(() => ssvState({ ...LEVEL, ready: 0, cells }, 0)).toThrow(/not running/);
+            expect(() => ssvState({ ...RUNNING, cells: [1, 2] }, 0)).toThrow(/2 object slots, not 170/);
+        });
+
+        it('polls the cells from gObjects in a running level', () => {
+            const c = runningLevel();
+            const at = S.D_801E9EB8 + O['Objects.objects'] + (C.MAX_OBJECTS - 7) * SIZES.Entity;
+            c.write(S.D_801E9EB8 + O['Objects.unk0'], 4, TABLE);
+            c.write(at + O['Entity.unk16C'], 4, CELL_DATA);
+            c.write(at + O['Entity.waypointStartXPos'], 2, 640);
+            c.write(at + O['Entity.waypointStartZPos'], 2, 1280);
+            expect(ssvSource.createSession(c.memory)?.poll()?.flagSets?.['cells-level-01']?.[7]).toBe(cellFingerprint(640, 1280));
+            const { memory } = c;
+            const partial = { ...memory, read: (a: bigint, n: number) => (a === BigInt(S.D_801E9EB8) ? null : memory.read(a, n)) };
+            expect(ssvSource.createSession(partial)?.poll()).toBeNull();
+        });
+
+        it('refuses gObjects of the wrong size', () => {
+            expect(() => objectsToCells(new Bytes(new Uint8Array(10)))).toThrow(/10 bytes, not/);
+        });
+
+        it('declares every level\'s cell set and the pin categories', () => {
+            expect(ssvPack.catalogue.flagSets).toContain('cells-level-01');
+            expect(ssvPack.catalogue.flagSets).toHaveLength(31);
+            expect(ssvPack.catalogue.pinCategories?.map(c => c.id)).toEqual(['power-cells', 'teleporters']);
+        });
     });
 });
