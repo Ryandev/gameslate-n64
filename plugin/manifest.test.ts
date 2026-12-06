@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import assets from './assets.js';
 import plugin from './live.js';
 
 interface Manifest {
@@ -27,6 +28,16 @@ describe('plugin manifest', () => {
         for (const input of inputs) {
             expect(input.folders).toContain('~/.local/share/chimera/content/n64');
             expect(input.folders).not.toContain('~/.local/share/chimera/roms/n64');
+        }
+    });
+
+    /* the app lists a game for Build only through its inputs' folders: SM64, Diddy Kong Racing,
+     * Banjo-Kazooie, Conker and DK64 built maps but had none, so players couldn't build them from
+     * the app (2026-12-06) */
+    it('gives every game the assets module builds a ROM input to build from', () => {
+        for (const gameId of assets.extractors.keys()) {
+            const game = manifest.games.find(g => g.id === gameId);
+            expect(game?.inputs?.length ?? 0, gameId).toBeGreaterThan(0);
         }
     });
 

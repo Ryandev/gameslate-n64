@@ -289,6 +289,18 @@
     {
       "id": "super-mario-64",
       "title": "Super Mario 64",
+      "inputs": [
+        {
+          "label": "Your Super Mario 64 (US) ROM: .z64, .v64 or .n64",
+          "folders": [
+            "~/ROMs/n64",
+            "~/roms/n64",
+            "~/Emulation/roms/n64",
+            "~/retrodeck/roms/n64",
+            "~/.local/share/chimera/content/n64"
+          ]
+        }
+      ],
       "builds": [
         {
           "id": "NSME.0",
@@ -299,6 +311,18 @@
     {
       "id": "diddy-kong-racing",
       "title": "Diddy Kong Racing",
+      "inputs": [
+        {
+          "label": "Your Diddy Kong Racing (US) ROM: .z64, .v64 or .n64",
+          "folders": [
+            "~/ROMs/n64",
+            "~/roms/n64",
+            "~/Emulation/roms/n64",
+            "~/retrodeck/roms/n64",
+            "~/.local/share/chimera/content/n64"
+          ]
+        }
+      ],
       "builds": [
         {
           "id": "NDYE.1",
@@ -309,6 +333,18 @@
     {
       "id": "banjo-kazooie",
       "title": "Banjo-Kazooie",
+      "inputs": [
+        {
+          "label": "Your Banjo-Kazooie (US) ROM: .z64, .v64 or .n64",
+          "folders": [
+            "~/ROMs/n64",
+            "~/roms/n64",
+            "~/Emulation/roms/n64",
+            "~/retrodeck/roms/n64",
+            "~/.local/share/chimera/content/n64"
+          ]
+        }
+      ],
       "builds": [
         {
           "id": "NBKE.0",
@@ -341,6 +377,18 @@
     {
       "id": "conkers-bad-fur-day",
       "title": "Conker's Bad Fur Day",
+      "inputs": [
+        {
+          "label": "Your Conker's Bad Fur Day (US) ROM: .z64, .v64 or .n64",
+          "folders": [
+            "~/ROMs/n64",
+            "~/roms/n64",
+            "~/Emulation/roms/n64",
+            "~/retrodeck/roms/n64",
+            "~/.local/share/chimera/content/n64"
+          ]
+        }
+      ],
       "builds": [
         {
           "id": "NFUE.0",
@@ -351,6 +399,18 @@
     {
       "id": "donkey-kong-64",
       "title": "Donkey Kong 64",
+      "inputs": [
+        {
+          "label": "Your Donkey Kong 64 (US) ROM: .z64, .v64 or .n64",
+          "folders": [
+            "~/ROMs/n64",
+            "~/roms/n64",
+            "~/Emulation/roms/n64",
+            "~/retrodeck/roms/n64",
+            "~/.local/share/chimera/content/n64"
+          ]
+        }
+      ],
       "builds": [
         {
           "id": "NDOE.0",
