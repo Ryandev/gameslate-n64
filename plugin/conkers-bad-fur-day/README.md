@@ -71,6 +71,11 @@ panels:
     - **Water zones**: `ZONE_TYPE_CHAR_FLAGS` zones with subTypeData 2 (bank 0x0C entry 5) hold the water at the top of their shape (y + ySize) for whoever is inside, tested as `zone_isOutside` tests it (cylinder, sphere or box, turned and tilted); where zones overlap, the last in the file wins. A zone is a volume, not a surface, so only the floors inside it are drawn as water.
     - **The mesh's surface type 8**: a type 8 ceiling as the nearest ceiling over a floor puts it under water. A type 8 floor with no water prop over it holds the water at the floor itself.
     - Each floor is probed from its middle.
+  - **Objects** (`objects.ts`): the solid objects' triangles, collision map 2 of `level_buildCollisionTris`: doors, lifts, bridges and the level's other props, drawn with the mesh as floors, hazards and walls.
+    - **Which**: objects of both lists whose `object_status & 0x60` is 0 and that aren't `inactive` (the probe skips those until a script turns them on). Status 0x20 isn't in map 2; 0x40 and 0x60 are the water props above.
+    - **Model**: display list 1 or 2 is level model `modelId` of bank 0x04's file; 0 is object model `modelId` of bank 0x03. A grouped object with display list 0 takes its status from `gGroupedObjectDefaults`, read from the game's data segment in the player's ROM (the rzip at `game_us_rzip_ROM_START` + its first word, unpacked to `gLevelAssetLists`; its size is checked against the segment's).
+    - **Material**: the model's material word for each triangle from the first (no header skipped, as `collision_findFloorCore` indexes it), or the object's own; object model 0x71 is a hazard (0xE).
+    - **Place**: scaled, turned by its x, y and z angles (`collision_transformPropTris`, hand-written: the pitch and roll, then the yaw), then moved. Objects with per-frame vertices are placed by `gfx_getObjectModelMtx`, which multiplies out to the same matrix.
   - **Walls**: wall pushes are hand-written assembly this doesn't read, so which faces are drawn as wall lines is a drawing choice: faces within 60° of upright.
   - **One layer a level**: the game tells no rooms apart inside a level.
   - **Heading**: Conker moves along (cos θ, −sin θ) in x/z for his angle θ (`actor_splitVelocity`), so the arrow points 90° − θ from up.
@@ -101,9 +106,8 @@ panels:
 - **The map hasn't been seen live**: the heading's zero and the entrances are checked against the ROM only.
 - **Water a script turns on later** isn't drawn: a water prop or zone that is inactive when the level loads is left out, as the game leaves it out until then. Water props that move or wave are drawn where the level places them. Ceilings come from the mesh only: the game also takes them from props and objects, which can cancel a type 8 ceiling's water.
 - **Water props the US ROM doesn't have are refused**, not guessed at: one with an object model (bank 0x03), one turned, one that reaches past its cull radius, and water in a gate zone.
-- **Objects** (level display list 2: props, doors, bridges) aren't drawn.
+- **Objects are drawn where the level places them**: a door that swings, a platform that moves or an object the game removes is drawn as the level starts, and one a script turns on later isn't drawn. Their ceilings don't shut water props out (the mesh's do). One US object reaches past the cull radius its record presets, so the game may not find its far parts; it's drawn whole.
 - **Places without a map**: the multiplayer Arena (level 42) and the cut or test levels the ROM has no models for (the molehole, the war zone, the missile silo and others).
-- **The barn's entrance 3** has no floor under it.
 - Chapters reached, the save's progress and the context-sensitive pad are not read.
 - In multiplayer only P1 is read: no rivals, scores or teams.
 - **Cash during cutscenes and the Heist**: the HUD's other cash figures aren't followed. During a cutscene it counts from `gCutsceneCashOffset`, and while the Heist's tasks 82 and 83 run it scales by their progress. The HUD also hides tails until task CA when a save slot is in use. In those windows the phone shows the stored score and tails.
@@ -113,8 +117,9 @@ panels:
 
 - `source.test.ts` drives the decoder with synthetic memory laid out by `addresses.ts`.
 - `map.test.ts` pins the asset table, the display-list walker, the spawn points and the drawing on hand-made bytes, and the extractor's refusals.
+- `objects.test.ts` pins where an object's vertex lands (each angle, the order they turn, scale before turn), which objects are solid (status, `inactive`, the grouped defaults), their models and materials, and the game data segment's read, on hand-made bytes.
 - `water.test.ts` pins the object and zone records, which objects and zones hold water, whether each zone shape holds a point (turns, tilts and the s16 truncation), and the water height (props, ceilings, surface type 8, zones) on hand-made bytes.
-  - **With `CONKER_ROM` set** to a US dump, it builds every place from the ROM: 53 maps in about a second. Water is drawn in the harbour, outside the molehole and in the training area, each wet by two of the decomp's sources (the harbour's camera hook for Conker in water, `prop_animateWaveMesh`'s harbour and molehole modes, `actor_applyWaterCurrent`'s current, Rare's task name `TRAINING_WATERFALL_CASH`), and none inside the volcano or in the flame tunnel. 410 of the 411 spawn points lie over a drawn floor, and 367 stand on one (no more than 60 units above it), as the projection check.
+  - **With `CONKER_ROM` set** to a US dump, it builds every place from the ROM: 53 maps in about a second. Water is drawn in the harbour, outside the molehole and in the training area, each wet by two of the decomp's sources (the harbour's camera hook for Conker in water, `prop_animateWaveMesh`'s harbour and molehole modes, `actor_applyWaterCurrent`'s current, Rare's task name `TRAINING_WATERFALL_CASH`), and none inside the volcano or in the flame tunnel. All 411 spawn points lie over a drawn floor, and 378 stand on one (no more than 60 units above it), as the projection check. The objects lift that from 367 on the mesh alone: the barn's entrance 3, over no mesh floor, stands 8 units over an object, and both object lists add some.
 - **Run on 2026-12-03** (RetroArch 1.22.2 + mupen64plus-next on the dev machine, the US ROM, driven over the network RetroPad, RAM read with `READ_CORE_MEMORY`):
   - **The menus**: the front-end table (level 33) and the front end (level 29) read `menu`. Starting a game read `loading` while `gLevelChangeRequest` was set.
   - **The opening**: the throne room's opening cutscene (level 24) read `cutscene` there.

@@ -4,6 +4,7 @@ import { peekBuildId, readRom, romOrder, toBigEndian } from '../rom.js';
 import { hasLevelModels, levelReader, type ConkerLevelData } from './level-reader.js';
 import { LEVELS, type ConkerLevel } from './levels.js';
 import { levelToLocation } from './map.js';
+import { groupedDefaults } from './objects.js';
 import { assetTree, type RomRead } from './rom-table.js';
 
 /*
@@ -45,13 +46,16 @@ export function mappedLevels(read: RomRead): ConkerLevel[] {
     return LEVELS.filter(l => MAPPED_KINDS.has(l.kind) && hasLevelModels(tree, l.id));
 }
 
+/** The levels of a US ROM, objects included. */
+const romLevels = (read: RomRead) => levelReader(assetTree(read), groupedDefaults(read));
+
 /** One extractor per run: it keeps the ROM between levels. */
 export function conkerExtractor(): AssetExtractor {
     let cached: { file: InputFile; level: (id: number) => ConkerLevelData } | null = null;
     const levelOf = (inputs: readonly InputFile[]) => {
         const file = inputs.find(f => peekBuildId(f) === CONKER_US);
         if (!file) throw new Error("no Conker's Bad Fur Day (US) ROM in the chosen files");
-        if (cached?.file !== file) cached = { file, level: levelReader(assetTree(bytesRead(readRom(file).bytes))) };
+        if (cached?.file !== file) cached = { file, level: romLevels(bytesRead(readRom(file).bytes)) };
         return cached.level;
     };
     return {

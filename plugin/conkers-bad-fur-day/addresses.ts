@@ -16,6 +16,8 @@ export const SYMBOLS = {
     gIsMultiplayer: 0x800be616,
     gMatchState: 0x800d2138,
     movement_obj: 0x800cc2d0,
+    gLevelAssetLists: 0x80082b20,
+    gGroupedObjectDefaults: 0x800a26c0,
 } as const;
 
 export const OFFSETS = {
@@ -61,6 +63,8 @@ export const OFFSETS = {
     "TriggerZone.kind": 0x15,
     "TriggerZone.flags": 0x16,
     "TriggerZone.subTypeData": 0x17,
+    "ObjectSpawn.material": 0x38,
+    "GroupedObjectDefaults.flags": 0x8,
 } as const;
 
 export const SIZES = {
@@ -72,6 +76,7 @@ export const SIZES = {
     Vtx: 0x10,
     ObjectSpawn: 0x44,
     TriggerZone: 0x34,
+    GroupedObjectDefaults: 0xc,
 } as const;
 
 export const CONSTANTS = {
@@ -154,4 +159,5 @@ export const CONSTANTS = {
     ZONE_AREA_BOX: 2,
     ZONE_AREA_GATE: 3,
     ROM_BANK_0B: 11,
+    ROM_BANK_03: 3,
 } as const;

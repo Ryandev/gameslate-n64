@@ -25,7 +25,7 @@ export type Vec3 = readonly [number, number, number];
 
 export interface ConkerTriangle {
     corners: readonly [Vec3, Vec3, Vec3];
-    /** the material word (map 0), or null where the game has none (map 1) */
+    /** the material word (map 0, or an object's in map 2), or null where the game has none (map 1) */
     material: number | null;
 }
 
@@ -126,4 +126,21 @@ export function modelTriangles(asset: Uint8Array, kind: 'mesh' | 'hidden'): Conk
     const first = materials + MESH_MATERIAL_HEADER_WORDS * WORD;
     if (materials < 0 || first + triangles.length * WORD > asset.length) throw new Error(`model: ${triangles.length} materials from ${first} run past the model's ${asset.length} bytes`);
     return triangles.map((t, i) => ({ corners: corners(t), material: v.getUint32(first + i * WORD) }));
+}
+
+/**
+ * The triangles of an object's model (collision map 2), in the model's own frame, each with the
+ * material the floor probe gives it: the model's material word for that triangle, counted from the
+ * object's first triangle with no header skipped (`materials[triIndex - firstTri]`,
+ * collision_findFloorCore), or the object's own material (`floorHitAttrib`) for a model without
+ * materials.
+ */
+export function objectModelTriangles(asset: Uint8Array, objectMaterial: number): ConkerTriangle[] {
+    const triangles = displayListTriangles(asset);
+    const corners = (t: readonly [number, number, number]) => [corner(asset, t[0]), corner(asset, t[1]), corner(asset, t[2])] as const;
+    const v = viewOf(asset);
+    const materials = v.getInt32(O['ModelAsset.materials']);
+    if (materials === 0) return triangles.map(t => ({ corners: corners(t), material: objectMaterial }));
+    if (materials < 0 || materials + triangles.length * WORD > asset.length) throw new Error(`model: ${triangles.length} materials from ${materials} run past the model's ${asset.length} bytes`);
+    return triangles.map((t, i) => ({ corners: corners(t), material: v.getUint32(materials + i * WORD) }));
 }

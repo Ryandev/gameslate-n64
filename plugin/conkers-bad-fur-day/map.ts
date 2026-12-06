@@ -8,7 +8,8 @@ import type { WaterSurface } from './water.js';
 
 /*
  * A Conker level, drawn from above (world x right, z down) from the triangles Conker collides
- * with (collision.ts). The floor probe stands on a triangle facing up, cross(v1 − v0, v2 − v0)
+ * with (collision.ts) and the solid objects' (objects.ts), drawn alike: Conker stands on a bridge or
+ * a lift as on the ground. The floor probe stands on a triangle facing up, cross(v1 − v0, v2 − v0)
  * with a y of at least 0 (collision_isHitFacingUp), and takes one facing down as a ceiling. An
  * upright face (a y of exactly 0) is drawn as a wall on purpose, not filled as a floor:
  * floors are drawn in four height bands by rank, low to high so a ledge sits over the ground
@@ -77,10 +78,13 @@ export function surfaceKind(t: ConkerTriangle): Exclude<ConkerSurfaceKind, 'wate
 
 const middle = ([a, b, c]: ConkerTriangle['corners']): Vec3 => [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3];
 
-/** The surfaces of a level's triangles, those with no area left out: a floor under water is water. */
-export function levelSurfaces(triangles: readonly ConkerTriangle[], water: readonly WaterSurface[]): ConkerSurface[] {
+/**
+ * The surfaces of a level's mesh triangles and its objects', those with no area left out: a floor
+ * under water is water. Only the mesh's ceilings shut water props out (under-water.ts).
+ */
+export function levelSurfaces(triangles: readonly ConkerTriangle[], water: readonly WaterSurface[], objects: readonly ConkerTriangle[]): ConkerSurface[] {
     const ceilings = triangles.filter(facesDown);
-    return triangles.flatMap((t): ConkerSurface[] => {
+    return [...triangles, ...objects].flatMap((t): ConkerSurface[] => {
         const kind = surfaceKind(t);
         if (kind === 'floor') {
             const at = middle(t.corners);
@@ -157,7 +161,7 @@ const entranceLandmarks = (spawns: readonly SpawnPoint[]): MapLandmark[] =>
 
 /** A level's floorplan and its location, one layer for the whole level. */
 export function levelToLocation(place: { id: string; name: string }, level: ConkerLevelData): { drawing: FloorplanDrawing; location: ConkerLocation } {
-    const shown = levelSurfaces(level.triangles, level.water).filter(s => s.kind !== 'ceiling');
+    const shown = levelSurfaces(level.triangles, level.water, level.objects).filter(s => s.kind !== 'ceiling');
     if (!shown.some(s => s.kind !== 'wall')) throw new Error(`${place.id}: no floor to draw`);
     const p = projectionFor([
         ...shown.flatMap(s => s.corners.map(plain)),

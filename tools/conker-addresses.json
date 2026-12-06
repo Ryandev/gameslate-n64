@@ -45,7 +45,9 @@
     "gCutsceneStates",
     "gIsMultiplayer",
     "gMatchState",
-    "movement_obj"
+    "movement_obj",
+    "gLevelAssetLists",
+    "gGroupedObjectDefaults"
   ],
   "offsets": [
     "Actor.xpos",
@@ -89,7 +91,9 @@
     "TriggerZone.inactive",
     "TriggerZone.kind",
     "TriggerZone.flags",
-    "TriggerZone.subTypeData"
+    "TriggerZone.subTypeData",
+    "ObjectSpawn.material",
+    "GroupedObjectDefaults.flags"
   ],
   "sizes": [
     "Actor",
@@ -99,7 +103,8 @@
     "SpawnPoint",
     "Vtx",
     "ObjectSpawn",
-    "TriggerZone"
+    "TriggerZone",
+    "GroupedObjectDefaults"
   ],
   "expectSizes": {
     "Actor": "0x32C",
@@ -109,7 +114,8 @@
     "SpawnPoint": "0x18",
     "Vtx": "0x10",
     "ObjectSpawn": "0x44",
-    "TriggerZone": "0x34"
+    "TriggerZone": "0x34",
+    "GroupedObjectDefaults": "0xC"
   },
   "constants": {
     "LEVEL_W1_BULL_PADDOCK": "LEVEL_W1_BULL_PADDOCK",
@@ -190,6 +196,7 @@
     "ZONE_AREA_SPHERE": "ZONE_AREA_SPHERE",
     "ZONE_AREA_BOX": "ZONE_AREA_BOX",
     "ZONE_AREA_GATE": "ZONE_AREA_GATE",
-    "ROM_BANK_0B": "ROM_BANK_0B"
+    "ROM_BANK_0B": "ROM_BANK_0B",
+    "ROM_BANK_03": "ROM_BANK_03"
   }
 }

@@ -40,6 +40,8 @@ export interface ObjectSpawn {
     cullRadiusXZ: number;
     flags: number;
     inactive: number;
+    /** the collision material of an object model without per-triangle materials */
+    material: number;
 }
 
 export interface TriggerZone {
@@ -95,6 +97,7 @@ export function readObjectSpawns(file: Uint8Array): ObjectSpawn[] {
         cullRadiusXZ: v.getUint16(at + O['ObjectSpawn.cullRadiusXZ']),
         flags: v.getUint8(at + O['ObjectSpawn.flags']),
         inactive: v.getUint8(at + O['ObjectSpawn.inactive']),
+        material: v.getInt32(at + O['ObjectSpawn.material']),
     }));
 }
 

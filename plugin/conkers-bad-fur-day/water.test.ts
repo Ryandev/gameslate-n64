@@ -53,7 +53,7 @@ const EDGE_ON: Vec3[] = [
 
 describe('object and zone records (level_spawnObjects, zone_loadObjects)', () => {
     it('reads every field of an object record', () => {
-        const o: ObjectSpawn = { pos: [-1, 2, -3], rot: [4, -5, 6], scale: [1.5, 2, 0.5], displayList: 2, modelId: 7, cullRadiusXZ: 900, flags: 0x41, inactive: 1 };
+        const o: ObjectSpawn = { pos: [-1, 2, -3], rot: [4, -5, 6], scale: [1.5, 2, 0.5], displayList: 2, modelId: 7, cullRadiusXZ: 900, flags: 0x41, inactive: 1, material: -0x1234567 };
         expect(readObjectSpawns(concat([objectBytes(OBJECT), objectBytes(o)]))).toEqual([OBJECT, o]);
     });
 

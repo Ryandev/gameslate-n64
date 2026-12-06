@@ -1,6 +1,7 @@
 /*! Derived from sholdee/conker-decomp (MIT, Copyright (c) 2026 sholdee); see THIRD_PARTY_NOTICES.md */
 import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
 import { modelTriangles, type ConkerTriangle } from './collision.js';
+import { objectTriangles, type GroupedDefaults } from './objects.js';
 import { fileEntries, type AssetTree } from './rom-table.js';
 import { propWater, readObjectSpawns, readTriggerZones, zoneWater, type WaterSurface } from './water.js';
 
@@ -17,6 +18,7 @@ import { propWater, readObjectSpawns, readTriggerZones, zoneWater, type WaterSur
  *   models for has one (the ROM-gated test).
  * - the water props and zones (water.ts): level_spawnObjects reads bank 0x0B's file for the level and
  *   bank 0x0C's entry 2, zone_loadObjects bank 0x0C's entry 5. A missing file gives the game none.
+ * - the same two object lists' solid collision, level_buildCollisionTris' map 2 (objects.ts).
  */
 
 export interface SpawnPoint {
@@ -29,6 +31,8 @@ export interface SpawnPoint {
 export interface ConkerLevelData {
     /** map 0's triangles with their materials, then map 1's */
     triangles: ConkerTriangle[];
+    /** map 2's solid triangles: the objects', placed in the level, with their materials */
+    objects: ConkerTriangle[];
     spawns: SpawnPoint[];
     /** the water props' and water zones' surfaces */
     water: WaterSurface[];
@@ -50,8 +54,8 @@ export function readSpawnPoints(file: Uint8Array): SpawnPoint[] {
     });
 }
 
-/** A reader of the ROM's levels by `enum LevelId`. */
-export function levelReader(tree: AssetTree): (level: number) => ConkerLevelData {
+/** A reader of the ROM's levels by `enum LevelId`, with the grouped objects' defaults from its game data. */
+export function levelReader(tree: AssetTree, groupedDefaults: GroupedDefaults): (level: number) => ConkerLevelData {
     return level => {
         const models = tree.file(C.ROM_BANK_04, level);
         if (!models) throw new Error(`level ${level} has no level models`);
@@ -65,12 +69,16 @@ export function levelReader(tree: AssetTree): (level: number) => ConkerLevelData
         const ungrouped = tree.file(C.ROM_BANK_0B, level);
         const grouped = tree.file(C.ROM_BANK_0C, level, GROUPED_OBJECTS_ENTRY);
         const zones = tree.file(C.ROM_BANK_0C, level, ZONES_ENTRY);
+        const ungroupedObjects = ungrouped ? readObjectSpawns(ungrouped) : [];
+        const groupedObjects = grouped ? readObjectSpawns(grouped) : [];
+        const objectModels = { level: entries, object: (id: number) => tree.file(C.ROM_BANK_03, id), grouped: groupedDefaults };
         return {
             triangles: [...modelTriangles(mesh, 'mesh'), ...(hidden ? modelTriangles(hidden, 'hidden') : [])],
+            objects: [...objectTriangles(ungroupedObjects, 'ungrouped', objectModels), ...objectTriangles(groupedObjects, 'grouped', objectModels)],
             spawns: readSpawnPoints(spawns),
             water: [
-                ...(ungrouped ? propWater(readObjectSpawns(ungrouped), 'ungrouped', entries) : []),
-                ...(grouped ? propWater(readObjectSpawns(grouped), 'grouped', entries) : []),
+                ...propWater(ungroupedObjects, 'ungrouped', entries),
+                ...propWater(groupedObjects, 'grouped', entries),
                 ...(zones ? zoneWater(readTriggerZones(zones)) : []),
             ],
         };

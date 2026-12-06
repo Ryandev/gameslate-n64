@@ -9,45 +9,21 @@ import { displayListTriangles, modelTriangles, type ConkerTriangle, type Vec3 } 
 import { levelReader, readSpawnPoints, type ConkerLevelData, type SpawnPoint } from './level-reader.js';
 import { LEVELS } from './levels.js';
 import { levelSurfaces, levelToLocation, surfaceKind, type ConkerSurface } from './map.js';
+import { groupedDefaults, type GroupedDefaults } from './objects.js';
 import { assetTree, fileEntries, US_BANK_COUNT, US_ROOT_TABLE, type RomRead } from './rom-table.js';
 import type { WaterSurface } from './water.js';
+import { concat, ENDDL, modelBytes, objectModelBytes, OTHER, readOf, rzip, tri1, tri2, u32s, vtx } from './model-bytes.js';
 import { OBJECT, objectBytes, ZONE, zoneBytes } from './water-bytes.js';
 
 const ZONE_BOX = (C.ZONE_TYPE_CHAR_FLAGS << 2) | C.ZONE_AREA_BOX;
 
 /* ---------- hand-made bytes ---------- */
 
-const concat = (parts: readonly Uint8Array[]) => {
-    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-    let at = 0;
-    for (const p of parts) {
-        out.set(p, at);
-        at += p.length;
-    }
-    return out;
-};
-
-const u32s = (...ws: number[]) => {
-    const out = new Uint8Array(ws.length * 4);
-    ws.forEach((w, i) => new DataView(out.buffer).setUint32(i * 4, w >>> 0));
-    return out;
-};
-
-const readOf =
-    (bytes: Uint8Array): RomRead =>
-    (offset, length) => {
-        if (offset < 0 || offset + length > bytes.length) throw new Error(`past the ROM: ${length} at ${offset}`);
-        return bytes.subarray(offset, offset + length);
-    };
-
 const file = (name: string, bytes: Uint8Array) => ({
     name,
     size: bytes.length,
     read: (offset: number, length: number) => bytes.subarray(offset, offset + length),
 });
-
-/** An rzip as the game stores it: the unpacked size (BE), then raw DEFLATE. */
-const rzip = (bytes: Uint8Array, size = bytes.length) => concat([u32s(size), new Uint8Array(zlib.deflateRawSync(bytes))]);
 
 const STORED = 0;
 const RZIP = 1 << 28;
@@ -83,33 +59,6 @@ function fileTableBytes(entries: readonly (Uint8Array | null)[]): Uint8Array {
         offset += e?.length ?? 0;
     });
     return concat([head, ...entries.map(e => e ?? new Uint8Array())]);
-}
-
-/* display list commands, encoded by hand (collision.ts names each field) */
-const vtx = (first: number, count: number, vertex: number) => u32s((0x01 << 24) | (count << 12) | ((first + count) * 2), 0x01000000 | (vertex * SIZES.Vtx));
-const tri1 = (a: number, b: number, c: number) => u32s((0x05 << 24) | (a * 2) << 16 | (b * 2) << 8 | (c * 2), 0);
-const tri2 = (a: number, b: number, c: number, d: number, e: number, f: number) =>
-    u32s((0x06 << 24) | ((a * 2) << 16) | ((b * 2) << 8) | (c * 2), ((d * 2) << 16) | ((e * 2) << 8) | (f * 2));
-const ENDDL = u32s(0xdf000000, 0);
-const OTHER = u32s(0xe7000000, 0);
-
-/** A ModelAsset: the 0x28-byte header, the vertices, the display list, then (for a mesh) the materials. */
-function modelBytes(vertices: readonly Vec3[], dl: readonly Uint8Array[], materials: readonly number[] | null = null): Uint8Array {
-    const head = new Uint8Array(0x28);
-    const verts = new Uint8Array(vertices.length * SIZES.Vtx);
-    vertices.forEach(([x, y, z], i) => {
-        const v = new DataView(verts.buffer);
-        v.setInt16(i * SIZES.Vtx, x);
-        v.setInt16(i * SIZES.Vtx + 2, y);
-        v.setInt16(i * SIZES.Vtx + 4, z);
-    });
-    const list = concat(dl);
-    const dlAt = head.length + verts.length;
-    const hv = new DataView(head.buffer);
-    hv.setInt32(0, dlAt);
-    const mats = materials ? u32s(0x3a000000, 5, ...materials) : new Uint8Array();
-    if (materials) hv.setInt32(0x10, dlAt + list.length);
-    return concat([head, verts, list, mats]);
 }
 
 /* ---------- the asset tree (rom-table.ts) ---------- */
@@ -284,8 +233,8 @@ interface LevelSpec {
     zones?: Uint8Array;
 }
 
-/** The root table's banks for these levels: models in bank 0x04, objects in 0x0B, placement in 0x0C (entries 2, 5 and 6). */
-function rootBanks(levels: ReadonlyMap<number, LevelSpec>): Node[] {
+/** The root table's banks for these levels: object models in bank 0x03, level models in 0x04, objects in 0x0B, placement in 0x0C (entries 2, 5 and 6). */
+function rootBanks(levels: ReadonlyMap<number, LevelSpec>, objectModels: readonly (Uint8Array | null)[]): Node[] {
     const count = C.LEVEL_COUNT;
     const models: Node[] = Array.from({ length: count }, (_, id) => {
         const m = levels.get(id)?.models;
@@ -298,17 +247,20 @@ function rootBanks(levels: ReadonlyMap<number, LevelSpec>): Node[] {
         return Array.from({ length: 12 }, (_, entry): Node => entries[entry] ?? null);
     });
     const objects: Node[] = Array.from({ length: count }, (_, id) => levels.get(id)?.objects ?? null);
-    const banks: Readonly<Record<number, Node[]>> = { [C.ROM_BANK_04]: models, [C.ROM_BANK_0B]: objects, [C.ROM_BANK_0C]: placement };
+    const banks: Readonly<Record<number, Node[]>> = { [C.ROM_BANK_03]: [...objectModels], [C.ROM_BANK_04]: models, [C.ROM_BANK_0B]: objects, [C.ROM_BANK_0C]: placement };
     return Array.from({ length: US_BANK_COUNT }, (_, bank): Node => banks[bank] ?? null);
 }
 
-const treeOf = (levels: ReadonlyMap<number, LevelSpec>) => assetTree(readOf(tableBytes(rootBanks(levels))), 0);
+/* grouped objects' defaults with status 0x20, which level_buildCollisionTris leaves out of map 2 */
+const NO_GROUPED: GroupedDefaults = () => 0x21;
+
+const treeOf = (levels: ReadonlyMap<number, LevelSpec>, objectModels: readonly (Uint8Array | null)[] = [null]) => assetTree(readOf(tableBytes(rootBanks(levels, objectModels))), 0);
 
 describe('levels from the ROM (level_loadModels, player_loadSpawnPoints)', () => {
     const PADDOCK = C.LEVEL_W1_BULL_PADDOCK;
 
     it("collides with the mesh (model 0) and the hidden collision (model 3), and reads the spawn points", () => {
-        const read = levelReader(treeOf(new Map([[PADDOCK, { models: [groundMesh([0x0e, 0x01]), null, groundMesh(), hiddenStep()], spawns: spawnBytes([[500, 0, 500], [10, 100, 10]]) }]])));
+        const read = levelReader(treeOf(new Map([[PADDOCK, { models: [groundMesh([0x0e, 0x01]), null, groundMesh(), hiddenStep()], spawns: spawnBytes([[500, 0, 500], [10, 100, 10]]) }]])), NO_GROUPED);
         const level = read(PADDOCK);
         expect(level.triangles.map(t => [t.corners[0][1], t.material])).toEqual([
             [0, 0x0e],
@@ -323,17 +275,17 @@ describe('levels from the ROM (level_loadModels, player_loadSpawnPoints)', () =>
 
     it('reads a level with no model 3 as the mesh alone', () => {
         const spawns = spawnBytes([[500, 0, 500]]);
-        expect(levelReader(treeOf(new Map([[PADDOCK, { models: [groundMesh()], spawns }]])))(PADDOCK).triangles).toHaveLength(2);
-        expect(levelReader(treeOf(new Map([[PADDOCK, { models: [groundMesh(), null, null, null], spawns }]])))(PADDOCK).triangles).toHaveLength(2);
+        expect(levelReader(treeOf(new Map([[PADDOCK, { models: [groundMesh()], spawns }]])), NO_GROUPED)(PADDOCK).triangles).toHaveLength(2);
+        expect(levelReader(treeOf(new Map([[PADDOCK, { models: [groundMesh(), null, null, null], spawns }]])), NO_GROUPED)(PADDOCK).triangles).toHaveLength(2);
     });
 
     it("refuses a level without spawn points: the game's fallback isn't the level's own", () => {
-        expect(() => levelReader(treeOf(new Map([[PADDOCK, { models: [groundMesh()] }]])))(PADDOCK)).toThrow(/level 0 has no spawn points \(bank 0x0C entry 6\)/);
-        expect(() => levelReader(treeOf(new Map([[PADDOCK, { models: [groundMesh()], spawns: null }]])))(PADDOCK)).toThrow(/level 0 has no spawn points/);
+        expect(() => levelReader(treeOf(new Map([[PADDOCK, { models: [groundMesh()] }]])), NO_GROUPED)(PADDOCK)).toThrow(/level 0 has no spawn points \(bank 0x0C entry 6\)/);
+        expect(() => levelReader(treeOf(new Map([[PADDOCK, { models: [groundMesh()], spawns: null }]])), NO_GROUPED)(PADDOCK)).toThrow(/level 0 has no spawn points/);
     });
 
     it('refuses a level without models or without a mesh', () => {
-        const read = levelReader(treeOf(new Map([[PADDOCK, { models: [null, groundMesh()] }]])));
+        const read = levelReader(treeOf(new Map([[PADDOCK, { models: [null, groundMesh()] }]])), NO_GROUPED);
         expect(() => read(C.LEVEL_W1_BARN_INSIDE)).toThrow(/level 1 has no level models/);
         expect(() => read(PADDOCK)).toThrow(/level 0 has no level mesh/);
     });
@@ -347,6 +299,7 @@ describe('levels from the ROM (level_loadModels, player_loadSpawnPoints)', () =>
                     [C.LEVEL_W1_BARN_INSIDE, { models: [groundMesh()], spawns: spawnBytes([[500, 0, 500]]), grouped: objectBytes({ ...water, displayList: 0 }) }],
                 ]),
             ),
+            NO_GROUPED,
         );
         expect(read(PADDOCK).water.map(w => [w.source, w.source === 'prop' ? w.outline[0][1] : w.surface])).toEqual([
             ['prop', 10],
@@ -356,6 +309,40 @@ describe('levels from the ROM (level_loadModels, player_loadSpawnPoints)', () =>
             ['zone', -100],
         ]);
         expect(read(C.LEVEL_W1_BARN_INSIDE).water).toEqual([]);
+    });
+
+    it("reads the solid objects of both lists, placed, with level models from bank 0x04's file and object models from bank 0x03", () => {
+        const pad = (y: number) =>
+            objectModelBytes(
+                [
+                    [0, y, 0],
+                    [0, y, 100],
+                    [100, y, 0],
+                ],
+                [vtx(0, 3, 0), tri1(0, 1, 2), ENDDL],
+            );
+        const solid = { ...OBJECT, flags: 0x01 };
+        const grouped = (id: number) => (id === 1 ? 0x01 : 0x21);
+        const read = levelReader(
+            treeOf(
+                new Map([
+                    [
+                        PADDOCK,
+                        {
+                            models: [groundMesh(), null, null, null, pad(5)],
+                            spawns: spawnBytes([[500, 0, 500]]),
+                            objects: concat([objectBytes({ ...solid, modelId: 4, pos: [0, 10, 0] }), objectBytes({ ...solid, modelId: 4, flags: 0x21 })]),
+                            grouped: concat([objectBytes({ ...solid, displayList: 0, modelId: 1, pos: [0, 20, 0] }), objectBytes({ ...solid, displayList: 0, modelId: 0 }), objectBytes({ ...solid, displayList: 2, modelId: 4, pos: [0, 30, 0] })]),
+                        },
+                    ],
+                ]),
+                [pad(0), pad(7)],
+            ),
+            grouped,
+        );
+        const level = read(PADDOCK);
+        expect(level.objects.map(t => t.corners[0][1])).toEqual([15, 27, 35]);
+        expect(level.triangles).toHaveLength(2);
     });
 
     it('refuses a spawn file of part of a record', () => {
@@ -401,7 +388,7 @@ describe('what each triangle is on the map', () => {
     });
 
     it('leaves out triangles with no area', () => {
-        expect(levelSurfaces([tri(UP), tri([[0, 0, 0], [0, 0, 0], [5, 0, 0]])], []).map(s => s.kind)).toEqual(['floor']);
+        expect(levelSurfaces([tri(UP), tri([[0, 0, 0], [0, 0, 0], [5, 0, 0]])], [], []).map(s => s.kind)).toEqual(['floor']);
     });
 });
 
@@ -414,7 +401,7 @@ const flat = (y: number, at = 0, material = 0): ConkerTriangle =>
         ],
         material,
     );
-const level = (triangles: ConkerTriangle[], spawns: SpawnPoint[] = [], water: WaterSurface[] = []): ConkerLevelData => ({ triangles, spawns, water });
+const level = (triangles: ConkerTriangle[], spawns: SpawnPoint[] = [], water: WaterSurface[] = [], objects: ConkerTriangle[] = []): ConkerLevelData => ({ triangles, objects, spawns, water });
 const BANDS = ['#3b3a2e', '#545240', '#6e6b52', '#8a8667'];
 const HAZARD = '#b4432f';
 const WATER_FILL = '#2f6f9f';
@@ -519,7 +506,7 @@ describe("a Conker level's map (map.ts)", () => {
 
     it('draws a floor over a water prop as ground, and one under it as water, unless a ceiling between shuts the prop out', () => {
         const surface: WaterSurface = { source: 'prop', outline: [[0, 50, 0], [0, 50, 100], [100, 50, 0]] };
-        const kinds = (triangles: ConkerTriangle[]) => levelSurfaces(triangles, [surface]).map(s => s.kind);
+        const kinds = (triangles: ConkerTriangle[]) => levelSurfaces(triangles, [surface], []).map(s => s.kind);
         expect(kinds([flat(100)])).toEqual(['floor']);
         expect(kinds([flat(0)])).toEqual(['water']);
         /* facesDown: a face down at 60 is over the floor and under nothing; at 40 it shuts out the prop at 50 */
@@ -531,7 +518,7 @@ describe("a Conker level's map (map.ts)", () => {
 
     it('keeps a hazard under water a hazard', () => {
         const surface: WaterSurface = { source: 'prop', outline: [[0, 50, 0], [0, 50, 100], [100, 50, 0]] };
-        expect(levelSurfaces([flat(0, 0, 0xe)], [surface]).map(s => s.kind)).toEqual(['hazard']);
+        expect(levelSurfaces([flat(0, 0, 0xe)], [surface], []).map(s => s.kind)).toEqual(['hazard']);
     });
 
     it('draws a level whose only floor is water', () => {
@@ -541,11 +528,34 @@ describe("a Conker level's map (map.ts)", () => {
 
         it("draws a type 8 floor as water, and a zone only through the floors it holds: it's a volume, not a surface", () => {
         const deep: WaterSurface = { source: 'zone', zone: { ...ZONE, kind: ZONE_BOX, pos: [50, -100, 50], size: [200, 170, 200] }, surface: 70 };
-        const kinds = (water: WaterSurface[], material = 0) => levelSurfaces([flat(0, 0, material), flat(0, 900)], water).map(s => s.kind);
+        const kinds = (water: WaterSurface[], material = 0) => levelSurfaces([flat(0, 0, material), flat(0, 900)], water, []).map(s => s.kind);
         expect(kinds([], 8)).toEqual(['water', 'floor']);
         expect(kinds([deep])).toEqual(['water', 'floor']);
         const { drawing: d } = levelToLocation({ id: 'x', name: 'X' }, level([flat(0, 900)], [], [deep]));
         expect(d.layers.map(l => l.fill)).toEqual([BANDS[0]]);
+    });
+
+    it("draws the objects' floors with the mesh's, by height, hazards and walls alike, and bounds the drawing by them", () => {
+        const objects = [flat(300, 0, 0x0e), flat(200), tri([[0, 0, 0], [100, 0, 0], [0, 100, 0]]), tri(DOWN)];
+        const { drawing: d } = levelToLocation({ id: 'x', name: 'X' }, level([flat(0), flat(100)], [], [], objects));
+        expect(d.layers.map(l => [l.fill ?? l.stroke, l.paths.length])).toEqual([
+            [BANDS[0], 1],
+            [BANDS[1], 1],
+            [BANDS[2], 1],
+            [HAZARD, 1],
+            ['#e2e8f0', 1],
+        ]);
+        const alone = levelToLocation({ id: 'x', name: 'X' }, level([flat(0)])).drawing;
+        const far = level([flat(0)], [], [], [tri([[0, 0, 5000], [0, 0, 5100], [100, 0, 5000]])]);
+        expect(levelToLocation({ id: 'x', name: 'X' }, far).drawing.height).toBeGreaterThan(alone.height);
+    });
+
+    it("draws an object's floor under water as water, but lets no object ceiling shut a water prop out", () => {
+        const surface: WaterSurface = { source: 'prop', outline: [[0, 50, 0], [0, 50, 100], [100, 50, 0]] };
+        const lid = tri([[0, 30, 0], [100, 30, 0], [0, 30, 100]]);
+        expect(levelSurfaces([], [surface], [flat(0), flat(90)]).map(s => s.kind)).toEqual(['water', 'floor']);
+        expect(levelSurfaces([lid], [surface], [flat(0)]).map(s => s.kind)).toEqual(['ceiling', 'floor']);
+        expect(levelSurfaces([], [surface], [lid, flat(0)]).map(s => s.kind)).toEqual(['ceiling', 'water']);
     });
 
     it('refuses a level with no floor', () => {
@@ -557,7 +567,7 @@ describe("a Conker level's map (map.ts)", () => {
 
 /** A z64 ROM with this header and an asset tree at the US root's place. */
 function romWith(levels: ReadonlyMap<number, LevelSpec>, code = 'NFUE', version = 0): Uint8Array {
-    const tree = tableBytes(rootBanks(levels));
+    const tree = tableBytes(rootBanks(levels, [null]));
     /* a dump is whole words */
     const rom = new Uint8Array(US_ROOT_TABLE + Math.ceil(tree.length / 4) * 4);
     new DataView(rom.buffer).setUint32(0, 0x80371240);
@@ -656,8 +666,8 @@ describe("the Conker's Bad Fur Day extractor", () => {
  * committed: the spawn points and heights below are read from the ROM in the test.
  */
 const ROM_PATH = process.env.CONKER_ROM;
-/* inside the barn, spawn point 3 has no floor under it (README, Known Gaps) */
-const NOTHING_UNDER: ReadonlySet<string> = new Set(['barn-inside:3']);
+/* inside the barn, spawn point 3 has no mesh floor under it: it stands on an object */
+const ON_AN_OBJECT = { slug: 'barn-inside', index: 3 };
 /* most spawn points stand on the floor, a unit or two into it at most; some drop Conker in from above */
 const INTO_GROUND = 2;
 const ABOVE_GROUND = 60;
@@ -683,13 +693,18 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         throw new Error('not read');
     };
     let places: typeof LEVELS = [];
+    /* the same levels with no grouped object solid, whatever the game data says */
+    let readUngroupedOnly: (id: number) => ConkerLevelData = read;
+    let gameDataDefaults: GroupedDefaults = NO_GROUPED;
     beforeAll(() => {
         const bytes = new Uint8Array(fs.readFileSync(ROM_PATH ?? ''));
         const rom = readRom(file('conker', bytes)).bytes;
         places = mappedLevels(readOf(rom));
         const extractor = conkerExtractor();
         built = new Map(places.map(p => [p.slug, extractor.buildAsset(p.slug, [file('conker', bytes)])]));
-        read = levelReader(assetTree(readOf(rom)));
+        gameDataDefaults = groupedDefaults(readOf(rom));
+        read = levelReader(assetTree(readOf(rom)), gameDataDefaults);
+        readUngroupedOnly = levelReader(assetTree(readOf(rom)), NO_GROUPED);
     }, 120_000);
 
     it('builds every place the source reports that has models, schema-valid, with hazards where the game hurts Conker', () => {
@@ -707,7 +722,7 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         const place = places.find(p => p.slug === slug);
         if (!place) throw new Error(`${slug}: not a mapped place`);
         const { triangles, water } = read(place.id);
-        const count = (w: WaterSurface[]) => levelSurfaces(triangles, w).filter(s => s.kind === 'water').length;
+        const count = (w: WaterSurface[]) => levelSurfaces(triangles, w, []).filter(s => s.kind === 'water').length;
         const mesh = count([]);
         return [
             ...(['prop', 'zone'] as const).filter(source => count(water.filter(w => w.source === source)) > mesh),
@@ -751,19 +766,63 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
             const map = locationOf(built.get(place.slug) ?? []);
             const only = map.layers[0];
             if (!only) throw new Error(`${place.slug}: no layer`);
-            const floors = levelSurfaces(lvl.triangles, lvl.water).filter(s => s.kind === 'floor' || s.kind === 'hazard' || s.kind === 'water');
+            const floors = levelSurfaces(lvl.triangles, lvl.water, lvl.objects).filter(s => s.kind === 'floor' || s.kind === 'hazard' || s.kind === 'water');
             for (const s of lvl.spawns) {
                 const p = worldToMapPoint(only, { ...s, headingDeg: 0 });
                 expect([place.slug, p.u > 0 && p.u < map.viewBox[0] && p.v > 0 && p.v < map.viewBox[1]]).toEqual([place.slug, true]);
                 const drops = groundDrops(floors, s);
                 const key = `${place.slug}:${s.index}`;
-                expect([key, drops.length > 0]).toEqual([key, !NOTHING_UNDER.has(key)]);
+                expect([key, drops.length > 0]).toEqual([key, true]);
                 if (drops.some(dy => dy >= -INTO_GROUND && dy <= ABOVE_GROUND)) grounded++;
                 checked++;
             }
         }
         expect(checked).toBeGreaterThan(places.length);
         expect(grounded / checked).toBeGreaterThan(0.8);
+    });
+
+    /*
+     * The objects (collision map 2): placed where the game puts them, more spawn points stand on a
+     * drawn floor than on the mesh alone, and one stands only on an object. Both lists add some,
+     * the grouped list by the game data's defaults, which collide for some models and not others.
+     */
+    it("draws the objects' collision, from both lists, under spawn points the mesh alone leaves in the air", () => {
+        const standing = (floors: readonly ConkerSurface[], s: SpawnPoint) => groundDrops(floors, s).some(dy => dy >= -INTO_GROUND && dy <= ABOVE_GROUND);
+        let onMesh = 0;
+        let onBoth = 0;
+        let objects = 0;
+        let ungroupedOnly = 0;
+        for (const place of places) {
+            const lvl = read(place.id);
+            for (const t of lvl.objects) expect([place.slug, t.corners.flat().every(Number.isFinite)]).toEqual([place.slug, true]);
+            objects += lvl.objects.length;
+            ungroupedOnly += readUngroupedOnly(place.id).objects.length;
+            const shown = (objs: ConkerTriangle[]) => levelSurfaces(lvl.triangles, lvl.water, objs).filter(s => s.kind === 'floor' || s.kind === 'hazard' || s.kind === 'water');
+            const [mesh, both] = [shown([]), shown(lvl.objects)];
+            for (const s of lvl.spawns) {
+                if (standing(mesh, s)) onMesh++;
+                if (standing(both, s)) onBoth++;
+            }
+        }
+        expect(onBoth).toBeGreaterThan(onMesh);
+        expect(ungroupedOnly).toBeGreaterThan(0);
+        expect(objects).toBeGreaterThan(ungroupedOnly);
+        const statuses = Array.from({ length: 114 }, (_, id) => gameDataDefaults(id) & 0x60);
+        expect([statuses.includes(0), statuses.includes(0x20)]).toEqual([true, true]);
+
+        const barn = places.find(p => p.slug === ON_AN_OBJECT.slug);
+        if (!barn) throw new Error('no barn');
+        const lvl = read(barn.id);
+        const spawn = lvl.spawns.find(s => s.index === ON_AN_OBJECT.index);
+        if (!spawn) throw new Error('no spawn point 3');
+        const objectFloors = levelSurfaces([], lvl.water, lvl.objects).filter(s => s.kind === 'floor');
+        expect(groundDrops(levelSurfaces(lvl.triangles, lvl.water, []).filter(s => s.kind === 'floor'), spawn)).toEqual([]);
+        expect(standing(objectFloors, spawn)).toBe(true);
+        /* and the barn's drawing shows them: more floor paths than its mesh alone gives */
+        const paths = (d: { layers: { paths: string[] }[] }) => d.layers.reduce((n, l) => n + l.paths.length, 0);
+        const floorplan = built.get(barn.slug)?.find(o => o.kind === 'floorplan');
+        if (floorplan?.kind !== 'floorplan') throw new Error('no barn floorplan');
+        expect(paths(floorplan.drawing)).toBeGreaterThan(paths(levelToLocation({ id: barn.slug, name: barn.name }, { ...lvl, objects: [] }).drawing));
     });
 });
 
