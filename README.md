@@ -48,7 +48,7 @@ are built from the player's own ROM.
 | [Castlevania: Legacy of Darkness](plugin/castlevania-legacy-of-darkness/README.md) | `ND4E.0` (TAS) | _open_ | — | player (heading+room) | — | counters; no missions | ref (1), chips |
 | [Bomberman Hero](plugin/bomberman-hero/README.md) | `NBDE.0` (TAS) | 2D surfaces · single | pan/zoom | player (heading) | — | counters; no missions | chips |
 | [Doom 64](plugin/doom-64/README.md) | `NDME.0` (TAS) | 2D surfaces · single | pan/zoom, 2D rotate | player (heading), enemies (dots) | exits, items, auto-hide, notes | items (full); no missions | ref (1), chips |
-| [Space Station Silicon Valley](plugin/space-station-silicon-valley/README.md) | `NSVE.0` (TAS) | 2D surfaces · single | pan/zoom | player (heading), NPCs (dots) | exits, items, auto-hide | counters; no missions | ref (1), chips |
+| [Space Station Silicon Valley](plugin/space-station-silicon-valley/README.md) | `NSVE.0` (TAS) | 2D surfaces · single | pan/zoom | player (heading), NPCs (dots) | exits, items, auto-hide | counters; missions (main+side) | ref (1), chips |
 | [Mario Golf](plugin/mario-golf/README.md) | `NMFE.0` (unit) | 2D surfaces · per-room | pan/zoom | player (heading+room), rivals/players | POIs | items (partial); no missions | ref (1), chips |
 | [Mario Tennis](plugin/mario-tennis/README.md) | `NM8E.0` (TAS) | _open_ | — | — | — | counters; no missions | chips |
 | [Pokémon Stadium](plugin/pokemon-stadium/README.md) | `NPOE.0` (TAS) | _open_ | — | — | — | —; no missions | chips |

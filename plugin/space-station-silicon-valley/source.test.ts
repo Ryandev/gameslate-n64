@@ -10,7 +10,7 @@ import { objectsToCells, ssvSource, ssvState, type SsvAnimal, type SsvRaw } from
 /* the replay at frame 62500: Jungle Doldrums, 4750 on the HUD, these 14 levels' bytes on */
 const OPEN_AT_62500 = [0, 1, 2, 3, 4, 5, 6, 7, 0x0a, 0x0b, 0x0c, 0x0d, 0x11, 0x12];
 const openBytes = (on: readonly number[]) => Array.from({ length: LEVELS_OPEN_BYTES }, (_, i) => (on.includes(i) ? 1 : 0));
-const LEVEL: SsvRaw = { level: 0x13, score: 4750, levelsOpen: openBytes(OPEN_AT_62500), loadedLevel: 0x13, ready: 1, current: 0, animals: null, cells: null };
+const LEVEL: SsvRaw = { level: 0x13, score: 4750, levelsOpen: openBytes(OPEN_AT_62500), loadedLevel: 0x13, ready: 1, current: 0, animals: null, cells: null, progress: Array.from({ length: 31 }, () => 0), visit: null };
 /* the replay at frame 15000: Evo in a dog (31) on Smashing Start, facing 0x40 steps (90°) */
 const DOG: SsvAnimal = { type: 31, x: 1820.5, z: 2470.25, y: 425, yRotation: 0x40, movementMode: 0 };
 const RAM: SsvAnimal = { type: 36, x: 900, z: 1200, y: 600, yRotation: 0, movementMode: 0 };
@@ -25,7 +25,8 @@ describe('Space Station Silicon Valley', () => {
             position: null,
             objectives: {},
             flags: {},
-            counters: { score: 4750, levelsOpen: 14 },
+            counters: { score: 4750, levelsOpen: 14, levelsDone: 0, cellsSaved: 0 },
+            flagSets: { open: openBytes(OPEN_AT_62500), progress: LEVEL.progress },
         });
     });
 
@@ -201,7 +202,7 @@ describe('Space Station Silicon Valley', () => {
         c.write(A.level, 1, 0x1f);
         c.write(A.levelsOpen + LEVELS_OPEN_BYTES - 1, 1, 1);
         c.write(A.levelsOpen + LEVELS_OPEN_BYTES, 1, 7);
-        expect(ssvSource.createSession(c.memory)?.poll()?.counters).toEqual({ score: 0, levelsOpen: 1 });
+        expect(ssvSource.createSession(c.memory)?.poll()?.counters).toMatchObject({ score: 0, levelsOpen: 1 });
     });
 
     it.each([...Object.entries(A), ['D_80204280', S.D_80204280], ['LevelConfig.ready', S.D_803F2D50 + O['LevelConfig.ready']], ['gCurrentAnimalIndex', S.gCurrentAnimalIndex]])('polls nothing while %s cannot be read', (_, address) => {
@@ -233,10 +234,17 @@ describe('Space Station Silicon Valley', () => {
     });
 
     it('describes a level and the menus for the AI', () => {
-        expect(ssvPack.describeState?.(ssvState(LEVEL, 0))).toEqual(['Jungle Doldrums', 'score 4750', '14 levels open']);
+        expect(ssvPack.describeState?.(ssvState(LEVEL, 0))).toEqual([
+            'Jungle Doldrums',
+            'score 4750',
+            '14 levels open',
+            '0 of 31 levels completed',
+            '0 of 390 power cells kept in the save',
+        ]);
+        expect(ssvPack.describeState?.(ssvState({ ...RUNNING, visit: { tasks: 0, powerCells: 3 } }, 0))).toContain('3 of 15 power cells taken on this visit');
         expect(ssvPack.describeState?.(ssvState({ ...LEVEL, level: 0x24 }, 0))).toEqual(['The intro']);
         const state = ssvState(LEVEL, 0);
-        expect(() => ssvPack.describeState?.({ ...state, counters: { score: 1 } })).toThrow(/open levels/);
+        expect(() => ssvPack.describeState?.({ ...state, counters: { score: 1 } })).toThrow(/open and completed levels/);
     });
 
     describe('Space Station Silicon Valley power cells', () => {
@@ -290,8 +298,8 @@ describe('Space Station Silicon Valley', () => {
 
         it('streams the cells as the level\'s own set, only while the level runs', () => {
             const cells = Array.from({ length: C.MAX_OBJECTS + 1 }, (_, i) => (i === 5 ? 9 : 0));
-            expect(ssvState({ ...RUNNING, cells }, 0).flagSets).toEqual({ 'cells-level-01': cells });
-            expect(ssvState(LEVEL, 0)).not.toHaveProperty('flagSets');
+            expect(ssvState({ ...RUNNING, cells }, 0).flagSets?.['cells-level-01']).toEqual(cells);
+            expect(ssvState(LEVEL, 0).flagSets).not.toHaveProperty('cells-level-19');
             expect(() => ssvState({ ...LEVEL, ready: 0, cells }, 0)).toThrow(/not running/);
             expect(() => ssvState({ ...RUNNING, cells: [1, 2] }, 0)).toThrow(/2 object slots, not 170/);
         });
@@ -315,8 +323,50 @@ describe('Space Station Silicon Valley', () => {
 
         it('declares every level\'s cell set and the pin categories', () => {
             expect(ssvPack.catalogue.flagSets).toContain('cells-level-01');
-            expect(ssvPack.catalogue.flagSets).toHaveLength(31);
+            expect(ssvPack.catalogue.flagSets).toHaveLength(2 + 31 * 2);
             expect(ssvPack.catalogue.pinCategories?.map(c => c.id)).toEqual(['power-cells', 'teleporters']);
+        });
+    });
+
+    describe('Space Station Silicon Valley progress', () => {
+        /* the replay at 82500: Snow Joke (11) 0x12, Swamp Of Eternal Stench (20) 0x12, Jungle Jumps (22) 0x22, Walrace 64 (17, a time) 0x52 */
+        const progress = Array.from({ length: 31 }, (_, i) => ({ 10: 0x12, 19: 0x12, 21: 0x22, 16: 0x52, 0: 0x03 })[i] ?? 0);
+
+        it('counts levels completed and the cells the save keeps, skipping the bonus levels as the game does', () => {
+            expect(ssvState({ ...LEVEL, progress }, 0).counters).toMatchObject({ levelsDone: 5, cellsSaved: 1 + 1 + 2 });
+        });
+
+        it('streams the visit: tasks low byte first, and the cells taken on a level that has them', () => {
+            const state = ssvState({ ...RUNNING, visit: { tasks: 0x105, powerCells: 4 } }, 0);
+            expect(state.flagSets?.['tasks-level-01']).toEqual([5, 1, 0, 0]);
+            expect(state.counters?.powerCells).toBe(4);
+            const bonus = ssvState({ ...RUNNING, level: 0x0a, loadedLevel: 0x0a, visit: { tasks: 0, powerCells: 0 } }, 0);
+            expect(bonus.counters).not.toHaveProperty('powerCells');
+            expect(ssvState(LEVEL, 0).counters).not.toHaveProperty('powerCells');
+            expect(ssvState(LEVEL, 0).flagSets).not.toHaveProperty('tasks-level-19');
+        });
+
+        it.each([
+            ['the visit while the level is not running', { ...LEVEL, ready: 0, visit: { tasks: 0, powerCells: 0 } }, /visit read while/],
+            ['a short progress table', { ...LEVEL, progress: [0, 0] }, /2 progress bytes/],
+        ])('refuses %s', (_, raw, message) => {
+            expect(() => ssvState(raw, 0)).toThrow(message);
+        });
+
+        it('polls the save, the tasks and the cells this visit', () => {
+            const c = runningLevel();
+            c.write(S.gPlayerEeprom + O['PlayerEeprom.level'] + 2, 1, 0xf3);
+            c.write(S.gTasksCompleted, 4, 0b101);
+            c.write(S.gGameState + O['GameState.powercells'], 2, 7);
+            const state = ssvSource.createSession(c.memory)?.poll();
+            expect(state?.counters).toMatchObject({ levelsDone: 1, cellsSaved: 15, powerCells: 7 });
+            expect(state?.flagSets?.['tasks-level-01']).toEqual([5, 0, 0, 0]);
+            expect(state?.flagSets?.progress?.[2]).toBe(0xf3);
+            for (const address of [S.gTasksCompleted, S.gGameState + O['GameState.powercells'], S.gPlayerEeprom + O['PlayerEeprom.level']]) {
+                const { memory } = c;
+                const partial = { ...memory, read: (at: bigint, n: number) => (at === BigInt(address) ? null : memory.read(at, n)) };
+                expect(ssvSource.createSession(partial)?.poll()).toBeNull();
+            }
         });
     });
 });

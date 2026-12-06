@@ -31,15 +31,15 @@ map:
     wayfinding: false
     pointsOfInterest: false
 panels:
-  vitals: [score, levelsOpen]
+  vitals: [powerCells, score, levelsOpen, levelsDone, cellsSaved]
   inventory:
     items: none
     equipment: false
     counters: true
     icons: none
   missions:
-    main: false
-    side: false
+    main: true
+    side: true
     collectibles: false
   reference: [levels]
   timelines: false
@@ -78,19 +78,23 @@ as you take them) and its teleporters on it.
 - **Phase**: the intro reads as the title, the bank select screen as a menu, and every level as play (including its loading screen and Zone Select once the level is picked).
 - **Place**: the level, by name (Smashing Start … Big Celebration Parade).
 - **Progress**: the score (Big Celebration Parade keeps its own, from 0), and how many of the 31 levels are open.
+- **Power cells this visit**: `gGameState.powercells`, the cells taken since the level was entered (of 15; `func_802FCA08` counts each one and `init_level` clears it), while a level that has cells is running.
+- **The save** (`gPlayerEeprom.level`, one `Progress` byte per level): levels completed (bit 0x02, set as Evo leaves by the exit teleporter, of 31) and the cells kept (the high nibble, the best visit, summed over the 26 levels that have cells as `get_player_progress` sums them for the suits, of 390). The replay's bytes rose as it left each level: Snow Joke 0x12, Swamp Of Eternal Stench 0x12, Jungle Jumps 0x22, Whirlwind Tour 0x12, matching the cells it took.
+- **Missions** (`missions.ts`): one per level, titled by its name, shown once the level is open and done once the save marks it completed; the bonus levels are side missions. Steps: the mission brief's tasks as Objective 1, 2…, each ticked by its bit of `gTasksCompleted` (the script's `ST_SET_TASKS_COMPLETED`; bit i is task i) while the level runs; then, on the 26 cell levels, the Souvenir (bit 0x01) and All 15 power cells (the nibble full). The task counts (61 in all) are the brief's lines in the US ROM's English text, those opening with two 307 glyphs: `map.test.ts` recounts them from `SSSV_ROM`. The words stay in the game.
 - **Reference**: the levels in order.
-- **AI**: the level, score and levels open as facts; a chip asking for the level's objectives and the animal it needs.
+- **AI**: the level, score, levels open and completed, the cells kept and the cells this visit as facts; a chip asking for the level's objectives and the animal it needs.
 
 ## Limitations
 
 - **Not tracked:** in Evo's Escape, your position is left out and the other animals show as not tracked: there the current slot stays on the microchip (at 288, 6624) while the screen shows Evo in a hyena or a piranha (the replay's frames 85000 to 95000). With the wrong slot excluded, the animal Evo is in would show as one of the others.
 - **Not tracked:** outside a running level (the intro, bank select, a level loading), the animals show as not tracked rather than none.
+- **Not tracked:** a level's objectives outside its running visit: `gTasksCompleted` is cleared at each level load, so a completed level's objective steps read as not tracked (the mission itself reads done from the save).
 - **Not shown:** power cells a level's script spawns (34 of the 390, on 7 levels) have no pin: they appear at a place the script computes (cmd 0x10 relative to an object, 0x11 absolute), not one the file holds.
-- **Not shown:** each level's objectives, the cells counted this visit and what the save holds (levels completed, cells kept, souvenirs) aren't read yet. The leads' "power cells" byte (803F2D3D) is the low half of `gGameState.powercells`, the cells taken this visit.
 - **Not shown:** energy: `Animal.Info.health` is named (the rams' bar at frame 40000 read 97 of 127), but its maximum per species isn't known.
 - **Not shown:** friend or foe: every other animal is an npc dot; which ones attack isn't read.
-- **Not shown:** the bank select screen's totals (secure zones, species encountered) aren't found.
+- **Not shown:** the bank select screen's species count: `get_player_progress` tests `speciesSeen` bits in an odd pattern (`1 << (i % 7)` within byte `i >> 3`) that no screen here has checked, so it's left out.
 - **Can be wrong:** a script cell spawned into a taken cell's slot with the same start fingerprint (1 in 255) would show that cell as still out.
+- **Can be wrong:** the Souvenir step reads the `Progress` byte's low bit (the decomp's trophy field), and Big Celebration Parade's completed bit: no snapshot checked either against a screen.
 - **Can be wrong:** Zone Select reads as play in the level picked, and before one is picked as the level before.
 - **Can be wrong:** at boot, before the intro sets its level byte (frame 455), the app may read bank select: no snapshot shows those frames.
 - **Can be wrong:** the score has no bound: it's an unsigned word, so a wrong address would read as some score rather than throw. The HUD showed up to five digits (37500).
@@ -105,6 +109,7 @@ as you take them) and its teleporters on it.
 - **Level maps, 2026-12-05**: with the US ROM (`SSSV_ROM=<.z64> yarn test`) all 36 level files unpack with both CRCs matching, and all 31 levels build, schema-valid. Seen rendered: Smashing Start's two islands, Have A Nice Day's moats, the parade's octagonal plaza.
 - **Projection check** (`SSSV_ROM` and `SSSV_SNAPSHOTS=<snapshot dir>`): in every snapshot where the plugin places Evo, he and every other animal land on the drawing, and none sits more than 8 units under the ground the terrain grid gives there (74 snapshots); 21 of them are within a unit of it (walking), which fails if x and z are swapped or the grid is shifted by a row. The rest stand on raised surfaces, swim, or jump.
 - **Power cells, 2026-12-06** (`SSSV_ROM`, `SSSV_SNAPSHOTS`): in every running-level snapshot the pins taken match `gGameState.powercells` on the 19 levels that place all 15 (and never exceed it elsewhere); 14 snapshots have cells taken, in Swamp Of Eternal Stench, Jungle Jumps and Whirlwind Tour. A resumed replay watching the count (`gameslate drive tas … --resume 67500 --watch 0x803f2d3c:2,0x803e4d2c:4`) caught four pickups (frames 69604, 81671, 81859, 122660): each screen shows the purple cell at Evo and the score counting up 1000, and the one pin taken since the snapshot before lies under him (22 to 53 units away, `map.test.ts`).
+- **Objectives, 2026-12-06**: the same run caught `gTasksCompleted` in Swamp Of Eternal Stench going 0 to 4 (frame 68791; "OBJECTIVE COMPLETE!" on screen at 69000), 4 to 5 (70654) and 5 to 7 (70992, "OBJECTIVE COMPLETE! You got a hyena!"), and the save marking the level completed once Evo left (71823): `map.test.ts` ticks the mission's three objectives in that order. Every snapshot's word stays inside its level's task count.
 - **TAS replay, 2026-12-04**: TASVideos 4012M (submission 6256S, BizHawk 1.11.3, the same ROM), replayed in BizHawk 2.2.1 by `gameslate drive tas --emulator bizhawk` to its end (frame 204987, in sync), with a snapshot every 2500 frames and at each change of the level byte: 116 snapshots. Every one decodes through the pack, through the intro, bank select and all 31 levels.
   - **Score**: matched the HUD at 400, 1350, 1550, 2950, 4750 and 30150, and in the parade at 0, 2800 and 7950.
   - **Level**: the environment byte grouped the 31 levels into the zones their names suggest, and the screens matched (snow, jungle, desert). Zone Select spelled three names as the table does.

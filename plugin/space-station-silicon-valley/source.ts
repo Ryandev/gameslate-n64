@@ -3,8 +3,9 @@ import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { ADDRESSES as A, LEVELS_OPEN_BYTES } from './addresses.js';
 import { ANIMALS } from './animals.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './decomp.js';
-import { CELL_SLOTS, cellFingerprint, cellsSet, placementSlot } from './flag-sets.js';
+import { CELL_SLOTS, cellFingerprint, cellsSet, OPEN_SET, placementSlot, PROGRESS_SET, tasksSet, wordToBytes } from './flag-sets.js';
 import { LEVELS, levelId } from './levels.js';
+import { CELL_LEVELS, PROGRESS_COMPLETED } from './missions.js';
 
 /*
  * Space Station Silicon Valley, US (ROM header NSVE, version 0). The level, the score and the
@@ -65,6 +66,10 @@ export interface SsvRaw {
     animals: Array<SsvAnimal | null> | null;
     /** per placement, the fingerprint of the live power cell in its slot or 0 (flag-sets.ts), or null when the level isn't running */
     cells: number[] | null;
+    /** gPlayerEeprom.level: each level's Progress byte (missions.ts) */
+    progress: number[];
+    /** gTasksCompleted and gGameState.powercells (this visit), or null when the level isn't running */
+    visit: { tasks: number; powerCells: number } | null;
 }
 
 const base = (asOf: number): Omit<GameState, 'phase' | 'locationId'> => ({
@@ -129,14 +134,38 @@ export function ssvState(raw: SsvRaw, asOf: number): GameState {
     if (!LEVELS.has(raw.level)) throw new Error(`level byte 0x${raw.level.toString(16)} isn't a level`);
     if ((raw.animals || raw.cells) && !levelRunning(raw)) throw new Error('level objects read while the level is not running');
     if (raw.cells && raw.cells.length !== CELL_SLOTS) throw new Error(`${raw.cells.length} object slots, not ${CELL_SLOTS}`);
+    if (raw.visit && !levelRunning(raw)) throw new Error('the visit read while the level is not running');
+    if (raw.progress.length !== LEVELS.size) throw new Error(`${raw.progress.length} progress bytes, not ${LEVELS.size}`);
     return {
         ...base(asOf),
         phase: 'in_stage',
         locationId: levelId(raw.level),
-        counters: { score: raw.score, levelsOpen },
-        ...(raw.cells ? { flagSets: { [cellsSet(raw.level)]: raw.cells } } : {}),
+        counters: { score: raw.score, levelsOpen, ...saved(raw.progress), ...visitCounters(raw) },
+        flagSets: {
+            [OPEN_SET]: raw.levelsOpen,
+            [PROGRESS_SET]: raw.progress,
+            ...(raw.cells ? { [cellsSet(raw.level)]: raw.cells } : {}),
+            ...(raw.visit ? { [tasksSet(raw.level)]: wordToBytes(raw.visit.tasks) } : {}),
+        },
         ...actors(raw),
     };
+}
+
+/* the Progress byte's high nibble: the most cells taken in one visit */
+const CELL_NIBBLE_SHIFT = 4;
+
+/** What the save holds: levels completed and cells kept, as get_player_progress counts them for the suits. */
+function saved(progress: readonly number[]): { levelsDone: number; cellsSaved: number } {
+    return {
+        levelsDone: progress.filter(b => b & PROGRESS_COMPLETED).length,
+        cellsSaved: CELL_LEVELS.reduce((n, level) => n + ((progress[level - 1] ?? 0) >> CELL_NIBBLE_SHIFT), 0),
+    };
+}
+
+/* the cells this visit, on a level that has them */
+function visitCounters(raw: SsvRaw): { powerCells?: number } {
+    if (!raw.visit || !CELL_LEVELS.includes(raw.level)) return {};
+    return { powerCells: raw.visit.powerCells };
 }
 
 /**
@@ -204,7 +233,8 @@ function readRaw(memory: GameMemory): SsvRaw | null {
     const loaded = memory.read(BigInt(S.D_80204280), 2);
     const ready = memory.read(BigInt(S.D_803F2D50 + O['LevelConfig.ready']), 2);
     const current = memory.read(BigInt(S.gCurrentAnimalIndex), 2);
-    if (!level || !score || !open || !loaded || !ready || !current) return null;
+    const progress = memory.read(BigInt(S.gPlayerEeprom + O['PlayerEeprom.level']), LEVELS.size * SIZES.Progress);
+    if (!level || !score || !open || !loaded || !ready || !current || !progress) return null;
     const raw: SsvRaw = {
         level: level.readUInt8(0),
         score: score.readUInt32BE(0),
@@ -214,11 +244,16 @@ function readRaw(memory: GameMemory): SsvRaw | null {
         current: current.readInt16BE(0),
         animals: null,
         cells: null,
+        progress: Array.from({ length: LEVELS.size }, (_, i) => progress.readUInt8(i)),
+        visit: null,
     };
     if (!levelRunning(raw)) return raw;
     const animals = readAnimals(memory);
     const objects = memory.read(BigInt(S.D_801E9EB8), SIZES.Objects);
-    return animals && objects ? { ...raw, animals, cells: objectsToCells(objects) } : null;
+    const tasks = memory.read(BigInt(S.gTasksCompleted), 4);
+    const cells = memory.read(BigInt(S.gGameState + O['GameState.powercells']), 2);
+    if (!animals || !objects || !tasks || !cells) return null;
+    return { ...raw, animals, cells: objectsToCells(objects), visit: { tasks: tasks.readUInt32BE(0), powerCells: cells.readInt16BE(0) } };
 }
 
 export const ssvSource: GamePlugin = {

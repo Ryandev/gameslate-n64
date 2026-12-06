@@ -21,6 +21,11 @@ const FINGERPRINT_STRIDE = 31;
 const U16_MASK = 0xffff;
 
 export const cellsSet = (level: number) => `cells-${levelId(level)}`;
+export const tasksSet = (level: number) => `tasks-${levelId(level)}`;
+/** gPlayerEeprom.level: level n's Progress byte at n - 1 */
+export const PROGRESS_SET = 'progress';
+/** the levels open, level n at byte n - 1 */
+export const OPEN_SET = 'open';
 
 /** A start position's fingerprint, 1..255 (0 is "no live cell"). */
 export const cellFingerprint = (x: number, z: number) => 1 + (((x & U16_MASK) * FINGERPRINT_STRIDE + (z & U16_MASK)) % FINGERPRINT_VALUES);
@@ -44,3 +49,12 @@ function byteIs(set: string, index: number, value: number): Condition {
 export const cellTaken = (level: number, placement: { index: number; x: number; z: number }): Condition => ({
     not: byteIs(cellsSet(level), placement.index, cellFingerprint(placement.x, placement.z)),
 });
+
+/** Bit `mask` of level `level`'s Progress byte. */
+export const progressBit = (level: number, mask: number): Condition => bit(PROGRESS_SET, level - 1, mask);
+
+/** Task `task` (from 0) of the level's brief is done: gTasksCompleted bit `task`, streamed low byte first. */
+export const taskDone = (level: number, task: number): Condition => bit(tasksSet(level), task >> 3, 1 << (task & 7));
+
+/** A 32-bit word as its bytes, low byte first. */
+export const wordToBytes = (word: number): number[] => [0, 8, 16, 24].map(shift => (word >>> shift) & BYTE_MASK);

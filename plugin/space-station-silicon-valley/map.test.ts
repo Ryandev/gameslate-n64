@@ -5,11 +5,14 @@ import type { GameMemory } from '@gameslate/sdk/plugin';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ssvExtractor } from './assets.js';
 import { OFFSETS as O, SYMBOLS as S } from './decomp.js';
-import { cellsSet } from './flag-sets.js';
+import { cellsSet, tasksSet } from './flag-sets.js';
 import { CELL_UNITS, GRID_X0, GRID_Z0, groundHeight, parseTerrain, readLevel, readTerrain, type Terrain } from './level.js';
 import { LEVELS, levelId } from './levels.js';
 import { affineOf, cellTop, cellWet, HEADING_OFFSET_DEG, HEADING_SIGN, levelProjection, terrainToDrawing, terrainToLocation } from './map.js';
+import { TASKS_PER_LEVEL } from './missions.js';
+import { ssvPack } from './pack.js';
 import { placementsToPins } from './pins.js';
+import { rncUnpack } from './rnc.js';
 import { ssvSource } from './source.js';
 import { romFile, syntheticRom, terrainBytes, terrainLevel } from './synthetic-rom.js';
 
@@ -175,6 +178,20 @@ const BURIED_SLACK = 8;
 const CELLS_PER_LEVEL = 15;
 /* the snapshot folder has a placed cell taken in at least these: 070000, 082500, 125000 */
 const TAKEN_AT_LEAST = 3;
+/* (frame, level 20's three objectives, the level completed) */
+const TASK_FRAMES = [
+    ['067500', ['unmet', 'unmet', 'unmet'], 'unmet'],
+    ['068791', ['unmet', 'unmet', 'met'], 'unmet'],
+    ['070654', ['met', 'unmet', 'met'], 'unmet'],
+    ['070992', ['met', 'met', 'met'], 'unmet'],
+    ['071823', ['unknown', 'unknown', 'unknown'], 'met'],
+] as const;
+/* D_80154500: each level's text file, as (start, end) ROM offsets */
+const TEXT_TABLE_ROM = 0x2fc00;
+/* LANG_ENGLISH: the third of a text file's nine language offsets */
+const ENGLISH = 2;
+/* the glyph a task line of the mission brief opens with, twice */
+const TASK_GLYPH = 307;
 /* (the snapshot before, the pickup): Swamp Of Eternal Stench, Jungle Jumps twice, Whirlwind Tour */
 const PICKUPS = [
     ['069000', '069604'],
@@ -254,6 +271,62 @@ describe.runIf(ROM_PATH)('a Space Station Silicon Valley US ROM', () => {
      * one before it: the screen shows the purple cell at Evo and the score counting up by 1000.
      * The pin taken between the two must be the one under him.
      */
+    /*
+     * The brief's tasks: in each level's text (the table at ROM 0x2FC00, D_80154500: a start and
+     * end per level, each an RNC file of nine s32 language offsets, English the third), the messages
+     * that open with two 307 glyphs. Counted here from the player's ROM, never committed as text.
+     */
+    it('counts each level brief\'s tasks as TASKS_PER_LEVEL has them', () => {
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        const counted = [...LEVELS.keys()].map(level => {
+            const start = view.getUint32(TEXT_TABLE_ROM + (level - 1) * 8);
+            const end = view.getUint32(TEXT_TABLE_ROM + (level - 1) * 8 + 4);
+            const text = rncUnpack(bytes.subarray(start, end));
+            const t = new DataView(text.buffer, text.byteOffset, text.byteLength);
+            let at = t.getInt32(ENGLISH * 4);
+            const messages = t.getInt16(at);
+            at += 2;
+            let tasks = 0;
+            for (let m = 0; m < messages; m++) {
+                const length = t.getInt16(at);
+                if (t.getInt16(at + 2) === TASK_GLYPH && t.getInt16(at + 4) === TASK_GLYPH) tasks++;
+                at += 2 + length;
+            }
+            return [level, tasks];
+        });
+        expect(counted).toEqual([...TASKS_PER_LEVEL]);
+    });
+
+    it.runIf(SNAPSHOTS)("keeps every snapshot's gTasksCompleted inside its level's tasks", () => {
+        let checked = 0;
+        for (const frame of fs.readdirSync(SNAPSHOTS ?? '').filter(f => fs.existsSync(path.join(SNAPSHOTS ?? '', f, 'rdram.bin')))) {
+            const state = ssvSource.createSession(rdramMemory(new Uint8Array(fs.readFileSync(path.join(SNAPSHOTS ?? '', frame, 'rdram.bin')))))?.poll();
+            const level = Number(state?.locationId.slice('level-'.length));
+            const word = state?.flagSets?.[tasksSet(level)];
+            if (!word) continue;
+            checked++;
+            const value = (word[0] ?? 0) + (word[1] ?? 0) * 0x100 + (word[2] ?? 0) * 0x10000 + (word[3] ?? 0) * 0x1000000;
+            expect(value, `${frame} (${state?.locationId})`).toBeLessThan(2 ** (TASKS_PER_LEVEL.get(level) ?? 0));
+        }
+        expect(checked).toBeGreaterThan(0);
+    });
+
+    /*
+     * Swamp Of Eternal Stench in the watched run: gTasksCompleted went 0 -> 4 at 68791 ("OBJECTIVE
+     * COMPLETE!" on screen at 69000), 4 -> 5 at 70654 and 5 -> 7 at 70992 ("OBJECTIVE COMPLETE!
+     * You got a hyena!"); the save marked the level completed once Evo left (71823).
+     */
+    it.runIf(TASK_FRAMES.every(([f]) => fs.existsSync(path.join(SNAPSHOTS ?? '', f, 'rdram.bin'))) && SNAPSHOTS)("ticks Swamp Of Eternal Stench's objectives as the screen announced them", () => {
+        const mission = ssvPack.catalogue.missions.find(m => m.id === 'level-20');
+        if (!mission?.steps) throw new Error('level 20 has a mission');
+        for (const [frame, objectives, done] of TASK_FRAMES) {
+            const state = ssvSource.createSession(rdramMemory(new Uint8Array(fs.readFileSync(path.join(SNAPSHOTS ?? '', frame, 'rdram.bin')))))?.poll();
+            if (!state) throw new Error(`${frame} polls`);
+            const ticked = mission.steps.filter(st => st.label.startsWith('Objective')).map(st => evaluate(st.done, state));
+            expect([frame, ticked, evaluate(mission.done, state)]).toEqual([frame, objectives, done]);
+        }
+    });
+
     /* only in a folder from a run that watched the count (README, Verification) */
     it.runIf(PICKUPS.every(pair => pair.every(f => fs.existsSync(path.join(SNAPSHOTS ?? '', f, 'rdram.bin')))) && SNAPSHOTS)('takes the pin under Evo at each pickup the replay watched', () => {
         const poll = (frame: string) => ssvSource.createSession(rdramMemory(new Uint8Array(fs.readFileSync(path.join(SNAPSHOTS ?? '', frame, 'rdram.bin')))))?.poll();
