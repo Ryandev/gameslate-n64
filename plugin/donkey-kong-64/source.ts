@@ -1,5 +1,6 @@
 import type { Bytes, GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
+import { dk64Actors, readActorSlots, type Dk64ActorSlot } from './actors.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { getMap, getWorld, ID_ONLY_PLACES, TEST_MAP, type DkWorld } from './maps.js';
 import { fileFlags, saveProgress, SLOT_BUFFER_BYTES, type Dk64SaveRaw } from './save.js';
@@ -67,6 +68,9 @@ export interface Dk64Raw {
     player: { x: number; y: number; z: number; yaw: number } | null;
     /** the save buffer and which slot is the file being played */
     save: Dk64SaveRaw;
+    /** the allocated actors (actors.ts), read in play only; null outside play, or when the game
+     * kept changing the table under the poll (actors unknown) */
+    actors: readonly Dk64ActorSlot[] | null;
 }
 
 export interface Dk64Inventory {
@@ -130,6 +134,12 @@ function phaseOf(raw: Dk64Raw, world: DkWorld): GameState['phase'] {
     return (raw.pauseFlags & PAUSED_BIT) !== 0 ? 'paused' : 'in_stage';
 }
 
+/** On a map in play, playing or paused: where the kong and the map's actors are live. */
+function inPlay(raw: Dk64Raw, world: DkWorld): boolean {
+    const phase = phaseOf(raw, world);
+    return (phase === 'in_stage' || phase === 'paused') && raw.gameMode === C.GAME_MODE_PLAY;
+}
+
 /* review: a named cutscene or menu map keeps its own place (the DK Rap, the level intros, which
  * also hold the game-over screen); only the attract demo, on a borrowed map, reads the menus */
 function locationOf(raw: Dk64Raw): string {
@@ -174,7 +184,8 @@ export function dk64State(raw: Dk64Raw, asOf: number): GameState | null {
     checkRanges(raw);
     const multiplayer = raw.playerCount >= 2;
     const phase = phaseOf(raw, world);
-    const placed = (phase === 'in_stage' || phase === 'paused') && raw.gameMode === C.GAME_MODE_PLAY && raw.player !== null;
+    const playing = inPlay(raw, world);
+    const placed = playing && raw.player !== null;
     /* a file is played from the moment one is chosen, through loads and cutscenes; not on the
      * startup screens, the main menu or the demo, and not in multiplayer, which plays on a scratch
      * slot (eepromGetSectionBuffer) */
@@ -190,6 +201,7 @@ export function dk64State(raw: Dk64Raw, asOf: number): GameState | null {
             placed && raw.player
                 ? { x: raw.player.x, y: raw.player.y, z: raw.player.z, headingDeg: (raw.player.yaw * 360) / YAW_TURN }
                 : null,
+        ...(playing && raw.actors ? dk64Actors(raw.actors) : {}),
         inventory: progress ? progress.items : [],
         objectives: {},
         flags: {},
@@ -261,7 +273,7 @@ function readRaw(memory: GameMemory): Dk64Raw | null {
     /* an unreadable actor is an unreadable poll, as every other failed read here: a position
      * dropped alone would show the kong as nowhere while the rest of the state looked live */
     if (!world || player === undefined) return null;
-    return {
+    const raw: Dk64Raw = {
         map: mapId,
         world: world.readUInt8(0),
         gameMode: mode.readUInt8(0),
@@ -279,7 +291,11 @@ function readRaw(memory: GameMemory): Dk64Raw | null {
             sectors: [0, 1, 2, 3].map(i => sectors.readUInt8(i)),
             buffer,
         },
+        actors: null,
     };
+    /* the table is cleared and refilled at each map load (actorInit): read it only in play */
+    const playing = raw.map !== TEST_MAP && inPlay(raw, getWorld(raw.world));
+    return playing ? { ...raw, actors: readActorSlots(memory) } : raw;
 }
 
 export const dk64Source: GamePlugin = {

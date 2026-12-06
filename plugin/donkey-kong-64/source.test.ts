@@ -51,6 +51,7 @@ const RAW: Dk64Raw = {
     },
     player: { x: 1200, y: 286, z: -450, yaw: 1024 },
     save: SAVE,
+    actors: null,
 };
 
 describe('Donkey Kong 64', () => {

@@ -48,6 +48,7 @@ const DK64_RAW: Dk64Raw = {
     player: null,
     /* no kong placed: the save isn't read */
     save: { modelCount: 1700, currentSlot: 0, sectors: [0, 1, 2, 3], buffer: new Bytes(new Uint8Array(SLOT_BUFFER_BYTES)) },
+    actors: null,
 };
 
 /* registry entries written by hand before this spec writer existed (their items, difficulties and

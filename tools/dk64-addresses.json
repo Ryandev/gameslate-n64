@@ -1,7 +1,8 @@
 {
   "decomp": "${DK64_DECOMP}",
   "symbolFiles": [
-    "symbol_addrs.us.txt"
+    "symbol_addrs.us.txt",
+    "undefined_syms.us.txt"
   ],
   "includes": [
     "common.h",
@@ -28,6 +29,19 @@
       "file": "src/global/36880_model_slot.c",
       "types": [
         "ModelAssetTri"
+      ]
+    },
+    {
+      "file": "src/global/1295B0_spawn_nodes.c",
+      "types": [
+        "SpawnNodeRecord",
+        "SpawnPathStep"
+      ]
+    },
+    {
+      "file": "src/global/8D3E0_actor_list.c",
+      "types": [
+        "ActorListRecord"
       ]
     }
   ],
@@ -71,13 +85,22 @@
     "gModelCountTotal",
     "sEepromSlotBuffer",
     "gEepromSectorSlot",
-    "gEepromCurrentSlot"
+    "gEepromCurrentSlot",
+    "gActorTable",
+    "gActorTableCount",
+    "gSpawnEntryTable",
+    "global_ROM_START",
+    "global_ROM_END",
+    "global_VRAM",
+    "global_BSS_START"
   ],
   "offsets": [
     "Actor.x",
     "Actor.y",
     "Actor.z",
     "Actor.yaw",
+    "Actor.instanceId",
+    "Actor.actorType",
     "PlayerInventory.kong",
     "PlayerInventory.ammo",
     "PlayerInventory.homingAmmo",
@@ -133,7 +156,11 @@
     "ModelAssetHeader.modelKind",
     "ModelAssetHeader.trisOff",
     "ModelAssetTri.v",
-    "ModelAssetTri.bone"
+    "ModelAssetTri.bone",
+    "SpawnNode.baseEntryIndex",
+    "SpawnNode.pathCount",
+    "SpawnEntry.actorType",
+    "ActorListRecord.actorType"
   ],
   "sizes": [
     "Actor",
@@ -145,7 +172,13 @@
     "CollisionStaticTri",
     "CollisionStaticTriIn",
     "ModelAssetEntry",
-    "ModelAssetTri"
+    "ModelAssetTri",
+    "ZoneVertex",
+    "ZoneEntry",
+    "SpawnEntry",
+    "SpawnNodeRecord",
+    "SpawnPathStep",
+    "ActorListRecord"
   ],
   "expectSizes": {
     "Actor": "0x178",
@@ -156,7 +189,9 @@
     "WaterSurfaceDef": "0x6C",
     "CollisionStaticTri": "0x18",
     "ModelAssetEntry": "0x30",
-    "ModelAssetTri": "0x18"
+    "ModelAssetTri": "0x18",
+    "ZoneEntry": "0xA",
+    "SpawnEntry": "0x18"
   },
   "constants": {
     "GAME_MODE_PLAY": "GAME_MODE_PLAY",

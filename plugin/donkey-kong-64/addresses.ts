@@ -1,11 +1,13 @@
 /*
  * Addresses from the dk64 decompilation (commit e4e5d28), by
  * gameslate-plugin addresses dk64-addresses.json:
- * - symbols from symbol_addrs.us.txt;
+ * - symbols from symbol_addrs.us.txt, undefined_syms.us.txt;
  * - offsets, sizes and constants from a probe of common.h, actor.h, map.h, water.h, model.h,
  *   with CollisionStaticTri, enum SurfaceKind lifted from src/global/6AD90_collision.c,
  *   with CollisionStaticTriIn lifted from src/global/70FD0_collision_geometry.c,
  *   with ModelAssetTri lifted from src/global/36880_model_slot.c,
+ *   with SpawnNodeRecord, SpawnPathStep lifted from src/global/1295B0_spawn_nodes.c,
+ *   with ActorListRecord lifted from src/global/8D3E0_actor_list.c,
  *   compiled by clang-18 --target=mips-unknown-linux-gnu -mabi=32 -fno-pic -std=gnu89 -fsigned-char -D_LANGUAGE_C -D_FINALROM -DF3DEX_GBI_2 -DTARGET_N64 -D_MIPS_SZLONG=32 -ffreestanding -nostdinc -isystem /usr/lib/llvm-18/lib/clang/18/include -Wno-everything.
  * Generated: rerun `gameslate-plugin addresses` rather than editing.
  */
@@ -26,6 +28,13 @@ export const SYMBOLS = {
     sEepromSlotBuffer: 0x807ecea8,
     gEepromSectorSlot: 0x807edea8,
     gEepromCurrentSlot: 0x807467c8,
+    gActorTable: 0x807fbff0,
+    gActorTableCount: 0x807fc3f0,
+    gSpawnEntryTable: 0x8075eb80,
+    global_ROM_START: 0x113f0,
+    global_ROM_END: 0xcbe70,
+    global_VRAM: 0x805fb300,
+    global_BSS_START: 0x80761050,
 } as const;
 
 export const OFFSETS = {
@@ -33,6 +42,8 @@ export const OFFSETS = {
     "Actor.y": 0x80,
     "Actor.z": 0x84,
     "Actor.yaw": 0xe6,
+    "Actor.instanceId": 0x54,
+    "Actor.actorType": 0x58,
     "PlayerInventory.kong": 0x0,
     "PlayerInventory.ammo": 0x2f0,
     "PlayerInventory.homingAmmo": 0x2f2,
@@ -89,6 +100,10 @@ export const OFFSETS = {
     "ModelAssetHeader.trisOff": 0x50,
     "ModelAssetTri.v": 0x0,
     "ModelAssetTri.bone": 0x13,
+    "SpawnNode.baseEntryIndex": 0x0,
+    "SpawnNode.pathCount": 0x11,
+    "SpawnEntry.actorType": 0x0,
+    "ActorListRecord.actorType": 0x32,
 } as const;
 
 export const SIZES = {
@@ -102,6 +117,12 @@ export const SIZES = {
     CollisionStaticTriIn: 0x18,
     ModelAssetEntry: 0x30,
     ModelAssetTri: 0x18,
+    ZoneVertex: 0x6,
+    ZoneEntry: 0xa,
+    SpawnEntry: 0x18,
+    SpawnNodeRecord: 0x16,
+    SpawnPathStep: 0x2,
+    ActorListRecord: 0x38,
 } as const;
 
 export const CONSTANTS = {
