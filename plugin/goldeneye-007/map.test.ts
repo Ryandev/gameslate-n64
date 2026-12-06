@@ -7,8 +7,9 @@ import { geExtractor } from './assets.js';
 import { classifyChrs, type GeChr } from './chrs.js';
 import { STAGES } from './data.js';
 import { floorsOf, stageToLocation } from './map.js';
+import { OBJECT, PICKUP_TYPES, walkPropDefs } from './pickups.js';
 import { stanPackId, type GeSetupPin } from './setup.js';
-import { geFiles, parseStan, readGeData, readStageTiles, type StanTile, type Vec3 } from './stan.js';
+import { geFiles, levelFiles, parseStan, readGeData, readStageTiles, unpackRz, type StanTile, type Vec3 } from './stan.js';
 import { geSource } from './source.js';
 import { inflateRaw } from '../inflate.js';
 import type { Rom } from '../rom.js';
@@ -196,6 +197,7 @@ describe('floors', () => {
                 pos: [250, 400, 250],
                 room: 2,
                 hiddenDifficulties: ['00_agent', '007'],
+                collectedBy: { flag: 'taken_33_12' },
             },
             {
                 id: 'obj_0_1',
@@ -216,6 +218,8 @@ describe('floors', () => {
         expect(floor2.find(l => l.id === 'armour_1')?.hiddenWhen).toEqual({
             any: [{ difficulty: '00_agent' }, { difficulty: '007' }],
         });
+        expect(floor2.find(l => l.id === 'armour_1')?.collectedBy).toEqual({ flag: 'taken_33_12' });
+        expect(floor1.find(l => l.id === 'obj_0_1')?.collectedBy).toBeUndefined();
     });
 });
 
@@ -355,6 +359,55 @@ describe.runIf(ROM_PATH)('a GoldenEye 007 US ROM', () => {
                 expect(allLandmarks.some(l => l.label.startsWith('Collect / Copy:')), 'bunker-1 GoldenEye Key').toBe(true);
             }
         }
+    });
+
+    it("collects each pickup pin by its own propdef's flag, a pickup Bond can take", () => {
+        const rom = { buildId: 'NGEE.0', bytes: file.read(0, file.size), view: new DataView(file.read(0, file.size).buffer) };
+        const data = readGeData(rom);
+        const files = geFiles(data);
+        const ex = geExtractor();
+        const counts: Record<string, number> = {};
+        for (const stage of STAGES) {
+            const level = levelFiles(data, stage.level);
+            const span = level.setup ? files.get(level.setup) : undefined;
+            if (!level.setup || !span) throw new Error(`${stage.id}: no setup file`);
+            const setup = unpackRz(rom.bytes.subarray(span.start, span.end), level.setup);
+            const view = new DataView(setup.buffer, setup.byteOffset, setup.byteLength);
+            const base = view.getUint32(O['stagesetup.propDefs']);
+            const slots = walkPropDefs(off => view.getUint8(base + off + O['PropDefHeaderRecord.type'])) ?? [];
+            const location = ex.buildAsset(stage.id, [file]).find(o => o.kind === 'location');
+            const pins = location?.kind === 'location' ? (location.location.map?.layers ?? []).flatMap(l => l.landmarks) : [];
+            const flags = pins.flatMap(p => (p.collectedBy && 'flag' in p.collectedBy ? [p.collectedBy.flag] : []));
+            /* every pickup pin and nothing else, one flag each */
+            expect(flags.length, stage.id).toBe(pins.filter(p => p.kind === 'poi').length);
+            expect(new Set(flags).size, stage.id).toBe(flags.length);
+            for (const flag of flags) {
+                const [, lv, index] = /^taken_(\d+)_(\d+)$/.exec(flag) ?? [];
+                expect(Number(lv), flag).toBe(stage.level);
+                const slot = slots[Number(index)];
+                expect(slot && PICKUP_TYPES.has(slot.type), `${stage.id} ${flag}`).toBe(true);
+                expect(view.getUint32(base + (slot?.at ?? 0) + OBJECT.flags) & C.PROPFLAG_UNCOLLECTABLE, `${stage.id} ${flag}`).toBe(0);
+            }
+            for (const p of pins.filter(l => l.kind === 'poi')) counts[p.label] = (counts[p.label] ?? 0) + 1;
+        }
+        /* 176 across the 20 stages; no Hand Grenade (the 44 placed are the scripted explosions) */
+        expect(counts).toEqual({
+            'AR33 Assault Rifle': 7,
+            'Body Armour': 50,
+            'D5K Deutsche': 13,
+            'DD44 Dostovei': 1,
+            'Door Decoder': 1,
+            'Grenade Launcher': 2,
+            'KF7 Soviet': 62,
+            Key: 1,
+            PP7: 1,
+            'PP7 (silenced)': 2,
+            'RC-P90': 1,
+            'Rocket Launcher': 1,
+            'Sniper Rifle': 1,
+            'Throwing Knife': 6,
+            'ZMG (9mm)': 27,
+        });
     });
 
     it("puts Bond and the guards read live in Dam on a tile of their room, on that room's floor", () => {

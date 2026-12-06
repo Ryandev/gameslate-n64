@@ -179,6 +179,7 @@ function toLandmark(pin: GeSetupPin): MapLandmark {
         ...(pin.tint ? { tint: pin.tint } : {}),
         ...(pin.spoilerFree !== undefined ? { spoilerFree: pin.spoilerFree } : {}),
         ...(hiddenWhen ? { hiddenWhen } : {}),
+        ...(pin.collectedBy ? { collectedBy: pin.collectedBy } : {}),
     };
 }
 

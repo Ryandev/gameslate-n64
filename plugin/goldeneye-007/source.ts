@@ -1,8 +1,9 @@
-import type { GameState } from '@gameslate/sdk';
+import type { Bytes, GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { classifyChrs, readChrs, readPropRoom, type GeChr } from './chrs.js';
 import { DIFFICULTIES, HELD_ITEMS, STAGES } from './data.js';
+import { OBJECT, PICKUP_TYPES, takenFlags, walkPropDefs, type PickupRead, type PropDefSlot } from './pickups.js';
 import { isComplete } from '../leads.js';
 
 /*
@@ -45,6 +46,15 @@ export interface GeRaw {
     /** the stage's characters in use (g_ChrSlots), while a solo stage runs; undefined until the
      * stage has set up its table */
     chrs: GeChr[] | undefined;
+    /** the stage's placed pickups (pickups.ts) and Bond's prop, while a solo stage runs; undefined
+     * until the stage has its setup and Bond his prop */
+    pickups?: GePickups;
+}
+
+export interface GePickups {
+    /** g_CurrentPlayer->prop */
+    bondProp: number;
+    objects: PickupRead[];
 }
 
 export interface GeBond {
@@ -209,6 +219,7 @@ export function geState(raw: GeRaw, asOf: number): GameState {
         equipped: held ? `item_${held.id}` : null,
         objectives: solo ? objectivesOf(raw.objectives, raw.difficulty) : {},
         flags: {
+            ...(solo && raw.pickups ? takenFlags(raw.stageNum, raw.difficulty, raw.pickups) : {}),
             ...(bond ? { dead: bond.dead } : {}),
             ...(leftHeld ? { dualWield: true } : {}),
             ...(mission ? { debrief: DEBRIEF_MENUS.has(raw.menu) } : {}),
@@ -345,7 +356,60 @@ function readObjectives(memory: GameMemory): GeObjective[] | null {
     return out;
 }
 
-function readRaw(memory: GameMemory): GeRaw | null {
+/* The setup's propdef list is the file as loaded: walk it once per stage and load (a 4 KB read at
+ * a time), then read only the pickups' records each poll. */
+const PROPDEF_CHUNK_BYTES = 0x1000;
+/* ObjectRecord up to runtime_bitflags, the last field read */
+const OBJECT_READ_BYTES = OBJECT.runtimeBitflags + 4;
+
+function walkRamPropDefs(memory: GameMemory, base: number): PropDefSlot[] | null {
+    const chunks = new Map<number, Bytes | null>();
+    return walkPropDefs(off => {
+        const typeAt = off + O['PropDefHeaderRecord.type'];
+        const first = typeAt - (typeAt % PROPDEF_CHUNK_BYTES);
+        if (!chunks.has(first)) chunks.set(first, memory.read(at(base + first), PROPDEF_CHUNK_BYTES));
+        return chunks.get(first)?.readUInt8(typeAt - first) ?? null;
+    });
+}
+
+export type PickupSlotCache = Map<string, PropDefSlot[]>;
+
+/* The pickups' records through g_CurrentSetup.propDefs (prop.c rebases it onto the loaded file),
+ * and each held one's prop->parent. */
+function readPickups(memory: GameMemory, stageNum: number, cache: PickupSlotCache): GePickups | undefined | null {
+    const base = pointer(memory, S.g_CurrentSetup + O['stagesetup.propDefs']);
+    const player = pointer(memory, S.g_CurrentPlayer);
+    if (!inRam(base) || !inRam(player)) return undefined;
+    const bondProp = pointer(memory, player + O['struct player.prop']);
+    if (bondProp === null) return null;
+    const key = `${stageNum}:${base}`;
+    let slots = cache.get(key);
+    if (!slots) {
+        const walked = walkRamPropDefs(memory, base);
+        if (!walked) return null;
+        slots = walked.filter(s => PICKUP_TYPES.has(s.type));
+        cache.clear();
+        cache.set(key, slots);
+    }
+    const objects: PickupRead[] = [];
+    for (const slot of slots) {
+        const o = memory.read(at(base + slot.at), OBJECT_READ_BYTES);
+        if (!o) return null;
+        const prop = o.readUInt32BE(OBJECT.prop);
+        const parent = prop !== 0 ? pointer(memory, prop + O['PropRecord.parent']) : undefined;
+        if (parent === null) return null;
+        objects.push({
+            index: slot.index,
+            flags2: o.readUInt32BE(OBJECT.flags2),
+            prop,
+            runtimeBitflags: o.readUInt32BE(OBJECT.runtimeBitflags),
+            ...(parent !== undefined ? { parent } : {}),
+        });
+    }
+    return { bondProp, objects };
+}
+
+function readRaw(memory: GameMemory, pickupSlots: PickupSlotCache): GeRaw | null {
     const values = {
         stageNum: word(memory, S.g_StageNum),
         menu: word(memory, S.current_menu),
@@ -365,7 +429,8 @@ function readRaw(memory: GameMemory): GeRaw | null {
     const bond = solo ? readBond(memory) : undefined;
     const objectives = solo ? readObjectives(memory) : [];
     const chrs = solo ? readChrs(memory) : undefined;
-    if (bond === null || objectives === null || chrs === null) return null;
+    const pickups = solo && bond?.position ? readPickups(memory, values.stageNum, pickupSlots) : undefined;
+    if (bond === null || objectives === null || chrs === null || pickups === null) return null;
     return {
         stageNum: values.stageNum,
         menu: values.menu,
@@ -378,6 +443,7 @@ function readRaw(memory: GameMemory): GeRaw | null {
         bond,
         objectives,
         chrs,
+        ...(pickups ? { pickups } : {}),
     };
 }
 
@@ -388,11 +454,14 @@ export const geSource: GamePlugin = {
     /* found by its ROM on an emulator's command line */
     supportedBuildIds: new Map([['NGEE.0', { region: 'ge007-us (decomp, matching sha1)' }]]),
     executableHints: [],
-    createSession: memory => ({
-        poll: () => {
-            const raw = readRaw(memory);
-            return raw ? geState(raw, Date.now()) : null;
-        },
-        close: () => undefined,
-    }),
+    createSession: memory => {
+        const pickupSlots: PickupSlotCache = new Map();
+        return {
+            poll: () => {
+                const raw = readRaw(memory, pickupSlots);
+                return raw ? geState(raw, Date.now()) : null;
+            },
+            close: () => undefined,
+        };
+    },
 };

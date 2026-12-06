@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { gePack } from './pack.js';
+import { OBJECT, PROPDEF_WORDS, RUNTIMEBITFLAG_REMOVE } from './pickups.js';
 import {
     completedFromSaves,
     geSource,
@@ -9,6 +10,7 @@ import {
     stageId,
     stageTime,
     type GeBond,
+    type GePickups,
     type GeRaw,
 } from './source.js';
 import { console64 } from '../fake-console.js';
@@ -311,5 +313,115 @@ describe('GoldenEye 007', () => {
         /* a garbage weapon must not sink the poll */
         c.write(player + O['struct player.hands[0].weaponnum'], 4, 7);
         expect(geSource.createSession(c.memory)?.poll()).toMatchObject({ phase: 'loading', locationId: 'facility', counters: {}, equipped: null });
+    });
+
+    describe('placed pickups', () => {
+        const BOND_PROP = 0x80210000;
+        const PICKUPS: GePickups = {
+            bondProp: BOND_PROP,
+            objects: [
+                { index: 4, flags2: 0, prop: 0, runtimeBitflags: 0 },
+                { index: 6, flags2: 0, prop: 0x80240000, runtimeBitflags: 0, parent: 0 },
+            ],
+        };
+        const TAKEN = { taken_33_4: true, taken_33_6: false };
+
+        it.each([
+            ['play', { ...IN_DAM, pickups: PICKUPS }, TAKEN],
+            ['the intro', { ...IN_DAM, cameraMode: C.CAMERAMODE_INTRO, pickups: PICKUPS }, TAKEN],
+        ])('reports each taken in %s', (_, raw, flags) => {
+            expect(geState(raw, 0).flags).toMatchObject(flags);
+        });
+
+        it.each([
+            ['the attract demo', { ...IN_DAM, demo: true, pickups: PICKUPS }],
+            ['a stage loading', { ...IN_DAM, bond: { ...BOND, position: undefined }, pickups: PICKUPS }],
+            ['the debrief', { ...MENUS, menu: C.MENU_MISSION_COMPLETE, pickups: PICKUPS }],
+            ['the menus', { ...MENUS, pickups: PICKUPS }],
+            ['multiplayer', { ...IN_DAM, gameMode: C.GAMEMODE_MULTI, pickups: PICKUPS }],
+        ])('reports none in %s', (_, raw) => {
+            expect(Object.keys(geState(raw, 0).flags).filter(f => f.startsWith('taken_'))).toEqual([]);
+        });
+
+        /* a stage at Secret Agent: Bond in Dam with a Klobb, and the setup's propdefs at `base` */
+        const inDam = () => {
+            const c = console64('NGEE.0');
+            const player = 0x80200000;
+            const stats = 0x80220000;
+            c.write(S.g_StageNum, 4, C.LEVELID_DAM);
+            c.write(S.current_menu, 4, C.MENU_RUN_STAGE);
+            c.write(S.gamemode, 4, C.GAMEMODE_SOLO);
+            c.write(S.selected_folder_num, 4, -1);
+            c.write(S.g_SelectedDifficulty, 4, C.DIFFICULTY_SECRET);
+            c.write(S.g_CameraMode, 4, C.CAMERAMODE_FP);
+            c.write(S.g_CurrentPlayer, 4, player);
+            c.write(player + O['struct player.prop'], 4, BOND_PROP);
+            c.writeFloat(player + O['struct player.bondhealth'], 1);
+            c.write(player + O['struct player.hands[0].weaponnum'], 4, C.ITEM_SKORPION);
+            c.write(S.gitem_structs + C.ITEM_SKORPION * SIZES.GunModelFileRecord + O['GunModelFileRecord.item_weapon_stats'], 4, stats);
+            return c;
+        };
+        const base = 0x80300000;
+        const PROPS = { inWorld: 0x80310000, held: 0x80311000, inCrate: 0x80312000 };
+        /* the records in order, each at the offset its predecessors' sizes give */
+        const layout = (types: number[]) => {
+            let off = 0;
+            return types.map(type => {
+                const at = base + off;
+                off += (PROPDEF_WORDS[type] ?? 0) * 4;
+                return { at, type };
+            });
+        };
+        const writeList = (c: ReturnType<typeof console64>, records: Array<{ type: number; flags2?: number; prop?: number; rb?: number; parent?: number }>) => {
+            const placed = layout([...records.map(r => r.type), C.PROPDEF_END]);
+            placed.forEach(({ at, type }, i) => {
+                c.write(at + O['PropDefHeaderRecord.type'], 1, type);
+                const r = records[i];
+                if (!r) return;
+                c.write(at + OBJECT.flags2, 4, r.flags2 ?? 0);
+                c.write(at + OBJECT.prop, 4, r.prop ?? 0);
+                c.write(at + OBJECT.runtimeBitflags, 4, r.rb ?? 0);
+                if (r.prop) c.write(r.prop + O['PropRecord.parent'], 4, r.parent ?? 0);
+            });
+            c.write(S.g_CurrentSetup + O['stagesetup.propDefs'], 4, base);
+            return placed;
+        };
+
+        it("reads each pickup's record through g_CurrentSetup.propDefs", () => {
+            const c = inDam();
+            const placed = writeList(c, [
+                { type: C.PROPDEF_GUARD },
+                { type: C.PROPDEF_ARMOUR },
+                { type: C.PROPDEF_COLLECTABLE, prop: PROPS.inWorld },
+                { type: C.PROPDEF_KEY, prop: PROPS.held, parent: BOND_PROP },
+                { type: C.PROPDEF_ARMOUR, flags2: C.PROPFLAG2_DONT_LOAD_SECRET },
+                { type: C.PROPDEF_COLLECTABLE, prop: PROPS.inCrate, parent: 0x80313000 },
+                { type: C.PROPDEF_COLLECTABLE, rb: RUNTIMEBITFLAG_REMOVE },
+                { type: C.PROPDEF_PROP },
+            ]);
+            const session = geSource.createSession(c.memory);
+            const taken = () => Object.fromEntries(Object.entries(session?.poll()?.flags ?? {}).filter(([f]) => f.startsWith('taken_')));
+            expect(taken()).toEqual({ taken_33_1: true, taken_33_2: false, taken_33_3: true, taken_33_5: false, taken_33_6: false });
+            /* Bond takes the weapon: the next poll reads it, through the walk kept from the first */
+            c.write((placed[2]?.at ?? 0) + OBJECT.prop, 4, 0);
+            c.write((placed[1]?.at ?? 0) + O['PropDefHeaderRecord.type'], 1, 0);
+            expect(taken()).toMatchObject({ taken_33_2: true });
+        });
+
+        it('reads none while the setup pointer is outside RAM', () => {
+            const c = inDam();
+            writeList(c, [{ type: C.PROPDEF_ARMOUR }]);
+            c.write(S.g_CurrentSetup + O['stagesetup.propDefs'], 4, 0);
+            const flags = geSource.createSession(c.memory)?.poll()?.flags;
+            expect(flags).toMatchObject({ dead: false });
+            expect(Object.keys(flags ?? {}).filter(f => f.startsWith('taken_'))).toEqual([]);
+        });
+
+        it('refuses a propdef list with a record it has no size for', () => {
+            const c = inDam();
+            writeList(c, [{ type: C.PROPDEF_ARMOUR }]);
+            c.write(base + O['PropDefHeaderRecord.type'], 1, 0);
+            expect(() => geSource.createSession(c.memory)?.poll()).toThrow(/unknown type 0/);
+        });
     });
 });

@@ -29,7 +29,7 @@ map:
     autoHideCollected: false
     customNotes: true
     wayfinding: true
-    pointsOfInterest: true
+    pointsOfInterest: false
 panels:
   vitals: [health, armor, magazine, ammoReserve]
   inventory:
@@ -61,7 +61,8 @@ panels:
 
 - **Geometry & Layers**: Multi-floor stand-tile surfaces (`multi_floor`: rooms overlapping vertically by > 2 m split into separate floors, e.g. Dam 4, Facility 3, Frigate 5, Silo 5, with faint cross-floor ghosting), pan/zoom, and 2D rotation.
 - **Live Entities**: Bond's `prop->pos`, `vv_theta` heading (`bondview2.c` `theta_transform`), and `prop->stan->room` for automatic floor selection; live guards/soldiers (`g_ChrSlots`) as `enemies` and scientists/civilians/Natalya/Valentin as `npcs` (filtered to the active floor via `roomId`).
-- **Pins**: Mission start pad, `Destroy` / `Collect` / `Photograph` objective targets, `Exit / Objective Zone` & `Drop-off Zone` room triggers, Body Armour vests, unheld Keys, and unheld Weapon/Gadget pickups — resolved to their exact multi-floor `StandTile.room` via `stanPackId` with per-difficulty `hiddenWhen` rules (`prop.c`), plus custom player notes and wayfinding.
+- **Pins**: Mission start pad, `Destroy` / `Collect` / `Photograph` objective targets, `Exit / Objective Zone` & `Drop-off Zone` room triggers, Body Armour vests, unheld Keys, and unheld Weapon/Gadget pickups (176 across the 20 missions; not the uncollectable grenades the stages blow up by script) — resolved to their exact multi-floor `StandTile.room` via `stanPackId` with per-difficulty `hiddenWhen` rules (`prop.c`), plus custom player notes and wayfinding.
+- **Collected pickups** (`pickups.ts`): each pickup pin is collected by a `taken_<LEVELID>_<propdef index>` flag. The setup file's propdef records are the objects themselves, loaded into RAM at `g_CurrentSetup.propDefs`, so the reader walks that list (once per stage load) and reads each armour, key and weapon record every poll. Taking one leaves one of two marks (`propPickupByPlayer`, `propobj.c`): armour and untagged weapons are freed (`objFree` sets `obj->prop` to NULL), keys and AI-tagged objects are reparented to Bond's prop (`TICKOP_GIVETOPLAYER`: `prop->parent` is `g_CurrentPlayer->prop`). Every other way a placed object is freed in solo play sets `RUNTIMEBITFLAG_REMOVE` first (destroyed with flags2 `0x2000`, a placed grenade or mine detonated by a shot, a projectile slot taken back or aged out), and `objFree` never clears it, so a freed object without it was taken. Guards never pick up floor weapons; only their AI can equip a tagged object (`AI_ChrEquipObject`), which parents it to the guard. A pickup the setup skipped at this difficulty has no flag. Off a solo stage (menus, debrief, loading, attract demos, multiplayer) no flag is streamed and the pins read unknown.
 
 ## Vitals, Inventory, Missions & Reference
 
@@ -72,8 +73,11 @@ panels:
 
 ## Known Gaps
 
+- A pickup reads taken when the game frees it with its holder and no mark: a gun still inside a crate that is itself freed (only through a projectile slot taken back while the intact crate falls, or ages out), or a tagged object an AI handed a guard whom the AI then removes. No placed pickup is known to do either.
+- A pickup a script gives Bond (`AI_BondCollectObject`) reads taken, as Bond holds it. Magazines and ammo boxes aren't pinned.
 - Best cheat-target times and 2P–4P multiplayer arenas (`multiplayer` location) are not read/mapped.
 
 ## Verification
 
 - Verified live in RetroArch (`mupen64plus-next`) via `verify/ge-dam-start-retroarch.json` (passed twice unattended) and live Dam guard/Bond room samples across 3 of Dam's 4 floors (`map.test.ts`), plus ROM-level verification of all 20 solo stage `stan` + `Usetup*Z` extractions.
+- Collected pickups: offsets by probe (`tools/ge-addresses.json`), `ObjectRecord`'s corrected by the 4-byte header the probe drops (`inherits PropDefHeaderRecord`) and checked in the compiled `propobj.o` (`objFree` stores NULL at `0x10`; `objTick` tests `0x64` with `0x4`). With `GE_ROM` set, every pickup pin's flag names a pickup propdef of its own stage that Bond can take, one flag per pin. **Unverified live**: no GoldenEye TAS replay was at hand and the PC was off. To check: start Dam on Agent, open the map and walk to the Body Armour pin (Dam shows one on Agent) and to a KF7 Soviet pin lying in the open: each pin turns collected as Bond walks over it and the HUD says "Picked up some body armor." or names the gun; restart the mission and both show uncollected again.

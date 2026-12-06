@@ -1,6 +1,8 @@
+import type { Condition } from '@gameslate/sdk';
 import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
 import { scanSetupAiLists } from './ai.js';
 import { DIFFICULTIES, HELD_ITEMS } from './data.js';
+import { OBJECT, pickupCollectedBy, PICKUP_TYPES, walkPropDefs } from './pickups.js';
 import { levelFiles, unpackRz, type GeData, type StanTile, type Vec3 } from './stan.js';
 import type { Rom } from '../rom.js';
 
@@ -11,22 +13,14 @@ import type { Rom } from '../rom.js';
  * and each pad's `plink` string resolves to its `StandTile.room` via `stanPackId` (`stan.c`) with
  * point-in-triangle fallback (`init_pathtable_something`).
  *
- * `PROPDEF_WORDS` is the exact 47-entry jump table of `sizepropdef` verified in
- * `build/u/src/game/loadobjectmodel.o`; `TagObjectRecord`, `WeaponObjRecord` (`lb 0x80`),
+ * The propdef list is walked by `walkPropDefs` (pickups.ts); `TagObjectRecord`, `WeaponObjRecord` (`lb 0x80`),
  * `MonitorObjRecord.OwnerOffset` (`lw 0xf4`), and `objective->ObjRefID` (`lw 0x4`) offsets are
  * verified in compiled `prop.o` and `objective_status.o`.
  */
 
-const PROPDEF_WORDS = [
-    0, 64, 2, 32, 33, 32, 59, 33, 34, 7, 64, 149, 32, 54, 3, 1, 1, 32, 3, 4, 45, 34, 4, 4, 1, 2,
-    2, 2, 2, 2, 4, 1, 4, 5, 1, 4, 32, 10, 4, 44, 45, 1, 32, 32, 5, 56, 7, 37,
-] as const;
-
 const BOUND_PAD_BASE = 10000;
 const INTRO_CREDITS_BYTES = 8;
 const OBJ_PAD = 0x06;
-const OBJ_FLAGS = 0x08;
-const OBJ_FLAGS2 = 0x0c;
 const WEAPON_NUM = 0x80;
 const MONITOR_OWNER_OFFSET = 0xf4;
 const GUARD_CHRNUM = 0x04;
@@ -46,6 +40,8 @@ export interface GeSetupPin {
     pos: Vec3;
     room?: number;
     hiddenDifficulties?: readonly GeDifficultyId[];
+    /** a pickup's: taken, by the reader's flag for its propdef (pickups.ts) */
+    collectedBy?: Condition;
 }
 
 interface ParsedPad {
@@ -241,7 +237,7 @@ function resolveObjectPad(
         const slot = slots[curIdx];
         if (!slot) return undefined;
         const padField = view.getInt16(slot.at + OBJ_PAD);
-        const flags = view.getUint32(slot.at + OBJ_FLAGS);
+        const flags = view.getUint32(slot.at + OBJECT.flags);
         if ((flags & C.PROPFLAG_ASSIGNEDTOCHR) !== 0) {
             if (!allowGuardHeld) return undefined;
             const guardPad = guardPadByChr.get(padField);
@@ -275,11 +271,13 @@ const OBJ_TYPE_LABELS: Readonly<Record<number, string>> = {
     [C.PROPDEF_DOOR]: 'Door',
 };
 
-/** Parses a GoldenEye `Usetup*Z` file into world-space map pins with stand-tile rooms. */
+/** Parses a GoldenEye `Usetup*Z` file into world-space map pins with stand-tile rooms; `level`
+ * (LEVELID) names the stage in the pickups' collectedBy. */
 export function parseSetupPins(
     bytes: Uint8Array,
     scale: number,
     tiles: readonly StanTile[],
+    level: number,
 ): GeSetupPin[] {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     const { pads, boundPads } = readPads(bytes, view, scale, tiles);
@@ -305,19 +303,17 @@ export function parseSetupPins(
     const guardPadByChr = new Map<number, number>();
     const objIndexByTag = new Map<number, number>();
 
-    for (let at = propDefsAt; at + SIZES.PropDefHeaderRecord <= bytes.length; ) {
-        const type = view.getUint8(at + O['PropDefHeaderRecord.type']);
-        if (type === C.PROPDEF_END) break;
-        const words = PROPDEF_WORDS[type];
-        if (!words) throw new Error(`unknown propdef type ${type} at 0x${at.toString(16)}`);
-        const idx = slots.length;
+    const walked = walkPropDefs(off => view.getUint8(propDefsAt + off + O['PropDefHeaderRecord.type']));
+    /* a DataView read past the file throws; null only comes from a reader that can miss */
+    if (!walked) throw new Error('GoldenEye 007 setup: propdef list unread');
+    for (const { index: idx, at: off, type } of walked) {
+        const at = propDefsAt + off;
         slots.push({ at, type });
         if (type === C.PROPDEF_GUARD) {
             guardPadByChr.set(view.getInt16(at + GUARD_CHRNUM), view.getUint16(at + GUARD_PAD));
         } else if (type === C.PROPDEF_TAG) {
             objIndexByTag.set(view.getUint16(at + TAG_ID), idx + view.getInt16(at + TAG_OFFSET));
         }
-        at += words * 4;
     }
 
     /* Pass 1: Objective target props & extraction/target rooms (`objective_status.c` + `ailists`) */
@@ -432,14 +428,14 @@ export function parseSetupPins(
         }
     }
 
-    /* Pass 2: Body Armour vests, unheld Keys, and unheld Weapon/Gadget pickups */
+    /* Pass 2: Body Armour vests, unheld Keys, and unheld Weapon/Gadget pickups. Not one Bond can't
+     * take by walking over it (objTickPlayer refuses PROPFLAG_UNCOLLECTABLE): the stages' scripted
+     * explosions are uncollectable grenades. */
     let itemSeq = 0;
     slots.forEach((slot, idx) => {
-        if (objectiveTaggedObjIndices.has(idx)) return;
-        if (slot.type !== C.PROPDEF_ARMOUR && slot.type !== C.PROPDEF_KEY && slot.type !== C.PROPDEF_COLLECTABLE) {
-            return;
-        }
-        const hidden = hiddenFromFlags2(view.getUint32(slot.at + OBJ_FLAGS2));
+        if (objectiveTaggedObjIndices.has(idx) || !PICKUP_TYPES.has(slot.type)) return;
+        if ((view.getUint32(slot.at + OBJECT.flags) & C.PROPFLAG_UNCOLLECTABLE) !== 0) return;
+        const hidden = hiddenFromFlags2(view.getUint32(slot.at + OBJECT.flags2));
         if (hidden.length === DIFFICULTIES.length) return;
         const pad = resolveObjectPad(view, slots, idx, guardPadByChr, pads, boundPads, false);
         if (!pad) return;
@@ -449,6 +445,7 @@ export function parseSetupPins(
             pos: pad.pos,
             ...(pad.room !== undefined ? { room: pad.room } : {}),
             ...(hidden.length > 0 ? { hiddenDifficulties: hidden } : {}),
+            collectedBy: pickupCollectedBy(level, idx),
         };
         if (slot.type === C.PROPDEF_ARMOUR) {
             pins.push({ ...base, id: `armour_${++itemSeq}`, label: 'Body Armour', tint: 'blue' });
@@ -478,5 +475,5 @@ export function readStageSetupPins(
     if (!level.setup) return [];
     const span = files.get(level.setup);
     if (!span) throw new Error(`no setup file ${level.setup} in file_resource_table`);
-    return parseSetupPins(unpackRz(rom.bytes.subarray(span.start, span.end), level.setup), level.scale, tiles);
+    return parseSetupPins(unpackRz(rom.bytes.subarray(span.start, span.end), level.setup), level.scale, tiles, levelId);
 }

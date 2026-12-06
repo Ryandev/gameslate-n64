@@ -70,7 +70,8 @@
     "g_NumChrSlots",
     "levelinfotable",
     "file_resource_table",
-    "setup_text_pointers"
+    "setup_text_pointers",
+    "g_CurrentSetup"
   ],
   "offsets": [
     "struct player.prop",
@@ -125,7 +126,12 @@
     "struct criteria_deposit.padid",
     "struct criteria_picture.tag_id",
     "SetupIntroSpawn.index",
-    "SetupIntroSpawn.is_demo_playback"
+    "SetupIntroSpawn.is_demo_playback",
+    "ObjectRecord.flags",
+    "ObjectRecord.flags2",
+    "ObjectRecord.prop",
+    "ObjectRecord.runtime_bitflags",
+    "PropRecord.parent"
   ],
   "sizes": [
     "struct player",
@@ -170,7 +176,8 @@
     "PadRecord": "0x2C",
     "BoundPadRecord": "0x44",
     "PropDefHeaderRecord": "0x4",
-    "SetupIntroSpawn": "0xC"
+    "SetupIntroSpawn": "0xC",
+    "PropRecord": "0x34"
   },
   "constants": {
     "MENU_INVALID": "MENU_INVALID",
@@ -369,6 +376,7 @@
     "INTROTYPE_END": "INTROTYPE_END",
     "PROPFLAG_ASSIGNEDTOCHR": "PROPFLAG_ASSIGNEDTOCHR",
     "PROPFLAG_INSIDEANOTHEROBJ": "PROPFLAG_INSIDEANOTHEROBJ",
+    "PROPFLAG_UNCOLLECTABLE": "PROPFLAG_UNCOLLECTABLE",
     "PROPFLAG2_DONT_LOAD_MP": "PROPFLAG2_00000008",
     "PROPFLAG2_DONT_LOAD_AGENT": "PROPFLAG2_00000010",
     "PROPFLAG2_DONT_LOAD_SECRET": "PROPFLAG2_00000020",

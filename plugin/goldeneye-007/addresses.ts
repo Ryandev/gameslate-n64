@@ -29,6 +29,7 @@ export const SYMBOLS = {
     levelinfotable: 0x8004448c,
     file_resource_table: 0x80046054,
     setup_text_pointers: 0x800374e4,
+    g_CurrentSetup: 0x80075d00,
 } as const;
 
 export const OFFSETS = {
@@ -85,6 +86,11 @@ export const OFFSETS = {
     "struct criteria_picture.tag_id": 0x4,
     "SetupIntroSpawn.index": 0x4,
     "SetupIntroSpawn.is_demo_playback": 0x8,
+    "ObjectRecord.flags": 0x4,
+    "ObjectRecord.flags2": 0x8,
+    "ObjectRecord.prop": 0xc,
+    "ObjectRecord.runtime_bitflags": 0x60,
+    "PropRecord.parent": 0x1c,
 } as const;
 
 export const SIZES = {
@@ -314,6 +320,7 @@ export const CONSTANTS = {
     INTROTYPE_END: 9,
     PROPFLAG_ASSIGNEDTOCHR: 16384,
     PROPFLAG_INSIDEANOTHEROBJ: 32768,
+    PROPFLAG_UNCOLLECTABLE: 1048576,
     PROPFLAG2_DONT_LOAD_MP: 8,
     PROPFLAG2_DONT_LOAD_AGENT: 16,
     PROPFLAG2_DONT_LOAD_SECRET: 32,
