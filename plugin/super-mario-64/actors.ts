@@ -10,6 +10,8 @@ import { CONSTANTS as C, SYMBOLS as S } from './addresses.js';
  * Behaviours not listed here (coins, particles, platforms, spawners, Mario) are left out: the
  * contract has no generic actor, and a dot per coin would bury the ones that matter. So that a
  * wrong segment base can't pass as "no actors", Mario's own object must resolve to bhvMario.
+ * (source.ts lets a short run of misses go untracked: an area change frees Mario's slot before
+ * gMarioObject moves.)
  *
  * A poll can land mid-spawn: allocate_object marks a reused slot active and zeroes its fields
  * before create_object writes `behavior` (curBhvCommand keeps the old occupant's script too, so
@@ -112,9 +114,12 @@ const MARIO_OFFSET = S.bhvMario & SEGMENT_OFFSET_MASK;
 /** A behaviour pointer's offset in the behaviour segment, loaded at `behaviourBase`. */
 const offsetIn = (behavior: number, behaviourBase: number) => (behavior & PHYSICAL_MASK) - behaviourBase;
 
+/** Whether Mario's object's behaviour lands on bhvMario at this segment base. */
+export const placesMario = (marioBehavior: number, behaviourBase: number) => offsetIn(marioBehavior, behaviourBase) === MARIO_OFFSET;
+
 /** Throws unless Mario's object's behaviour lands on bhvMario: the segment base is right. */
 export function checkBehaviourBase(marioBehavior: number, behaviourBase: number): void {
-    if (offsetIn(marioBehavior, behaviourBase) !== MARIO_OFFSET)
+    if (!placesMario(marioBehavior, behaviourBase))
         throw new Error(
             `Super Mario 64's behaviour segment at 0x${behaviourBase.toString(16)} doesn't place Mario's script (0x${(marioBehavior >>> 0).toString(16)}) at bhvMario`,
         );

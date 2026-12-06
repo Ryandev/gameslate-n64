@@ -1,4 +1,5 @@
 import { evaluate, checkCatalogue, type GameState } from '@gameslate/sdk';
+import type { GameMemory } from '@gameslate/sdk/plugin';
 import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { SM64_LEVELS } from './levels.js';
@@ -428,10 +429,17 @@ describe('Super Mario 64 object pool in memory', () => {
         expect(sizes).toEqual([C.OBJECT_POOL_CAPACITY * SIZES['struct Object']]);
     });
 
-    it('refuses a level with no behaviour segment loaded', () => {
+    /* a session's polls, the first `n - 1` of which must not throw */
+    const pollTimes = (memory: GameMemory, n: number) => {
+        const session = sm64Source.createSession(memory);
+        for (let i = 1; i < n; i++) session?.poll();
+        return () => session?.poll();
+    };
+
+    it('refuses a level with no behaviour segment loaded, three polls running', () => {
         const c = inLevel();
         c.write(S.sSegmentTable + BEHAVIOUR_SEGMENT * 4, 4, 0);
-        expect(() => sm64Source.createSession(c.memory)?.poll()).toThrow(/segment at 0x0 doesn't place Mario's script/);
+        expect(pollTimes(c.memory, 3)).toThrow(/segment at 0x0 doesn't place Mario's script/);
     });
 
     it("reads Mario's script from the slot gMarioObject points at", () => {
@@ -439,7 +447,35 @@ describe('Super Mario 64 object pool in memory', () => {
         /* a wrong base the Goomba in another slot would satisfy */
         spawn(c, 0, S.bhvMario, { x: 0, y: 0, z: 0, yaw: 0, area: 1 });
         c.write(MARIO_AT + O[`${OB}.behavior`], 4, behaviourAt(S.bhvGoomba));
-        expect(() => sm64Source.createSession(c.memory)?.poll()).toThrow(/doesn't place Mario's script/);
+        expect(pollTimes(c.memory, 3)).toThrow(/doesn't place Mario's script/);
+    });
+
+    it("leaves actors untracked, keeping Mario, while an area change has another object in Mario's freed slot", () => {
+        const c = inLevel();
+        const session = sm64Source.createSession(c.memory);
+        /* warp_area: Mario's slot freed and taken by a coin before load_mario_area moves gMarioObject */
+        c.write(MARIO_AT + O[`${OB}.behavior`], 4, behaviourAt(S.bhvGoomba + 4));
+        const during = session?.poll();
+        expect(during).toMatchObject({ phase: 'in_stage', position: { roomId: 73 } });
+        expect(during).not.toHaveProperty('enemies');
+        expect(during).not.toHaveProperty('npcs');
+        c.write(MARIO_AT + O[`${OB}.behavior`], 4, behaviourAt(S.bhvMario));
+        expect(session?.poll()).toMatchObject({ enemies: [], npcs: [] });
+    });
+
+    it('throws only on three misses in a row: a good poll starts the count again', () => {
+        const c = inLevel();
+        const session = sm64Source.createSession(c.memory);
+        const mario = (script: number) => c.write(MARIO_AT + O[`${OB}.behavior`], 4, behaviourAt(script));
+        mario(S.bhvGoomba);
+        session?.poll();
+        session?.poll();
+        mario(S.bhvMario);
+        session?.poll();
+        mario(S.bhvGoomba);
+        session?.poll();
+        expect(() => session?.poll()).not.toThrow();
+        expect(() => session?.poll()).toThrow(/doesn't place Mario's script/);
     });
 
     it.each([

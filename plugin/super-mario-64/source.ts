@@ -1,6 +1,6 @@
 import type { GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
-import { actorsOf, BEHAVIOUR_SEGMENT, checkBehaviourBase, type Sm64Object } from './actors.js';
+import { actorsOf, BEHAVIOUR_SEGMENT, checkBehaviourBase, placesMario, type Sm64Object } from './actors.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { CASTLE_PLACES, roomOf } from './levels.js';
 import { CASTLE_STARS, castleStarFlag, courseByNum, SM64_COURSES, starFlag } from './stars.js';
@@ -213,6 +213,14 @@ export function sm64State(raw: Sm64Raw, asOf: number): GameState {
 
 const at = (address: number) => BigInt(address);
 const SEGMENT_ENTRY_BYTES = 4;
+/*
+ * An in-level area change (warp_area: unload_mario_area, load_area, then load_mario_area) frees
+ * Mario's object while gMarioObject still points at it, and the new area's objects can take the
+ * slot before Mario is spawned again; a poll can also read gMarioObject and the pool on either
+ * side of it. Those polls see another script in "Mario's" slot, for a frame or two: they leave
+ * the actors untracked. A wrong segment base misses on every poll, so a run this long throws.
+ */
+const MARIO_MISSES_BEFORE_THROW = 3;
 
 /** The pool, from one read of all OBJECT_POOL_CAPACITY objects; null when a read fails. */
 function readPool(memory: GameMemory, marioObject: number): Sm64Pool | null {
@@ -305,11 +313,22 @@ export const sm64Source: GamePlugin = {
     /* found by its ROM on an emulator's command line */
     supportedBuildIds: new Map([['NSME.0', { region: 'sm64-us (decomp, matching sha1)' }]]),
     executableHints: [],
-    createSession: memory => ({
-        poll: () => {
-            const raw = readRaw(memory);
-            return raw ? sm64State(raw, Date.now()) : null;
-        },
-        close: () => undefined,
-    }),
+    createSession: memory => {
+        let marioMisses = 0;
+        return {
+            poll: () => {
+                const raw = readRaw(memory);
+                if (!raw) return null;
+                const pool = raw.pool;
+                if (pool && !placesMario(pool.marioBehavior, pool.behaviourBase)) {
+                    marioMisses++;
+                    if (marioMisses >= MARIO_MISSES_BEFORE_THROW) checkBehaviourBase(pool.marioBehavior, pool.behaviourBase);
+                    return sm64State({ ...raw, pool: null }, Date.now());
+                }
+                if (pool) marioMisses = 0;
+                return sm64State(raw, Date.now());
+            },
+            close: () => undefined,
+        };
+    },
 };
