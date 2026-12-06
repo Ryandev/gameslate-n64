@@ -5,20 +5,47 @@ import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.j
 
 /*
  * The live actors: movement_obj (game/Actor/Movement/movement.c), a fixed array of ACTOR_SLOTS
- * Actors. A slot is in use while its `type` isn't ACTOR_TYPE_NONE. actor_alloc takes the first
+ * Actors, of which the game runs the first LIVE_ACTOR_SLOTS. A slot is in use while its `type`
+ * isn't ACTOR_TYPE_NONE. actor_alloc takes the first
  * free slot in place and actor_remove clears the slot (actor_clearSlot), so an actor keeps its
  * slot for life; only actor_swapSlots moves one, and it swaps two players (mpgame.c's takeover).
  * The slot's occupant changes when a removed actor's slot is reused, so a dot is keyed by its slot
  * and the spawn record it came from (`listpos`, 0xFF for an actor the code spawned).
  *
- * What an actor is: `character_type`, the model id (enum CharacterType), 0xFF for none. A spawn
- * (collision_spawnObject) clears the slot, which sets 0xFF, then sets `type` and the position,
- * and only then the model (collision_setObjectModel); a removal clears from `type` up. So a poll
- * mid-spawn or mid-removal sees an unnamed model or a free slot: never a named actor at a stale
- * place. Players (playernumber not 0xFF: the first gPlayerCount slots) are left out; Conker is
- * `position`.
+ * What an actor is: `character_type`, the model id (enum CharacterType), 0xFF for none. Left out:
+ * - players (playernumber not 0xFF: the first gPlayerCount slots); Conker is `position`;
+ * - actors dying or on their way out (DYING_TYPES), such as the two halves effect_killAndSplitActor
+ *   leaves (it turns the victim to ACTOR_TYPE_SPIN_DOWN and allocs a copy of that type);
+ * - attached actors (attach_char set): the parts collision_createChildObject hangs on a parent,
+ *   weapon props and carried actors, which go where their holder goes;
+ * - a mount while ridden (ACTOR_TYPE_MOUNT with `lifting` >= 100: actor_seatRider records the
+ *   rider as its slot + 100), which sits under the rider.
+ * Torn reads: collision_spawnObject clears the slot (model 0xFF), sets `type` and the position,
+ * and only then the model (collision_setObjectModel); collision_createChildObject sets
+ * attach_char before the model; the split copy's type is a dying one from the start; a removal
+ * clears from `type` up. So a poll caught midway sees an unnamed model, a left-out slot or a free
+ * slot, not a named dot at a place the actor never was. Code that writes an actor in another
+ * order could still show one for a poll.
  */
 
+/* actor_alloc and every actor loop stop before slot 25 (`i < 25`), and collision_spawnObject
+ * refuses it: the last slot is actor_alloc's overflow, written when the array is full and never
+ * updated or removed */
+export const LIVE_ACTOR_SLOTS = 25;
+/* the types an actor takes on its way out: each handler removes it (actor_fadeOutAndRemove,
+ * actor_removeAtAnimEnd, actor_updateFrozenRemoval, actor_updateSinkAway) or holds it for a death
+ * effect or fall (actor_keepForDeathEffect, actor_updateSpinDown, actor_updateOverEdge) */
+const DYING_TYPES: ReadonlySet<number> = new Set([
+    C.ACTOR_TYPE_FADING_OUT,
+    C.ACTOR_TYPE_DEATH_EFFECT,
+    C.ACTOR_TYPE_REMOVE_AT_ANIM_END,
+    C.ACTOR_TYPE_FROZEN_UNTIL_REMOVAL,
+    C.ACTOR_TYPE_SPIN_DOWN,
+    C.ACTOR_TYPE_OVER_EDGE,
+    C.ACTOR_TYPE_SINK_AWAY,
+]);
+/* actor_seatRider: a ridden mount's `lifting` is its rider's slot + 100 */
+const RIDDEN = 100;
 /* actor_clearSlot's "no model" */
 const NO_MODEL = 0xff;
 /* actor_clearSlot's "not a player" */
@@ -34,11 +61,17 @@ const ODD_POLLS_BEFORE_THROW = 3;
 /** One used slot of movement_obj. */
 export interface ConkerActorSlot {
     slot: number;
+    /** Actor.type, enum ActorType */
+    type: number;
     /** Actor.character_type, the model id */
     model: number;
     playerNumber: number;
     /** Actor.listpos: the spawn record it came from, 0xFF for none */
     spawnRecord: number;
+    /** Actor.attach_char: the holder's slot + 1, 0 for none */
+    attachedTo: number;
+    /** Actor.lifting: for a mount, its rider's slot + 100 */
+    lifting: number;
     x: number;
     y: number;
     z: number;
@@ -50,7 +83,10 @@ export interface ConkerActorSlot {
  * The characters shown on the map, by model, split by their part in the story; names only, the
  * decomp's (enum CharacterType), with a model group (gCharacterTypeGroups, spawnpoint.c) under its
  * first member's name. Everything else the array holds (props, crates, cash, weapons, vehicles,
- * effects, logos) is left out, and so are models whose part isn't clear from their name.
+ * effects, logos) is left out, and so are characters whose part the decomp doesn't show (README,
+ * Known Gaps). Placed by the code: dung beetles are attackers in actor_applyHit's knockback, the
+ * fish bomb aims at Conker when it spots him (actor_updateChaseAi), and the villagers are what the
+ * flying Conker hunts (player_updateFlying), not a threat.
  */
 export const ENEMIES: ReadonlyMap<number, string> = new Map([
     [C.MODEL_WASP, 'Wasp'],
@@ -93,6 +129,8 @@ export const ENEMIES: ReadonlyMap<number, string> = new Map([
     [C.MODEL_PROFESSOR_VON_KRIPLESPAC, 'Professor von Kriplespac'],
     [C.MODEL_ZOMBIE_DARK_SUIT, 'Zombie'],
     [C.MODEL_ZOMBIE_PURPLE_DRESS, 'Zombie'],
+    [C.MODEL_DUNG_BEETLE, 'Dung beetle'],
+    [C.MODEL_MECHANICAL_FISH_BOMB, 'Fish bomb'],
 ]);
 
 export const NPCS: ReadonlyMap<number, string> = new Map([
@@ -123,14 +161,23 @@ export const NPCS: ReadonlyMap<number, string> = new Map([
     [C.MODEL_COW, 'Cow'],
     [C.MODEL_MR_BARREL, 'Mr. Barrel'],
     [C.MODEL_COUNT_BATULA, 'Count Batula'],
+    [C.MODEL_COUNT_BATULA_BAT, 'Count Batula'],
+    [C.MODEL_VILLAGER_BROWN_HAT, 'Villager'],
+    [C.MODEL_VILLAGER_STRIPED_BONNET, 'Villager'],
 ]);
 
-/** The map's actors: the enemies and NPCs the tables name, players left out. */
+/** Whether a used slot is a character standing on its own: not a player, dying, attached or ridden. */
+function standsAlone(s: ConkerActorSlot): boolean {
+    if (s.playerNumber !== NOT_A_PLAYER || DYING_TYPES.has(s.type) || s.attachedTo !== 0) return false;
+    return !(s.type === C.ACTOR_TYPE_MOUNT && s.lifting >= RIDDEN);
+}
+
+/** The map's actors: the enemies and NPCs the tables name, standing on their own. */
 export function conkerActors(slots: readonly ConkerActorSlot[]): { enemies: EnemyActor[]; npcs: NpcActor[] } {
     const enemies: EnemyActor[] = [];
     const npcs: NpcActor[] = [];
     for (const s of slots) {
-        if (s.playerNumber !== NOT_A_PLAYER) continue;
+        if (!standsAlone(s)) continue;
         const dot = (label: string) => ({
             id: `actor-${s.slot}-${s.spawnRecord === NO_SPAWN_RECORD ? 'code' : s.spawnRecord}`,
             label,
@@ -151,9 +198,12 @@ function readSlot(bytes: Bytes, slot: number): ConkerActorSlot {
     const at = slot * SIZES.Actor;
     return {
         slot,
+        type: bytes.readInt32BE(at + O['Actor.type']),
         model: bytes.readUInt8(at + O['Actor.character_type']),
         playerNumber: bytes.readUInt8(at + O['Actor.playernumber']),
         spawnRecord: bytes.readUInt8(at + O['Actor.listpos']),
+        attachedTo: bytes.readUInt8(at + O['Actor.attach_char']),
+        lifting: bytes.readUInt8(at + O['Actor.lifting']),
         x: bytes.readFloatBE(at + O['Actor.xpos']),
         y: bytes.readFloatBE(at + O['Actor.ypos']),
         z: bytes.readFloatBE(at + O['Actor.zpos']),
@@ -170,12 +220,12 @@ function slotProblem(s: ConkerActorSlot): string | null {
 
 export type ActorSample = { kind: 'read'; slots: ConkerActorSlot[] } | { kind: 'odd'; why: string };
 
-/** One read of the whole array: its used slots, or what was impossible in it. */
+/** One read of the whole array: its live slots in use, or what was impossible in them. */
 export function sampleActors(memory: GameMemory): ActorSample {
     const bytes = memory.read(BigInt(S.movement_obj), C.ACTOR_SLOTS * SIZES.Actor);
     if (!bytes) throw new Error(`Conker's movement_obj (${C.ACTOR_SLOTS} actors) doesn't read`);
     const slots: ConkerActorSlot[] = [];
-    for (let slot = 0; slot < C.ACTOR_SLOTS; slot++) {
+    for (let slot = 0; slot < LIVE_ACTOR_SLOTS; slot++) {
         if (bytes.readInt32BE(slot * SIZES.Actor + O['Actor.type']) === C.ACTOR_TYPE_NONE) continue;
         const s = readSlot(bytes, slot);
         const why = slotProblem(s);
@@ -185,27 +235,38 @@ export function sampleActors(memory: GameMemory): ActorSample {
     return { kind: 'read', slots };
 }
 
+/** A session's actor reads: `read` in a poll that shows actors, `skip` in one that doesn't. */
+export interface ActorReader {
+    read: () => ConkerActorSlot[] | null;
+    skip: () => void;
+}
+
 /**
  * A reader of the used slots for one session. A sample with an impossible value is retried; when
  * every sample of a poll is impossible the actors are unknown for that poll (null), and after
  * ODD_POLLS_BEFORE_THROW such polls in a row it throws: a value that stays impossible across polls
- * isn't a write caught midway but a wrong read.
+ * isn't a write caught midway but a wrong read. A good read or a poll without actors ends the run.
  */
-export function actorReader(memory: GameMemory): () => ConkerActorSlot[] | null {
+export function actorReader(memory: GameMemory): ActorReader {
     let oddPolls = 0;
-    return () => {
-        let why = '';
-        for (let attempt = 0; attempt < ACTOR_READ_ATTEMPTS; attempt++) {
-            const sample = sampleActors(memory);
-            if (sample.kind === 'read') {
-                oddPolls = 0;
-                return sample.slots;
+    return {
+        read: () => {
+            let why = '';
+            for (let attempt = 0; attempt < ACTOR_READ_ATTEMPTS; attempt++) {
+                const sample = sampleActors(memory);
+                if (sample.kind === 'read') {
+                    oddPolls = 0;
+                    return sample.slots;
+                }
+                why = sample.why;
             }
-            why = sample.why;
-        }
-        oddPolls++;
-        if (oddPolls >= ODD_POLLS_BEFORE_THROW) throw new Error(`Conker's movement_obj: ${why}, in ${oddPolls} polls in a row`);
-        memory.log?.(`actors unknown this poll: ${why} in ${ACTOR_READ_ATTEMPTS} samples`);
-        return null;
+            oddPolls++;
+            if (oddPolls >= ODD_POLLS_BEFORE_THROW) throw new Error(`Conker's movement_obj: ${why}, in ${oddPolls} polls in a row`);
+            memory.log?.(`actors unknown this poll: ${why} in ${ACTOR_READ_ATTEMPTS} samples`);
+            return null;
+        },
+        skip: () => {
+            oddPolls = 0;
+        },
     };
 }

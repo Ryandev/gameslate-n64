@@ -71,6 +71,8 @@ export const OFFSETS = {
     "Actor.playernumber": 0x127,
     "Actor.listpos": 0x13f,
     "SpawnRecord.type": 0x4,
+    "Actor.attach_char": 0x65,
+    "Actor.lifting": 0x13c,
 } as const;
 
 export const SIZES = {
@@ -239,4 +241,17 @@ export const CONSTANTS = {
     MODEL_COW: 121,
     MODEL_MR_BARREL: 127,
     MODEL_COUNT_BATULA: 164,
+    ACTOR_TYPE_FADING_OUT: 8,
+    ACTOR_TYPE_DEATH_EFFECT: 13,
+    ACTOR_TYPE_REMOVE_AT_ANIM_END: 27,
+    ACTOR_TYPE_FROZEN_UNTIL_REMOVAL: 39,
+    ACTOR_TYPE_SPIN_DOWN: 40,
+    ACTOR_TYPE_OVER_EDGE: 41,
+    ACTOR_TYPE_SINK_AWAY: 42,
+    ACTOR_TYPE_MOUNT: 31,
+    MODEL_DUNG_BEETLE: 68,
+    MODEL_MECHANICAL_FISH_BOMB: 158,
+    MODEL_VILLAGER_BROWN_HAT: 156,
+    MODEL_VILLAGER_STRIPED_BONNET: 157,
+    MODEL_COUNT_BATULA_BAT: 162,
 } as const;

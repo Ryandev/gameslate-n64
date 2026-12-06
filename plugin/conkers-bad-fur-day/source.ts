@@ -1,6 +1,6 @@
 import type { GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
-import { actorReader, conkerActors, type ConkerActorSlot } from './actors.js';
+import { actorReader, conkerActors, type ActorReader, type ConkerActorSlot } from './actors.js';
 import { OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { getLevel } from './levels.js';
 
@@ -137,7 +137,7 @@ function locationOf(mode: Mode, lvl: ReturnType<typeof getLevel>): string {
 const at = (address: number) => BigInt(address);
 const P1_STATS = S.gMatchState + O['MatchState.players'];
 
-function readRaw(memory: GameMemory, readActors: () => ConkerActorSlot[] | null): ConkerRaw | null {
+function readRaw(memory: GameMemory, actors: ActorReader): ConkerRaw | null {
     const match = memory.read(at(S.gMatchState), SIZES.MatchState);
     const lvl = memory.read(at(S.level), 4);
     const change = memory.read(at(S.gLevelChangeRequest), 1);
@@ -167,7 +167,9 @@ function readRaw(memory: GameMemory, readActors: () => ConkerActorSlot[] | null)
         facing: actor.readUInt16BE(O['Actor.langle']),
     };
     /* movement_obj is 21 KB: read it only where the state reports actors */
-    return { ...raw, actors: readsActors(raw) ? readActors() : null };
+    if (readsActors(raw)) return { ...raw, actors: actors.read() };
+    actors.skip();
+    return { ...raw, actors: null };
 }
 
 export const conkerSource: GamePlugin = {
@@ -178,10 +180,10 @@ export const conkerSource: GamePlugin = {
     supportedBuildIds: new Map([['NFUE.0', { region: 'conker-us (decomp, matching sha1)' }]]),
     executableHints: [],
     createSession: memory => {
-        const readActors = actorReader(memory);
+        const actors = actorReader(memory);
         return {
             poll: () => {
-                const raw = readRaw(memory, readActors);
+                const raw = readRaw(memory, actors);
                 return raw ? conkerState(raw, Date.now()) : null;
             },
             close: () => undefined,

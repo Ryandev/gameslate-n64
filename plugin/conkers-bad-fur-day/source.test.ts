@@ -63,6 +63,14 @@ describe("Conker's Bad Fur Day", () => {
         else expect(state).toMatchObject(expected);
     });
 
+    it('sends the actors in play and none on a menu screen over the level', () => {
+        const actors = [{ slot: 4, type: 2, model: C.MODEL_TEDIZ, playerNumber: 0xff, spawnRecord: 7, attachedTo: 0, lifting: 0, x: 1, y: 2, z: 3, facing: 0 }];
+        expect(conkerState({ ...RAW, actors }, 0)).toMatchObject({ enemies: [{ id: 'actor-4-7', label: 'Tediz', x: 1, y: 2, z: 3 }], npcs: [] });
+        const menu = conkerState({ ...RAW, frontEndState: 6, actors }, 0);
+        expect(menu).not.toHaveProperty('enemies');
+        expect(menu).not.toHaveProperty('npcs');
+    });
+
     it('shows no cash in multiplayer, where the score is kills and points', () => {
         expect(conkerState({ ...RAW, level: C.LEVEL_WMP_BEACH, multiplayer: true }, 0)?.counters).not.toHaveProperty('cash');
     });
