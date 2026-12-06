@@ -31,7 +31,7 @@ map:
     wayfinding: false
     pointsOfInterest: false
 panels:
-  vitals: [powerCells, score, levelsOpen, levelsDone, cellsSaved]
+  vitals: [energy, powerCells, score, levelsOpen, levelsDone, cellsSaved]
   inventory:
     items: none
     equipment: false
@@ -78,20 +78,20 @@ as you take them) and its teleporters on it.
 - **Phase**: the intro reads as the title, the bank select screen as a menu, and every level as play (including its loading screen and Zone Select once the level is picked).
 - **Place**: the level, by name (Smashing Start … Big Celebration Parade).
 - **Progress**: the score (Big Celebration Parade keeps its own, from 0), and how many of the 31 levels are open.
+- **Energy**: Evo's animal's `Info.health`, as a share of 127: `func_802C7C80`, the only writer of `maxHealth`, gives every species 0x7F, and the game clamps to it (ScriptHawk's 0x82 isn't the game's). The ram at frame 40000 read 97, its bar about three quarters full. Read wherever his animal is placed (not in Evo's Escape); a value outside 0..127 throws.
 - **Power cells this visit**: `gGameState.powercells`, the cells taken since the level was entered (of 15; `func_802FCA08` counts each one and `init_level` clears it), while a level that has cells is running.
 - **The save** (`gPlayerEeprom.level`, one `Progress` byte per level): levels completed (bit 0x02, set as Evo leaves by the exit teleporter, of 31) and the cells kept (the high nibble, the best visit, summed over the 26 levels that have cells as `get_player_progress` sums them for the suits, of 390). The replay's bytes rose as it left each level: Snow Joke 0x12, Swamp Of Eternal Stench 0x12, Jungle Jumps 0x22, Whirlwind Tour 0x12, matching the cells it took.
 - **Missions** (`missions.ts`): one per level, titled by its name, shown once the level is open and done once the save marks it completed; the bonus levels are side missions. Steps: the mission brief's tasks as Objective 1, 2…, each ticked by its bit of `gTasksCompleted` (the script's `ST_SET_TASKS_COMPLETED`; bit i is task i) while the level runs; then, on the 26 cell levels, the Souvenir (bit 0x01) and All 15 power cells (the nibble full). The task counts (61 in all) are the brief's lines in the US ROM's English text, those opening with two 307 glyphs: `map.test.ts` recounts them from `SSSV_ROM`. The words stay in the game.
 - **Reference**: the levels in order.
-- **AI**: the level, score, levels open and completed, the cells kept and the cells this visit as facts; a chip asking for the level's objectives and the animal it needs.
+- **AI**: the level, score, levels open and completed, the cells kept, the cells this visit and the energy as facts; an "Energy critical" chip at 20 or less (the game's own `criticalHealthThreshold`, 0x14 for every species, below which an animal goes `MOVEMENT_MODE_CRITICAL`); a chip asking for the level's objectives and the animal it needs.
 
 ## Limitations
 
-- **Not tracked:** in Evo's Escape, your position is left out and the other animals show as not tracked: there the current slot stays on the microchip (at 288, 6624) while the screen shows Evo in a hyena or a piranha (the replay's frames 85000 to 95000). With the wrong slot excluded, the animal Evo is in would show as one of the others.
+- **Not tracked:** in Evo's Escape, your position is left out and the other animals show as not tracked: there the current slot stays on the microchip (at 288, 6624) while the screen shows Evo in a hyena or a piranha (the replay's frames 85000 to 95000). With the wrong slot excluded, the animal Evo is in would show as one of the others. No variable names the animal steered: in all five of the replay's snapshots there the camera follows a scripted rig object (`followType` 4) rather than the player (1, everywhere else), and the level's script reads the controller (`ST_GET_CONT_*`) and drives the animals itself (command 0x63, 15 uses), so finding him would mean following the script, not reading a field.
 - **Not tracked:** outside a running level (the intro, bank select, a level loading), the animals show as not tracked rather than none.
 - **Not tracked:** a level's objectives outside its running visit: `gTasksCompleted` is cleared at each level load, so a completed level's objective steps read as not tracked (the mission itself reads done from the save).
 - **Not shown:** power cells a level's script spawns (34 of the 390, on 7 levels) have no pin: they appear at a place the script computes (cmd 0x10 relative to an object, 0x11 absolute), not one the file holds.
-- **Not shown:** energy: `Animal.Info.health` is named (the rams' bar at frame 40000 read 97 of 127), but its maximum per species isn't known.
-- **Not shown:** friend or foe: every other animal is an npc dot; which ones attack isn't read.
+- **Not shown:** friend or foe: every other animal is an npc dot. The decomp has no field that says which animals attack Evo: behaviour sits in each species' code and the level scripts, so a flag would be a guess.
 - **Not shown:** the bank select screen's species count: `get_player_progress` tests `speciesSeen` bits in an odd pattern (`1 << (i % 7)` within byte `i >> 3`) that no screen here has checked, so it's left out.
 - **Can be wrong:** a script cell spawned into a taken cell's slot with the same start fingerprint (1 in 255) would show that cell as still out.
 - **Can be wrong:** the Souvenir step reads the `Progress` byte's low bit (the decomp's trophy field), and Big Celebration Parade's completed bit: no snapshot checked either against a screen.

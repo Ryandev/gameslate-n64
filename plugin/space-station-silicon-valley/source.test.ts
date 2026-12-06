@@ -12,8 +12,8 @@ const OPEN_AT_62500 = [0, 1, 2, 3, 4, 5, 6, 7, 0x0a, 0x0b, 0x0c, 0x0d, 0x11, 0x1
 const openBytes = (on: readonly number[]) => Array.from({ length: LEVELS_OPEN_BYTES }, (_, i) => (on.includes(i) ? 1 : 0));
 const LEVEL: SsvRaw = { level: 0x13, score: 4750, levelsOpen: openBytes(OPEN_AT_62500), loadedLevel: 0x13, ready: 1, current: 0, animals: null, cells: null, progress: Array.from({ length: 31 }, () => 0), visit: null };
 /* the replay at frame 15000: Evo in a dog (31) on Smashing Start, facing 0x40 steps (90°) */
-const DOG: SsvAnimal = { type: 31, x: 1820.5, z: 2470.25, y: 425, yRotation: 0x40, movementMode: 0 };
-const RAM: SsvAnimal = { type: 36, x: 900, z: 1200, y: 600, yRotation: 0, movementMode: 0 };
+const DOG: SsvAnimal = { type: 31, x: 1820.5, z: 2470.25, y: 425, yRotation: 0x40, movementMode: 0, health: 97 };
+const RAM: SsvAnimal = { type: 36, x: 900, z: 1200, y: 600, yRotation: 0, movementMode: 0, health: 127 };
 const RUNNING: SsvRaw = { ...LEVEL, level: 0x01, loadedLevel: 0x01, current: 1, animals: [RAM, DOG] };
 
 describe('Space Station Silicon Valley', () => {
@@ -117,6 +117,7 @@ describe('Space Station Silicon Valley', () => {
         c.write(pos + O['Position.yPos'], 4, a.y * 0x10000);
         c.write(at + 0x100 + O['Animal.yRotation'], 2, a.yRotation);
         c.write(at + 0x100 + O['Animal.movementMode'], 1, a.movementMode);
+        c.write(at + 0x100 + O['Animal.Info.health'], 2, a.health);
     }
     function runningLevel() {
         const c = console64('NSVE.0');
@@ -367,6 +368,35 @@ describe('Space Station Silicon Valley', () => {
                 const partial = { ...memory, read: (at: bigint, n: number) => (at === BigInt(address) ? null : memory.read(at, n)) };
                 expect(ssvSource.createSession(partial)?.poll()).toBeNull();
             }
+        });
+    });
+
+    describe("Space Station Silicon Valley's energy", () => {
+        it("reads Evo's animal's energy, of the 127 every species has", () => {
+            expect(ssvState(RUNNING, 0).counters?.energy).toBe(97);
+            expect(ssvPack.catalogue.counters.find(c => c.id === 'energy')).toMatchObject({ max: 127, role: 'health', format: 'percent' });
+            expect(ssvState(LEVEL, 0).counters).not.toHaveProperty('energy');
+            expect(ssvState({ ...RUNNING, level: 0x17, loadedLevel: 0x17 }, 0).counters).not.toHaveProperty('energy');
+            expect(ssvPack.describeState?.(ssvState(RUNNING, 0))).toContain('energy 76%');
+        });
+
+        it.each([128, -1])('refuses energy %s', health => {
+            expect(() => ssvState({ ...RUNNING, animals: [RAM, { ...DOG, health }] }, 0)).toThrow(/outside 0..127/);
+        });
+
+        it.each([
+            [21, 'unmet'],
+            [20, 'met'],
+            [1, 'met'],
+            [0, 'unmet'],
+        ])('offers the energy chip at %s, the game\'s critical line being 20', (health, expected) => {
+            const chip = ssvPack.catalogue.chips.find(c => c.id === 'low-energy');
+            if (!chip?.when) throw new Error('the pack has an energy chip');
+            expect(evaluate(chip.when, ssvState({ ...RUNNING, animals: [RAM, { ...DOG, health }] }, 0))).toBe(expected);
+        });
+
+        it("polls the energy from the animal's Info", () => {
+            expect(ssvSource.createSession(runningLevel().memory)?.poll()?.counters?.energy).toBe(97);
         });
     });
 });

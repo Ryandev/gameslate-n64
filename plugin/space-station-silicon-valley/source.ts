@@ -37,6 +37,11 @@ export const WORLD_Z_END = 128 * 64;
  * rather than shown wrong.
  */
 const EVOS_ESCAPE = 0x17;
+/*
+ * Every species' maxHealth: func_802C7C80, its only writer, sets 0x7F for all of them, and the
+ * game clamps to it (spawn_animal, energy pick-ups). ScriptHawk's 0x82 isn't the game's.
+ */
+export const ENERGY_MAX = 0x7f;
 const RDRAM_START = 0x80000000;
 const RDRAM_END = 0x80800000;
 
@@ -49,6 +54,8 @@ export interface SsvAnimal {
     y: number;
     yRotation: number;
     movementMode: number;
+    /** Info.health, 0..ENERGY_MAX */
+    health: number;
 }
 
 /** What one poll reads. */
@@ -121,6 +128,7 @@ function actors(raw: SsvRaw): { position: Position3D | null; npcs?: NpcActor[] }
     animalName(evo.type);
     /* the slot isn't the animal Evo is in there, so the one he is in would show as an npc */
     if (raw.level === EVOS_ESCAPE) return { position: null };
+    if (evo.health < 0 || evo.health > ENERGY_MAX) throw new Error(`Evo's energy ${evo.health} is outside 0..${ENERGY_MAX}`);
     return { position: place(evo), npcs: others(raw.animals, raw.current) };
 }
 
@@ -140,7 +148,7 @@ export function ssvState(raw: SsvRaw, asOf: number): GameState {
         ...base(asOf),
         phase: 'in_stage',
         locationId: levelId(raw.level),
-        counters: { score: raw.score, levelsOpen, ...saved(raw.progress), ...visitCounters(raw) },
+        counters: { score: raw.score, levelsOpen, ...saved(raw.progress), ...visitCounters(raw), ...energy(raw) },
         flagSets: {
             [OPEN_SET]: raw.levelsOpen,
             [PROGRESS_SET]: raw.progress,
@@ -160,6 +168,12 @@ function saved(progress: readonly number[]): { levelsDone: number; cellsSaved: n
         levelsDone: progress.filter(b => b & PROGRESS_COMPLETED).length,
         cellsSaved: CELL_LEVELS.reduce((n, level) => n + ((progress[level - 1] ?? 0) >> CELL_NIBBLE_SHIFT), 0),
     };
+}
+
+/* Evo's energy, wherever his animal is placed (not in Evo's Escape: the slot isn't his animal there) */
+function energy(raw: SsvRaw): { energy?: number } {
+    const evo = raw.animals?.[raw.current];
+    return evo && raw.level !== EVOS_ESCAPE ? { energy: evo.health } : {};
 }
 
 /* the cells this visit, on a level that has them */
@@ -193,7 +207,8 @@ function readAnimal(memory: GameMemory, info: number, animal: number): SsvAnimal
     const type = memory.read(BigInt(info + O['struct035.animalType']), 2);
     const head = memory.read(BigInt(animal), ANIMAL_HEAD_BYTES);
     const mode = memory.read(BigInt(animal + O['Animal.movementMode']), 1);
-    if (!type || !head || !mode) return undefined;
+    const health = memory.read(BigInt(animal + O['Animal.Info.health']), 2);
+    if (!type || !head || !mode || !health) return undefined;
     const pos = O['Animal.position'];
     return {
         type: type.readUInt16BE(0),
@@ -202,6 +217,7 @@ function readAnimal(memory: GameMemory, info: number, animal: number): SsvAnimal
         y: head.readInt32BE(pos + O['Position.yPos']) / FIXED_ONE,
         yRotation: head.readInt16BE(O['Animal.yRotation']),
         movementMode: mode.readUInt8(0),
+        health: health.readInt16BE(0),
     };
 }
 

@@ -327,6 +327,12 @@ describe.runIf(ROM_PATH)('a Space Station Silicon Valley US ROM', () => {
         }
     });
 
+    /* the ram at frame 40000, its bar about three quarters full on screen; every snapshot's energy reads inside 0..127 (ssvState throws otherwise) */
+    it.runIf(SNAPSHOTS && fs.existsSync(path.join(SNAPSHOTS, '040000', 'rdram.bin')))("reads the ram's energy as its bar showed it", () => {
+        const state = ssvSource.createSession(rdramMemory(new Uint8Array(fs.readFileSync(path.join(SNAPSHOTS ?? '', '040000', 'rdram.bin')))))?.poll();
+        expect(state?.counters?.energy).toBe(97);
+    });
+
     /* only in a folder from a run that watched the count (README, Verification) */
     it.runIf(PICKUPS.every(pair => pair.every(f => fs.existsSync(path.join(SNAPSHOTS ?? '', f, 'rdram.bin')))) && SNAPSHOTS)('takes the pin under Evo at each pickup the replay watched', () => {
         const poll = (frame: string) => ssvSource.createSession(rdramMemory(new Uint8Array(fs.readFileSync(path.join(SNAPSHOTS ?? '', frame, 'rdram.bin')))))?.poll();
