@@ -67,6 +67,12 @@ its source reads (`conker/include/structs.h`, `conker/include/conker/rom.h`,
   (`src/game/Collision/Floor/floor.c`) and `movement.c` take it.
 - `plugin/conkers-bad-fur-day/map.ts`: floors, hazards, water and heading, from
   `collision_isHitFacingUp`, `collision_getSurfaceType` and `actor_splitVelocity`.
+- `plugin/conkers-bad-fur-day/actors.ts`: the live actors of `movement_obj`
+  (`src/game/Actor/Movement/movement.c`), which slots are used and when a slot changes hands, as
+  `actor_alloc`, `actor_clearSlot`, `actor_remove` (`src/game/Actor/ActorMotion/actormotion.c`),
+  `collision_spawnObject` and `collision_setObjectModel` (`src/game/Collision/Spawn/spawn.c`) and
+  `actor_swapSlots` (`src/game/Actor/ActorBody/actorbody.c`) handle them, and the names of
+  `enum CharacterType` (`conker/include/structs.h`).
 
 ```text
 MIT License

@@ -19,6 +19,7 @@ const RAW: ConkerRaw = {
     energy: 4,
     position: { x: 120, y: -40, z: 900 },
     facing: 0x4000,
+    actors: null,
 };
 
 describe("Conker's Bad Fur Day", () => {

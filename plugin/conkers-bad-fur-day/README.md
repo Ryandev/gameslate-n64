@@ -19,8 +19,8 @@ map:
     heading: true
     roomOrFloor: false
   actors:
-    enemies: none
-    npcs: none
+    enemies: dots
+    npcs: dots
     rivalsOrPlayers: none
   pins:
     exits: true
@@ -79,6 +79,11 @@ panels:
   - **Walls**: wall pushes are hand-written assembly this doesn't read, so which faces are drawn as wall lines is a drawing choice: faces within 60° of upright.
   - **One layer a level**: the game tells no rooms apart inside a level.
   - **Heading**: Conker moves along (cos θ, −sin θ) in x/z for his angle θ (`actor_splitVelocity`), so the arrow points 90° − θ from up.
+  - **Enemies and NPCs** (`actors.ts`): dots for the other actors, read live from `movement_obj`, the game's fixed array of 26 `Actor`s (`extern Actor movement_obj[26]`; the linker puts `gActorFrameCount` and `gCurrentActor` right after it), in one 21 KB read while Conker is placed in a level, never in menus, loading or cutscene levels.
+    - **Which**: used slots (`type` not `ACTOR_TYPE_NONE`) whose model (`character_type`, `enum CharacterType`) is in the pack's tables: 40 enemy models (wasps, Tediz, weasels, Uga Buga cavemen, imps, bats, raptors, zombies and the bosses) and 27 NPC models (the bees, the cogs, the rock people, Franky, Marvin, Berri, Gregg, the squirrel soldiers and others), split by their part in the story. Props, crates, cash, weapons, vehicles and models whose part their name doesn't make clear are left out. Players (`playernumber` set) are left out: Conker is the position.
+    - **Ids**: the slot and the spawn record (`listpos`). An actor keeps its slot for life (`actor_alloc` takes a free slot, `actor_remove` clears it in place; only `actor_swapSlots` moves one, and only players), and the record tells apart a slot's later occupants.
+    - **Torn reads**: a spawn clears the slot, then sets `type` and the position, and only then the model; a removal clears from `type` up. So a poll mid-spawn or mid-removal sees no model or a free slot, never a named actor at a stale place. A sample with an impossible value (a model past the 187 of `gModelDefs`, a position that is no number) is read again, up to 3 times; then the actors are unknown for that poll (logged, lists left out), and after 3 such polls in a row the read throws.
+    - **Facing**: `Actor.langle`, as Conker's.
   - **Entrances**: a pin for each spawn point (bank 0x0C, entry 6), where `player_getSpawnPoint` puts Conker as he arrives. Every mapped level has the file. Without one the game would use the first record of a spawn block every level shares, which says nothing about the level, so such a level is refused rather than drawn without entrances.
 
 ## Vitals, Inventory, Missions & Reference
@@ -109,13 +114,15 @@ panels:
 - **Objects are drawn where the level places them**: a door that swings, a platform that moves or an object the game removes is drawn as the level starts, and one a script turns on later isn't drawn. Their ceilings don't shut water props out (the mesh's do). One US object reaches past the cull radius its record presets, so the game may not find its far parts; it's drawn whole.
 - **Places without a map**: the multiplayer Arena (level 42) and the cut or test levels the ROM has no models for (the molehole, the war zone, the missile silo and others).
 - Chapters reached, the save's progress and the context-sensitive pad are not read.
-- In multiplayer only P1 is read: no rivals, scores or teams.
+- In multiplayer only P1 is read: no rivals, scores or teams. Other players and bots (actors with `playernumber` set) aren't sent as dots.
+- **Actors the tables don't name** aren't shown: some characters whose part the decomp's names leave unclear (the villagers, the dung beetles, the monk goblins, the scarecrow, the dinosaur babies, Jugga and others), unnamed models, and the vehicles and turrets. The enemy/NPC split is by the character's part in the story, not from the code, which has no such flag. Actors haven't been seen live.
 - **Cash during cutscenes and the Heist**: the HUD's other cash figures aren't followed. During a cutscene it counts from `gCutsceneCashOffset`, and while the Heist's tasks 82 and 83 run it scales by their progress. The HUD also hides tails until task CA when a save slot is in use. In those windows the phone shows the stored score and tails.
 - The chocolate cap (the HUD's six) isn't checked against the code, so health has no max.
 
 ## Verification
 
 - `source.test.ts` drives the decoder with synthetic memory laid out by `addresses.ts`.
+- `actors.test.ts` pins the actor tables (sizes, one entry per model), which slots become dots (players, free slots and unnamed models left out), their ids and facing, the size of every read (one read of the whole array, and none outside play), the retries, the unknown poll and the throw after 3, on synthetic memory. **With `CONKER_ROM` set**, a census of every read level's spawn table (bank 0x0E): every table model is placed somewhere except three the code turns another model into (the extinguished fire imp and two Tediz models), every placed model is under 187, and the 927 records hold 434 enemies and 105 NPCs.
 - `map.test.ts` pins the asset table, the display-list walker, the spawn points and the drawing on hand-made bytes, and the extractor's refusals.
 - `objects.test.ts` pins where an object's vertex lands (each angle, the order they turn, scale before turn), which objects are solid (status, `inactive`, the grouped defaults), their models and materials, and the game data segment's read, on hand-made bytes.
 - `water.test.ts` pins the object and zone records, which objects and zones hold water, whether each zone shape holds a point (turns, tilts and the s16 truncation), and the water height (props, ceilings, surface type 8, zones) on hand-made bytes.

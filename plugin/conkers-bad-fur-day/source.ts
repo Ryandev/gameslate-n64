@@ -1,12 +1,14 @@
 import type { GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
+import { actorReader, conkerActors, type ConkerActorSlot } from './actors.js';
 import { OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { getLevel } from './levels.js';
 
 /*
  * Conker's Bad Fur Day, US (ROM header NFUE, version 0). The sholdee/conker-decomp decompilation
  * builds this ROM byte for byte (sha1 4cbadd3c…); addresses, offsets, sizes and the level ids come
- * from tools/conker-addresses.json through `gameslate-plugin addresses`.
+ * from tools/conker-addresses.json through `gameslate-plugin addresses`. The other actors come from
+ * movement_obj (actors.ts), read only while Conker is placed in a level.
  */
 
 export const GAME_ID = 'conkers-bad-fur-day';
@@ -49,6 +51,9 @@ export interface ConkerRaw {
     position: { x: number; y: number; z: number };
     /** Actor.langle, the facing angle: a binary angle, 65536 to the turn */
     facing: number;
+    /** movement_obj's used slots, read only while Conker is placed; null elsewhere, or when every
+     * sample of the poll held an impossible value (actors unknown) */
+    actors: readonly ConkerActorSlot[] | null;
 }
 
 /* the HUD draws at most 99 */
@@ -70,7 +75,7 @@ function modeOf(frontEndState: number): Mode {
     throw new Error(`Conker gFrontEndState ${frontEndState} is past gFrontEndStateHandlers`);
 }
 
-function phaseOf(raw: ConkerRaw, mode: Mode, kind: ReturnType<typeof getLevel>['kind']): GameState['phase'] {
+function phaseOf(raw: Omit<ConkerRaw, 'actors'>, mode: Mode, kind: ReturnType<typeof getLevel>['kind']): GameState['phase'] {
     if (raw.levelChange !== 0) return 'loading';
     /* the startup scene plays in the cutscene level (save_initMenu) */
     if (mode === 'startup') return 'title';
@@ -80,13 +85,27 @@ function phaseOf(raw: ConkerRaw, mode: Mode, kind: ReturnType<typeof getLevel>['
     return raw.paused ? 'paused' : 'in_stage';
 }
 
-/** Raw values in, a GameState out (pure: the tests drive it); null before the first match starts. */
-export function conkerState(raw: ConkerRaw, asOf: number): GameState | null {
-    if (raw.playerMask === 0 && (raw.levelChange === 0 || raw.levelChange === BOOT_REQUEST)) return null;
+/** Before boot's first match starts, and while a level change has cleared it: no state. */
+const beforeMatch = (raw: Omit<ConkerRaw, 'actors'>) => raw.playerMask === 0 && (raw.levelChange === 0 || raw.levelChange === BOOT_REQUEST);
+
+/** Whether Conker is placed in a level: where his position, his counts and the other actors are live. */
+function placedIn(raw: Omit<ConkerRaw, 'actors'>): boolean {
     const lvl = getLevel(raw.level);
     const mode = modeOf(raw.frontEndState);
     const phase = phaseOf(raw, mode, lvl.kind);
-    const placed = mode === 'play' && phase !== 'loading' && (lvl.kind === 'play' || lvl.kind === 'multiplayer' || lvl.kind === 'test');
+    return mode === 'play' && phase !== 'loading' && (lvl.kind === 'play' || lvl.kind === 'multiplayer' || lvl.kind === 'test');
+}
+
+/** Whether a poll reads the other actors: in a match, with Conker placed. */
+const readsActors = (raw: Omit<ConkerRaw, 'actors'>): boolean => !beforeMatch(raw) && placedIn(raw);
+
+/** Raw values in, a GameState out (pure: the tests drive it); null before the first match starts. */
+export function conkerState(raw: ConkerRaw, asOf: number): GameState | null {
+    if (beforeMatch(raw)) return null;
+    const lvl = getLevel(raw.level);
+    const mode = modeOf(raw.frontEndState);
+    const phase = phaseOf(raw, mode, lvl.kind);
+    const placed = placedIn(raw);
     const locationId = locationOf(mode, lvl);
     return {
         phase,
@@ -94,6 +113,7 @@ export function conkerState(raw: ConkerRaw, asOf: number): GameState | null {
         locationId,
         ...(raw.multiplayer ? { variant: 'multiplayer' } : {}),
         position: placed ? { ...raw.position, headingDeg: (raw.facing * 360) / BINARY_ANGLE_TURN } : null,
+        ...(placed && raw.actors ? conkerActors(raw.actors) : {}),
         inventory: [],
         objectives: {},
         flags: {},
@@ -117,7 +137,7 @@ function locationOf(mode: Mode, lvl: ReturnType<typeof getLevel>): string {
 const at = (address: number) => BigInt(address);
 const P1_STATS = S.gMatchState + O['MatchState.players'];
 
-function readRaw(memory: GameMemory): ConkerRaw | null {
+function readRaw(memory: GameMemory, readActors: () => ConkerActorSlot[] | null): ConkerRaw | null {
     const match = memory.read(at(S.gMatchState), SIZES.MatchState);
     const lvl = memory.read(at(S.level), 4);
     const change = memory.read(at(S.gLevelChangeRequest), 1);
@@ -128,7 +148,7 @@ function readRaw(memory: GameMemory): ConkerRaw | null {
     const actor = memory.read(at(S.movement_obj), SIZES.Actor);
     if (!match || !lvl || !change || !frontEnd || !cutscene || !paused || !multiplayer || !actor) return null;
     const stats = P1_STATS - S.gMatchState;
-    return {
+    const raw = {
         playerMask: match.readUInt16BE(O['MatchState.playerMask']),
         level: lvl.readInt32BE(0),
         levelChange: change.readUInt8(0),
@@ -146,6 +166,8 @@ function readRaw(memory: GameMemory): ConkerRaw | null {
         },
         facing: actor.readUInt16BE(O['Actor.langle']),
     };
+    /* movement_obj is 21 KB: read it only where the state reports actors */
+    return { ...raw, actors: readsActors(raw) ? readActors() : null };
 }
 
 export const conkerSource: GamePlugin = {
@@ -155,11 +177,14 @@ export const conkerSource: GamePlugin = {
     /* found by its ROM on an emulator's command line */
     supportedBuildIds: new Map([['NFUE.0', { region: 'conker-us (decomp, matching sha1)' }]]),
     executableHints: [],
-    createSession: memory => ({
-        poll: () => {
-            const raw = readRaw(memory);
-            return raw ? conkerState(raw, Date.now()) : null;
-        },
-        close: () => undefined,
-    }),
+    createSession: memory => {
+        const readActors = actorReader(memory);
+        return {
+            poll: () => {
+                const raw = readRaw(memory, readActors);
+                return raw ? conkerState(raw, Date.now()) : null;
+            },
+            close: () => undefined,
+        };
+    },
 };
