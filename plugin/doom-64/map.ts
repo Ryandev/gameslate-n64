@@ -1,6 +1,7 @@
 import type { Condition, FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { itemAt, lineActions, ML_TWOSIDED, type Level, type Line, type Sector, type Thing, type Vertex } from './level.js';
 import type { CARDS, SKILLS } from './source.js';
+import { extent } from '../arrays.js';
 
 /*
  * A Doom 64 level as the automap draws it (DOOM64-RE `am_main.c`, `AM_DrawLine`): walls, the lines
@@ -86,12 +87,11 @@ export interface Projection {
 }
 
 export function projectionFor(vertices: readonly Vertex[]): Projection {
-    const xs = vertices.map(v => v.x);
-    const ys = vertices.map(v => v.y);
-    const minX = Math.min(...xs);
-    const maxY = Math.max(...ys);
-    const scale = (VIEW_WIDTH - 2 * PADDING) / Math.max(1, Math.max(...xs) - minX);
-    const height = Math.ceil(Math.max(1, maxY - Math.min(...ys)) * scale + 2 * PADDING);
+    const x = extent(vertices.map(v => v.x), 'vertex x values');
+    const y = extent(vertices.map(v => v.y), 'vertex y values');
+    const [minX, maxY] = [x.min, y.max];
+    const scale = (VIEW_WIDTH - 2 * PADDING) / Math.max(1, x.max - minX);
+    const height = Math.ceil(Math.max(1, maxY - y.min) * scale + 2 * PADDING);
     return { scale, minX, maxY, width: VIEW_WIDTH, height };
 }
 

@@ -1,6 +1,7 @@
 import type { FloorplanDrawing, FloorplanLayer, LocalManifest } from '@gameslate/sdk';
 import type { Triangle } from './model.js';
 import { affineOf, padWithCorners, PADDING, projectionFor, svgAt, type Projection, type Vec3 } from '../topdown.js';
+import { extent } from '../arrays.js';
 
 /*
  * A map seen from above: the floors of its model (the triangles that face up), x to the right and
@@ -46,9 +47,7 @@ export function bandOf(y: number, lowest: number, highest: number): number {
 }
 
 function floorLayers(floors: readonly Triangle[], p: Projection): FloorplanLayer[] {
-    const heights = floors.map(meanY);
-    const lowest = Math.min(...heights);
-    const highest = Math.max(...heights);
+    const { min: lowest, max: highest } = extent(floors.map(meanY), 'floor heights');
     const bands: string[][] = BANDS.map(() => []);
     for (const t of floors) bands[bandOf(meanY(t), lowest, highest)]?.push(`M${t.map(v => svgAt(p, v)).join('L')}Z`);
     return BANDS.flatMap((fill, i) => {

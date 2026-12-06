@@ -1,6 +1,7 @@
 import type { Rom } from '../rom.js';
 import { PLATFORMS_FIRST, TARGETS_FIRST, type SsbLocationSpec, type SsbRoomSpec } from './data.js';
 import { decodeVpk0 } from './vpk0.js';
+import { append } from '../arrays.js';
 
 /*
  * Super Smash Bros. (`NALE.0`) ROM stage geometry reader. The layouts, addresses and constants are
@@ -423,7 +424,7 @@ export function readSsbStageRoom(reader: SsbRelocReader, rom: Rom, spec: SsbRoom
         const descOff = BONUS1_TARGETS_ROM + (gkind - TARGETS_FIRST) * 12;
         const targetsDobjOff = rom.view.getUint32(descOff + 4, false);
         if (targetsDobjOff > 0) {
-            targets.push(...readDObjTranslations(layer1File, targetsDobjOff).slice(1));
+            append(targets, readDObjTranslations(layer1File, targetsDobjOff).slice(1));
         }
     }
 
@@ -434,13 +435,13 @@ export function readSsbStageRoom(reader: SsbRelocReader, rom: Rom, spec: SsbRoom
         const bumpersDobjOff = rom.view.getUint32(descOff, false);
         const nodesPtr = mapFile.ptrs.get(hdrOff + GROUND_MAP_NODES);
         if (nodesPtr) {
-            bumpers.push(...readDObjTranslations(reader.getFile(nodesPtr.fileId), bumpersDobjOff).slice(1));
+            append(bumpers, readDObjTranslations(reader.getFile(nodesPtr.fileId), bumpersDobjOff).slice(1));
         }
     } else if (gkind === GRKIND_RACE_TO_FINISH) {
         const nodesPtr = mapFile.ptrs.get(hdrOff + GROUND_MAP_NODES);
         if (nodesPtr) {
             const nodesFile = reader.getFile(nodesPtr.fileId);
-            bumpers.push(...readDObjTranslations(nodesFile, nodesPtr.offset).slice(1));
+            append(bumpers, readDObjTranslations(nodesFile, nodesPtr.offset).slice(1));
         }
     }
 

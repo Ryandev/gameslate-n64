@@ -1,6 +1,7 @@
 import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
 import type { Rom } from '../rom.js';
 import type { Vec3 } from '../topdown.js';
+import { append, extent } from '../arrays.js';
 
 /*
  * F-Zero X's courses as the ROM stores them, and the track they make. A course is a CourseData
@@ -169,10 +170,10 @@ function raceStart(points: readonly ControlPoint[]): number {
  * ice, jump and landmine with their segment indices).
  */
 export function courseAsRaced(course: Course): Course {
-    const xs = course.points.map(p => p.pos[0]);
-    const zs = course.points.map(p => p.pos[2]);
-    const midX = (Math.min(...xs) + Math.max(...xs)) / 2;
-    const midZ = (Math.min(...zs) + Math.max(...zs)) / 2;
+    const x = extent(course.points.map(p => p.pos[0]), 'control point x values');
+    const z = extent(course.points.map(p => p.pos[2]), 'control point z values');
+    const midX = (x.min + x.max) / 2;
+    const midZ = (z.min + z.max) / 2;
     const start = raceStart(course.points);
     const points = course.points.map((_, i) => {
         const p = around(course.points, start + i);
@@ -525,7 +526,7 @@ export function courseGadgets(course: Course): CourseGadgets {
         if (dash) dashes.push(dash);
         const jump = jumpOnSegment(i, here, next, magAt, basisAt);
         if (jump) jumps.push(jump);
-        landmines.push(...landminesOnSegment(here, next, totalLen, magAt, basisAt));
+        append(landmines, landminesOnSegment(here, next, totalLen, magAt, basisAt));
     });
     return { dashes, jumps, landmines };
 }

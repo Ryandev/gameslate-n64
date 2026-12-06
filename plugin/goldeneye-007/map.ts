@@ -2,6 +2,7 @@ import type { Condition, FloorplanDrawing, FloorplanLayer, LocalManifest, MapLan
 import type { GeSetupPin } from './setup.js';
 import type { StanTile, Vec3 } from './stan.js';
 import { affineOf, lighten, padWithCalibration, projectionFor, svgAt as at, type Projection } from '../topdown.js';
+import { extent } from '../arrays.js';
 
 /*
  * A stage's map: its stand tiles from above, world x right and z down, as Bond's position reads.
@@ -153,8 +154,8 @@ export function floorDrawing(p: Projection, floors: readonly Floor[], index: num
 }
 
 const yRangeOf = (tiles: readonly StanTile[]): [number, number] => {
-    const ys = tiles.flatMap(t => t.points.map(v => v[1]));
-    return [Math.floor(Math.min(...ys)), Math.ceil(Math.max(...ys))];
+    const y = extent(tiles.flatMap(t => t.points.map(v => v[1])), 'stand tile heights');
+    return [Math.floor(y.min), Math.ceil(y.max)];
 };
 
 const round1 = (n: number) => Math.round(n * 10) / 10;

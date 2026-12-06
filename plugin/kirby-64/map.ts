@@ -4,6 +4,7 @@ import type { K64Room, K64Triangle } from './level.js';
 import { projectToRoomMap } from './path.js';
 import { levelId, type K64StageSpec } from './stages.js';
 import type { Vec3 } from '../topdown.js';
+import { append } from '../arrays.js';
 
 /*
  * Vector room floorplans for Kirby 64 (`NK4E.0`):
@@ -300,8 +301,8 @@ export function roomToDrawing(room: K64Room, fit: RoomFit): FloorplanDrawing {
 
     /* Ensure sparse-collision boss arenas (e.g. HR-H M5HR) still render a solid walkway along the spline */
     if (buckets.floorSlabs.length === 0 && !room.path.topDown && guideLines.length > 0) {
-        buckets.floorSlabs.push(...guideLines);
-        buckets.floorCaps.push(...guideLines);
+        append(buckets.floorSlabs, guideLines);
+        append(buckets.floorCaps, guideLines);
     }
 
     const layers: FloorplanLayer[] = [{ fill: COLOURS.chamberMat, paths: [matRect] }];

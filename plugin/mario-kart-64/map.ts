@@ -1,6 +1,7 @@
 import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { normalY, type CourseShape, type Triangle, type Vec3 } from './course.js';
 import { affineOf, lighten, padWithCalibration, projectionFor, svgAt as at, type Projection } from '../topdown.js';
+import { extent } from '../arrays.js';
 
 /*
  * A course's floorplan: its collision floors from above, coloured by surface, walls as lines, the
@@ -65,9 +66,8 @@ const heightOf = (t: Triangle) => (t.points[0][1] + t.points[1][1] + t.points[2]
 
 /* Floors by height band, then by surface: a bridge or an upper deck draws over what's below. */
 function floorLayers(p: Projection, floors: readonly Triangle[]): FloorplanLayer[] {
-    const heights = floors.map(heightOf);
-    const low = Math.min(...heights);
-    const span = Math.max(1, Math.max(...heights) - low);
+    const { min: low, max: high } = extent(floors.map(heightOf), 'floor heights');
+    const span = Math.max(1, high - low);
     const bandOf = (t: Triangle) => Math.min(HEIGHT_BANDS - 1, Math.floor(((heightOf(t) - low) / span) * HEIGHT_BANDS));
     const grouped = new Set(SURFACE_GROUPS.flatMap(g => g.surfaces));
     const groups = [

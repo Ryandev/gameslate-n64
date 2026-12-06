@@ -1,6 +1,7 @@
 import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import type { Surface, Vec3 } from './collision.js';
 import { roomOf, type Sm64Level } from './levels.js';
+import { extent } from '../arrays.js';
 
 /*
  * A Super Mario 64 place's maps: one layer per area of each of its levels, chosen by the
@@ -58,9 +59,9 @@ interface Fit {
 /** A square fit of these x/z points, centred. */
 export function fitOf(points: ReadonlyArray<readonly [number, number]>): Fit {
     if (points.length === 0) throw new Error('nothing to fit');
-    const xs = points.map(p => p[0]);
-    const zs = points.map(p => p[1]);
-    const [minX, maxX, minZ, maxZ] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+    const x = extent(points.map(p => p[0]), 'x values to fit');
+    const z = extent(points.map(p => p[1]), 'z values to fit');
+    const [minX, maxX, minZ, maxZ] = [x.min, x.max, z.min, z.max];
     const scale = (VIEW - 2 * PADDING) / Math.max(1, maxX - minX, maxZ - minZ);
     return { scale, dx: VIEW / 2 - scale * ((minX + maxX) / 2), dz: VIEW / 2 - scale * ((minZ + maxZ) / 2) };
 }

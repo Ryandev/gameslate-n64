@@ -2,6 +2,7 @@ import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } fro
 import { CONSTANTS as C } from './addresses.js';
 import { courseGadgets, type Course, type DashPad, type TrackSample } from './course.js';
 import { affineOf, lighten, padWithCalibration, projectionFor, svgAt, type Projection, type Vec3 } from '../topdown.js';
+import { extent } from '../arrays.js';
 
 /*
  * A course's floorplan: the track ribbon from above (centre line, edges at each control point's
@@ -73,9 +74,8 @@ const pairs = (samples: readonly TrackSample[]): Pair[] =>
 function ribbonLayers(p: Projection, course: Course, samples: readonly TrackSample[]): FloorplanLayer[] {
     const quads = pairs(samples);
     const heightOf = ([a, b]: Pair) => (a.centre[1] + b.centre[1]) / 2;
-    const heights = quads.map(heightOf);
-    const low = Math.min(...heights);
-    const span = Math.max(1, Math.max(...heights) - low);
+    const { min: low, max: high } = extent(quads.map(heightOf), 'track heights');
+    const span = Math.max(1, high - low);
     const bandOf = (q: Pair) =>
         Math.min(HEIGHT_BANDS - 1, Math.floor(((heightOf(q) - low) / span) * HEIGHT_BANDS));
     const shapeOf = ([a]: Pair) => course.points[a.segment]?.shape ?? C.TRACK_SHAPE_ROAD;

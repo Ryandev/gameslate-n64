@@ -1,4 +1,5 @@
 import type { Vec3 } from '../topdown.js';
+import { append, extent } from '../arrays.js';
 
 /*
  * Shared 2.5D room-path unwrapping for Kirby 64 (`NK4E.0`), used identically by ROM floorplan
@@ -128,7 +129,7 @@ export function buildRoomPath(rawNodes: readonly RawPathNode[], topDown: boolean
                 const tail = segs[segs.length - 1];
                 if (tail) tail.openEnd = true;
             }
-            allSegments.push(...segs);
+            append(allSegments, segs);
             nodesByIdx.set(raw.index, {
                 index: raw.index,
                 sStart,
@@ -142,7 +143,7 @@ export function buildRoomPath(rawNodes: readonly RawPathNode[], topDown: boolean
     if (allSegments.length === 0) {
         return { topDown: true, nodes: [], segments: [], totalLength: 0 };
     }
-    const maxIdx = Math.max(...rawNodes.map(n => n.index));
+    const maxIdx = extent(rawNodes.map(n => n.index), 'path node indices').max;
     const orderedNodes = Array.from(
         { length: maxIdx + 1 },
         (_, i) => nodesByIdx.get(i) ?? { index: i, sStart: 0, sEnd: 0, isLoop: false, segments: [] },

@@ -1,5 +1,6 @@
 import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import type { FloorTri, Pm64Room, Point2 } from './hit.js';
+import { extent } from '../arrays.js';
 
 /*
  * A Paper Mario area's floorplans: one layer per unique room (`gGameStatus.mapID`, reported as
@@ -40,9 +41,9 @@ interface Fit {
 }
 
 function fitOf(points: readonly Point2[]): Fit {
-    const xs = points.map(p => p[0]);
-    const zs = points.map(p => p[1]);
-    const [minX, maxX, minZ, maxZ] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+    const x = extent(points.map(p => p[0]), 'x values to fit');
+    const z = extent(points.map(p => p[1]), 'z values to fit');
+    const [minX, maxX, minZ, maxZ] = [x.min, x.max, z.min, z.max];
     const scale = (VIEW - 2 * PADDING) / Math.max(1, maxX - minX, maxZ - minZ);
     return {
         scale,
@@ -60,9 +61,8 @@ const ptAt = (f: Fit, [x, z]: Point2) => `${fmt(x * f.scale + f.dx)} ${fmt(z * f
 const triPath = (f: Fit, [a, b, c]: readonly [Point2, Point2, Point2]) => `M${ptAt(f, a)}L${ptAt(f, b)}L${ptAt(f, c)}Z`;
 
 function floorLayers(f: Fit, floors: readonly FloorTri[]): FloorplanLayer[] {
-    const ys = floors.map(t => t.y);
-    const minY = ys.length > 0 ? Math.min(...ys) : 0;
-    const maxY = ys.length > 0 ? Math.max(...ys) : 0;
+    /* a room with no floor triangles has nothing to band */
+    const { min: minY, max: maxY } = floors.length > 0 ? extent(floors.map(t => t.y), 'floor heights') : { min: 0, max: 0 };
     const span = maxY - minY;
     const low: string[] = [];
     const mid: string[] = [];

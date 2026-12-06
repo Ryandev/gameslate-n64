@@ -2,6 +2,7 @@ import type { Condition, FloorplanDrawing, LocalManifest, MapLandmark } from '@g
 import { buoyColour, isStart, type CourseNode, type DifficultyId } from './course.js';
 import { DIFFICULTIES } from './data.js';
 import type { CourseTerrain } from './terrain.js';
+import { extent } from '../arrays.js';
 
 /*
  * A course's map: its land and shallows (the ground triangles, terrain.ts) and walls, the water the
@@ -51,12 +52,11 @@ interface Projection {
 const WATER_Y = 0;
 
 function projectionFor(points: ReadonlyArray<{ x: number; z: number }>): Projection {
-    const xs = points.map(n => n.x);
-    const zs = points.map(n => n.z);
-    const minX = Math.min(...xs);
-    const minZ = Math.min(...zs);
-    const scale = (VIEW_WIDTH - 2 * PADDING) / Math.max(1, Math.max(...xs) - minX);
-    const height = Math.ceil((Math.max(...zs) - minZ) * scale + 2 * PADDING);
+    const x = extent(points.map(n => n.x), 'x values to frame the drawing on');
+    const z = extent(points.map(n => n.z), 'z values to frame the drawing on');
+    const [minX, minZ] = [x.min, z.min];
+    const scale = (VIEW_WIDTH - 2 * PADDING) / Math.max(1, x.max - minX);
+    const height = Math.ceil((z.max - minZ) * scale + 2 * PADDING);
     return { scale, minX, minZ, width: VIEW_WIDTH, height };
 }
 

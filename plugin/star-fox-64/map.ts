@@ -1,5 +1,6 @@
 import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import type { ObjectInit, Vec3 } from './level.js';
+import { extent } from '../arrays.js';
 
 /*
  * A level's map, seen from above: x runs right and z down, the way Fox's position reads, so an
@@ -109,7 +110,8 @@ function boxOf(layout: ModeLayout): Box {
     const xs = [...layout.placed.map(p => p.world[0]), ...(b === undefined ? [] : [-b, b])];
     const zs = [...layout.placed.map(p => p.world[2]), ...(b === undefined ? [] : [-b, b])];
     if (xs.length === 0) throw new Error('an on-rails layout with no objects');
-    return { minX: Math.min(...xs), minZ: Math.min(...zs), maxX: Math.max(...xs), maxZ: Math.max(...zs) };
+    const [x, z] = [extent(xs, 'object x values'), extent(zs, 'object z values')];
+    return { minX: x.min, minZ: z.min, maxX: x.max, maxZ: z.max };
 }
 
 /** World x/z onto a drawing: independent X and Z scales so long corridors stay readable. */
@@ -247,7 +249,7 @@ export function levelToLocation(
         const targetH = layout.bound !== undefined ? VIEW_WIDTH : Math.min(MAX_RAILS_HEIGHT, Math.max(VIEW_WIDTH, naturalH));
         return { layout, box, scaleX, targetH };
     });
-    const height = Math.max(...rawParts.map(x => x.targetH));
+    const height = extent(rawParts.map(x => x.targetH), 'mode drawing heights').max;
     const parts = rawParts.map(x => {
         const scaleZ =
             x.layout.bound !== undefined

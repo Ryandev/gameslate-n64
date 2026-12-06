@@ -1,6 +1,7 @@
 import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { Q64_MAPS } from './maps.js';
 import type { Point, Submap } from './walls.js';
+import { append, extent } from '../arrays.js';
 
 /*
  * A Quest 64 map's floorplans: one layer per submap (gCurrentSubmap, which the reader reports as
@@ -41,9 +42,9 @@ interface Fit {
 
 /** The fit that centres these points in the square. */
 function fitOf(points: readonly Point[]): Fit {
-    const xs = points.map(p => p[0]);
-    const zs = points.map(p => p[1]);
-    const [minX, maxX, minZ, maxZ] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+    const x = extent(points.map(p => p[0]), 'x values to fit');
+    const z = extent(points.map(p => p[1]), 'z values to fit');
+    const [minX, maxX, minZ, maxZ] = [x.min, x.max, z.min, z.max];
     const scale = (VIEW - 2 * PADDING) / Math.max(1, maxX - minX, maxZ - minZ);
     return { scale, dx: VIEW / 2 - scale * ((minX + maxX) / 2), dz: VIEW / 2 - scale * ((minZ + maxZ) / 2) };
 }
@@ -89,7 +90,7 @@ function floorLoopPaths(f: Fit, walls: readonly Point[][]): string[] {
 
     /* Join chains that meet at shared endpoints first, then bridge nearest open gate mouths. */
     while (open.length > 0) {
-        const cur = open.pop();
+        let cur = open.pop();
         if (!cur || cur.length < 2) continue;
         let closed = false;
         while (!closed) {
@@ -132,10 +133,10 @@ function floorLoopPaths(f: Fit, walls: readonly Point[][]): string[] {
             const [picked] = open.splice(bestIdx, 1);
             if (!picked) break;
             const skipSnap = bestDist <= SNAP_PX ? 1 : 0;
-            if (bestMode === 'tail-head') cur.push(...picked.slice(skipSnap));
-            else if (bestMode === 'tail-tail') cur.push(...[...picked].reverse().slice(skipSnap));
-            else if (bestMode === 'head-tail') cur.unshift(...picked.slice(0, picked.length - skipSnap));
-            else cur.unshift(...[...picked].reverse().slice(0, picked.length - skipSnap));
+            if (bestMode === 'tail-head') append(cur, picked.slice(skipSnap));
+            else if (bestMode === 'tail-tail') append(cur, [...picked].reverse().slice(skipSnap));
+            else if (bestMode === 'head-tail') cur = picked.slice(0, picked.length - skipSnap).concat(cur);
+            else cur = [...picked].reverse().slice(0, picked.length - skipSnap).concat(cur);
         }
     }
 
