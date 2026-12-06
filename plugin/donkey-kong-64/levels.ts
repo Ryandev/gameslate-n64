@@ -4,66 +4,48 @@ import { getMap } from './maps.js';
 import { BANANA_LEVELS, FILE_FLAG_SET, fileFlagBit, KEY_FLAGS, KONGS, LEVELS, SAVE_ITEMS } from './save.js';
 
 /*
- * The levels as a player plans them: what each one asks for and what it hands out, in our own
- * words, each fact checked against two sources (the commit names them): the kongs freed there, the
- * boss and the kong it's fought as (gWorldRequiredKongs, 3C10_map_transition.c), and what the
- * shops sell from each level on (the shops' offer tables, gShop*Offers, menu/1AF0_shop.c). The
- * game's costs (what B. Locker and Scoff ask, the shops' prices) are gameplay values, which stay
- * off the repo (data-licensing.md, ruled 2026-12-06). Missions and chips read the save's
- * per-level counts (save.ts) live.
+ * The levels as a player plans them: what each one asks for, in our own words, each fact checked
+ * against two sources (the commit names them): the kongs freed there, and the boss and the kong
+ * it's fought as (the kong ids are gWorldRequiredKongs', 3C10_map_transition.c, which map.test.ts
+ * checks against the player's ROM). The game's costs (what B. Locker and Scoff ask, the shops'
+ * prices) are gameplay values, which stay off the repo (data-licensing.md, ruled 2026-12-06). What
+ * the shops sell from each level waits for a ROM check of their offer tables (gShop*Offers, in the
+ * menu overlay). Missions and chips read the save's per-level counts (save.ts) live.
  */
 
+type KongId = (typeof KONGS)[number]['id'];
+
 interface LevelGuide {
-    boss?: { name: string; kong: string };
+    /** the boss, and the kong the boss door lets through (gWorldRequiredKongs) */
+    boss?: { name: string; kong: KongId };
     freed?: string;
-    cranky?: string;
-    funky?: string;
-    candy?: string;
 }
 
 /* by world, 0-7 (the seven levels and DK Isles), then Hideout Helm */
 const GUIDES: Readonly<Record<string, LevelGuide>> = {
-    'jungle-japes': {
-        boss: { name: 'Army Dillo', kong: 'Donkey Kong' },
-        freed: 'Diddy Kong',
-        cranky: 'Baboon Blast (Donkey), Chimpy Charge (Diddy)',
-        funky: "Each kong's weapon",
-    },
-    'angry-aztec': {
-        boss: { name: 'Dogadon', kong: 'Diddy Kong' },
-        freed: 'Lanky Kong and Tiny Kong',
-        cranky: 'Strong Kong (Donkey), Rocketbarrel Boost (Diddy); OrangStand (Lanky) and Mini Monkey (Tiny) once they are freed',
-        candy: "Each kong's instrument",
-    },
-    'frantic-factory': {
-        boss: { name: 'Mad Jack', kong: 'Tiny Kong' },
-        freed: 'Chunky Kong',
-        cranky: 'Gorilla Grab (Donkey), Simian Spring (Diddy), Baboon Balloon (Lanky), Pony Tail Twirl (Tiny); Hunky Chunky and Primate Punch (Chunky)',
-        funky: 'A bigger ammo belt',
-    },
-    'gloomy-galleon': {
-        boss: { name: 'Puftoss', kong: 'Lanky Kong' },
-        candy: 'The first instrument upgrade',
-    },
-    'fungi-forest': {
-        boss: { name: 'Dogadon', kong: 'Chunky Kong' },
-        cranky: 'Super Simian Slam, for every kong',
-        funky: 'Homing ammo',
-    },
-    'crystal-caves': {
-        boss: { name: 'Army Dillo', kong: 'Donkey Kong' },
-        cranky: 'OrangStand Sprint (Lanky), Monkeyport (Tiny), Gorilla Gone (Chunky)',
-        funky: 'The biggest ammo belt',
-        candy: 'An extra melon of health',
-    },
-    'creepy-castle': {
-        boss: { name: 'King Kut Out', kong: 'Lanky Kong' },
-        cranky: 'Super Duper Simian Slam, for every kong',
-        funky: 'The sniper scope',
-        candy: 'The second instrument upgrade',
-    },
-    'dk-isles': { cranky: 'Simian Slam, for every kong' },
+    'jungle-japes': { boss: { name: 'Army Dillo', kong: 'dk' }, freed: 'Diddy Kong' },
+    'angry-aztec': { boss: { name: 'Dogadon', kong: 'diddy' }, freed: 'Lanky Kong and Tiny Kong' },
+    'frantic-factory': { boss: { name: 'Mad Jack', kong: 'tiny' }, freed: 'Chunky Kong' },
+    'gloomy-galleon': { boss: { name: 'Puftoss', kong: 'lanky' } },
+    'fungi-forest': { boss: { name: 'Dogadon', kong: 'chunky' } },
+    'crystal-caves': { boss: { name: 'Army Dillo', kong: 'dk' } },
+    'creepy-castle': { boss: { name: 'King Kut Out', kong: 'lanky' } },
+    'dk-isles': {},
     'hideout-helm': {},
+};
+
+/** The kong each of the seven levels' boss doors takes, as a kong index (gWorldRequiredKongs' first seven). */
+export const BOSS_KONGS: readonly number[] = LEVELS.map(level => {
+    const kong = GUIDES[level.id]?.boss?.kong;
+    const index = KONGS.findIndex(k => k.id === kong);
+    if (index < 0) throw new Error(`DK64 has no boss kong for ${level.id}`);
+    return index;
+});
+
+const kongNameOf = (id: KongId) => {
+    const kong = KONGS.find(k => k.id === id);
+    if (!kong) throw new Error(`DK64 has no kong ${id}`);
+    return kong.name;
 };
 
 function guideOf(id: string): LevelGuide {
@@ -115,7 +97,7 @@ export const LEVEL_COUNTERS = [
         { id: `gb-${level.id}`, label: `${level.name}: golden bananas`, max: goldenTotal(level.id) },
         ...KONGS.map(kong => ({ id: `gb-${level.id}-${kong.id}`, label: `${level.name}: ${firstName(kong)}'s golden bananas`, max: goldenFor(level.id, kong.id) })),
     ]),
-    /* no max: the pause menu shows no total for them, and the medal comes at 75 */
+    /* no max: the pause menu shows no total for them, and the medal threshold is a gameplay value (data-licensing.md) */
     ...LEVELS.flatMap(level => [
         { id: `cb-${level.id}`, label: `${level.name}: coloured bananas` },
         ...KONGS.map(kong => ({ id: `cb-${level.id}-${kong.id}`, label: `${level.name}: ${firstName(kong)}'s coloured bananas` })),
@@ -193,7 +175,7 @@ function revealOf(level: string): { revealWhen?: Condition } {
     return { revealWhen: { counter: `gb-${level}`, gte: 1 } };
 }
 
-/** Per level: its golden bananas, who is freed and fights the boss there, and what the shops sell from it on. */
+/** Per level: its golden bananas, who is freed there, and the boss and who fights it. */
 export const LEVEL_REFERENCE: ReferenceSection = {
     id: 'levels',
     title: 'Levels',
@@ -203,10 +185,7 @@ export const LEVEL_REFERENCE: ReferenceSection = {
         const rows = [
             { label: 'Golden bananas', detail: level.id === 'hideout-helm' ? 'None: five banana medals instead, one a kong' : `${goldenTotal(level.id)}, ${level.id === 'dk-isles' ? 'five a kong and one more for Tiny' : 'five a kong'}` },
             ...(g.freed ? [{ label: 'Freed here', detail: g.freed }] : []),
-            ...(g.boss ? [{ label: 'Boss', detail: `${g.boss.name}, fought as ${g.boss.kong}, once Scoff has been fed enough coloured bananas` }] : []),
-            ...(g.cranky ? [{ label: "Cranky's", detail: g.cranky }] : []),
-            ...(g.funky ? [{ label: "Funky's", detail: g.funky }] : []),
-            ...(g.candy ? [{ label: "Candy's", detail: g.candy }] : []),
+            ...(g.boss ? [{ label: 'Boss', detail: `${g.boss.name}, fought as ${kongNameOf(g.boss.kong)}, once Scoff has been fed enough coloured bananas` }] : []),
         ];
         return {
             id: level.id,

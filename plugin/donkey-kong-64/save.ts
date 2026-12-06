@@ -174,14 +174,19 @@ export function saveProgress(flags: Bytes): { counters: Record<string, number>; 
     };
 }
 
-/** Each kong's counts per world (KongInventory, kongs 0-4, 14 world slots each). */
+/** A count per kong (0-4) and world slot (14 each), as KongInventory holds them. */
+export type PerKongWorld = readonly (readonly number[])[];
+
+/** Each kong's banana counts per world (KongInventory). */
 export interface KongCounts {
-    goldenBananas: readonly (readonly number[])[];
-    coloredBananas: readonly (readonly number[])[];
-    bananasDelivered: readonly (readonly number[])[];
+    goldenBananas: PerKongWorld;
+    /** coloured bananas held */
+    coloredBananas: PerKongWorld;
+    /** coloured bananas fed to Troff 'n' Scoff */
+    bananasDelivered: PerKongWorld;
 }
 
-const at2 = (rows: readonly (readonly number[])[], kong: number, world: number, what: string): number => {
+const at2 = (rows: PerKongWorld, kong: number, world: number, what: string): number => {
     const value = rows[kong]?.[world];
     if (value === undefined) throw new Error(`DK64 ${what} has no kong ${kong} world ${world}`);
     return value;
@@ -191,7 +196,7 @@ const at2 = (rows: readonly (readonly number[])[], kong: number, world: number, 
  * The counts per level and kong, as the pause menu's level pages show them: golden bananas
  * (goldenBananas[world]) for the levels and DK Isles, and coloured bananas for the seven levels,
  * held and fed to Troff 'n' Scoff together (coloredBananas + bananasDelivered, ACDC0_pause_menu.c),
- * the sum the medal is given at (75, FCCD0_slot_queue.c). Each level also gets its five kongs' total.
+ * the sum the medal threshold is tested on (FCCD0_slot_queue.c). Each level also gets its five kongs' total.
  */
 export function levelCounters(counts: KongCounts): Record<string, number> {
     const out: Record<string, number> = {};

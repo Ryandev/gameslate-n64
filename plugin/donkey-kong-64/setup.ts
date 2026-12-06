@@ -142,10 +142,8 @@ export function readVolumeTriggers(triggers: Uint8Array | null, what: string): V
             actions: Array.from({ length: actionCount }, (_, k) => {
                 const a = t + O['VolumeTriggerDef.actions'] + k * SIZES.VolumeTriggerAction;
                 const word = (w: number) => view.getInt16(a + O['VolumeTriggerAction.payload'] + w * 2);
-                return {
-                    hookIndex: view.getInt16(a + O['VolumeTriggerAction.hookIndex']),
-                    payload: [word(0), word(1), word(2), word(3)] as [number, number, number, number],
-                };
+                const payload: TriggerAction['payload'] = [word(0), word(1), word(2), word(3)];
+                return { hookIndex: view.getInt16(a + O['VolumeTriggerAction.hookIndex']), payload };
             }),
         };
     });

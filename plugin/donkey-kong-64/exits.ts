@@ -56,10 +56,11 @@ const distanceXZ = (a: Vec3, b: readonly [number, number]) => Math.hypot(a[0] - 
 
 /** The label of each spawn point of `map` that a loading zone leads to, by exit number. */
 export function exitLabels(map: number, spawns: readonly SpawnPoint[], zones: readonly LoadingZone[], nameOf: (map: number) => string): Map<number, string> {
-    const own = zones.filter(z => z.from === map);
+    /* a zone that warps within its own map names neither a way in nor a way out */
+    const own = zones.filter(z => z.from === map && z.to !== map);
     const labels = new Map<number, string>();
     for (const spawn of spawns) {
-        const sources = [...new Set(zones.filter(z => z.to === map && z.exit === spawn.exit).map(z => z.from))].sort((a, b) => a - b);
+        const sources = [...new Set(zones.filter(z => z.to === map && z.from !== map && z.exit === spawn.exit).map(z => z.from))].sort((a, b) => a - b);
         if (sources.length === 0) continue;
         const nearest = own
             .map(z => ({ z, d: distanceXZ(z.position, [spawn.x, spawn.z]) }))

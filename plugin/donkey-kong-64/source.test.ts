@@ -11,6 +11,8 @@ const JAPES = 0;
 const BONUS = 9;
 const CUTSCENES = 11;
 const SHOPS = 13;
+const ISLES = 7;
+const HELM = 8;
 /* a map enum MapId doesn't name, in Jungle Japes (gMapHubWorldIndex[0x0C] is 0) */
 const UNNAMED_JAPES_MAP = 0x0c;
 
@@ -203,6 +205,10 @@ describe('Donkey Kong 64', () => {
         ['a cutscene known by its id', { map: 0x98, world: CUTSCENES }, FILE_TOTALS],
         ['an id-only map, with the world the game reports', { map: UNNAMED_JAPES_MAP, gameMode: C.GAME_MODE_TRANSITION }, { world: JAPES, ...IN_JAPES }],
         ['an id-only map in the demo, which is the menus', { map: UNNAMED_JAPES_MAP, menuMode: 3 }, {}],
+        /* a lobby's own world is the level it opens on, but it lies in DK Isles (gWorldLobbyMaps), as its pins count */
+        ['the Jungle Japes lobby', { map: C.MAP_JUNGLE_JAPES_LOBBY, world: JAPES, gameMode: C.GAME_MODE_TRANSITION }, { ...FILE_TOTALS, level: ISLES }],
+        ['the Hideout Helm lobby', { map: C.MAP_HIDEOUT_HELM_LOBBY, world: HELM, gameMode: C.GAME_MODE_TRANSITION }, { ...FILE_TOTALS, level: ISLES }],
+        ['Hideout Helm', { map: C.MAP_HIDEOUT_HELM, world: HELM, gameMode: C.GAME_MODE_TRANSITION }, { ...FILE_TOTALS, level: HELM }],
     ] as const)('sends exactly these counters for %s', (_, change, counters) => {
         expect(dk64State({ ...RAW, ...change }, 0)?.counters).toEqual(counters);
     });
@@ -232,6 +238,8 @@ describe('Donkey Kong 64', () => {
         expect(() => dk64State({ ...RAW, menuMode: 15 }, 0)).toThrow(/gMenuCurrentMode 15/);
         expect(() => dk64State({ ...RAW, playerCount: 5 }, 0)).toThrow(/gPlayerCount 5/);
         expect(() => dk64State({ ...RAW, inventory: { ...RAW.inventory, goldenBananas: [] } }, 0)).toThrow(/golden bananas must be/);
+        expect(() => dk64State({ ...RAW, inventory: { ...RAW.inventory, coloredBananas: perKongWorld().slice(1) } }, 0)).toThrow(/coloured bananas must be 5 kongs × 14 worlds/);
+        expect(() => dk64State({ ...RAW, inventory: { ...RAW.inventory, bananasDelivered: perKongWorld().map((row, k) => (k === 4 ? row.slice(1) : row)) } }, 0)).toThrow(/delivered bananas must be 5 kongs × 14 worlds/);
         expect(dk64State({ ...RAW, menuMode: 14, playerCount: 4 }, 0)).not.toBeNull();
     });
 
@@ -285,6 +293,11 @@ describe('Donkey Kong 64', () => {
         c.write(inv + O['PlayerInventory.ammo'], 2, 100);
         c.write(chunky + O['KongInventory.coins'], 2, 321);
         c.write(chunky + O['KongInventory.goldenBananas'] + 6 * 2, 2, 4);
+        c.write(chunky + O['KongInventory.coloredBananas'] + 6 * 2, 2, 30);
+        c.write(chunky + O['KongInventory.bananasDelivered'] + 6 * 2, 2, 12);
+        /* another kong's and another world's, which the castle's counts leave out */
+        c.write(inv + O['PlayerInventory.kong'] + C.CHARACTER_DIDDY * SIZES.KongInventory + O['KongInventory.coloredBananas'] + 6 * 2, 2, 5);
+        c.write(chunky + O['KongInventory.coloredBananas'] + 5 * 2, 2, 9);
         c.write(S.gPrimaryPlayerActor, 4, actor);
         c.writeFloat(actor + O['Actor.x'], -300);
         c.writeFloat(actor + O['Actor.y'], 25);
@@ -301,7 +314,23 @@ describe('Donkey Kong 64', () => {
             phase: 'paused',
             locationId: 'creepy-castle',
             position: { x: -300, y: 25, z: 1400, headingDeg: 180 },
-            counters: { kong: C.CHARACTER_CHUNKY, health: 7, healthMax: 8, ammo: 100, coins: 321, goldenBananas: 4, keys: 1 },
+            counters: {
+                kong: C.CHARACTER_CHUNKY,
+                health: 7,
+                healthMax: 8,
+                ammo: 100,
+                coins: 321,
+                goldenBananas: 4,
+                keys: 1,
+                level: 6,
+                'gb-creepy-castle-chunky': 4,
+                'gb-creepy-castle': 4,
+                /* held plus fed to Scoff, Chunky's own; Diddy's 5 join the level's total */
+                'cb-creepy-castle-chunky': 42,
+                'cb-creepy-castle-diddy': 5,
+                'cb-creepy-castle': 47,
+                'cb-crystal-caves-chunky': 9,
+            },
             inventory: ['key-8'],
             enemies: [],
             npcs: [],

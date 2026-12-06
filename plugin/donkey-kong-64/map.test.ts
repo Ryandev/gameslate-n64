@@ -1,18 +1,18 @@
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { AssetOutputSchema, LocationMetaSchema, selectMapLayer, worldToMapPoint, type AssetOutput } from '@gameslate/sdk';
+import { AssetOutputSchema, LocationMetaSchema, selectMapLayer, worldToMapPoint, type AssetOutput, type MapLandmark } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readRom } from '../rom.js';
-import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
+import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { assetReader, gunzipAsset, US_ASSETS, type AssetSegment } from './asset-table.js';
 import { DK64_US, dk64ExtractorIndexedBy, MAPPED_MAPS } from './assets.js';
 import { floorKind, readFloors, readMapHeader, readSpawnPoints, readWalls, readWaterSurfaces, triangleOffsets, type Surface, type Vec3 } from './collision.js';
 import { collectibleWorld } from './collectibles.js';
-import { readGlobalTables, type GlobalTables } from './global-data.js';
-import { goldenFor, goldenTotal } from './levels.js';
+import { readGlobalData, readGlobalTables, type GlobalTables } from './global-data.js';
+import { BOSS_KONGS, goldenFor, goldenTotal } from './levels.js';
 import { mapReader, readMapIndex, type DkMapData, type MapIndex } from './map-reader.js';
 import { mapToLocation } from './map.js';
-import { ID_SLUG, MAP_COUNT, MAPS } from './maps.js';
+import { ID_SLUG, LOBBY_MAPS, MAP_COUNT, MAPS } from './maps.js';
 import { isObjectFloor, objectFloors, placer, readModelCollision, readPlacements, type ModelCollision, type Placement } from './objects.js';
 
 /* ---------- hand-made bytes ---------- */
@@ -749,8 +749,8 @@ describe('the placed models (objects.ts)', () => {
 
 /* ---------- the map reader ---------- */
 
-/* a hand-made ROM has no global segment to look collectibles up in */
-const NO_INDEX: MapIndex = { pins: new Map(), zones: [] };
+/* a hand-made ROM has no global segment to look collectibles up in: every map pins nothing */
+const NO_INDEX: MapIndex = { pins: new Map(Array.from({ length: MAP_COUNT }, (_, m) => [m, []])), zones: [] };
 
 describe('the map reader (map-reader.ts)', () => {
     const readerFor = (tables: Map<number, Entry[]>) => {
@@ -765,6 +765,21 @@ describe('the map reader (map-reader.ts)', () => {
             { exit: 0, x: 500, y: 0, z: 500, walksTo: null },
             { exit: 1, x: 200, y: 200, z: 200, walksTo: [200, 250] },
         ]);
+    });
+
+    it("gives a map its own pins from the index and names its exits by the zones that lead there", () => {
+        const seg = segmentBytes(mapTables());
+        const pin: MapLandmark = { id: 'gb-41', label: 'Golden banana (Diddy Kong)', category: 'golden-bananas', kind: 'poi', world: [1, 2, 3] };
+        /* map 0x26 (Angry Aztec) drops the kong at map 0's exit 1, with no zone back */
+        const index: MapIndex = { pins: new Map([...NO_INDEX.pins, [0, [pin]]]), zones: [{ from: 0x26, to: 0, exit: 1, position: [0, 0, 0] }] };
+        const read = mapReader(seg, at0(seg), () => index);
+        expect(read(0).collectibles).toEqual([pin]);
+        expect(read(0).exitLabels.get(1)).toMatch(/^From /);
+        expect(read(0).exitLabels.has(0)).toBe(false);
+        expect(read(1).collectibles).toEqual([]);
+        /* a map the index left out is a misread, not a map with nothing */
+        const gap: MapIndex = { pins: new Map([[0, []]]), zones: [] };
+        expect(() => mapReader(seg, at0(seg), () => gap)(1)).toThrow(/map 1 is missing from the collectibles' index/);
     });
 
     it('reads a map whose entries redirect to another, and one with no spawn points', () => {
@@ -1105,6 +1120,7 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
     let built = new Map<string, AssetOutput[]>();
     let index: MapIndex = NO_INDEX;
     let tables: GlobalTables | null = null;
+    let bossDoorKongs: number[] = [];
     let read: (mapId: number) => DkMapData = () => {
         throw new Error('not read');
     };
@@ -1113,6 +1129,8 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         const bytes = readRom(file('dk64', rom)).bytes;
         index = readMapIndex(bytes, US_ASSETS);
         tables = readGlobalTables(bytes);
+        const data = readGlobalData(bytes);
+        bossDoorKongs = BOSS_KONGS.map((_, world) => data.view.getUint8(S.gWorldRequiredKongs - data.base + world));
         const extractor = dk64ExtractorIndexedBy(() => index);
         built = new Map(MAPPED_MAPS.map(m => [m.slug, extractor.buildAsset(m.slug, [file('dk64', rom)])]));
         read = mapReader(bytes, US_ASSETS, () => index);
@@ -1252,6 +1270,13 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         expect(nothingUnder.length).toBeLessThanOrEqual(MAX_COLLECTIBLES_OVER_NOTHING);
     });
 
+    /* the id tables the pack commits (data-licensing.md: ids commit, values don't), against the ROM's own */
+    it("holds the game's lobbies and the kong each boss door takes", () => {
+        if (!tables) throw new Error('no tables');
+        expect([...new Set(tables.lobbies)].sort((a, b) => a - b)).toEqual([...LOBBY_MAPS].sort((a, b) => a - b));
+        expect(bossDoorKongs).toEqual(BOSS_KONGS);
+    });
+
     it('names the exits the loading zones lead to, by where they lead', () => {
         let to = 0;
         let from = 0;
@@ -1263,6 +1288,8 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
             }
         }
         expect(index.zones.length).toBeGreaterThan(200);
+        /* a census (2026-12-06): no zone warps within its own map, which exitLabels would leave out */
+        expect(index.zones.filter(z => z.from === z.to)).toEqual([]);
         /* a census (2026-12-06): 150 doorways both ways, 38 one-way arrivals */
         expect(to).toBeGreaterThan(140);
         expect(from).toBeGreaterThan(30);

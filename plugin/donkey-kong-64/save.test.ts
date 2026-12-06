@@ -90,6 +90,14 @@ describe('DK64 save flags', () => {
     it("streams the whole slot, flags and model bits, and finds each bit where the game reads it", () => {
         const slot = fileSlot(saveOf([KEY_FLAGS[0]]));
         expect(slot.length).toBe(US_SLOT_BYTES);
+        /* sector 3's slot: the key's flag at its byte and bit, and the slot's last byte its own */
+        expect(slot.readUInt8(KEY_FLAGS[0] >> 3)).toBe(1 << (KEY_FLAGS[0] & 7));
+        const edges = bufferWith(3, []).data;
+        edges[4 * US_SLOT_BYTES - 1] = 0xa5;
+        edges[4 * US_SLOT_BYTES] = 0x5a;
+        const last = fileSlot(saveOf([], { buffer: new Bytes(edges) }));
+        expect(last.readUInt8(US_SLOT_BYTES - 1)).toBe(0xa5);
+        expect(last.length).toBe(US_SLOT_BYTES);
         expect(fileFlags(saveOf([])).length).toBe(0x64);
         /* flagGet: bit n & 7 of byte n >> 3 */
         expect(fileFlagBit(0x1a)).toEqual({ index: 3, mask: 0x04 });
@@ -99,6 +107,37 @@ describe('DK64 save flags', () => {
         expect(modelBit(0x328)).toEqual({ index: 102, mask: 0x01 });
         expect(modelBit(0x33f)).toEqual({ index: 100, mask: 0x80 });
         expect(modelBit(0x340)).toEqual({ index: 107, mask: 0x01 });
+    });
+});
+
+/*
+ * The model bits as the game itself sets them, not from modelBit's formula: eepromReadBitfield
+ * (104F0_eeprom.c:202) takes word bitOffset >> 5 of sEepromSlotBuffer as a u32 and bit
+ * bitOffset & 0x1F of it, and eepromReadChecksumBit offsets the bit by eepromGetSectorOffset's
+ * sector × EEPROM_SLOT_BITS (104F0_eeprom.c:351).
+ */
+function bufferWithModelBits(sector: number, bits: readonly number[]): Bytes {
+    const data = new Uint8Array(SLOT_BUFFER_BYTES);
+    const words = new DataView(data.buffer);
+    for (const n of bits) {
+        const at = sector * US_SLOT_BYTES * 8 + n;
+        const word = (at >> 5) * 4;
+        words.setUint32(word, (words.getUint32(word) | (1 << (at & 0x1f))) >>> 0);
+    }
+    return new Bytes(data);
+}
+
+describe('DK64 model bits, as the game sets them', () => {
+    /* the first and last counted model, each byte's edges, a word's edges, and some between */
+    const SET = [0x320, 0x327, 0x328, 0x33f, 0x340, 0x35d, 0x400, 0x320 + US_MODELS - 1];
+
+    it.each([0, 3])("finds each bit set in sector %i's slot where modelBit says, and no other", sector => {
+        const slot = fileSlot(saveOf([], { sectors: sector === 3 ? [3, 1, 2, 0] : [0, 1, 2, 3], buffer: bufferWithModelBits(sector, SET) }));
+        const found = range(0x320, US_MODELS).filter(n => {
+            const { index, mask } = modelBit(n);
+            return (slot.readUInt8(index) & mask) !== 0;
+        });
+        expect(found).toEqual(SET);
     });
 });
 

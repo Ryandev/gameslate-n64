@@ -42,6 +42,7 @@ export const SYMBOLS = {
     gSpawnFlagConditions: 0x80755da8,
     gRewardDropFlags: 0x80755f50,
     gWorldLobbyMaps: 0x80744734,
+    gWorldRequiredKongs: 0x807446f0,
     gVolumeTriggerHooks: 0x807557a0,
     gFlagRangeRewards: 0x80756024,
     gTriggerOnceFlags: 0x80755ea0,

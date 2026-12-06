@@ -127,13 +127,16 @@ export function mapReader(rom: Uint8Array, segment: AssetSegment, indexOf: () =>
         const exits = readSpawnPoints(asset(SPAWN_POINTS, mapId));
         index ??= indexOf();
         const { pins, zones } = index;
+        /* readMapIndex pins every map with a setup, an empty list for one with nothing: a gap is a misread */
+        const collectibles = pins.get(mapId);
+        if (!collectibles) throw new Error(`map ${mapId} is missing from the collectibles' index`);
         return {
             surfaces: [...readFloors(floors, header.floorCells), ...readWaterSurfaces(file), ...readWalls(walls, header.wallCells)],
             /* modelSlotsLoadMap takes a map with no setup as one placing nothing */
             objects: objectFloors(readPlacements(setup(mapId, `map ${mapId}'s setup`)), modelOf),
             exits,
             exitLabels: exitLabels(mapId, exits, zones, nameOfMap),
-            collectibles: pins.get(mapId) ?? [],
+            collectibles,
         };
     };
 }

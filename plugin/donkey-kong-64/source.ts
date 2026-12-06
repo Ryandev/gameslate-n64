@@ -2,8 +2,8 @@ import type { Bytes, GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { dk64Actors, readActorSlots, type Dk64ActorSlot } from './actors.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
-import { getMap, getWorld, ID_ONLY_PLACES, TEST_MAP, type DkWorld } from './maps.js';
-import { FILE_FLAG_SET, fileFlags, fileSlot, levelCounters, saveProgress, SLOT_BUFFER_BYTES, type Dk64SaveRaw } from './save.js';
+import { getMap, getWorld, ID_ONLY_PLACES, LOBBY_MAPS, TEST_MAP, WORLD_ISLES, type DkWorld } from './maps.js';
+import { FILE_FLAG_SET, fileFlags, fileSlot, levelCounters, saveProgress, SLOT_BUFFER_BYTES, type Dk64SaveRaw, type KongCounts } from './save.js';
 
 /*
  * Donkey Kong 64, US (ROM header NDOE, version 0). The Unstripped/decomp_dk64 decompilation builds
@@ -73,7 +73,8 @@ export interface Dk64Raw {
     actors: readonly Dk64ActorSlot[] | null;
 }
 
-export interface Dk64Inventory {
+/** The kong's HUD counts, and kongs 0-4's banana counts per world (KongCounts). */
+export interface Dk64Inventory extends KongCounts {
     health: number;
     melons: number;
     ammo: number;
@@ -82,12 +83,6 @@ export interface Dk64Inventory {
     cameraFilm: number;
     /** each character's coins, PlayerInventory.kong[0..7].coins */
     coins: readonly number[];
-    /** kongs 0-4's golden bananas, 14 world slots each */
-    goldenBananas: readonly (readonly number[])[];
-    /** kongs 0-4's coloured bananas held, 14 world slots each */
-    coloredBananas: readonly (readonly number[])[];
-    /** kongs 0-4's coloured bananas fed to Troff 'n' Scoff, 14 world slots each */
-    bananasDelivered: readonly (readonly number[])[];
 }
 
 const KONG_COUNTERS: Readonly<Record<number, true>> = {
@@ -219,8 +214,10 @@ export function dk64State(raw: Dk64Raw, asOf: number): GameState | null {
          * where "World: a shop" on the main menu would mislead it */
         counters: {
             ...(ID_ONLY_PLACES.has(locationId) ? { world: world.index } : {}),
-            /* the level the kong is in, for the level's chip: only in a file, and only a level */
-            ...(progress && world.kind === 'world' ? { level: world.index } : {}),
+            /* the level the kong is in, for the level's chip: only in a file, and only a level. A
+             * lobby's own gMapHubWorldIndex is the level it opens on, but it lies in DK Isles and
+             * its collectibles count there (collectibles.ts), so its chip is DK Isles' */
+            ...(progress && world.kind === 'world' ? { level: LOBBY_MAPS.has(raw.map) ? WORLD_ISLES : world.index } : {}),
             ...(placed ? counters(raw, multiplayer) : {}),
             ...progress?.counters,
             /* the per-level counts are the file's: kept in the inventory through loads and cutscenes */

@@ -118,6 +118,7 @@
     "gSpawnFlagConditions",
     "gRewardDropFlags",
     "gWorldLobbyMaps",
+    "gWorldRequiredKongs",
     "gVolumeTriggerHooks",
     "gFlagRangeRewards",
     "gTriggerOnceFlags"

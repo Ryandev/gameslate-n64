@@ -77,6 +77,14 @@ describe('the levels (levels.ts)', () => {
         const chip = getActiveChips(dk64Pack.catalogue, stateWith({ ...counts, level: 1 }), { location: 'Angry Aztec' }).find(c => c.id === 'level-angry-aztec');
         expect(chip?.prompt).toContain("I have 10 of Angry Aztec's 25 golden bananas (Donkey 0/5, Diddy 1/5, Lanky 2/5, Tiny 3/5, Chunky 4/5)");
         expect(chip?.prompt).toContain('I have 77 of its coloured bananas for Scoff.');
+        /* DK Isles' chip at level 7 (the lobbies too), with Tiny's six and no Scoff */
+        const isles = { ...Object.fromEntries(KONGS.map(k => [`gb-dk-isles-${k}`, 1])), 'gb-dk-isles': 5, level: 7 };
+        const islesChips = getActiveChips(dk64Pack.catalogue, stateWith(isles), { location: 'DK Isles' });
+        expect(islesChips.filter(c => c.id.startsWith('level-')).map(c => c.id)).toEqual(['level-dk-isles']);
+        expect(islesChips.find(c => c.id === 'level-dk-isles')?.prompt).toContain("I have 5 of DK Isles's 26 golden bananas (Donkey 1/5, Diddy 1/5, Lanky 1/5, Tiny 1/6, Chunky 1/5).");
+        expect(islesChips.find(c => c.id === 'level-dk-isles')?.prompt).not.toContain('Scoff');
+        /* Hideout Helm (level 8) has no chip */
+        expect(getActiveChips(dk64Pack.catalogue, stateWith({ ...isles, level: 8 }), { location: 'Hideout Helm' }).filter(c => c.id.startsWith('level-'))).toEqual([]);
     });
 
     it('shows a level in the reference once one of its golden bananas is found, Helm once Castle\'s key is won', () => {
@@ -94,7 +102,12 @@ describe('the levels (levels.ts)', () => {
         expect(visible('hideout-helm', stateWith({}, ['key-7']))).toBe('revealed');
         expect(visible('jungle-japes', stateWith({}, null))).toBe('revealed');
         expect(section?.entries.map(e => e.id)).toEqual([...LEVELS, 'hideout-helm', 'dk-isles']);
-        /* the game's costs are gameplay values, read on the PC or left out (data-licensing.md) */
-        expect(JSON.stringify(section)).not.toMatch(/\b(60|120|200|250|300|350|400)\b/);
+        /* the game's costs and counts are gameplay values, read on the PC or left out (data-licensing.md):
+         * no number in any row but the golden bananas' own count, which the pause menu shows */
+        const rows = section?.entries.flatMap(e => e.rows ?? []) ?? [];
+        expect(rows.length).toBeGreaterThan(9);
+        expect(rows.filter(r => r.label !== 'Golden bananas' && /\d/.test(`${r.label} ${r.detail}`))).toEqual([]);
+        /* the boss door's kong, by name */
+        expect(entry('angry-aztec').rows).toContainEqual({ label: 'Boss', detail: 'Dogadon, fought as Diddy Kong, once Scoff has been fed enough coloured bananas' });
     });
 });

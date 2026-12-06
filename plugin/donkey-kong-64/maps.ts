@@ -187,6 +187,23 @@ export function getWorld(index: number): DkWorld {
     return found;
 }
 
+/** DK Isles' world: the lobbies count towards it (mapGetHubWorldIndex with checkBossMap). */
+export const WORLD_ISLES = 7;
+/*
+ * mapIsLobby's maps, the first nine of gWorldLobbyMaps (3C10_map_transition.c; Helm's twice). Only
+ * ids: map.test.ts checks the copy against the player's ROM.
+ */
+export const LOBBY_MAPS: ReadonlySet<number> = new Set([
+    C.MAP_JUNGLE_JAPES_LOBBY,
+    C.MAP_ANGRY_AZTEC_LOBBY,
+    C.MAP_FRANTIC_FACTORY_LOBBY,
+    C.MAP_GLOOMY_GALLEON_LOBBY,
+    C.MAP_FUNGI_FOREST_LOBBY,
+    C.MAP_CRYSTAL_CAVES_LOBBY,
+    C.MAP_CREEPY_CASTLE_LOBBY,
+    C.MAP_HIDEOUT_HELM_LOBBY,
+]);
+
 const hexId = (id: number) => `0x${id.toString(16).toUpperCase().padStart(2, '0')}`;
 /** the slug of a map the enum doesn't name: by id alone, so it never changes when a name improves */
 export const ID_SLUG = /^map-[0-9a-f]{2}$/;

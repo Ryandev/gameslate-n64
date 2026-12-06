@@ -3,6 +3,7 @@ import type { Condition, MapLandmark } from '@gameslate/sdk';
 import { CONSTANTS as C, OFFSETS as O } from './addresses.js';
 import type { Vec3 } from './collision.js';
 import type { GlobalTables } from './global-data.js';
+import { WORLD_ISLES } from './maps.js';
 import type { Placement } from './objects.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { BLUEPRINT_FLAG_BASE, FAIRY_FLAGS, FILE_FLAG_SET, fileFlagBit, KONGS, modelBit } from './save.js';
@@ -51,11 +52,9 @@ export interface MapPlacements {
     spawnNodes: readonly SpawnNodeRef[];
 }
 
-/* worlds whose maps mapGetHubWorldIndex resolves through the previous map: the bonus stages and shops */
+/* the bonus stages and multiplayer arenas, where a Kasplat carries no blueprint (kongItemEnemyUpdate) */
 const WORLD_BONUS = 9;
 const WORLD_MULTIPLAYER = 10;
-const WORLD_SHOP = 13;
-const WORLD_ISLES = 7;
 /* file bits: the counted models' bits start past the file flags (eepromCalculateTotalModelCount) */
 const MODEL_BITS_START = 0x320;
 /* actorListBuildLookupTable: the balloons' and dirt piles' flags start here */
@@ -152,7 +151,8 @@ export function collectiblePins(tables: GlobalTables, maps: readonly MapPlacemen
         const n = counted(m);
         if (n === 0) continue;
         const world = collectibleWorld(tables, m.map);
-        if (world === WORLD_BONUS || world === WORLD_SHOP || world > WORLD_ISLES) throw new Error(`map ${m.map} holds counted models in world ${world}, which the game resolves through the previous map`);
+        /* past DK Isles: Hideout Helm, and the bonus stages and shops the game resolves through the previous map */
+        if (world > WORLD_ISLES) throw new Error(`map ${m.map} holds counted models in world ${world}, outside the seven levels and DK Isles`);
         worldCounts.set(world, (worldCounts.get(world) ?? 0) + n);
     }
     const worldStart = (world: number) => {
