@@ -1565,3 +1565,16 @@ the plugin repos) in the same change as the fix. The next game should not have t
   barn defence starts at 2 AM; the invasion actor runs from `CLOCK_TIME(2, 30)`. Check timings and
   rewards in the decomp (the Oceanside Spider House's wallet is chosen by the day it's paid out),
   then name a walkthrough that agrees (2026-12-05).
+- **Stream a game's bitset word as `flagSets` bytes, low byte first, and check its numbering in a
+  replay.** Body Harvest tests mission m as `word & (1 << m)` (the decomp's three-line bit helper
+  says the order; read it, don't assume). Streamed as the word's bytes from its low end, mission
+  m is `{ bit: { set, index: m >> 3, mask: 1 << (m & 7) } }`, and one helper builds both the
+  stream and the pins' conditions. Then read the word across a TAS replay's snapshots: no bit
+  should ever be set at or past the level's count (Greece's 23 missions never set bit 23), which
+  shows the bits number the same things the pins do. Read the word only in modes where it's the
+  current level's (each level clears it before loading; the frontend keeps the last one's). In
+  loading and cutscenes, hold the last word read in play, and drop it when the level changes or the
+  frontend shows. Otherwise a finished target comes back on every load screen. With nothing held,
+  a `hiddenWhen` reads unknown and the pin shows. Build an expected bitset in a test from a list
+  of bits, not from `toString(2)`: that string puts the highest bit first, and a README
+  misnumbered two bits this way (gameslate-n64, 2026-12-06).
