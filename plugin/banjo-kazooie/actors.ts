@@ -171,6 +171,23 @@ function slotProblem(slot: BkActorSlot, index: number): string | null {
     return null;
 }
 
+const inRdram = (address: number) => address >= RDRAM_START && address < RDRAM_END;
+
+/*
+ * Every live actor holds its own marker. Two slots sharing one is a copy caught mid-move:
+ * __actor_free copies the last actor into the freed slot before it lowers cnt, and never clears
+ * the old slot, which actor_new then counts before writing it.
+ */
+function markerProblem(slots: readonly BkActorSlot[]): string | null {
+    const seen = new Set<number>();
+    for (const [index, slot] of slots.entries()) {
+        if (!inRdram(slot.marker)) return `slot ${index} has marker 0x${slot.marker.toString(16)}, outside RDRAM`;
+        if (seen.has(slot.marker)) return `slot ${index} shares marker 0x${slot.marker.toString(16)} with an earlier slot`;
+        seen.add(slot.marker);
+    }
+    return null;
+}
+
 interface ArrayHead {
     array: number;
     count: number;
@@ -183,7 +200,7 @@ function readHead(memory: GameMemory): ArrayHead {
     const array = pointer.readUInt32BE(0);
     /* NULL until actor_new's first spawn in a map, and again once actorArray_free runs */
     if (array === 0) return { array, count: 0, capacity: 0 };
-    if (array < RDRAM_START || array >= RDRAM_END) throw new Error(`Banjo-Kazooie's actor array at 0x${array.toString(16)} is outside RDRAM`);
+    if (!inRdram(array)) throw new Error(`Banjo-Kazooie's actor array at 0x${array.toString(16)} is outside RDRAM`);
     const header = memory.read(BigInt(array), SIZES.ActorArray);
     if (!header) throw new Error(`Banjo-Kazooie's actor array at 0x${array.toString(16)} doesn't read`);
     return { array, count: header.readInt32BE(O['ActorArray.cnt']), capacity: header.readInt32BE(O['ActorArray.max_cnt']) };
@@ -202,7 +219,7 @@ function sampleOnce(memory: GameMemory): Sample {
         const data = memory.read(BigInt(array + O['ActorArray.data']), count * SIZES.Actor);
         if (!data) throw new Error(`Banjo-Kazooie's ${count} actors at 0x${array.toString(16)} don't read`);
         slots = Array.from({ length: count }, (_, index) => readSlot(data, index));
-        why = slots.map(slotProblem).find(p => p !== null) ?? null;
+        why = slots.map(slotProblem).find(p => p !== null) ?? markerProblem(slots);
     }
     if (array === 0) return { kind: 'read', slots };
     const again = readHead(memory);
@@ -210,21 +227,26 @@ function sampleOnce(memory: GameMemory): Sample {
     return why === null ? { kind: 'read', slots } : { kind: 'odd', why };
 }
 
+/* the samples since the game last moved the array, steady but impossible, that make it no tear:
+ * one alone may be a slot the game was still writing */
+const STEADY_ODD_SAMPLES = 2;
+
 /**
  * The used slots of the actor array, sampled like a seqlock: the pointer and header, the slots,
- * then the pointer and header again. actor_new counts a slot before it writes it, and a realloc
- * moves the array, so a sample the game changed under it, or one with an impossible value, is
- * retried. Returns null (actors unknown this poll) when the array kept moving; throws when
- * every sample was steady and still impossible, since that is no tear.
+ * then the pointer and header again. A sample the game changed under it (actor_new counts a slot
+ * before writing it, a realloc moves the array), or one with an impossible value (a slot still
+ * being written or copied), is retried. Throws when the samples since the array last moved were
+ * all impossible, at least two of them; otherwise, out of attempts, the actors are unknown (null).
  */
 export function readActorSlots(memory: GameMemory): BkActorSlot[] | null {
-    const problems: string[] = [];
+    let sinceMove: string[] = [];
     for (let attempt = 0; attempt < ACTOR_READ_ATTEMPTS; attempt++) {
         const sample = sampleOnce(memory);
         if (sample.kind === 'read') return sample.slots;
-        if (sample.kind === 'odd') problems.push(sample.why);
+        sinceMove = sample.kind === 'moved' ? [] : [...sinceMove, sample.why];
     }
-    const last = problems[problems.length - 1];
-    if (problems.length === ACTOR_READ_ATTEMPTS && last !== undefined) throw new Error(`Banjo-Kazooie's actor array ${last}`);
+    const last = sinceMove[sinceMove.length - 1];
+    if (sinceMove.length >= STEADY_ODD_SAMPLES && last !== undefined) throw new Error(`Banjo-Kazooie's actor array ${last}`);
+    memory.log?.(`actors unknown this poll: the actor array changed under ${ACTOR_READ_ATTEMPTS} samples`);
     return null;
 }

@@ -106,6 +106,13 @@ describe('Banjo-Kazooie state', () => {
         expect(bkState(raw, 0)).toMatchObject(expected);
     });
 
+    it('shows the actors read only in play, though a raw read outside it holds some', () => {
+        const grublin = { marker: 0x80300000, actorId: C.ACTOR_6_GRUBLIN, despawned: false, x: 1, y: 2, z: 3 };
+        expect(bkState({ ...RAW, actors: [grublin] }, 0)).toMatchObject({ enemies: [{ label: 'Grublin' }], npcs: [] });
+        expect(bkState({ ...RAW, mapId: C.MAP_91_FILE_SELECT, actors: [grublin] }, 0)).not.toHaveProperty('enemies');
+        expect(bkState({ ...RAW, actors: null }, 0)).not.toHaveProperty('enemies');
+    });
+
     it("places Banjo with the game's yaw in degrees", () => {
         expect(bkState(RAW, 0).position).toEqual({ x: 100, y: 20, z: -300, headingDeg: 90 });
     });

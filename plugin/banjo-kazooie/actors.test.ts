@@ -3,7 +3,7 @@ import type { GameMemory } from '@gameslate/sdk/plugin';
 import { describe, expect, it } from 'vitest';
 import { ACTOR_CAPACITY, ENEMIES, NPCS, bkActors, readActorSlots, type BkActorSlot } from './actors.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
-import { bkSource, bkState } from './source.js';
+import { bkSource } from './source.js';
 import { console64 } from '../fake-console.js';
 
 const slot = (actorId: number, x: number, despawned = false): BkActorSlot => ({ marker: 0x80300000 + x * 0x60, actorId, despawned, x, y: 10, z: -x });
@@ -79,17 +79,19 @@ function writeActor(c: ReturnType<typeof console64>, i: number, s: FakeActor) {
     s.at.forEach((v, axis) => c.writeFloat(actor + O['Actor.position'] + axis * 4, v));
 }
 
-/* the memory, with `change` run before every read it names (counted from 0) */
-function changing(memory: GameMemory, changes: ReadonlyMap<number, () => void>): GameMemory {
+/* the memory, with a change run before the reads of `watched` it names (its nth read, from 0);
+ * each sample reads the pointer and the header twice, so sample k's are reads 2k and 2k + 1 */
+function changing(memory: GameMemory, watched: number, changes: ReadonlyMap<number, () => void>): GameMemory {
     let reads = 0;
     return {
         ...memory,
         read: (address, n) => {
-            changes.get(reads++)?.();
+            if (address === BigInt(watched)) changes.get(reads++)?.();
             return memory.read(address, n);
         },
     };
 }
+const POINTER = S.suBaddieActorArray;
 
 describe('Banjo-Kazooie actor memory', () => {
     it('reads each slot at its stride, with the marker, id and despawn bits', () => {
@@ -133,14 +135,14 @@ describe('Banjo-Kazooie actor memory', () => {
             c.write(ARRAY + O['ActorArray.cnt'], 4, 2);
             writeActor(c, 1, { id: C.ACTOR_67_SNIPPET, at: [4, 5, 6] });
         };
-        const slots = readActorSlots(changing(c.memory, new Map([[3, spawn]])));
+        const slots = readActorSlots(changing(c.memory, POINTER, new Map([[1, spawn]])));
         expect(slots?.map(s => s.actorId)).toEqual([C.ACTOR_6_GRUBLIN, C.ACTOR_67_SNIPPET]);
     });
 
     it('reads again over a slot not yet written, and gets it once it is', () => {
         const c = withActors([{ id: C.ACTOR_6_GRUBLIN, at: [Number.NaN, 0, 0] }]);
         const write = () => writeActor(c, 0, { id: C.ACTOR_6_GRUBLIN, at: [1, 2, 3] });
-        expect(readActorSlots(changing(c.memory, new Map([[5, write]])))?.[0]).toMatchObject({ x: 1 });
+        expect(readActorSlots(changing(c.memory, POINTER, new Map([[2, write]])))?.[0]).toMatchObject({ x: 1 });
     });
 
     it('reads again when a realloc moves the array between its reads', () => {
@@ -151,27 +153,68 @@ describe('Banjo-Kazooie actor memory', () => {
             c.write(MOVED + O['ActorArray.cnt'], 4, 1);
             c.write(MOVED + O['ActorArray.max_cnt'], 4, 1);
             c.write(MOVED + O['ActorArray.data'] + 0x44, 4, C.ACTOR_67_SNIPPET << 14);
+            c.write(MOVED + O['ActorArray.data'] + O['Actor.marker'], 4, MARKERS);
             c.write(S.suBaddieActorArray, 4, MOVED);
         };
-        expect(readActorSlots(changing(c.memory, new Map([[3, move]])))?.map(s => s.actorId)).toEqual([C.ACTOR_67_SNIPPET]);
+        expect(readActorSlots(changing(c.memory, POINTER, new Map([[1, move]])))?.map(s => s.actorId)).toEqual([C.ACTOR_67_SNIPPET]);
     });
 
     it("reads the last id actor_e defines", () => {
         expect(readActorSlots(withActors([{ id: C.ACTOR_3CB_UNKNOWN, at: [0, 0, 0] }]).memory)).toHaveLength(1);
     });
 
-    it('gives up as unknown, without throwing, when an impossible slot came with a moving array', () => {
+    it('reads an empty array when it is freed between its reads (a map exit)', () => {
+        const c = withActors([{ id: C.ACTOR_6_GRUBLIN, at: [1, 2, 3] }]);
+        /* actorArray_free sets the pointer to NULL */
+        const free = () => c.write(POINTER, 4, 0);
+        expect(readActorSlots(changing(c.memory, POINTER, new Map([[1, free]])))).toEqual([]);
+    });
+
+    it('reads again over a stale copy the game left inside cnt, under an unchanged header', () => {
+        const c = withActors([{ id: C.ACTOR_6_GRUBLIN, at: [1, 2, 3] }, { id: C.ACTOR_7_MUMBO, at: [4, 5, 6] }]);
+        /* __actor_free has copied slot 1 into slot 0 and not yet lowered cnt */
+        const copy = (marker: number) => c.write(ARRAY + O['ActorArray.data'] + O['Actor.marker'], 4, marker);
+        copy(MARKERS + MARKER_SIZE);
+        const lowered = () => {
+            copy(MARKERS);
+            c.write(ARRAY + O['ActorArray.cnt'], 4, 1);
+            c.write(ARRAY + O['ActorArray.max_cnt'], 4, 1);
+        };
+        expect(readActorSlots(changing(c.memory, POINTER, new Map([[2, lowered]])))).toHaveLength(1);
+        copy(MARKERS + MARKER_SIZE);
+        c.write(ARRAY + O['ActorArray.cnt'], 4, 2);
+        c.write(ARRAY + O['ActorArray.max_cnt'], 4, 2);
+        expect(() => readActorSlots(c.memory)).toThrow(/slot 1 shares marker 0x80300060 with an earlier slot/);
+    });
+
+    it('refuses a slot whose marker is 0 on every steady read', () => {
+        const c = withActors([{ id: C.ACTOR_6_GRUBLIN, at: [1, 2, 3] }]);
+        c.write(ARRAY + O['ActorArray.data'] + O['Actor.marker'], 4, 0);
+        expect(() => readActorSlots(c.memory)).toThrow(/slot 0 has marker 0x0, outside RDRAM/);
+    });
+
+    it('throws when the samples since the array last moved were all impossible', () => {
         const c = withActors([{ id: C.ACTOR_6_GRUBLIN, at: [Number.NaN, 0, 0] }], 5);
         const realloc = () => c.write(ARRAY + O['ActorArray.max_cnt'], 4, 6);
-        expect(readActorSlots(changing(c.memory, new Map([[4, realloc]])))).toBeNull();
+        expect(() => readActorSlots(changing(c.memory, ARRAY, new Map([[1, realloc]])))).toThrow(/no finite position/);
+    });
+
+    it('gives up as unknown, and logs it, when only one impossible sample followed the last move', () => {
+        const c = withActors([{ id: C.ACTOR_6_GRUBLIN, at: [Number.NaN, 0, 0] }], 5);
+        let capacity = 5;
+        const realloc = () => c.write(ARRAY + O['ActorArray.max_cnt'], 4, ++capacity);
+        const lines: string[] = [];
+        const memory = { ...changing(c.memory, ARRAY, new Map([[1, realloc], [3, realloc]])), log: (line: string) => lines.push(line) };
+        expect(readActorSlots(memory)).toBeNull();
+        expect(lines).toEqual(['actors unknown this poll: the actor array changed under 3 samples']);
     });
 
     it('gives the actors up as unknown, not as none, when the array moves under every read', () => {
         const c = withActors([{ id: C.ACTOR_6_GRUBLIN, at: [1, 2, 3] }], 5);
         let capacity = 5;
         const realloc = () => c.write(ARRAY + O['ActorArray.max_cnt'], 4, ++capacity);
-        /* each sample's second header read (reads 4, 9, 14) sees a new max_cnt */
-        expect(readActorSlots(changing(c.memory, new Map([[4, realloc], [9, realloc], [14, realloc]])))).toBeNull();
+        /* each sample's second header read sees a new max_cnt */
+        expect(readActorSlots(changing(c.memory, ARRAY, new Map([[1, realloc], [3, realloc], [5, realloc]])))).toBeNull();
     });
 
     it.each([
@@ -220,33 +263,27 @@ describe('Banjo-Kazooie actors in a poll', () => {
         expect(poll(c.memory)).toMatchObject({ phase: 'paused', ...expected });
     });
 
-    it('reads no array outside play: a bad pointer on file select or in a map change does not throw', () => {
+    it.each([
+        ['file select', C.GAME_MODE_3_NORMAL, C.MAP_91_FILE_SELECT, 'menu'],
+        ['the title', C.GAME_MODE_3_NORMAL, C.MAP_1F_CS_START_RAREWARE, 'title'],
+        ['a cutscene map', C.GAME_MODE_3_NORMAL, C.MAP_7C_CS_INTRO_BANJOS_HOUSE_1, 'cutscene'],
+        ['a map change', C.GAME_MODE_2_UNKNOWN, C.MAP_2_MM_MUMBOS_MOUNTAIN, 'loading'],
+    ])('reads no array on %s, where a bad pointer does not throw', (_, mode, map, phase) => {
         const c = twoActors();
-        c.write(S.suBaddieActorArray, 4, 0x1234);
-        c.write(S.sGsWorldData + 4, 4, C.MAP_91_FILE_SELECT);
-        expect(poll(c.memory)).toMatchObject({ phase: 'menu' });
-        expect(poll(c.memory)).not.toHaveProperty('enemies');
-        c.write(S.sGsWorldData + 4, 4, C.MAP_2_MM_MUMBOS_MOUNTAIN);
-        c.write(S.sGameState + 4, 4, C.GAME_MODE_2_UNKNOWN);
-        expect(poll(c.memory)).toMatchObject({ phase: 'loading' });
-    });
-
-    it('shows no actors outside play, even when the raw read has some', () => {
-        const raw = { gameMode: C.GAME_MODE_3_NORMAL, mapId: C.MAP_91_FILE_SELECT, items: Array.from({ length: 0x2c }, () => 0) };
-        const full = { ...raw, noteScores: Array.from({ length: 0xe }, () => 0), jiggies: new Uint8Array(0xd), honeycombs: new Uint8Array(3) };
-        const state = bkState(
-            { ...full, mumboTokens: new Uint8Array(16), learnedAbilities: 0, position: { x: 0, y: 0, z: 0 }, yawDeg: 0, actors: [slot(C.ACTOR_6_GRUBLIN, 1)] },
-            0,
-        );
+        c.write(POINTER, 4, 0x1234);
+        c.write(S.sGameState + 4, 4, mode);
+        c.write(S.sGsWorldData + 4, 4, map);
+        const state = poll(c.memory);
+        expect(state).toMatchObject({ phase });
         expect(state).not.toHaveProperty('enemies');
+        expect(state).not.toHaveProperty('npcs');
     });
 
     it('leaves enemies and NPCs out, as unknown, when the array kept moving, and keeps the rest', () => {
         const c = twoActors();
         let capacity = 2;
         const realloc = () => c.write(ARRAY + O['ActorArray.max_cnt'], 4, ++capacity);
-        /* readRaw's ten globals come first, so the actor reads start at read 10 */
-        const state = poll(changing(c.memory, new Map([[14, realloc], [19, realloc], [24, realloc]])));
+        const state = poll(changing(c.memory, ARRAY, new Map([[1, realloc], [3, realloc], [5, realloc]])));
         expect(state).toMatchObject({ phase: 'in_stage', locationId: 'mm-mumbos-mountain' });
         expect(state).not.toHaveProperty('enemies');
         expect(state).not.toHaveProperty('npcs');
