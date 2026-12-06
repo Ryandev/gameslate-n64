@@ -1,5 +1,5 @@
 /*! Derived from n64decomp/sm64 (CC0 1.0, n64decomp contributors) */
-import { CONSTANTS as C } from './addresses.js';
+import { CONSTANTS as C, SYMBOLS as S } from './addresses.js';
 import { courseByNum } from './stars.js';
 
 /*
@@ -105,8 +105,34 @@ export function roomOf(level: number, area: number): number {
 }
 
 /**
- * The flag the reader sets, while Mario is in a room, for each red coin and secret a macro object
- * places there: whether it has been taken this visit. The macro list entry is the object's
- * identity (spawn_macro_objects keeps it as the object's respawnInfo), and its position names it.
+ * The flag the reader sets, while Mario is in a room, for each object there that records being
+ * taken (recordsTaken): whether it has been taken this visit. The macro list entry or SpawnInfo
+ * the object was spawned from is its identity (its respawnInfo points into it), and its position
+ * names it.
  */
 export const takenFlag = (room: number, x: number, y: number, z: number) => `taken_${room}_${x}_${y}_${z}`;
+
+/* sExclamationBoxContents: a box with a 1-up is deleted once opened (exclamation_box_act_4) */
+const ONE_UP_BOXES: ReadonlySet<number> = new Set([C.EXCLAMATION_BOX_BP_1UP_WALKING, C.EXCLAMATION_BOX_BP_1UP_RUNNING_AWAY]);
+
+/**
+ * Whether a macro or OBJECT-placed object, by its behaviour script and oBhvParams2ndByte, leaves
+ * the game's per-visit record only when it is taken. Any object that deactivates gets
+ * RESPAWN_INFO_DONT_RESPAWN in its respawnInfo (unload_deactivated_objects_in_list), so these are
+ * the ones that deactivate for nothing else: a red coin or 1-up collected, a secret touched, a
+ * 1-up box opened. A 1-up that flies off uncollected (sliding, hidden: obj_flicker_and_disappear)
+ * or a pole's spawner that goes once Mario is near leaves the same mark, so they aren't here.
+ */
+export function recordsTaken(behaviour: number, param2: number): boolean {
+    switch (behaviour) {
+        case S.bhvRedCoin:
+        case S.bhvHiddenStarTrigger:
+        /* bhv_1up_init deactivates a Bowser 1-up before its key is held: pins.ts adds the key */
+        case S.bhv1Up:
+            return true;
+        case S.bhvExclamationBox:
+            return ONE_UP_BOXES.has(param2);
+        default:
+            return false;
+    }
+}

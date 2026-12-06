@@ -2,7 +2,7 @@
 import type { Condition, MapLandmark } from '@gameslate/sdk';
 import { CONSTANTS as C, SYMBOLS as S } from './addresses.js';
 import { ACT_BITS, type Placement } from './level-script.js';
-import { takenFlag } from './levels.js';
+import { recordsTaken, takenFlag } from './levels.js';
 import { PIN_CATEGORIES, type Sm64PinCategory } from './pin-categories.js';
 import { actStarTitle, starFlag, type Sm64Course } from './stars.js';
 
@@ -24,11 +24,13 @@ import { actStarTitle, starFlag, type Sm64Course } from './stars.js';
  * Stars won from bosses, races and NPCs are spawned by their C code where the fight or race
  * ends, so they have no placement and no pin.
  *
- * Collected: a star by its save bit. A red coin or secret placed by a macro object is taken for
- * the rest of the visit once unload_deactivated_objects_in_list sets RESPAWN_INFO_DONT_RESPAWN in
- * its macro list entry, which the reader reads (takenFlag); one placed any other way gets none.
- * An object placed in some acts only (OBJECT_WITH_ACTS) is hidden in the others, by the act the
- * reader reports.
+ * Collected: a star by its save bit. A red coin, secret, 1-up or 1-up box placed by a macro
+ * object or an OBJECT command is taken for the rest of the visit once
+ * unload_deactivated_objects_in_list sets RESPAWN_INFO_DONT_RESPAWN in the macro list entry or
+ * SpawnInfo it was spawned from, which the reader reads (takenFlag); levels.ts recordsTaken says
+ * which, and why the 1-ups that can fly off uncollected aren't among them. A special object keeps
+ * no record (its respawnInfo is null). An object placed in some acts only (OBJECT_WITH_ACTS) is
+ * hidden in the others, by the act the reader reports.
  */
 
 export interface AreaPlacements {
@@ -55,8 +57,8 @@ interface PinKind {
     kind: NonNullable<MapLandmark['kind']>;
     /** a star's index in its course, when it is one */
     star?: number;
-    /** whether the reader reports it taken this visit, when a macro object places it */
-    taken?: boolean;
+    /** what must hold for the game to keep it: without it the object is gone, though not taken */
+    needs?: Condition;
 }
 
 const RED_COINS_PER_STAR = 8;
@@ -104,6 +106,17 @@ function boxKind(p: Placement): PinKind {
 }
 
 const ONE_UP: PinKind = { category: PIN_CATEGORIES.oneUps, label: '1-up mushroom', context: 'A 1-up mushroom: an extra life.', kind: 'poi' };
+/* bhv_1up_init deactivates these two kinds unless the save has the key (or the door it opens) */
+const KEY_ONE_UPS: ReadonlyMap<number, PinKind> = new Map([
+    [
+        C.ONE_UP_BP_BEAT_BITDW_BOWSER,
+        { ...ONE_UP, context: 'A 1-up mushroom that is only here once Mario has won the basement key from Bowser in the Dark World.', needs: { has: 'basement-key' } },
+    ],
+    [
+        C.ONE_UP_BP_BEAT_BITFS_BOWSER,
+        { ...ONE_UP, context: 'A 1-up mushroom that is only here once Mario has won the upstairs key from Bowser in the Fire Sea.', needs: { has: 'upstairs-key' } },
+    ],
+]);
 const HIDDEN_ONE_UP: PinKind = {
     category: PIN_CATEGORIES.oneUps,
     label: 'Hidden 1-up',
@@ -129,7 +142,6 @@ function kindOf(p: Placement): PinKind | null {
                 label: 'Red coin',
                 context: `One of this course's ${RED_COINS_PER_STAR} red coins. Collecting all ${RED_COINS_PER_STAR} makes the red-coin star appear.`,
                 kind: 'poi',
-                taken: true,
             };
         case S.bhvHiddenStarTrigger:
             return {
@@ -137,7 +149,6 @@ function kindOf(p: Placement): PinKind | null {
                 label: 'Secret',
                 context: `One of this course's ${SECRETS_PER_STAR} secrets, an invisible spot. Touching all ${SECRETS_PER_STAR} makes a star appear.`,
                 kind: 'poi',
-                taken: true,
             };
         case S.bhvStar:
             return star(p.param1, 'It waits here.');
@@ -149,6 +160,7 @@ function kindOf(p: Placement): PinKind | null {
         case S.bhvExclamationBox:
             return boxKind(p);
         case S.bhv1Up:
+            return KEY_ONE_UPS.get(p.param2) ?? ONE_UP;
         case S.bhv1UpWalking:
         case S.bhv1UpRunningAway:
         case S.bhv1UpSliding:
@@ -175,6 +187,19 @@ function notInActs(acts: number): Condition | undefined {
     if ((acts & ACT_BITS) === ACT_BITS) return undefined;
     const placed = [1, 2, 3, 4, 5, 6].filter(act => (acts >> (act - 1)) & 1);
     return { not: { any: placed.map(act => ({ counter: 'act', gte: act, lte: act })) } };
+}
+
+const anyOf = (...conditions: Array<Condition | undefined>): Condition | undefined => {
+    const set = conditions.filter(c => c !== undefined);
+    return set.length > 1 ? { any: set } : set[0];
+};
+
+/* the reader's flag for an object that records being taken, and anything else its being there needs */
+function takenBy(kind: PinKind, p: Placement, source: Source, room: number): Condition | undefined {
+    if (source === 'specials' || !recordsTaken(p.behaviour, p.param2)) return undefined;
+    const [x, y, z] = p.position;
+    const taken: Condition = { flag: takenFlag(room, x, y, z) };
+    return kind.needs ? { all: [taken, kind.needs] } : taken;
 }
 
 /* a double door is two objects, one per half: one pin between them */
@@ -210,15 +235,15 @@ export function areaPins(placements: AreaPlacements, place: PinPlace): MapLandma
             }
             const n = (counts.get(kind.category) ?? 0) + 1;
             counts.set(kind.category, n);
-            const hiddenWhen = notInActs(p.acts);
-            const taken = kind.taken === true && source === 'macros' ? { collectedBy: { flag: takenFlag(place.room, x, y, z) } } : {};
+            const hiddenWhen = anyOf(notInActs(p.acts), kind.needs && { not: kind.needs });
+            const collectedBy = takenBy(kind, p, source, place.room);
             /* the category and kind as the kind table writes them */
-            const { star: _star, taken: _taken, label: _label, context: _context, ...shown } = kind;
+            const { star: _star, needs: _needs, label: _label, context: _context, ...shown } = kind;
             pins.push({
                 id: `${kind.category}-${n}`,
                 world: [x, y, z],
                 ...shown,
-                ...taken,
+                ...(collectedBy ? { collectedBy } : {}),
                 ...starDetails(kind, place),
                 ...(hiddenWhen ? { hiddenWhen } : {}),
             });

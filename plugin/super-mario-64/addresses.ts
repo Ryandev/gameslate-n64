@@ -162,6 +162,11 @@ export const OFFSETS = {
     "struct Object.oBhvParams2ndByte": 0x144,
     "struct Area.index": 0x0,
     "struct Area.macroObjects": 0x10,
+    "struct Area.objectSpawnInfos": 0x20,
+    "struct SpawnInfo.startPos": 0x0,
+    "struct SpawnInfo.behaviorArg": 0x10,
+    "struct SpawnInfo.behaviorScript": 0x14,
+    "struct SpawnInfo.next": 0x1c,
 } as const;
 
 export const SIZES = {
@@ -171,6 +176,7 @@ export const SIZES = {
     "struct SaveBuffer": 0x200,
     "struct Object": 0x260,
     "struct Area": 0x3c,
+    "struct SpawnInfo": 0x20,
 } as const;
 
 export const CONSTANTS = {
@@ -245,4 +251,11 @@ export const CONSTANTS = {
     STAR_INDEX_ACT_6: 5,
     macro_red_coin: 4,
     macro_hidden_star_trigger: 14,
+    macro_1up: 46,
+    macro_1up_beat_bitdw_bowser: 50,
+    macro_1up_beat_bitfs_bowser: 51,
+    macro_box_1up: 67,
+    macro_box_1up_running_away: 79,
+    ONE_UP_BP_BEAT_BITDW_BOWSER: 1,
+    ONE_UP_BP_BEAT_BITFS_BOWSER: 2,
 } as const;

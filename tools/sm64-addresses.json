@@ -201,7 +201,12 @@
     "struct Object.oFaceAngleYaw",
     "struct Object.oBhvParams2ndByte",
     "struct Area.index",
-    "struct Area.macroObjects"
+    "struct Area.macroObjects",
+    "struct Area.objectSpawnInfos",
+    "struct SpawnInfo.startPos",
+    "struct SpawnInfo.behaviorArg",
+    "struct SpawnInfo.behaviorScript",
+    "struct SpawnInfo.next"
   ],
   "sizes": [
     "struct MarioState",
@@ -209,7 +214,8 @@
     "struct SaveFile",
     "struct SaveBuffer",
     "struct Object",
-    "struct Area"
+    "struct Area",
+    "struct SpawnInfo"
   ],
   "constants": {
     "COURSE_NONE": "COURSE_NONE",
@@ -282,11 +288,19 @@
     "STAR_INDEX_ACT_5": "STAR_INDEX_ACT_5",
     "STAR_INDEX_ACT_6": "STAR_INDEX_ACT_6",
     "macro_red_coin": "macro_red_coin",
-    "macro_hidden_star_trigger": "macro_hidden_star_trigger"
+    "macro_hidden_star_trigger": "macro_hidden_star_trigger",
+    "macro_1up": "macro_1up",
+    "macro_1up_beat_bitdw_bowser": "macro_1up_beat_bitdw_bowser",
+    "macro_1up_beat_bitfs_bowser": "macro_1up_beat_bitfs_bowser",
+    "macro_box_1up": "macro_box_1up",
+    "macro_box_1up_running_away": "macro_box_1up_running_away",
+    "ONE_UP_BP_BEAT_BITDW_BOWSER": "ONE_UP_BP_BEAT_BITDW_BOWSER",
+    "ONE_UP_BP_BEAT_BITFS_BOWSER": "ONE_UP_BP_BEAT_BITFS_BOWSER"
   },
   "expectSizes": {
     "struct HudDisplay": "0xE",
     "struct SaveFile": "0x38",
-    "struct Object": "0x260"
+    "struct Object": "0x260",
+    "struct SpawnInfo": "0x20"
   }
 }

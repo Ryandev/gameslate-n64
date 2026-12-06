@@ -6,11 +6,12 @@ import { CONSTANTS as C, SYMBOLS as S } from './addresses.js';
 import { sm64Extractor } from './assets.js';
 import { gasLevelAt, readCollision, staticFloorFinder, surfaceKind, waterLevelAt, type EnvironmentRegion, type Surface, type Vec3 } from './collision.js';
 import { ACT_BITS, levelScripts, readLevel, type LevelScript } from './level-script.js';
-import { MAPPED_LOCATIONS, roomOf, SM64_LEVELS, takenFlag } from './levels.js';
+import { MAPPED_LOCATIONS, recordsTaken, roomOf, SM64_LEVELS, takenFlag } from './levels.js';
 import { FALLBACK, HAZARD_COLOURS, shade, styleOf } from './floors.js';
 import { placeToLocation } from './map.js';
 import { areaPlacements, macroPlacements, placedObjectSurfaces, solidObjectOf, specialPlacements, SINE_TABLE } from './objects.js';
 import { areaPins } from './pins.js';
+import { TAKEN_PRESETS } from './source.js';
 import { findMacroPresets, findSpecialPresets } from './special-presets.js';
 import { courseByNum, SM64_COURSES } from './stars.js';
 
@@ -941,7 +942,9 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
                     byCategory.set(pin.category, (byCategory.get(pin.category) ?? 0) + 1);
                     const p = worldToMapPoint(layer, { x: pin.world[0], y: pin.world[1], z: pin.world[2], headingDeg: 0 });
                     expect([p.u >= 0 && p.u <= map.viewBox[0], p.v >= 0 && p.v <= map.viewBox[1]], `${layer.id} ${pin.id}`).toEqual([true, true]);
-                    if (pin.collectedBy && 'flag' in pin.collectedBy && pin.collectedBy.flag.startsWith('taken_')) taken.push(pin.collectedBy.flag);
+                    /* a Bowser-key 1-up's flag is under an `all` with its key */
+                    const flags = !pin.collectedBy ? [] : 'all' in pin.collectedBy ? pin.collectedBy.all : [pin.collectedBy];
+                    for (const c of flags) if ('flag' in c && c.flag.startsWith('taken_')) taken.push(c.flag);
                 }
         }
         expect(Object.fromEntries(byCategory)).toEqual({
@@ -954,14 +957,17 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
             pipes: 8,
             'star-doors': 8,
         });
-        /* every red coin and secret is a macro object, each its own flag */
-        expect([taken.length, new Set(taken).size]).toEqual([204, 204]);
+        /* each red coin and secret (204), 1-up (46: 40, the 5 Bowser-key ones and Whomp's Fortress's
+         * OBJECT one) and 1-up box (29) has its own flag; the 36 sliding and hidden 1-ups have none */
+        expect([taken.length, new Set(taken).size]).toEqual([279, 279]);
 
         const rom = readRom(file('sm64', bytes));
         const presets = findSpecialPresets(rom);
         const macros = findMacroPresets(rom, presets);
-        /* the reader keeps the macro list's entries by these presets: they must be the coin's and the secret's */
-        expect([macros[C.macro_red_coin]?.behaviour, macros[C.macro_hidden_star_trigger]?.behaviour]).toEqual([S.bhvRedCoin, S.bhvHiddenStarTrigger]);
+        /* the reader keeps the macro list's entries by preset: exactly the presets whose objects record being taken */
+        const keeps = macros.flatMap((m, id) => (recordsTaken(m.behaviour, m.param & 0xff) ? [id] : []));
+        expect(keeps).toEqual([...TAKEN_PRESETS].sort((a, b) => a - b));
+        expect([macros[C.macro_red_coin]?.behaviour, macros[C.macro_hidden_star_trigger]?.behaviour, macros[C.macro_1up]?.behaviour]).toEqual([S.bhvRedCoin, S.bhvHiddenStarTrigger, S.bhv1Up]);
         const scripts = levelScripts(rom, WANTED);
         /* the names themselves come from the ROM and aren't checked: only where the census needs some */
         const actNames = ['', '', '', '', '', ''];

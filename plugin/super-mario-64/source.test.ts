@@ -518,7 +518,7 @@ describe('Super Mario 64 object pool in memory', () => {
     });
 });
 
-describe('Super Mario 64 red coins and secrets taken this visit', () => {
+describe('Super Mario 64 objects taken this visit (red coins, secrets, 1-ups, 1-up boxes)', () => {
     const AREA = 'struct Area';
     const AREA_AT = 0x80300000;
     const LIST_AT = 0x80310000;
@@ -595,6 +595,101 @@ describe('Super Mario 64 red coins and secrets taken this visit', () => {
         withList(c, []);
         c.write(AREA_AT + O[`${AREA}.macroObjects`], 4, 0);
         expect(Object.keys(sm64Source.createSession(c.memory)?.poll()?.flags ?? {}).filter(id => id.startsWith('taken_'))).toEqual([]);
+    });
+
+    it("reads the macro list's 1-ups and 1-up boxes, the Bowser-key 1-ups included", () => {
+        const c = inLevel();
+        withList(c, [
+            ...entry(C.macro_1up, [1, 0, 0], 0xff00),
+            ...entry(C.macro_1up_beat_bitdw_bowser, [2, 0, 0], 0),
+            ...entry(C.macro_1up_beat_bitfs_bowser, [3, 0, 0], 0xff00),
+            ...entry(C.macro_box_1up, [4, 0, 0], 0),
+            ...entry(C.macro_box_1up_running_away, [5, 0, 0], 0xff00),
+            -1,
+        ]);
+        const flags = sm64Source.createSession(c.memory)?.poll()?.flags ?? {};
+        expect(Object.entries(flags).filter(([id]) => id.startsWith('taken_'))).toEqual([
+            ['taken_73_1_0_0', true],
+            ['taken_73_2_0_0', false],
+            ['taken_73_3_0_0', true],
+            ['taken_73_4_0_0', false],
+            ['taken_73_5_0_0', true],
+        ]);
+    });
+
+    describe("an area's OBJECTs, through its SpawnInfo list", () => {
+        const SPAWN = 'struct SpawnInfo';
+        const FIRST_AT = 0x80320000;
+        interface Node {
+            behaviour: number;
+            at: readonly [number, number, number];
+            arg: number;
+        }
+        /* level_cmd_place_object's SpawnInfos, linked through `next` in the order given */
+        function withSpawnInfos(c: ReturnType<typeof inLevel>, nodes: readonly Node[], loop = false) {
+            withList(c, [-1]);
+            c.write(AREA_AT + O[`${AREA}.objectSpawnInfos`], 4, nodes.length ? FIRST_AT : 0);
+            nodes.forEach((node, i) => {
+                const base = FIRST_AT + i * SIZES[SPAWN];
+                node.at.forEach((v, axis) => c.write(base + O[`${SPAWN}.startPos`] + axis * 2, 2, v));
+                c.write(base + O[`${SPAWN}.behaviorArg`], 4, node.arg);
+                c.write(base + O[`${SPAWN}.behaviorScript`], 4, node.behaviour);
+                const last = i === nodes.length - 1;
+                c.write(base + O[`${SPAWN}.next`], 4, last ? (loop ? FIRST_AT : 0) : base + SIZES[SPAWN]);
+            });
+        }
+        const takenOf = (memory: GameMemory) => Object.entries(sm64Source.createSession(memory)?.poll()?.flags ?? {}).filter(([id]) => id.startsWith('taken_'));
+        const box = (contents: number) => contents << 16;
+
+        it('reads each one that records being taken, taken once the third byte of its behaviorArg is RESPAWN_INFO_DONT_RESPAWN', () => {
+            const c = inLevel();
+            withSpawnInfos(c, [
+                { behaviour: S.bhv1Up, at: [-384, 3584, 6], arg: 0x0000ff00 },
+                { behaviour: S.bhv1Up, at: [1, 2, 3], arg: 0 },
+                /* a partly set byte is not the game's mark */
+                { behaviour: S.bhvRedCoin, at: [4, 5, 6], arg: 0x00007f00 },
+                { behaviour: S.bhvExclamationBox, at: [7, 8, 9], arg: box(C.EXCLAMATION_BOX_BP_1UP_WALKING) | 0xff00 },
+                /* left out: a box with a star or a cap, a sliding 1-up, a hidden 1-up, a Goomba */
+                { behaviour: S.bhvExclamationBox, at: [10, 0, 0], arg: box(C.EXCLAMATION_BOX_BP_STAR_ACT_1) | 0xff00 },
+                { behaviour: S.bhvExclamationBox, at: [11, 0, 0], arg: box(C.EXCLAMATION_BOX_BP_WING_CAP) },
+                { behaviour: S.bhv1UpSliding, at: [12, 0, 0], arg: 0xff00 },
+                { behaviour: S.bhvHidden1Up, at: [13, 0, 0], arg: 0xff00 },
+                { behaviour: S.bhvGoomba, at: [14, 0, 0], arg: 0xff00 },
+            ]);
+            expect(takenOf(c.memory)).toEqual([
+                ['taken_73_-384_3584_6', true],
+                ['taken_73_1_2_3', false],
+                ['taken_73_4_5_6', false],
+                ['taken_73_7_8_9', true],
+            ]);
+        });
+
+        it('reads both lists of an area', () => {
+            const c = inLevel();
+            withSpawnInfos(c, [{ behaviour: S.bhv1Up, at: [1, 1, 1], arg: 0xff00 }]);
+            withList(c, [...entry(C.macro_1up, [2, 2, 2], 0xff00), -1]);
+            expect(takenOf(c.memory)).toEqual([
+                ['taken_73_2_2_2', true],
+                ['taken_73_1_1_1', true],
+            ]);
+        });
+
+        it('leaves every one untracked when a SpawnInfo read fails, the macro list too', () => {
+            const c = inLevel();
+            withSpawnInfos(c, [
+                { behaviour: S.bhv1Up, at: [1, 1, 1], arg: 0xff00 },
+                { behaviour: S.bhv1Up, at: [2, 2, 2], arg: 0xff00 },
+            ]);
+            withList(c, [...entry(C.macro_1up, [3, 3, 3], 0xff00), -1]);
+            const second = BigInt(FIRST_AT + SIZES[SPAWN]);
+            expect(takenOf({ ...c.memory, read: (address, n) => (address === second ? null : c.memory.read(address, n)) })).toEqual([]);
+        });
+
+        it('refuses a list with no end', () => {
+            const c = inLevel();
+            withSpawnInfos(c, [{ behaviour: S.bhv1Up, at: [1, 1, 1], arg: 0 }], true);
+            expect(() => sm64Source.createSession(c.memory)?.poll()).toThrow(/SpawnInfo list at 0x80320000 has no end in 512 entries/);
+        });
     });
 
     it('names them by room, and only in play', () => {

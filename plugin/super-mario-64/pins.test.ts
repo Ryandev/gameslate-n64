@@ -103,12 +103,58 @@ describe('Super Mario 64 pins (pins.ts)', () => {
         expect(evaluate(pin?.collectedBy ?? { flag: 'none' }, sm64State(raw(0b011), 0))).toBe('unmet');
     });
 
+    const collectedByOf = (source: keyof AreaPlacements, p: Placement) => areaPins(only(source, p), BOB)[0]?.collectedBy;
+
+    it.each([
+        ['a red coin', placed(S.bhvRedCoin)],
+        ['a secret', placed(S.bhvHiddenStarTrigger)],
+        ['a 1-up', placed(S.bhv1Up)],
+        ['a 1-up box', placed(S.bhvExclamationBox, { param2: C.EXCLAMATION_BOX_BP_1UP_WALKING })],
+        ['a running-away 1-up box', placed(S.bhvExclamationBox, { param2: C.EXCLAMATION_BOX_BP_1UP_RUNNING_AWAY })],
+    ])('collects %s by the flag the reader sets for it, placed by a macro or an OBJECT, not by a special object', (_, p) => {
+        expect([collectedByOf('macros', p), collectedByOf('objects', p), collectedByOf('specials', p)]).toEqual([
+            { flag: 'taken_73_100_200_300' },
+            { flag: 'taken_73_100_200_300' },
+            undefined,
+        ]);
+    });
+
+    /* gone this visit isn't collected for these: they can fly off (obj_flicker_and_disappear) or, a pole's, go once Mario is near */
+    it.each([
+        ['a sliding 1-up', placed(S.bhv1UpSliding)],
+        ['a 1-up that jumps away', placed(S.bhv1UpJumpOnApproach)],
+        ['a hidden 1-up', placed(S.bhvHidden1Up)],
+        ["a pole's hidden 1-up", placed(S.bhvHidden1UpInPoleSpawner)],
+        ['a coin box', placed(S.bhvExclamationBox, { param2: C.EXCLAMATION_BOX_BP_TEN_COINS })],
+        ['a cap box', placed(S.bhvExclamationBox, { param2: C.EXCLAMATION_BOX_BP_WING_CAP })],
+    ])('leaves %s untracked, not missing', (_, p) => {
+        expect([collectedByOf('macros', p), collectedByOf('objects', p)]).toEqual([undefined, undefined]);
+    });
+
+    it.each([
+        ['Dark World', C.ONE_UP_BP_BEAT_BITDW_BOWSER, 'basement-key'],
+        ['Fire Sea', C.ONE_UP_BP_BEAT_BITFS_BOWSER, 'upstairs-key'],
+    ])("hides a Bowser in the %s 1-up until its key is held, and collects it only then (bhv_1up_init deactivates it before)", (_, param2, key) => {
+        const [pin] = areaPins(only('macros', placed(S.bhv1Up, { param2, position: [1, 2, 3] })), BITDW);
+        const state = (taken: boolean, inventory: string[]) => ({ ...sm64State({ ...RAW, courseNum: C.COURSE_BONUS_STAGES, levelNum: 17, taken: [{ x: 1, y: 2, z: 3, taken }] }, 0), inventory });
+        const collected = pin?.collectedBy ?? { flag: 'none' };
+        const hidden = pin?.hiddenWhen ?? { flag: 'none' };
+        expect([evaluate(collected, state(true, [key])), evaluate(collected, state(false, [key])), evaluate(collected, state(true, []))]).toEqual(['met', 'unmet', 'unmet']);
+        expect([evaluate(hidden, state(false, [key])), evaluate(hidden, state(true, []))]).toEqual(['unmet', 'met']);
+        /* off the course the list isn't read: not known */
+        expect(evaluate(collected, { ...sm64State({ ...RAW, inLevel: false }, 0), inventory: [key] })).toBe('unknown');
+    });
+
+    it('keeps an act-only 1-up hidden in the other acts', () => {
+        const [pin] = areaPins(only('objects', placed(S.bhv1Up, { acts: 0b111110 })), BOB);
+        expect(pin?.collectedBy).toEqual({ flag: 'taken_73_100_200_300' });
+        expect(evaluate(pin?.hiddenWhen ?? { flag: 'none' }, sm64State({ ...RAW, actNum: 1 }, 0))).toBe('met');
+    });
+
     it('collects a macro red coin or secret by the flag the reader sets for its entry in its room, and no other', () => {
         const coin = placed(S.bhvRedCoin, { position: [-5, 0, 7] });
         const [fromMacro] = areaPins(only('macros', coin), BOB);
-        const [fromObject] = areaPins(only('objects', coin), BOB);
         expect(fromMacro?.collectedBy).toEqual({ flag: 'taken_73_-5_0_7' });
-        expect(fromObject?.collectedBy).toBeUndefined();
         const state = (taken: boolean, areaIndex = 1) => sm64State({ ...RAW, areaIndex, taken: [{ x: -5, y: 0, z: 7, taken }] }, 0);
         const cond = fromMacro?.collectedBy ?? { flag: 'none' };
         expect([evaluate(cond, state(true)), evaluate(cond, state(false))]).toEqual(['met', 'unmet']);

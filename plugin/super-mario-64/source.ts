@@ -3,7 +3,7 @@ import type { GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { actorsOf, BEHAVIOUR_SEGMENT, checkBehaviourBase, placesMario, type Sm64Object } from './actors.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
-import { CASTLE_PLACES, roomOf, takenFlag } from './levels.js';
+import { CASTLE_PLACES, recordsTaken, roomOf, takenFlag } from './levels.js';
 import { CASTLE_STARS, castleStarFlag, courseByNum, SM64_COURSES, starFlag } from './stars.js';
 
 /*
@@ -106,12 +106,12 @@ export interface Sm64Raw {
     };
     /** the object pool, read only in play; null elsewhere, or when the read failed (actors untracked) */
     pool: Sm64Pool | null;
-    /** the red coins and secrets of the area Mario is in, read only in play; null elsewhere, mid
-     * area change, or when a read failed (untracked) */
+    /** the objects of the area Mario is in that record being taken (levels.ts recordsTaken), read
+     * only in play; null elsewhere, mid area change, or when a read failed (untracked) */
     taken: readonly Sm64Taken[] | null;
 }
 
-/** A red coin or secret a macro object places where Mario is, and whether it is taken this visit. */
+/** An object that records being taken, placed where Mario is, and whether it is taken this visit. */
 export interface Sm64Taken {
     x: number;
     y: number;
@@ -280,16 +280,30 @@ const MACRO_PRESET_BASE = 31;
 const MACRO_READ_ENTRIES = 64;
 /* far longer than any area's list in the US ROM: a list that runs on is not one */
 const MAX_MACRO_ENTRIES = 2048;
-const TAKEN_PRESETS: ReadonlySet<number> = new Set([C.macro_red_coin, C.macro_hidden_star_trigger]);
+/* the macro presets whose objects recordsTaken keeps (map.test.ts checks them against the ROM's table) */
+export const TAKEN_PRESETS: ReadonlySet<number> = new Set([
+    C.macro_red_coin,
+    C.macro_hidden_star_trigger,
+    C.macro_1up,
+    C.macro_1up_beat_bitdw_bowser,
+    C.macro_1up_beat_bitfs_bowser,
+    C.macro_box_1up,
+    C.macro_box_1up_running_away,
+]);
 const BYTE = 0xff;
+const SPAWN = 'struct SpawnInfo';
+/* far more than any area's OBJECTs in the US ROM (castle_inside has 107 over its three areas):
+ * a list that runs on is not one */
+const MAX_SPAWN_INFOS = 512;
+const DONT_RESPAWN_BITS = C.RESPAWN_INFO_DONT_RESPAWN << 8;
 
 /**
- * The red coins and secrets in the area Mario is in, from its macro object list
- * (gCurrentArea->macroObjects, the list as the level script loaded it). Collecting one
- * deactivates it, and unload_deactivated_objects_in_list then ORs RESPAWN_INFO_DONT_RESPAWN into
- * the high byte of its entry's params word (set_object_respawn_info_bits, through the respawnInfo
- * spawn_macro_objects pointed at that word), so it doesn't respawn this visit. A new visit loads
- * the list afresh. Null between areas (unload_area clears gCurrentArea) or when a read fails.
+ * The objects that record being taken (levels.ts recordsTaken) in the area Mario is in, from the
+ * two lists load_area spawns it from, as the level script loaded them: its macro object list and
+ * its OBJECT commands' SpawnInfos. Taking one deactivates it, and
+ * unload_deactivated_objects_in_list then ORs RESPAWN_INFO_DONT_RESPAWN into what its respawnInfo
+ * points at (set_object_respawn_info_bits), so it doesn't respawn this visit. A new visit loads
+ * both lists afresh. Null between areas (unload_area clears gCurrentArea) or when a read fails.
  */
 function readTaken(memory: GameMemory, areaIndex: number): Sm64Taken[] | null {
     const current = memory.read(at(S.gCurrentArea), 4);
@@ -297,7 +311,13 @@ function readTaken(memory: GameMemory, areaIndex: number): Sm64Taken[] | null {
     if (areaAt === 0) return null;
     const area = memory.read(at(areaAt), SIZES[AREA]);
     if (!area || area.readInt8(O[`${AREA}.index`]) !== areaIndex) return null;
-    const listAt = area.readUInt32BE(O[`${AREA}.macroObjects`]);
+    const macros = readTakenMacros(memory, area.readUInt32BE(O[`${AREA}.macroObjects`]));
+    const placed = readTakenSpawnInfos(memory, area.readUInt32BE(O[`${AREA}.objectSpawnInfos`]));
+    return macros && placed ? [...macros, ...placed] : null;
+}
+
+/* spawn_macro_objects points respawnInfo at the entry's params word: its high byte is the mark */
+function readTakenMacros(memory: GameMemory, listAt: number): Sm64Taken[] | null {
     if (listAt === 0) return [];
     const found: Sm64Taken[] = [];
     for (let first = 0; first < MAX_MACRO_ENTRIES; first += MACRO_READ_ENTRIES) {
@@ -311,6 +331,28 @@ function readTaken(memory: GameMemory, areaIndex: number): Sm64Taken[] | null {
         }
     }
     throw new Error(`Super Mario 64's macro object list at 0x${listAt.toString(16)} has no end in ${MAX_MACRO_ENTRIES} entries`);
+}
+
+/*
+ * spawn_objects_from_info points respawnInfo at the SpawnInfo's behaviorArg: its third byte is the
+ * mark. level_cmd_place_object made one per OBJECT placed in this act, holding the command's
+ * behaviour script (a segmented address, as a Placement keeps it) and parameter.
+ */
+function readTakenSpawnInfos(memory: GameMemory, firstAt: number): Sm64Taken[] | null {
+    const found: Sm64Taken[] = [];
+    let nodeAt = firstAt;
+    for (let n = 0; nodeAt !== 0; n++) {
+        if (n === MAX_SPAWN_INFOS) throw new Error(`Super Mario 64's SpawnInfo list at 0x${firstAt.toString(16)} has no end in ${MAX_SPAWN_INFOS} entries`);
+        const node = memory.read(at(nodeAt), SIZES[SPAWN]);
+        if (!node) return null;
+        const arg = node.readUInt32BE(O[`${SPAWN}.behaviorArg`]);
+        if (recordsTaken(node.readUInt32BE(O[`${SPAWN}.behaviorScript`]), (arg >>> 16) & BYTE)) {
+            const pos = O[`${SPAWN}.startPos`];
+            found.push({ x: node.readInt16BE(pos), y: node.readInt16BE(pos + 2), z: node.readInt16BE(pos + 4), taken: (arg & DONT_RESPAWN_BITS) === DONT_RESPAWN_BITS });
+        }
+        nodeAt = node.readUInt32BE(O[`${SPAWN}.next`]);
+    }
+    return found;
 }
 
 function readRaw(memory: GameMemory): Sm64Raw | null {
