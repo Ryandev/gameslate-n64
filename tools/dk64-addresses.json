@@ -28,7 +28,8 @@
     {
       "file": "src/global/36880_model_slot.c",
       "types": [
-        "ModelAssetTri"
+        "ModelAssetTri",
+        "enum MapObjectKongOnly"
       ]
     },
     {
@@ -42,6 +43,26 @@
       "file": "src/global/8D3E0_actor_list.c",
       "types": [
         "ActorListRecord"
+      ]
+    },
+    {
+      "file": "src/global/135D30_flags.c",
+      "types": [
+        "FlagTableEntry4"
+      ]
+    },
+    {
+      "file": "src/global/1332B0_volume_trigger.c",
+      "types": [
+        "VolumeTriggerAction",
+        "VolumeTriggerDef",
+        "VolumeTriggerHook"
+      ]
+    },
+    {
+      "file": "src/global/80150_barrels.c",
+      "types": [
+        "TagBarrelSpawnParams"
       ]
     }
   ],
@@ -92,7 +113,14 @@
     "global_ROM_START",
     "global_ROM_END",
     "global_VRAM",
-    "global_BSS_START"
+    "global_BSS_START",
+    "gMapObjectFlags",
+    "gSpawnFlagConditions",
+    "gRewardDropFlags",
+    "gWorldLobbyMaps",
+    "gVolumeTriggerHooks",
+    "gFlagRangeRewards",
+    "gTriggerOnceFlags"
   ],
   "offsets": [
     "Actor.x",
@@ -160,7 +188,34 @@
     "SpawnNode.baseEntryIndex",
     "SpawnNode.pathCount",
     "SpawnEntry.actorType",
-    "ActorListRecord.actorType"
+    "ActorListRecord.actorType",
+    "ModelAssetEntry.mapObjectId",
+    "ActorListRecord.x",
+    "ActorListRecord.y",
+    "ActorListRecord.z",
+    "ActorListRecord.id",
+    "ActorListRecord.customData",
+    "SpawnNode.x",
+    "SpawnNode.y",
+    "SpawnNode.z",
+    "SpawnNode.id",
+    "FlagTableEntry.map",
+    "FlagTableEntry.id",
+    "FlagTableEntry.flag",
+    "FlagTableEntry.value",
+    "FlagTableEntry4.id",
+    "FlagTableEntry4.value",
+    "VolumeTriggerDef.x",
+    "VolumeTriggerDef.y",
+    "VolumeTriggerDef.z",
+    "VolumeTriggerDef.actionCount",
+    "VolumeTriggerDef.actions",
+    "VolumeTriggerAction.hookIndex",
+    "VolumeTriggerAction.payload",
+    "VolumeTriggerHook.actorType",
+    "VolumeTriggerHook.subtype",
+    "TagBarrelSpawnParams.flagIndex",
+    "KongInventory.bananasDelivered"
   ],
   "sizes": [
     "Actor",
@@ -178,7 +233,12 @@
     "SpawnEntry",
     "SpawnNodeRecord",
     "SpawnPathStep",
-    "ActorListRecord"
+    "ActorListRecord",
+    "FlagTableEntry",
+    "FlagTableEntry4",
+    "VolumeTriggerDef",
+    "VolumeTriggerAction",
+    "VolumeTriggerHook"
   ],
   "expectSizes": {
     "Actor": "0x178",
@@ -191,7 +251,14 @@
     "ModelAssetEntry": "0x30",
     "ModelAssetTri": "0x18",
     "ZoneEntry": "0xA",
-    "SpawnEntry": "0x18"
+    "SpawnEntry": "0x18",
+    "FlagTableEntry": "0x8",
+    "FlagTableEntry4": "0x4",
+    "VolumeTriggerDef": "0x38",
+    "VolumeTriggerAction": "0xA",
+    "VolumeTriggerHook": "0x10",
+    "ActorListRecord": "0x38",
+    "SpawnNodeRecord": "0x16"
   },
   "constants": {
     "GAME_MODE_PLAY": "GAME_MODE_PLAY",
@@ -341,6 +408,46 @@
     "SURFACE_KIND_LETHAL_FLOOR": "SURFACE_KIND_LETHAL_FLOOR",
     "SURFACE_KIND_DAMAGE_FLOOR": "SURFACE_KIND_DAMAGE_FLOOR",
     "RENDER_OBJ_MODEL": "RENDER_OBJ_MODEL",
-    "RENDER_OBJ_QUAD": "RENDER_OBJ_QUAD"
+    "RENDER_OBJ_QUAD": "RENDER_OBJ_QUAD",
+    "ACTOR_BONUS_BARREL": "ACTOR_BONUS_BARREL",
+    "ACTOR_DIDDY_BANANA_BALLOON": "ACTOR_DIDDY_BANANA_BALLOON",
+    "ACTOR_CHUNKY_BANANA_BALLOON": "ACTOR_CHUNKY_BANANA_BALLOON",
+    "ACTOR_TINY_BANANA_BALLOON": "ACTOR_TINY_BANANA_BALLOON",
+    "ACTOR_LANKY_BANANA_BALLOON": "ACTOR_LANKY_BANANA_BALLOON",
+    "ACTOR_DONKEY_BANANA_BALLOON": "ACTOR_DONKEY_BANANA_BALLOON",
+    "ACTOR_MOUND": "ACTOR_MOUND",
+    "ACTOR_KONG_ITEM_ENEMY_DONKEY": "ACTOR_KONG_ITEM_ENEMY_DONKEY",
+    "ACTOR_KONG_ITEM_ENEMY_DIDDY": "ACTOR_KONG_ITEM_ENEMY_DIDDY",
+    "ACTOR_KONG_ITEM_ENEMY_LANKY": "ACTOR_KONG_ITEM_ENEMY_LANKY",
+    "ACTOR_KONG_ITEM_ENEMY_TINY": "ACTOR_KONG_ITEM_ENEMY_TINY",
+    "ACTOR_KONG_ITEM_ENEMY_CHUNKY": "ACTOR_KONG_ITEM_ENEMY_CHUNKY",
+    "COLLECTABLE_BANANA_DIDDY": "COLLECTABLE_BANANA_DIDDY",
+    "COLLECTABLE_BANANA_DK": "COLLECTABLE_BANANA_DK",
+    "COLLECTABLE_BANANA_TINY": "COLLECTABLE_BANANA_TINY",
+    "COLLECTABLE_BANANA_LANKY": "COLLECTABLE_BANANA_LANKY",
+    "COLLECTABLE_BANANA_CHUNKY": "COLLECTABLE_BANANA_CHUNKY",
+    "COLLECTABLE_COIN_TINY": "COLLECTABLE_COIN_TINY",
+    "COLLECTABLE_COIN_DK": "COLLECTABLE_COIN_DK",
+    "COLLECTABLE_COIN_LANKY": "COLLECTABLE_COIN_LANKY",
+    "COLLECTABLE_COIN_DIDDY": "COLLECTABLE_COIN_DIDDY",
+    "COLLECTABLE_COIN_CHUNKY": "COLLECTABLE_COIN_CHUNKY",
+    "COLLECTABLE_BANANA_BUNCH_DK": "COLLECTABLE_BANANA_BUNCH_DK",
+    "COLLECTABLE_BANANA_BUNCH_LANKY": "COLLECTABLE_BANANA_BUNCH_LANKY",
+    "COLLECTABLE_BANANA_BUNCH_CHUNKY": "COLLECTABLE_BANANA_BUNCH_CHUNKY",
+    "COLLECTABLE_BANANA_BUNCH_TINY": "COLLECTABLE_BANANA_BUNCH_TINY",
+    "COLLECTABLE_BANANA_BUNCH_DIDDY": "COLLECTABLE_BANANA_BUNCH_DIDDY",
+    "COLLECTABLE_GOLDEN_BANANA": "COLLECTABLE_GOLDEN_BANANA",
+    "COLLECTABLE_GOLDEN_BANANA_ALT": "COLLECTABLE_GOLDEN_BANANA_ALT",
+    "COLLECTABLE_BANANA_MEDAL": "COLLECTABLE_BANANA_MEDAL",
+    "MAP_OBJ_DONKEY_ONLY": "MAP_OBJ_DONKEY_ONLY",
+    "MAP_OBJ_DIDDY_ONLY": "MAP_OBJ_DIDDY_ONLY",
+    "MAP_OBJ_LANKY_ONLY": "MAP_OBJ_LANKY_ONLY",
+    "MAP_OBJ_TINY_ONLY": "MAP_OBJ_TINY_ONLY",
+    "MAP_OBJ_CHUNKY_ONLY": "MAP_OBJ_CHUNKY_ONLY",
+    "CS_EVENT_MAP_TRANSITION": "CS_EVENT_MAP_TRANSITION",
+    "CS_EVENT_SAVE_AND_TRANSITION": "CS_EVENT_SAVE_AND_TRANSITION",
+    "CS_EVENT_EXIT_CURRENT_MAP": "CS_EVENT_EXIT_CURRENT_MAP",
+    "CS_EVENT_SAVE_AND_TRANSITION_EXTRA": "CS_EVENT_SAVE_AND_TRANSITION_EXTRA",
+    "CS_EVENT_MAP_TRANSITION_FAST": "CS_EVENT_MAP_TRANSITION_FAST"
   }
 }

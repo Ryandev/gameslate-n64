@@ -1,14 +1,17 @@
 import type { GamePack } from '@gameslate/sdk';
 import { CONSTANTS as C } from './addresses.js';
+import { LEVEL_CHIPS, LEVEL_COUNTERS, LEVEL_LAYOUTS, LEVEL_MISSIONS, LEVEL_REFERENCE } from './levels.js';
 import { getWorld, ID_ONLY_PLACES, PLACES, WORLDS } from './maps.js';
-import { SAVE_ITEMS, SAVE_TOTALS } from './save.js';
+import { PIN_CATEGORIES } from './pin-categories.js';
+import { FILE_FLAG_SET, KONGS, SAVE_ITEMS, SAVE_TOTALS } from './save.js';
 import { GAME_ID } from './source.js';
 
 /*
  * What Donkey Kong 64 means to GameSlate: where the kong is, which kong, the melons (health) and
  * the HUD's counts: coins, ammo, oranges, crystal coconuts, film and the golden bananas; and the
- * save file's totals as the pause menu shows them (save.ts). Every condition names an id this file
- * declares.
+ * save file's totals as the pause menu shows them (save.ts), its golden and coloured bananas per
+ * level and kong, its blueprints and medals, and each level as a mission (levels.ts). Every
+ * condition names an id this file declares.
  */
 
 const LOW_HEALTH = 1;
@@ -55,6 +58,7 @@ export const dk64Pack: GamePack = {
         counters: [
             { id: 'kong', label: 'Kong', display: KONG_NAMES },
             { id: 'world', label: 'World', display: Object.fromEntries(WORLDS.map(w => [String(w.index), w.name])) },
+            { id: 'level', label: 'Level', display: Object.fromEntries(WORLDS.filter(w => w.kind === 'world').map(w => [String(w.index), w.name])) },
             { id: 'health', label: 'Health', role: 'health', max: 'healthMax' },
             { id: 'healthMax', label: 'Most health' },
             { id: 'melons', label: 'Melons' },
@@ -69,19 +73,26 @@ export const dk64Pack: GamePack = {
             { id: 'medals', label: 'Banana medals', max: SAVE_TOTALS.medals },
             { id: 'fairies', label: 'Banana fairies', max: SAVE_TOTALS.fairies },
             { id: 'blueprints', label: 'Blueprints turned in', max: SAVE_TOTALS.blueprints },
+            ...LEVEL_COUNTERS,
         ],
-        flagSets: [],
+        flagSets: [FILE_FLAG_SET],
         inventoryLayouts: [
             { kind: 'counters', id: 'kong', title: 'Kong', counters: ['kong', 'health', 'melons', 'coins'] },
             { kind: 'counters', id: 'supplies', title: 'Supplies', counters: ['ammo', 'oranges', 'crystals', 'film'] },
             { kind: 'counters', id: 'progress', title: 'Progress', counters: ['goldenBananas', 'keys', 'crowns', 'medals', 'fairies', 'blueprints'] },
             { kind: 'slotGrid', id: 'keys', title: 'Boss keys', columns: 4, slots: idsIn('keys') },
             { kind: 'slotGrid', id: 'kongs', title: 'Kongs freed and coins', columns: 3, slots: [...idsIn('kongs'), ...idsIn('coins')] },
+            ...LEVEL_LAYOUTS,
+            /* five columns: a row a level, a kong a column */
+            { kind: 'slotGrid', id: 'blueprints', title: 'Blueprints held', columns: KONGS.length, slots: idsIn('blueprints') },
+            { kind: 'slotGrid', id: 'blueprints-turned-in', title: 'Blueprints turned in', columns: KONGS.length, slots: idsIn('blueprints turned in') },
+            { kind: 'slotGrid', id: 'medals', title: 'Banana medals', columns: KONGS.length, slots: idsIn('medals') },
         ],
-        missions: [],
+        missions: LEVEL_MISSIONS,
         collectibles: [],
-        reference: [],
+        reference: [LEVEL_REFERENCE],
         chips: [
+            ...LEVEL_CHIPS,
             {
                 id: 'stuck',
                 label: 'Where do I go next?',
@@ -96,6 +107,15 @@ export const dk64Pack: GamePack = {
             },
         ],
         pinRules: [],
+        /* the bananas and coins are hundreds a level: shown only when the player asks */
+        pinCategories: [
+            { id: PIN_CATEGORIES.goldenBananas, label: 'Golden bananas', shownByDefault: true, icon: 'item' },
+            { id: PIN_CATEGORIES.blueprints, label: 'Blueprints (Kasplats)', shownByDefault: true, icon: 'item' },
+            { id: PIN_CATEGORIES.medals, label: 'Banana medals', shownByDefault: true, icon: 'bonus' },
+            { id: PIN_CATEGORIES.fairies, label: 'Banana fairies', shownByDefault: false, icon: 'secret', cardSentences: 1 },
+            { id: PIN_CATEGORIES.coins, label: 'Coins', shownByDefault: false, icon: 'bonus' },
+            { id: PIN_CATEGORIES.bananas, label: 'Coloured bananas', shownByDefault: false, icon: 'bonus' },
+        ],
         variants: [{ id: 'multiplayer', label: 'Multiplayer' }],
     },
     describeState: state => {

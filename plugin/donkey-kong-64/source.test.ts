@@ -19,14 +19,37 @@ const bananas = Array.from({ length: 5 }, (_, k) =>
     Array.from({ length: 14 }, (_, w) => (w === JAPES ? [3, 2, 0, 0, 0][k] ?? 0 : k === 4 && w === 2 ? 1 : 0)),
 );
 
+const perKongWorld = () => Array.from({ length: 5 }, () => Array.from({ length: 14 }, () => 0));
+
 /* file 0 in sector 0: Diddy freed, Key 1 and two banana medals (flags 0x225, 0x226) */
 const US_MODELS = 1700;
 const saveBuffer = new Uint8Array(SLOT_BUFFER_BYTES);
 for (const flag of [KONG_FLAGS.diddy, KEY_FLAGS[0], 0x225, 0x226]) saveBuffer[flag >> 3] = (saveBuffer[flag >> 3] ?? 0) | (1 << (flag & 7));
 const SAVE = { modelCount: US_MODELS, currentSlot: 0, sectors: [0, 1, 2, 3], buffer: new Bytes(saveBuffer) };
 
+/*
+ * The file's counts per level and kong, from `bananas` above: golden bananas for the seven levels
+ * and DK Isles (world 7), coloured bananas (none here) for the seven levels.
+ */
+const KONG_IDS = ['dk', 'diddy', 'lanky', 'tiny', 'chunky'];
+const LEVEL_IDS = ['jungle-japes', 'angry-aztec', 'frantic-factory', 'gloomy-galleon', 'fungi-forest', 'crystal-caves', 'creepy-castle'];
+const zeroes = (prefix: string, levels: readonly string[]) => Object.fromEntries(levels.flatMap(l => [[`${prefix}-${l}`, 0], ...KONG_IDS.map(k => [`${prefix}-${l}-${k}`, 0])]));
+const LEVEL_COUNTS = {
+    ...zeroes('gb', [...LEVEL_IDS, 'dk-isles']),
+    ...zeroes('cb', LEVEL_IDS),
+    'gb-jungle-japes-dk': 3,
+    'gb-jungle-japes-diddy': 2,
+    'gb-jungle-japes': 5,
+    'gb-frantic-factory-chunky': 1,
+    'gb-frantic-factory': 1,
+};
+
 /* the save's totals for the file below, sent through loads and cutscenes */
-const FILE_TOTALS = { keys: 1, crowns: 0, medals: 2, fairies: 0, blueprints: 0 };
+const FILE_TOTALS = { keys: 1, crowns: 0, medals: 2, fairies: 0, blueprints: 0, ...LEVEL_COUNTS };
+/* the two medals the save holds, flags 0x225 and 0x226: Japes' first two kongs */
+/* in a level, the file's totals say which one, for its chip */
+const IN_JAPES = { ...FILE_TOTALS, level: JAPES };
+const FILE_ITEMS = ['key-1', 'kong-diddy', 'medal-jungle-japes-dk', 'medal-jungle-japes-diddy'];
 
 /* Diddy in Jungle Japes with 3 of 4 health pips, 25 coins and 6 golden bananas */
 const RAW: Dk64Raw = {
@@ -48,6 +71,8 @@ const RAW: Dk64Raw = {
         cameraFilm: 5,
         coins: [10, 25, 0, 0, 0, 0, 0, 0],
         goldenBananas: bananas,
+        coloredBananas: perKongWorld(),
+        bananasDelivered: perKongWorld(),
     },
     player: { x: 1200, y: 286, z: -450, yaw: 1024 },
     save: SAVE,
@@ -95,17 +120,21 @@ describe('Donkey Kong 64', () => {
                 crowns: 0,
                 fairies: 0,
                 blueprints: 0,
+                'gb-jungle-japes-diddy': 2,
             },
-            inventory: ['key-1', 'kong-diddy'],
+            inventory: FILE_ITEMS,
         });
     });
 
     it("shows the file's totals only while a file is played", () => {
         /* review: a load or cutscene inside the file keeps its keys and totals; only the kong's own counts go */
-        for (const change of [{ gameMode: C.GAME_MODE_TRANSITION }, { map: C.MAP_INTRO_STORY, world: CUTSCENES }]) {
+        for (const [change, totals] of [
+            [{ gameMode: C.GAME_MODE_TRANSITION }, IN_JAPES],
+            [{ map: C.MAP_INTRO_STORY, world: CUTSCENES }, FILE_TOTALS],
+        ] as const) {
             const state = dk64State({ ...RAW, ...change }, 0);
-            expect(state?.inventory).toEqual(['key-1', 'kong-diddy']);
-            expect(state?.counters).toEqual({ keys: 1, crowns: 0, medals: 2, fairies: 0, blueprints: 0 });
+            expect(state?.inventory).toEqual(FILE_ITEMS);
+            expect(state?.counters).toEqual(totals);
         }
         /* multiplayer plays on a scratch slot; the menus come before a file is chosen */
         const multi = dk64State({ ...RAW, map: C.MAP_BATTLE_ARENA, world: 10, playerCount: 2 }, 0);
@@ -119,6 +148,18 @@ describe('Donkey Kong 64', () => {
         /* the save isn't checked where it isn't shown: a sector table the game never holds goes unread before a file */
         expect(dk64State({ ...RAW, map: C.MAP_STARTUP, world: CUTSCENES, save: { ...SAVE, sectors: [0, 0, 0, 0] } }, 0)).toMatchObject({ phase: 'title' });
         expect(() => dk64State({ ...RAW, save: { ...SAVE, sectors: [0, 0, 0, 0] } }, 0)).toThrow(/gEepromSectorSlot/);
+    });
+
+    it("streams the file's slot as a flag set while a file is played, and none outside one", () => {
+        const slot = dk64State(RAW, 0)?.flagSets?.file;
+        /* file 0 in sector 0: the slot's 0x1AC bytes, with Diddy's flag (0x06) in byte 0 */
+        expect(slot).toHaveLength(0x1ac);
+        expect(slot?.[0]).toBe(1 << KONG_FLAGS.diddy);
+        expect(slot?.[KEY_FLAGS[0] >> 3]).toBe(1 << (KEY_FLAGS[0] & 7));
+        /* unknown, not empty: the menus, the demo and multiplayer play no file */
+        for (const change of [{ map: C.MAP_MAIN_MENU, world: SHOPS }, { menuMode: 3 }, { map: C.MAP_BATTLE_ARENA, world: 10, playerCount: 2 }]) {
+            expect(dk64State({ ...RAW, ...change }, 0)).not.toHaveProperty('flagSets');
+        }
     });
 
     it.each([
@@ -151,16 +192,16 @@ describe('Donkey Kong 64', () => {
 
     /* review: toMatchObject took counters: {} as "anything"; these are exact */
     it.each([
-        ['a map loading behind a black screen', { renderFlags: 0x09, fadeProgress: 31 }, FILE_TOTALS],
-        ['a transition', { gameMode: C.GAME_MODE_TRANSITION }, FILE_TOTALS],
+        ['a map loading behind a black screen', { renderFlags: 0x09, fadeProgress: 31 }, IN_JAPES],
+        ['a transition', { gameMode: C.GAME_MODE_TRANSITION }, IN_JAPES],
         ['the arcade game', { map: C.MAP_ARCADE, world: 12, gameMode: C.GAME_MODE_ARCADE }, FILE_TOTALS],
-        ['no player actor yet', { player: null }, FILE_TOTALS],
+        ['no player actor yet', { player: null }, IN_JAPES],
         /* the world goes only with a map known by its id alone: it reaches the AI's LIVE_STATE too */
         ['the attract demo', { menuMode: 3 }, {}],
         ['the main menu', { map: C.MAP_MAIN_MENU, world: SHOPS }, {}],
         ['a bonus stage known by its id', { map: 0x03, world: BONUS, gameMode: C.GAME_MODE_TRANSITION }, FILE_TOTALS],
         ['a cutscene known by its id', { map: 0x98, world: CUTSCENES }, FILE_TOTALS],
-        ['an id-only map, with the world the game reports', { map: UNNAMED_JAPES_MAP, gameMode: C.GAME_MODE_TRANSITION }, { world: JAPES, ...FILE_TOTALS }],
+        ['an id-only map, with the world the game reports', { map: UNNAMED_JAPES_MAP, gameMode: C.GAME_MODE_TRANSITION }, { world: JAPES, ...IN_JAPES }],
         ['an id-only map in the demo, which is the menus', { map: UNNAMED_JAPES_MAP, menuMode: 3 }, {}],
     ] as const)('sends exactly these counters for %s', (_, change, counters) => {
         expect(dk64State({ ...RAW, ...change }, 0)?.counters).toEqual(counters);

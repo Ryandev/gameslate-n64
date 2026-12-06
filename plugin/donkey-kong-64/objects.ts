@@ -30,6 +30,8 @@ import type { FloorSurface, Vec3 } from './collision.js';
 
 export interface Placement {
     modelType: number;
+    /** the id the map's flag tables know it by (gMapObjectFlags, the grid nodes' save bits) */
+    mapObjectId: number;
     position: Vec3;
     /** degrees about x, y and z, applied in that order */
     rotation: Vec3;
@@ -65,6 +67,7 @@ export function readPlacements(setup: Uint8Array | null): Placement[] {
         const f32 = (field: Extract<keyof typeof O, `ModelAssetEntry.${string}`>) => view.getFloat32(at + O[field]);
         const placement: Placement = {
             modelType: view.getInt16(at + O['ModelAssetEntry.modelType']),
+            mapObjectId: view.getInt16(at + O['ModelAssetEntry.mapObjectId']),
             position: [f32('ModelAssetEntry.x'), f32('ModelAssetEntry.y'), f32('ModelAssetEntry.z')],
             rotation: [f32('ModelAssetEntry.rotX'), f32('ModelAssetEntry.rotY'), f32('ModelAssetEntry.rotZ')],
             scale: f32('ModelAssetEntry.scale'),

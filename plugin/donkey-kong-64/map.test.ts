@@ -5,9 +5,12 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { readRom } from '../rom.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
 import { assetReader, gunzipAsset, US_ASSETS, type AssetSegment } from './asset-table.js';
-import { DK64_US, dk64Extractor, MAPPED_MAPS } from './assets.js';
+import { DK64_US, dk64ExtractorIndexedBy, MAPPED_MAPS } from './assets.js';
 import { floorKind, readFloors, readMapHeader, readSpawnPoints, readWalls, readWaterSurfaces, triangleOffsets, type Surface, type Vec3 } from './collision.js';
-import { mapReader, type DkMapData } from './map-reader.js';
+import { collectibleWorld } from './collectibles.js';
+import { readGlobalTables, type GlobalTables } from './global-data.js';
+import { goldenFor, goldenTotal } from './levels.js';
+import { mapReader, readMapIndex, type DkMapData, type MapIndex } from './map-reader.js';
 import { mapToLocation } from './map.js';
 import { ID_SLUG, MAP_COUNT, MAPS } from './maps.js';
 import { isObjectFloor, objectFloors, placer, readModelCollision, readPlacements, type ModelCollision, type Placement } from './objects.js';
@@ -157,6 +160,7 @@ const placed = (p: Placement) => {
     ];
     for (const [field, value] of f32s) v.setFloat32(O[field], value);
     v.setInt16(O['ModelAssetEntry.modelType'], p.modelType);
+    v.setInt16(O['ModelAssetEntry.mapObjectId'], p.mapObjectId);
     return out;
 };
 
@@ -233,9 +237,9 @@ const WALL: Vec3[] = [
 
 /* the setup mapTables gives map 0: a platform (model 0) raised to y 50, a sprite (model 1) and a platform turned upside down */
 const SETUP: Placement[] = [
-    { modelType: 0, position: [200, 50, 600], rotation: [0, 0, 0], scale: 2 },
-    { modelType: 1, position: [0, 0, 0], rotation: [0, 0, 0], scale: 1 },
-    { modelType: 0, position: [700, 80, 100], rotation: [180, 0, 0], scale: 1 },
+    { modelType: 0, mapObjectId: 7, position: [200, 50, 600], rotation: [0, 0, 0], scale: 2 },
+    { modelType: 1, mapObjectId: 8, position: [0, 0, 0], rotation: [0, 0, 0], scale: 1 },
+    { modelType: 0, mapObjectId: 9, position: [700, 80, 100], rotation: [180, 0, 0], scale: 1 },
 ];
 
 /** A ROM's asset tables for two maps: map 0 with these lists, map 1 redirecting to map 0. */
@@ -578,7 +582,7 @@ function matrixPlace(p: Placement, v: Vec3): Vec3 {
 }
 
 describe('the placed models (objects.ts)', () => {
-    const at = (position: Vec3, rotation: Vec3 = [0, 0, 0], scale = 1, modelType = 0): Placement => ({ modelType, position, rotation, scale });
+    const at = (position: Vec3, rotation: Vec3 = [0, 0, 0], scale = 1, modelType = 0): Placement => ({ modelType, mapObjectId: modelType + 3, position, rotation, scale });
 
     it('reads each placed model from its own probed offsets, and none without a setup', () => {
         const ps = [at([1.5, -2.25, 3], [10, 20, 30], 0.75, 7), at([-400, 50, 1e4], [0, 270, 0], 3, 0x2ac)];
@@ -745,10 +749,13 @@ describe('the placed models (objects.ts)', () => {
 
 /* ---------- the map reader ---------- */
 
+/* a hand-made ROM has no global segment to look collectibles up in */
+const NO_INDEX: MapIndex = { pins: new Map(), zones: [] };
+
 describe('the map reader (map-reader.ts)', () => {
     const readerFor = (tables: Map<number, Entry[]>) => {
         const seg = segmentBytes(tables);
-        return mapReader(seg, at0(seg));
+        return mapReader(seg, at0(seg), () => NO_INDEX);
     };
 
     it.each([0, 1, 2, 3])('reads floors, water, walls and spawns, with gzip flags %i', gzip => {
@@ -820,7 +827,7 @@ describe('the map reader (map-reader.ts)', () => {
         expect(readerFor(setupPast)(0).objects).toHaveLength(2);
         expect(() => readerFor(setupPast)(1)).toThrow(/the setup of map 1 is past the table of unpacked sizes/);
         /* a placed model type that reads negative (an s16 of 0x8000 or more) has no asset */
-        const negative = mapTables({ setup: setupOf([{ modelType: -0x7fff, position: [0, 0, 0], rotation: [0, 0, 0], scale: 1 }]) });
+        const negative = mapTables({ setup: setupOf([{ modelType: -0x7fff, mapObjectId: -2, position: [0, 0, 0], rotation: [0, 0, 0], scale: 1 }]) });
         expect(() => readerFor(negative)(0)).toThrow(/no asset -32767 in table 4/);
     });
 
@@ -861,6 +868,8 @@ const MAP: DkMapData = {
         { exit: 1, x: 1050, y: 0, z: 20, walksTo: null },
         { exit: 2, x: 500, y: 10, z: 0, walksTo: null },
     ],
+    exitLabels: new Map(),
+    collectibles: [],
 };
 
 describe('the Donkey Kong 64 map (map.ts)', () => {
@@ -897,6 +906,19 @@ describe('the Donkey Kong 64 map (map.ts)', () => {
         }
     });
 
+    it('names an exit by where its loading zones lead, and pins the map\'s collectibles beside the exits', () => {
+        const gb = { id: 'gb-41', label: 'Golden banana (Diddy Kong)', world: [500, 0, 50] as [number, number, number], kind: 'poi' as const, category: 'golden-bananas', collectedBy: { bit: { set: 'file', index: 8, mask: 2 } } };
+        const named = mapToLocation({ id: 'jungle-japes', name: 'Jungle Japes' }, { ...MAP, exitLabels: new Map([[1, 'To DK Isles']]), collectibles: [gb] });
+        const landmarks = named.location.map?.layers[0]?.landmarks ?? [];
+        expect(landmarks.map(l => [l.id, l.label])).toEqual([
+            ['exit-0', 'Entrance 0'],
+            ['exit-1', 'To DK Isles'],
+            ['exit-2', 'Entrance 2'],
+            ['gb-41', 'Golden banana (Diddy Kong)'],
+        ]);
+        expect(landmarks[3]).toEqual(gb);
+    });
+
     it('adds corners to a map with fewer than three spawn points', () => {
         const one = mapToLocation({ id: 'x', name: 'X' }, { ...MAP, exits: [{ exit: 4, x: 50, y: 0, z: 50, walksTo: null }] }).location.map?.layers[0];
         expect(one?.landmarks.map(l => l.id)).toEqual(['exit-4', 'corner_0', 'corner_1']);
@@ -913,7 +935,7 @@ describe('the Donkey Kong 64 map (map.ts)', () => {
 
     it('draws eight bands of height rank low to high, water then ground then hazards in each', () => {
         const surfaces = [flat('floor', 50), flat('hazard', 50), flat('water', 50), ...Array.from({ length: 13 }, (_, i) => flat(i % 2 ? 'water' : 'floor', 100 + i))];
-        const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces, objects: [], exits: [] });
+        const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces, objects: [], exits: [], exitLabels: new Map(), collectibles: [] });
         expect(d.layers.map(l => [l.fill, l.paths.length])).toEqual([
             [WATER, 1],
             [GROUND_BANDS[0], 1],
@@ -928,7 +950,7 @@ describe('the Donkey Kong 64 map (map.ts)', () => {
 
     it('stays within the drawing schema however the colours interleave', () => {
         const striped = Array.from({ length: 400 }, (_, i) => flat((['floor', 'water', 'hazard'] as const)[i % 3] ?? 'floor', i));
-        const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces: [...striped, ...MAP.surfaces], objects: [], exits: [] });
+        const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces: [...striped, ...MAP.surfaces], objects: [], exits: [], exitLabels: new Map(), collectibles: [] });
         expect(AssetOutputSchema.safeParse({ kind: 'floorplan', id: 'x', drawing: d }).success).toBe(true);
         expect(d.layers).toHaveLength(25);
     });
@@ -944,6 +966,8 @@ describe('the Donkey Kong 64 map (map.ts)', () => {
                 { exit: 1, x: 50, y: 0, z: 50, walksTo: null },
                 { exit: 2, x: 0, y: 0, z: 0, walksTo: null },
             ],
+            exitLabels: new Map(),
+            collectibles: [],
         }).location.map;
         const only = framed?.layers[0];
         if (!framed || !only) throw new Error('no map');
@@ -952,14 +976,14 @@ describe('the Donkey Kong 64 map (map.ts)', () => {
     });
 
     it('refuses a map with only walls', () => {
-        expect(() => mapToLocation({ id: 'x', name: 'X' }, { surfaces: MAP.surfaces.filter(s => s.kind === 'wall'), objects: [], exits: [] })).toThrow(/x: no floor to draw/);
+        expect(() => mapToLocation({ id: 'x', name: 'X' }, { surfaces: MAP.surfaces.filter(s => s.kind === 'wall'), objects: [], exits: [], exitLabels: new Map(), collectibles: [] })).toThrow(/x: no floor to draw/);
     });
 
     it('draws object floors among the map\'s own by height, and frames on them', () => {
         const walls = MAP.surfaces.filter(s => s.kind === 'wall');
         /* a platform between the map's two floors in height, far off to the side */
         const platform = { kind: 'floor' as const, corners: flat('floor', 50, 3000).corners };
-        const withObject = mapToLocation({ id: 'x', name: 'X' }, { surfaces: [flat('floor', 100, 0), flat('floor', 0, 0), ...walls], objects: [platform], exits: [] });
+        const withObject = mapToLocation({ id: 'x', name: 'X' }, { surfaces: [flat('floor', 100, 0), flat('floor', 0, 0), ...walls], objects: [platform], exits: [], exitLabels: new Map(), collectibles: [] });
         expect(withObject.drawing.layers.map(l => [l.fill ?? l.stroke, l.paths.length])).toEqual([
             [GROUND_BANDS[0], 1],
             [GROUND_BANDS[1], 1],
@@ -974,7 +998,7 @@ describe('the Donkey Kong 64 map (map.ts)', () => {
         expect(p.u).toBeLessThanOrEqual(withObject.drawing.width);
         expect(p.u).toBeGreaterThan(withObject.drawing.width * 0.9);
         /* a map with none of its own floors is a misread, whatever objects it places */
-        expect(() => mapToLocation({ id: 'x', name: 'X' }, { surfaces: walls, objects: [platform], exits: [] })).toThrow(/x: no floor to draw/);
+        expect(() => mapToLocation({ id: 'x', name: 'X' }, { surfaces: walls, objects: [platform], exits: [], exitLabels: new Map(), collectibles: [] })).toThrow(/x: no floor to draw/);
     });
 });
 
@@ -986,7 +1010,7 @@ describe('the Donkey Kong 64 extractor', () => {
     const romFor = (tables: Map<number, Entry[]>) => file('dk64.z64', romWith(segmentBytes(tables), 'NDOE', true));
 
     it('lists every map the kong walks on, and builds one from the ROM', () => {
-        const extractor = dk64Extractor();
+        const extractor = dk64ExtractorIndexedBy(() => NO_INDEX);
         const rom = romFor(mapTables());
         expect(extractor.listAssets([rom], 'files').assets.map(a => a.id)).toEqual(MAPPED_MAPS.map(m => m.slug));
         const slugs = MAPPED_MAPS.map(m => m.slug);
@@ -1017,14 +1041,14 @@ describe('the Donkey Kong 64 extractor', () => {
     });
 
     it('reads a second ROM given to the same extractor, not the first one again', () => {
-        const extractor = dk64Extractor();
+        const extractor = dk64ExtractorIndexedBy(() => NO_INDEX);
         const exitsOf = (outputs: AssetOutput[]) => locationOf(outputs).layers[0]?.landmarks.filter(l => l.kind === 'entry').map(l => l.id);
         expect(exitsOf(extractor.buildAsset('funkys-store', [romFor(mapTables())]))).toEqual(['exit-0', 'exit-1']);
         expect(exitsOf(extractor.buildAsset('funkys-store', [romFor(mapTables({ spawns: spawn(1, 2, 3) }))]))).toEqual(['exit-0']);
     });
 
     it('says why it has nothing to build without the US ROM, and refuses a place it does not map', () => {
-        const extractor = dk64Extractor();
+        const extractor = dk64ExtractorIndexedBy(() => NO_INDEX);
         const pal = file('pal.z64', romWith(new Uint8Array(), 'NDOP'));
         expect(extractor.listAssets([pal], 'files').notes[0]).toMatch(/NDOP\.0; maps are built from the US ROM \(NDOE\.0\) only/);
         expect(extractor.listAssets([], 'files').notes[0]).toMatch(/No Donkey Kong 64 ROM found/);
@@ -1035,7 +1059,7 @@ describe('the Donkey Kong 64 extractor', () => {
     });
 
     it('refuses a ROM too short to hold the asset segment', () => {
-        expect(() => dk64Extractor().buildAsset('funkys-store', [file('dk.z64', romWith(new Uint8Array(0x80)))])).toThrow(/past the ROM/);
+        expect(() => dk64ExtractorIndexedBy(() => NO_INDEX).buildAsset('funkys-store', [file('dk.z64', romWith(new Uint8Array(0x80)))])).toThrow(/past the ROM/);
     });
 });
 
@@ -1058,19 +1082,40 @@ const MAX_NOTHING_UNDER_NAMED = 10;
 const MAX_NOTHING_UNDER_BY_ID = 5;
 const MAX_NOTHING_UNDER_SHARE = 0.03;
 
+/* the game's totals: 201 golden bananas, and gModelCountTotal counted models in the US ROM */
+const US_GOLDEN_BANANAS = 201;
+const US_MODELS = 1700;
+/* Snide's golden banana for each level's blueprint of each kong (menu/0_main_state.c) */
+const SNIDE_PER_LEVEL_KONG = 1;
+/* the golden bananas a script hands out (races, minecarts, instrument pads and the like): a census, 2026-12-06 */
+const UNPINNED_GOLDEN = 12;
+/* the first flag of each run: blueprints (kongItemEnemyUpdate), fairies, Helm's medals, the counted models' bits and the actor list's */
+const BLUEPRINT_FLAGS = 0x1d5;
+const FAIRY_FLAGS = 0x24d;
+const HELM_MEDAL_FLAGS = 0x248;
+const MODEL_BITS = 0x320;
+const ACTOR_LIST_FLAGS = 0x26b;
+/* a census (2026-12-06): 7 of 2034 pins, all coloured bananas and coins, have no floor drawn under them */
+const MAX_COLLECTIBLES_OVER_NOTHING = 10;
+
 /* most spawns stand on the ground; some drop in from above or start under water */
 const ON_GROUND = 20;
 
 describe.runIf(ROM_PATH)('a US ROM', () => {
     let built = new Map<string, AssetOutput[]>();
+    let index: MapIndex = NO_INDEX;
+    let tables: GlobalTables | null = null;
     let read: (mapId: number) => DkMapData = () => {
         throw new Error('not read');
     };
     beforeAll(() => {
         const rom = new Uint8Array(fs.readFileSync(ROM_PATH ?? ''));
-        const extractor = dk64Extractor();
+        const bytes = readRom(file('dk64', rom)).bytes;
+        index = readMapIndex(bytes, US_ASSETS);
+        tables = readGlobalTables(bytes);
+        const extractor = dk64ExtractorIndexedBy(() => index);
         built = new Map(MAPPED_MAPS.map(m => [m.slug, extractor.buildAsset(m.slug, [file('dk64', rom)])]));
-        read = mapReader(readRom(file('dk64', rom)).bytes, US_ASSETS);
+        read = mapReader(bytes, US_ASSETS, () => index);
     }, 120_000);
 
     it('reads every map that has a file, and builds every mapped place schema-valid', () => {
@@ -1138,6 +1183,90 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         expect(nothingUnderById).toBeLessThanOrEqual(MAX_NOTHING_UNDER_BY_ID);
         expect(nothingUnder / checked).toBeLessThanOrEqual(MAX_NOTHING_UNDER_SHARE);
         expect(grounded / checked).toBeGreaterThan(0.8);
+    });
+
+    /*
+     * The collectibles' census: what the pins hold against what the game counts. Golden bananas:
+     * each level's five a kong (DK Isles' six for Tiny) are the ones placed or won in barrels,
+     * Snide's one for the blueprint, and the ones the game hands out from a script (races,
+     * minecarts, instrument pads, the vulture and the like), which aren't pinned.
+     */
+    it('pins every collectible the save counts, each once, against the game\'s totals', () => {
+        if (!tables) throw new Error('no tables');
+        const pins = [...index.pins].flatMap(([map, list]) => list.map(p => ({ map, p })));
+        const of = (prefix: string) => pins.filter(x => x.p.id.startsWith(`${prefix}-`));
+        const flagsOf = (prefix: string) => of(prefix).map(x => parseInt(x.p.id.slice(prefix.length + 1), 16)).sort((a, b) => a - b);
+        const run = (first: number, count: number) => Array.from({ length: count }, (_, i) => first + i);
+        /* golden bananas: distinct flags, at most four a level and kong pinned, beside Snide's */
+        const golden = of('gb');
+        expect(new Set(golden.map(x => x.p.id)).size).toBe(golden.length);
+        const perLevelKong = new Map<string, number>();
+        for (const { map, p } of golden) {
+            const kong = /\((\w+) Kong\)$/.exec(p.label)?.[1]?.toLowerCase();
+            const key = `${collectibleWorld(tables, map)} ${kong === 'donkey' ? 'dk' : kong}`;
+            perLevelKong.set(key, (perLevelKong.get(key) ?? 0) + 1);
+        }
+        const LEVEL_IDS = ['jungle-japes', 'angry-aztec', 'frantic-factory', 'gloomy-galleon', 'fungi-forest', 'crystal-caves', 'creepy-castle', 'dk-isles'];
+        for (const [key, n] of perLevelKong) {
+            const [world, kong] = key.split(' ');
+            expect([key, n + SNIDE_PER_LEVEL_KONG <= goldenFor(LEVEL_IDS[Number(world)] ?? '', kong ?? '')]).toEqual([key, true]);
+        }
+        expect(perLevelKong.size).toBe(LEVEL_IDS.length * 5);
+        const total = LEVEL_IDS.reduce((n, l) => n + goldenTotal(l), 0);
+        expect(total).toBe(US_GOLDEN_BANANAS);
+        expect(golden.length + LEVEL_IDS.length * 5 * SNIDE_PER_LEVEL_KONG + UNPINNED_GOLDEN).toBe(US_GOLDEN_BANANAS);
+        /* one blueprint a level and kong, every fairy, Helm's five medals */
+        expect(flagsOf('bp')).toEqual(run(BLUEPRINT_FLAGS, 40));
+        expect(flagsOf('fairy')).toEqual(run(FAIRY_FLAGS, 20));
+        expect(flagsOf('medal')).toEqual(run(HELM_MEDAL_FLAGS, 5));
+        /* every counted model's bit, each once: gModelCountTotal of them, from the file flags' end */
+        expect([...flagsOf('banana'), ...flagsOf('bunch'), ...flagsOf('coin')].sort((a, b) => a - b)).toEqual(run(MODEL_BITS, US_MODELS));
+        /* the balloons and dirt piles: one flag each, in a run */
+        expect([...flagsOf('balloon'), ...flagsOf('rainbow')].sort((a, b) => a - b)).toEqual(run(ACTOR_LIST_FLAGS, 121));
+    });
+
+    it('puts every collectible pin on its drawing, and all but a few bananas over a drawn floor or water', () => {
+        let checked = 0;
+        const nothingUnder: string[] = [];
+        for (const place of MAPPED_MAPS) {
+            const pins = index.pins.get(place.id) ?? [];
+            if (pins.length === 0) continue;
+            const m = read(place.id);
+            const drawn = [...m.surfaces, ...m.objects];
+            const map = locationOf(built.get(place.slug) ?? []);
+            const only = map.layers[0];
+            if (!only) throw new Error(`${place.slug}: no layer`);
+            const shown = new Set(only.landmarks.map(l => l.id));
+            for (const pin of pins) {
+                expect([place.slug, pin.id, shown.has(pin.id)]).toEqual([place.slug, pin.id, true]);
+                const [x, y, z] = pin.world ?? [NaN, NaN, NaN];
+                const p = worldToMapPoint(only, { x, y, z, headingDeg: 0 });
+                expect([place.slug, pin.id, p.u > 0 && p.u < map.viewBox[0] && p.v > 0 && p.v < map.viewBox[1]]).toEqual([place.slug, pin.id, true]);
+                if (groundDrops(drawn, { x, y, z }).length === 0) nothingUnder.push(pin.id);
+                checked++;
+            }
+        }
+        expect(checked).toBeGreaterThan(2000);
+        /* a few coloured bananas and coins float over gaps; nothing a player hunts one by one */
+        expect(nothingUnder.filter(id => !/^(banana|bunch|coin)-/.test(id))).toEqual([]);
+        expect(nothingUnder.length).toBeLessThanOrEqual(MAX_COLLECTIBLES_OVER_NOTHING);
+    });
+
+    it('names the exits the loading zones lead to, by where they lead', () => {
+        let to = 0;
+        let from = 0;
+        for (const place of MAPPED_MAPS) {
+            for (const label of read(place.id).exitLabels.values()) {
+                if (label.startsWith('To ')) to++;
+                else if (label.startsWith('From ')) from++;
+                else throw new Error(`${place.slug}: exit label ${label}`);
+            }
+        }
+        expect(index.zones.length).toBeGreaterThan(200);
+        /* a census (2026-12-06): 150 doorways both ways, 38 one-way arrivals */
+        expect(to).toBeGreaterThan(140);
+        expect(from).toBeGreaterThan(30);
+        expect(to + from).toBeLessThanOrEqual(MAPPED_MAPS.length * 20);
     });
 
     /*

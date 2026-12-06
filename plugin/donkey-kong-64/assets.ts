@@ -3,7 +3,7 @@ import type { AssetExtractor } from '@gameslate/sdk/plugin';
 import { peekBuildId, readRom } from '../rom.js';
 import { CONSTANTS as C } from './addresses.js';
 import { US_ASSETS } from './asset-table.js';
-import { mapReader, type DkMapData } from './map-reader.js';
+import { mapReader, readMapIndex, type DkMapData, type MapIndex } from './map-reader.js';
 import { mapToLocation } from './map.js';
 import { MAPS } from './maps.js';
 
@@ -46,13 +46,19 @@ const UNMAPPED: ReadonlySet<number> = new Set([
 /** The places with a map: the maps the kong walks on. */
 export const MAPPED_MAPS = MAPS.filter(m => !UNMAPPED.has(m.id));
 
-/** One extractor per run: it keeps the ROM's asset tables between places. */
-export function dk64Extractor(): AssetExtractor {
+/** One extractor per run: it keeps the ROM's asset tables and its index between places. */
+export const dk64Extractor = (): AssetExtractor => dk64ExtractorIndexedBy(rom => readMapIndex(rom, US_ASSETS));
+
+/** The extractor, taking each map's collectibles and loading zones from `indexOf` (a test's hand-made ROM has none to read). */
+export function dk64ExtractorIndexedBy(indexOf: (rom: Uint8Array) => MapIndex): AssetExtractor {
     let cached: { file: InputFile; map: (mapId: number) => DkMapData } | null = null;
     const mapOf = (inputs: readonly InputFile[]) => {
         const file = inputs.find(f => peekBuildId(f) === DK64_US);
         if (!file) throw new Error('no Donkey Kong 64 (US) ROM in the chosen files');
-        if (cached?.file !== file) cached = { file, map: mapReader(readRom(file).bytes, US_ASSETS) };
+        if (cached?.file !== file) {
+            const rom = readRom(file).bytes;
+            cached = { file, map: mapReader(rom, US_ASSETS, () => indexOf(rom)) };
+        }
         return cached.map;
     };
     return {

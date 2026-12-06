@@ -3,7 +3,7 @@ import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { dk64Actors, readActorSlots, type Dk64ActorSlot } from './actors.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { getMap, getWorld, ID_ONLY_PLACES, TEST_MAP, type DkWorld } from './maps.js';
-import { fileFlags, saveProgress, SLOT_BUFFER_BYTES, type Dk64SaveRaw } from './save.js';
+import { FILE_FLAG_SET, fileFlags, fileSlot, levelCounters, saveProgress, SLOT_BUFFER_BYTES, type Dk64SaveRaw } from './save.js';
 
 /*
  * Donkey Kong 64, US (ROM header NDOE, version 0). The Unstripped/decomp_dk64 decompilation builds
@@ -84,6 +84,10 @@ export interface Dk64Inventory {
     coins: readonly number[];
     /** kongs 0-4's golden bananas, 14 world slots each */
     goldenBananas: readonly (readonly number[])[];
+    /** kongs 0-4's coloured bananas held, 14 world slots each */
+    coloredBananas: readonly (readonly number[])[];
+    /** kongs 0-4's coloured bananas fed to Troff 'n' Scoff, 14 world slots each */
+    bananasDelivered: readonly (readonly number[])[];
 }
 
 const KONG_COUNTERS: Readonly<Record<number, true>> = {
@@ -118,9 +122,11 @@ function checkRanges(raw: Dk64Raw): void {
     if (!Number.isInteger(raw.playerCount) || raw.playerCount < 0 || raw.playerCount > MOST_PLAYERS) {
         throw new Error(`DK64 gPlayerCount ${raw.playerCount} is past ${MOST_PLAYERS} players`);
     }
-    const bananas = raw.inventory.goldenBananas;
-    if (bananas.length !== BANANA_KONGS || bananas.some(row => row.length !== BANANA_WORLDS)) {
-        throw new Error(`DK64 golden bananas must be ${BANANA_KONGS} kongs × ${BANANA_WORLDS} worlds`);
+    const inv = raw.inventory;
+    for (const [what, rows] of [['golden', inv.goldenBananas], ['coloured', inv.coloredBananas], ['delivered', inv.bananasDelivered]] as const) {
+        if (rows.length !== BANANA_KONGS || rows.some(row => row.length !== BANANA_WORLDS)) {
+            throw new Error(`DK64 ${what} bananas must be ${BANANA_KONGS} kongs × ${BANANA_WORLDS} worlds`);
+        }
     }
 }
 
@@ -191,6 +197,8 @@ export function dk64State(raw: Dk64Raw, asOf: number): GameState | null {
      * slot (eepromGetSectionBuffer) */
     const inFile = !multiplayer && raw.map !== C.MAP_STARTUP && raw.map !== C.MAP_MAIN_MENU && raw.menuMode !== MENU_MODE_DEMO;
     const progress = inFile ? saveProgress(fileFlags(raw.save)) : null;
+    /* the file's slot, flags and model bits, for the pins' and missions' bit conditions */
+    const slot = inFile ? fileSlot(raw.save) : null;
     const locationId = locationOf(raw);
     return {
         phase,
@@ -205,13 +213,18 @@ export function dk64State(raw: Dk64Raw, asOf: number): GameState | null {
         inventory: progress ? progress.items : [],
         objectives: {},
         flags: {},
+        ...(slot ? { flagSets: { [FILE_FLAG_SET]: Array.from(slot.data) } } : {}),
         /* the world, read live, says where a map known only by its id is (describeState). Only
          * there: the counter also reaches the AI's LIVE_STATE through the core's shared counters,
          * where "World: a shop" on the main menu would mislead it */
         counters: {
             ...(ID_ONLY_PLACES.has(locationId) ? { world: world.index } : {}),
+            /* the level the kong is in, for the level's chip: only in a file, and only a level */
+            ...(progress && world.kind === 'world' ? { level: world.index } : {}),
             ...(placed ? counters(raw, multiplayer) : {}),
             ...progress?.counters,
+            /* the per-level counts are the file's: kept in the inventory through loads and cutscenes */
+            ...(progress ? levelCounters(raw.inventory) : {}),
         },
     };
 }
@@ -220,6 +233,8 @@ const at = (address: number) => BigInt(address);
 
 function readInventory(inv: Bytes): Dk64Inventory {
     const row = (k: number) => O['PlayerInventory.kong'] + k * SIZES.KongInventory;
+    const perWorld = (field: 'KongInventory.goldenBananas' | 'KongInventory.coloredBananas' | 'KongInventory.bananasDelivered') =>
+        Array.from({ length: BANANA_KONGS }, (_, k) => Array.from({ length: BANANA_WORLDS }, (_, w) => inv.readUInt16BE(row(k) + O[field] + w * 2)));
     return {
         health: inv.readInt8(O['PlayerInventory.health']),
         melons: inv.readUInt8(O['PlayerInventory.melons']),
@@ -228,9 +243,9 @@ function readInventory(inv: Bytes): Dk64Inventory {
         abilityEnergy: inv.readUInt16BE(O['PlayerInventory.abilityEnergy']),
         cameraFilm: inv.readUInt16BE(O['PlayerInventory.cameraFilm']),
         coins: Array.from({ length: C.CHARACTER_ENGUARDE + 1 }, (_, k) => inv.readUInt16BE(row(k) + O['KongInventory.coins'])),
-        goldenBananas: Array.from({ length: BANANA_KONGS }, (_, k) =>
-            Array.from({ length: BANANA_WORLDS }, (_, w) => inv.readUInt16BE(row(k) + O['KongInventory.goldenBananas'] + w * 2)),
-        ),
+        goldenBananas: perWorld('KongInventory.goldenBananas'),
+        coloredBananas: perWorld('KongInventory.coloredBananas'),
+        bananasDelivered: perWorld('KongInventory.bananasDelivered'),
     };
 }
 

@@ -224,6 +224,20 @@ aren't used. No notice is required; this one records where the code came from. D
 - `plugin/donkey-kong-64/actors.ts`: the actor table as `actorTableInsert`, `actorTableRemove`
   and `actorTableSort` keep it, and the instance id `actorAllocate` gives each actor
   (`src/global/7CA80_actor_manager.c`).
+- `plugin/donkey-kong-64/global-data.ts`: the global segment's two gzip members as
+  `decompressGlobal` unpacks them (`src/boot/main.c`), and the flag tables a collectible's save
+  bit is looked up in (`gMapObjectFlags`, `gSpawnFlagConditions`, `gRewardDropFlags`,
+  `gVolumeTriggerHooks`).
+- `plugin/donkey-kong-64/setup.ts`: a setup's actor list (`actorListSpawnNodeInternal`,
+  `src/global/8D3E0_actor_list.c`), the spawn nodes as `spawnNodeListInitFromMap` reads them and
+  the volume triggers as `volumeTriggerTableLoad` reads them (`src/global/1332B0_volume_trigger.c`).
+- `plugin/donkey-kong-64/collectibles.ts`: each collectible's save bit as the game tests it
+  (`modelSlotsLoadMap`, `eepromCalculateTotalModelCount`, `actorListBuildLookupTable`,
+  `kongItemEnemyUpdate`, `spawnFlagConditionMet`, the bonus barrels of `80150_barrels.c`).
+- `plugin/donkey-kong-64/exits.ts`: the loading zones, the triggers whose hook is
+  `actorCutsceneDispatchEvents`' map transitions.
+- `plugin/donkey-kong-64/save.ts`: the per-level grids of `flagGridIndex` and the model bits of
+  `eepromReadBitfield`.
 
 ## Isotarge/ScriptHawk
 

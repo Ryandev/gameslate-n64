@@ -78,11 +78,11 @@ export function mapToDrawing(p: Projection, surfaces: readonly Surface[]): Floor
     };
 }
 
-/* A pin per spawn point: where the kong arrives by that exit number. */
+/* A pin per spawn point: where the kong arrives by that exit number, named by where its loading zones lead (exits.ts) */
 const exitLandmarks = (map: DkMapData): MapLandmark[] =>
     map.exits.map(e => ({
         id: `exit-${e.exit}`,
-        label: `Entrance ${e.exit}`,
+        label: map.exitLabels.get(e.exit) ?? `Entrance ${e.exit}`,
         world: [e.x, e.y, e.z],
         kind: 'entry',
         spoilerFree: true,
@@ -114,7 +114,7 @@ export function mapToLocation(place: { id: string; name: string }, map: DkMapDat
                         affine: affineOf(p),
                         headingOffsetDeg: HEADING_OFFSET_DEG,
                         headingSign: HEADING_SIGN,
-                        landmarks: padWithCalibration(p, exitLandmarks(map)),
+                        landmarks: padWithCalibration(p, [...exitLandmarks(map), ...map.collectibles]),
                     },
                 ],
             },

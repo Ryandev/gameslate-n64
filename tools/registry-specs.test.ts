@@ -44,7 +44,7 @@ const DK64_RAW: Dk64Raw = {
     fadeProgress: 0,
     playerCount: 1,
     character: 0,
-    inventory: { health: 4, melons: 1, ammo: 0, throwAmmo: 0, abilityEnergy: 0, cameraFilm: 0, coins: [0, 0, 0, 0, 0, 0, 0, 0], goldenBananas: Array.from({ length: 5 }, () => Array.from({ length: 14 }, () => 0)) },
+    inventory: { health: 4, melons: 1, ammo: 0, throwAmmo: 0, abilityEnergy: 0, cameraFilm: 0, coins: [0, 0, 0, 0, 0, 0, 0, 0], goldenBananas: Array.from({ length: 5 }, () => Array.from({ length: 14 }, () => 0)), coloredBananas: Array.from({ length: 5 }, () => Array.from({ length: 14 }, () => 0)), bananasDelivered: Array.from({ length: 5 }, () => Array.from({ length: 14 }, () => 0)) },
     player: null,
     /* no kong placed: the save isn't read */
     save: { modelCount: 1700, currentSlot: 0, sectors: [0, 1, 2, 3], buffer: new Bytes(new Uint8Array(SLOT_BUFFER_BYTES)) },

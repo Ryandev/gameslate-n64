@@ -1,7 +1,13 @@
 /*! Derived from Unstripped/decomp_dk64 (CC0 1.0, its contributors); see THIRD_PARTY_NOTICES.md */
 import { assetReader, gunzipAsset, type AssetSegment } from './asset-table.js';
 import { readFloors, readMapHeader, readSpawnPoints, readWalls, readWaterSurfaces, type FloorSurface, type SpawnPoint, type Surface } from './collision.js';
+import type { MapLandmark } from '@gameslate/sdk';
+import { collectiblePins, type MapPlacements } from './collectibles.js';
+import { exitLabels, loadingZones, type LoadingZone } from './exits.js';
+import { readGlobalTables } from './global-data.js';
+import { getMap, MAP_COUNT } from './maps.js';
 import { objectFloors, readModelCollision, readPlacements, type ModelCollision } from './objects.js';
+import { readActorRecords, readSpawnNodes, readVolumeTriggers } from './setup.js';
 
 /*
  * A map from the ROM, along the game's load path (mapLoadLevel's GAME_MODE_PLAY branch,
@@ -20,6 +26,8 @@ const WALLS = 2;
 const FLOORS = 3;
 const MODELS = 4;
 const SETUPS = 9;
+const SPAWN_NODES = 0x10;
+const TRIGGERS = 0x12;
 const SPAWN_POINTS = 0x17;
 const UNPACKED_SIZES = 0x1a;
 
@@ -29,13 +37,26 @@ export interface DkMapData {
     /** the floors of the models its setup places (objects.ts) */
     objects: FloorSurface[];
     exits: SpawnPoint[];
+    /** the exits a loading zone leads to, named by where (exits.ts) */
+    exitLabels: Map<number, string>;
+    /** the collectibles it places, each with its save bit (collectibles.ts) */
+    collectibles: MapLandmark[];
 }
 
-/** A reader of the ROM's maps by map id; it reads each asset table once. */
-export function mapReader(rom: Uint8Array, segment: AssetSegment): (mapId: number) => DkMapData {
-    const asset = assetReader(rom, segment);
-    /* a gzipped table's asset, unpacked to the size its table of sizes gives; null when the entry is empty */
-    const unpacked = (table: number, plural: string, noun: string) => {
+/* modelTypeCountsInit and actorListInitOffsets walk every map's setup, 0 to 0xDC */
+const SETUP_MAPS = MAP_COUNT;
+/* getMap throws for a zone to a map the game can't load: none in the US ROM */
+const nameOfMap = (map: number) => getMap(map).name;
+
+/** What a map takes from every map: its collectibles' pins and every loading zone (exits.ts). */
+export interface MapIndex {
+    pins: ReadonlyMap<number, MapLandmark[]>;
+    zones: LoadingZone[];
+}
+
+/* a gzipped table's asset, unpacked to the size its table of sizes gives; null when the entry is empty */
+function unpackedReader(asset: ReturnType<typeof assetReader>) {
+    return (table: number, plural: string, noun: string) => {
         const sizes = asset(UNPACKED_SIZES, table);
         if (!sizes) throw new Error(`the ${plural} have no table of unpacked sizes`);
         const view = new DataView(sizes.buffer, sizes.byteOffset, sizes.byteLength);
@@ -45,6 +66,37 @@ export function mapReader(rom: Uint8Array, segment: AssetSegment): (mapId: numbe
             return bytes && gunzipAsset(bytes, view.getUint32(index * 4), name);
         };
     };
+}
+
+/**
+ * The collectibles of every map and every loading zone, read from every map's setup, spawn nodes
+ * and triggers: their save bits and the exits' names count across maps.
+ */
+export function readMapIndex(rom: Uint8Array, segment: AssetSegment): MapIndex {
+    const unpacked = unpackedReader(assetReader(rom, segment));
+    const setup = unpacked(SETUPS, 'setups', 'the setup of map');
+    const spawnNodes = unpacked(SPAWN_NODES, 'spawn nodes', 'the spawn nodes of map');
+    const triggers = unpacked(TRIGGERS, 'triggers', 'the triggers of map');
+    const tables = readGlobalTables(rom);
+    const maps: MapPlacements[] = [];
+    const zones: LoadingZone[] = [];
+    for (let map = 0; map < SETUP_MAPS; map++) {
+        const setupBytes = setup(map, `map ${map}'s setup`);
+        maps.push({
+            map,
+            placements: readPlacements(setupBytes),
+            actors: readActorRecords(setupBytes, `map ${map}'s setup`),
+            spawnNodes: readSpawnNodes(spawnNodes(map, `map ${map}'s spawn nodes`), `map ${map}'s spawn nodes`),
+        });
+        for (const zone of loadingZones(map, readVolumeTriggers(triggers(map, `map ${map}'s triggers`), `map ${map}'s triggers`), tables.hooks)) zones.push(zone);
+    }
+    return { pins: collectiblePins(tables, maps), zones };
+}
+
+/** A reader of the ROM's maps by map id; it reads each asset table once, and the index when a map is first read. */
+export function mapReader(rom: Uint8Array, segment: AssetSegment, indexOf: () => MapIndex): (mapId: number) => DkMapData {
+    const asset = assetReader(rom, segment);
+    const unpacked = unpackedReader(asset);
     const mapFile = unpacked(MAP_FILES, 'map files', 'map');
     const setup = unpacked(SETUPS, 'setups', 'the setup of map');
     const modelFile = unpacked(MODELS, 'models', 'model');
@@ -59,6 +111,7 @@ export function mapReader(rom: Uint8Array, segment: AssetSegment): (mapId: numbe
         models.set(type, model);
         return model;
     };
+    let index: MapIndex | null = null;
     const stored = (table: number, mapId: number, what: string) => {
         const bytes = asset(table, mapId);
         if (!bytes) throw new Error(`map ${mapId} has no ${what}`);
@@ -71,11 +124,16 @@ export function mapReader(rom: Uint8Array, segment: AssetSegment): (mapId: numbe
         const unpack = (bytes: Uint8Array, size: number | null, what: string) => (size === null ? bytes : gunzipAsset(bytes, size, what));
         const walls = unpack(stored(WALLS, mapId, 'walls'), header.wallBytes, `map ${mapId}'s walls`);
         const floors = unpack(stored(FLOORS, mapId, 'floors'), header.floorBytes, `map ${mapId}'s floors`);
+        const exits = readSpawnPoints(asset(SPAWN_POINTS, mapId));
+        index ??= indexOf();
+        const { pins, zones } = index;
         return {
             surfaces: [...readFloors(floors, header.floorCells), ...readWaterSurfaces(file), ...readWalls(walls, header.wallCells)],
             /* modelSlotsLoadMap takes a map with no setup as one placing nothing */
             objects: objectFloors(readPlacements(setup(mapId, `map ${mapId}'s setup`)), modelOf),
-            exits: readSpawnPoints(asset(SPAWN_POINTS, mapId)),
+            exits,
+            exitLabels: exitLabels(mapId, exits, zones, nameOfMap),
+            collectibles: pins.get(mapId) ?? [],
         };
     };
 }
