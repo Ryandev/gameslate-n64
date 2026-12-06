@@ -10,7 +10,7 @@ import type { Vec3 } from '../topdown.js';
  * every routine here as asm, so the offsets below were found by searching the ROM for `jal`s to
  * the spawn routine and to the save helper `func_800B9CB4`.
  * - Enemy waves (`enemies`): a bank 8 entity locks the room and sends waves (ovl18,
- *   `func_8021F0E0`). Once every wave is beaten it spawns the shard of its row in the ovl18 table
+ *   `func_8021ED3C`). Once every wave is beaten it spawns the shard of its row in the ovl18 table
  *   `D_80229594[21]` (row = the entity's id, `D_8022BC90`): byte 0xC is the save index (0: none),
  *   0x10 how far along the path from the entity, 0x14 how far above it.
  * - Minibosses (`miniboss`, bank 1: one in each of Pop Star 1-3): the beaten miniboss (ovl10)
@@ -20,8 +20,8 @@ import type { Vec3 } from '../topdown.js';
  *   Star 3 and Shiver Star 3; ovl19 `func_8022054C`, `func_80220B40`, `func_802211A0`) spawns it
  *   with a constant save index: at her own place, or (Rock Star 4) at a constant path node, point
  *   along it and height.
- * Each value is an instruction's immediate; reading one checks the whole instruction word's top
- * half (opcode and registers), so a different ROM or a wrong offset throws.
+ * The miniboss and Adeleine values are instruction immediates; reading one checks the whole
+ * instruction word's top half (opcode and registers), so a different ROM or a wrong offset throws.
  */
 
 const ENEMY_WAVES_BANK = 8;
@@ -110,7 +110,7 @@ export function pointAlongNode(knots: readonly Vec3[], along: number, height: nu
 function enemyWavesShard(rom: Rom, giver: K64ShardGiver): K64ShardPin | null {
     if (giver.entityId >= ENEMY_WAVES_ROWS) throw new Error(`Kirby 64 enemy-wave entity ${giver.entityId} has no row`);
     const row = ENEMY_WAVES_TABLE_ROM + giver.entityId * ENEMY_WAVES_ROW_BYTES;
-    const saveIndex = rom.bytes[row + ENEMY_WAVES_SAVE_AT] ?? 0;
+    const saveIndex = rom.view.getUint8(row + ENEMY_WAVES_SAVE_AT);
     if (saveIndex === 0) return null;
     const [x, y, z] = giver.pos;
     return {

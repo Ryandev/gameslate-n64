@@ -68,6 +68,10 @@ describe('Kirby 64 shards given by the game rather than placed', () => {
 
     it.each([
         ['a miniboss in a stage none of its indexes names', () => givenShards(fakeRom(), 4, [giver(1, 0)], NO_KNOTS), /no single save index in 2, 5, 8/],
+        ['a ROM too short for the enemy-wave table', () => {
+            const bytes = new Uint8Array(0x100);
+            return givenShards({ buildId: 'NK4E.0', bytes, view: new DataView(bytes.buffer) }, 3, [giver(8, 2)], NO_KNOTS);
+        }, /outside the bounds/],
         ['an enemy-wave entity past the table', () => givenShards(fakeRom(), 3, [giver(8, 21)], NO_KNOTS), /enemy-wave entity 21 has no row/],
         ['two Adeleines that each give where they stand', () => givenShards(fakeRom(), 13, [giver(7, 4, 1), giver(7, 4, 1)], NO_KNOTS), /2 shard-giving Adeleines/],
         ["a fixed node the room doesn't have", () => givenShards(fakeRom(), 6, [giver(7, 3, 1)], NO_KNOTS), /path node 1, which the room lacks/],
