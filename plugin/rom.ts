@@ -45,6 +45,7 @@ export function toBigEndian(bytes: Uint8Array, order: 'z64' | 'v64' | 'n64'): Ui
 
 /** The build id in a ROM's header (big-endian bytes). */
 export function headerBuildId(bytes: Uint8Array): string {
+    /* spread-ok: four header bytes */
     const code = String.fromCharCode(...bytes.subarray(GAME_CODE, GAME_CODE + 4));
     return `${code}.${bytes[VERSION] ?? 0}`;
 }

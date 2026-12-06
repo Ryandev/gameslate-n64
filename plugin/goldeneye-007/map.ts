@@ -84,13 +84,15 @@ function roomExtent(room: number, tiles: StanTile[]): RoomExtent {
     };
     for (const tri of tiles.flatMap(triangles)) {
         const ys = tri.map(p => p[1]);
-        const low = Math.min(...ys);
-        const high = Math.max(...ys);
+        /* spread-ok: a triangle's three corners */
+        const [low, high] = [Math.min(...ys), Math.max(...ys)];
         heights.push((tri[0][1] + tri[1][1] + tri[2][1]) / 3);
         for (const p of tri) mark(Math.floor(p[0] / CELL), Math.floor(p[2] / CELL), low, high);
         const xs = tri.map(p => p[0]);
         const zs = tri.map(p => p[2]);
+        /* spread-ok: a triangle's three corners */
         for (let i = Math.floor(Math.min(...xs) / CELL); i <= Math.floor(Math.max(...xs) / CELL); i++)
+            /* spread-ok: a triangle's three corners */
             for (let j = Math.floor(Math.min(...zs) / CELL); j <= Math.floor(Math.max(...zs) / CELL); j++)
                 if (insideTriangle((i + 0.5) * CELL, (j + 0.5) * CELL, tri)) mark(i, j, low, high);
     }

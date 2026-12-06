@@ -153,9 +153,8 @@ function edgeLayers(p: Projection, course: Course, samples: readonly TrackSample
     for (const [a, b] of pairs(samples)) {
         const shape = course.points[a.segment]?.shape ?? C.TRACK_SHAPE_ROAD;
         if (shape === C.TRACK_SHAPE_AIR) continue;
-        const segPaths = [`M${svgAt(p, a.left)}L${svgAt(p, b.left)}`, `M${svgAt(p, a.right)}L${svgAt(p, b.right)}`];
-        if (shape === C.TRACK_SHAPE_BORDERLESS_ROAD) borderless.push(...segPaths);
-        else guarded.push(...segPaths);
+        const [left, right] = [`M${svgAt(p, a.left)}L${svgAt(p, b.left)}`, `M${svgAt(p, a.right)}L${svgAt(p, b.right)}`];
+        (shape === C.TRACK_SHAPE_BORDERLESS_ROAD ? borderless : guarded).push(left, right);
     }
     return [
         ...(guarded.length

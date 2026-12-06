@@ -145,7 +145,9 @@ export type WaterLevel = 'shallows' | 'shore' | 'land';
 /** Where a ground triangle sits against the water line: under it, across it, or above it. */
 export function waterLevel(t: CourseTerrain['ground'][number]): WaterLevel {
     const ys = t.map(c => c[1]);
+    /* spread-ok: a ground triangle's three corners */
     if (Math.max(...ys) <= WATER_Y + WATER_EPSILON) return 'shallows';
+    /* spread-ok: a ground triangle's three corners */
     if (Math.min(...ys) >= WATER_Y - WATER_EPSILON) return 'land';
     return 'shore';
 }

@@ -115,7 +115,10 @@ export function windowOf(ground: Ground, holes: readonly Hole[]): Window {
             if (code !== C.TERRAIN_CODE_OUT_OF_BOUNDS) take(i % cols, Math.floor(i / cols));
         });
         const points = [hole.tee, ...hole.cups, ...hole.triangles.filter(isDrawn).flatMap(t => t.corners)];
-        for (const p of points) take(...texelOf(ground, p[0], p[2]));
+        for (const p of points) {
+            const [c, r] = texelOf(ground, p[0], p[2]);
+            take(c, r);
+        }
     }
     if (c1 <= c0) throw new Error("Mario Golf's holes have no ground in bounds");
     return [clamp(c0 - MARGIN_TEXELS, 0, cols), clamp(r0 - MARGIN_TEXELS, 0, rows), clamp(c1 + MARGIN_TEXELS, 0, cols), clamp(r1 + MARGIN_TEXELS, 0, rows)];
@@ -158,12 +161,12 @@ export function codeOutline(codes: Uint8Array, code: number, window: Window): Ar
     const cols = C.CODE_GRID_COLUMN_COUNT;
     const [c0, r0, c1, r1] = window;
     const inside = (c: number, r: number) => c >= c0 && c < c1 && r >= r0 && r < r1 && codes[r * cols + c] === code;
-    const key = (c: number, r: number) => r * (cols + 1) + c;
+    const key = ([c, r]: readonly [number, number]) => r * (cols + 1) + c;
     const out = new Map<number, Array<[number, number]>>();
     const add = (from: [number, number], to: [number, number]) => {
-        const list = out.get(key(...from)) ?? [];
+        const list = out.get(key(from)) ?? [];
         list.push(to);
-        out.set(key(...from), list);
+        out.set(key(from), list);
     };
     for (let r = r0; r < r1; r++)
         for (let c = c0; c < c1; c++) {
@@ -179,9 +182,9 @@ export function codeOutline(codes: Uint8Array, code: number, window: Window): Ar
             const start: [number, number] = [startKey % (cols + 1), Math.floor(startKey / (cols + 1))];
             const loop: Array<[number, number]> = [start];
             let next = ends.pop();
-            while (next && key(...next) !== startKey) {
+            while (next && key(next) !== startKey) {
                 loop.push(next);
-                next = out.get(key(...next))?.pop();
+                next = out.get(key(next))?.pop();
             }
             if (!next) throw new Error(`Mario Golf's code ${code} outline doesn't close at ${loop.at(-1)?.join(',')}`);
             loops.push(loop);

@@ -152,8 +152,7 @@ function straddlesLoopSeam(room: K64Room, p1: Vec3, p2: Vec3, p3: Vec3): boolean
     if (room.path.topDown || room.path.totalLength <= 0) return false;
     const hasLoop = room.path.nodes.some(n => n.isLoop);
     if (!hasLoop) return false;
-    const xs = [p1[0], p2[0], p3[0]];
-    return Math.max(...xs) - Math.min(...xs) > room.path.totalLength * 0.45;
+    return Math.max(p1[0], p2[0], p3[0]) - Math.min(p1[0], p2[0], p3[0]) > room.path.totalLength * 0.45;
 }
 
 function triangleSurfaceLine(u1: number, v1: number, u2: number, v2: number, u3: number, v3: number): string | null {

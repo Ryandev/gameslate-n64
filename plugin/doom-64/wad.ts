@@ -51,6 +51,7 @@ function nameOf(bytes: Uint8Array): string {
 /** The WAD whose header starts at `bytes[0]`: its directory, checked to fit inside `bytes`. */
 export function readWad(bytes: Uint8Array, what: string): Wad {
     if (bytes.length < HEADER_BYTES) throw new Error(`${what}: too short for a WAD header`);
+    /* spread-ok: four header bytes */
     const id = String.fromCharCode(...bytes.subarray(0, 4));
     if (id !== 'IWAD') throw new Error(`${what}: starts "${id}", not IWAD`);
     const v = view(bytes);
