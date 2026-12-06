@@ -114,6 +114,13 @@ describe('course maps', () => {
     it('refuses a course with nothing to draw', () => {
         expect(() => courseToLocation({ ...SQUARE, triangles: [] }, { id: 'x', name: 'X' })).toThrow(/no collision/);
     });
+
+    /* a kart drives on floors, so collision with walls and no floor is a broken read, not a course */
+    it('refuses a course with walls but no floor', () => {
+        const wall = SQUARE.triangles[2];
+        if (!wall) throw new Error('no wall in the fixture');
+        expect(() => courseToLocation({ ...SQUARE, triangles: [wall] }, { id: 'x', name: 'X' })).toThrow(/no floor heights/);
+    });
 });
 
 const FLAT: Triangle = { points: [[0, 0, 0], [0, 0, 10], [10, 0, 0]], surface: 1 };

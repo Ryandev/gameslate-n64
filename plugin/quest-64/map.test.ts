@@ -215,6 +215,23 @@ describe('Quest 64 map layers', () => {
         expect(insideEvenOdd([inPillar.u, inPillar.v])).toBe(false);
         expect(insideEvenOdd([5, 5])).toBe(false);
     });
+
+    /*
+     * Two open chains whose ends meet at the popped chain's head: B's end exactly (snapped, so its
+     * copy is dropped) and B's start a pixel off A's tail, which then closes the loop. 952 world
+     * units fill the 952-pixel square, so a pixel is the world point plus the 24-pixel padding.
+     */
+    it("joins a chain onto the popped one's head, whichever way it runs", () => {
+        const a: Point[] = [[0, 0], [952, 0], [952, 952]];
+        const b: Point[] = [[951, 952], [0, 952], [0, 0]];
+        const floorOf = (walls: Point[][]) =>
+            mapToLocation({ id: 'joins', map: 13, name: 'Joins' }, [{ walls, doors: [] }]).drawings[0]?.drawing.layers.find(
+                l => l.fill === COLOURS.floor,
+            )?.paths;
+        const square = ['M975 976L24 976L24 24L976 24Z'];
+        expect(floorOf([b, a])).toEqual(square);
+        expect(floorOf([[...b].reverse(), a])).toEqual(square);
+    });
 });
 
 const ROM_PATH = process.env.Q64_ROM;

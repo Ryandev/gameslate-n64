@@ -98,6 +98,29 @@ describe('Kirby 64 2.5D path unwrapping, room floorplans & live SOA actors', () 
         expect(ptHigh.v).toBeLessThan(ptLow.v);
     });
 
+    /* a boss arena whose collision gives no floor (HR-H M5HR) still gets a walkway along its path */
+    it('draws the path as the floor when a side-on room has no floor triangles', () => {
+        const node = { index: 0, knots: [[0, 0, 0], [400, 0, 0]] as Array<[number, number, number]>, prevNode: null, nextNode: null, isLoop: false };
+        const arena: K64Room = {
+            roomIndex: 0,
+            areaName: 'M5HR',
+            stageContents: 0,
+            path: buildRoomPath([node], false),
+            rawNodes: [node],
+            triangles: [],
+            waterBoxes: [],
+            doors: [],
+            shards: [],
+            goalPos: null,
+        };
+        const layers = stageToLocation(K64_STAGE_SPECS[0]!, [arena]).drawings[0]!.drawing.layers;
+        const pathsOf = (stroke: string) => layers.find(l => l.stroke === stroke)?.paths;
+        const guide = pathsOf(COLOURS.pathGuide);
+        expect(guide).toHaveLength(1);
+        expect(pathsOf(COLOURS.floorSlab)).toEqual(guide);
+        expect(pathsOf(COLOURS.floorCap)).toEqual(guide);
+    });
+
     it('lists 29 stage maps for NK4E.0 and explains missing or non-US ROMs', () => {
         const ext = k64Extractor();
         expect(ext.listAssets([], 'files').assets).toEqual([]);
