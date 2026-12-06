@@ -5,6 +5,7 @@ import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
 import { MAPPED_PLACES } from './assets.js';
 import { PAD, PAD_TRIS, objectMapBytes, objectModelBytes } from './fixtures/bytes.js';
 import { levelReader, objectToSurfaces, type DkrLevel } from './level.js';
+import { levelToLocation } from './map.js';
 import type { Vec3 } from './level-model.js';
 import { headerLookup, readMapEntries, type DkrObjectHeader } from './object-map.js';
 import { readObjectCollision } from './object-model.js';
@@ -84,6 +85,32 @@ describe('object model collision (model_init_collision)', () => {
         new DataView(long.buffer).setInt16(O['struct ObjectModel.numberOfVertices'], 400);
         expect(() => readObjectCollision(long)).toThrow(/vertices \(400 at \d+\) runs past the model/);
         expect(() => readObjectCollision(new Uint8Array(8))).toThrow(/header/);
+        const tris = objectModelBytes(PAD, [{ tris: PAD_TRIS }]);
+        new DataView(tris.buffer).setInt16(O['struct ObjectModel.numberOfTriangles'], 400);
+        expect(() => readObjectCollision(tris)).toThrow(/triangles \(400 at \d+\) runs past the model/);
+        const batches = objectModelBytes(PAD, [{ tris: PAD_TRIS }]);
+        new DataView(batches.buffer).setInt16(O['struct ObjectModel.numberOfBatches'], 40);
+        expect(() => readObjectCollision(batches)).toThrow(/batches \(41 at \d+\) runs past the model/);
+    });
+
+    /* a model of a skipped no-collision batch of one triangle, then a kept batch of one */
+    const twoBatches = (firstStarts: number, secondStarts: number) => {
+        const model = objectModelBytes(PAD, [{ flags: C.RENDER_NO_COLLISION, tris: [PAD_TRIS[0] ?? [0, 0, 1, 2]] }, { tris: [PAD_TRIS[1] ?? [0, 1, 3, 2]] }]);
+        const view = new DataView(model.buffer);
+        const at = view.getUint32(O['struct ObjectModel.batches']);
+        const B = 'struct TriangleBatchInfo';
+        view.setInt16(at + O[`${B}.facesOffset`], firstStarts);
+        view.setInt16(at + SIZES[B] + O[`${B}.facesOffset`], secondStarts);
+        return model;
+    };
+
+    it.each([
+        ['going backwards, in a batch it skips', 1, 0, /batch 1 starts at triangle 0, after 1 of 2/],
+        ['starting past the triangles', 0, 3, /batch 1 starts at triangle 3, after 0 of 2/],
+        ['starting before triangle 0', -1, 1, /batch 0 starts at triangle -1, after 0 of 2/],
+    ])('refuses batches %s', (_, first, second, message) => {
+        expect(readObjectCollision(twoBatches(0, 1))).toEqual([[PAD[1], PAD[3], PAD[2]]]);
+        expect(() => readObjectCollision(twoBatches(first, second))).toThrow(message);
     });
 
     it('sorts the placed triangles by their turned normal', () => {
@@ -98,7 +125,7 @@ describe('object model collision (model_init_collision)', () => {
 /* ---------- which objects, where (spawn_object, the init functions) ---------- */
 
 const header = (behaviour: number, modelIds: number[], scale = 1, modelType: number = C.OBJECT_MODEL_TYPE_3D_MODEL): DkrObjectHeader => ({ behaviour, scale, modelType, modelIds });
-const ID = { door: 1, log: 3, cabinet: 4, scenery: 5, node: 6, snowball: 7, sprite: 8, bridge: 10, ttDoor: 11, signpost: 12, rocketSign: 13, wizpigHead: 14, hitTester: 15, whale: 16 } as const;
+const ID = { door: 1, log: 3, cabinet: 4, scenery: 5, node: 6, snowball: 7, sprite: 8, bridge: 10, ttDoor: 11, signpost: 12, rocketSign: 13, wizpigHead: 14, hitTester: 15 } as const;
 const HEADERS = new Map<number, DkrObjectHeader>([
     [ID.door, header(C.BHV_DOOR, [10, 11, 12], 2)],
     [C.ASSET_OBJECT_ID_LEVELDOOR, header(C.BHV_DOOR, [20, 21, 22, 23, 24, 25, 26, 27, 28, 29], 2)],
@@ -128,6 +155,8 @@ const fields = (struct: keyof typeof SIZES, set: ReadonlyArray<[keyof typeof O, 
     return extra;
 };
 const POS: Vec3 = [100, 20, -300];
+/* a nine-bit object id: the entry's size byte carries its top bit */
+const NINE_BIT_SNOWBALL = 0x100 | ID.snowball;
 const solidsOf = (entries: ReadonlyArray<{ id: number; extra?: number[]; length?: number }>) =>
     readSolidObjects(readMapEntries(objectMapBytes(entries.map(e => ({ xyz: POS, ...e })))), headerOf);
 const one = (id: number, extra: number[] = []) => {
@@ -252,6 +281,56 @@ describe('collidable objects (spawn_object, obj_init_property_flags, the init fu
         expect(() => solidsOf([{ id: ID.node, extra: node(ID.door) }])).toThrow(/spawns object 1, whose init reads an entry the node doesn't give it/);
         /* a node that spawns nothing solid needs neither */
         expect(solidsOf([{ id: ID.node, extra: node(ID.scenery, { channel: 3, order: 2 }) }])).toEqual([]);
+        expect(() => solidsOf([{ id: ID.node, extra: node(ID.sprite) }])).toThrow(/object 8 collides but is not a 3D model \(type 1\)/);
+    });
+
+    it.each([
+        ['a nine-bit id, its top bit kept', NINE_BIT_SNOWBALL, [NINE_BIT_SNOWBALL]],
+        /* obj_init_animation frees a child whose objectID (the id's low nine bits) isn't the node's id */
+        ['an id with a bit above nine, whose low bits are a snowball', 0x200 | ID.snowball, []],
+        ['-2, whose low bits are a snowball', -2, []],
+    ])("spawns from a node %s, as the game keeps or frees it", (_, spawn, ids) => {
+        const headers = (id: number) => (id === NINE_BIT_SNOWBALL || id === (-2 & 0x1ff) ? headerOf(ID.snowball) : headerOf(id));
+        const solids = readSolidObjects(readMapEntries(objectMapBytes([{ id: ID.node, xyz: POS, extra: node(spawn) }])), headers);
+        expect(solids.map(s => s.objectId)).toEqual(ids);
+    });
+
+    /* each collidable behaviour, from an entry of its init's size; the ones whose init reads none from a bare 8 bytes */
+    const ENTRY_OF: ReadonlyMap<number, keyof typeof SIZES> = new Map([
+        [C.BHV_DOOR, 'struct LevelObjectEntry_Door'],
+        [C.BHV_TT_DOOR, 'struct LevelObjectEntry_TTDoor'],
+        [C.BHV_BRIDGE_WHALE_RAMP, 'struct LevelObjectEntry_Bridge_WhaleRamp'],
+        [C.BHV_LOG, 'struct LevelObjectEntry_Log'],
+        [C.BHV_TROPHY_CABINET, 'struct LevelObjectEntry_TrophyCab'],
+        [C.BHV_ROCKET_SIGNPOST, 'struct LevelObjectEntry_Lighthouse_RocketSignpost'],
+        [C.BHV_ROCKET_SIGNPOST_2, 'struct LevelObjectEntry_Lighthouse_RocketSignpost'],
+    ]);
+    it.each([
+        C.BHV_DOOR,
+        C.BHV_TT_DOOR,
+        C.BHV_BRIDGE_WHALE_RAMP,
+        C.BHV_LOG,
+        C.BHV_TROPHY_CABINET,
+        C.BHV_ROCKET_SIGNPOST,
+        C.BHV_ROCKET_SIGNPOST_2,
+        C.BHV_DYNAMIC_LIGHT_OBJECT_2,
+        C.BHV_HIT_TESTER,
+        C.BHV_HIT_TESTER_2,
+        C.BHV_HIT_TESTER_3,
+        C.BHV_HIT_TESTER_4,
+        C.BHV_SNOWBALL,
+        C.BHV_SNOWBALL_2,
+        C.BHV_SNOWBALL_3,
+        C.BHV_SNOWBALL_4,
+    ])('counts behaviour %i as collidable', behaviour => {
+        const struct = ENTRY_OF.get(behaviour);
+        const extra = struct ? fields(struct, []) : [];
+        const solids = readSolidObjects(readMapEntries(objectMapBytes([{ id: 1, xyz: POS, extra }])), () => header(behaviour, [5]));
+        expect(solids.map(s => [s.behaviour, s.modelId])).toEqual([[behaviour, 5]]);
+    });
+
+    it.each([2, C.BHV_SETUP_POINT, C.BHV_ANIMATION])('counts behaviour %i as nothing solid', behaviour => {
+        expect(readSolidObjects(readMapEntries(objectMapBytes([{ id: 1, xyz: POS, extra: new Array<number>(48).fill(0xff) }])), () => header(behaviour, [5]))).toEqual([]);
     });
 });
 
@@ -276,6 +355,8 @@ describe('object headers (load_object_header)', () => {
     it('refuses model ids past the header, and a header shorter than ObjectHeader', () => {
         expect(() => lookup(bytes([1, 2], SIZES['struct ObjectHeader'] + 4))).toThrow(/2 model ids at 124 run past it/);
         expect(() => lookup(new Uint8Array(0x40))).toThrow(/object header 0 is 64 bytes, not 120/);
+        const h = bytes([1]);
+        expect(() => headerLookup(new Uint8Array([0, 0]), [0, h.length + 4], h)(0)).toThrow(/object header 0 runs past its section/);
     });
 });
 
@@ -286,6 +367,7 @@ describe('object headers (load_object_header)', () => {
  * committed. The counts are the US 1.1 ROM's (2026-12-06).
  */
 const ROM_PATH = process.env.DKR_ROM;
+const NO_LEVEL: DkrLevel = { surfaces: [], objects: [], starts: [] };
 /* the halves of a closed double door meet: their nearest corners, across, are this close */
 const HALVES_MEET = 10;
 /* the centres of a door's halves are closer than this (a world gate's are up to 750 apart) */
@@ -316,6 +398,9 @@ describe.runIf(ROM_PATH)('collidable objects in a US 1.1 ROM', () => {
             if (l.objects.length > 0) gains[slug] = [l.objects.length, by('floor'), by('wall'), by('ceiling')];
         }
         expect({ without, withObjects }).toEqual({ without: 56442, withObjects: 60428 });
+        /* and the drawings carry them: one path per drawn triangle */
+        const paths = MAPPED_PLACES.reduce((n, p) => n + levelToLocation({ id: p.slug, name: p.name }, levels.get(p.slug) ?? NO_LEVEL).drawing.layers.reduce((m, l) => m + l.paths.length, 0), 0);
+        expect(paths).toBe(withObjects);
         /* [objects, floor, wall and ceiling triangles] */
         expect(gains).toEqual({
             'central-area': [11, 80, 406, 44],

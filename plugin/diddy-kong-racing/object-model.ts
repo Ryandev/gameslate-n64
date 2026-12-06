@@ -34,12 +34,17 @@ export function readObjectCollision(bytes: Uint8Array): Triangle[] {
     const batches = array(view.getUint32(O[`${M}.batches`]), batchCount + 1, SIZES[BATCH], 'batches');
     const field = (b: number, name: 'facesOffset' | 'verticesOffset') => view.getInt16(batches + b * SIZES[BATCH] + O[`${BATCH}.${name}`]);
     if (field(batchCount, 'facesOffset') !== triangleCount) throw new Error(`object model: the batches end at triangle ${field(batchCount, 'facesOffset')}, the model has ${triangleCount}`);
+    /* every batch, kept or not, from triangle 0 up to the end, never going back */
+    for (let b = 0, before = 0; b <= batchCount; b++) {
+        const first = field(b, 'facesOffset');
+        if (first < before || first > triangleCount) throw new Error(`object model: batch ${b} starts at triangle ${first}, after ${before} of ${triangleCount}`);
+        before = first;
+    }
     const out: Triangle[] = [];
     for (let b = 0; b < batchCount; b++) {
         if ((view.getUint32(batches + b * SIZES[BATCH] + O[`${BATCH}.flags`]) & C.RENDER_NO_COLLISION) !== 0) continue;
         const first = field(b, 'facesOffset');
         const next = field(b + 1, 'facesOffset');
-        if (first < 0 || next < first) throw new Error(`object model: batch ${b} runs from triangle ${first} to ${next}`);
         const base = field(b, 'verticesOffset');
         for (let t = first; t < next; t++) {
             const tri = tris + t * SIZES['struct Triangle'];

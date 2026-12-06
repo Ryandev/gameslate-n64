@@ -3,7 +3,7 @@ import zlib from 'node:zlib';
 import { AssetOutputSchema, LocationMetaSchema, selectMapLayer, worldToMapPoint, type AssetOutput } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readRom } from '../rom.js';
-import { projectionFor, svgAt } from '../topdown.js';
+import { affineOf, projectionFor, svgAt } from '../topdown.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
 import { assetSection, findAssetTable, offsetTable, tableItem, unzipAsset } from './asset-table.js';
 import { dkrExtractor, MAPPED_PLACES } from './assets.js';
@@ -12,6 +12,7 @@ import { readLevelModel, surfaceKind, type DkrSurface, type Vec3 } from './level
 import { levelToLocation } from './map.js';
 import { PAD, PAD_TRIS, concat, objectMapBytes, objectModelBytes } from './fixtures/bytes.js';
 import { headerLookup, readMapEntries, readSetupPoints } from './object-map.js';
+import type { SolidObject } from './solid-objects.js';
 
 /* ---------- hand-made bytes ---------- */
 
@@ -479,6 +480,31 @@ describe('the Diddy Kong Racing map (map.ts)', () => {
     it('draws water in its own colour among the floors by height, under ground at the same height', () => {
         const { drawing: d } = levelToLocation({ id: 'x', name: 'X' }, { surfaces: [flat('water', 200), flat('floor', 0), flat('floor', 200, 300)], objects: [], starts: [] });
         expect(d.layers.map(l => l.fill)).toEqual([BANDS[0], WATER, BANDS[2]]);
+    });
+
+    it("draws a level's objects like its model: framed by their corners, a raised floor in its own band", () => {
+        const solid: SolidObject = { objectId: 1, behaviour: C.BHV_TROPHY_CABINET, modelId: 0, placement: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, scale: 1 } };
+        const raised = flat('floor', 300, 2000);
+        const wall: DkrSurface = { kind: 'wall', corners: [[2000, 300, 900], [2100, 300, 900], [2000, 400, 900]] };
+        const plane = (v: Vec3): [number, number, number] => [v[0], v[1], v[2]];
+        const path = (p: ReturnType<typeof projectionFor>, t: DkrSurface) => `M${t.corners.map(v => svgAt(p, plane(v))).join('L')}Z`;
+
+        /* a level with nothing of its own is drawn from its objects alone */
+        const alone = levelToLocation({ id: 'x', name: 'X' }, { surfaces: [], objects: [{ solid, surfaces: [raised] }], starts: [] });
+        const p = projectionFor(raised.corners.map(plane));
+        expect(alone.drawing.layers).toEqual([{ fill: BANDS[0], paths: [path(p, raised)] }]);
+        expect(alone.location.map?.layers[0]?.affine).toEqual(affineOf(p));
+
+        /* with the level's ground: the object's raised floor ranks above it, its wall is a line, and the frame takes in both */
+        const low = flat('floor', 0);
+        const both = levelToLocation({ id: 'x', name: 'X' }, { surfaces: [low], objects: [{ solid, surfaces: [raised, wall] }], starts: [] });
+        const q = projectionFor([...low.corners, ...raised.corners, ...wall.corners].map(plane));
+        expect(both.drawing.layers.map(l => [l.fill ?? 'walls', l.paths])).toEqual([
+            [BANDS[0], [path(q, low)]],
+            [BANDS[2], [path(q, raised)]],
+            ['walls', [path(q, wall)]],
+        ]);
+        expect(both.location.map?.layers[0]?.affine).toEqual(affineOf(q));
     });
 
     it('draws a run of one colour as one layer', () => {

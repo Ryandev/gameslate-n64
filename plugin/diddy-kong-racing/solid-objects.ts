@@ -200,7 +200,12 @@ function animatedObject(e: MapEntry, headerOf: HeaderOf): SolidObject | null {
     needBytes(e, A);
     const spawn = e.view.getInt16(O[`${A}.objectIdToSpawn`]);
     if (spawn === NO_SPAWN) return null;
-    const objectId = spawn & OBJECT_ID_MASK;
+    /*
+     * func_8001F23C spawns the id's low nine bits (NEW_OBJECT_ENTRY), and obj_init_animation frees
+     * the child at once when its objectID isn't objectIdToSpawn, so any other id spawns nothing
+     */
+    if ((spawn & ~OBJECT_ID_MASK) !== 0) return null;
+    const objectId = spawn;
     const header = headerOf(objectId);
     if (!isCollidable(header.behaviour)) return null;
     const channel = e.view.getInt8(O[`${A}.channel`]);
