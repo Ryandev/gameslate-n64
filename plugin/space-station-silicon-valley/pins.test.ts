@@ -86,9 +86,11 @@ describe('Space Station Silicon Valley pins', () => {
         const short = placementBytes(PLACED).subarray(0, 20);
         expect(() => parsePlacements(short)).toThrow(/20 bytes for 4 objects/);
         expect(() => parsePlacements(new Uint8Array(1))).toThrow(/no count/);
+        expect(() => parsePlacements(Uint8Array.of(0xff, 0xff))).toThrow(/-1 objects/);
+        expect(parsePlacements(new Uint8Array(2))).toEqual([]);
     });
 
-    it("builds a level's location with its pins, and a level without placements with none", () => {
+    it("builds a level's location with its pins, and refuses a level file without placements (every US level has them)", () => {
         const ground = terrainBytes({ floor: 10 });
         const rom = syntheticRom(
             new Map([
@@ -102,6 +104,6 @@ describe('Space Station Silicon Valley pins', () => {
             return out.location.map?.layers[0]?.landmarks.map(l => l.id);
         };
         expect(location('level-02')).toEqual(['level-02.entrance-0', 'level-02.exit-1', 'level-02.power-cell-3']);
-        expect(location('level-03')).toEqual(['corner-0', 'corner-1', 'corner-2']);
+        expect(() => location('level-03')).toThrow(/level 3 has no placement section/);
     });
 });

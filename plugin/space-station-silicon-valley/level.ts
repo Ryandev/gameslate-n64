@@ -135,18 +135,28 @@ export interface Level {
     placements: Placement[];
 }
 
-/** A level's terrain and placements, from the ROM (big-endian bytes). A level without placements places none. */
-export function readLevel(rom: Uint8Array, level: number): Level {
+function levelSection(sections: ReadonlyMap<number, Uint8Array>, level: number, type: number, what: string): Uint8Array {
+    const bytes = sections.get(type);
+    if (!bytes) throw new Error(`level ${level} has no ${what} section`);
+    return bytes;
+}
+
+const sectionsOf = (rom: Uint8Array, level: number) => {
     const { start, end } = levelRange(rom, level);
-    const sections = levelSections(rom.subarray(start, end));
-    const terrain = sections.get(TERRAIN_SECTION);
-    if (!terrain) throw new Error(`level ${level} has no terrain section`);
-    const placements = sections.get(PLACEMENT_SECTION);
-    return { terrain: parseTerrain(terrain), placements: placements ? parsePlacements(placements) : [] };
+    return levelSections(rom.subarray(start, end));
+};
+
+/** A level's terrain and placements, from the ROM (big-endian bytes). Every US level file has both (36 of 36). */
+export function readLevel(rom: Uint8Array, level: number): Level {
+    const sections = sectionsOf(rom, level);
+    return {
+        terrain: parseTerrain(levelSection(sections, level, TERRAIN_SECTION, 'terrain')),
+        placements: parsePlacements(levelSection(sections, level, PLACEMENT_SECTION, 'placement')),
+    };
 }
 
 /** A level's terrain, from the ROM (big-endian bytes). */
-export const readTerrain = (rom: Uint8Array, level: number): Terrain => readLevel(rom, level).terrain;
+export const readTerrain = (rom: Uint8Array, level: number): Terrain => parseTerrain(levelSection(sectionsOf(rom, level), level, TERRAIN_SECTION, 'terrain'));
 
 /** The point at file indexes (i, j). */
 export function pointAt(t: Terrain, i: number, j: number): TerrainPoint {

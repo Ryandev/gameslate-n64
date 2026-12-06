@@ -1,11 +1,11 @@
-import { Bytes, evaluate } from '@gameslate/sdk';
+import { evaluate } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { console64 } from '../fake-console.js';
 import { ADDRESSES as A, LEVELS_OPEN_BYTES } from './addresses.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './decomp.js';
 import { placeName, ssvPack } from './pack.js';
 import { cellFingerprint } from './flag-sets.js';
-import { objectsToCells, ssvSource, ssvState, type SsvAnimal, type SsvRaw } from './source.js';
+import { readCells, ssvSource, ssvState, type SsvAnimal, type SsvRaw } from './source.js';
 
 /* the replay at frame 62500: Jungle Doldrums, 4750 on the HUD, these 14 levels' bytes on */
 const OPEN_AT_62500 = [0, 1, 2, 3, 4, 5, 6, 7, 0x0a, 0x0b, 0x0c, 0x0d, 0x11, 0x12];
@@ -126,6 +126,7 @@ describe('Space Station Silicon Valley', () => {
         c.write(S.D_803F2D50 + O['LevelConfig.ready'], 2, 1);
         c.write(S.gCurrentAnimalIndex, 2, 1);
         c.write(S.gNumAnimalsInLevel, 2, 3);
+        c.write(S.D_801E9EB8 + O['Objects.unk0'], 4, 0x80400000);
         writeAnimal(c, 0, RAM, 0x80300000);
         writeAnimal(c, 1, DOG, 0x80310000);
         writeAnimal(c, 2, { ...RAM, type: 52, x: 10, z: 20, y: 30, yRotation: 0x20, movementMode: C.MOVEMENT_MODE_DEACTIVATED }, 0x80320000);
@@ -173,6 +174,7 @@ describe('Space Station Silicon Valley', () => {
         ["an animal's type", 0x80310000 + O['struct035.animalType']],
         ["an animal's place", 0x80310100],
         ["an animal's movement mode", 0x80310100 + O['Animal.movementMode']],
+        ["an animal's energy", 0x80310100 + O['Animal.Info.health']],
     ])('polls nothing while %s cannot be read in a running level', (_, address) => {
         const { memory } = runningLevel();
         const partial = { ...memory, read: (at: bigint, n: number) => (at === BigInt(address) ? null : memory.read(at, n)) };
@@ -203,7 +205,7 @@ describe('Space Station Silicon Valley', () => {
         c.write(A.level, 1, 0x1f);
         c.write(A.levelsOpen + LEVELS_OPEN_BYTES - 1, 1, 1);
         c.write(A.levelsOpen + LEVELS_OPEN_BYTES, 1, 7);
-        expect(ssvSource.createSession(c.memory)?.poll()?.counters).toMatchObject({ score: 0, levelsOpen: 1 });
+        expect(ssvSource.createSession(c.memory)?.poll()?.counters).toEqual({ score: 0, levelsOpen: 1, levelsDone: 0, cellsSaved: 0 });
     });
 
     it.each([...Object.entries(A), ['D_80204280', S.D_80204280], ['LevelConfig.ready', S.D_803F2D50 + O['LevelConfig.ready']], ['gCurrentAnimalIndex', S.gCurrentAnimalIndex]])('polls nothing while %s cannot be read', (_, address) => {
@@ -265,9 +267,9 @@ describe('Space Station Silicon Valley', () => {
             return c;
         }
         const read = (c: ReturnType<typeof console64>) => {
-            const bytes = c.memory.read(BigInt(S.D_801E9EB8), SIZES.Objects);
-            if (!bytes) throw new Error('gObjects reads');
-            return objectsToCells(bytes);
+            const cells = readCells(c.memory);
+            if (!cells) throw new Error('gObjects reads');
+            return cells;
         };
 
         it("fingerprints each placement's slot while it holds a power cell not yet taken", () => {
@@ -314,12 +316,26 @@ describe('Space Station Silicon Valley', () => {
             c.write(at + O['Entity.waypointStartZPos'], 2, 1280);
             expect(ssvSource.createSession(c.memory)?.poll()?.flagSets?.['cells-level-01']?.[7]).toBe(cellFingerprint(640, 1280));
             const { memory } = c;
-            const partial = { ...memory, read: (a: bigint, n: number) => (a === BigInt(S.D_801E9EB8) ? null : memory.read(a, n)) };
-            expect(ssvSource.createSession(partial)?.poll()).toBeNull();
+            const slot = at + O['Entity.unk16C'];
+            for (const address of [S.D_801E9EB8 + O['Objects.unk0'], slot, at + O['Entity.unk26C']]) {
+                const partial = { ...memory, read: (a: bigint, n: number) => (a === BigInt(address) ? null : memory.read(a, n)) };
+                expect(ssvSource.createSession(partial)?.poll()).toBeNull();
+            }
         });
 
-        it('refuses gObjects of the wrong size', () => {
-            expect(() => objectsToCells(new Bytes(new Uint8Array(10)))).toThrow(/10 bytes, not/);
+        /* a table at 0 or a stale pointer would read every cell as taken, and the map would hide them all */
+        it.each([0, 0x00400000, 0x80800000])('refuses an object table at 0x%s, outside RAM', table => {
+            const c = objects([{ placement: 0, data: CELL_DATA, x: 1, z: 2 }]);
+            c.write(S.D_801E9EB8 + O['Objects.unk0'], 4, table);
+            expect(() => readCells(c.memory)).toThrow(/object table points outside RAM/);
+        });
+
+        it('reads each slot, not the whole pool', () => {
+            const { memory } = objects([{ placement: 0, data: CELL_DATA, x: 1, z: 2 }]);
+            const sizes: number[] = [];
+            readCells({ ...memory, read: (a, n) => (sizes.push(n), memory.read(a, n)) });
+            expect(Math.max(...sizes)).toBeLessThan(0x100);
+            expect(sizes.reduce((a, b) => a + b, 0)).toBeLessThan(8 * 1024);
         });
 
         it('declares every level\'s cell set and the pin categories', () => {
@@ -335,11 +351,18 @@ describe('Space Station Silicon Valley', () => {
 
         it('counts levels completed and the cells the save keeps, skipping the bonus levels as the game does', () => {
             expect(ssvState({ ...LEVEL, progress }, 0).counters).toMatchObject({ levelsDone: 5, cellsSaved: 1 + 1 + 2 });
+            /* the parade: completed counts, its high nibble isn't cells, and it has no cells this visit */
+            const parade = progress.map((b, i) => (i === 30 ? 0xf2 : b));
+            const running = ssvState({ ...RUNNING, level: 0x1f, loadedLevel: 0x1f, progress: parade, visit: { tasks: 0, powerCells: 0 } }, 0);
+            expect(running.counters).toMatchObject({ levelsDone: 6, cellsSaved: 4 });
+            expect(running.counters).not.toHaveProperty('powerCells');
         });
 
         it('streams the visit: tasks low byte first, and the cells taken on a level that has them', () => {
-            const state = ssvState({ ...RUNNING, visit: { tasks: 0x105, powerCells: 4 } }, 0);
-            expect(state.flagSets?.['tasks-level-01']).toEqual([5, 1, 0, 0]);
+            const state = ssvState({ ...RUNNING, visit: { tasks: 0b11, powerCells: 4 } }, 0);
+            expect(state.flagSets?.['tasks-level-01']).toEqual([3, 0, 0, 0]);
+            const twelve = ssvState({ ...RUNNING, level: 0x16, loadedLevel: 0x16, visit: { tasks: 0b111, powerCells: 0 } }, 0);
+            expect(twelve.flagSets?.['tasks-level-22']).toEqual([7, 0, 0, 0]);
             expect(state.counters?.powerCells).toBe(4);
             const bonus = ssvState({ ...RUNNING, level: 0x0a, loadedLevel: 0x0a, visit: { tasks: 0, powerCells: 0 } }, 0);
             expect(bonus.counters).not.toHaveProperty('powerCells');
@@ -350,6 +373,11 @@ describe('Space Station Silicon Valley', () => {
         it.each([
             ['the visit while the level is not running', { ...LEVEL, ready: 0, visit: { tasks: 0, powerCells: 0 } }, /visit read while/],
             ['a short progress table', { ...LEVEL, progress: [0, 0] }, /2 progress bytes/],
+            ['16 cells in a visit', { ...RUNNING, visit: { tasks: 0, powerCells: 16 } }, /16 power cells this visit, outside 0..15/],
+            ['a negative cell count', { ...RUNNING, visit: { tasks: 0, powerCells: -1 } }, /-1 power cells/],
+            ["a task past Smashing Start's two", { ...RUNNING, visit: { tasks: 0b100, powerCells: 0 } }, /0x4 sets a bit past level 1's 2 tasks/],
+            ['a task in a bonus level', { ...RUNNING, level: 0x0a, loadedLevel: 0x0a, visit: { tasks: 1, powerCells: 0 } }, /past level 10's 0 tasks/],
+            ['a task bit at 31', { ...RUNNING, visit: { tasks: 0x80000000, powerCells: 0 } }, /past level 1/],
         ])('refuses %s', (_, raw, message) => {
             expect(() => ssvState(raw, 0)).toThrow(message);
         });
@@ -357,11 +385,11 @@ describe('Space Station Silicon Valley', () => {
         it('polls the save, the tasks and the cells this visit', () => {
             const c = runningLevel();
             c.write(S.gPlayerEeprom + O['PlayerEeprom.level'] + 2, 1, 0xf3);
-            c.write(S.gTasksCompleted, 4, 0b101);
+            c.write(S.gTasksCompleted, 4, 0b11);
             c.write(S.gGameState + O['GameState.powercells'], 2, 7);
             const state = ssvSource.createSession(c.memory)?.poll();
             expect(state?.counters).toMatchObject({ levelsDone: 1, cellsSaved: 15, powerCells: 7 });
-            expect(state?.flagSets?.['tasks-level-01']).toEqual([5, 0, 0, 0]);
+            expect(state?.flagSets?.['tasks-level-01']).toEqual([3, 0, 0, 0]);
             expect(state?.flagSets?.progress?.[2]).toBe(0xf3);
             for (const address of [S.gTasksCompleted, S.gGameState + O['GameState.powercells'], S.gPlayerEeprom + O['PlayerEeprom.level']]) {
                 const { memory } = c;

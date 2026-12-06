@@ -1,11 +1,11 @@
-import type { Bytes, GameState, NpcActor, Position3D } from '@gameslate/sdk';
+import type { GameState, NpcActor, Position3D } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { ADDRESSES as A, LEVELS_OPEN_BYTES } from './addresses.js';
 import { ANIMALS } from './animals.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './decomp.js';
 import { CELL_SLOTS, cellFingerprint, cellsSet, OPEN_SET, placementSlot, PROGRESS_SET, tasksSet, wordToBytes } from './flag-sets.js';
 import { LEVELS, levelId } from './levels.js';
-import { CELL_LEVELS, PROGRESS_COMPLETED } from './missions.js';
+import { CELL_LEVELS, CELLS_PER_LEVEL, PROGRESS_COMPLETED, TASKS_PER_LEVEL } from './missions.js';
 
 /*
  * Space Station Silicon Valley, US (ROM header NSVE, version 0). The level, the score and the
@@ -143,6 +143,7 @@ export function ssvState(raw: SsvRaw, asOf: number): GameState {
     if ((raw.animals || raw.cells) && !levelRunning(raw)) throw new Error('level objects read while the level is not running');
     if (raw.cells && raw.cells.length !== CELL_SLOTS) throw new Error(`${raw.cells.length} object slots, not ${CELL_SLOTS}`);
     if (raw.visit && !levelRunning(raw)) throw new Error('the visit read while the level is not running');
+    if (raw.visit) checkVisit(raw.level, raw.visit);
     if (raw.progress.length !== LEVELS.size) throw new Error(`${raw.progress.length} progress bytes, not ${LEVELS.size}`);
     return {
         ...base(asOf),
@@ -159,6 +160,14 @@ export function ssvState(raw: SsvRaw, asOf: number): GameState {
     };
 }
 
+/* gTasksCompleted only sets the brief's task bits, and powercells counts at most a level's 15 cells */
+function checkVisit(level: number, visit: { tasks: number; powerCells: number }): void {
+    const tasks = TASKS_PER_LEVEL.get(level);
+    if (tasks === undefined) throw new Error(`level ${level} has no task count`);
+    if (visit.tasks >>> tasks !== 0) throw new Error(`gTasksCompleted 0x${visit.tasks.toString(16)} sets a bit past level ${level}'s ${tasks} tasks`);
+    if (visit.powerCells < 0 || visit.powerCells > CELLS_PER_LEVEL) throw new Error(`${visit.powerCells} power cells this visit, outside 0..${CELLS_PER_LEVEL}`);
+}
+
 /* the Progress byte's high nibble: the most cells taken in one visit */
 const CELL_NIBBLE_SHIFT = 4;
 
@@ -166,7 +175,11 @@ const CELL_NIBBLE_SHIFT = 4;
 function saved(progress: readonly number[]): { levelsDone: number; cellsSaved: number } {
     return {
         levelsDone: progress.filter(b => b & PROGRESS_COMPLETED).length,
-        cellsSaved: CELL_LEVELS.reduce((n, level) => n + ((progress[level - 1] ?? 0) >> CELL_NIBBLE_SHIFT), 0),
+        cellsSaved: CELL_LEVELS.reduce((n, level) => {
+            const byte = progress[level - 1];
+            if (byte === undefined) throw new Error(`no progress byte for level ${level}`);
+            return n + (byte >> CELL_NIBBLE_SHIFT);
+        }, 0),
     };
 }
 
@@ -182,19 +195,37 @@ function visitCounters(raw: SsvRaw): { powerCells?: number } {
     return { powerCells: raw.visit.powerCells };
 }
 
+/* each slot's window from unk16C through waypointStartZPos: what tells a placed cell, and where it started */
+const SLOT_WINDOW_START = O['Entity.unk16C'];
+const SLOT_WINDOW_BYTES = O['Entity.waypointStartZPos'] + 2 - SLOT_WINDOW_START;
+
 /**
  * gObjects (D_801E9EB8) → one byte per placement: the start position's fingerprint while its slot
  * holds a power cell not yet taken (its ObjectData is entry OBJECT_POWERCELL_2 of the table at
- * unk0, and unk26C, which run_commands sets as it counts the cell, is clear), else 0.
+ * unk0, and unk26C, which run_commands sets as it counts the cell, is clear), else 0; undefined
+ * when a read fails. Each slot's window, and unk26C only for a cell: the pool is 104 KiB.
  */
-export function objectsToCells(objects: Bytes): number[] {
-    if (objects.length !== SIZES.Objects) throw new Error(`gObjects is ${objects.length} bytes, not ${SIZES.Objects}`);
-    const cellData = objects.readUInt32BE(O['Objects.unk0']) + C.OBJECT_POWERCELL_2 * SIZES.ObjectData;
-    return Array.from({ length: CELL_SLOTS }, (_, index) => {
-        const at = O['Objects.objects'] + placementSlot(index) * SIZES.Entity;
-        const live = objects.readUInt32BE(at + O['Entity.unk16C']) === cellData && objects.readUInt8(at + O['Entity.unk26C']) === 0;
-        return live ? cellFingerprint(objects.readInt16BE(at + O['Entity.waypointStartXPos']), objects.readInt16BE(at + O['Entity.waypointStartZPos'])) : 0;
-    });
+export function readCells(memory: GameMemory): number[] | undefined {
+    const table = memory.read(BigInt(S.D_801E9EB8 + O['Objects.unk0']), 4)?.readUInt32BE(0);
+    if (table === undefined) return undefined;
+    if (!inRdram(table)) throw new Error(`gObjects' object table points outside RAM (0x${table.toString(16)})`);
+    const cellData = table + C.OBJECT_POWERCELL_2 * SIZES.ObjectData;
+    const cells: number[] = [];
+    for (let index = 0; index < CELL_SLOTS; index++) {
+        const entity = S.D_801E9EB8 + O['Objects.objects'] + placementSlot(index) * SIZES.Entity;
+        const w = memory.read(BigInt(entity + SLOT_WINDOW_START), SLOT_WINDOW_BYTES);
+        if (!w) return undefined;
+        if (w.readUInt32BE(O['Entity.unk16C'] - SLOT_WINDOW_START) !== cellData) {
+            cells.push(0);
+            continue;
+        }
+        const taken = memory.read(BigInt(entity + O['Entity.unk26C']), 1);
+        if (!taken) return undefined;
+        const x = w.readInt16BE(O['Entity.waypointStartXPos'] - SLOT_WINDOW_START);
+        const z = w.readInt16BE(O['Entity.waypointStartZPos'] - SLOT_WINDOW_START);
+        cells.push(taken.readUInt8(0) === 0 ? cellFingerprint(x, z) : 0);
+    }
+    return cells;
 }
 
 const inRdram = (pointer: number) => pointer >= RDRAM_START && pointer < RDRAM_END;
@@ -265,11 +296,11 @@ function readRaw(memory: GameMemory): SsvRaw | null {
     };
     if (!levelRunning(raw)) return raw;
     const animals = readAnimals(memory);
-    const objects = memory.read(BigInt(S.D_801E9EB8), SIZES.Objects);
+    const placed = readCells(memory);
     const tasks = memory.read(BigInt(S.gTasksCompleted), 4);
     const cells = memory.read(BigInt(S.gGameState + O['GameState.powercells']), 2);
-    if (!animals || !objects || !tasks || !cells) return null;
-    return { ...raw, animals, cells: objectsToCells(objects), visit: { tasks: tasks.readUInt32BE(0), powerCells: cells.readInt16BE(0) } };
+    if (!animals || !placed || !tasks || !cells) return null;
+    return { ...raw, animals, cells: placed, visit: { tasks: tasks.readUInt32BE(0), powerCells: cells.readInt16BE(0) } };
 }
 
 export const ssvSource: GamePlugin = {

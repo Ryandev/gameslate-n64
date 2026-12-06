@@ -1,5 +1,5 @@
 import { encodeMethod1, type Block1 } from './rnc.encode.js';
-import { LEVEL_TABLE_ENTRIES, LEVEL_TABLE_ROM, POINT_BYTES, POINTS_X, POINTS_Z, TERRAIN_SECTION, type TerrainPoint } from './level.js';
+import { LEVEL_TABLE_ENTRIES, LEVEL_TABLE_ROM, PLACEMENT_SECTION, POINT_BYTES, POINTS_X, POINTS_Z, TERRAIN_SECTION, type TerrainPoint } from './level.js';
 
 /* Test-only: Space Station Silicon Valley ROMs and level files built from explicit terrain. */
 
@@ -39,7 +39,11 @@ export function levelFile(sections: ReadonlyArray<readonly [number, Uint8Array]>
     return rnc(body);
 }
 
-export const terrainLevel = (terrain: Uint8Array) => levelFile([[TERRAIN_SECTION, terrain]]);
+/* a placement section with no objects: an s16 count of 0 */
+export const NO_PLACEMENTS = new Uint8Array(2);
+
+/** A level that places nothing on this terrain. */
+export const terrainLevel = (terrain: Uint8Array) => levelFile([[PLACEMENT_SECTION, NO_PLACEMENTS], [TERRAIN_SECTION, terrain]]);
 
 /** A .z64 ROM with the US header and these level files (1-based); every other level is only a terminator. */
 export function syntheticRom(levels: ReadonlyMap<number, Uint8Array>, code = 'NSVE'): Uint8Array {

@@ -267,11 +267,6 @@ describe.runIf(ROM_PATH)('a Space Station Silicon Valley US ROM', () => {
     });
 
     /*
-     * The replay's pickups, each snapshot taken as gGameState.powercells rose (--watch), with the
-     * one before it: the screen shows the purple cell at Evo and the score counting up by 1000.
-     * The pin taken between the two must be the one under him.
-     */
-    /*
      * The brief's tasks: in each level's text (the table at ROM 0x2FC00, D_80154500: a start and
      * end per level, each an RNC file of nine s32 language offsets, English the third), the messages
      * that open with two 307 glyphs. Counted here from the player's ROM, never committed as text.
@@ -312,9 +307,10 @@ describe.runIf(ROM_PATH)('a Space Station Silicon Valley US ROM', () => {
     });
 
     /*
-     * Swamp Of Eternal Stench in the watched run: gTasksCompleted went 0 -> 4 at 68791 ("OBJECTIVE
-     * COMPLETE!" on screen at 69000), 4 -> 5 at 70654 and 5 -> 7 at 70992 ("OBJECTIVE COMPLETE!
-     * You got a hyena!"); the save marked the level completed once Evo left (71823).
+     * Swamp Of Eternal Stench in the watched run: gTasksCompleted went 0 -> 4 at 68791 (the
+     * objective-complete banner on screen at 69000), 4 -> 5 at 70654 and 5 -> 7 at 70992 (the
+     * banner again, naming the hyena as the reward); the save marked the level completed once Evo
+     * left (71823).
      */
     it.runIf(TASK_FRAMES.every(([f]) => fs.existsSync(path.join(SNAPSHOTS ?? '', f, 'rdram.bin'))) && SNAPSHOTS)("ticks Swamp Of Eternal Stench's objectives as the screen announced them", () => {
         const mission = ssvPack.catalogue.missions.find(m => m.id === 'level-20');
@@ -333,7 +329,12 @@ describe.runIf(ROM_PATH)('a Space Station Silicon Valley US ROM', () => {
         expect(state?.counters?.energy).toBe(97);
     });
 
-    /* only in a folder from a run that watched the count (README, Verification) */
+    /*
+     * The replay's pickups, each snapshot taken as gGameState.powercells rose (--watch), with the
+     * one before it: the screen shows the purple cell at Evo and the score counting up by 1000.
+     * The pin taken between the two must be the one under him. Only in a folder from a run that
+     * watched the count (README, Verification).
+     */
     it.runIf(PICKUPS.every(pair => pair.every(f => fs.existsSync(path.join(SNAPSHOTS ?? '', f, 'rdram.bin')))) && SNAPSHOTS)('takes the pin under Evo at each pickup the replay watched', () => {
         const poll = (frame: string) => ssvSource.createSession(rdramMemory(new Uint8Array(fs.readFileSync(path.join(SNAPSHOTS ?? '', frame, 'rdram.bin')))))?.poll();
         for (const [before, at] of PICKUPS) {
