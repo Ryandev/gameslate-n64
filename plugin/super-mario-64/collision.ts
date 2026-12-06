@@ -8,10 +8,18 @@
  * - a surface type (below 0x40, or 0x65 and up): a count, then that many (v1, v2, v3) vertex
  *   indices, plus a force word for the types surface_has_force names.
  * - 0x0041 (TERRAIN_LOAD_CONTINUE) is skipped, as the game skips it (COL_TRI_STOP writes it
- *   after the surfaces, but more may follow). 0x0043 (special objects), 0x0044 (water boxes) and
- *   0x0042 (TERRAIN_LOAD_END) end the reading: nothing after them is drawn, and the special
- *   objects' records vary in length by a preset table in the game's code, so surfaces after
- *   them couldn't be found.
+ *   after the surfaces, but more may follow).
+ * - 0x0043 (TERRAIN_LOAD_OBJECTS): a count, then that many special objects, each a preset id
+ *   (the word's low byte), x, y, z and 0 to 3 more words by the preset's type
+ *   (spawn_special_objects in src/game/macro_special_objects.c). The types come from the game's
+ *   own preset table (special-presets.ts); the objects themselves are skipped.
+ * - 0x0044 (TERRAIN_LOAD_ENVIRONMENT): a count, then that many regions of six words: id, x1, z1,
+ *   x2, z2, height, the order find_water_level reads them in (surface_collision.c;
+ *   load_environmental_regions' names for them are unused and wrong). The game treats an id
+ *   below 50 as water and a multiple of 10 from 50 up as poison gas (find_poison_gas_level);
+ *   no query reads the rest (the 51s and 52s of Jolly Roger Bay, Hazy Maze Cave and Shifting Sand
+ *   Land), so they are left out.
+ * - 0x0042 (TERRAIN_LOAD_END) ends it.
  *
  * The world is y up; a surface faces along (v2 − v1) × (v3 − v2): a floor when the unit normal's
  * y is above 0.01, a ceiling below −0.01, else a wall (surface_load.c's add_surface). A triangle
@@ -28,6 +36,26 @@ export interface Surface {
     corners: readonly [Vec3, Vec3, Vec3];
 }
 
+/** An environment region the game queries: a box from (x1, z1) to (x2, z2) filled up to `y`. */
+export interface EnvironmentRegion {
+    id: number;
+    kind: 'water' | 'gas';
+    x1: number;
+    z1: number;
+    x2: number;
+    z2: number;
+    y: number;
+}
+
+export interface AreaCollision {
+    surfaces: Surface[];
+    /** in the data's order, which is the order the game's queries search */
+    regions: EnvironmentRegion[];
+}
+
+/** Each special-object preset's type (SPTYPE_*), by preset id: special-presets.ts. */
+export type SpecialPresetTypes = ReadonlyMap<number, number>;
+
 const LOAD = { VERTICES: 0x40, CONTINUE: 0x41, END: 0x42, OBJECTS: 0x43, ENVIRONMENT: 0x44 } as const;
 /* TERRAIN_LOAD_IS_SURFACE_TYPE_LOW / _HIGH */
 const SURFACE_TYPE_LOW_END = 0x40;
@@ -35,6 +63,15 @@ const SURFACE_TYPE_HIGH_START = 0x65;
 /* surface_has_force: SURFACE_0004, FLOWING_WATER, DEEP_MOVING_QUICKSAND,
  * SHALLOW_MOVING_QUICKSAND, MOVING_QUICKSAND, HORIZONTAL_WIND, INSTANT_MOVING_QUICKSAND */
 const HAS_FORCE: ReadonlySet<number> = new Set([0x04, 0x0e, 0x24, 0x25, 0x27, 0x2c, 0x2d]);
+/* the words a special object has after its preset id and x, y, z, by SPTYPE_* (0..4); any
+ * other type has none, as spawn_special_objects' default case reads none */
+const SPECIAL_EXTRA_WORDS: readonly number[] = [0, 1, 2, 3, 1];
+const SPECIAL_PRESET_MASK = 0xff;
+const SPECIAL_POSITION_WORDS = 3;
+/* find_water_level: an id below this is water; find_poison_gas_level: from it up, a multiple of
+ * GAS_ID_STEP is gas */
+const FIRST_NON_WATER_ID = 50;
+const GAS_ID_STEP = 10;
 const MIN_NORMAL_LENGTH = 0.0001;
 const FLOOR_NORMAL_Y = 0.01;
 const BYTES_PER_WORD = 2;
@@ -52,8 +89,13 @@ export function surfaceKind(t: readonly [Vec3, Vec3, Vec3]): SurfaceKind | null 
     return 'wall';
 }
 
-/** An area's surfaces, from its collision data's first word on. */
-export function readCollision(bytes: Uint8Array): Surface[] {
+function regionKind(id: number): EnvironmentRegion['kind'] | null {
+    if (id < FIRST_NON_WATER_ID) return 'water';
+    return id % GAS_ID_STEP === 0 ? 'gas' : null;
+}
+
+/** An area's surfaces and environment regions, from its collision data's first word on. */
+export function readCollision(bytes: Uint8Array, presets: SpecialPresetTypes): AreaCollision {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     let at = 0;
     const word = () => {
@@ -64,10 +106,31 @@ export function readCollision(bytes: Uint8Array): Surface[] {
     };
     let vertices: Vec3[] | null = null;
     const surfaces: Surface[] = [];
+    const regions: EnvironmentRegion[] = [];
     for (;;) {
         const kind = word();
-        if (kind === LOAD.END || kind === LOAD.OBJECTS || kind === LOAD.ENVIRONMENT) break;
+        if (kind === LOAD.END) break;
         if (kind === LOAD.CONTINUE) continue;
+        if (kind === LOAD.OBJECTS) {
+            const count = word();
+            for (let i = 0; i < count; i++) {
+                const preset = word() & SPECIAL_PRESET_MASK;
+                const type = presets.get(preset);
+                /* the game would search past its table's end for it */
+                if (type === undefined) throw new Error(`collision data: special object ${i} has preset 0x${preset.toString(16)}, which the preset table lacks`);
+                for (let w = 0; w < SPECIAL_POSITION_WORDS + (SPECIAL_EXTRA_WORDS[type] ?? 0); w++) word();
+            }
+            continue;
+        }
+        if (kind === LOAD.ENVIRONMENT) {
+            const count = word();
+            for (let i = 0; i < count; i++) {
+                const [id, x1, z1, x2, z2, y] = [word(), word(), word(), word(), word(), word()];
+                const regionKindOf = regionKind(id);
+                if (regionKindOf) regions.push({ id, kind: regionKindOf, x1, z1, x2, z2, y });
+            }
+            continue;
+        }
         if (kind === LOAD.VERTICES) {
             vertices = Array.from({ length: word() }, (): Vec3 => [word(), word(), word()]);
             continue;
@@ -90,5 +153,18 @@ export function readCollision(bytes: Uint8Array): Surface[] {
             if (surfaceKindOf) surfaces.push({ type: kind, kind: surfaceKindOf, corners });
         }
     }
-    return surfaces;
+    return { surfaces, regions };
 }
+
+/* find_water_level / find_poison_gas_level: the first region of the kind whose box holds the
+ * point, bounds excluded; null where none does */
+function levelAt(regions: readonly EnvironmentRegion[], kind: EnvironmentRegion['kind'], x: number, z: number): number | null {
+    const r = regions.find(r => r.kind === kind && r.x1 < x && x < r.x2 && r.z1 < z && z < r.z2);
+    return r ? r.y : null;
+}
+
+/** The water's surface over (x, z), as the game finds it, or null. */
+export const waterLevelAt = (regions: readonly EnvironmentRegion[], x: number, z: number) => levelAt(regions, 'water', x, z);
+
+/** The poison gas's top over (x, z), as the game finds it, or null. */
+export const gasLevelAt = (regions: readonly EnvironmentRegion[], x: number, z: number) => levelAt(regions, 'gas', x, z);

@@ -3,6 +3,7 @@ import type { AssetExtractor } from '@gameslate/sdk/plugin';
 import { peekBuildId, readRom, type Rom } from '../rom.js';
 import { readCollision } from './collision.js';
 import { levelScripts, readLevel } from './level-script.js';
+import { findSpecialPresets } from './special-presets.js';
 import { MAPPED_LOCATIONS, SM64_LEVELS } from './levels.js';
 import { placeToLocation, type Sm64AreaMap } from './map.js';
 
@@ -26,13 +27,13 @@ function placeNameOf(id: string): string {
 
 /** One extractor per run: it keeps the ROM and its level table between places. */
 export function sm64Extractor(): AssetExtractor {
-    let cached: { file: InputFile; rom: Rom; levels: ReturnType<typeof levelScripts> } | null = null;
+    let cached: { file: InputFile; rom: Rom; levels: ReturnType<typeof levelScripts>; presets: ReturnType<typeof findSpecialPresets> } | null = null;
     const romOf = (inputs: readonly InputFile[]) => {
         const file = inputs.find(f => peekBuildId(f) === SM64_US);
         if (!file) throw new Error('no Super Mario 64 (US) ROM in the chosen files');
         if (cached?.file !== file) {
             const rom = readRom(file);
-            cached = { file, rom, levels: levelScripts(rom, LEVEL_NUMS) };
+            cached = { file, rom, levels: levelScripts(rom, LEVEL_NUMS), presets: findSpecialPresets(rom) };
         }
         return cached;
     };
@@ -53,7 +54,7 @@ export function sm64Extractor(): AssetExtractor {
         buildAsset(id, inputs): AssetOutput[] {
             const levels = SM64_LEVELS.filter(l => l.location === id);
             if (levels.length === 0) throw new Error(`no Super Mario 64 place ${id}`);
-            const { rom, levels: scripts } = romOf(inputs);
+            const { rom, levels: scripts, presets } = romOf(inputs);
             const areas: Sm64AreaMap[] = levels.flatMap(level => {
                 const script = scripts.get(level.num);
                 if (!script) throw new Error(`the ROM's level table has no level ${level.num} (${level.name})`);
@@ -62,7 +63,7 @@ export function sm64Extractor(): AssetExtractor {
                 return data.areas.map(a => ({
                     level,
                     area: a.index,
-                    surfaces: readCollision(a.collision),
+                    ...readCollision(a.collision, presets),
                     start: data.start?.area === a.index ? [data.start.x, data.start.y, data.start.z] : null,
                 }));
             });

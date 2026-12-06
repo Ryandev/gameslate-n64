@@ -180,7 +180,12 @@ where the code came from. Derived from it:
   and `src/engine/level_script.c`, and the level table of `levels/scripts.c`.
 - `plugin/super-mario-64/collision.ts`: the collision data as `load_area_terrain`,
   `load_static_surfaces`, `surface_has_force` and `read_surface_data` read it
-  (`src/engine/surface_load.c`), with the surface types of `include/surface_terrains.h`.
+  (`src/engine/surface_load.c`), with the surface types of `include/surface_terrains.h`, the
+  special objects as `spawn_special_objects` skips through them (`src/game/macro_special_objects.c`)
+  and the environment regions as `find_water_level` and `find_poison_gas_level` read them
+  (`src/engine/surface_collision.c`).
+- `plugin/super-mario-64/special-presets.ts`: the shape of `sSpecialObjectPresets`
+  (`include/special_presets.inc.c`), read from the player's ROM.
 - `plugin/super-mario-64/levels.ts`: each level's course, from `levels/level_defines.h`.
 
 ## madler/zlib: puff.c

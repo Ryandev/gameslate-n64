@@ -1,5 +1,5 @@
 import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
-import type { Surface, Vec3 } from './collision.js';
+import { gasLevelAt, waterLevelAt, type EnvironmentRegion, type Surface, type Vec3 } from './collision.js';
 import { roomOf, type Sm64Level } from './levels.js';
 import { extent } from '@gameslate/sdk';
 
@@ -9,6 +9,12 @@ import { extent } from '@gameslate/sdk';
  * from above, world x right and z down, from the area's collision surfaces (collision.ts):
  * floors shaded in height bands by rank and drawn low to high so upper floors sit over lower ones,
  * lava and quicksand in their own colours, and the walls' footprints as lines.
+ *
+ * Water and poison gas: a ground floor whose centre lies under the water's surface, as the game's
+ * own query finds it there (collision.ts waterLevelAt: the first water box holding the point),
+ * is drawn as water, and one under the gas's top as gas. Floors above the surface keep their
+ * band, so islands and bridges stay ground, and a pool is never hidden by a same-band floor
+ * beside it. Lava and quicksand keep their own colours: their type is what Mario touches.
  *
  * Heading: Mario moves along (sins(faceAngle[1]), coss(faceAngle[1])) in x/z (mario_step.c), so
  * a heading θ faces (sin θ, cos θ), which on this drawing (z down) is 180° − θ from up.
@@ -36,6 +42,8 @@ const COLOURS = {
     floors: ['#2c3e33', '#3b5443', '#4d6b55', '#628869'],
     lava: '#d9542b',
     quicksand: '#c9a35a',
+    water: '#2f6f9f',
+    gas: '#9bb53a',
     walls: '#dde4ec',
     start: '#facc15',
 };
@@ -46,6 +54,8 @@ export interface Sm64AreaMap {
     level: Sm64Level;
     area: number;
     surfaces: readonly Surface[];
+    /** the water and gas boxes the area's collision data gives */
+    regions: readonly EnvironmentRegion[];
     /** MARIO_POS, when the level starts Mario in this area */
     start: Vec3 | null;
 }
@@ -73,23 +83,35 @@ const meanY = (s: Surface) => (s.corners[0][1] + s.corners[1][1] + s.corners[2][
 
 const drawn = (surfaces: readonly Surface[]) => surfaces.filter(s => s.kind !== 'ceiling' && !UNDRAWN.has(s.type));
 
-type FloorStyle = 'ground' | 'lava' | 'quicksand';
-const styleOf = (type: number): FloorStyle => (type === SURFACE_BURNING ? 'lava' : QUICKSAND.has(type) ? 'quicksand' : 'ground');
+type FloorStyle = 'ground' | 'lava' | 'quicksand' | 'water' | 'gas';
+
+/** How a floor is drawn: by its type, then by the water or gas over its centre. */
+export function styleOf(s: Surface, regions: readonly EnvironmentRegion[]): FloorStyle {
+    if (s.type === SURFACE_BURNING) return 'lava';
+    if (QUICKSAND.has(s.type)) return 'quicksand';
+    const x = (s.corners[0][0] + s.corners[1][0] + s.corners[2][0]) / 3;
+    const z = (s.corners[0][2] + s.corners[1][2] + s.corners[2][2]) / 3;
+    const y = meanY(s);
+    const water = waterLevelAt(regions, x, z);
+    if (water !== null && y < water) return 'water';
+    const gas = gasLevelAt(regions, x, z);
+    return gas !== null && y < gas ? 'gas' : 'ground';
+}
 
 /* the drawing schema's cap on layers, less the walls' */
 const MAX_FLOOR_LAYERS = 99;
-const STYLE_ORDER: readonly FloorStyle[] = ['ground', 'lava', 'quicksand'];
+const STYLE_ORDER: readonly FloorStyle[] = ['ground', 'lava', 'quicksand', 'water', 'gas'];
 
 /**
  * Floors drawn low to high by height rank, each in its height band's colour (lava and quicksand
  * in their own): a run of floors that share a colour is one layer, so a raised platform is never
  * painted over by lower lava. Floors at one height go ground first.
  */
-function floorLayers(f: Fit, floors: readonly Surface[]): FloorplanLayer[] {
-    const ranked = [...floors].sort((a, b) => meanY(a) - meanY(b) || STYLE_ORDER.indexOf(styleOf(a.type)) - STYLE_ORDER.indexOf(styleOf(b.type)));
+function floorLayers(f: Fit, floors: readonly Surface[], regions: readonly EnvironmentRegion[]): FloorplanLayer[] {
+    const styled = floors.map(s => ({ s, style: styleOf(s, regions) }));
+    const ranked = styled.sort((a, b) => meanY(a.s) - meanY(b.s) || STYLE_ORDER.indexOf(a.style) - STYLE_ORDER.indexOf(b.style));
     const layers: FloorplanLayer[] = [];
-    ranked.forEach((s, i) => {
-        const style = styleOf(s.type);
+    ranked.forEach(({ s, style }, i) => {
         const band = COLOURS.floors[Math.floor((i * COLOURS.floors.length) / ranked.length)];
         if (!band) throw new Error(`no height band for floor ${i}`);
         const fill = style === 'ground' ? band : COLOURS[style];
@@ -102,7 +124,7 @@ function floorLayers(f: Fit, floors: readonly Surface[]): FloorplanLayer[] {
 }
 
 /** An area drawn from above. */
-export function areaToDrawing(f: Fit, surfaces: readonly Surface[]): FloorplanDrawing {
+export function areaToDrawing(f: Fit, surfaces: readonly Surface[], regions: readonly EnvironmentRegion[]): FloorplanDrawing {
     const shown = drawn(surfaces);
     const walls = shown.filter(s => s.kind === 'wall').map(s => triPath(f, s.corners));
     return {
@@ -110,7 +132,7 @@ export function areaToDrawing(f: Fit, surfaces: readonly Surface[]): FloorplanDr
         height: VIEW,
         background: COLOURS.background,
         layers: [
-            ...floorLayers(f, shown.filter(s => s.kind === 'floor')),
+            ...floorLayers(f, shown.filter(s => s.kind === 'floor'), regions),
             ...(walls.length > 0 ? [{ stroke: COLOURS.walls, strokeWidth: WALL_WIDTH, strokeOpacity: 0.55, lineCap: 'round' as const, paths: walls }] : []),
         ],
     };
@@ -152,7 +174,7 @@ export function placeToLocation(
         return { a, id: layerIdOf(a), fit: fitOf(points) };
     });
     return {
-        drawings: built.map(({ a, id, fit }) => ({ id, drawing: areaToDrawing(fit, a.surfaces) })),
+        drawings: built.map(({ a, id, fit }) => ({ id, drawing: areaToDrawing(fit, a.surfaces, a.regions) })),
         location: {
             name: place.name,
             map: {

@@ -4,10 +4,11 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { readRom } from '../rom.js';
 import { CONSTANTS as C } from './addresses.js';
 import { sm64Extractor } from './assets.js';
-import { readCollision, surfaceKind, type Surface, type Vec3 } from './collision.js';
+import { gasLevelAt, readCollision, surfaceKind, waterLevelAt, type EnvironmentRegion, type Surface, type Vec3 } from './collision.js';
 import { levelScripts, readLevel, type LevelScript } from './level-script.js';
 import { MAPPED_LOCATIONS, roomOf, SM64_LEVELS } from './levels.js';
-import { placeToLocation } from './map.js';
+import { placeToLocation, styleOf } from './map.js';
+import { findSpecialPresets } from './special-presets.js';
 
 const file = (name: string, bytes: Uint8Array) => ({
     name,
@@ -41,9 +42,25 @@ const COLLISION = words(
     /* SURFACE_DEATH_PLANE, and a triangle with no area */
     0x0a, 2, 0, 3, 2, 0, 0, 0,
     0x41,
-    /* special objects: never read */
-    0x43, 1, 0x7fff,
+    /* special objects, one of each preset type (4 to 7 words); the preset is the word's low byte */
+    0x43, 5,
+    0x01, 1, 2, 3,
+    0x08, 1, 2, 3, 90,
+    0x14, 1, 2, 3, 90, 7,
+    0x1e, 1, 2, 3, 4, 5, 6,
+    0x0125, 1, 2, 3, 90,
+    /* environment regions: id, x1, z1, x2, z2, height: water, gas, and one no query reads */
+    0x44, 3,
+    0, -500, -400, 500, 600, 100,
+    50, 1, 2, 3, 4, 5,
+    51, 7, 7, 7, 7, 7,
+    /* a surface after them is read too: SURFACE_NOT_SLIPPERY */
+    0x15, 1, 0, 3, 2,
+    0x42,
 );
+
+/* preset id → SPTYPE_*, as a preset table gives them */
+const PRESETS: ReadonlyMap<number, number> = new Map([[0x01, 0], [0x08, 1], [0x14, 2], [0x1e, 3], [0x25, 4]]);
 
 describe('Super Mario 64 collision data (surface_load.c)', () => {
     it.each([
@@ -61,8 +78,8 @@ describe('Super Mario 64 collision data (surface_load.c)', () => {
         expect(surfaceKind(t)).toBe(kind);
     });
 
-    it('reads vertices, surfaces by type, force words, and stops at the end of the surfaces', () => {
-        const surfaces = readCollision(COLLISION);
+    it('reads vertices, surfaces by type, force words, special objects by preset type, regions, and on to the end', () => {
+        const { surfaces, regions } = readCollision(COLLISION, PRESETS);
         expect(surfaces.map(s => [s.type, s.kind])).toEqual([
             [0, 'floor'],
             [0, 'floor'],
@@ -70,6 +87,11 @@ describe('Super Mario 64 collision data (surface_load.c)', () => {
             [0, 'ceiling'],
             [0x0e, 'floor'],
             [0x0a, 'floor'],
+            [0x15, 'floor'],
+        ]);
+        expect(regions).toEqual([
+            { id: 0, kind: 'water', x1: -500, z1: -400, x2: 500, z2: 600, y: 100 },
+            { id: 50, kind: 'gas', x1: 1, z1: 2, x2: 3, z2: 4, y: 5 },
         ]);
         expect(surfaces[0]?.corners).toEqual([[-1000, 0, -1000], [-1000, 0, 1000], [1000, 0, 1000]]);
         /* after the force word, the next section was read as a section, not as a vertex index */
@@ -77,7 +99,7 @@ describe('Super Mario 64 collision data (surface_load.c)', () => {
     });
 
     it('keeps reading surfaces after a TERRAIN_LOAD_CONTINUE, as load_area_terrain does', () => {
-        const surfaces = readCollision(words(0x40, 3, 0, 0, 0, 0, 0, 100, 100, 0, 0, 0x41, 0x15, 1, 0, 1, 2, 0x41, 0x42));
+        const { surfaces } = readCollision(words(0x40, 3, 0, 0, 0, 0, 0, 100, 100, 0, 0, 0x41, 0x15, 1, 0, 1, 2, 0x41, 0x42), PRESETS);
         expect(surfaces.map(s => [s.type, s.kind])).toEqual([[0x15, 'floor']]);
     });
 
@@ -86,10 +108,69 @@ describe('Super Mario 64 collision data (surface_load.c)', () => {
         ['a section that is no surface type', words(0x40, 0, 0x50), /section 0x50/],
         ['surfaces before vertices', words(0x00, 1, 0, 0, 0, 0x41), /before any vertices/],
         ['data that ends early', words(0x40, 3, 0, 0), /runs past/],
+        ['a special object of a preset the table lacks', words(0x43, 1, 0x7f02, 0, 0, 0, 0x42), /special object 0 has preset 0x2/],
+        ['regions that end early', words(0x44, 2, 0, 1, 2, 3, 4, 5, 0, 1), /runs past/],
+        ['data with no end', words(0x40, 0), /runs past/],
     ])('refuses %s', (_, bytes, error) => {
-        expect(() => readCollision(bytes)).toThrow(error);
+        expect(() => readCollision(bytes, PRESETS)).toThrow(error);
     });
 });
+
+const region = (kind: EnvironmentRegion['kind'], y: number, [x1, z1, x2, z2] = [-1000, -1000, 1000, 1000]): EnvironmentRegion => ({ id: kind === 'water' ? 0 : 50, kind, x1, z1, x2, z2, y });
+
+describe('Super Mario 64 water and gas (find_water_level, find_poison_gas_level)', () => {
+    it.each([
+        ['inside the box', 0, 0, 100],
+        ['on its edge, which the game leaves out', 1000, 0, null],
+        ['outside it', 0, 1500, null],
+    ])('finds the water %s', (_, x, z, level) => {
+        expect(waterLevelAt([region('water', 100)], x, z)).toBe(level);
+    });
+
+    it('takes the first box that holds the point, as the game does, and each query only its own kind', () => {
+        expect(waterLevelAt([region('gas', 900), region('water', -50), region('water', 100)], 0, 0)).toBe(-50);
+        expect(gasLevelAt([region('water', -50), region('gas', 900)], 0, 0)).toBe(900);
+    });
+
+    const floor = (y: number, type = 0, at = 0): Surface => ({ type, kind: 'floor', corners: [[at - 30, y, at - 30], [at - 30, y, at + 30], [at + 30, y, at + 30]] });
+    it.each([
+        ['ground under the water', floor(0), [region('water', 100)], 'water'],
+        ['ground above it (an island)', floor(200), [region('water', 100)], 'ground'],
+        ['ground at its surface', floor(100), [region('water', 100)], 'ground'],
+        ['ground beside the box', floor(0, 0, 3000), [region('water', 100)], 'ground'],
+        ['lava under the water', floor(0, 0x01), [region('water', 100)], 'lava'],
+        ['quicksand under the water', floor(0, 0x21), [region('water', 100)], 'quicksand'],
+        ['ground in the gas', floor(0), [region('gas', 100)], 'gas'],
+        ['ground under water and gas', floor(0), [region('gas', 100), region('water', 100)], 'water'],
+        ['ground under a lower first box and a higher second', floor(0), [region('water', -50), region('water', 100)], 'ground'],
+    ])('draws %s as %s', (_, s, regions, style) => {
+        expect(styleOf(s, regions)).toBe(style);
+    });
+});
+
+/* A preset table laid out as sSpecialObjectPresets: null start, entries, null end. */
+function presetTable(entries: ReadonlyArray<readonly [number, number, number]>) {
+    const out = new Uint8Array((entries.length + 2) * 8);
+    const v = new DataView(out.buffer);
+    v.setUint8(1, 1);
+    entries.forEach(([id, type, behaviour], i) => {
+        v.setUint8((i + 1) * 8, id);
+        v.setUint8((i + 1) * 8 + 1, type);
+        v.setUint32((i + 1) * 8 + 4, behaviour);
+    });
+    v.setUint8((entries.length + 1) * 8, 0xff);
+    return out;
+}
+/* a one-entry table whose null end has this type and behaviour */
+function withEnd(type: number, behaviour: number) {
+    const table = presetTable([[0x01, 0, 0x13000100]]);
+    const v = new DataView(table.buffer);
+    v.setUint8(16 + 1, type);
+    v.setUint32(16 + 4, behaviour);
+    return table;
+}
+const PRESET_TABLE = presetTable([...PRESETS].map(([id, type], i) => [id, type, 0x13000100 + i * 0x40] as const));
+
 
 /* An MIO0 block of nothing but literals (mio0.ts reads it as any other). */
 function mio0Literals(data: Uint8Array): Uint8Array {
@@ -121,7 +202,9 @@ type RomOptions = Partial<
         | 'levelNotExecuted'
         | 'levelTwice'
         | 'wrongLength'
-        | 'unknownCommand',
+        | 'unknownCommand'
+        | 'noPresetTable'
+        | 'secondPresetTable',
         boolean
     >
 >;
@@ -147,6 +230,9 @@ function syntheticRom(opts: RomOptions = {}) {
     const seg7 = mio0Literals(COLLISION);
     bytes.set(seg7, SEG7);
     bytes.set(AREA_2_COLLISION, SEG8);
+    /* the special-object preset table, in the game code's data (4-byte aligned) */
+    if (!opts.noPresetTable) bytes.set(PRESET_TABLE, 0x5000);
+    if (opts.secondPresetTable) bytes.set(PRESET_TABLE, 0x6004);
     const cmd = (at: number, ...ws: number[]) => ws.forEach((w, i) => v.setUint32(at + i * 4, w >>> 0));
     /* the intro, twice as in levels/intro/script.c */
     cmd(0x400, 0x01100015, SCRIPTS, SCRIPTS + 0x200, 0x15000000);
@@ -209,8 +295,9 @@ describe('reading levels from the ROM (level_script.c)', () => {
         const level = readLevel(rom, scriptOf());
         expect(level.start).toEqual({ area: 1, x: START[0], y: START[1], z: START[2] });
         expect(level.areas.map(a => a.index)).toEqual([1, 2]);
-        expect(readCollision(level.areas[0]?.collision ?? new Uint8Array())).toHaveLength(6);
-        expect(readCollision(level.areas[1]?.collision ?? new Uint8Array()).map(s => s.type)).toEqual([0x15]);
+        const presets = findSpecialPresets(rom);
+        expect(readCollision(level.areas[0]?.collision ?? new Uint8Array(), presets).surfaces).toHaveLength(7);
+        expect(readCollision(level.areas[1]?.collision ?? new Uint8Array(), presets).surfaces.map(s => s.type)).toEqual([0x15]);
     });
 
     it.each([
@@ -231,6 +318,32 @@ describe('reading levels from the ROM (level_script.c)', () => {
     ])('refuses %s', (_, opts: RomOptions, error) => {
         const rom = romOf(opts);
         expect(() => readLevel(rom, scriptOf(opts))).toThrow(error);
+    });
+});
+
+describe('the special-object preset table (special-presets.ts)', () => {
+    it('reads each preset type, the null entries included, from the one table in the ROM', () => {
+        expect([...findSpecialPresets(romOf())]).toEqual([[0, 1], ...PRESETS, [0xff, 0]]);
+    });
+
+    it('keeps the first entry for a preset id, as the game finds it', () => {
+        const bytes = syntheticRom({ noPresetTable: true });
+        bytes.set(presetTable([[0x01, 2, 0x13000100], [0x01, 0, 0x13000140]]), 0x5000);
+        expect(findSpecialPresets(readRom(file('sm64.z64', bytes))).get(0x01)).toBe(2);
+    });
+
+    it.each([
+        ['no table', { noPresetTable: true }, null, /found 0/],
+        ['two tables', { secondPresetTable: true }, null, /found 2/],
+        ['an entry of an unknown type', { noPresetTable: true }, presetTable([[0x01, 5, 0x13000100]]), /found 0/],
+        ['an entry with no behaviour', { noPresetTable: true }, presetTable([[0x01, 0, 0]]), /found 0/],
+        ['no entry between the nulls', { noPresetTable: true }, presetTable([]), /found 0/],
+        ['a null end with a behaviour', { noPresetTable: true }, withEnd(0, 0x13000100), /found 0/],
+        ['a null end with a type', { noPresetTable: true }, withEnd(1, 0), /found 0/],
+    ])('refuses a ROM with %s', (_, opts: RomOptions, table, error) => {
+        const bytes = syntheticRom(opts);
+        if (table) bytes.set(table, 0x5000);
+        expect(() => findSpecialPresets(readRom(file('sm64.z64', bytes)))).toThrow(error);
     });
 });
 
@@ -280,8 +393,8 @@ const level = SM64_LEVELS.find(l => l.num === C.LEVEL_BOB);
 
 describe('the Super Mario 64 map (map.ts)', () => {
     if (!level) throw new Error('no Bob-omb Battlefield');
-    const build = (surfaces: Surface[], start: Vec3 | null = null) =>
-        placeToLocation({ id: 'bob', name: 'Bob-omb Battlefield' }, [{ level, area: 1, surfaces, start }]);
+    const build = (surfaces: Surface[], start: Vec3 | null = null, regions: EnvironmentRegion[] = []) =>
+        placeToLocation({ id: 'bob', name: 'Bob-omb Battlefield' }, [{ level, area: 1, surfaces, regions, start }]);
 
     it('draws the start where the affine puts it, and faces heading 0 down the drawing (+z)', () => {
         const { location } = build(square(0), [500, 0, -500]);
@@ -321,6 +434,12 @@ describe('the Super Mario 64 map (map.ts)', () => {
         expect(drawings[0]?.drawing.layers.map(l => l.fill)).toEqual(['#d9542b', '#2c3e33', '#3b5443', '#4d6b55', '#628869']);
     });
 
+    it('draws floors under the water as water, in height order with the rest', () => {
+        const { drawings } = build([...square(-500), ...square(800)], null, [{ id: 0, kind: 'water', x1: -2000, z1: -2000, x2: 2000, z2: 2000, y: 0 }]);
+        /* the sunken pair in water, the raised pair in the third and fourth height bands */
+        expect(drawings[0]?.drawing.layers.map(l => l.fill)).toEqual(['#2f6f9f', '#4d6b55', '#628869']);
+    });
+
     it('draws walls as lines over the floors', () => {
         const { drawings } = build([...square(0), { type: 0, kind: 'wall', corners: [[0, 0, 0], [0, 500, 0], [0, 0, 500]] }]);
         expect(drawings[0]?.drawing.layers.at(-1)).toMatchObject({ stroke: '#dde4ec', paths: ['M500 500L500 500L500 738Z'] });
@@ -330,16 +449,16 @@ describe('the Super Mario 64 map (map.ts)', () => {
         const castle = SM64_LEVELS.find(l => l.num === C.LEVEL_CASTLE);
         if (!castle) throw new Error('no castle');
         const { location } = placeToLocation({ id: 'castle-inside', name: 'Inside the Castle' }, [
-            { level: castle, area: 1, surfaces: square(0), start: null },
-            { level: castle, area: 3, surfaces: square(-1000), start: null },
+            { level: castle, area: 1, surfaces: square(0), regions: [], start: null },
+            { level: castle, area: 3, surfaces: square(-1000), regions: [], start: null },
         ]);
         expect(location.map?.layers.map(l => [l.id, l.name])).toEqual([
             ['castle-inside-area-1', 'Ground floor'],
             ['castle-inside-area-3', 'Basement'],
         ]);
         const two = placeToLocation({ id: 'bob', name: 'Bob-omb Battlefield' }, [
-            { level, area: 1, surfaces: square(0), start: null },
-            { level, area: 2, surfaces: square(0), start: null },
+            { level, area: 1, surfaces: square(0), regions: [], start: null },
+            { level, area: 2, surfaces: square(0), regions: [], start: null },
         ]);
         expect(two.location.map?.layers.map(l => l.name)).toEqual(['Bob-omb Battlefield, area 1', 'Bob-omb Battlefield, area 2']);
     });
@@ -348,8 +467,8 @@ describe('the Super Mario 64 map (map.ts)', () => {
         const castle = SM64_LEVELS.find(l => l.num === C.LEVEL_CASTLE);
         if (!castle) throw new Error('no castle');
         const { location } = placeToLocation({ id: 'castle-inside', name: 'Inside the Castle' }, [
-            { level: castle, area: 1, surfaces: square(0), start: null },
-            { level: castle, area: 3, surfaces: square(-1000), start: null },
+            { level: castle, area: 1, surfaces: square(0), regions: [], start: null },
+            { level: castle, area: 3, surfaces: square(-1000), regions: [], start: null },
         ]);
         const map = location.map;
         if (!map) throw new Error('no map');
@@ -361,8 +480,8 @@ describe('the Super Mario 64 map (map.ts)', () => {
         const [stage, arena] = [17, 30].map(num => SM64_LEVELS.find(l => l.num === num));
         if (!stage || !arena) throw new Error('no Bowser in the Dark World');
         const { location } = placeToLocation({ id: 'bitdw', name: 'Bowser in the Dark World' }, [
-            { level: stage, area: 1, surfaces: square(0), start: null },
-            { level: arena, area: 1, surfaces: square(0), start: null },
+            { level: stage, area: 1, surfaces: square(0), regions: [], start: null },
+            { level: arena, area: 1, surfaces: square(0), regions: [], start: null },
         ]);
         const map = location.map;
         if (!map) throw new Error('no map');
@@ -410,6 +529,35 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         expect(rooms).toHaveLength(45);
     });
 
+    /*
+     * The preset table is right only if every area's special objects take exactly the words their
+     * types say: one wrong length and the read lands mid-record and throws, or misses the end.
+     */
+    it("finds the one preset table and reads every area's collision data to its end", () => {
+        const rom = readRom(file('sm64', bytes));
+        const presets = findSpecialPresets(rom);
+        expect([presets.get(0), presets.get(0xff)]).toEqual([1, 0]);
+        expect([...presets.values()].every(t => t >= 0 && t <= 4)).toBe(true);
+        const scripts = levelScripts(rom, WANTED);
+        for (const l of SM64_LEVELS) {
+            const script = scripts.get(l.num);
+            if (!script) throw new Error(`no level ${l.num}`);
+            for (const a of readLevel(rom, script).areas) expect(() => readCollision(a.collision, presets)).not.toThrow();
+        }
+    });
+
+    /* known-wet places draw water (the moat, the bays, the docks) and Hazy Maze Cave its gas */
+    it.each([
+        ['castle-grounds', '#2f6f9f'],
+        ['jrb', '#2f6f9f'],
+        ['ddd', '#2f6f9f'],
+        ['wdw', '#2f6f9f'],
+        ['hmc', '#9bb53a'],
+    ])('draws %s with %s floors', (id, fill) => {
+        const fills = (built.get(id) ?? []).flatMap(o => (o.kind === 'floorplan' ? o.drawing.layers.map(l => l.fill) : []));
+        expect(fills).toContain(fill);
+    });
+
     it("names the castle's areas by their floors' heights", () => {
         const layers = locationOf(built.get('castle-inside') ?? []).map?.layers ?? [];
         expect(layers.map(l => l.name)).toEqual(['Ground floor', 'Upper floors', 'Basement']);
@@ -437,7 +585,7 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         expect(layer.landmarks[0]).toMatchObject({ id: 'start', world: [x, y, z] });
         const p = worldToMapPoint(layer, { x, y, z, headingDeg: 0 });
         expect([p.u > 0 && p.u < map.viewBox[0], p.v > 0 && p.v < map.viewBox[1]]).toEqual([true, true]);
-        const floors = readCollision(level.areas[0]?.collision ?? new Uint8Array()).filter(s => s.kind === 'floor');
+        const floors = readCollision(level.areas[0]?.collision ?? new Uint8Array(), findSpecialPresets(rom)).surfaces.filter(s => s.kind === 'floor');
         const side = (a: Vec3, b: Vec3) => (b[0] - a[0]) * (z - a[2]) - (b[2] - a[2]) * (x - a[0]);
         const under = floors.filter(({ corners: [a, b, c] }) => {
             const s = [side(a, b), side(b, c), side(c, a)];
