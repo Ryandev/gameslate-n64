@@ -332,6 +332,14 @@ describe('setup files (gsworld_load, the cube code)', () => {
             { exit: 3, x: -5, y: 6, z: -7 },
             { exit: 1, x: 8, y: 9, z: 10 },
         ]);
+        /* every category-6 node in file order, exits or not; the other category's node is left out */
+        expect(readSetup(setup).actors).toEqual([
+            { actorId: C.ACTOR_15_UNKNOWN, x: -5, y: 6, z: -7 },
+            { actorId: C.ACTOR_2_UNKNOWN + 0x40, x: 2, y: 2, z: 2 },
+            { actorId: C.ACTOR_1_UNKNOWN, x: 8, y: 9, z: 10 },
+        ]);
+        /* cell 0's two zeroed props are sprites */
+        expect(readSetup(setup).modelProps).toEqual([]);
     });
 
     /* nodeprop_getExitActorId (gccube.c), case by case: exit, actor */
@@ -490,6 +498,11 @@ const placed = (p: Placing, v: Vec3) => near(placeVertex({ yaw: 0, roll: 0, posi
  * Expected values from the game's own steps (mlMtxTranslate, mlMtxRotYaw, mlMtxRotRoll,
  * mlMtxScale_xyz, mlMtx_apply_vec3f) run one by one on a 4×3 matrix in a scratch script.
  */
+/*
+ * The rows, from mlmtx.c, for a vertex (x, y, z) and an angle θ (they apply scale, then roll, then yaw):
+ *   mlMtxRotRoll: x' = x·cos θ − y·sin θ, y' = x·sin θ + y·cos θ
+ *   mlMtxRotYaw:  x' = x·cos θ + z·sin θ, z' = −x·sin θ + z·cos θ
+ */
 const PLACES: [string, Placing, Vec3, Vec3][] = [
     ['unturned: scaled by hundredths, then moved', { position: [10, 20, 30], scale: 250 }, [1, 1, 1], [12.5, 22.5, 32.5]],
     ['yaw 45 (90°): x turns to −z', { yaw: 45 }, [100, 0, 0], [0, 0, -100]],
@@ -593,7 +606,10 @@ describe('model prop collision (func_803311D4)', () => {
     it('passes over a model without a collision list', () => {
         const none = padModel();
         new DataView(none.buffer).setInt32(O['BKModelBin.collision_list_offset'], 0);
-        expect(propSurfaces([PROP], models({ [0x2d1 + 7]: none }).read)).toEqual([]);
+        const { asked, read } = models({ [0x2d1 + 7]: none });
+        /* the missing list is remembered: two props of the model ask for it once */
+        expect(propSurfaces([PROP, { ...PROP, position: [0, 0, 0] }], read)).toEqual([]);
+        expect(asked).toEqual([0x2d1 + 7]);
     });
 
     it("refuses a model past the game's prop model table, and a scale of 0", () => {

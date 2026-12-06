@@ -48,7 +48,7 @@ export interface BkModelProp {
     scale: number;
 }
 
-/** An actor marker the setup file places (a node prop of the actor category). */
+/** A node prop of category PROP_1_CATEGORY_6_ACTOR (6): an actor marker the setup file places. */
 export interface BkPlacedActor {
     actorId: number;
     x: number;
@@ -56,7 +56,10 @@ export interface BkPlacedActor {
     z: number;
 }
 
-/** What a setup file places: every actor marker, the exits among them, and the model props. */
+/**
+ * What a setup file places: its category-6 actor nodes (read by the ROM test's census, not drawn),
+ * the exits among them, and the model props.
+ */
 export interface BkSetup {
     actors: BkPlacedActor[];
     exits: BkExit[];
