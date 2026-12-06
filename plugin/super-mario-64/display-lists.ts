@@ -1,8 +1,8 @@
 /*! Derived from n64decomp/sm64 (CC0 1.0, n64decomp contributors) */
 import { SYMBOLS as S } from './addresses.js';
-import { resolve, type Placement, type Segments } from './level-script.js';
+import { resolve, type Model, type Models, type Placement, type Segments } from './level-script.js';
 import type { Vec3 } from './collision.js';
-import { transformRows, transformVertex } from './objects.js';
+import { transformRows, transformVertex, type Pose } from './objects.js';
 
 /*
  * What an area looks like from above, for the map's colours: the triangles of the display lists
@@ -20,7 +20,15 @@ import { transformRows, transformVertex } from './objects.js';
  * are the lists those nodes carry themselves. A list under GEO_BILLBOARD (0x14) is a sprite the
  * game turns to face the camera (the Wing Cap tower's clouds, Tall, Tall Mountain's smileys, the
  * spheres round Bowser's first arena): it has no footprint from above, so it is left out and
- * counted apart.
+ * counted apart. GEO_RENDER_RANGE (0x0D) draws what hangs under it only while the camera is
+ * between its two distances: the map is drawn as if from close by, so a range that doesn't
+ * start at or before 0 is a far stand-in for a nearer model, and left out. GEO_SWITCH_CASE (0x0E)
+ * draws one of its children, picked by a function: in an area's layout it picks the room Mario
+ * is in (geo_switch_area), and the map shows every room, so all are drawn; in an object's model
+ * it picks by the object's state (an exclamation box's colour), which the map doesn't know, so
+ * they are left out and counted. GEO_CLOSE_NODE only steps back up a depth
+ * (geo_layout_cmd_close_node), so a layout may close once more than it opens as long as no node
+ * follows (the castle's doors, "more close than open nodes" in the decomp).
  *
  * A display list: 8-byte commands. G_VTX loads n vertices (16 bytes each: x, y, z, flag, s, t,
  * then a colour or a normal) into a 16-entry buffer from v0; G_TRI1 draws three of them (index
@@ -44,6 +52,10 @@ export interface AreaLook {
     triangles: VisualTriangle[];
     /** how many display lists were left out as camera-facing sprites (GEO_BILLBOARD) */
     billboarded: number;
+    /** how many were left out because an object's model moves or turns them (an animated part) */
+    moved: number;
+    /** how many were left out as cases an object's state picks from (GEO_SWITCH_CASE) */
+    switched: number;
 }
 
 const hex = (n: number) => `0x${n.toString(16)}`;
@@ -56,7 +68,20 @@ const GEO_BYTES: ReadonlyMap<number, number> = new Map([
     [0x11, 8], [0x12, 8], [0x13, 12], [0x14, 8], [0x15, 8], [0x16, 8], [0x17, 4], [0x18, 8],
     [0x19, 8], [0x1a, 8], [0x1b, 4], [0x1c, 12], [0x1d, 8], [0x1e, 8], [0x1f, 16], [0x20, 4],
 ]);
-const GEO = { CALL: 0x00, END: 0x01, BRANCH: 0x02, RETURN: 0x03, OPEN: 0x04, CLOSE: 0x05, PERSPECTIVE: 0x0a, TRANSLATE_ROTATE: 0x10, BILLBOARD: 0x14, DISPLAY_LIST: 0x15 } as const;
+const GEO = {
+    CALL: 0x00,
+    END: 0x01,
+    BRANCH: 0x02,
+    RETURN: 0x03,
+    OPEN: 0x04,
+    CLOSE: 0x05,
+    PERSPECTIVE: 0x0a,
+    RENDER_RANGE: 0x0d,
+    SWITCH_CASE: 0x0e,
+    TRANSLATE_ROTATE: 0x10,
+    BILLBOARD: 0x14,
+    DISPLAY_LIST: 0x15,
+} as const;
 /* nodes that move, turn or scale what hangs under them */
 const GEO_TRANSFORMS: ReadonlySet<number> = new Set([0x10, 0x11, 0x12, 0x13, 0x14, 0x1c]);
 /* the ones whose display list is optional, flagged 0x80 in the parameter byte */
@@ -96,38 +121,66 @@ export interface GeoList {
     layer: number;
 }
 
-/* how a node places what hangs under it: a uniform scale, a move the map doesn't follow, or
- * turned to face the camera */
+/* how a node places what hangs under it: a uniform scale, a move the map doesn't follow, turned
+ * to face the camera, one case of a switch the map leaves out, or drawn only from afar */
 interface Placing {
     scale: number;
     moved: boolean;
     billboard: boolean;
+    switched: boolean;
+    distant: boolean;
+}
+
+/** What a GEO_SWITCH_CASE picks from: rooms in an area's layout, an object's states in its model. */
+export type SwitchCases = 'rooms' | 'states';
+
+/** The lists a geo layout draws, and how many it leaves out, by why. */
+export interface GeoLists {
+    lists: GeoList[];
+    transformed: number;
+    billboarded: number;
+    switched: number;
 }
 
 /**
  * The display lists a geo layout draws, each with the uniform scale above it; how many lists it
- * moves, turns or scales unevenly, and how many it draws as camera-facing sprites (neither kind
- * is returned). As geo_layout.c builds the graph, an opened node's children hang under the last
- * node made at its depth.
+ * moves, turns or scales unevenly, how many it draws as camera-facing sprites, and how many are
+ * switch cases picked by state (none of them returned). As geo_layout.c builds the graph, an
+ * opened node's children hang under the last node made at its depth.
  */
-export function geoDisplayLists(segments: Segments, geo: number): { lists: GeoList[]; transformed: number; billboarded: number } {
-    const lists: GeoList[] = [];
-    let transformed = 0;
-    let billboarded = 0;
+export function geoDisplayLists(segments: Segments, geo: number, cases: SwitchCases = 'rooms'): GeoLists {
+    const out: GeoLists = { lists: [], transformed: 0, billboarded: 0, switched: 0 };
     let commands = 0;
     /* per open depth: how its parent places it, and the last node made at it */
-    const depths: Array<{ parent: Placing; last: Placing | null }> = [{ parent: { scale: 1, moved: false, billboard: false }, last: null }];
+    const root: Placing = { scale: 1, moved: false, billboard: false, switched: false, distant: false };
+    const depths: Array<{ parent: Placing; last: Placing | null }> = [{ parent: root, last: null }];
     const top = () => {
         const d = depths.at(-1);
-        if (!d) throw new Error(`geo layout ${hex(geo)} closes more nodes than it opens`);
+        if (!d) throw new Error(`geo layout ${hex(geo)} makes a node after closing more nodes than it opens`);
         return d;
     };
     /* a list the map leaves out, counted by why: a move first, so a list both moved and
-     * billboarded is still refused */
-    const leaveOut = (by: Placing) => (by.moved ? transformed++ : billboarded++);
+     * billboarded is still refused in an area's layout; a far stand-in isn't counted, as the
+     * nearer model is drawn in its place */
+    const leaveOut = (by: Placing) => {
+        if (by.distant) return;
+        if (by.moved) out.transformed++;
+        else if (by.switched) out.switched++;
+        else out.billboarded++;
+    };
     const draw = (address: number, by: Placing, layer: number) => {
-        if (by.billboard || by.moved) leaveOut(by);
-        else lists.push({ address, scale: by.scale, layer });
+        if (by.billboard || by.moved || by.switched || by.distant) leaveOut(by);
+        else out.lists.push({ address, scale: by.scale, layer });
+    };
+    /* how a node places what hangs under it */
+    const placing = (op: number, parent: Placing, v: DataView, at: number): Placing => {
+        if (op === GEO_SCALE) return { ...parent, scale: (parent.scale * v.getUint32(at + 4)) / SCALE_ONE };
+        if (op === GEO.BILLBOARD) return { ...parent, billboard: true };
+        if (GEO_TRANSFORMS.has(op)) return { ...parent, moved: true };
+        if (op === GEO.SWITCH_CASE && cases === 'states') return { ...parent, switched: true };
+        /* geo_process_level_of_detail: drawn while min <= distance < max */
+        if (op === GEO.RENDER_RANGE && !(v.getInt16(at + 4) <= 0 && 0 < v.getInt16(at + 6))) return { ...parent, distant: true };
+        return parent;
     };
     const walk = (address: number): void => {
         const bytes = resolve(segments, address);
@@ -138,23 +191,18 @@ export function geoDisplayLists(segments: Segments, geo: number): { lists: GeoLi
             const op = v.getUint8(at);
             const param = v.getUint8(at + 1);
             const length = geoLength(op, param);
-            const here = top();
             if (op === GEO.END || op === GEO.RETURN) return;
+            if (op === GEO.CLOSE) {
+                depths.pop();
+                at += length;
+                continue;
+            }
+            const here = top();
             if (op === GEO.CALL || (op === GEO.BRANCH && param === 1)) walk(v.getUint32(at + 4));
             else if (op === GEO.BRANCH) return walk(v.getUint32(at + 4));
             else if (op === GEO.OPEN) depths.push({ parent: here.last ?? here.parent, last: null });
-            else if (op === GEO.CLOSE) {
-                depths.pop();
-                top();
-            } else {
-                const own: Placing =
-                    op === GEO_SCALE
-                        ? { ...here.parent, scale: (here.parent.scale * v.getUint32(at + 4)) / SCALE_ONE }
-                        : op === GEO.BILLBOARD
-                          ? { ...here.parent, billboard: true }
-                          : GEO_TRANSFORMS.has(op)
-                            ? { ...here.parent, moved: true }
-                            : here.parent;
+            else {
+                const own = placing(op, here.parent, v, at);
                 here.last = own;
                 if (op === GEO.DISPLAY_LIST) draw(v.getUint32(at + 4), here.parent, param & LAYER_MASK);
                 else if (op === GEO_SCALE && param & GEO_LIST_FLAG) draw(v.getUint32(at + 8), own, param & LAYER_MASK);
@@ -164,7 +212,7 @@ export function geoDisplayLists(segments: Segments, geo: number): { lists: GeoLi
         }
     };
     walk(geo);
-    return { lists, transformed, billboarded };
+    return out;
 }
 
 /* Fast3D (F3D_OLD) opcodes */
@@ -239,7 +287,10 @@ export type TextureColours = Map<string, Rgb | null>;
  * alpha), so their own colour isn't what the player sees there.
  */
 export function lookOf(segments: Segments, geo: number, colours: TextureColours = new Map()): AreaLook {
-    return drawGeo(segments, geo, colours, scale => v => [v[0] * scale, v[1] * scale, v[2] * scale]);
+    const look = drawGeo(segments, geo, 'rooms', colours, scale => v => [v[0] * scale, v[1] * scale, v[2] * scale]);
+    /* none in the US ROM: a list the area would have to leave out is refused, not dropped */
+    if (look.moved > 0) throw new Error(`geo layout ${hex(geo)} moves or turns ${look.moved} display lists, which the map doesn't follow`);
+    return look;
 }
 
 /*
@@ -249,32 +300,62 @@ export function lookOf(segments: Segments, geo: number, colours: TextureColours 
  * roof, its central tower, is one (special_level_geo_03); the area's own lists stop at the roof.
  */
 
-/**
- * The triangles of the static objects an area places, each drawn with the geo layout its model
- * id was loaded with (`models`, from the level's LOAD_MODEL_FROM_GEO commands) at its spawn pose.
+/** An object drawn with a model id, placed by a pose (objects.ts). */
+export interface ModelledObject {
+    model: number;
+    pose: Pose;
+}
+
+/*
+ * Solid objects (objects.ts) are drawn too, at the pose their collision is placed by: where they
+ * spawn, so one that moves (Rainbow Ride's carpets, a platform on a track) is drawn where it
+ * starts (README, Limitations). Their animated parts (a Whomp's body, the castle's doors) and
+ * their models' state-picked cases (an exclamation box's colour) are left out and counted.
  */
-export function staticObjectsLook(placements: readonly Placement[], models: ReadonlyMap<number, number>, segments: Segments, colours: TextureColours = new Map()): AreaLook {
-    const look: AreaLook = { triangles: [], billboarded: 0 };
-    for (const p of placements) {
-        if (p.behaviour !== S.bhvStaticObject) continue;
-        /* readLevel reads only the level's own LOAD_MODEL_FROM_GEOs, not the global scripts': a
-         * static object drawn with a model only those load is refused here */
-        const geo = models.get(p.model);
-        if (geo === undefined) throw new Error(`a static object at ${p.position.join(', ')} is drawn with model ${p.model}, which the level doesn't load`);
-        /* the game's object matrix (mtxf_rotate_zxy_and_translate), as its collision uses it */
-        const rows = transformRows({ position: [...p.position], angles: [...p.angles], scale: 1 });
-        const drawn = drawGeo(segments, geo, colours, scale => v => transformVertex(rows, [v[0] * scale, v[1] * scale, v[2] * scale]));
+
+/* MODEL_NONE: an object spawned with it has no graph node (gLoadedGraphNodes[0] is never
+ * loaded), so the game draws nothing for it (Jolly Roger Bay's sunken-ship collision objects) */
+const MODEL_NONE = 0;
+
+/** The static objects an area places, each with its model, at its spawn pose. */
+export function staticObjects(placements: readonly Placement[]): ModelledObject[] {
+    return placements.filter(p => p.behaviour === S.bhvStaticObject).map(p => ({ model: p.model, pose: { position: [...p.position], angles: [...p.angles], scale: 1 } }));
+}
+
+/**
+ * The triangles of objects, each drawn with what its model id was loaded as (`models`: a geo
+ * layout, or one display list on a layer) placed by its pose: the game's object matrix
+ * (mtxf_rotate_zxy_and_translate, with the scale), as its collision uses it.
+ */
+export function objectsLook(objects: readonly ModelledObject[], models: Models, segments: Segments, colours: TextureColours = new Map()): AreaLook {
+    const look: AreaLook = { triangles: [], billboarded: 0, moved: 0, switched: 0 };
+    for (const { model, pose } of objects) {
+        if (model === MODEL_NONE) continue;
+        const loaded = models.get(model);
+        if (!loaded) throw new Error(`an object at ${pose.position.join(', ')} is drawn with model ${model}, which the level doesn't load`);
+        const rows = transformRows(pose);
+        const drawn = drawModel(segments, loaded, colours, scale => v => transformVertex(rows, [v[0] * scale, v[1] * scale, v[2] * scale]));
         for (const t of drawn.triangles) look.triangles.push(t);
         look.billboarded += drawn.billboarded;
+        look.moved += drawn.moved;
+        look.switched += drawn.switched;
     }
     return look;
 }
 
+function drawModel(segments: Segments, model: Model, colours: TextureColours, placeAt: (scale: number) => Place): AreaLook {
+    if (model.kind === 'geo') return drawGeo(segments, model.address, 'states', colours, placeAt);
+    return { triangles: drawLists(segments, [{ address: model.address, scale: 1, layer: model.layer }], colours, placeAt), billboarded: 0, moved: 0, switched: 0 };
+}
+
 /** A geo layout's display lists run as coloured triangles, each vertex placed by `placeAt` its list's scale. */
-function drawGeo(segments: Segments, geo: number, colours: TextureColours, placeAt: (scale: number) => Place): AreaLook {
-    const { lists, transformed, billboarded } = geoDisplayLists(segments, geo);
-    /* none in the US ROM: a list the map would have to leave out is refused, not dropped */
-    if (transformed > 0) throw new Error(`geo layout ${hex(geo)} moves or turns ${transformed} display lists, which the map doesn't follow`);
+function drawGeo(segments: Segments, geo: number, cases: SwitchCases, colours: TextureColours, placeAt: (scale: number) => Place): AreaLook {
+    const { lists, transformed, billboarded, switched } = geoDisplayLists(segments, geo, cases);
+    return { triangles: drawLists(segments, lists, colours, placeAt), billboarded, moved: transformed, switched };
+}
+
+/** Display lists run as the RSP would, as coloured triangles; those on a translucent layer are left out. */
+function drawLists(segments: Segments, lists: readonly GeoList[], colours: TextureColours, placeAt: (scale: number) => Place): VisualTriangle[] {
     const triangles: VisualTriangle[] = [];
     const state: DlState = {
         place: placeAt(1),
@@ -338,7 +419,7 @@ function drawGeo(segments: Segments, geo: number, colours: TextureColours, place
         state.place = placeAt(list.scale);
         run(list.address);
     }
-    return { triangles, billboarded };
+    return triangles;
 }
 
 function loadVertices(segments: Segments, state: DlState, w0: number, w1: number): void {

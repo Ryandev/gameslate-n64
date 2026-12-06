@@ -9,7 +9,8 @@ import { ACT_BITS, levelScripts, readLevel, type LevelScript } from './level-scr
 import { MAPPED_LOCATIONS, recordsTaken, roomOf, SM64_LEVELS, takenFlag } from './levels.js';
 import { FALLBACK, HAZARD_COLOURS, shade, styleOf } from './floors.js';
 import { placeToLocation } from './map.js';
-import { areaPlacements, macroPlacements, placedObjectSurfaces, solidObjectOf, specialPlacements, SINE_TABLE } from './objects.js';
+import { objectsLook } from './display-lists.js';
+import { areaPlacements, macroPlacements, solidObjectOf, solidObjects, solidObjectSurfaces, specialPlacements, SINE_TABLE } from './objects.js';
 import { areaPins } from './pins.js';
 import { TAKEN_PRESETS } from './source.js';
 import { findMacroPresets, findSpecialPresets } from './special-presets.js';
@@ -37,6 +38,16 @@ const words = (...ws: number[]) => {
 const STATIC_PRESET = 0x65;
 const STATIC_MODEL = 0x16;
 const STATIC_GEO = 0x08000340;
+/* a model level_main_scripts_entry loads for every level; the global script loads the solid
+ * macro preset's as a display list on LAYER_OPAQUE (1), and solid special preset 0x08's as a geo
+ * layout that draws nothing */
+const COMMON_MODEL = 0x74;
+const SOLID_MACRO_MODEL = 0x55;
+const SOLID_MACRO_LIST = 0x080003b0;
+const SOLID_PRESET_MODEL = 0x31;
+/* and a model on LAYER_TRANSPARENT (5), which no object here uses */
+const TRANSLUCENT_MODEL = 0x56;
+const EMPTY_GEO = 0x08000210;
 const STATIC_AT: Vec3 = [600, 0, -700];
 
 /* a square floor at y 0 from (-1000, -1000) to (1000, 1000), one raised floor, one wall, one ceiling */
@@ -318,7 +329,7 @@ const MACRO_TABLE = new Uint8Array(C.macro_count * 8);
     const v = new DataView(MACRO_TABLE.buffer);
     for (let i = 0; i < C.macro_count; i++) v.setUint32(i * 8, i === SOLID_MACRO ? SOLID_BEHAVIOUR : i === C.macro_red_coin ? S.bhvRedCoin : 0x13000000);
     /* the solid preset's model and param */
-    v.setInt16(SOLID_MACRO * 8 + 4, 0x55);
+    v.setInt16(SOLID_MACRO * 8 + 4, SOLID_MACRO_MODEL);
     v.setInt16(SOLID_MACRO * 8 + 6, 3);
 }
 /*
@@ -366,6 +377,11 @@ const BLUE: readonly [number, number, number] = [0, 0, 255];
 const STATIC_MODEL_GEO = [0x20000834, 0x04000000, 0x15010000, 0x08000360, 0x05000000, 0x01000000];
 const STATIC_MODEL_LIST = [0xb6000000, 0x00020000, 0x04200030, 0x08000380, 0xbf000000, 0x00000a14, 0xb8000000, 0];
 const STATIC_MODEL_VERTICES = words(...[[0, 0, 0], [0, 0, 200], [200, 0, 200]].flatMap(p => [...p, 0, 0, 0, 0x0000, 0xffff - 0x10000]));
+/* the solid macro preset's model (SOLID_MACRO_LIST): one unlit triangle in its vertices' green
+ * (0x080003d0) over a corner of its square floor */
+const GREEN: readonly [number, number, number] = [0, 255, 0];
+const SOLID_MACRO_MODEL_LIST = [0xb6000000, 0x00020000, 0x04200030, 0x080003d0, 0xbf000000, 0x00000a14, 0xb8000000, 0];
+const SOLID_MACRO_MODEL_VERTICES = words(...[[0, 0, 0], [0, 0, 100], [100, 0, 100]].flatMap(p => [...p, 0, 0, 0, 0x00ff, 0x00ff]));
 
 type RomOptions = Partial<
     Record<
@@ -382,6 +398,8 @@ type RomOptions = Partial<
         | 'secondPresetTable'
         | 'noObjects'
         | 'loadAfterTable'
+        | 'modelAfterTable'
+        | 'globalScriptLoadsSegment'
         | 'noSpecialObject',
         boolean
     >
@@ -392,8 +410,9 @@ type RomOptions = Partial<
  * scripts segment (0x15), level_main_scripts_entry JUMP_LINKing to the level table, its
  * JUMP_IFs (one on another op, for Bob-omb Battlefield, and a menu's with a negative argument),
  * script_exec_<level>'s EXECUTE of the level's script into 0x0E, and the level's script: its
- * collision for area 1 in a MIO0 segment 7, a global JUMP_LINK (0x15, not followed), and a
- * JUMP_LINK to its own sub-script holding area 2, whose collision is raw in segment 8.
+ * collision for area 1 in a MIO0 segment 7, a global JUMP_LINK (0x15) to a script that only
+ * loads models, and a JUMP_LINK to its own sub-script holding area 2, whose collision is raw in
+ * segment 8.
  */
 function syntheticRom(opts: RomOptions = {}) {
     const bytes = new Uint8Array(0x10000);
@@ -426,16 +445,26 @@ function syntheticRom(opts: RomOptions = {}) {
     putWords(SEG8 + 0x340, STATIC_MODEL_GEO);
     putWords(SEG8 + 0x360, STATIC_MODEL_LIST);
     bytes.set(STATIC_MODEL_VERTICES, SEG8 + 0x380);
+    putWords(SEG8 + 0x3b0, SOLID_MACRO_MODEL_LIST);
+    bytes.set(SOLID_MACRO_MODEL_VERTICES, SEG8 + 0x3d0);
     if (opts.secondPresetTable) bytes.set(PRESET_TABLE, 0x6004);
     const cmd = (at: number, ...ws: number[]) => ws.forEach((w, i) => v.setUint32(at + i * 4, w >>> 0));
     /* the intro, twice as in levels/intro/script.c */
     cmd(0x400, 0x01100015, SCRIPTS, SCRIPTS + 0x200, 0x15000000);
     cmd(0x500, 0x01100015, SCRIPTS, SCRIPTS + 0x200, 0x15000000);
     if (opts.secondScriptsSegment) cmd(0x600, 0x01100015, SCRIPTS, SCRIPTS + 0x300, 0x15000000);
-    /* level_main_scripts_entry: the behaviour segment's LOAD_RAW, an EXECUTE of the menu (not
-     * followed), the JUMP_LINK, EXIT */
-    const lateLoad = opts.loadAfterTable ? [0x170c0005, SEG8, SEG8 + 0x200] : [];
-    cmd(SCRIPTS, 0x170c0013, BEHAVIOURS, BEHAVIOURS + BEHAVIOUR_SEGMENT.length, 0x00100014, 0x8000, 0x8100, 0x14000000, 0x06080000, 0x15000040, ...lateLoad, 0x02040000);
+    /* level_main_scripts_entry: the behaviour segment's LOAD_RAW, a common model, an EXECUTE of
+     * the menu (not followed), the JUMP_LINK, EXIT */
+    const lateLoad = opts.loadAfterTable ? [0x170c0005, SEG8, SEG8 + 0x200] : opts.modelAfterTable ? [0x22080000 | COMMON_MODEL, STATIC_GEO] : [];
+    cmd(
+        SCRIPTS,
+        0x170c0013, BEHAVIOURS, BEHAVIOURS + BEHAVIOUR_SEGMENT.length,
+        0x22080000 | COMMON_MODEL, STATIC_GEO,
+        0x00100014, 0x8000, 0x8100, 0x14000000,
+        0x06080000, 0x15000040,
+        ...lateLoad,
+        0x02040000,
+    );
     /* script_exec_level_table: GET_OR_SET; JUMP_IF(OP_NEQ, LEVEL_BOB, a real EXECUTE), which
      * must not be read as Bob-omb Battlefield's; a menu's JUMP_IF(OP_EQ, -1, an EXIT); the
      * level's; EXIT */
@@ -446,6 +475,17 @@ function syntheticRom(opts: RomOptions = {}) {
     cmd(SCRIPTS + 0x80, 0x0010000e, LEVEL_SCRIPT, LEVEL_SCRIPT + 0x200, 0x0e000000, 0x07040000);
     cmd(SCRIPTS + 0xc0, 0x0010000e, OTHER_LEVEL_SCRIPT, OTHER_LEVEL_SCRIPT + 0x100, 0x0e000000, 0x07040000);
     cmd(SCRIPTS + 0xe0, 0x02040000);
+    /* script_func_global_N: LOAD_MODEL_FROM_DL(model, list, layer) twice, LOAD_MODEL_FROM_GEO,
+     * one with an id of 256 the game ignores, RETURN */
+    cmd(
+        SCRIPTS + 0x100,
+        0x21080000 | (1 << 12) | SOLID_MACRO_MODEL, SOLID_MACRO_LIST,
+        0x21080000 | (5 << 12) | TRANSLUCENT_MODEL, SOLID_MACRO_LIST,
+        0x22080000 | SOLID_PRESET_MODEL, EMPTY_GEO,
+        0x22080100, STATIC_GEO,
+        ...(opts.globalScriptLoadsSegment ? [0x170c0005, SEG8, SEG8 + 0x200] : []),
+        0x07040000,
+    );
     /* level_castle_grounds_entry */
     cmd(
         LEVEL_SCRIPT,
@@ -453,7 +493,7 @@ function syntheticRom(opts: RomOptions = {}) {
         0x180c0007, SEG7, SEG7 + seg7.length,
         0x170c0008, SEG8, SEG8 + 0x400,
         0x22080000 | STATIC_MODEL, STATIC_GEO,
-        0x06080000, 0x15000000,
+        0x06080000, 0x15000100,
         ...(opts.terrainOutsideArea ? [0x2e080000, 0x07000000] : []),
         /* an object and a macro list outside any area, which the game ignores */
         ...object(0x1f, [0, 0, 0], [0, 0, 0], 0, SOLID_BEHAVIOUR),
@@ -527,9 +567,17 @@ describe('reading levels from the ROM (level_script.c)', () => {
         ]);
         expect(level.areas.map(a => a.macroObjects?.subarray(0, MACRO_LIST.length))).toEqual([MACRO_LIST, undefined]);
         expect(level.segments.get(0x13)).toEqual(BEHAVIOUR_SEGMENT);
-        /* the models LOAD_MODEL_FROM_GEO loads, by id */
-        expect(level.models).toEqual(new Map([[STATIC_MODEL, STATIC_GEO]]));
-        expect(findMacroPresets(rom, findSpecialPresets(rom))[SOLID_MACRO]).toEqual({ behaviour: SOLID_BEHAVIOUR, model: 0x55, param: 3 });
+        /* the models loaded by id: for every level, by the level, and by the global script */
+        expect(level.models).toEqual(
+            new Map([
+                [COMMON_MODEL, { kind: 'geo', address: STATIC_GEO }],
+                [STATIC_MODEL, { kind: 'geo', address: STATIC_GEO }],
+                [SOLID_MACRO_MODEL, { kind: 'list', address: SOLID_MACRO_LIST, layer: 1 }],
+                [TRANSLUCENT_MODEL, { kind: 'list', address: SOLID_MACRO_LIST, layer: 5 }],
+                [SOLID_PRESET_MODEL, { kind: 'geo', address: EMPTY_GEO }],
+            ]),
+        );
+        expect(findMacroPresets(rom, findSpecialPresets(rom))[SOLID_MACRO]).toEqual({ behaviour: SOLID_BEHAVIOUR, model: SOLID_MACRO_MODEL, param: 3 });
         /* the macro list given before the first AREA is dropped with it */
         const bare = readLevel(romOf({ noObjects: true }), scriptOf({ noObjects: true }));
         expect(bare.areas.map(a => [a.objects, a.macroObjects])).toEqual([
@@ -560,6 +608,7 @@ describe('reading levels from the ROM (level_script.c)', () => {
         ["a level's JUMP_IF that EXECUTEs no level script", { levelNotExecuted: true }, /level 16's JUMP_IF does not EXECUTE/],
         ['a level in the table twice', { levelTwice: true }, /level 16 is in the level table twice/],
         ['a segment loaded after the level table', { loadAfterTable: true }, /loads a segment after the level table/],
+        ['a model loaded after the level table', { modelAfterTable: true }, /loads a model after the level table/],
     ])('refuses %s', (_, opts: RomOptions, error) => {
         expect(() => levelScripts(romOf(opts), WANTED)).toThrow(error);
     });
@@ -571,6 +620,7 @@ describe('reading levels from the ROM (level_script.c)', () => {
         ["a command changing the script's flow", { unfollowedJump: true }, /command 0x5 at offset 0x[0-9a-f]+ changes the script's flow/],
         ['a command of the wrong length', { wrongLength: true }, /command 0x2 at offset 0x[0-9a-f]+ has length 5, not 4/],
         ['an unknown command', { unknownCommand: true }, /unknown command 0x23 at offset/],
+        ['a global script that does more than load models', { globalScriptLoadsSegment: true }, /global script 0x15000100: command 0x17 at offset 0x20, where only model loads are read/],
     ])('refuses %s', (_, opts: RomOptions, error) => {
         const rom = romOf(opts);
         expect(() => readLevel(rom, scriptOf(opts))).toThrow(error);
@@ -676,14 +726,23 @@ describe('the Super Mario 64 extractor', () => {
         ]);
     });
 
+    const area1Layers = (bytes: Uint8Array) => {
+        const area1 = outputsOf(bytes, 'castle-grounds').find(o => o.kind === 'floorplan' && o.id === 'castle-grounds-area-1');
+        if (area1?.kind !== 'floorplan') throw new Error('no area 1');
+        return area1.drawing.layers.filter(l => l.fill);
+    };
+
     it("draws the area's solid objects with its own surfaces: the special, macro and placed objects", () => {
-        const floorPaths = (bytes: Uint8Array) => {
-            const area1 = outputsOf(bytes, 'castle-grounds').find(o => o.kind === 'floorplan' && o.id === 'castle-grounds-area-1');
-            if (area1?.kind !== 'floorplan') throw new Error('no area 1');
-            return area1.drawing.layers.filter(l => l.fill).flatMap(l => l.paths).length;
-        };
-        expect(floorPaths(syntheticRom()) - floorPaths(syntheticRom({ noObjects: true }))).toBe(4);
+        const floorPaths = (bytes: Uint8Array) => area1Layers(bytes).flatMap(l => l.paths).length;
+        /* the placed objects' two floors, and the macro object's two and its model's triangle */
+        expect(floorPaths(syntheticRom()) - floorPaths(syntheticRom({ noObjects: true }))).toBe(5);
         expect(floorPaths(syntheticRom({ noObjects: true })) - floorPaths(syntheticRom({ noObjects: true, noSpecialObject: true }))).toBe(2);
+    });
+
+    it("colours a solid object's floor with its model, loaded by a global script, where the object spawns", () => {
+        const greens = (bytes: Uint8Array) => area1Layers(bytes).filter(l => [0, 1, 2, 3, 4, 5].some(band => shade(GREEN, band) === l.fill));
+        expect(greens(syntheticRom()).flatMap(l => l.paths)).toHaveLength(1);
+        expect(greens(syntheticRom({ noObjects: true }))).toEqual([]);
     });
 
     it('refuses a place whose level the ROM has no script for', () => {
@@ -929,22 +988,14 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
      * model drawn: without it, the flat roof's red shows through at its ledges too, which the game
      * draws in light stone.
      */
-    it("colours the castle's roof and central tower as the game draws them: red roofs, no fallback grey", () => {
-        const rom = readRom(file('sm64', bytes));
-        const script = levelScripts(rom, new Set([C.LEVEL_CASTLE_GROUNDS])).get(C.LEVEL_CASTLE_GROUNDS);
-        if (!script) throw new Error('no castle grounds');
-        const collision = readLevel(rom, script).areas.find(a => a.index === 1)?.collision;
-        if (!collision) throw new Error('no area 1');
-        const centre = ([a, b, c]: readonly [Vec3, Vec3, Vec3]): Vec3 => [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3];
-        const roof = readCollision(collision, findSpecialPresets(rom).types)
-            .surfaces.filter(s => s.kind === 'floor')
-            .map(s => centre(s.corners))
-            .filter(([x, y]) => y > 3150 && Math.abs(x) < 2000);
-        expect(roof.length).toBeGreaterThan(60);
-        const outputs = built.get('castle-grounds') ?? [];
-        const layer = locationOf(outputs).map?.layers.find(l => l.id === 'castle-grounds-area-1');
-        const drawing = outputs.find(o => o.kind === 'floorplan' && o.id === 'castle-grounds-area-1');
-        if (!layer || drawing?.kind !== 'floorplan') throw new Error('no area 1 drawing');
+    const fallback = new Set([0, 1, 2, 3, 4, 5].map(band => shade(FALLBACK, band)));
+    /* the fill seen from above at each world point, on a place's layer: the last layer drawn
+     * over it; undefined where nothing is drawn */
+    const fillsSeen = (place: string, layerId: string, points: readonly Vec3[]) => {
+        const outputs = built.get(place) ?? [];
+        const layer = locationOf(outputs).map?.layers.find(l => l.id === layerId);
+        const drawing = outputs.find(o => o.kind === 'floorplan' && o.id === layerId);
+        if (!layer || drawing?.kind !== 'floorplan') throw new Error(`no ${layerId} drawing`);
         /* topmost first: the last layer drawn is the one seen */
         const triangles = [...drawing.drawing.layers].reverse().flatMap(l =>
             l.fill ? l.paths.map(path => ({ fill: l.fill, corners: [...path.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map(m => [Number(m[1]), Number(m[2])] as const) })) : [],
@@ -955,11 +1006,60 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
             const s = [side(a, b), side(b, c), side(c, a)];
             return s.every(n => n >= 0) || s.every(n => n <= 0);
         };
-        const fallback = new Set([0, 1, 2, 3, 4, 5].map(band => shade(FALLBACK, band)));
-        const shown = roof.map(([x, y, z]) => {
+        return points.map(([x, y, z]) => {
             const p = worldToMapPoint(layer, { x, y, z, headingDeg: 0 });
-            return { y, fill: triangles.find(t => inside([p.u, p.v], t.corners))?.fill };
+            return triangles.find(t => inside([p.u, p.v], t.corners))?.fill;
         });
+    };
+    const centre = ([a, b, c]: readonly [Vec3, Vec3, Vec3]): Vec3 => [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3];
+
+    /*
+     * Solid objects are drawn with their models where they spawn: Rainbow Ride's rotating bridge,
+     * swings and elevator and the Bowser stage's moving squares no longer show the fallback grey.
+     * Every floor of a solid object whose model draws something, and leaves no case to the
+     * object's state, is seen in a game colour from above. The exclamation and breakable boxes,
+     * whose colour their state picks, are left out.
+     */
+    const EXCLAMATION_BOX = 0x89;
+    const BREAKABLE_BOX = 0x81;
+    it.each([
+        ['rr', 'rr-area-1', 7, [EXCLAMATION_BOX, EXCLAMATION_BOX, EXCLAMATION_BOX, EXCLAMATION_BOX, BREAKABLE_BOX]],
+        ['bitdw', 'bitdw-area-1', 10, [EXCLAMATION_BOX, EXCLAMATION_BOX, EXCLAMATION_BOX, EXCLAMATION_BOX, BREAKABLE_BOX, BREAKABLE_BOX, BREAKABLE_BOX, BREAKABLE_BOX]],
+    ])("colours the floors of %s's solid objects with their models", (key, layerId, drawn, boxes) => {
+        const level = SM64_LEVELS.find(l => l.key === key);
+        if (!level) throw new Error(`no ${key}`);
+        const rom = readRom(file('sm64', bytes));
+        const presets = findSpecialPresets(rom);
+        const script = levelScripts(rom, new Set([level.num])).get(level.num);
+        if (!script) throw new Error(`no script for ${key}`);
+        const data = readLevel(rom, script);
+        const area = data.areas.find(a => a.index === 1);
+        if (!area) throw new Error('no area 1');
+        const { surfaces, specials } = readCollision(area.collision, presets.types);
+        const solids = solidObjects(areaPlacements(area, specials, presets, findMacroPresets(rom, presets)), data.segments, staticFloorFinder(surfaces));
+        const floorsOf = (solid: (typeof solids)[number]) => solidObjectSurfaces([solid], data.segments).filter(f => f.kind === 'floor').map(f => centre(f.corners));
+        const looks = solids.map(solid => ({ solid, look: objectsLook([solid], data.models, data.segments) }));
+        const shown = looks.filter(({ look }) => look.triangles.length > 0 && look.switched === 0);
+        expect(shown).toHaveLength(drawn);
+        const points = shown.flatMap(({ solid }) => floorsOf(solid));
+        expect(points.length).toBeGreaterThan(drawn);
+        expect(fillsSeen(level.location, layerId, points).filter(fill => fill === undefined || fallback.has(fill))).toEqual([]);
+        expect(looks.filter(({ look }) => look.switched > 0).map(({ solid }) => solid.model).sort((a, b) => a - b)).toEqual([...boxes].sort((a, b) => a - b));
+    });
+
+    it("colours the castle's roof and central tower as the game draws them: red roofs, no fallback grey", () => {
+        const rom = readRom(file('sm64', bytes));
+        const script = levelScripts(rom, new Set([C.LEVEL_CASTLE_GROUNDS])).get(C.LEVEL_CASTLE_GROUNDS);
+        if (!script) throw new Error('no castle grounds');
+        const collision = readLevel(rom, script).areas.find(a => a.index === 1)?.collision;
+        if (!collision) throw new Error('no area 1');
+        const roof = readCollision(collision, findSpecialPresets(rom).types)
+            .surfaces.filter(s => s.kind === 'floor')
+            .map(s => centre(s.corners))
+            .filter(([x, y]) => y > 3150 && Math.abs(x) < 2000);
+        expect(roof.length).toBeGreaterThan(60);
+        const seen = fillsSeen('castle-grounds', 'castle-grounds-area-1', roof);
+        const shown = roof.map(([, y], i) => ({ y, fill: seen[i] }));
         expect(shown.filter(({ fill }) => fill === undefined || fallback.has(fill))).toEqual([]);
         const kindOf = (fill: string | undefined) => {
             const [r = 0, g = 0, b = 0] = [1, 3, 5].map(i => parseInt(fill?.slice(i, i + 2) ?? '', 16));
@@ -996,7 +1096,7 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
                 const points = placements.filter(p => solidObjectOf(behaviours, p, floor) === null).map(p => p.position);
                 const floors = (surfaces: Surface[]) => surfaces.filter(f => f.kind === 'floor' && !UNDRAWN_TYPES.has(f.type));
                 const staticFloors = floors(collision.surfaces);
-                const withObjects = [...staticFloors, ...floors(placedObjectSurfaces(placements, data.segments, floor))];
+                const withObjects = [...staticFloors, ...floors(solidObjectSurfaces(solidObjects(placements, data.segments, floor), data.segments))];
                 const [before, after] = counts.get(l.key) ?? [0, 0];
                 counts.set(l.key, [before + onFloor(points, staticFloors), after + onFloor(points, withObjects)]);
             }
@@ -1090,7 +1190,7 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
                 if (a.macroObjects) checkTakenPresets(`${l.key} ${a.index}`, a.macroObjects);
                 const placed = { specials: specialPlacements(collision.specials, presets), macros: a.macroObjects ? macroPlacements(a.macroObjects, macros) : [], objects: a.objects };
                 const floor = staticFloorFinder(collision.surfaces);
-                const surfaces = [...collision.surfaces, ...placedObjectSurfaces([...placed.specials, ...placed.macros, ...placed.objects], data.segments, floor)];
+                const surfaces = [...collision.surfaces, ...solidObjectSurfaces(solidObjects([...placed.specials, ...placed.macros, ...placed.objects], data.segments, floor), data.segments)];
                 const floors = surfaces.filter(f => f.kind === 'floor' && !UNDRAWN_TYPES.has(f.type));
                 for (const pin of areaPins(placed, { course: courseByNum(l.course), room: roomOf(l.num, a.index), actNames })) {
                     pins++;

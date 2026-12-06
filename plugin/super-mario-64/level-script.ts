@@ -21,8 +21,12 @@ import { DONT_RESPAWN_MASK } from './levels.js';
  *   z and angles in degrees, which the game turns into s16 angle units as `deg * 0x8000 / 180`,
  *   its behaviour parameter and its behaviour script) for the acts its mask names, and
  *   MACRO_OBJECTS points at the area's macro object list (level_cmd_set_macro_objects).
- * - LOAD_MODEL_FROM_GEO(model, geo) says which geo layout a model id draws
- *   (level_cmd_load_model_from_geo): an object is drawn with its model's.
+ * - LOAD_MODEL_FROM_GEO(model, geo) says which geo layout a model id draws, and
+ *   LOAD_MODEL_FROM_DL(model, list, layer) which one display list, on which layer
+ *   (level_cmd_load_model_from_geo and _dl, which ignore an id of 256 or more): an object is
+ *   drawn with its model's. level_main_scripts_entry loads some for every level before the level
+ *   table; a level's script loads its own, and JUMP_LINKs to the global scripts (0x15,
+ *   script_func_global_N) that load nothing else.
  *
  * A command is an opcode byte and its length in bytes; arguments are big-endian.
  */
@@ -38,6 +42,7 @@ const CMD = {
     LOAD_RAW: 0x17,
     LOAD_MIO0: 0x18,
     LOAD_MIO0_TEXTURE: 0x1a,
+    LOAD_MODEL_FROM_DL: 0x21,
     LOAD_MODEL_FROM_GEO: 0x22,
     AREA: 0x1f,
     END_AREA: 0x20,
@@ -90,6 +95,27 @@ export const ACT_BITS = 0x3f;
  * sixth included: (acts & 1 << (act - 1)) || acts == 0x1F */
 const ALL_ACTS = 0x1f;
 
+/** What a model id draws (gLoadedGraphNodes): a geo layout, or one display list on a layer. */
+export type Model = { kind: 'geo'; address: number } | { kind: 'list'; address: number; layer: number };
+export type Models = ReadonlyMap<number, Model>;
+
+/* level_cmd_load_model_from_dl: the model id in the low 12 bits, the layer above them */
+const MODEL_ID_MASK = 0x0fff;
+const LAYER_SHIFT = 12;
+/* gLoadedGraphNodes holds 256 */
+const MODEL_IDS = 256;
+
+/** The model a LOAD_MODEL_FROM_GEO or _DL command loads, and its id; null for another command, or an id the game ignores. */
+function modelLoad(op: number, view: DataView): { id: number; model: Model } | null {
+    if (op === CMD.LOAD_MODEL_FROM_GEO) {
+        const id = view.getInt16(2);
+        return id < MODEL_IDS ? { id, model: { kind: 'geo', address: view.getUint32(4) } } : null;
+    }
+    if (op !== CMD.LOAD_MODEL_FROM_DL) return null;
+    const id = view.getUint16(2) & MODEL_ID_MASK;
+    return id < MODEL_IDS ? { id, model: { kind: 'list', address: view.getUint32(4), layer: view.getUint16(2) >> LAYER_SHIFT } } : null;
+}
+
 /** Segments as the scripts loaded them: their bytes, by segment number. */
 export type Segments = ReadonlyMap<number, Uint8Array>;
 
@@ -128,15 +154,18 @@ export interface Sm64LevelData {
     start: { area: number; x: number; y: number; z: number } | null;
     /** the segments loaded once the level script has run, the shared ones included */
     segments: Segments;
-    /** the geo layout each model id draws, as the level's own LOAD_MODEL_FROM_GEO commands load them */
-    models: ReadonlyMap<number, number>;
+    /** what each model id draws once the level script has run: the shared models, then its own */
+    models: Models;
 }
 
 export interface LevelScript {
     segment: Uint8Array;
     entry: number;
-    /** the segments level_main_scripts_entry loads before it reaches the level table */
+    /** the segments level_main_scripts_entry loads before it reaches the level table, and the
+     * scripts segment (0x15) itself */
     shared: Segments;
+    /** the models level_main_scripts_entry loads before the level table */
+    models: Models;
 }
 
 const hex = (n: number) => `0x${n.toString(16)}`;
@@ -208,7 +237,8 @@ export function levelScripts(rom: Rom, levels: ReadonlySet<number>): Map<number,
     const scripts = scriptsSegment(rom);
     const segments = new Map([[SCRIPTS_SEGMENT, scripts.bytes]]);
     /* every level script shares this map, filled as the walk passes the loads */
-    const shared = new Map<number, Uint8Array>();
+    const shared = new Map<number, Uint8Array>([[SCRIPTS_SEGMENT, scripts.bytes]]);
+    const models = new Map<number, Model>();
     const found = new Map<number, LevelScript>();
     const visited = new Set<number>();
     const walk = (address: number) => {
@@ -217,10 +247,13 @@ export function levelScripts(rom: Rom, levels: ReadonlySet<number>): Map<number,
         for (const { op, view } of commands(resolve(segments, address), `script ${hex(address)}`)) {
             if (LOADS.has(op) && found.size > 0) throw new Error(`script ${hex(address)} loads a segment after the level table`);
             if (LOADS.has(op)) shared.set(view.getUint16(2), loadSegment(rom, op, view));
+            const model = modelLoad(op, view);
+            if (model && found.size > 0) throw new Error(`script ${hex(address)} loads a model after the level table`);
+            if (model) models.set(model.id, model.model);
             if (op === CMD.JUMP_LINK && segmentOf(view.getUint32(4)) === SCRIPTS_SEGMENT) walk(view.getUint32(4));
             if (op === CMD.JUMP_IF && view.getUint8(2) === OP_EQ) {
                 const level = view.getInt32(4);
-                const script = levelExecute(rom, resolve(segments, view.getUint32(8)), shared);
+                const script = levelExecute(rom, resolve(segments, view.getUint32(8)), shared, models);
                 if (!script && levels.has(level)) throw new Error(`level ${level}'s JUMP_IF does not EXECUTE a level script into 0x0E`);
                 if (script && found.has(level)) throw new Error(`level ${level} is in the level table twice`);
                 if (script) found.set(level, script);
@@ -234,11 +267,11 @@ export function levelScripts(rom: Rom, levels: ReadonlySet<number>): Map<number,
 }
 
 /* script_exec_<level>: EXECUTE(0x0E, start, end, entry) */
-function levelExecute(rom: Rom, bytes: Uint8Array, shared: Segments): LevelScript | null {
+function levelExecute(rom: Rom, bytes: Uint8Array, shared: Segments, models: Models): LevelScript | null {
     if (bytes.length < EXECUTE_BYTES) return null;
     const view = new DataView(bytes.buffer, bytes.byteOffset, EXECUTE_BYTES);
     if (view.getUint8(0) !== CMD.EXECUTE || view.getUint8(1) !== EXECUTE_BYTES || view.getUint16(2) !== LEVEL_SCRIPT_SEGMENT) return null;
-    return { segment: romRange(rom, view.getUint32(4), view.getUint32(8)), entry: view.getUint32(12), shared };
+    return { segment: romRange(rom, view.getUint32(4), view.getUint32(8)), entry: view.getUint32(12), shared, models };
 }
 
 /* LOAD_RAW / LOAD_MIO0 / LOAD_MIO0_TEXTURE(segment, ROM start, end): the texture load unpacks
@@ -275,7 +308,7 @@ export function readLevel(rom: Rom, script: LevelScript): Sm64LevelData {
     let objects: Placement[] = [];
     let macroObjects: Uint8Array | null = null;
     let start: Sm64LevelData['start'] = null;
-    const models = new Map<number, number>();
+    const models = new Map(script.models);
     let open: number | null = null;
     let geo = 0;
     const visited = new Set<number>();
@@ -285,10 +318,9 @@ export function readLevel(rom: Rom, script: LevelScript): Sm64LevelData {
         const what = `level script ${hex(address)}`;
         for (const { op, at, view } of commands(resolve(segments, address), what)) {
             if (UNFOLLOWED.has(op)) throw new Error(`${what}: command ${hex(op)} at offset ${hex(at)} changes the script's flow, which this reader doesn't follow`);
+            const model = modelLoad(op, view);
             if (LOADS.has(op)) segments.set(view.getUint16(2), loadSegment(rom, op, view));
-            /* the global scripts (0x15, not walked) load models too: a static object drawn with
-             * one of theirs is refused (display-lists.ts staticObjectsLook) */
-            else if (op === CMD.LOAD_MODEL_FROM_GEO) models.set(view.getInt16(2), view.getUint32(4));
+            else if (model) models.set(model.id, model.model);
             else if (op === CMD.AREA) {
                 if (open !== null) throw new Error(`${what}: area ${view.getUint8(2)} starts inside area ${open}`);
                 open = view.getUint8(2);
@@ -316,7 +348,18 @@ export function readLevel(rom: Rom, script: LevelScript): Sm64LevelData {
                 start = { area: view.getUint8(2), x: view.getInt16(6), y: view.getInt16(8), z: view.getInt16(10) };
             /* a level's own sub-scripts (0x0E) may hold areas; the global ones (0x15) load models */
             else if (op === CMD.JUMP_LINK && segmentOf(view.getUint32(4)) === LEVEL_SCRIPT_SEGMENT) walk(view.getUint32(4));
+            else if (op === CMD.JUMP_LINK && segmentOf(view.getUint32(4)) === SCRIPTS_SEGMENT) loadGlobalModels(view.getUint32(4));
             if (LEVEL_SCRIPT_ENDS.has(op)) return;
+        }
+    };
+    /* a global script: model loads, then RETURN; anything else would be read wrong here */
+    const loadGlobalModels = (address: number) => {
+        const what = `global script ${hex(address)}`;
+        for (const { op, at, view } of commands(resolve(segments, address), what)) {
+            if (op === CMD.RETURN) return;
+            if (op !== CMD.LOAD_MODEL_FROM_GEO && op !== CMD.LOAD_MODEL_FROM_DL) throw new Error(`${what}: command ${hex(op)} at offset ${hex(at)}, where only model loads are read`);
+            const model = modelLoad(op, view);
+            if (model) models.set(model.id, model.model);
         }
     };
     walk(script.entry);

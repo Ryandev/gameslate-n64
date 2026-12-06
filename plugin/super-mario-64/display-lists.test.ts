@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { SYMBOLS as S } from './addresses.js';
-import { geoDisplayLists, lookOf, staticObjectsLook, textureColour } from './display-lists.js';
-import type { Placement } from './level-script.js';
+import { geoDisplayLists, lookOf, objectsLook, staticObjects, textureColour } from './display-lists.js';
+import type { Model, Placement } from './level-script.js';
+import type { Pose } from './objects.js';
 
 /* a segment 8 of 0x400 bytes, with these words written at these offsets */
 function segment8(...blocks: Array<[number, number[]]>): Map<number, Uint8Array> {
@@ -46,7 +47,7 @@ describe('the geo layout (geo_layout.c)', () => {
             ],
             [0x80, [0x15010000, 0x08000118, 0x03000000]],
         );
-        expect(geoDisplayLists(segments, 0x08000000)).toEqual({ lists: [list(0x08000100), list(0x08000118), list(0x08000110, 1, 4)], transformed: 3, billboarded: 0 });
+        expect(geoDisplayLists(segments, 0x08000000)).toEqual({ lists: [list(0x08000100), list(0x08000118), list(0x08000110, 1, 4)], transformed: 3, billboarded: 0, switched: 0 });
     });
 
     it('hangs what a reopened depth holds under the node opened there before, not the last list drawn', () => {
@@ -58,7 +59,7 @@ describe('the geo layout (geo_layout.c)', () => {
                 0x01000000,
             ],
         ]);
-        expect(geoDisplayLists(segments, 0x08000000)).toEqual({ lists: [], transformed: 2, billboarded: 0 });
+        expect(geoDisplayLists(segments, 0x08000000)).toEqual({ lists: [], transformed: 2, billboarded: 0, switched: 0 });
         /* a scale node made inside the first open is not what the second open hangs under */
         const scales = segment8([
             0,
@@ -78,7 +79,7 @@ describe('the geo layout (geo_layout.c)', () => {
                 0x01000000,
             ],
         ]);
-        expect(geoDisplayLists(segments, 0x08000000)).toEqual({ lists: [list(0x08000100, 0.5), list(0x08000108, 0.25), list(0x08000110)], transformed: 0, billboarded: 0 });
+        expect(geoDisplayLists(segments, 0x08000000)).toEqual({ lists: [list(0x08000100, 0.5), list(0x08000108, 0.25), list(0x08000110)], transformed: 0, billboarded: 0, switched: 0 });
     });
 
     it('steps over commands whose length depends on their parameter', () => {
@@ -93,7 +94,7 @@ describe('the geo layout (geo_layout.c)', () => {
                 0x01000000,
             ],
         ]);
-        expect(geoDisplayLists(segments, 0x08000000)).toEqual({ lists: [list(0x08000100)], transformed: 1, billboarded: 0 });
+        expect(geoDisplayLists(segments, 0x08000000)).toEqual({ lists: [list(0x08000100)], transformed: 1, billboarded: 0, switched: 0 });
     });
 
     it('leaves out what a billboard turns to face the camera, its own list too, and counts it apart from what nodes move', () => {
@@ -109,7 +110,7 @@ describe('the geo layout (geo_layout.c)', () => {
                 0x01000000,
             ],
         ]);
-        expect(geoDisplayLists(segments, 0x08000000)).toEqual({ lists: [list(0x08000118)], transformed: 1, billboarded: 2 });
+        expect(geoDisplayLists(segments, 0x08000000)).toEqual({ lists: [list(0x08000118)], transformed: 1, billboarded: 2, switched: 0 });
     });
 
     /* a list both moved and billboarded counts as moved, whichever node is above, so it is refused */
@@ -120,7 +121,7 @@ describe('the geo layout (geo_layout.c)', () => {
         ['a billboard above a translate', [0x14000000, 0, 0x04000000, 0x11000000, 0, 0x04000000, 0x15010000, 0x08000100, 0x05000000, 0x05000000, 0x01000000]],
     ])('counts a list under %s as moved, and the look refuses it', (_, words) => {
         const segments = segment8([0, words]);
-        expect(geoDisplayLists(segments, 0x08000000)).toEqual({ lists: [], transformed: 1, billboarded: 0 });
+        expect(geoDisplayLists(segments, 0x08000000)).toEqual({ lists: [], transformed: 1, billboarded: 0, switched: 0 });
         expect(() => lookOf(segments, 0x08000000)).toThrow(/moves or turns 1 display lists/);
     });
 
@@ -129,9 +130,41 @@ describe('the geo layout (geo_layout.c)', () => {
         expect(geoDisplayLists(segments, 0x08000000).lists).toEqual([list(0x08000118)]);
     });
 
-    it('refuses a command it has no length for, and a close with nothing open', () => {
+    it('refuses a command it has no length for, and a node made after closing more than it opened', () => {
         expect(() => geoDisplayLists(segment8([0, [0x2d000000]]), 0x08000000)).toThrow(/unknown command 0x2d/);
-        expect(() => geoDisplayLists(segment8([0, [0x05000000, 0x01000000]]), 0x08000000)).toThrow(/closes more nodes than it opens/);
+        expect(() => geoDisplayLists(segment8([0, [0x05000000, 0x15010000, 0x08000100, 0x01000000]]), 0x08000000)).toThrow(
+            /makes a node after closing more nodes than it opens/,
+        );
+    });
+
+    /* geo_layout_cmd_close_node only steps back up: the castle's doors close once more than they open, then end */
+    it('reads a layout that closes once more than it opens before it ends', () => {
+        const segments = segment8([0, [0x04000000, 0x15010000, 0x08000100, 0x05000000, 0x05000000, 0x01000000]]);
+        expect(geoDisplayLists(segments, 0x08000000)).toEqual({ lists: [list(0x08000100)], transformed: 0, billboarded: 0, switched: 0 });
+    });
+
+    /* GEO_RENDER_RANGE(min, max), open: a list; then a list beside it */
+    const ranged = (min: number, max: number) =>
+        segment8([0, [0x0d000000, ((min & 0xffff) << 16) | (max & 0xffff), 0x04000000, 0x15010000, 0x08000100, 0x05000000, 0x15010000, 0x08000108, 0x01000000]]);
+    it.each([
+        ['from 0', 0, 3500, true],
+        ['from behind the camera', -2700, 6500, true],
+        ['only from afar', 3500, 32767, false],
+        ['up to 0, not including it', -100, 0, false],
+    ])('draws a render range %s only if it holds distance 0, and counts nothing it leaves out', (_, min, max, near) => {
+        expect(geoDisplayLists(ranged(min, max), 0x08000000)).toEqual({
+            lists: near ? [list(0x08000100), list(0x08000108)] : [list(0x08000108)],
+            transformed: 0,
+            billboarded: 0,
+            switched: 0,
+        });
+    });
+
+    it("draws every case of a switch in an area's layout (rooms), and leaves out and counts those of an object's model (states)", () => {
+        /* GEO_SWITCH_CASE(2, fn), open: two lists, close; then a list beside it */
+        const segments = segment8([0, [0x0e000002, 0x8029db48, 0x04000000, 0x15010000, 0x08000100, 0x15010000, 0x08000108, 0x05000000, 0x15010000, 0x08000110, 0x01000000]]);
+        expect(geoDisplayLists(segments, 0x08000000, 'rooms')).toEqual({ lists: [list(0x08000100), list(0x08000108), list(0x08000110)], transformed: 0, billboarded: 0, switched: 0 });
+        expect(geoDisplayLists(segments, 0x08000000, 'states')).toEqual({ lists: [list(0x08000110)], transformed: 0, billboarded: 0, switched: 2 });
     });
 });
 
@@ -217,7 +250,7 @@ describe('the display lists an area draws (F3D_OLD)', () => {
 
     it('draws nothing of a billboard in an area, and counts it, without refusing the area', () => {
         const segments = segment8([0, [0x14000000, 0, 0x04000000, 0x15010000, 0x08000100, 0x05000000, 0x01000000]], [0x100, [0xb6000000, 0x00020000, ...DRAW]], [0x300, vertexWords(...UP)]);
-        expect(lookOf(segments, 0x08000000)).toEqual({ triangles: [], billboarded: 1 });
+        expect(lookOf(segments, 0x08000000)).toEqual({ triangles: [], billboarded: 1, moved: 0, switched: 0 });
     });
 
     it('refuses a triangle on a vertex not loaded', () => {
@@ -226,20 +259,25 @@ describe('the display lists an area draws (F3D_OLD)', () => {
     });
 });
 
-describe('the static objects an area places (bhvStaticObject)', () => {
+describe('the objects an area draws with their models', () => {
     const MODEL = 0x16;
     /* GEO_CULLING_RADIUS, open: GEO_SCALE 0.5, open: an unlit list of the one triangle UP */
     const segments = segment8(
         [0, [0x20000834, 0x04000000, 0x1d000000, 0x8000, 0x04000000, 0x15010000, 0x08000100, 0x05000000, 0x05000000, 0x01000000]],
         [0x40, [0x20000834, 0x04000000, 0x14000000, 0, 0x04000000, 0x15010000, 0x08000100, 0x05000000, 0x05000000, 0x01000000]],
+        /* GEO_ANIMATED_PART carrying the list, then the list in place */
+        [0x80, [0x13010000, 0, 0x08000100, 0x15010000, 0x08000100, 0x01000000]],
         [0x100, [0xb6000000, 0x00020000, ...DRAW]],
         [0x300, vertexWords(...UP)],
     );
+    const geo = (address: number): Model => ({ kind: 'geo', address });
+    const models = new Map([[MODEL, geo(0x08000000)]]);
     const placed = (over: Partial<Placement> = {}): Placement => ({ behaviour: S.bhvStaticObject, model: MODEL, position: [1000, 50, -2000], angles: [0, 0x4000, 0], param1: 0, param2: 0, acts: 0x3f, ...over });
+    const unlit: [number, number, number] = [85, 85, 85];
 
-    it("draws each with its model's geo layout where it spawns, scaled by the layout and turned by its yaw", () => {
+    it("draws a static object with its model's geo layout where it spawns, scaled by the layout and turned by its yaw", () => {
         /* a quarter turn takes (x, y, z) to (z, y, -x), as mtxf_rotate_zxy_and_translate's rows do */
-        expect(staticObjectsLook([placed()], new Map([[MODEL, 0x08000000]]), segments)).toEqual({
+        expect(objectsLook(staticObjects([placed()]), models, segments)).toEqual({
             triangles: [
                 {
                     corners: [
@@ -247,15 +285,17 @@ describe('the static objects an area places (bhvStaticObject)', () => {
                         [1050, 50, -2000],
                         [1050, 50, -2050],
                     ],
-                    colour: [85, 85, 85],
+                    colour: unlit,
                 },
             ],
             billboarded: 0,
+            moved: 0,
+            switched: 0,
         });
     });
 
     it('turns it by its pitch too: a quarter takes (x, y, z) to (x, -z, y)', () => {
-        const { triangles } = staticObjectsLook([placed({ angles: [0x4000, 0, 0] })], new Map([[MODEL, 0x08000000]]), segments);
+        const { triangles } = objectsLook(staticObjects([placed({ angles: [0x4000, 0, 0] })]), models, segments);
         expect(triangles.map(t => t.corners)).toEqual([
             [
                 [1000, 50, -2000],
@@ -265,13 +305,48 @@ describe('the static objects an area places (bhvStaticObject)', () => {
         ]);
     });
 
-    it('draws no other object, and nothing of a model that is only a billboard', () => {
-        const models = new Map([[MODEL, 0x08000000], [MODEL + 1, 0x08000040]]);
-        expect(staticObjectsLook([placed({ behaviour: S.bhvWarpPipe }), placed({ model: MODEL + 1 })], models, segments)).toEqual({ triangles: [], billboarded: 1 });
+    it('takes only static objects as static, and draws nothing of a model that is only a billboard', () => {
+        expect(staticObjects([placed({ behaviour: S.bhvWarpPipe }), placed({ model: MODEL + 1 })])).toEqual([{ model: MODEL + 1, pose: { position: [1000, 50, -2000], angles: [0, 0x4000, 0], scale: 1 } }]);
+        const both = new Map([...models, [MODEL + 1, geo(0x08000040)]]);
+        expect(objectsLook(staticObjects([placed({ model: MODEL + 1 })]), both, segments)).toEqual({ triangles: [], billboarded: 1, moved: 0, switched: 0 });
     });
 
-    it("refuses a static object whose model the level doesn't load", () => {
-        expect(() => staticObjectsLook([placed()], new Map(), segments)).toThrow(/model 22, which the level doesn't load/);
+    it("draws an object at its pose's scale, with a model loaded as one display list on its layer", () => {
+        const pose: Pose = { position: [10, 20, 30], angles: [0, 0, 0], scale: 2 };
+        const lists = new Map<number, Model>([
+            [1, { kind: 'list', address: 0x08000100, layer: 1 }],
+            /* LAYER_TRANSPARENT (5) blends over what is below */
+            [2, { kind: 'list', address: 0x08000100, layer: 5 }],
+        ]);
+        expect(objectsLook([{ model: 1, pose }], lists, segments).triangles).toEqual([
+            {
+                corners: [
+                    [10, 20, 30],
+                    [10, 20, 230],
+                    [210, 20, 230],
+                ],
+                colour: unlit,
+            },
+        ]);
+        expect(objectsLook([{ model: 2, pose }], lists, segments).triangles).toEqual([]);
+    });
+
+    it("leaves out and counts an object's animated parts, drawing the rest of its model", () => {
+        const animated = new Map([[MODEL, geo(0x08000080)]]);
+        const look = objectsLook(staticObjects([placed({ angles: [0, 0, 0] })]), animated, segments);
+        expect(look.moved).toBe(1);
+        expect(look.triangles.map(t => t.corners)).toEqual([
+            [
+                [1000, 50, -2000],
+                [1000, 50, -1900],
+                [1100, 50, -1900],
+            ],
+        ]);
+    });
+
+    it("draws nothing for an object spawned with MODEL_NONE, and refuses one whose model the level doesn't load", () => {
+        expect(objectsLook(staticObjects([placed({ model: 0 })]), new Map(), segments)).toEqual({ triangles: [], billboarded: 0, moved: 0, switched: 0 });
+        expect(() => objectsLook(staticObjects([placed()]), new Map(), segments)).toThrow(/model 22, which the level doesn't load/);
     });
 });
 

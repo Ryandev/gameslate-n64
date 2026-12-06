@@ -411,12 +411,17 @@ export function areaPlacements(area: Sm64Area, specials: readonly SpecialObject[
     return [...specialPlacements(specials, presets), ...(area.macroObjects ? macroPlacements(area.macroObjects, macros) : []), ...area.objects];
 }
 
-/** The surfaces of an area's solid objects, each placed by its pose; `floorHeight` serves DROP_TO_FLOOR. */
-export function placedObjectSurfaces(placements: readonly Placement[], segments: Segments, floorHeight: FloorHeight): Surface[] {
+/** An area's solid objects, each with the model id it is drawn with; `floorHeight` serves DROP_TO_FLOOR. */
+export function solidObjects(placements: readonly Placement[], segments: Segments, floorHeight: FloorHeight): Array<SolidObject & { model: number }> {
     const behaviours = segments.get(BEHAVIOUR_SEGMENT);
     if (!behaviours) throw new Error('the behaviour segment (0x13) is not loaded');
     return placements.flatMap(p => {
         const solid = solidObjectOf(behaviours, p, floorHeight);
-        return solid ? objectSurfaces(resolve(segments, solid.collision), solid.pose) : [];
+        return solid ? [{ ...solid, model: p.model }] : [];
     });
+}
+
+/** The surfaces of an area's solid objects, each placed by its pose. */
+export function solidObjectSurfaces(solids: readonly SolidObject[], segments: Segments): Surface[] {
+    return solids.flatMap(solid => objectSurfaces(resolve(segments, solid.collision), solid.pose));
 }

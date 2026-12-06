@@ -282,10 +282,11 @@ n64decomp contributors, dedicated to the public domain under CC0 1.0 Universal
 where the code came from. Derived from it:
 
 - `plugin/super-mario-64/level-script.ts`: the level-script commands of `include/level_commands.h`
-  and `src/engine/level_script.c` (`OBJECT_WITH_ACTS`, its model byte included, `MACRO_OBJECTS`
-  and `LOAD_MODEL_FROM_GEO` as `level_cmd_place_object`, `level_cmd_set_macro_objects` and
-  `level_cmd_load_model_from_geo` read them), and the level table and
-  shared segments of `levels/scripts.c`.
+  and `src/engine/level_script.c` (`OBJECT_WITH_ACTS`, its model byte included, `MACRO_OBJECTS`,
+  `LOAD_MODEL_FROM_GEO` and `LOAD_MODEL_FROM_DL` as `level_cmd_place_object`,
+  `level_cmd_set_macro_objects`, `level_cmd_load_model_from_geo` and `_dl` read them), and the
+  level table, the shared segments and models of `levels/scripts.c` and its global scripts
+  (`script_func_global_N`).
 - `plugin/super-mario-64/collision.ts`: the collision data as `load_area_terrain`,
   `load_static_surfaces`, `surface_has_force` and `read_surface_data` read it
   (`src/engine/surface_load.c`), with the surface types of `include/surface_terrains.h`, the
@@ -311,7 +312,9 @@ where the code came from. Derived from it:
   `level_cmd_place_object` tests.
 - `plugin/super-mario-64/display-lists.ts`: written from the decomp's code, not copied from it.
   The geo layout's commands and their lengths and nesting (`src/engine/geo_layout.c`,
-  `GEO_BILLBOARD` among them, from `include/geo_commands.h`), the drawing layers
+  `GEO_BILLBOARD`, `GEO_RENDER_RANGE` and `GEO_SWITCH_CASE` among them, from
+  `include/geo_commands.h`; `geo_process_level_of_detail`, `geo_switch_area` and
+  `geo_switch_anim_state` for what those draw), `MODEL_NONE` (`include/model_ids.h`), the drawing layers
   (`include/sm64.h`), the F3D_OLD display-list commands the levels are built with
   (`include/PR/gbi.h`), and the static objects drawn with their models (`bhvStaticObject`,
   `data/behavior_data.c`; `special_level_geo_03`, `include/special_presets.inc.c`).

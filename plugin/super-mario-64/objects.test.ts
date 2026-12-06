@@ -6,9 +6,10 @@ import {
     convertRotation,
     macroPlacements,
     objectSurfaces,
-    placedObjectSurfaces,
     SINE_TABLE,
     solidObjectOf,
+    solidObjects,
+    solidObjectSurfaces,
     specialPlacements,
     transformRows,
     transformVertex,
@@ -264,14 +265,15 @@ describe("which objects carry collision, and their pose (the behaviour's init)",
         );
     });
 
-    it('places the model each solid object loads, and nothing for the rest', () => {
+    it('places the collision model each solid object loads, and nothing for the rest, keeping the model id it is drawn with', () => {
         const segments = new Map([
             [0x13, behaviours([BEGIN, ...collisionAt(MODEL_ADDRESS), BEGIN_LOOP], [BEGIN, BEGIN_LOOP])],
             [0x07, new Uint8Array([...new Uint8Array(0x100), ...MODEL])],
         ]);
-        const surfaces = placedObjectSurfaces([placed(0x13000000), placed(0x13000100)], segments, floorBelow);
-        expect(surfaces).toHaveLength(4);
-        expect(() => placedObjectSurfaces([placed()], new Map(), floorBelow)).toThrow(/behaviour segment \(0x13\) is not loaded/);
+        const solids = solidObjects([{ ...placed(0x13000000), model: 0x39 }, placed(0x13000100)], segments, floorBelow);
+        expect(solids.map(s => [s.model, s.collision, s.pose.position])).toEqual([[0x39, MODEL_ADDRESS, [100, 200, 300]]]);
+        expect(solidObjectSurfaces(solids, segments)).toHaveLength(4);
+        expect(() => solidObjects([placed()], new Map(), floorBelow)).toThrow(/behaviour segment \(0x13\) is not loaded/);
     });
 });
 

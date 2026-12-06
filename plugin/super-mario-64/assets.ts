@@ -6,9 +6,9 @@ import { levelScripts, readLevel } from './level-script.js';
 import { findMacroPresets, findSpecialPresets } from './special-presets.js';
 import { MAPPED_LOCATIONS, SM64_LEVELS } from './levels.js';
 import { placeToLocation, type Sm64AreaMap } from './map.js';
-import { macroPlacements, placedObjectSurfaces, specialPlacements } from './objects.js';
+import { macroPlacements, solidObjects, solidObjectSurfaces, specialPlacements } from './objects.js';
 import { areaPins } from './pins.js';
-import { lookOf, staticObjectsLook } from './display-lists.js';
+import { lookOf, objectsLook, staticObjects } from './display-lists.js';
 import { actStarLabels, courseByNum } from './stars.js';
 import { readActNames } from './act-names.js';
 import { CONSTANTS as C } from './addresses.js';
@@ -105,14 +105,15 @@ export function sm64Extractor(): AssetExtractor {
                         objects: a.objects,
                     };
                     const placements = [...placed.specials, ...placed.macros, ...placed.objects];
+                    const solids = solidObjects(placements, data.segments, staticFloorFinder(surfaces));
                     return {
                         level,
                         area: a.index,
-                        surfaces: [...surfaces, ...placedObjectSurfaces(placements, data.segments, staticFloorFinder(surfaces))],
+                        surfaces: [...surfaces, ...solidObjectSurfaces(solids, data.segments)],
                         regions,
                         start: data.start?.area === a.index ? [data.start.x, data.start.y, data.start.z] : null,
                         pins: areaPins(placed, { course: courseByNum(level.course), room: roomOf(level.num, a.index), actNames: courseActNames(level.course) }),
-                        look: [...lookOf(data.segments, a.geo).triangles, ...staticObjectsLook(placements, data.models, data.segments).triangles],
+                        look: [...lookOf(data.segments, a.geo).triangles, ...objectsLook([...staticObjects(placements), ...solids], data.models, data.segments).triangles],
                     };
                 });
             });

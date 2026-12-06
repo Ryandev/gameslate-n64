@@ -80,6 +80,13 @@ describe("an area's floors, coloured as the game draws them (floors.ts)", () => 
         /* seven floors in six bands: band 0 holds the lava at 0 and the floor at 100; the dirt lies on the floor at 510 */
         expect(layers.map(l => l.fill)).toEqual([HAZARD_COLOURS.lava, ...[0, 1, 2, 3, 4, 5].map(band => shade(FALLBACK, band)), shade(DIRT, 5)]);
     });
+
+    /* the castle tower's stone ledges over the red roof below them, both in the top band */
+    it("draws a band's colours in order of their height, the higher over the lower, whatever their order in the palette", () => {
+        /* one floor, grass drawn 30 above it and dirt 30 below; the grass comes first in the palette */
+        const layers = floorLayers(path, [floor(0)], [], [drawn(30, GRASS), drawn(-30, DIRT)]);
+        expect(layers.map(l => l.fill)).toEqual([shade(FALLBACK, 0), shade(DIRT, 0), shade(GRASS, 0)]);
+    });
 });
 
 describe('the palette', () => {
