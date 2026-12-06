@@ -112,6 +112,8 @@ export const dk64Pack: GamePack = {
             { id: PIN_CATEGORIES.goldenBananas, label: 'Golden bananas', shownByDefault: true, icon: 'item' },
             { id: PIN_CATEGORIES.blueprints, label: 'Blueprints (Kasplats)', shownByDefault: true, icon: 'item' },
             { id: PIN_CATEGORIES.medals, label: 'Banana medals', shownByDefault: true, icon: 'bonus' },
+            { id: PIN_CATEGORIES.crowns, label: 'Battle crowns (arena pads)', shownByDefault: true, icon: 'bonus' },
+            { id: PIN_CATEGORIES.keys, label: 'Boss keys', shownByDefault: true, icon: 'item' },
             { id: PIN_CATEGORIES.fairies, label: 'Banana fairies', shownByDefault: false, icon: 'secret', cardSentences: 1 },
             { id: PIN_CATEGORIES.coins, label: 'Coins', shownByDefault: false, icon: 'bonus' },
             { id: PIN_CATEGORIES.bananas, label: 'Coloured bananas', shownByDefault: false, icon: 'bonus' },

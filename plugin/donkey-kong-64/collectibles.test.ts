@@ -39,6 +39,7 @@ const TABLES: GlobalTables = {
     rewardDrops: [{ flag: 0x60, value: C.MAP_OBJ_LANKY_ONLY }],
     mapWorld,
     lobbies: [LOBBY, 0xad, 0xaf, 0xae, 0xb2, 0xc2, 0xc1, 0xaa, 0xaa],
+    bossMaps: [],
     hooks: [],
     spawnEntryType: entry => (entry === KASPLAT_TINY_ENTRY ? C.ACTOR_KONG_ITEM_ENEMY_TINY : 0),
 };
@@ -46,7 +47,7 @@ const TABLES: GlobalTables = {
 const model = (modelType: number, mapObjectId = 0, x = 0): Placement => ({ modelType, mapObjectId, position: [x, 1, 2], rotation: [0, 0, 0], scale: 1 });
 const actor = (actorType: number, flagIndex = 0, x = 0): ActorRecord => ({ actorType, id: 0, position: [x, 3, 4], customData: [0, 0, flagIndex, 0, 0, 0, 0, 0] });
 const node = (entryIndex: number, id: number): SpawnNodeRef => ({ entryIndex, id, position: [5, 6, 7] });
-const mapOf = (map: number, parts: Partial<MapPlacements> = {}): MapPlacements => ({ map, placements: [], actors: [], spawnNodes: [], ...parts });
+const mapOf = (map: number, parts: Partial<MapPlacements> = {}): MapPlacements => ({ map, placements: [], actors: [], spawnNodes: [], scripts: [], pathRewards: new Map(), ...parts });
 
 /* out of order: the bits count by map id */
 const MAPS: MapPlacements[] = [

@@ -44,6 +44,8 @@ export interface GlobalTables {
     mapWorld: number[];
     /** gWorldLobbyMaps' first nine, the maps mapIsLobby tests */
     lobbies: number[];
+    /** gWorldBossMaps: each world's boss map, the one its boss door leads to (8F4B0.c) */
+    bossMaps: number[];
     /** gVolumeTriggerHooks */
     hooks: TriggerHook[];
     /** the actor type of a row of gSpawnEntryTable (spawnNodeInitActorFromEntry) */
@@ -54,6 +56,8 @@ const GZIP_MAGIC = [0x1f, 0x8b, 0x08];
 const ISIZE_BYTES = 4;
 /* mapIsLobby tests the first nine of gWorldLobbyMaps (3C10_map_transition.c) */
 const LOBBY_COUNT = 9;
+/* gWorldBossMaps[8] (3C10_map_transition.c) */
+const BOSS_MAP_COUNT = 8;
 /* gVolumeTriggerHooks[39] (1332B0_volume_trigger.c) */
 const HOOK_COUNT = 39;
 /* gSpawnFlagConditions ends at a row of map 0xFF (hudPauseMenu's scan, ACDC0_pause_menu.c) */
@@ -121,6 +125,7 @@ export function readGlobalTables(rom: Uint8Array): GlobalTables {
         }),
         mapWorld: Array.from({ length: MAP_COUNT }, (_, i) => view.getUint8(at(S.gMapHubWorldIndex + i, 1))),
         lobbies: Array.from({ length: LOBBY_COUNT }, (_, i) => view.getUint16(at(S.gWorldLobbyMaps + i * 2, 2))),
+        bossMaps: Array.from({ length: BOSS_MAP_COUNT }, (_, i) => view.getUint16(at(S.gWorldBossMaps + i * 2, 2))),
         hooks: Array.from({ length: HOOK_COUNT }, (_, i) => {
             const o = at(S.gVolumeTriggerHooks + i * SIZES.VolumeTriggerHook, SIZES.VolumeTriggerHook);
             return { actorType: view.getUint16(o + O['VolumeTriggerHook.actorType']), subtype: view.getUint8(o + O['VolumeTriggerHook.subtype']) };

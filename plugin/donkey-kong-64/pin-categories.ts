@@ -6,4 +6,6 @@ export const PIN_CATEGORIES = {
     medals: 'medals',
     coins: 'coins',
     bananas: 'bananas',
+    crowns: 'crowns',
+    keys: 'keys',
 } as const;

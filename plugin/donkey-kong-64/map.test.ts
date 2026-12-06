@@ -14,6 +14,7 @@ import { mapReader, readMapIndex, type DkMapData, type MapIndex } from './map-re
 import { mapToLocation } from './map.js';
 import { ID_SLUG, LOBBY_MAPS, MAP_COUNT, MAPS } from './maps.js';
 import { isObjectFloor, objectFloors, placer, readModelCollision, readPlacements, type ModelCollision, type Placement } from './objects.js';
+import { CROWN_FLAGS, KEY_FLAGS } from './save.js';
 
 /* ---------- hand-made bytes ---------- */
 
@@ -1102,8 +1103,6 @@ const US_GOLDEN_BANANAS = 201;
 const US_MODELS = 1700;
 /* Snide's golden banana for each level's blueprint of each kong (menu/0_main_state.c) */
 const SNIDE_PER_LEVEL_KONG = 1;
-/* the golden bananas a script hands out (races, minecarts, instrument pads and the like): a census, 2026-12-06 */
-const UNPINNED_GOLDEN = 12;
 /* the first flag of each run: blueprints (kongItemEnemyUpdate), fairies, Helm's medals, the counted models' bits and the actor list's */
 const BLUEPRINT_FLAGS = 0x1d5;
 const FAIRY_FLAGS = 0x24d;
@@ -1206,8 +1205,9 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
     /*
      * The collectibles' census: what the pins hold against what the game counts. Golden bananas:
      * each level's five a kong (DK Isles' six for Tiny) are the ones placed or won in barrels,
-     * Snide's one for the blueprint, and the ones the game hands out from a script (races,
-     * minecarts, instrument pads, the vulture and the like), which aren't pinned.
+     * Snide's one for the blueprint (given in his menu, so no pin), and the ones a script or the
+     * code hands out (races, minecarts, cutscenes, the vulture), pinned where they're won. A few
+     * any kong can take count toward no kong's five.
      */
     it('pins every collectible the save counts, each once, against the game\'s totals', () => {
         if (!tables) throw new Error('no tables');
@@ -1215,24 +1215,28 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         const of = (prefix: string) => pins.filter(x => x.p.id.startsWith(`${prefix}-`));
         const flagsOf = (prefix: string) => of(prefix).map(x => parseInt(x.p.id.slice(prefix.length + 1), 16)).sort((a, b) => a - b);
         const run = (first: number, count: number) => Array.from({ length: count }, (_, i) => first + i);
-        /* golden bananas: distinct flags, at most four a level and kong pinned, beside Snide's */
+        /* golden bananas: distinct flags; each level and kong's pins and Snide's make its count, the any-kong ones its level's rest */
         const golden = of('gb');
         expect(new Set(golden.map(x => x.p.id)).size).toBe(golden.length);
+        const LEVEL_IDS = ['jungle-japes', 'angry-aztec', 'frantic-factory', 'gloomy-galleon', 'fungi-forest', 'crystal-caves', 'creepy-castle', 'dk-isles'];
+        const KONGS = ['dk', 'diddy', 'lanky', 'tiny', 'chunky'];
         const perLevelKong = new Map<string, number>();
         for (const { map, p } of golden) {
-            const kong = /\((\w+) Kong\)$/.exec(p.label)?.[1]?.toLowerCase();
+            const kong = /\((\w+) [Kk]ong\)$/.exec(p.label)?.[1]?.toLowerCase();
+            expect([p.id, kong]).toEqual([p.id, expect.stringMatching(/^(donkey|diddy|lanky|tiny|chunky|any)$/)]);
             const key = `${collectibleWorld(tables, map)} ${kong === 'donkey' ? 'dk' : kong}`;
             perLevelKong.set(key, (perLevelKong.get(key) ?? 0) + 1);
         }
-        const LEVEL_IDS = ['jungle-japes', 'angry-aztec', 'frantic-factory', 'gloomy-galleon', 'fungi-forest', 'crystal-caves', 'creepy-castle', 'dk-isles'];
-        for (const [key, n] of perLevelKong) {
-            const [world, kong] = key.split(' ');
-            expect([key, n + SNIDE_PER_LEVEL_KONG <= goldenFor(LEVEL_IDS[Number(world)] ?? '', kong ?? '')]).toEqual([key, true]);
-        }
-        expect(perLevelKong.size).toBe(LEVEL_IDS.length * 5);
-        const total = LEVEL_IDS.reduce((n, l) => n + goldenTotal(l), 0);
-        expect(total).toBe(US_GOLDEN_BANANAS);
-        expect(golden.length + LEVEL_IDS.length * 5 * SNIDE_PER_LEVEL_KONG + UNPINNED_GOLDEN).toBe(US_GOLDEN_BANANAS);
+        LEVEL_IDS.forEach((level, world) => {
+            const anyKong = perLevelKong.get(`${world} any`) ?? 0;
+            const short = KONGS.map(kong => goldenFor(level, kong) - SNIDE_PER_LEVEL_KONG - (perLevelKong.get(`${world} ${kong}`) ?? 0));
+            expect([level, short.every(n => n >= 0), short.reduce((a, b) => a + b, 0)]).toEqual([level, true, anyKong]);
+        });
+        expect(LEVEL_IDS.reduce((n, l) => n + goldenTotal(l), 0)).toBe(US_GOLDEN_BANANAS);
+        expect(golden.length + LEVEL_IDS.length * KONGS.length * SNIDE_PER_LEVEL_KONG).toBe(US_GOLDEN_BANANAS);
+        /* every battle crown at its arena's pad, every boss key */
+        expect(flagsOf('crown')).toEqual([...CROWN_FLAGS].sort((a, b) => a - b));
+        expect(flagsOf('key')).toEqual([...KEY_FLAGS].sort((a, b) => a - b));
         /* one blueprint a level and kong, every fairy, Helm's five medals */
         expect(flagsOf('bp')).toEqual(run(BLUEPRINT_FLAGS, 40));
         expect(flagsOf('fairy')).toEqual(run(FAIRY_FLAGS, 20));

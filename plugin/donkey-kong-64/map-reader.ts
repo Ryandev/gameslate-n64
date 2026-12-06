@@ -7,6 +7,7 @@ import { exitLabels, loadingZones, type LoadingZone } from './exits.js';
 import { readGlobalTables } from './global-data.js';
 import { getMap, MAP_COUNT } from './maps.js';
 import { objectFloors, readModelCollision, readPlacements, type ModelCollision } from './objects.js';
+import { readModelScripts, readPathRewards } from './scripts.js';
 import { readActorRecords, readSpawnNodes, readVolumeTriggers } from './setup.js';
 
 /*
@@ -16,8 +17,10 @@ import { readActorRecords, readSpawnNodes, readVolumeTriggers } from './setup.js
  * (the floors), each gunzipped when the header says; effectWaterInitNodes reads the
  * water surfaces from the map file; playerLoadSpawnerAsset loads table 0x17 (the
  * spawn points); the setup, table 9, places the map's models, each a file of table 4
- * (modelSlotsLoadMap, modelSlotInitFromAsset), whose floors objects.ts reads. Tables 1, 4 and 9
- * are stored gzipped (sAssetTableCompressed), and table 0x1A's asset n is table n's unpacked
+ * (modelSlotsLoadMap, modelSlotInitFromAsset), whose floors objects.ts reads; table 0xA holds the
+ * placed models' scripts (csScriptLoad) and table 8 the map's camera paths (camInit), which
+ * scripts.ts reads for what they hand out. Tables 1, 4, 8, 9 and 0xA are stored gzipped
+ * (sAssetTableCompressed), and table 0x1A's asset n is table n's unpacked
  * sizes, a u32 per asset (assetInitTables).
  */
 
@@ -25,7 +28,9 @@ const MAP_FILES = 1;
 const WALLS = 2;
 const FLOORS = 3;
 const MODELS = 4;
+const CAMERA_PATHS = 8;
 const SETUPS = 9;
+const MODEL_SCRIPTS = 0xa;
 const SPAWN_NODES = 0x10;
 const TRIGGERS = 0x12;
 const SPAWN_POINTS = 0x17;
@@ -77,6 +82,8 @@ export function readMapIndex(rom: Uint8Array, segment: AssetSegment): MapIndex {
     const setup = unpacked(SETUPS, 'setups', 'the setup of map');
     const spawnNodes = unpacked(SPAWN_NODES, 'spawn nodes', 'the spawn nodes of map');
     const triggers = unpacked(TRIGGERS, 'triggers', 'the triggers of map');
+    const scripts = unpacked(MODEL_SCRIPTS, 'model scripts', 'the model scripts of map');
+    const cameraPaths = unpacked(CAMERA_PATHS, 'camera paths', 'the camera paths of map');
     const tables = readGlobalTables(rom);
     const maps: MapPlacements[] = [];
     const zones: LoadingZone[] = [];
@@ -87,6 +94,8 @@ export function readMapIndex(rom: Uint8Array, segment: AssetSegment): MapIndex {
             placements: readPlacements(setupBytes),
             actors: readActorRecords(setupBytes, `map ${map}'s setup`),
             spawnNodes: readSpawnNodes(spawnNodes(map, `map ${map}'s spawn nodes`), `map ${map}'s spawn nodes`),
+            scripts: readModelScripts(scripts(map, `map ${map}'s model scripts`), `map ${map}'s model scripts`),
+            pathRewards: readPathRewards(cameraPaths(map, `map ${map}'s camera paths`), `map ${map}'s camera paths`),
         });
         for (const zone of loadingZones(map, readVolumeTriggers(triggers(map, `map ${map}'s triggers`), `map ${map}'s triggers`), tables.hooks)) zones.push(zone);
     }

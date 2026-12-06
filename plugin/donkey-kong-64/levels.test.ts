@@ -107,6 +107,10 @@ describe('the levels (levels.ts)', () => {
         const rows = section?.entries.flatMap(e => e.rows ?? []) ?? [];
         expect(rows.length).toBeGreaterThan(9);
         expect(rows.filter(r => r.label !== 'Golden bananas' && /\d/.test(`${r.label} ${r.detail}`))).toEqual([]);
+        /* Snide's golden bananas, which have no pin, in every level that has golden bananas */
+        const snide = (id: string) => (entry(id).rows ?? []).filter(r => r.label === 'From Snide');
+        expect([...LEVELS, 'dk-isles'].filter(id => snide(id).length !== 1)).toEqual([]);
+        expect(snide('hideout-helm')).toEqual([]);
         /* the boss door's kong, by name */
         expect(entry('angry-aztec').rows).toContainEqual({ label: 'Boss', detail: 'Dogadon, fought as Diddy Kong, once Scoff has been fed enough coloured bananas' });
     });

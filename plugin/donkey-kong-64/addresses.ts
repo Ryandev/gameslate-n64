@@ -2,7 +2,7 @@
  * Addresses from the dk64 decompilation (commit e4e5d28), by
  * gameslate-plugin addresses dk64-addresses.json:
  * - symbols from symbol_addrs.us.txt, undefined_syms.us.txt;
- * - offsets, sizes and constants from a probe of common.h, actor.h, map.h, water.h, model.h,
+ * - offsets, sizes and constants from a probe of common.h, actor.h, map.h, water.h, model.h, cutscene.h,
  *   with CollisionStaticTri, enum SurfaceKind lifted from src/global/6AD90_collision.c,
  *   with CollisionStaticTriIn lifted from src/global/70FD0_collision_geometry.c,
  *   with ModelAssetTri, enum MapObjectKongOnly lifted from src/global/36880_model_slot.c,
@@ -11,6 +11,8 @@
  *   with FlagTableEntry4 lifted from src/global/135D30_flags.c,
  *   with VolumeTriggerAction, VolumeTriggerDef, VolumeTriggerHook lifted from src/global/1332B0_volume_trigger.c,
  *   with TagBarrelSpawnParams lifted from src/global/80150_barrels.c,
+ *   with CamSplineKeyPosLook, CamSplineKeyPos, CamPathSeg, CamZoneWeightLinks, CamZoneFixedEye, CamZoneRail, CamZoneTether, CamZoneFollowOverride, CamZoneEntryFull, enum CamPathPointType lifted from src/global/201B0_camera.c,
+ *   with enum CamPathCommand lifted from src/global/2C910.c,
  *   compiled by clang-18 --target=mips-unknown-linux-gnu -mabi=32 -fno-pic -std=gnu89 -fsigned-char -D_LANGUAGE_C -D_FINALROM -DF3DEX_GBI_2 -DTARGET_N64 -D_MIPS_SZLONG=32 -ffreestanding -nostdinc -isystem /usr/lib/llvm-18/lib/clang/18/include -Wno-everything.
  * Generated: rerun `gameslate-plugin addresses` rather than editing.
  */
@@ -46,6 +48,7 @@ export const SYMBOLS = {
     gVolumeTriggerHooks: 0x807557a0,
     gFlagRangeRewards: 0x80756024,
     gTriggerOnceFlags: 0x80755ea0,
+    gWorldBossMaps: 0x80744700,
 } as const;
 
 export const OFFSETS = {
@@ -142,6 +145,10 @@ export const OFFSETS = {
     "VolumeTriggerHook.subtype": 0x7,
     "TagBarrelSpawnParams.flagIndex": 0x8,
     "KongInventory.bananasDelivered": 0x26,
+    "CsCmd.op": 0x0,
+    "CsCmd.a": 0x2,
+    "CsCmd.b": 0x4,
+    "CsCmd.c": 0x6,
 } as const;
 
 export const SIZES = {
@@ -166,6 +173,12 @@ export const SIZES = {
     VolumeTriggerDef: 0x38,
     VolumeTriggerAction: 0xa,
     VolumeTriggerHook: 0x10,
+    CsCmd: 0x8,
+    CsCond: 0x8,
+    CamSplineKeyPosLook: 0xe,
+    CamSplineKeyPos: 0x8,
+    CamPathSeg: 0x12,
+    CamZoneEntryFull: 0x1c,
 } as const;
 
 export const CONSTANTS = {
@@ -357,4 +370,22 @@ export const CONSTANTS = {
     CS_EVENT_EXIT_CURRENT_MAP: 5,
     CS_EVENT_SAVE_AND_TRANSITION_EXTRA: 7,
     CS_EVENT_MAP_TRANSITION_FAST: 21,
+    CS_CMD_CAM_PATH_START: 37,
+    CS_CMD_CAM_GLOBAL_PATHS_SET: 110,
+    CS_CMD_PLAYER_EVENT: 73,
+    CS_CMD_SAVE_FLAG_SET: 107,
+    PLAYER_EVENT_SPARKLE_MAP_EXIT: 7,
+    CAM_POINT_FIXED_EYE: 1,
+    CAM_POINT_TETHER: 2,
+    CAM_POINT_SEGMENT: 3,
+    CAM_POINT_SPLINE_LOOK: 4,
+    CAM_POINT_SPLINE: 5,
+    CAM_POINT_ORBIT: 10,
+    CAM_POINT_SFX: 12,
+    CAM_POINT_COMMAND: 13,
+    CAM_POINT_ORBIT_SNAP: 15,
+    CAM_POINT_ORBIT_KEEP_LOOK: 16,
+    CAM_PATH_CMD_SPAWN_RESOURCE_ACTOR: 30,
+    ACTOR_CHUNKY_ROCK: 61,
+    ACTOR_ARMYDILLO: 185,
 } as const;

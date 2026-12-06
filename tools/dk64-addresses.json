@@ -9,7 +9,8 @@
     "actor.h",
     "map.h",
     "water.h",
-    "model.h"
+    "model.h",
+    "cutscene.h"
   ],
   "sourceTypes": [
     {
@@ -63,6 +64,27 @@
       "file": "src/global/80150_barrels.c",
       "types": [
         "TagBarrelSpawnParams"
+      ]
+    },
+    {
+      "file": "src/global/201B0_camera.c",
+      "types": [
+        "CamSplineKeyPosLook",
+        "CamSplineKeyPos",
+        "CamPathSeg",
+        "CamZoneWeightLinks",
+        "CamZoneFixedEye",
+        "CamZoneRail",
+        "CamZoneTether",
+        "CamZoneFollowOverride",
+        "CamZoneEntryFull",
+        "enum CamPathPointType"
+      ]
+    },
+    {
+      "file": "src/global/2C910.c",
+      "types": [
+        "enum CamPathCommand"
       ]
     }
   ],
@@ -121,7 +143,8 @@
     "gWorldRequiredKongs",
     "gVolumeTriggerHooks",
     "gFlagRangeRewards",
-    "gTriggerOnceFlags"
+    "gTriggerOnceFlags",
+    "gWorldBossMaps"
   ],
   "offsets": [
     "Actor.x",
@@ -216,7 +239,11 @@
     "VolumeTriggerHook.actorType",
     "VolumeTriggerHook.subtype",
     "TagBarrelSpawnParams.flagIndex",
-    "KongInventory.bananasDelivered"
+    "KongInventory.bananasDelivered",
+    "CsCmd.op",
+    "CsCmd.a",
+    "CsCmd.b",
+    "CsCmd.c"
   ],
   "sizes": [
     "Actor",
@@ -239,7 +266,13 @@
     "FlagTableEntry4",
     "VolumeTriggerDef",
     "VolumeTriggerAction",
-    "VolumeTriggerHook"
+    "VolumeTriggerHook",
+    "CsCmd",
+    "CsCond",
+    "CamSplineKeyPosLook",
+    "CamSplineKeyPos",
+    "CamPathSeg",
+    "CamZoneEntryFull"
   ],
   "expectSizes": {
     "Actor": "0x178",
@@ -259,7 +292,13 @@
     "VolumeTriggerAction": "0xA",
     "VolumeTriggerHook": "0x10",
     "ActorListRecord": "0x38",
-    "SpawnNodeRecord": "0x16"
+    "SpawnNodeRecord": "0x16",
+    "CsCmd": "0x8",
+    "CsCond": "0x8",
+    "CamSplineKeyPosLook": "0xE",
+    "CamSplineKeyPos": "0x8",
+    "CamPathSeg": "0x12",
+    "CamZoneEntryFull": "0x1C"
   },
   "constants": {
     "GAME_MODE_PLAY": "GAME_MODE_PLAY",
@@ -449,6 +488,24 @@
     "CS_EVENT_SAVE_AND_TRANSITION": "CS_EVENT_SAVE_AND_TRANSITION",
     "CS_EVENT_EXIT_CURRENT_MAP": "CS_EVENT_EXIT_CURRENT_MAP",
     "CS_EVENT_SAVE_AND_TRANSITION_EXTRA": "CS_EVENT_SAVE_AND_TRANSITION_EXTRA",
-    "CS_EVENT_MAP_TRANSITION_FAST": "CS_EVENT_MAP_TRANSITION_FAST"
+    "CS_EVENT_MAP_TRANSITION_FAST": "CS_EVENT_MAP_TRANSITION_FAST",
+    "CS_CMD_CAM_PATH_START": "CS_CMD_CAM_PATH_START",
+    "CS_CMD_CAM_GLOBAL_PATHS_SET": "CS_CMD_CAM_GLOBAL_PATHS_SET",
+    "CS_CMD_PLAYER_EVENT": "CS_CMD_PLAYER_EVENT",
+    "CS_CMD_SAVE_FLAG_SET": "CS_CMD_SAVE_FLAG_SET",
+    "PLAYER_EVENT_SPARKLE_MAP_EXIT": "PLAYER_EVENT_SPARKLE_MAP_EXIT",
+    "CAM_POINT_FIXED_EYE": "CAM_POINT_FIXED_EYE",
+    "CAM_POINT_TETHER": "CAM_POINT_TETHER",
+    "CAM_POINT_SEGMENT": "CAM_POINT_SEGMENT",
+    "CAM_POINT_SPLINE_LOOK": "CAM_POINT_SPLINE_LOOK",
+    "CAM_POINT_SPLINE": "CAM_POINT_SPLINE",
+    "CAM_POINT_ORBIT": "CAM_POINT_ORBIT",
+    "CAM_POINT_SFX": "CAM_POINT_SFX",
+    "CAM_POINT_COMMAND": "CAM_POINT_COMMAND",
+    "CAM_POINT_ORBIT_SNAP": "CAM_POINT_ORBIT_SNAP",
+    "CAM_POINT_ORBIT_KEEP_LOOK": "CAM_POINT_ORBIT_KEEP_LOOK",
+    "CAM_PATH_CMD_SPAWN_RESOURCE_ACTOR": "CAM_PATH_CMD_SPAWN_RESOURCE_ACTOR",
+    "ACTOR_CHUNKY_ROCK": "ACTOR_CHUNKY_ROCK",
+    "ACTOR_ARMYDILLO": "ACTOR_ARMYDILLO"
   }
 }

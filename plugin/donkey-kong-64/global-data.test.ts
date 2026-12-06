@@ -50,6 +50,10 @@ const TABLES = dataWith((at, v) => {
     v.setUint8(at(S.gMapHubWorldIndex) + 0x26, 1);
     v.setUint16(at(S.gWorldLobbyMaps), 0xa9);
     v.setUint16(at(S.gWorldLobbyMaps) + 8 * 2, 0xaa);
+    v.setUint16(at(S.gWorldBossMaps), 0x08);
+    v.setUint16(at(S.gWorldBossMaps) + 7 * 2, 0xcb);
+    /* the word past the table: not a boss map */
+    v.setUint16(at(S.gWorldBossMaps) + 8 * 2, 0x99);
     v.setUint16(at(S.gVolumeTriggerHooks) + 3 * SIZES.VolumeTriggerHook + O['VolumeTriggerHook.actorType'], 12);
     v.setUint8(at(S.gVolumeTriggerHooks) + 3 * SIZES.VolumeTriggerHook + O['VolumeTriggerHook.subtype'], 5);
     v.setUint16(at(S.gSpawnEntryTable) + 200 * SIZES.SpawnEntry + O['SpawnEntry.actorType'], 241);
@@ -84,6 +88,7 @@ describe("the global segment's data (global-data.ts)", () => {
         expect(tables.mapWorld).toHaveLength(221);
         expect(tables.mapWorld[0x26]).toBe(1);
         expect(tables.lobbies).toEqual([0xa9, 0, 0, 0, 0, 0, 0, 0, 0xaa]);
+        expect(tables.bossMaps).toEqual([0x08, 0, 0, 0, 0, 0, 0, 0xcb]);
         expect(tables.hooks).toHaveLength(39);
         expect(tables.hooks[3]).toEqual({ actorType: 12, subtype: 5 });
         expect(tables.spawnEntryType(200)).toBe(241);

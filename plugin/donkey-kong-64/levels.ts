@@ -175,6 +175,8 @@ function revealOf(level: string): { revealWhen?: Condition } {
     return { revealWhen: { counter: `gb-${level}`, gte: 1 } };
 }
 
+const SNIDE_ROW = "One golden banana a kong: turn in that kong's blueprint from this level at Snide's HQ. The map has no pin for it."
+
 /** Per level: its golden bananas, who is freed there, and the boss and who fights it. */
 export const LEVEL_REFERENCE: ReferenceSection = {
     id: 'levels',
@@ -184,6 +186,8 @@ export const LEVEL_REFERENCE: ReferenceSection = {
         const g = guideOf(level.id);
         const rows = [
             { label: 'Golden bananas', detail: level.id === 'hideout-helm' ? 'None: five banana medals instead, one a kong' : `${goldenTotal(level.id)}, ${level.id === 'dk-isles' ? 'five a kong and one more for Tiny' : 'five a kong'}` },
+            /* Snide's bananas are the only ones with no place on the map (menu/0_main_state.c): the list says where they are */
+            ...(level.id === 'hideout-helm' ? [] : [{ label: 'From Snide', detail: SNIDE_ROW }]),
             ...(g.freed ? [{ label: 'Freed here', detail: g.freed }] : []),
             ...(g.boss ? [{ label: 'Boss', detail: `${g.boss.name}, fought as ${kongNameOf(g.boss.kong)}, once Scoff has been fed enough coloured bananas` }] : []),
         ];
