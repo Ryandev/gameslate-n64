@@ -1,7 +1,7 @@
 /*
  * Addresses from the sm64 decompilation (commit 9921382), by
  * gameslate-plugin addresses sm64-addresses.json:
- * - symbols from build/us/sm64.us.map;
+ * - symbols from build/us/sm64.us.map, build/us/bin/segment2.elf.map;
  * - offsets, sizes and constants from a probe of ultra64.h, types.h, sm64.h, course_table.h, game/area.h, game/level_update.h, game/save_file.h, game/camera.h, level_table.h, object_fields.h, object_constants.h, game/object_list_processor.h, game/memory.h, macro_presets.h,
  *   compiled by clang-18 --target=mips-unknown-linux-gnu -mabi=32 -fno-pic -std=gnu89 -D_LANGUAGE_C -D_MIPS_SZLONG=32 -DVERSION_US=1 -DF3D_OLD=1 -D_FINALROM=1 -DTARGET_N64=1 -DNON_MATCHING=1 -DAVOID_UB=1 -ffreestanding -nostdinc -isystem /usr/lib/llvm-18/lib/clang/18/include -Wno-everything.
  * Generated: rerun `gameslate-plugin addresses` rather than editing.
@@ -111,6 +111,25 @@ export const SYMBOLS = {
     bhv_ttc_2d_rotator_init: 0x80307c88,
     bhv_horizontal_grindel_init: 0x8030e14c,
     bhv_swing_platform_init: 0x8031326c,
+    bhvRedCoin: 0x13003eac,
+    bhvStar: 0x13003e3c,
+    bhvHiddenRedCoinStar: 0x13003e8c,
+    bhvBowserCourseRedCoinStar: 0x13003ee4,
+    bhvHiddenStar: 0x13003efc,
+    bhvHiddenStarTrigger: 0x13003f1c,
+    bhvExclamationBox: 0x13002250,
+    bhv1Up: 0x1300407c,
+    bhv1UpWalking: 0x13003fdc,
+    bhv1UpRunningAway: 0x13004010,
+    bhv1UpSliding: 0x13004044,
+    bhv1UpJumpOnApproach: 0x130040b4,
+    bhvHidden1Up: 0x130040ec,
+    bhvHidden1UpInPoleSpawner: 0x130041a4,
+    bhvCannonClosed: 0x13003274,
+    bhvWarpPipe: 0x130007a0,
+    bhvStarDoor: 0x13000000,
+    bhvDoor: 0x13000b0c,
+    seg2_act_name_table: 0x201192c,
 } as const;
 
 export const OFFSETS = {
@@ -141,6 +160,8 @@ export const OFFSETS = {
     "struct Object.oPosZ": 0xa8,
     "struct Object.oFaceAngleYaw": 0xd4,
     "struct Object.oBhvParams2ndByte": 0x144,
+    "struct Area.index": 0x0,
+    "struct Area.macroObjects": 0x10,
 } as const;
 
 export const SIZES = {
@@ -149,6 +170,7 @@ export const SIZES = {
     "struct SaveFile": 0x38,
     "struct SaveBuffer": 0x200,
     "struct Object": 0x260,
+    "struct Area": 0x3c,
 } as const;
 
 export const CONSTANTS = {
@@ -200,4 +222,27 @@ export const CONSTANTS = {
     PYRAMID_WALL_BP_POSITION_MIDDLE: 1,
     PYRAMID_WALL_BP_POSITION_LOW: 2,
     macro_count: 366,
+    EXCLAMATION_BOX_BP_WING_CAP: 0,
+    EXCLAMATION_BOX_BP_METAL_CAP: 1,
+    EXCLAMATION_BOX_BP_VANISH_CAP: 2,
+    EXCLAMATION_BOX_BP_KOOPA_SHELL: 3,
+    EXCLAMATION_BOX_BP_ONE_COIN: 4,
+    EXCLAMATION_BOX_BP_THREE_COINS: 5,
+    EXCLAMATION_BOX_BP_TEN_COINS: 6,
+    EXCLAMATION_BOX_BP_1UP_WALKING: 7,
+    EXCLAMATION_BOX_BP_1UP_RUNNING_AWAY: 9,
+    EXCLAMATION_BOX_BP_STAR_ACT_1: 8,
+    EXCLAMATION_BOX_BP_STAR_ACT_2: 10,
+    EXCLAMATION_BOX_BP_STAR_ACT_3: 11,
+    EXCLAMATION_BOX_BP_STAR_ACT_4: 12,
+    EXCLAMATION_BOX_BP_STAR_ACT_5: 13,
+    EXCLAMATION_BOX_BP_STAR_ACT_6: 14,
+    STAR_INDEX_ACT_1: 0,
+    STAR_INDEX_ACT_2: 1,
+    STAR_INDEX_ACT_3: 2,
+    STAR_INDEX_ACT_4: 3,
+    STAR_INDEX_ACT_5: 4,
+    STAR_INDEX_ACT_6: 5,
+    macro_red_coin: 4,
+    macro_hidden_star_trigger: 14,
 } as const;

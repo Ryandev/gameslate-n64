@@ -159,7 +159,7 @@ function behaviours(...scripts: number[][]): Uint8Array {
     scripts.forEach((s, i) => out.set(words32(...s), i * 0x100));
     return out;
 }
-const placed = (behaviour = 0x13000000, param2 = 0, angles: Vec3 = [0, DEG_90, 0]): Placement => ({ behaviour, position: [100, 200, 300], angles, param2 });
+const placed = (behaviour = 0x13000000, param2 = 0, angles: Vec3 = [0, DEG_90, 0]): Placement => ({ behaviour, position: [100, 200, 300], angles, param1: 0, param2, acts: 0x3f });
 /* a floor 50 below wherever DROP_TO_FLOOR probes from (200 above the object) */
 const probes: Vec3[] = [];
 const floorBelow = (x: number, y: number, z: number) => {
@@ -285,15 +285,15 @@ const macro = (preset: number, rotation: number, x: number, y: number, z: number
 describe('macro objects (spawn_macro_objects)', () => {
     it("spawns each with its preset's behaviour, its rotation as a yaw, and its parameter's low byte as the second", () => {
         expect(macroPlacements(words16(...macro(0, 0x40, 1, 2, 3, 0x0005), ...macro(1, 0, 4, 5, 6, 0x0305), -1), MACRO_PRESETS)).toEqual([
-            { behaviour: 0x13000000, position: [1, 2, 3], angles: [0, 0x4000, 0], param2: 5 },
-            /* a preset with a param replaces the low byte */
-            { behaviour: 0x13000100, position: [4, 5, 6], angles: [0, 0, 0], param2: 2 },
+            { behaviour: 0x13000000, position: [1, 2, 3], angles: [0, 0x4000, 0], param1: 0, param2: 5, acts: 0x3f },
+            /* a preset with a param replaces the low byte; the high byte never reaches oBhvParams' top byte */
+            { behaviour: 0x13000100, position: [4, 5, 6], angles: [0, 0, 0], param1: 0, param2: 2, acts: 0x3f },
         ]);
     });
 
     it('skips one already killed (RESPAWN_INFO_DONT_RESPAWN in the high byte), and stops at a preset below 31', () => {
         expect(macroPlacements(words16(...macro(0, 0, 1, 2, 3, 0xff00), ...macro(0, 0, 7, 8, 9, 0), 0x001e, 0, 0, 0, 0, ...macro(0, 0, 1, 1, 1, 0), -1), MACRO_PRESETS)).toEqual([
-            { behaviour: 0x13000000, position: [7, 8, 9], angles: [0, 0, 0], param2: 0 },
+            { behaviour: 0x13000000, position: [7, 8, 9], angles: [0, 0, 0], param1: 0, param2: 0, acts: 0x3f },
         ]);
     });
 
@@ -322,18 +322,29 @@ describe('macro objects (spawn_macro_objects)', () => {
 
 describe('special objects (spawn_special_objects)', () => {
     const presets: SpecialPresets = {
-        types: new Map([[0, 1], [5, 1], [0xff, 0]]),
-        behaviours: new Map([[0, 0], [5, 0x13000100], [0xff, 0]]),
+        types: new Map([[0, 1], [5, 1], [6, 2], [7, 4], [0xff, 0]]),
+        behaviours: new Map([[0, 0], [5, 0x13000100], [6, 0x13000200], [7, 0x13000300], [0xff, 0]]),
+        defParams: new Map([[0, 0], [5, 9], [6, 9], [7, 3], [0xff, 0]]),
         at: 0,
     };
 
     it('spawns each with its preset behaviour, turned by its rotation, and none for a null preset', () => {
-        expect(specialPlacements([{ preset: 5, position: [1, 2, 3], rotation: 0x80 }, { preset: 0, position: [0, 0, 0], rotation: 0 }], presets)).toEqual([
-            { behaviour: 0x13000100, position: [1, 2, 3], angles: [0, -0x8000, 0], param2: 0 },
+        expect(specialPlacements([{ preset: 5, position: [1, 2, 3], rotation: 0x80, params: 0 }, { preset: 0, position: [0, 0, 0], rotation: 0, params: 0 }], presets)).toEqual([
+            { behaviour: 0x13000100, position: [1, 2, 3], angles: [0, -0x8000, 0], param1: 0, param2: 0, acts: 0x3f },
         ]);
     });
 
+    /* SPTYPE_PARAMS_AND_YROT: oBhvParams = params << 16; SPTYPE_DEF_PARAM_AND_YROT: defParam << 24 */
+    it("takes the first parameter from a type 2's params word and a type 4's defParam, and no other type's", () => {
+        const objects = [
+            { preset: 6, position: [0, 0, 0] as const, rotation: 0, params: 0x0a0b },
+            { preset: 7, position: [0, 0, 0] as const, rotation: 0, params: 0 },
+            { preset: 5, position: [0, 0, 0] as const, rotation: 0, params: 0x0a0b },
+        ];
+        expect(specialPlacements(objects, presets).map(p => p.param1)).toEqual([0x0a, 3, 0]);
+    });
+
     it('refuses a preset the table lacks', () => {
-        expect(() => specialPlacements([{ preset: 9, position: [0, 0, 0], rotation: 0 }], presets)).toThrow(/preset 0x9 is not in the table/);
+        expect(() => specialPlacements([{ preset: 9, position: [0, 0, 0], rotation: 0, params: 0 }], presets)).toThrow(/preset 0x9 is not in the table/);
     });
 });

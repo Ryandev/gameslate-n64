@@ -103,3 +103,10 @@ export function roomOf(level: number, area: number): number {
         throw new Error(`Super Mario 64 area ${area} is not 0..${AREAS_PER_LEVEL - 1}`);
     return level * AREAS_PER_LEVEL + area;
 }
+
+/**
+ * The flag the reader sets, while Mario is in a room, for each red coin and secret a macro object
+ * places there: whether it has been taken this visit. The macro list entry is the object's
+ * identity (spawn_macro_objects keeps it as the object's respawnInfo), and its position names it.
+ */
+export const takenFlag = (room: number, x: number, y: number, z: number) => `taken_${room}_${x}_${y}_${z}`;

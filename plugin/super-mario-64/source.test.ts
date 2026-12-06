@@ -26,6 +26,7 @@ const RAW: Sm64Raw = {
     mario: { flags: 0, x: 100, y: 200, z: -300, yaw: 0x4000, coins: 12, stars: 3, lives: 4, health: 0x880, },
     save: NO_STARS,
     pool: null,
+    taken: null,
 };
 
 const withStars = (course: number, bits: number) => ({
@@ -153,8 +154,8 @@ describe('the Super Mario 64 pack', () => {
             'Bob-omb Battlefield',
             '6 of 120 stars saved',
             'power 8/8, 4 lives, 12 coins',
-            'act 2: Footrace with Koopa the Quick',
-            'stars still to get here: Big Bob-omb on the Summit',
+            'act 2',
+            'stars still to get here: Star 1',
         ]);
     });
 
@@ -502,5 +503,91 @@ describe('Super Mario 64 object pool in memory', () => {
         c.write(S.sSegmentTable + BEHAVIOUR_SEGMENT * 4, 4, 0);
         c.write(S.gCurrDemoInput, 4, 0x80300000);
         expect(sm64Source.createSession(c.memory)?.poll()).toMatchObject({ phase: 'menu' });
+    });
+});
+
+describe('Super Mario 64 red coins and secrets taken this visit', () => {
+    const AREA = 'struct Area';
+    const AREA_AT = 0x80300000;
+    const LIST_AT = 0x80310000;
+    /* a macro list entry: the preset id + 31 in the low 9 bits, x, y, z, params */
+    const entry = (preset: number, [x, y, z]: readonly [number, number, number], params: number) => [preset + 31, x, y, z, params];
+    const OTHER_PRESET = 0;
+
+    function withList(c: ReturnType<typeof inLevel>, words: number[], area = 1) {
+        c.write(S.gCurrentArea, 4, AREA_AT);
+        c.write(AREA_AT + O[`${AREA}.index`], 1, area);
+        c.write(AREA_AT + O[`${AREA}.macroObjects`], 4, LIST_AT);
+        words.forEach((w, i) => c.write(LIST_AT + i * 2, 2, w));
+    }
+
+    it("reads each red coin and secret of Mario's area, taken once its entry's high params byte is RESPAWN_INFO_DONT_RESPAWN", () => {
+        const c = inLevel();
+        withList(c, [
+            ...entry(C.macro_red_coin, [100, 200, -300], 0xff00),
+            ...entry(C.macro_red_coin, [-5, 0, 7], 0x0000),
+            ...entry(OTHER_PRESET, [1, 1, 1], 0xff00),
+            /* a partly set high byte is not the game's mark */
+            ...entry(C.macro_hidden_star_trigger, [9, 9, 9], 0x7f00),
+            -1,
+            ...entry(C.macro_red_coin, [8, 8, 8], 0xff00),
+        ]);
+        const flags = sm64Source.createSession(c.memory)?.poll()?.flags ?? {};
+        expect(Object.entries(flags).filter(([id]) => id.startsWith('taken_'))).toEqual([
+            ['taken_73_100_200_-300', true],
+            ['taken_73_-5_0_7', false],
+            ['taken_73_9_9_9', false],
+        ]);
+    });
+
+    it('reads a list longer than one read, and stops at a preset id below 31', () => {
+        const c = inLevel();
+        const coins = Array.from({ length: 70 }, (_, i) => entry(C.macro_red_coin, [i, 0, 0], i === 69 ? 0xff00 : 0)).flat();
+        withList(c, [...coins, 30, 0, 0, 0, 0, ...entry(C.macro_red_coin, [-1, -1, -1], 0)]);
+        const flags = sm64Source.createSession(c.memory)?.poll()?.flags ?? {};
+        const taken = Object.keys(flags).filter(id => id.startsWith('taken_'));
+        expect(taken).toHaveLength(70);
+        expect(flags.taken_73_69_0_0).toBe(true);
+    });
+
+    it.each([
+        ['between areas (no gCurrentArea)', (c: ReturnType<typeof inLevel>) => c.write(S.gCurrentArea, 4, 0)],
+        ['while gCurrentArea is another area than gCurrAreaIndex', (c: ReturnType<typeof inLevel>) => c.write(AREA_AT + O[`${AREA}.index`], 1, 2)],
+        ['in the attract demo', (c: ReturnType<typeof inLevel>) => c.write(S.gCurrDemoInput, 4, 0x80300000)],
+    ])('leaves them untracked %s', (_, change) => {
+        const c = inLevel();
+        withList(c, [...entry(C.macro_red_coin, [1, 2, 3], 0xff00), -1]);
+        change(c);
+        const flags = sm64Source.createSession(c.memory)?.poll()?.flags ?? {};
+        expect(Object.keys(flags).filter(id => id.startsWith('taken_'))).toEqual([]);
+    });
+
+    it('leaves them all untracked when a later read of the list fails, not only the coins it holds', () => {
+        const c = inLevel();
+        withList(c, [...Array.from({ length: 70 }, (_, i) => entry(C.macro_red_coin, [i, 0, 0], 0xff00)).flat(), -1]);
+        /* the second read of 64 entries, 10 bytes each */
+        const second = BigInt(LIST_AT + 64 * 10);
+        const memory = { ...c.memory, read: (address: bigint, n: number) => (address === second ? null : c.memory.read(address, n)) };
+        const flags = sm64Source.createSession(memory)?.poll()?.flags ?? {};
+        expect(Object.keys(flags).filter(id => id.startsWith('taken_'))).toEqual([]);
+    });
+
+    it('refuses a list with no end', () => {
+        const c = inLevel();
+        withList(c, Array.from({ length: 2048 }, (_, i) => entry(OTHER_PRESET, [i, 0, 0], 0)).flat());
+        expect(() => sm64Source.createSession(c.memory)?.poll()).toThrow(/has no end in 2048 entries/);
+    });
+
+    it('reports nothing taken in an area with no macro list', () => {
+        const c = inLevel();
+        withList(c, []);
+        c.write(AREA_AT + O[`${AREA}.macroObjects`], 4, 0);
+        expect(Object.keys(sm64Source.createSession(c.memory)?.poll()?.flags ?? {}).filter(id => id.startsWith('taken_'))).toEqual([]);
+    });
+
+    it('names them by room, and only in play', () => {
+        const taken = [{ x: 1, y: 2, z: 3, taken: true }];
+        expect(sm64State({ ...RAW, areaIndex: 2, taken }, 0).flags).toHaveProperty('taken_74_1_2_3', true);
+        expect(sm64State({ ...RAW, inLevel: false, taken }, 0).flags).not.toHaveProperty('taken_73_1_2_3');
     });
 });

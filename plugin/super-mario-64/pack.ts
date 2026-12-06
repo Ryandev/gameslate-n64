@@ -1,4 +1,5 @@
 import type { CatalogueMission, GamePack } from '@gameslate/sdk';
+import { PIN_CATEGORIES } from './pin-categories.js';
 import { GAME_ID, MAX_WEDGES, type Sm64SaveFlag } from './source.js';
 import { CASTLE_STARS, castleStarFlag, SM64_COURSES, starFlag, TOTAL_STARS } from './stars.js';
 
@@ -118,6 +119,18 @@ export const sm64Pack: GamePack = {
             },
         ],
         pinRules: [],
+        /* stars and secrets are what a course asks the player to find, so they wait to be shown;
+         * a star's card names it and leaves how it appears to the AI */
+        pinCategories: [
+            { id: PIN_CATEGORIES.redCoins, label: 'Red coins', shownByDefault: true, icon: 'bonus', cardSentences: 2 },
+            { id: PIN_CATEGORIES.stars, label: 'Power Stars', shownByDefault: false, icon: 'item', cardSentences: 1 },
+            { id: PIN_CATEGORIES.secrets, label: 'Secrets', shownByDefault: false, icon: 'secret', cardSentences: 1 },
+            { id: PIN_CATEGORIES.oneUps, label: '1-up mushrooms', shownByDefault: true, icon: 'health', cardSentences: 1 },
+            { id: PIN_CATEGORIES.boxes, label: '! boxes', shownByDefault: true, icon: 'powerup', cardSentences: 2 },
+            { id: PIN_CATEGORIES.cannons, label: 'Cannons', shownByDefault: true, icon: 'switch', cardSentences: 2 },
+            { id: PIN_CATEGORIES.pipes, label: 'Warp pipes', shownByDefault: true, icon: 'door', cardSentences: 1 },
+            { id: PIN_CATEGORIES.starDoors, label: 'Star doors', shownByDefault: true, icon: 'door', cardSentences: 1 },
+        ],
     },
     describeState: state => {
         const c = state.counters ?? {};
@@ -129,7 +142,7 @@ export const sm64Pack: GamePack = {
         return [
             ...facts,
             `power ${c.wedges ?? '?'}/8, ${c.lives ?? '?'} lives, ${c.coins ?? '?'} coins`,
-            ...(c.act !== undefined && course ? [`act ${c.act}: ${course.stars[c.act - 1] ?? '?'}`] : []),
+            ...(c.act !== undefined && course ? [`act ${c.act}`] : []),
             ...(course && missing.length > 0 ? [`stars still to get here: ${missing.join('; ')}`] : []),
             ...(['wing', 'metal', 'vanish'].filter(cap => state.flags[`${cap}CapOn`]).map(cap => `wearing the ${cap} cap`)),
         ];

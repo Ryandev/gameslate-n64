@@ -1,7 +1,7 @@
 /*! Derived from n64decomp/sm64 (CC0 1.0, n64decomp contributors) */
 import { CONSTANTS as C, SYMBOLS as S } from './addresses.js';
 import { HAS_FORCE, isSurfaceType, LOAD, surfaceKind, type SpecialObject, type Surface, type Vec3 } from './collision.js';
-import { resolve, type Placement, type Segments, type Sm64Area } from './level-script.js';
+import { ACT_BITS, resolve, type Placement, type Segments, type Sm64Area } from './level-script.js';
 import type { MacroPreset, SpecialPresets } from './special-presets.js';
 
 /*
@@ -184,19 +184,30 @@ export function macroPlacements(bytes: Uint8Array, presets: readonly MacroPreset
             behaviour: preset.behaviour,
             position: [word(i + 1), word(i + 2), word(i + 3)],
             angles: [0, convertRotation(rotation), 0],
+            /* oBhvParams = ((params & 0xFF) << 16) + (params & 0xFF00): its top byte stays 0 */
+            param1: 0,
             param2: params & BYTE,
+            acts: ACT_BITS,
         });
     }
     return placed;
 }
 
+/* spawn_special_objects: these types spawn with spawn_macro_abs_yrot_2params and _param1 */
+const SPTYPE_PARAMS_AND_YROT = 2;
+const SPTYPE_DEF_PARAM_AND_YROT = 4;
+
 /** The objects an area's special objects spawn (spawn_special_objects): a null preset spawns none. */
 export function specialPlacements(specials: readonly SpecialObject[], presets: SpecialPresets): Placement[] {
     return specials.flatMap(o => {
         const behaviour = presets.behaviours.get(o.preset);
-        if (behaviour === undefined) throw new Error(`special object preset 0x${o.preset.toString(16)} is not in the table`);
-        /* spawn_macro_abs_yrot_2params and _param1 set oBhvParams, never oBhvParams2ndByte */
-        return behaviour === 0 ? [] : [{ behaviour, position: o.position, angles: [0, convertRotation(o.rotation), 0], param2: 0 }];
+        const type = presets.types.get(o.preset);
+        const defParam = presets.defParams.get(o.preset);
+        if (behaviour === undefined || type === undefined || defParam === undefined) throw new Error(`special object preset 0x${o.preset.toString(16)} is not in the table`);
+        /* spawn_macro_abs_yrot_2params sets oBhvParams to params << 16, _param1 to the preset's
+         * defParam << 24; neither sets oBhvParams2ndByte */
+        const param1 = type === SPTYPE_DEF_PARAM_AND_YROT ? defParam : type === SPTYPE_PARAMS_AND_YROT ? (o.params >>> 8) & BYTE : 0;
+        return behaviour === 0 ? [] : [{ behaviour, position: o.position, angles: [0, convertRotation(o.rotation), 0], param1, param2: 0, acts: ACT_BITS }];
     });
 }
 

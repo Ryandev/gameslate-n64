@@ -35,6 +35,7 @@ const CMD = {
     JUMP_IF: 0x0c,
     LOAD_RAW: 0x17,
     LOAD_MIO0: 0x18,
+    LOAD_MIO0_TEXTURE: 0x1a,
     AREA: 0x1f,
     END_AREA: 0x20,
     OBJECT: 0x24,
@@ -81,7 +82,10 @@ const HALF_TURN_DEG = 180;
 const BYTE = 0xff;
 /* level_cmd_place_object: acts 1..6 test bits 0..5 (1 << (gCurrActNum - 1)), so an object with
  * none of them set is placed in no act */
-const ACT_BITS = 0x3f;
+export const ACT_BITS = 0x3f;
+/* OBJECT's acts byte (level_commands.h), which level_cmd_place_object reads as every act, the
+ * sixth included: (acts & 1 << (act - 1)) || acts == 0x1F */
+const ALL_ACTS = 0x1f;
 /* spawn_objects_from_info: a behaviour parameter whose third byte is RESPAWN_INFO_DONT_RESPAWN
  * marks an object already killed or collected, which isn't spawned */
 const DONT_RESPAWN_MASK = C.RESPAWN_INFO_DONT_RESPAWN << 8;
@@ -96,12 +100,18 @@ export interface Placement {
     position: readonly [number, number, number];
     /** pitch, yaw and roll in s16 angle units (0x10000 a turn) */
     angles: readonly [number, number, number];
+    /** oBhvParams >> 24 (oBhvParams1stByte) */
+    param1: number;
     /** oBhvParams2ndByte */
     param2: number;
+    /** the acts it is placed in: bit n - 1 for act n (OBJECT_WITH_ACTS), all six for the rest */
+    acts: number;
 }
 
 export interface Sm64Area {
     index: number;
+    /** the area's geo layout (AREA), a segmented address */
+    geo: number;
     /** the area's collision data (TERRAIN), from its start to the end of its segment */
     collision: Uint8Array;
     /** the objects its OBJECT commands place in some act and that spawn on a fresh load */
@@ -201,8 +211,8 @@ export function levelScripts(rom: Rom, levels: ReadonlySet<number>): Map<number,
         if (visited.has(address)) return;
         visited.add(address);
         for (const { op, view } of commands(resolve(segments, address), `script ${hex(address)}`)) {
-            if ((op === CMD.LOAD_RAW || op === CMD.LOAD_MIO0) && found.size > 0) throw new Error(`script ${hex(address)} loads a segment after the level table`);
-            if (op === CMD.LOAD_RAW || op === CMD.LOAD_MIO0) shared.set(view.getUint16(2), loadSegment(rom, op, view));
+            if (LOADS.has(op) && found.size > 0) throw new Error(`script ${hex(address)} loads a segment after the level table`);
+            if (LOADS.has(op)) shared.set(view.getUint16(2), loadSegment(rom, op, view));
             if (op === CMD.JUMP_LINK && segmentOf(view.getUint32(4)) === SCRIPTS_SEGMENT) walk(view.getUint32(4));
             if (op === CMD.JUMP_IF && view.getUint8(2) === OP_EQ) {
                 const level = view.getInt32(4);
@@ -227,10 +237,12 @@ function levelExecute(rom: Rom, bytes: Uint8Array, shared: Segments): LevelScrip
     return { segment: romRange(rom, view.getUint32(4), view.getUint32(8)), entry: view.getUint32(12), shared };
 }
 
-/* LOAD_RAW / LOAD_MIO0(segment, ROM start, end) */
+/* LOAD_RAW / LOAD_MIO0 / LOAD_MIO0_TEXTURE(segment, ROM start, end): the texture load unpacks
+ * MIO0 too (level_cmd_load_mio0_texture), into a buffer of its own */
+const LOADS: ReadonlySet<number> = new Set([CMD.LOAD_RAW, CMD.LOAD_MIO0, CMD.LOAD_MIO0_TEXTURE]);
 const loadSegment = (rom: Rom, op: number, view: DataView) => {
     const bytes = romRange(rom, view.getUint32(4), view.getUint32(8));
-    return op === CMD.LOAD_MIO0 ? mio0Decode(bytes) : bytes;
+    return op === CMD.LOAD_RAW ? bytes : mio0Decode(bytes);
 };
 
 /* OBJECT_WITH_ACTS: placed in no act, or already killed, it never spawns */
@@ -244,7 +256,9 @@ function placementOf(view: DataView): Placement | null {
         behaviour: view.getUint32(20),
         position: [view.getInt16(4), view.getInt16(6), view.getInt16(8)],
         angles: [angle(10), angle(12), angle(14)],
+        param1: param >>> 24,
         param2: (param >>> 16) & BYTE,
+        acts: acts === ALL_ACTS ? ACT_BITS : acts & ACT_BITS,
     };
 }
 
@@ -257,6 +271,7 @@ export function readLevel(rom: Rom, script: LevelScript): Sm64LevelData {
     let macroObjects: Uint8Array | null = null;
     let start: Sm64LevelData['start'] = null;
     let open: number | null = null;
+    let geo = 0;
     const visited = new Set<number>();
     const walk = (address: number) => {
         if (visited.has(address)) return;
@@ -264,10 +279,11 @@ export function readLevel(rom: Rom, script: LevelScript): Sm64LevelData {
         const what = `level script ${hex(address)}`;
         for (const { op, at, view } of commands(resolve(segments, address), what)) {
             if (UNFOLLOWED.has(op)) throw new Error(`${what}: command ${hex(op)} at offset ${hex(at)} changes the script's flow, which this reader doesn't follow`);
-            if (op === CMD.LOAD_RAW || op === CMD.LOAD_MIO0) segments.set(view.getUint16(2), loadSegment(rom, op, view));
+            if (LOADS.has(op)) segments.set(view.getUint16(2), loadSegment(rom, op, view));
             else if (op === CMD.AREA) {
                 if (open !== null) throw new Error(`${what}: area ${view.getUint8(2)} starts inside area ${open}`);
                 open = view.getUint8(2);
+                geo = view.getUint32(4);
                 [objects, macroObjects] = [[], null];
             } else if (op === CMD.END_AREA) {
                 const ended = open;
@@ -280,7 +296,7 @@ export function readLevel(rom: Rom, script: LevelScript): Sm64LevelData {
                 const index = open;
                 if (index === null) throw new Error(`${what}: TERRAIN outside an area`);
                 if (areas.some(a => a.index === index)) throw new Error(`${what}: area ${index} has two TERRAINs`);
-                areas.push({ index, collision: resolve(segments, view.getUint32(4)), objects: [], macroObjects: null });
+                areas.push({ index, geo, collision: resolve(segments, view.getUint32(4)), objects: [], macroObjects: null });
             } else if (op === CMD.OBJECT || op === CMD.MACRO_OBJECTS) {
                 /* gathered afresh at each AREA, so those outside an area, which the game ignores
                  * (sCurrAreaIndex is -1), are dropped */

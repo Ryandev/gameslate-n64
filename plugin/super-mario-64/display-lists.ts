@@ -1,0 +1,384 @@
+/*! Derived from n64decomp/sm64 (CC0 1.0, n64decomp contributors) */
+import { resolve, type Segments } from './level-script.js';
+import type { Vec3 } from './collision.js';
+
+/*
+ * What an area looks like from above, for the map's colours: the triangles of the display lists
+ * its geo layout draws, each with the mean colour of the texture it is drawn with. Written from
+ * the decomp's geo_layout.c and the Fast3D command encodings its levels are built with (the
+ * US ROM is F3D_OLD), not ported.
+ *
+ * The geo layout (src/engine/geo_layout.c): commands of fixed lengths, some longer by a flag;
+ * GEO_BRANCH_AND_LINK and GEO_BRANCH with type 1 call another layout, GEO_BRANCH with type 0
+ * jumps, GEO_RETURN and GEO_END return. GEO_OPEN_NODE hangs what follows under the last node
+ * made at its depth, GEO_CLOSE_NODE goes back up. GEO_DISPLAY_LIST (0x15) draws a list where the
+ * node sits, on the layer its parameter names; GEO_SCALE (0x1D) scales what hangs under it, and
+ * its own list, by param / 65536 (Tiny-Huge Island's tiny island is its huge one at 0.3); a list
+ * under a node that moves or turns its children (0x10..0x14, 0x1C) is left out and counted, as
+ * are the lists those nodes carry themselves.
+ *
+ * A display list: 8-byte commands. G_VTX loads n vertices (16 bytes each: x, y, z, flag, s, t,
+ * then a colour or a normal) into a 16-entry buffer from v0; G_TRI1 draws three of them (index
+ * × 10); G_DL calls (0) or jumps to (1) another list; G_ENDDL returns. The texture a triangle is
+ * drawn with is the image last loaded into TMEM (G_SETTIMG then G_LOADBLOCK or G_LOADTILE), read
+ * in the format and size of the render tile (G_SETTILE, G_SETTILESIZE of tile 0), while
+ * G_TEXTURE has texturing on. Without a texture a triangle takes its shade: with G_LIGHTING on
+ * (init_rcp turns it on) the lights' colours (G_MOVEMEM's light 1 and 2), else the mean of its
+ * vertex colours.
+ */
+
+export type Rgb = readonly [number, number, number];
+
+export interface VisualTriangle {
+    corners: readonly [Vec3, Vec3, Vec3];
+    /** the colour it is drawn in, before lighting and fog */
+    colour: Rgb;
+}
+
+export interface AreaLook {
+    triangles: VisualTriangle[];
+}
+
+const hex = (n: number) => `0x${n.toString(16)}`;
+const view = (bytes: Uint8Array) => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+
+/* geo commands: their length in bytes; the flagged ones grow by 4 with a display list (0x80) */
+const GEO_BYTES: ReadonlyMap<number, number> = new Map([
+    [0x00, 8], [0x01, 4], [0x02, 8], [0x03, 4], [0x04, 4], [0x05, 4], [0x06, 4], [0x07, 4],
+    [0x08, 12], [0x09, 4], [0x0b, 4], [0x0c, 4], [0x0d, 8], [0x0e, 8], [0x0f, 20],
+    [0x11, 8], [0x12, 8], [0x13, 12], [0x14, 8], [0x15, 8], [0x16, 8], [0x17, 4], [0x18, 8],
+    [0x19, 8], [0x1a, 8], [0x1b, 4], [0x1c, 12], [0x1d, 8], [0x1e, 8], [0x1f, 16], [0x20, 4],
+]);
+const GEO = { CALL: 0x00, END: 0x01, BRANCH: 0x02, RETURN: 0x03, OPEN: 0x04, CLOSE: 0x05, PERSPECTIVE: 0x0a, TRANSLATE_ROTATE: 0x10, DISPLAY_LIST: 0x15 } as const;
+/* nodes that move, turn or scale what hangs under them */
+const GEO_TRANSFORMS: ReadonlySet<number> = new Set([0x10, 0x11, 0x12, 0x13, 0x14, 0x1c]);
+/* the ones whose display list is optional, flagged 0x80 in the parameter byte */
+const GEO_WITH_LIST: ReadonlySet<number> = new Set([0x10, 0x11, 0x12, 0x14, 0x1d]);
+/* geo_layout_cmd_node_animated_part: a moved node that always carries a list */
+const GEO_ANIMATED_PART = 0x13;
+const GEO_LIST_FLAG = 0x80;
+/* geo_layout_cmd_node_translation_rotation: the length by (param & 0x70) >> 4 */
+const TRANSLATE_ROTATE_BYTES: readonly number[] = [16, 8, 8, 4];
+const MAX_GEO_COMMANDS = 4096;
+
+function geoLength(op: number, param: number): number {
+    if (op === GEO.TRANSLATE_ROTATE) {
+        const base = TRANSLATE_ROTATE_BYTES[(param >> 4) & 7];
+        if (base === undefined) throw new Error(`geo layout: translate-rotate node of type ${(param >> 4) & 7}`);
+        return base + (param & GEO_LIST_FLAG ? 4 : 0);
+    }
+    /* geo_layout_cmd_node_perspective reads a function pointer when its parameter is set */
+    if (op === GEO.PERSPECTIVE) return param !== 0 ? 12 : 8;
+    const base = GEO_BYTES.get(op);
+    if (base === undefined) throw new Error(`geo layout: unknown command ${hex(op)}`);
+    return base + (GEO_WITH_LIST.has(op) && param & GEO_LIST_FLAG ? 4 : 0);
+}
+
+/* geo_layout_cmd_node_scale: a uniform scale, param / 65536, on what hangs under it */
+const GEO_SCALE = 0x1d;
+const SCALE_ONE = 65536;
+/* the drawing layers (sm64.h): the translucent ones blend over what is drawn below them (decals,
+ * shadows, glass), so their colour isn't the ground's */
+const TRANSLUCENT_LAYERS: ReadonlySet<number> = new Set([5, 6, 7]);
+const LAYER_MASK = 0x0f;
+
+/** A display list the geo layout draws, the scale it is drawn at and its layer. */
+export interface GeoList {
+    address: number;
+    scale: number;
+    layer: number;
+}
+
+/* how a node places what hangs under it: a uniform scale, or a move the map doesn't follow */
+interface Placing {
+    scale: number;
+    moved: boolean;
+}
+
+/**
+ * The display lists an area's geo layout draws, each with the uniform scale above it, and how
+ * many lists it moves, turns or scales unevenly (these aren't returned). As geo_layout.c builds
+ * the graph, an opened node's children hang under the last node made at its depth.
+ */
+export function geoDisplayLists(segments: Segments, geo: number): { lists: GeoList[]; transformed: number } {
+    const lists: GeoList[] = [];
+    let transformed = 0;
+    let commands = 0;
+    /* per open depth: how its parent places it, and the last node made at it */
+    const depths: Array<{ parent: Placing; last: Placing | null }> = [{ parent: { scale: 1, moved: false }, last: null }];
+    const top = () => {
+        const d = depths.at(-1);
+        if (!d) throw new Error(`geo layout ${hex(geo)} closes more nodes than it opens`);
+        return d;
+    };
+    const draw = (address: number, by: Placing, layer: number) => {
+        if (by.moved) transformed++;
+        else lists.push({ address, scale: by.scale, layer });
+    };
+    const walk = (address: number): void => {
+        const bytes = resolve(segments, address);
+        const v = view(bytes);
+        for (let at = 0; ; ) {
+            if (++commands > MAX_GEO_COMMANDS) throw new Error(`geo layout ${hex(geo)} does not end`);
+            if (at + 4 > bytes.length) throw new Error(`geo layout ${hex(address)} runs past its segment`);
+            const op = v.getUint8(at);
+            const param = v.getUint8(at + 1);
+            const length = geoLength(op, param);
+            const here = top();
+            if (op === GEO.END || op === GEO.RETURN) return;
+            if (op === GEO.CALL || (op === GEO.BRANCH && param === 1)) walk(v.getUint32(at + 4));
+            else if (op === GEO.BRANCH) return walk(v.getUint32(at + 4));
+            else if (op === GEO.OPEN) depths.push({ parent: here.last ?? here.parent, last: null });
+            else if (op === GEO.CLOSE) {
+                depths.pop();
+                top();
+            } else {
+                const own: Placing =
+                    op === GEO_SCALE
+                        ? { scale: (here.parent.scale * v.getUint32(at + 4)) / SCALE_ONE, moved: here.parent.moved }
+                        : GEO_TRANSFORMS.has(op)
+                          ? { scale: here.parent.scale, moved: true }
+                          : here.parent;
+                here.last = own;
+                if (op === GEO.DISPLAY_LIST) draw(v.getUint32(at + 4), here.parent, param & LAYER_MASK);
+                else if (op === GEO_SCALE && param & GEO_LIST_FLAG) draw(v.getUint32(at + 8), own, param & LAYER_MASK);
+                else if ((GEO_WITH_LIST.has(op) && param & GEO_LIST_FLAG) || op === GEO_ANIMATED_PART) transformed++;
+            }
+            at += length;
+        }
+    };
+    walk(geo);
+    return { lists, transformed };
+}
+
+/* Fast3D (F3D_OLD) opcodes */
+const F3D = {
+    MOVEMEM: 0x03,
+    VTX: 0x04,
+    DL: 0x06,
+    TRI1: 0xbf,
+    TEXTURE: 0xbb,
+    ENDDL: 0xb8,
+    SETGEOMETRYMODE: 0xb7,
+    CLEARGEOMETRYMODE: 0xb6,
+    SETTILESIZE: 0xf2,
+    LOADBLOCK: 0xf3,
+    LOADTILE: 0xf4,
+    SETTILE: 0xf5,
+    SETTIMG: 0xfd,
+} as const;
+/* commands that change nothing the map reads: the other modes, combiner, fog and primitive
+ * colours (colour is taken before combining: README, Known Gaps), syncs and G_MOVEWORD (the
+ * light count, fog and segment words). Any other command throws. */
+const IGNORED: ReadonlySet<number> = new Set([0xb9, 0xba, 0xbc, 0xe6, 0xe7, 0xe8, 0xf8, 0xfa, 0xfb, 0xfc]);
+const G_LIGHTING = 0x00020000;
+const RENDER_TILE = 0;
+const VERTEX_BUFFER = 16;
+const VERTEX_BYTES = 16;
+const TRI_INDEX_SCALE = 10;
+/* gsSPLight(l, n): G_MOVEMEM to G_MV_L0 + (n - 1) × 2; light 1 is the diffuse light and
+ * light 2 the ambient one in the levels' one-light setups (gsSPNumLights(NUMLIGHTS_1)) */
+const MV_LIGHT_1 = 0x86;
+const MV_LIGHT_2 = 0x88;
+const MAX_DL_COMMANDS = 1 << 16;
+
+interface Texture {
+    address: number;
+    fmt: number;
+    siz: number;
+    width: number;
+    height: number;
+}
+
+interface Vertex {
+    at: Vec3;
+    rgb: Rgb;
+}
+
+interface DlState {
+    /** the uniform scale the geo layout draws the list at */
+    scale: number;
+    vertices: Array<Vertex | undefined>;
+    image: number;
+    loaded: number | null;
+    tile: { fmt: number; siz: number; width: number; height: number };
+    texturing: boolean;
+    lighting: boolean;
+    /* none until the list loads them */
+    diffuse: Rgb | null;
+    ambient: Rgb | null;
+}
+
+const clamp = (n: number) => Math.min(255, Math.max(0, Math.round(n)));
+
+/** The colour of each texture, decoded once per run; null for one with nothing opaque. */
+export type TextureColours = Map<string, Rgb | null>;
+
+/**
+ * An area's display lists, run as the RSP would, as coloured triangles. Lists on a translucent
+ * layer are left out: they blend over the ground (BoB's tree shadows are black discs of soft
+ * alpha), so their own colour isn't what the player sees there.
+ */
+export function lookOf(segments: Segments, geo: number, colours: TextureColours = new Map()): AreaLook {
+    const { lists, transformed } = geoDisplayLists(segments, geo);
+    /* none in the US ROM: a list the map would have to leave out is refused, not dropped */
+    if (transformed > 0) throw new Error(`geo layout ${hex(geo)} moves or turns ${transformed} display lists, which the map doesn't follow`);
+    const triangles: VisualTriangle[] = [];
+    const state: DlState = {
+        scale: 1,
+        vertices: [],
+        image: 0,
+        loaded: null,
+        tile: { fmt: 0, siz: 0, width: 0, height: 0 },
+        texturing: false,
+        lighting: true,
+        diffuse: null,
+        ambient: null,
+    };
+    let commands = 0;
+    /* the colour a triangle is drawn in; null when its texture has nothing opaque */
+    const colourNow = (corners: readonly Vertex[], address: number): Rgb | null => {
+        if (state.texturing && state.loaded !== null) {
+            const t: Texture = { address: state.loaded, ...state.tile };
+            const key = `${t.address}:${t.fmt}:${t.siz}:${t.width}x${t.height}`;
+            if (colours.has(key)) return colours.get(key) ?? null;
+            const c = textureColour(resolve(segments, t.address), t);
+            colours.set(key, c);
+            return c;
+        }
+        if (state.lighting) {
+            const { diffuse, ambient } = state;
+            if (!diffuse || !ambient) throw new Error(`display list ${hex(address)} draws a lit triangle before loading its lights`);
+            return [clamp(diffuse[0] + ambient[0]), clamp(diffuse[1] + ambient[1]), clamp(diffuse[2] + ambient[2])];
+        }
+        const mean = (k: 0 | 1 | 2) => clamp(corners.reduce((sum, c) => sum + c.rgb[k], 0) / corners.length);
+        return [mean(0), mean(1), mean(2)];
+    };
+    const run = (address: number): void => {
+        const bytes = resolve(segments, address);
+        const v = view(bytes);
+        for (let at = 0; ; at += 8) {
+            if (++commands > MAX_DL_COMMANDS) throw new Error(`display list ${hex(address)} does not end`);
+            if (at + 8 > bytes.length) throw new Error(`display list ${hex(address)} runs past its segment`);
+            const w0 = v.getUint32(at);
+            const w1 = v.getUint32(at + 4);
+            const op = w0 >>> 24;
+            if (op === F3D.ENDDL) return;
+            if (op === F3D.DL) {
+                if (((w0 >>> 16) & 0xff) === 1) return run(w1);
+                run(w1);
+            } else if (op === F3D.VTX) loadVertices(segments, state, w0, w1);
+            else if (op === F3D.TRI1) {
+                const corners = [(w1 >>> 16) & 0xff, (w1 >>> 8) & 0xff, w1 & 0xff].map(n => {
+                    const i = n / TRI_INDEX_SCALE;
+                    const vertex = Number.isInteger(i) ? state.vertices[i] : undefined;
+                    if (!vertex) throw new Error(`display list ${hex(address)}: a triangle uses vertex ${i}, which isn't loaded`);
+                    return vertex;
+                });
+                const [a, b, c] = corners;
+                const colour = colourNow(corners, address);
+                if (a && b && c && colour) triangles.push({ corners: [a.at, b.at, c.at], colour });
+            } else if (!applyState(state, op, w0, w1, segments) && !IGNORED.has(op)) throw new Error(`display list ${hex(address)}: command ${hex(op)}, which the map doesn't read`);
+        }
+    };
+    for (const list of lists) {
+        if (TRANSLUCENT_LAYERS.has(list.layer)) continue;
+        state.scale = list.scale;
+        run(list.address);
+    }
+    return { triangles };
+}
+
+function loadVertices(segments: Segments, state: DlState, w0: number, w1: number): void {
+    const count = ((w0 >>> 20) & 0xf) + 1;
+    const first = (w0 >>> 16) & 0xf;
+    if (first + count > VERTEX_BUFFER) throw new Error(`G_VTX loads vertices ${first}..${first + count - 1}, past the buffer's ${VERTEX_BUFFER}`);
+    const v = view(resolve(segments, w1));
+    const k = state.scale;
+    for (let i = 0; i < count; i++) {
+        const o = i * VERTEX_BYTES;
+        if (o + VERTEX_BYTES > v.byteLength) throw new Error(`G_VTX at ${hex(w1)} runs past its segment`);
+        state.vertices[first + i] = {
+            at: [v.getInt16(o) * k, v.getInt16(o + 2) * k, v.getInt16(o + 4) * k],
+            rgb: [v.getUint8(o + 12), v.getUint8(o + 13), v.getUint8(o + 14)],
+        };
+    }
+}
+
+/** Applies a state command; false when `op` isn't one. */
+function applyState(state: DlState, op: number, w0: number, w1: number, segments: Segments): boolean {
+    if (op === F3D.SETTIMG) state.image = w1;
+    else if (op === F3D.LOADBLOCK || op === F3D.LOADTILE) state.loaded = state.image;
+    else if (op === F3D.SETTILE) {
+        if (((w1 >>> 24) & 7) === RENDER_TILE) state.tile = { ...state.tile, fmt: (w0 >>> 21) & 7, siz: (w0 >>> 19) & 3 };
+    } else if (op === F3D.SETTILESIZE) {
+        if (((w1 >>> 24) & 7) !== RENDER_TILE) return true;
+        /* 10.2 fixed point corners */
+        const [uls, ult, lrs, lrt] = [(w0 >>> 12) & 0xfff, w0 & 0xfff, (w1 >>> 12) & 0xfff, w1 & 0xfff];
+        state.tile = { ...state.tile, width: ((lrs - uls) >> 2) + 1, height: ((lrt - ult) >> 2) + 1 };
+    } else if (op === F3D.TEXTURE) state.texturing = (w0 & 0xff) !== 0;
+    else if (op === F3D.SETGEOMETRYMODE) state.lighting ||= (w1 & G_LIGHTING) !== 0;
+    else if (op === F3D.CLEARGEOMETRYMODE) state.lighting &&= (w1 & G_LIGHTING) === 0;
+    else if (op === F3D.MOVEMEM) {
+        const index = (w0 >>> 16) & 0xff;
+        if (index !== MV_LIGHT_1 && index !== MV_LIGHT_2) return true;
+        const l = view(resolve(segments, w1));
+        const rgb: Rgb = [l.getUint8(0), l.getUint8(1), l.getUint8(2)];
+        if (index === MV_LIGHT_1) state.diffuse = rgb;
+        else state.ambient = rgb;
+    } else return false;
+    return true;
+}
+
+/* image formats and texel sizes (G_IM_FMT_*, G_IM_SIZ_*) */
+const FMT = { RGBA: 0, CI: 2, IA: 3, I: 4 } as const;
+const SIZ = { B4: 0, B8: 1, B16: 2, B32: 3 } as const;
+
+type Texel = readonly [r: number, g: number, b: number, alpha: number];
+
+/** One texel's colour and alpha (0..1), by format. */
+function texelReader(v: DataView, t: Texture): (i: number) => Texel {
+    const byte = (i: number) => v.getUint8(i);
+    const nibble = (i: number) => (byte(i >> 1) >> (i & 1 ? 0 : 4)) & 0xf;
+    if (t.fmt === FMT.RGBA && t.siz === SIZ.B16)
+        return i => {
+            const c = v.getUint16(i * 2);
+            return [((c >> 11) & 31) * (255 / 31), ((c >> 6) & 31) * (255 / 31), ((c >> 1) & 31) * (255 / 31), c & 1];
+        };
+    if (t.fmt === FMT.RGBA && t.siz === SIZ.B32) return i => [byte(i * 4), byte(i * 4 + 1), byte(i * 4 + 2), byte(i * 4 + 3) / 255];
+    if (t.fmt === FMT.IA && t.siz === SIZ.B16) return i => [byte(i * 2), byte(i * 2), byte(i * 2), byte(i * 2 + 1) / 255];
+    if (t.fmt === FMT.IA && t.siz === SIZ.B8)
+        return i => {
+            const n = byte(i);
+            return [(n >> 4) * 17, (n >> 4) * 17, (n >> 4) * 17, (n & 15) / 15];
+        };
+    if (t.fmt === FMT.IA && t.siz === SIZ.B4)
+        return i => {
+            const n = nibble(i);
+            return [(n >> 1) * (255 / 7), (n >> 1) * (255 / 7), (n >> 1) * (255 / 7), n & 1];
+        };
+    if (t.fmt === FMT.I && t.siz === SIZ.B8) return i => [byte(i), byte(i), byte(i), 1];
+    if (t.fmt === FMT.I && t.siz === SIZ.B4) return i => [nibble(i) * 17, nibble(i) * 17, nibble(i) * 17, 1];
+    throw new Error(`a texture in format ${t.fmt}, size ${t.siz}, which the map doesn't read`);
+}
+
+const TEXEL_BITS = [4, 8, 16, 32];
+
+/** A texture's mean colour, weighted by its texels' alpha; null when none is opaque at all. */
+export function textureColour(bytes: Uint8Array, t: Texture): Rgb | null {
+    const texels = t.width * t.height;
+    const bits = TEXEL_BITS[t.siz];
+    if (texels <= 0 || bits === undefined) throw new Error(`a texture of ${t.width} × ${t.height} texels`);
+    if ((texels * bits) / 8 > bytes.length) throw new Error(`a ${t.width} × ${t.height} texture runs past its segment`);
+    const read = texelReader(view(bytes), t);
+    let [r, g, b, weight] = [0, 0, 0, 0];
+    for (let i = 0; i < texels; i++) {
+        const [tr, tg, tb, a] = read(i);
+        r += tr * a;
+        g += tg * a;
+        b += tb * a;
+        weight += a;
+    }
+    if (weight === 0) return null;
+    return [clamp(r / weight), clamp(g / weight), clamp(b / weight)];
+}

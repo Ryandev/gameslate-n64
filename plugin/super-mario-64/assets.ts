@@ -6,13 +6,20 @@ import { levelScripts, readLevel } from './level-script.js';
 import { findMacroPresets, findSpecialPresets } from './special-presets.js';
 import { MAPPED_LOCATIONS, SM64_LEVELS } from './levels.js';
 import { placeToLocation, type Sm64AreaMap } from './map.js';
-import { areaPlacements, placedObjectSurfaces } from './objects.js';
+import { macroPlacements, placedObjectSurfaces, specialPlacements } from './objects.js';
+import { areaPins } from './pins.js';
+import { lookOf } from './display-lists.js';
+import { courseByNum } from './stars.js';
+import { readActNames } from './act-names.js';
+import { CONSTANTS as C } from './addresses.js';
+import { roomOf } from './levels.js';
 
 /*
  * Super Mario 64's maps, built from the player's own ROM on their PC: per place (a course, a
  * castle level), a floorplan for each area of its levels and one location. Only the US ROM: the
  * level table and formats were checked against the decomp's build of that one. An area's drawing
- * is its static collision plus that of the solid objects it spawns (objects.ts).
+ * is its static collision plus that of the solid objects it spawns (objects.ts), coloured by
+ * what the game draws there (display-lists.ts), and its pins what the area places (pins.ts).
  */
 
 export const SM64_US = 'NSME.0';
@@ -35,6 +42,8 @@ export function sm64Extractor(): AssetExtractor {
         levels: ReturnType<typeof levelScripts>;
         presets: ReturnType<typeof findSpecialPresets>;
         macros: ReturnType<typeof findMacroPresets>;
+        /* read when a main course is first built: the castle's places need none */
+        actNames: string[][] | null;
     } | null = null;
     const romOf = (inputs: readonly InputFile[]) => {
         const file = inputs.find(f => peekBuildId(f) === SM64_US);
@@ -42,7 +51,7 @@ export function sm64Extractor(): AssetExtractor {
         if (cached?.file !== file) {
             const rom = readRom(file);
             const presets = findSpecialPresets(rom);
-            cached = { file, rom, levels: levelScripts(rom, LEVEL_NUMS), presets, macros: findMacroPresets(rom, presets) };
+            cached = { file, rom, levels: levelScripts(rom, LEVEL_NUMS), presets, macros: findMacroPresets(rom, presets), actNames: null };
         }
         return cached;
     };
@@ -63,7 +72,15 @@ export function sm64Extractor(): AssetExtractor {
         buildAsset(id, inputs): AssetOutput[] {
             const levels = SM64_LEVELS.filter(l => l.location === id);
             if (levels.length === 0) throw new Error(`no Super Mario 64 place ${id}`);
-            const { rom, levels: scripts, presets, macros } = romOf(inputs);
+            const loaded = romOf(inputs);
+            const { rom, levels: scripts, presets, macros } = loaded;
+            const actNamesOf = (course: number): readonly string[] => {
+                if (course < C.COURSE_MIN || course > C.COURSE_STAGES_MAX) return [];
+                loaded.actNames ??= readActNames(rom);
+                const names = loaded.actNames[course - 1];
+                if (!names) throw new Error(`no act names for course ${course}`);
+                return names;
+            };
             const areas: Sm64AreaMap[] = levels.flatMap(level => {
                 const script = scripts.get(level.num);
                 if (!script) throw new Error(`the ROM's level table has no level ${level.num} (${level.name})`);
@@ -71,13 +88,21 @@ export function sm64Extractor(): AssetExtractor {
                 if (data.areas.length === 0) throw new Error(`level ${level.num} (${level.name}) has no area with collision`);
                 return data.areas.map((a): Sm64AreaMap => {
                     const { surfaces, regions, specials } = readCollision(a.collision, presets.types);
-                    const placements = areaPlacements(a, specials, presets, macros);
+                    /* load_area's order: special objects, macro objects, then OBJECT commands' */
+                    const placed = {
+                        specials: specialPlacements(specials, presets),
+                        macros: a.macroObjects ? macroPlacements(a.macroObjects, macros) : [],
+                        objects: a.objects,
+                    };
+                    const placements = [...placed.specials, ...placed.macros, ...placed.objects];
                     return {
                         level,
                         area: a.index,
                         surfaces: [...surfaces, ...placedObjectSurfaces(placements, data.segments, staticFloorFinder(surfaces))],
                         regions,
                         start: data.start?.area === a.index ? [data.start.x, data.start.y, data.start.z] : null,
+                        pins: areaPins(placed, { course: courseByNum(level.course), room: roomOf(level.num, a.index), actNames: actNamesOf(level.course) }),
+                        look: lookOf(data.segments, a.geo).triangles,
                     };
                 });
             });

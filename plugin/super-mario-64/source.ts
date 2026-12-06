@@ -1,8 +1,9 @@
+/*! Derived from n64decomp/sm64 (CC0 1.0, n64decomp contributors) */
 import type { GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { actorsOf, BEHAVIOUR_SEGMENT, checkBehaviourBase, placesMario, type Sm64Object } from './actors.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
-import { CASTLE_PLACES, roomOf } from './levels.js';
+import { CASTLE_PLACES, roomOf, takenFlag } from './levels.js';
 import { CASTLE_STARS, castleStarFlag, courseByNum, SM64_COURSES, starFlag } from './stars.js';
 
 /*
@@ -105,6 +106,17 @@ export interface Sm64Raw {
     };
     /** the object pool, read only in play; null elsewhere, or when the read failed (actors untracked) */
     pool: Sm64Pool | null;
+    /** the red coins and secrets of the area Mario is in, read only in play; null elsewhere, mid
+     * area change, or when a read failed (untracked) */
+    taken: readonly Sm64Taken[] | null;
+}
+
+/** A red coin or secret a macro object places where Mario is, and whether it is taken this visit. */
+export interface Sm64Taken {
+    x: number;
+    y: number;
+    z: number;
+    taken: boolean;
 }
 
 export interface Sm64Pool {
@@ -166,6 +178,8 @@ function actorsOfPool(pool: Sm64Pool, roomOf: (area: number) => number) {
     return actorsOf(pool.objects, pool.behaviourBase, roomOf);
 }
 
+const takenFlags = (taken: readonly Sm64Taken[], room: number) => Object.fromEntries(taken.map(t => [takenFlag(room, t.x, t.y, t.z), t.taken]));
+
 /** Raw values in, a GameState out (pure: the tests drive it). */
 export function sm64State(raw: Sm64Raw, asOf: number): GameState {
     const phase = phaseOf(raw);
@@ -194,7 +208,12 @@ export function sm64State(raw: Sm64Raw, asOf: number): GameState {
             .filter(([, has]) => has)
             .map(([id]) => id),
         objectives: {},
-        flags: { ...stars, ...(fileChosen ? saveFlags : {}), ...(playing && cap ? { [`${cap}CapOn`]: true } : {}) },
+        flags: {
+            ...stars,
+            ...(fileChosen ? saveFlags : {}),
+            ...(playing && cap ? { [`${cap}CapOn`]: true } : {}),
+            ...(playing && raw.taken ? takenFlags(raw.taken, roomOf(raw.levelNum, raw.areaIndex)) : {}),
+        },
         counters: {
             ...(fileChosen ? { savedStars: Object.values(stars).filter(Boolean).length } : {}),
             ...(playing
@@ -250,6 +269,50 @@ function readPool(memory: GameMemory, marioObject: number): Sm64Pool | null {
     return { behaviourBase: segment.readUInt32BE(0), marioBehavior: pool.readUInt32BE(marioSlot * stride + O[`${OB}.behavior`]), objects };
 }
 
+const AREA = 'struct Area';
+/* spawn_macro_objects: five s16s an entry (preset and rotation, x, y, z, params), ending at -1 or
+ * a preset id below 31 */
+const MACRO_ENTRY_WORDS = 5;
+const MACRO_ENTRY_BYTES = MACRO_ENTRY_WORDS * 2;
+const MACRO_LIST_END = -1;
+const MACRO_PRESET_MASK = 0x1ff;
+const MACRO_PRESET_BASE = 31;
+const MACRO_READ_ENTRIES = 64;
+/* far longer than any area's list in the US ROM: a list that runs on is not one */
+const MAX_MACRO_ENTRIES = 2048;
+const TAKEN_PRESETS: ReadonlySet<number> = new Set([C.macro_red_coin, C.macro_hidden_star_trigger]);
+const BYTE = 0xff;
+
+/**
+ * The red coins and secrets in the area Mario is in, from its macro object list
+ * (gCurrentArea->macroObjects, the list as the level script loaded it). Collecting one
+ * deactivates it, and unload_deactivated_objects_in_list then ORs RESPAWN_INFO_DONT_RESPAWN into
+ * the high byte of its entry's params word (set_object_respawn_info_bits, through the respawnInfo
+ * spawn_macro_objects pointed at that word), so it doesn't respawn this visit. A new visit loads
+ * the list afresh. Null between areas (unload_area clears gCurrentArea) or when a read fails.
+ */
+function readTaken(memory: GameMemory, areaIndex: number): Sm64Taken[] | null {
+    const current = memory.read(at(S.gCurrentArea), 4);
+    const areaAt = current?.readUInt32BE(0) ?? 0;
+    if (areaAt === 0) return null;
+    const area = memory.read(at(areaAt), SIZES[AREA]);
+    if (!area || area.readInt8(O[`${AREA}.index`]) !== areaIndex) return null;
+    const listAt = area.readUInt32BE(O[`${AREA}.macroObjects`]);
+    if (listAt === 0) return [];
+    const found: Sm64Taken[] = [];
+    for (let first = 0; first < MAX_MACRO_ENTRIES; first += MACRO_READ_ENTRIES) {
+        const chunk = memory.read(at(listAt + first * MACRO_ENTRY_BYTES), MACRO_READ_ENTRIES * MACRO_ENTRY_BYTES);
+        if (!chunk) return null;
+        for (let i = 0; i < MACRO_READ_ENTRIES; i++) {
+            const word = (n: number) => chunk.readInt16BE((i * MACRO_ENTRY_WORDS + n) * 2);
+            if (word(0) === MACRO_LIST_END || (word(0) & MACRO_PRESET_MASK) < MACRO_PRESET_BASE) return found;
+            if (!TAKEN_PRESETS.has((word(0) & MACRO_PRESET_MASK) - MACRO_PRESET_BASE)) continue;
+            found.push({ x: word(1), y: word(2), z: word(3), taken: ((word(4) >> 8) & BYTE) === C.RESPAWN_INFO_DONT_RESPAWN });
+        }
+    }
+    throw new Error(`Super Mario 64's macro object list at 0x${listAt.toString(16)} has no end in ${MAX_MACRO_ENTRIES} entries`);
+}
+
 function readRaw(memory: GameMemory): Sm64Raw | null {
     const marioObject = memory.read(at(S.gMarioObject), 4);
     const playMode = memory.read(at(S.sCurrPlayMode), 2);
@@ -277,6 +340,8 @@ function readRaw(memory: GameMemory): Sm64Raw | null {
     /* the pool is 140 KiB: read it only where the state reports actors */
     const actorsShown = inLevel && !inDemo && !inCredits;
     const pool = actorsShown ? readPool(memory, marioAt) : null;
+    const areaIndex = area.readInt16BE(0);
+    const taken = actorsShown ? readTaken(memory, areaIndex) : null;
     return {
         inLevel,
         demo: inDemo,
@@ -285,7 +350,7 @@ function readRaw(memory: GameMemory): Sm64Raw | null {
         courseNum: course.readInt16BE(0),
         actNum: act.readInt16BE(0),
         levelNum: level.readInt16BE(0),
-        areaIndex: area.readInt16BE(0),
+        areaIndex,
         mario: {
             flags: mario.readUInt32BE(O[`${M}.flags`]),
             x: mario.readFloatBE(O[`${M}.pos`]),
@@ -303,6 +368,7 @@ function readRaw(memory: GameMemory): Sm64Raw | null {
             coinScores: bytes(O[`${F}.courseCoinScores`], C.COURSE_STAGES_COUNT),
         },
         pool,
+        taken,
     };
 }
 

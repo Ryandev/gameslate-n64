@@ -1,7 +1,8 @@
 {
   "decomp": "${SM64_DECOMP}",
   "symbolFiles": [
-    "build/us/sm64.us.map"
+    "build/us/sm64.us.map",
+    "build/us/bin/segment2.elf.map"
   ],
   "includes": [
     "ultra64.h",
@@ -150,7 +151,26 @@
     "bhv_ttc_elevator_init",
     "bhv_ttc_2d_rotator_init",
     "bhv_horizontal_grindel_init",
-    "bhv_swing_platform_init"
+    "bhv_swing_platform_init",
+    "bhvRedCoin",
+    "bhvStar",
+    "bhvHiddenRedCoinStar",
+    "bhvBowserCourseRedCoinStar",
+    "bhvHiddenStar",
+    "bhvHiddenStarTrigger",
+    "bhvExclamationBox",
+    "bhv1Up",
+    "bhv1UpWalking",
+    "bhv1UpRunningAway",
+    "bhv1UpSliding",
+    "bhv1UpJumpOnApproach",
+    "bhvHidden1Up",
+    "bhvHidden1UpInPoleSpawner",
+    "bhvCannonClosed",
+    "bhvWarpPipe",
+    "bhvStarDoor",
+    "bhvDoor",
+    "seg2_act_name_table"
   ],
   "offsets": [
     "struct MarioState.action",
@@ -179,14 +199,17 @@
     "struct Object.oPosY",
     "struct Object.oPosZ",
     "struct Object.oFaceAngleYaw",
-    "struct Object.oBhvParams2ndByte"
+    "struct Object.oBhvParams2ndByte",
+    "struct Area.index",
+    "struct Area.macroObjects"
   ],
   "sizes": [
     "struct MarioState",
     "struct HudDisplay",
     "struct SaveFile",
     "struct SaveBuffer",
-    "struct Object"
+    "struct Object",
+    "struct Area"
   ],
   "constants": {
     "COURSE_NONE": "COURSE_NONE",
@@ -236,7 +259,30 @@
     "PYRAMID_WALL_BP_POSITION_HIGH": "PYRAMID_WALL_BP_POSITION_HIGH",
     "PYRAMID_WALL_BP_POSITION_MIDDLE": "PYRAMID_WALL_BP_POSITION_MIDDLE",
     "PYRAMID_WALL_BP_POSITION_LOW": "PYRAMID_WALL_BP_POSITION_LOW",
-    "macro_count": "macro_count"
+    "macro_count": "macro_count",
+    "EXCLAMATION_BOX_BP_WING_CAP": "EXCLAMATION_BOX_BP_WING_CAP",
+    "EXCLAMATION_BOX_BP_METAL_CAP": "EXCLAMATION_BOX_BP_METAL_CAP",
+    "EXCLAMATION_BOX_BP_VANISH_CAP": "EXCLAMATION_BOX_BP_VANISH_CAP",
+    "EXCLAMATION_BOX_BP_KOOPA_SHELL": "EXCLAMATION_BOX_BP_KOOPA_SHELL",
+    "EXCLAMATION_BOX_BP_ONE_COIN": "EXCLAMATION_BOX_BP_ONE_COIN",
+    "EXCLAMATION_BOX_BP_THREE_COINS": "EXCLAMATION_BOX_BP_THREE_COINS",
+    "EXCLAMATION_BOX_BP_TEN_COINS": "EXCLAMATION_BOX_BP_TEN_COINS",
+    "EXCLAMATION_BOX_BP_1UP_WALKING": "EXCLAMATION_BOX_BP_1UP_WALKING",
+    "EXCLAMATION_BOX_BP_1UP_RUNNING_AWAY": "EXCLAMATION_BOX_BP_1UP_RUNNING_AWAY",
+    "EXCLAMATION_BOX_BP_STAR_ACT_1": "EXCLAMATION_BOX_BP_STAR_ACT_1",
+    "EXCLAMATION_BOX_BP_STAR_ACT_2": "EXCLAMATION_BOX_BP_STAR_ACT_2",
+    "EXCLAMATION_BOX_BP_STAR_ACT_3": "EXCLAMATION_BOX_BP_STAR_ACT_3",
+    "EXCLAMATION_BOX_BP_STAR_ACT_4": "EXCLAMATION_BOX_BP_STAR_ACT_4",
+    "EXCLAMATION_BOX_BP_STAR_ACT_5": "EXCLAMATION_BOX_BP_STAR_ACT_5",
+    "EXCLAMATION_BOX_BP_STAR_ACT_6": "EXCLAMATION_BOX_BP_STAR_ACT_6",
+    "STAR_INDEX_ACT_1": "STAR_INDEX_ACT_1",
+    "STAR_INDEX_ACT_2": "STAR_INDEX_ACT_2",
+    "STAR_INDEX_ACT_3": "STAR_INDEX_ACT_3",
+    "STAR_INDEX_ACT_4": "STAR_INDEX_ACT_4",
+    "STAR_INDEX_ACT_5": "STAR_INDEX_ACT_5",
+    "STAR_INDEX_ACT_6": "STAR_INDEX_ACT_6",
+    "macro_red_coin": "macro_red_coin",
+    "macro_hidden_star_trigger": "macro_hidden_star_trigger"
   },
   "expectSizes": {
     "struct HudDisplay": "0xE",

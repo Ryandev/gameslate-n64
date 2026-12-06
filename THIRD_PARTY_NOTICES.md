@@ -278,6 +278,22 @@ where the code came from. Derived from it:
   `mtxf_rotate_zxy_and_translate`, `obj_apply_scale_to_matrix`) and the sine table's values
   (`include/trig_tables.inc.c`).
 - `plugin/super-mario-64/levels.ts`: each level's course, from `levels/level_defines.h`.
+- `plugin/super-mario-64/pins.ts`: which behaviours an area places that a player hunts, the
+  star index as `interact_star_or_key` and `exclamation_box_spawn_contents` give it
+  (`sExclamationBoxContents`), the star doors' star counts (`interact_door`), and the act masks
+  `level_cmd_place_object` tests.
+- `plugin/super-mario-64/display-lists.ts`: written from the decomp's code, not copied from it.
+  The geo layout's commands and their lengths and nesting (`src/engine/geo_layout.c`), the
+  drawing layers (`include/sm64.h`), and the F3D_OLD display-list commands the levels are built
+  with (`include/PR/gbi.h`).
+- `plugin/super-mario-64/floors.ts`: the surface types of `include/surface_terrains.h` that
+  are lava and quicksand.
+- `plugin/super-mario-64/source.ts`: the red coins and secrets taken this visit, as
+  `unload_deactivated_objects_in_list` and `set_object_respawn_info_bits` mark them in the
+  current area's macro object list (`src/game/object_list_processor.c`, `struct Area`).
+- `plugin/super-mario-64/act-names.ts`: where the act names are (`seg2_act_name_table`,
+  `text/define_text.inc.c`, `star_select.c`) and the charset they are written in
+  (`charmap.txt`), read from the player's ROM; no name is committed.
 
 ## madler/zlib: puff.c
 

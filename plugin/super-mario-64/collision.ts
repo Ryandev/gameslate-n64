@@ -54,6 +54,8 @@ export interface SpecialObject {
     position: Vec3;
     /** its y rotation word, as the data gives it (0 for the types that have none) */
     rotation: number;
+    /** its params word (SPTYPE_PARAMS_AND_YROT's second extra word; 0 for the other types) */
+    params: number;
 }
 
 export interface AreaCollision {
@@ -83,6 +85,7 @@ const SPECIAL_EXTRA_WORDS: readonly number[] = [0, 1, 2, 3, 1];
 const SPECIAL_PRESET_MASK = 0xff;
 /* SPTYPE_YROT_NO_PARAMS, SPTYPE_PARAMS_AND_YROT and SPTYPE_DEF_PARAM_AND_YROT read a y rotation first */
 const SPECIAL_ROTATED: ReadonlySet<number> = new Set([1, 2, 4]);
+const SPTYPE_PARAMS_AND_YROT = 2;
 /* find_water_level: an id below this is water; find_poison_gas_level: from it up, a multiple of
  * GAS_ID_STEP is gas */
 const FIRST_NON_WATER_ID = 50;
@@ -138,7 +141,8 @@ export function readCollision(bytes: Uint8Array, presets: SpecialPresetTypes): A
                 if (extra === undefined) throw new Error(`collision data: special object ${i}'s preset 0x${preset.toString(16)} has type ${type}, not 0..4`);
                 const position: Vec3 = [word(), word(), word()];
                 const words = Array.from({ length: extra }, word);
-                specials.push({ preset, position, rotation: SPECIAL_ROTATED.has(type) ? (words[0] ?? 0) : 0 });
+                const params = type === SPTYPE_PARAMS_AND_YROT ? (words[1] ?? 0) : 0;
+                specials.push({ preset, position, rotation: SPECIAL_ROTATED.has(type) ? (words[0] ?? 0) : 0, params });
             }
             continue;
         }

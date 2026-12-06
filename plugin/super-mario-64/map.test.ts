@@ -2,14 +2,17 @@ import fs from 'node:fs';
 import { AssetOutputSchema, LocationMetaSchema, selectMapLayer, worldToMapPoint, type AssetOutput, type FloorplanDrawing } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readRom } from '../rom.js';
-import { CONSTANTS as C } from './addresses.js';
+import { CONSTANTS as C, SYMBOLS as S } from './addresses.js';
 import { sm64Extractor } from './assets.js';
 import { gasLevelAt, readCollision, staticFloorFinder, surfaceKind, waterLevelAt, type EnvironmentRegion, type Surface, type Vec3 } from './collision.js';
-import { levelScripts, readLevel, type LevelScript } from './level-script.js';
-import { MAPPED_LOCATIONS, roomOf, SM64_LEVELS } from './levels.js';
-import { placeToLocation, styleOf } from './map.js';
-import { areaPlacements, placedObjectSurfaces, solidObjectOf, SINE_TABLE } from './objects.js';
+import { ACT_BITS, levelScripts, readLevel, type LevelScript } from './level-script.js';
+import { MAPPED_LOCATIONS, roomOf, SM64_LEVELS, takenFlag } from './levels.js';
+import { FALLBACK, HAZARD_COLOURS, shade, styleOf } from './floors.js';
+import { placeToLocation } from './map.js';
+import { areaPlacements, macroPlacements, placedObjectSurfaces, solidObjectOf, specialPlacements, SINE_TABLE } from './objects.js';
+import { areaPins } from './pins.js';
 import { findMacroPresets, findSpecialPresets } from './special-presets.js';
+import { courseByNum, SM64_COURSES } from './stars.js';
 
 const file = (name: string, bytes: Uint8Array) => ({
     name,
@@ -97,13 +100,13 @@ describe('Super Mario 64 collision data (surface_load.c)', () => {
         expect(surfaces[0]?.corners).toEqual([[-1000, 0, -1000], [-1000, 0, 1000], [1000, 0, 1000]]);
         /* after the force word, the next section was read as a section, not as a vertex index */
         expect(surfaces[5]?.type).toBe(0x0a);
-        /* types 1, 2 and 4 lead with a y rotation; 0 and 3 have none */
-        expect(specials.map(o => [o.preset, o.position, o.rotation])).toEqual([
-            [0x01, [1, 2, 3], 0],
-            [0x08, [1, 2, 3], 90],
-            [0x14, [1, 2, 3], 90],
-            [0x1e, [1, 2, 3], 0],
-            [0x25, [1, 2, 3], 90],
+        /* types 1, 2 and 4 lead with a y rotation; 0 and 3 have none; only type 2 has params after it */
+        expect(specials.map(o => [o.preset, o.position, o.rotation, o.params])).toEqual([
+            [0x01, [1, 2, 3], 0, 0],
+            [0x08, [1, 2, 3], 90, 0],
+            [0x14, [1, 2, 3], 90, 7],
+            [0x1e, [1, 2, 3], 0, 0],
+            [0x25, [1, 2, 3], 90, 0],
         ]);
     });
 
@@ -219,13 +222,14 @@ describe('Super Mario 64 water and gas (find_water_level, find_poison_gas_level)
 });
 
 /* A preset table laid out as sSpecialObjectPresets: null start, entries, null end. */
-function presetTable(entries: ReadonlyArray<readonly [number, number, number]>) {
+function presetTable(entries: ReadonlyArray<readonly [number, number, number, number?]>) {
     const out = new Uint8Array((entries.length + 2) * 8);
     const v = new DataView(out.buffer);
     v.setUint8(1, 1);
-    entries.forEach(([id, type, behaviour], i) => {
+    entries.forEach(([id, type, behaviour, defParam = 0], i) => {
         v.setUint8((i + 1) * 8, id);
         v.setUint8((i + 1) * 8 + 1, type);
+        v.setUint8((i + 1) * 8 + 2, defParam);
         v.setUint32((i + 1) * 8 + 4, behaviour);
     });
     v.setUint8((entries.length + 1) * 8, 0xff);
@@ -245,7 +249,9 @@ function withStartByte2() {
     table[2] = 1;
     return table;
 }
-const PRESET_TABLE = presetTable([...PRESETS].map(([id, type], i) => [id, type, 0x13000100 + i * 0x40] as const));
+/* the type-4 preset (SPTYPE_DEF_PARAM_AND_YROT) has a defParam of its own */
+const DEF_PARAM = 9;
+const PRESET_TABLE = presetTable([...PRESETS].map(([id, type], i) => [id, type, 0x13000100 + i * 0x40, type === 4 ? DEF_PARAM : 0] as const));
 
 
 /* An MIO0 block of nothing but literals (mio0.ts reads it as any other). */
@@ -269,27 +275,55 @@ const WANTED: ReadonlySet<number> = new Set(SM64_LEVELS.map(l => l.num));
 const AREA_2_COLLISION = words(0x40, 3, 0, 0, 0, 0, 0, 100, 100, 0, 0, 0x15, 1, 0, 1, 2, 0x41, 0x42);
 /* a solid object's model, at 0x08000100: a 200-unit square floor around its origin */
 const OBJECT_MODEL = words(0x40, 4, -100, 0, -100, 100, 0, -100, 100, 0, 100, -100, 0, 100, 0x00, 2, 0, 3, 2, 0, 2, 1, 0x41, 0x42);
-/* area 1's macro objects, at 0x08000180: one of the solid preset, turned a quarter, and the end */
+/* area 1's macro objects, at 0x08000180: one of the solid preset, turned a quarter, a red coin
+ * over the square floor, clear of the water box, and the end */
 const SOLID_MACRO = 7;
-const MACRO_LIST = words((0x20 << 9) | (SOLID_MACRO + 31), -3000, 0, 0, 0, -1);
+const RED_COIN_AT: Vec3 = [-800, 100, -700];
+const MACRO_LIST = words((0x20 << 9) | (SOLID_MACRO + 31), -3000, 0, 0, 0, C.macro_red_coin + 31, ...RED_COIN_AT, 0, -1);
 /* the behaviour segment (0x13): each special preset's script (0x13000100 + i × 0x40) and the
  * macro presets' (0x13000000) do nothing, but preset 0x08's (0x13000140) and 0x13000300 load the model */
 const SOLID_BEHAVIOUR = 0x13000300;
-const BEHAVIOUR_SEGMENT = new Uint8Array(0x400);
+const BEHAVIOUR_SEGMENT = new Uint8Array(0x4000);
 {
     const v = new DataView(BEHAVIOUR_SEGMENT.buffer);
     for (let at = 0; at < 0x300; at += 0x40) v.setUint32(at + 4, 0x08000000);
+    /* bhvRedCoin's and bhvWarpPipe's scripts, which do nothing here */
+    for (const bhv of [S.bhvRedCoin, S.bhvWarpPipe]) v.setUint32((bhv & 0xffffff) + 4, 0x08000000);
     for (const at of [0x140, 0x300]) [0x00000000, 0x2a000000, 0x08000100, 0x08000000].forEach((w, i) => v.setUint32(at + i * 4, w));
 }
 /* sMacroObjectPresets, just before the special table: macro_count entries, one of them solid */
 const MACRO_TABLE = new Uint8Array(C.macro_count * 8);
 {
     const v = new DataView(MACRO_TABLE.buffer);
-    for (let i = 0; i < C.macro_count; i++) v.setUint32(i * 8, i === SOLID_MACRO ? SOLID_BEHAVIOUR : 0x13000000);
+    for (let i = 0; i < C.macro_count; i++) v.setUint32(i * 8, i === SOLID_MACRO ? SOLID_BEHAVIOUR : i === C.macro_red_coin ? S.bhvRedCoin : 0x13000000);
     /* the solid preset's model and param */
     v.setInt16(SOLID_MACRO * 8 + 4, 0x55);
     v.setInt16(SOLID_MACRO * 8 + 6, 3);
 }
+/*
+ * What area 1 looks like, in segment 8: its geo layout (0x08000200) draws one display list
+ * (0x08000220), which loads a 4 × 4 RGBA16 texture of pure red (0x08000300) and draws one
+ * triangle with it (vertices at 0x08000280) over the square floor, clear of the water box.
+ * Area 2's layout (0x08000210) draws nothing.
+ */
+const RED: readonly [number, number, number] = [255, 0, 0];
+const GEO_AREA_1 = [0x15010000, 0x08000220, 0x01000000];
+const GEO_AREA_2 = [0x01000000];
+const LOOK_LIST = [
+    0xfd100000, 0x08000300,
+    /* G_SETTILE tile 0, RGBA 16-bit; G_LOADBLOCK; G_SETTILESIZE 4 × 4 (10.2 fixed point) */
+    0xf5100000, 0x00000000,
+    0xf3000000, 0x07000000,
+    0xf2000000, 0x0000c00c,
+    0xbb000001, 0xffffffff,
+    /* G_VTX: 3 vertices to v0, 48 bytes; G_TRI1 0, 1, 2 (× 10) */
+    0x04200030, 0x08000280,
+    0xbf000000, 0x00000a14,
+    0xb8000000, 0,
+];
+const LOOK_VERTICES = words(...[[-900, 0, -900], [-900, 0, -600], [-600, 0, -600]].flatMap(p => [...p, 0, 0, 0, 0, 0]));
+const RED_TEXTURE = words(...Array<number>(16).fill(0xf801 - 0x10000));
+
 /* OBJECT_WITH_ACTS(model 0, x, y, z, angles in degrees, bhvParam, bhv, acts) */
 const object = (acts: number, [x, y, z]: Vec3, [ax, ay, az]: Vec3, param: number, behaviour: number) => [
     0x24180000 | (acts << 8),
@@ -300,7 +334,10 @@ const object = (acts: number, [x, y, z]: Vec3, [ax, ay, az]: Vec3, param: number
     behaviour,
 ];
 /* area 1's solid object: 3000 along x, turned −12° / 180° / 12° (pitch, yaw, roll) */
-const SOLID_OBJECT = object(0x1f, [3000, 300, 0], [-12, 180, 12], 0x00020000, SOLID_BEHAVIOUR);
+const SOLID_OBJECT = object(0x1f, [3000, 300, 0], [-12, 180, 12], 0x05020000, SOLID_BEHAVIOUR);
+/* a warp pipe placed with OBJECT, whose acts byte 0x1F means every act */
+const PIPE_AT: Vec3 = [-600, 0, -900];
+const PIPE = object(0x1f, PIPE_AT, [0, 0, 0], 0, S.bhvWarpPipe);
 
 type RomOptions = Partial<
     Record<
@@ -352,6 +389,12 @@ function syntheticRom(opts: RomOptions = {}) {
     if (opts.noSpecialObject) v.setUint32(BEHAVIOURS + 0x144, 0x08000000);
     bytes.set(OBJECT_MODEL, SEG8 + 0x100);
     bytes.set(MACRO_LIST, SEG8 + 0x180);
+    const putWords = (at: number, ws: number[]) => ws.forEach((w, i) => v.setUint32(at + i * 4, w >>> 0));
+    putWords(SEG8 + 0x200, GEO_AREA_1);
+    putWords(SEG8 + 0x210, GEO_AREA_2);
+    putWords(SEG8 + 0x220, LOOK_LIST);
+    bytes.set(LOOK_VERTICES, SEG8 + 0x280);
+    bytes.set(RED_TEXTURE, SEG8 + 0x300);
     if (opts.secondPresetTable) bytes.set(PRESET_TABLE, 0x6004);
     const cmd = (at: number, ...ws: number[]) => ws.forEach((w, i) => v.setUint32(at + i * 4, w >>> 0));
     /* the intro, twice as in levels/intro/script.c */
@@ -377,17 +420,18 @@ function syntheticRom(opts: RomOptions = {}) {
         LEVEL_SCRIPT,
         0x1b040000,
         0x180c0007, SEG7, SEG7 + seg7.length,
-        0x170c0008, SEG8, SEG8 + 0x200,
+        0x170c0008, SEG8, SEG8 + 0x400,
         0x06080000, 0x15000000,
         ...(opts.terrainOutsideArea ? [0x2e080000, 0x07000000] : []),
         /* an object and a macro list outside any area, which the game ignores */
         ...object(0x1f, [0, 0, 0], [0, 0, 0], 0, SOLID_BEHAVIOUR),
         0x39080000, 0x08000180,
-        0x1f080100, 0x0e000080,
+        0x1f080100, 0x08000200,
         ...(opts.noObjects
             ? []
             : [
                   ...SOLID_OBJECT,
+                  ...PIPE,
                   /* placed in no act (no mask bit, or only bits 6 and 7, which no act tests), and one
                    * already killed: none spawns */
                   ...object(0x00, [0, 0, 0], [0, 0, 0], 0, SOLID_BEHAVIOUR),
@@ -400,12 +444,12 @@ function syntheticRom(opts: RomOptions = {}) {
         0x20040000,
         0x06080000, 0x0e000100,
         ...(opts.unfollowedJump ? [0x05080000, 0x0e000000] : []),
-        ...(opts.areaWithoutTerrain ? [0x1f080300, 0x0e000080, 0x20040000] : []),
+        ...(opts.areaWithoutTerrain ? [0x1f080300, 0x08000210, 0x20040000] : []),
         0x2b0c0100, (180 << 16) | (START[0] & 0xffff), ((START[1] & 0xffff) << 16) | (START[2] & 0xffff),
         opts.wrongLength ? 0x02050000 : opts.unknownCommand ? 0x23040000 : 0x02040000,
     );
     /* its sub-script: area 2 */
-    cmd(LEVEL_SCRIPT + 0x100, 0x1f080200, 0x0e000080, 0x2e080000, 0x08000000, 0x20040000, 0x07040000);
+    cmd(LEVEL_SCRIPT + 0x100, 0x1f080200, 0x08000210, 0x2e080000, 0x08000000, 0x20040000, 0x07040000);
     return bytes;
 }
 
@@ -442,7 +486,11 @@ describe('reading levels from the ROM (level_script.c)', () => {
         /* the one outside an area, the one in no act and the one already killed are left out */
         expect(level.areas.map(a => a.objects)).toEqual([
             /* degrees become deg × 0x8000 / 180, truncated toward zero (±2184.5 → ±2184), as an s16 */
-            [{ behaviour: SOLID_BEHAVIOUR, position: [3000, 300, 0], angles: [-2184, -0x8000, 2184], param2: 2 }],
+            [
+                /* OBJECT's acts 0x1F is every act, as level_cmd_place_object reads it */
+                { behaviour: SOLID_BEHAVIOUR, position: [3000, 300, 0], angles: [-2184, -0x8000, 2184], param1: 5, param2: 2, acts: ACT_BITS },
+                { behaviour: S.bhvWarpPipe, position: PIPE_AT, angles: [0, 0, 0], param1: 0, param2: 0, acts: ACT_BITS },
+            ],
             [],
         ]);
         expect(level.areas.map(a => a.macroObjects?.subarray(0, MACRO_LIST.length))).toEqual([MACRO_LIST, undefined]);
@@ -498,6 +546,8 @@ describe('reading levels from the ROM (level_script.c)', () => {
 describe('the special-object preset table (special-presets.ts)', () => {
     it('reads each preset type, the null entries included, from the one table in the ROM', () => {
         expect([...findSpecialPresets(romOf()).types]).toEqual([[0, 1], ...PRESETS, [0xff, 0]]);
+        /* the type-4 preset's defParam, and none for the others */
+        expect([...findSpecialPresets(romOf()).defParams]).toEqual([[0, 0], ...[...PRESETS].map(([id, type]) => [id, type === 4 ? DEF_PARAM : 0]), [0xff, 0]]);
         /* and each one's behaviour, none (0) for the null entries */
         expect([...findSpecialPresets(romOf()).behaviours]).toEqual([[0, 0], ...[...PRESETS.keys()].map((id, i) => [id, 0x13000100 + i * 0x40]), [0xff, 0]]);
     });
@@ -566,9 +616,22 @@ describe('the Super Mario 64 extractor', () => {
             ['castle-grounds-area-2', [roomOf(LEVEL, 2)]],
         ]);
         expect(map.layers.map(l => l.landmarks.some(p => p.id === 'start'))).toEqual([true, false]);
+        /* area 1's macro red coin, pinned with the flag the reader sets for it in its room */
+        const [x, y, z] = RED_COIN_AT;
+        expect(map.layers[0]?.landmarks.filter(p => p.category === 'red-coins')).toEqual([
+            expect.objectContaining({ id: 'red-coins-1', world: RED_COIN_AT, collectedBy: { flag: takenFlag(roomOf(LEVEL, 1), x, y, z) } }),
+        ]);
+        expect(map.layers[0]?.landmarks.find(p => p.category === 'red-coins')).not.toHaveProperty('hiddenWhen');
+        /* OBJECT's 0x1F is every act, the sixth included: shown in all of them */
+        const pipe = map.layers[0]?.landmarks.find(p => p.category === 'pipes');
+        expect(pipe).toMatchObject({ world: PIPE_AT });
+        expect(pipe).not.toHaveProperty('hiddenWhen');
         /* area 1's water box covers the low floors: the extractor passes the regions to the drawing */
         const area1 = outputs.find(o => o.kind === 'floorplan' && o.id === 'castle-grounds-area-1');
-        expect(area1?.kind === 'floorplan' && area1.drawing.layers.map(l => l.fill)).toContain('#2f6f9f');
+        const fills = area1?.kind === 'floorplan' ? area1.drawing.layers.map(l => l.fill) : [];
+        expect(fills).toContain(HAZARD_COLOURS.water);
+        /* the triangle the geo layout draws over the floor, in its texture's colour, shaded for the floor's band */
+        expect(fills.filter(f => [0, 1, 2, 3, 4, 5].some(band => shade(RED, band) === f))).toHaveLength(1);
         expect([1, 2].map(area => selectMapLayer(map, { x: 0, y: 0, z: 0, headingDeg: 0, roomId: roomOf(LEVEL, area) }, null, 0).layerId)).toEqual([
             'castle-grounds-area-1',
             'castle-grounds-area-2',
@@ -599,7 +662,7 @@ const level = SM64_LEVELS.find(l => l.num === C.LEVEL_BOB);
 describe('the Super Mario 64 map (map.ts)', () => {
     if (!level) throw new Error('no Bob-omb Battlefield');
     const build = (surfaces: Surface[], start: Vec3 | null = null, regions: EnvironmentRegion[] = []) =>
-        placeToLocation({ id: 'bob', name: 'Bob-omb Battlefield' }, [{ level, area: 1, surfaces, regions, start }]);
+        placeToLocation({ id: 'bob', name: 'Bob-omb Battlefield' }, [{ level, area: 1, surfaces, regions, start, pins: [], look: [] }]);
 
     it('draws the start where the affine puts it, and faces heading 0 down the drawing (+z)', () => {
         const { location } = build(square(0), [500, 0, -500]);
@@ -628,21 +691,23 @@ describe('the Super Mario 64 map (map.ts)', () => {
     it('draws higher floors later, and lava and quicksand in their own colours', () => {
         const { drawings } = build([...square(800), ...square(-200, 0x01), ...square(300, 0x21), ...square(0)]);
         const fills = drawings[0]?.drawing.layers.map(l => l.fill);
-        /* two floors a band: lava lowest, then ground, quicksand, the raised floor */
-        expect(fills).toEqual(['#d9542b', '#3b5443', '#c9a35a', '#628869']);
+        /* eight floors in six bands by height: the lava pair in band 0, the ground pair over bands 1
+         * and 2, the quicksand pair in band 3, the raised pair over 4 and 5. Nothing is drawn on
+         * them, so the ground is the fallback, shaded by band. */
+        expect(fills).toEqual([HAZARD_COLOURS.lava, shade(FALLBACK, 1), shade(FALLBACK, 2), HAZARD_COLOURS.quicksand, shade(FALLBACK, 4), shade(FALLBACK, 5)]);
     });
 
     it('never paints lower lava over a higher floor in its height band', () => {
         const tri = (y: number, type = 0): Surface => ({ type, kind: 'floor', corners: [[-1000, y, -1000], [-1000, y, 1000], [1000, y, 1000]] });
-        /* eight floors, two a band: band 0 holds lava at y 0 and a platform at y 50 */
+        /* eight floors in six bands: band 0 holds lava at y 0 and a platform at y 50 */
         const { drawings } = build([tri(50), tri(0, 0x01), ...[100, 200, 300, 400, 500, 600].map(y => tri(y))]);
-        expect(drawings[0]?.drawing.layers.map(l => l.fill)).toEqual(['#d9542b', '#2c3e33', '#3b5443', '#4d6b55', '#628869']);
+        expect(drawings[0]?.drawing.layers.map(l => l.fill)).toEqual([HAZARD_COLOURS.lava, ...[0, 1, 2, 3, 4, 5].map(band => shade(FALLBACK, band))]);
     });
 
     it('draws floors under the water as water, in height order with the rest', () => {
         const { drawings } = build([...square(-500), ...square(800)], null, [{ id: 0, kind: 'water', x1: -2000, z1: -2000, x2: 2000, z2: 2000, y: 0 }]);
-        /* the sunken pair in water, the raised pair in the third and fourth height bands */
-        expect(drawings[0]?.drawing.layers.map(l => l.fill)).toEqual(['#2f6f9f', '#4d6b55', '#628869']);
+        /* the sunken pair in water (bands 0 and 1), the raised pair in bands 3 and 4 */
+        expect(drawings[0]?.drawing.layers.map(l => l.fill)).toEqual([HAZARD_COLOURS.water, HAZARD_COLOURS.water, shade(FALLBACK, 3), shade(FALLBACK, 4)]);
     });
 
     it('draws walls as lines over the floors', () => {
@@ -654,16 +719,16 @@ describe('the Super Mario 64 map (map.ts)', () => {
         const castle = SM64_LEVELS.find(l => l.num === C.LEVEL_CASTLE);
         if (!castle) throw new Error('no castle');
         const { location } = placeToLocation({ id: 'castle-inside', name: 'Inside the Castle' }, [
-            { level: castle, area: 1, surfaces: square(0), regions: [], start: null },
-            { level: castle, area: 3, surfaces: square(-1000), regions: [], start: null },
+            { level: castle, area: 1, surfaces: square(0), regions: [], start: null, pins: [], look: [] },
+            { level: castle, area: 3, surfaces: square(-1000), regions: [], start: null, pins: [], look: [] },
         ]);
         expect(location.map?.layers.map(l => [l.id, l.name])).toEqual([
             ['castle-inside-area-1', 'Ground floor'],
             ['castle-inside-area-3', 'Basement'],
         ]);
         const two = placeToLocation({ id: 'bob', name: 'Bob-omb Battlefield' }, [
-            { level, area: 1, surfaces: square(0), regions: [], start: null },
-            { level, area: 2, surfaces: square(0), regions: [], start: null },
+            { level, area: 1, surfaces: square(0), regions: [], start: null, pins: [], look: [] },
+            { level, area: 2, surfaces: square(0), regions: [], start: null, pins: [], look: [] },
         ]);
         expect(two.location.map?.layers.map(l => l.name)).toEqual(['Bob-omb Battlefield, area 1', 'Bob-omb Battlefield, area 2']);
     });
@@ -672,8 +737,8 @@ describe('the Super Mario 64 map (map.ts)', () => {
         const castle = SM64_LEVELS.find(l => l.num === C.LEVEL_CASTLE);
         if (!castle) throw new Error('no castle');
         const { location } = placeToLocation({ id: 'castle-inside', name: 'Inside the Castle' }, [
-            { level: castle, area: 1, surfaces: square(0), regions: [], start: null },
-            { level: castle, area: 3, surfaces: square(-1000), regions: [], start: null },
+            { level: castle, area: 1, surfaces: square(0), regions: [], start: null, pins: [], look: [] },
+            { level: castle, area: 3, surfaces: square(-1000), regions: [], start: null, pins: [], look: [] },
         ]);
         const map = location.map;
         if (!map) throw new Error('no map');
@@ -685,8 +750,8 @@ describe('the Super Mario 64 map (map.ts)', () => {
         const [stage, arena] = [17, 30].map(num => SM64_LEVELS.find(l => l.num === num));
         if (!stage || !arena) throw new Error('no Bowser in the Dark World');
         const { location } = placeToLocation({ id: 'bitdw', name: 'Bowser in the Dark World' }, [
-            { level: stage, area: 1, surfaces: square(0), regions: [], start: null },
-            { level: arena, area: 1, surfaces: square(0), regions: [], start: null },
+            { level: stage, area: 1, surfaces: square(0), regions: [], start: null, pins: [], look: [] },
+            { level: arena, area: 1, surfaces: square(0), regions: [], start: null, pins: [], look: [] },
         ]);
         const map = location.map;
         if (!map) throw new Error('no map');
@@ -763,6 +828,18 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
     ])('draws %s with %s floors', (id, fill) => {
         const fills = (built.get(id) ?? []).flatMap(o => (o.kind === 'floorplan' ? o.drawing.layers.map(l => l.fill) : []));
         expect(fills).toContain(fill);
+    });
+
+    /* Bob-omb Battlefield in the game's own colours: its grass green, its paths and the fortress
+     * brown, its bridges and slopes stone grey, not shades of one colour */
+    it("draws Bob-omb Battlefield in its grass, dirt and stone", () => {
+        const area1 = (built.get('bob') ?? []).find(o => o.kind === 'floorplan' && o.id === 'bob-area-1');
+        if (area1?.kind !== 'floorplan') throw new Error('no area 1');
+        const rgbs = area1.drawing.layers.flatMap(l => (l.fill ? [[1, 3, 5].map(i => parseInt(l.fill?.slice(i, i + 2) ?? '', 16))] : []));
+        const kinds = new Set(
+            rgbs.map(([r = 0, g = 0, b = 0]) => (g > r * 1.2 && g > b * 1.2 ? 'green' : r > g * 1.15 && g > b ? 'brown' : Math.max(r, g, b) - Math.min(r, g, b) < 30 ? 'grey' : 'other')),
+        );
+        expect([kinds.has('green'), kinds.has('brown'), kinds.has('grey')]).toEqual([true, true, true]);
     });
 
     it("names the castle's areas by their floors' heights", () => {
@@ -843,6 +920,117 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         ]);
     });
 
+    /*
+     * The pins, counted: every red coin (8 in each of 23 areas), star, secret (5 in each of four
+     * areas), 1-up, box, cannon, pipe and star door the extractor pins, each in the drawing. Each
+     * lies over a drawn floor in plan but the 15 named, which hang where nothing is drawn: the
+     * Tower of the Wing Cap's red coins in the sky, the coins over the Vanish Cap's and the
+     * Bowser stages' platforms (objects the map doesn't draw yet), and a coin and a 1-up in the
+     * rainbow's open air.
+     */
+    it('pins what a player hunts, each over a drawn floor or one of the 15 named', () => {
+        const byCategory = new Map<string, number>();
+        const taken: string[] = [];
+        for (const outputs of built.values()) {
+            const map = locationOf(outputs).map;
+            if (!map) throw new Error('no map');
+            for (const layer of map.layers)
+                for (const pin of layer.landmarks) {
+                    /* the start and the fit's corners have no category */
+                    if (!pin.category) continue;
+                    byCategory.set(pin.category, (byCategory.get(pin.category) ?? 0) + 1);
+                    const p = worldToMapPoint(layer, { x: pin.world[0], y: pin.world[1], z: pin.world[2], headingDeg: 0 });
+                    expect([p.u >= 0 && p.u <= map.viewBox[0], p.v >= 0 && p.v <= map.viewBox[1]], `${layer.id} ${pin.id}`).toEqual([true, true]);
+                    if (pin.collectedBy && 'flag' in pin.collectedBy && pin.collectedBy.flag.startsWith('taken_')) taken.push(pin.collectedBy.flag);
+                }
+        }
+        expect(Object.fromEntries(byCategory)).toEqual({
+            'red-coins': 184,
+            stars: 74,
+            secrets: 20,
+            'one-ups': 111,
+            boxes: 65,
+            cannons: 19,
+            pipes: 8,
+            'star-doors': 8,
+        });
+        /* every red coin and secret is a macro object, each its own flag */
+        expect([taken.length, new Set(taken).size]).toEqual([204, 204]);
+
+        const rom = readRom(file('sm64', bytes));
+        const presets = findSpecialPresets(rom);
+        const macros = findMacroPresets(rom, presets);
+        /* the reader keeps the macro list's entries by these presets: they must be the coin's and the secret's */
+        expect([macros[C.macro_red_coin]?.behaviour, macros[C.macro_hidden_star_trigger]?.behaviour]).toEqual([S.bhvRedCoin, S.bhvHiddenStarTrigger]);
+        const scripts = levelScripts(rom, WANTED);
+        /* the names themselves come from the ROM and aren't checked: only where the census needs some */
+        const actNames = ['', '', '', '', '', ''];
+        const overNothing: string[] = [];
+        let pins = 0;
+        for (const l of SM64_LEVELS) {
+            const script = scripts.get(l.num);
+            if (!script) throw new Error(`no level ${l.num}`);
+            const data = readLevel(rom, script);
+            for (const a of data.areas) {
+                const collision = readCollision(a.collision, presets.types);
+                const placed = { specials: specialPlacements(collision.specials, presets), macros: a.macroObjects ? macroPlacements(a.macroObjects, macros) : [], objects: a.objects };
+                const floor = staticFloorFinder(collision.surfaces);
+                const surfaces = [...collision.surfaces, ...placedObjectSurfaces([...placed.specials, ...placed.macros, ...placed.objects], data.segments, floor)];
+                const floors = surfaces.filter(f => f.kind === 'floor' && !UNDRAWN_TYPES.has(f.type));
+                for (const pin of areaPins(placed, { course: courseByNum(l.course), room: roomOf(l.num, a.index), actNames })) {
+                    pins++;
+                    const [x, , z] = pin.world;
+                    if (!floors.some(f => inPlan(f.corners, x, z))) overNothing.push(`${l.key} ${a.index} ${pin.id}`);
+                }
+            }
+        }
+        expect(pins).toBe(489);
+        expect(overNothing).toEqual([
+            'bitdw 1 red-coins-2',
+            'vcutm 1 red-coins-5',
+            'vcutm 1 red-coins-6',
+            'vcutm 1 red-coins-7',
+            'bits 1 red-coins-2',
+            ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => `totwc 1 red-coins-${n}`),
+            'wmotr 1 red-coins-2',
+            'wmotr 1 one-ups-3',
+        ]);
+    });
+
+    /* each course's placed stars, by the save bit each collects: one pin per star, on its own bit */
+    it("pins each course's placed stars once each, on the bits the save gives them", () => {
+        const byCourse: Record<string, string[]> = {};
+        const contexts = new Map<string, string>();
+        const labels: Array<[string, string]> = [];
+        for (const outputs of built.values())
+            for (const layer of locationOf(outputs).map?.layers ?? [])
+                for (const pin of layer.landmarks)
+                    if (pin.category === 'stars' && pin.collectedBy && 'flag' in pin.collectedBy) {
+                        const [, slug = '', n = ''] = pin.collectedBy.flag.split('_');
+                        (byCourse[slug] ??= []).push(n);
+                        contexts.set(pin.collectedBy.flag, pin.context ?? '');
+                        labels.push([slug, pin.label]);
+                    }
+        /* a main course's stars carry the act name the ROM gives (not checked here: not committed), the bonus stars none */
+        for (const [slug, label] of labels) {
+            const main = (courseBySlug(slug)?.num ?? 99) <= C.COURSE_STAGES_MAX;
+            expect(label, slug).toMatch(main ? /^Star [1-6]: \S/ : /^Star [12]$/);
+        }
+        /* no star twice in a course */
+        for (const [slug, ns] of Object.entries(byCourse)) expect(new Set(ns).size, slug).toBe(ns.length);
+        const bits = Object.fromEntries(Object.entries(byCourse).map(([slug, ns]) => [slug, ns.sort().join('')]));
+        expect(bits).toEqual({
+            bob: '3456', wf: '23456', jrb: '1456', ccm: '46', bbh: '34', hmc: '123456', lll: '3456', ssl: '2356',
+            ddd: '136', sl: '13456', wdw: '123456', ttm: '13456', thi: '245', ttc: '123456', rr: '123456',
+            bitdw: '1', bitfs: '1', bits: '1', pss: '1', cotmc: '1', totwc: '1', vcutm: '1', wmotr: '1', sa: '1',
+        });
+        /* Bob-omb Battlefield's red-coin star is its fourth, the secrets star its fifth */
+        expect([contexts.get('star_bob_4'), contexts.get('star_bob_5')]).toEqual([
+            expect.stringContaining('all 8 red coins'),
+            expect.stringContaining('all 5 secrets'),
+        ]);
+    });
+
     it("holds the game's sine table: the ROM has its 5120 f32s", () => {
         const table = new Uint8Array(SINE_TABLE.length * 4);
         const v = new DataView(table.buffer);
@@ -857,6 +1045,14 @@ const FLOOR_BELOW = 100;
 const FLOOR_ABOVE = 10;
 
 /** How many of the points have a floor under them, within FLOOR_BELOW below to FLOOR_ABOVE above. */
+const courseBySlug = (slug: string) => SM64_COURSES.find(c => c.slug === slug);
+
+function inPlan([a, b, c]: readonly [Vec3, Vec3, Vec3], x: number, z: number): boolean {
+    const side = (p: Vec3, q: Vec3) => (q[0] - p[0]) * (z - p[2]) - (q[2] - p[2]) * (x - p[0]);
+    const s = [side(a, b), side(b, c), side(c, a)];
+    return s.every(n => n >= 0) || s.every(n => n <= 0);
+}
+
 function onFloor(points: readonly Vec3[], floors: readonly Surface[]): number {
     return points.filter(([x, y, z]) =>
         floors.some(({ corners: [a, b, c] }) => {

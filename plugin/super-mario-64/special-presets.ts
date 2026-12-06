@@ -39,6 +39,8 @@ export interface SpecialPresets {
     types: SpecialPresetTypes;
     /** each preset's behaviour, by id: 0 (none) for the null entries */
     behaviours: ReadonlyMap<number, number>;
+    /** each preset's defParam, by id */
+    defParams: ReadonlyMap<number, number>;
     /** where the table starts in the ROM */
     at: number;
 }
@@ -55,15 +57,20 @@ function tableAt(view: DataView, at: number): SpecialPresets | null {
     /* the null entries are entries too: the game's search would stop on either */
     const types = new Map<number, number>([[NULL_START, SPTYPE_YROT_NO_PARAMS]]);
     const behaviours = new Map<number, number>([[NULL_START, 0]]);
+    const defParams = new Map<number, number>([[NULL_START, 0]]);
     for (let n = 1; n < MAX_ENTRIES; n++) {
         const entry = at + n * ENTRY_BYTES;
         if (entry + ENTRY_BYTES > view.byteLength) return null;
         const [id, type, behaviour] = [view.getUint8(entry), view.getUint8(entry + 1), view.getUint32(entry + 4)];
-        if (id === NULL_END) return behaviour === 0 && type === 0 && n > 1 ? { types: types.set(NULL_END, type), behaviours: behaviours.set(NULL_END, 0), at } : null;
+        if (id === NULL_END)
+            return behaviour === 0 && type === 0 && n > 1
+                ? { types: types.set(NULL_END, type), behaviours: behaviours.set(NULL_END, 0), defParams: defParams.set(NULL_END, 0), at }
+                : null;
         if (type > MAX_TYPE || behaviour >>> SEGMENT_SHIFT !== BEHAVIOUR_SEGMENT) return null;
         if (!types.has(id)) {
             types.set(id, type);
             behaviours.set(id, behaviour);
+            defParams.set(id, view.getUint8(entry + 2));
         }
     }
     return null;
