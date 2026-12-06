@@ -70,10 +70,11 @@ panels:
 - **Missions**: 16 Grand Prix cup missions across 50cc, 100cc, 150cc, and Extra (bronze/silver/gold steps; Extra unlocks once every 150cc cup has gold).
 - **Reference & AI**: Cups/courses, item table, classes/scoring rules, live race facts, and course/item prompt chips.
 
-## Known Gaps
+## Limitations
 
-- Only the US ROM (`NKTE.0`) is supported.
-- 2P–4P splitscreen tracks Player 1's HUD/item state; other karts appear as map markers.
+- **Not shown:** in 2P–4P splitscreen, only Player 1's HUD and held item are read; the other players' karts appear only as map markers.
+- **Not supported:** a mirrored map in Extra: its courses are drawn unmirrored, with the karts' positions unmirrored to match, so the map is the mirror image of the screen.
+- **Not supported:** builds other than the US ROM (`NKTE.0`).
 
 ## Verification
 

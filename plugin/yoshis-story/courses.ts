@@ -104,7 +104,7 @@ export type YsMelonRecord = 'entry' | 'none';
  * writes no entry back, so a holder killed that way before its melon leaves takes the entry out
  * with no actor on it, and nothing says the melon wasn't eaten. The other melon givers
  * (lucky-fruit holders, clusters with a varying count, and objects not yet traced) are in the
- * README's Known Gaps.
+ * README's Limitations.
  */
 export const MELON_HOLDERS: ReadonlyMap<number, { label: string; record: YsMelonRecord }> = new Map([
     /*

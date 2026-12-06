@@ -78,20 +78,22 @@ with Evo (in whichever animal he's taken over) and the level's other animals on 
 - **Reference**: the levels in order.
 - **AI**: the level, score and levels open as facts; a chip asking for the level's objectives and the animal it needs.
 
-## Known Gaps
+## Limitations
 
-- **No position or animals in Evo's Escape**: there the current slot stays on the microchip (at 288, 6624) while the screen shows Evo in a hyena or a piranha (the replay's frames 85000 to 95000), so the position is left out. The other animals are left out too (not tracked): with the wrong slot excluded, the animal Evo is in would show as one of them.
-- **The credits aren't read**: the replay ended at the parade, before them. The leads give them level byte 0x23, so until a run shows it, 0x23 throws rather than read as a guess.
-- **Zone Select** reads as play in the level picked, and before one is picked as the level before.
-- **Boot**, before the intro sets its level byte (frame 455), may read as bank select: no snapshot shows those frames.
-- **Energy isn't shown**: `Animal.Info.health` is named (the rams' bar at frame 40000 read 97 of 127), but its maximum per species isn't known.
-- **No pins**: power cells, exits and objectives sit in other level sections whose layouts the plugin doesn't read yet.
-- **Friend or foe**: every other animal is an npc dot; which ones attack isn't read.
-- **Each level's objectives and power cells** aren't read: the leads' "power cells" byte (803F2D3D) was 1 in one early snapshot and 0 in the rest, so its meaning is unknown.
-- **The bank select screen's totals** (secure zones, species encountered) aren't found.
-- **The score has no bound**: it's an unsigned word, so a wrong address would read as some score rather than throw. The HUD showed up to five digits (37500).
-- **The decomp wasn't built here**: its offsets come from its headers through clang (`decomp.ts`), and the replay checked them; building it would also check the ROM layout against its splits.
-- **Not confirmed live**: confirmed against a TAS replay only (`tas_verified`). A live run on the PC makes it `live_route` and the map `done`.
+- **Not tracked:** in Evo's Escape, your position is left out and the other animals show as not tracked: there the current slot stays on the microchip (at 288, 6624) while the screen shows Evo in a hyena or a piranha (the replay's frames 85000 to 95000). With the wrong slot excluded, the animal Evo is in would show as one of the others.
+- **Not tracked:** outside a running level (the intro, bank select, a level loading), the animals show as not tracked rather than none.
+- **Not shown:** no pins but calibration corners: power cells, exits and objectives sit in other level sections whose layouts the plugin doesn't read yet.
+- **Not shown:** each level's objectives and power cells aren't read: the leads' "power cells" byte (803F2D3D) was 1 in one early snapshot and 0 in the rest, so its meaning is unknown.
+- **Not shown:** energy: `Animal.Info.health` is named (the rams' bar at frame 40000 read 97 of 127), but its maximum per species isn't known.
+- **Not shown:** friend or foe: every other animal is an npc dot; which ones attack isn't read.
+- **Not shown:** the bank select screen's totals (secure zones, species encountered) aren't found.
+- **Can be wrong:** Zone Select reads as play in the level picked, and before one is picked as the level before.
+- **Can be wrong:** at boot, before the intro sets its level byte (frame 455), the app may read bank select: no snapshot shows those frames.
+- **Can be wrong:** the score has no bound: it's an unsigned word, so a wrong address would read as some score rather than throw. The HUD showed up to five digits (37500).
+- **Can be wrong:** the decomp wasn't built here: its offsets come from its headers through clang (`decomp.ts`), and the replay checked them; building it would also check the ROM layout against its splits.
+- **Can be wrong:** confirmed against a TAS replay only (`tas_verified`), not live. A live run on the PC makes it `live_route` and the map `done`.
+- **Not supported:** the credits aren't read: the replay ended at the parade, before them. The leads give them level byte 0x23, so until a run shows it, 0x23 throws rather than read as a guess.
+- **Not supported:** builds other than the US ROM (`NSVE.0`).
 
 ## Verification
 

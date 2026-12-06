@@ -70,9 +70,12 @@ panels:
 - **Missions & Collectibles**: Split **Main Quests** (Prologue + Chapters 1–8 from `GB_StoryProgress`) and **Side Quests** (Toad Town Dojo, Koopa Koot's Playroom Credits, Ultra Stone, Boots & Hammer upgrades), plus a **Badges** checklist across all 80 obtainable badges in `src/world`.
 - **Reference & AI**: Partner roster, area list, chapter/gear state facts, and situational prompt chips.
 
-## Known Gaps
+## Limitations
 
-- Runtime surface overrides (`ModifyColliderFlags` water/lava/spikes in Evt scripts) are shaded as regular floor height bands.
+- **Not shown:** nothing to collect is pinned on the map (items, badges, Star Pieces): its pins are room entrances and your own notes.
+- **Not shown:** Star Pieces have a counter but no checklist: the only collectibles list is the 80 badges.
+- **Can be wrong:** water, lava and spikes that a room's scripts switch on at runtime (`ModifyColliderFlags` in Evt scripts) are shaded as regular floor height bands.
+- **Not supported:** builds other than the US ROM (`NMQE.0`).
 
 ## Verification
 

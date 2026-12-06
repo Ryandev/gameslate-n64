@@ -83,12 +83,14 @@ panels:
   - **2D or 3D**: `gTheGame.dimension`, as the variant.
 - **AI**: a chip for chain tips at the speed level.
 
-## Known Gaps
+## Limitations
 
-- Only Endless (2D and 3D) and Line Clear were played live. The other modes are named from the enum's ranges and haven't been seen; a round whose `geTypeMenu` falls outside them is refused. Practice mostly runs as `GMAIN_MIMIC`; the mimic screens set `GMAIN_38E` for a moment while they draw (`mimic.c`), so a poll there can briefly read `roundOver`.
-- The difficulty (Easy, Normal, Hard) isn't read: in Endless it sits in `menu[0].game` (1 on Easy, 3 on Hard, seen live), but that field means something else in each mode.
-- Only player 1 is read, so VS rounds don't show the opponent's score or the wins.
-- Story mode (the 1P Stadium's trainers) and its progress aren't read.
+- **Not shown:** the difficulty (Easy, Normal, Hard): in Endless it sits in `menu[0].game` (1 on Easy, 3 on Hard, seen live), but that field means something else in each mode.
+- **Not shown:** in VS rounds, the opponent's score and the wins: only player 1 is read.
+- **Not shown:** Story mode (the 1P Stadium's trainers) and its progress aren't read.
+- **Can be wrong:** modes other than Endless (2D and 3D) and Line Clear haven't been seen: they were played live only in those, and the other modes are named from the enum's ranges. A round whose `geTypeMenu` falls outside them is refused.
+- **Can be wrong:** in Practice, the round can briefly read as over: Practice mostly runs as `GMAIN_MIMIC`, and the mimic screens set `GMAIN_38E` for a moment while they draw (`mimic.c`), so a poll there can briefly read `roundOver`.
+- **Not supported:** builds other than the US ROM (`NPNE.0`).
 
 ## Verification
 

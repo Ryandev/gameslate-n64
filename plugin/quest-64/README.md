@@ -70,12 +70,16 @@ panels:
 - **Boss Missions**: The eight bosses in `gBossData` order (`src/C120.c`), each a main mission named by its map (Connor Fortress, Windward Forest, Nepty, Baragoon Tunnel, Boil Hole, Brannoch Castle's first and second, Mammon) and done once its bit in `D_8007D19C` is set (the bit `func_8000B530` checks before loading the boss; `D_8004D740` makes boss *i* bit `1 << i`). The map/submap table is checked against the US ROM in `source.test.ts` when `Q64_ROM` is set.
 - **Reference & AI**: Celtland locations directory, live stat/location facts, and next-step / low-HP prompt chips.
 
-## Known Gaps
+## Limitations
 
-- The Fire / Earth / Water / Wind split is still summed as one total: the decomp leaves `PlayerMainData.elements[4]` unnamed, and two cheat-code lists disagree on the byte order (`8107BAA4..7` Fire, Earth, Water, Wind; the start table `80053D28..B` Fire, Water, Wind, Earth). Settling it needs a run that sets the four bytes to distinct values and reads the status screen.
-- The pouch is unit-tested and its names checked against the ROM, but not yet seen live: no movie of this ROM exists to replay. Live check: open the pouch on a save and compare which items the grid lights.
-- Spells aren't listed: they come from the element levels, whose byte order isn't settled (above).
-- Boss missions are named by place, not by boss, and the beaten bits are unit-tested only (not yet seen set live). The jewels and orbs the bosses guard are not tracked.
+- **Not shown:** the Fire, Earth, Water and Wind levels one by one: they're shown summed as one total. The decomp leaves `PlayerMainData.elements[4]` unnamed, and two cheat-code lists disagree on the byte order (`8107BAA4..7` Fire, Earth, Water, Wind; the start table `80053D28..B` Fire, Water, Wind, Earth). Settling it needs a run that sets the four bytes to distinct values and reads the status screen.
+- **Not shown:** spells aren't listed: they come from the element levels, whose byte order isn't settled (above).
+- **Not shown:** the bosses' names: the boss missions are named by place, not by boss.
+- **Not shown:** the boss missions don't track the jewels and orbs the bosses guard: a mission is done by the boss's beaten bit alone.
+- **Not shown:** nothing to collect is pinned on the map: its pins are doorway warps and your own notes.
+- **Can be wrong:** the pouch hasn't been seen live: it's unit-tested and its names checked against the ROM, but no movie of this ROM exists to replay. Live check: open the pouch on a save and compare which items the grid lights.
+- **Can be wrong:** the boss missions' beaten bits are unit-tested only, not yet seen set live.
+- **Not supported:** builds other than the US ROM (`NETE.0`).
 
 ## Verification
 

@@ -65,7 +65,7 @@ describe("Yoshi's Story melons held by another placement", () => {
         ['0x419b', 0x419b, null],
         ['0x41d4', 0x41d4, null],
         ['0x4187', 0x4187, null],
-        /* gives the Lucky Fruit, a melon only when that is one (Known Gaps) */
+        /* gives the Lucky Fruit, a melon only when that is one (Limitations) */
         ['0x46a8', 0x46a8, null],
     ])('reads cast %s', (_, castId, expected) => {
         expect(classifyPlacedFeature(castId, 0)).toEqual(expected);

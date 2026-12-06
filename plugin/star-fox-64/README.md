@@ -73,10 +73,13 @@ panels:
 - **Missions**: Planet clear + medal missions for Normal (`main`) and Expert (`side`, revealed once unlocked) from verified `gSaveFile` checksum data, plus live in-mission medal tracking (required hits + wingmen alive).
 - **Reference & AI**: Medal hit thresholds per planet, colour-coded Lylat route branching rules (`sPaths`), live mission facts, and prompt chips.
 
-## Known Gaps
+## Limitations
 
-- On-rails boss chases (Area 6 Gorgon, Andross) continue past the last placed level object at the top of the strip.
-- US 1.1 (`NFXE.1`) is unit-tested only: no 1.1 ROM has been run live or through its extractor yet. A different table there fails loud (the DMA table's self-entry and the strict ObjectInit parse).
+- **Not tracked:** the ring, power-up and checkpoint pins (gold and silver rings, silver stars, laser upgrades, bombs, 1UPs, wing repairs, checkpoints) never show as collected: only the Lylat planets' pins are marked.
+- **Not tracked:** Expert medals on the Lylat chart: a planet's pin is marked collected by its Normal medal only (the Expert medals are tracked as missions).
+- **Can be wrong:** in the on-rails boss chases (Area 6's Gorgon, Andross), Fox flies on past the last placed level object, off the top of the strip.
+- **Can be wrong:** US 1.1 (`NFXE.1`) is unit-tested only: no 1.1 ROM has been run live or through its extractor yet. A different table there fails loud (the DMA table's self-entry and the strict ObjectInit parse).
+- **Not supported:** builds other than the US 1.0 (`NFXE.0`) and 1.1 (`NFXE.1`) ROMs.
 
 ## Verification
 

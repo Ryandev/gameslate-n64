@@ -70,12 +70,17 @@ panels:
 - **Story Mode**: in Story play (`GW_SYSTEM.playMode` bit `0x04`), a "Story Mode" panel and the AI's summary show the character, the stages cleared of 13 (12 stages, then the final battle), and how many were ranked S, A or below A. These come from `GwStory`, which the decomp leaves unnamed apart from the `storydebug` screen's labels: `INDEX` (`unk0`, the stages cleared), `CHR` and `DIF`, and `LAST` (`unkF`, the final battle's rank). `unk3[12]` holds each stage's rank, and only the stages cleared so far are counted, so an earlier story's bytes past them aren't. The TAS replay below fixed the ranks: it ended with seven 4s and six 3s, and the final screen showed seven S and six A. Ranks 1 and 2 are below A, but no run has shown which letter each is, so they count together. On the character select, before a new story starts, these show the save's last story.
 - **Reference & AI**: Party boards & item guide, live board/standings facts, and board strategy / minigame prompt chips.
 
-## Known Gaps
+## Limitations
 
-- Minigame arenas do not have individual floorplans (only the 14 Party and Duel boards).
-- Whether `playMode`'s Story bit is cleared on leaving Story Mode for a party hasn't been seen: the TAS played only Story Mode. If it isn't, a party after a story would show the story's panel.
-- Story Mode's difficulty (`DIF`) isn't shown: the TAS only showed Super Hard (3), so the other values aren't named. The per-character records (`unk10[6][12]`, `unk58[6]`, `unk5E[6]`; the character select's stars) aren't read. What a Duel's `GW_PLAYER.star` field holds is omitted too.
-- On the black frames where a party's board call loads (`boardcall`, about 150 frames before the board starts), `GW_SYSTEM` and `GW_PLAYER` still hold the last game's values until the board resets them, so those frames read `cutscene` with stale counters (the TAS replay below read turn 16 of 15 there). The decomp has no flag for "board not started yet": `D_800CD2A0_main.unk_02` stays set through the whole party.
+- **Not shown:** the mini-games' arenas have no maps: only the 14 Party and Duel boards are drawn.
+- **Not shown:** Story Mode's difficulty (`DIF`): the TAS only showed Super Hard (3), so the other values aren't named.
+- **Not shown:** the per-character Story records (the character select's stars; `unk10[6][12]`, `unk58[6]`, `unk5E[6]`) aren't read.
+- **Not shown:** what a Duel's `GW_PLAYER.star` field holds is left out.
+- **Not shown:** which letters Story ranks 1 and 2 are: the Story Mode panel counts them together as below A, as no run has shown which is which.
+- **Can be wrong:** a party played after Story Mode may show the story's panel: whether `playMode`'s Story bit is cleared on leaving Story Mode hasn't been seen (the TAS played only Story Mode).
+- **Can be wrong:** on the character select, before a new story starts, the Story Mode panel shows the save's last story.
+- **Can be wrong:** on the black frames where a party's board call loads (`boardcall`, about 150 frames before the board starts), the phase reads `cutscene` with the last game's counters (the TAS replay read turn 16 of 15 there): `GW_SYSTEM` and `GW_PLAYER` keep them until the board resets them, and the decomp has no flag for "board not started yet" (`D_800CD2A0_main.unk_02` stays set through the whole party).
+- **Not supported:** builds other than the US ROM (`NMVE.0`).
 
 ## Verification
 

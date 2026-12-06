@@ -71,12 +71,14 @@ Battle and the rest), told apart from the intro, the title, the menus and loadin
 - **Nothing yet**: 0, before IPL3 has copied the game's data into RAM (power-on, a reset): no state is reported. The game never writes 0 itself.
 - **AI**: the mode as a fact, and chips for Gym Leader Castle and VS Mewtwo.
 
-## Known Gaps
+## Limitations
 
-- **A mode's menus and its battles aren't told apart.** One state covers a whole mode: picking a team, the battle and the results all read as "in Gym Leader Castle". The battle and party structs are still mostly unnamed in the decomp (`unk_` fields), so no Pokémon, HP or turn is read yet.
-- **Progress isn't read**: badges, cup clears and the Hall of Fame aren't named in the decomp yet.
-- **States a retail cart never enters** (the N64DD boot, the stubbed debug menu, the kiosk modes 0x81 and 0x82) are refused with an error, as is any value the decomp doesn't name: a read of one means the read is wrong. The decomp shows 0x80-0x82 coming only from a title-screen branch behind a flag nothing sets, and the debug menu itself.
-- **Not confirmed live**: confirmed against a TAS replay only (`tas_verified`). A live run on the PC makes it `live_route`.
+- **Not shown:** battles: no Pokémon, HP or turn is read, and a mode's menus and its battles aren't told apart. One state covers a whole mode: picking a team, the battle and the results all read as "in Gym Leader Castle". The battle and party structs are still mostly unnamed in the decomp (`unk_` fields).
+- **Not shown:** progress: badges, cup clears and the Hall of Fame aren't named in the decomp yet.
+- **Not shown:** no map yet (`open`): no position is read.
+- **Can be wrong:** confirmed against a TAS replay only (`tas_verified`), not live; a live run on the PC makes it `live_route`. The replay desynced in Gym Leader Castle's hall, so no other mode was seen.
+- **Not supported:** states a retail cart never enters (the N64DD boot, the stubbed debug menu, the kiosk modes 0x81 and 0x82) are refused with an error, as is any value the decomp doesn't name: a read of one means the read is wrong. The decomp shows 0x80-0x82 coming only from a title-screen branch behind a flag nothing sets, and the debug menu itself.
+- **Not supported:** builds other than the US ROM (`NPOE.0`).
 
 ## Verification
 

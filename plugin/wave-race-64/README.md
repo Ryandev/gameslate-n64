@@ -69,13 +69,14 @@ panels:
 - **Inventory**: Selected rider (`Dave Mariner`, `Ryota Hayami`, `Ayumi Stewart`, `Miles Jeter` as `equipped`).
 - **Reference & AI**: Courses and race modes reference, live race state facts, and course tips chips.
 
-## Known Gaps
+## Limitations
 
-- The map draws the one-player collision tables. 2P VS reads its own tables (`D_800D6A5C`…, and on Drake Lake and Port Blue another course file). Compared on 2026-12-03, they hold the same ground triangles and a variant set of walls (Drake Lake: 39 of the 1P map's 63 walls shared, of 47; Port Blue: 109 of 117, of 109), so a 2P race shows the 1P walls. Reverse mode reuses the same terrain and its own buoy lists (`D_800D6564`…), which are not read yet; whether its picture is mirrored on screen is untraced.
-- The water line is taken as y 0 (the ground's heights and the visible beaches agree; the wave code isn't traced). Only Sunny Beach's terrain is checked against live rider positions (`map.test.ts`); the other eight come from the same tables: on all nine, every rebuilt triangle's centre passes the game's own inside test against its raw record (ROM-gated test), and the counts match an independent reading. A triangle within 0.001 of y 0 counts as on the water line.
-- Race clock, Stunt Mode score, and Championship save trophies are unnamed in the decomp and not yet read.
-- US Rev 0 (`NWRE.0`) is not supported (US Rev 1 `NWRE.1` only).
-- Maps built with n64 0.62.0 or earlier tag their buoy pins `Buoys`, which the pack no longer declares (it declares `buoys`): those buoys show on the map with no Buoys toggle until the maps are rebuilt. A new plugin release changes the asset code, so the cog's Rebuild remakes them, but nothing rebuilds them on its own.
+- **Not shown:** the race clock, the Stunt Mode score and the Championship save's trophies: they're unnamed in the decomp and not yet read.
+- **Can be wrong:** in a 2P VS race the map shows the one-player walls. 2P VS reads its own tables (`D_800D6A5C`…, and on Drake Lake and Port Blue another course file). Compared on 2026-12-03, they hold the same ground triangles and a variant set of walls (Drake Lake: 39 of the 1P map's 63 walls shared, of 47; Port Blue: 109 of 117, of 109).
+- **Can be wrong:** the shoreline: the water line is taken as y 0 (the ground's heights and the visible beaches agree; the wave code isn't traced). Only Sunny Beach's terrain is checked against live rider positions (`map.test.ts`); the other eight come from the same tables: on all nine, every rebuilt triangle's centre passes the game's own inside test against its raw record (ROM-gated test), and the counts match an independent reading. A triangle within 0.001 of y 0 counts as on the water line.
+- **Can be wrong:** maps built with n64 0.62.0 or earlier tag their buoy pins `Buoys`, which the pack no longer declares (it declares `buoys`): those buoys show on the map with no Buoys toggle until the maps are rebuilt. A new plugin release changes the asset code, so the cog's Rebuild remakes them, but nothing rebuilds them on its own.
+- **Not supported:** Reverse mode's buoys: Reverse reuses the same terrain with its own buoy lists (`D_800D6564`…), which are not read yet; whether its picture is mirrored on screen is untraced.
+- **Not supported:** US Rev 0 (`NWRE.0`): only US Rev 1 (`NWRE.1`).
 
 ## Verification
 

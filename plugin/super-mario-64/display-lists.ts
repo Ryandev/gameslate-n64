@@ -168,7 +168,7 @@ const F3D = {
     SETTIMG: 0xfd,
 } as const;
 /* commands that change nothing the map reads: the other modes, combiner, fog and primitive
- * colours (colour is taken before combining: README, Known Gaps), syncs and G_MOVEWORD (the
+ * colours (colour is taken before combining: README, Limitations), syncs and G_MOVEWORD (the
  * light count, fog and segment words). Any other command throws. */
 const IGNORED: ReadonlySet<number> = new Set([0xb9, 0xba, 0xbc, 0xe6, 0xe7, 0xe8, 0xf8, 0xfa, 0xfb, 0xfc]);
 const G_LIGHTING = 0x00020000;

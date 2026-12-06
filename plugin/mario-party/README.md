@@ -84,15 +84,20 @@ panels:
   - **Reference**: the boards and the bonus stars.
   - **Chips**: a strategy chip on a board and a how-to chip in a mini-game.
 
-## Known Gaps
+## Limitations
 
-- Where a ringed chain end leads isn't drawn (see Map): reading it means following each board's event functions, which the decomp still leaves as asm. Changes board events make during play aren't drawn; the record's first word (0x8000 on some of Luigi's Engine Room's spaces) isn't read by anything the decomp names, and isn't used.
-- The star's current space and the hidden blocks aren't read, so Star spaces are pinned as candidates.
-- Mini-games were seen only in the TAS replay below, not on the PC. Overlay 0x2A has no name: the decomp leaves it as assembly, and the replay showed only a dungeon room with a Bob-omb, a 60-second countdown and a cord across the floor.
-- The players' items don't exist in this game. The Koopa and Boo events, the hidden blocks and Mini-Game Island's progress aren't read.
-- `player_obj` is cleared only by a board's init (`func_80053020`), so in the first frames of a board overlay, before that runs, the slots may still point at the last board's freed objects. Positions are read only in the board overlays themselves (not in `ovl_35` or the calls), which leaves that window of a frame or two.
-- The mini-game instructions (`ovl_6F`) read `menu`: the same overlay serves the Mini-Game House outside a party, and the coming mini-game's id isn't read yet.
-- At rest, the game resets each player's facing toward the camera (`func_8004CDA0`), so P1's heading reads 180° except while walking.
+- **Not tracked:** which Star space holds the star: the star's current space isn't read, so every Star space is pinned as a candidate.
+- **Not shown:** where a ringed chain end leads (the map's pink rings, see Map): reading it means following each board's event functions, which the decomp still leaves as asm.
+- **Not shown:** changes board events make during play aren't drawn. The space record's first word (0x8000 on some of Luigi's Engine Room's spaces) isn't read by anything the decomp names, and isn't used.
+- **Not shown:** the hidden blocks aren't read.
+- **Not shown:** the Koopa and Boo events aren't read. (Players hold no items in this game, so there is nothing to read there.)
+- **Not shown:** Mini-Game Island's progress isn't read.
+- **Not shown:** one mini-game, overlay 0x2A, has no name and is placed by its id: the decomp leaves it as assembly, and the replay showed only a dungeon room with a Bob-omb, a 60-second countdown and a cord across the floor.
+- **Not shown:** the coming mini-game on the instructions screen (`ovl_6F`), which reads `menu`: the same overlay serves the Mini-Game House outside a party, and the mini-game's id isn't read yet.
+- **Can be wrong:** the mini-games were seen only in the TAS replay below, not on the PC.
+- **Can be wrong:** in the first frame or two of a board, the players' positions may come from the last board's freed objects: `player_obj` is cleared only by a board's init (`func_80053020`). Positions are read only in the board overlays themselves (not in `ovl_35` or the calls), which leaves that window.
+- **Can be wrong:** P1's arrow points 180° whenever P1 isn't walking: at rest, the game resets each player's facing toward the camera (`func_8004CDA0`).
+- **Not supported:** builds other than the US ROM (`CLBE.0`).
 
 ## Verification
 

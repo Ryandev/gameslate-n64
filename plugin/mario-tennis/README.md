@@ -76,15 +76,20 @@ loading.
 - **Outside a match**: an attract demo, the title or a menu (one place: the replays can't tell the title, the menus, the intro and a demo's walk-on onto the court apart), or loading. No score is read there (the match bytes keep the last match's values), so the Score panel shows each counter as not tracked.
 - **AI**: the match as facts, and a chip on serving.
 
-## Known Gaps
+## Limitations
 
-- **Deuce, advantage and tiebreaks aren't read.** No point past forty was played in the replays, and no set reached six games all: the points index's values past 3, and its meaning in a tiebreak (which counts 1, 2, 3), are unknown. There the panel shows the points as not tracked, and the AI is told the raw value, rather than either being shown a guess.
-- **1/5 seen only as the walk-on.** A pause, a changeover between sets or quitting mid-match wasn't played; if one reads player-match 1 with court byte 5, it would show as the walk-on (no score) instead of play.
-- **One mode seen.** The player's match was a singles exhibition (one set, a hard court). Doubles, tournaments, Ring Shot and the other modes weren't played: the phase byte may read differently in them, and an unseen value is refused with an error.
-- **Not read yet**: the court (the GameShark court byte reads, but no screen names a court), double faults, return and smash winners (the leads read, but only return winners moved and only for P2), the unlocks (Star characters, courts, Shy Guy and DK Jr.) and tournament clears (the leads never moved: the replays start from an empty save).
-- **Characters**: 4 of the 16 named; the rest show as "character N" until a replay shows them.
-- **The replay probably desynced**: Mario loses every point in the TAS replay. It doesn't weaken the addresses (each was checked against its own frame's screen), but it means the movie's own route wasn't followed.
-- **Not confirmed live**: confirmed against TAS replays only (`tas_verified`). A live run on the PC makes it `live_route`.
+- **Not tracked:** points at deuce, advantage and in a tiebreak: the Score panel shows them as not tracked, and the AI is told the raw value, rather than either being shown a guess. No point past forty was played in the replays, and no set reached six games all: the points index's values past 3, and its meaning in a tiebreak (which counts 1, 2, 3), are unknown.
+- **Not tracked:** outside a match (an attract demo, the title, a menu, loading), the Score panel shows each counter as not tracked: the match bytes keep the last match's values there.
+- **Not shown:** no map yet (`open`): no player or ball position is read, and no court is extracted (the main repo's `docs/maps-backlog.md`).
+- **Not shown:** the court: the GameShark court byte reads, but no screen names a court.
+- **Not shown:** double faults, and return and smash winners: the leads read, but only return winners moved and only for P2.
+- **Not shown:** the unlocks (Star characters, courts, Shy Guy and DK Jr.) and tournament clears: the leads never moved, as the replays start from an empty save.
+- **Not shown:** the names of 12 of the 16 characters: only Mario, Luigi, Wario and Birdo are named; the rest show as "character N" until a replay shows them.
+- **Can be wrong:** the title, the menus, the intro and an attract demo's walk-on onto the court all read as one place: the replays can't tell them apart.
+- **Can be wrong:** a pause, a changeover between sets or quitting mid-match may show as the walk-on, with no score: none of them was played, and one that reads player-match 1 with court byte 5 would read as the walk-on instead of play.
+- **Can be wrong:** confirmed against TAS replays only (`tas_verified`), not live; a live run on the PC makes it `live_route`. The replay probably desynced (Mario loses every point), so the movie's own route wasn't followed; it doesn't weaken the addresses, as each was checked against its own frame's screen.
+- **Not supported:** modes other than a singles exhibition (one set, a hard court): doubles, tournaments, Ring Shot and the other modes weren't played. The phase byte may read differently in them, and an unseen value is refused with an error.
+- **Not supported:** builds other than the US ROM (`NM8E.0`).
 
 ## Verification
 

@@ -70,11 +70,15 @@ panels:
 - **1P records (side missions)**: per fighter, from `LBBackupData.spgame_records` (`LBBackup1PRecord`, 0x20 bytes each, in `FTKind` order): the 1P Game cleared (`is_spgame_complete`), and the targets broken and platforms boarded (`bonus1_task_count`, `bonus2_task_count`, out of `SCBATTLE_BONUSGAME_TASK_MAX` = 10, shown as progress). 36 missions in three sections. A count past 10 throws.
 - **Reference & AI**: Playable fighter roster, live matchup/stock/damage facts, and matchup prompt chips.
 
-## Known Gaps
+## Limitations
 
-- Fighter markers have been compared with the screen on the TAS replay's snapshots and the PC's attract demos (below), not yet in a match a person plays: the demos read as `title` and `cutscene`, so the app showed no markers there. Items have been seen live only as Break the Targets' targets and Board the Platforms' "Stage Bumper" items in the replay; whether those five items in Kirby's Board the Platforms are bumpers hasn't been checked against the screen.
-- Moving platforms (Peach's Castle bumper, Hyrule's tornado, the Saffron doors) are drawn where the stage file places them, not where they are in play. A moving target is drawn at its start too: Kirby's Break the Targets target 5 is drawn at x -1650 and was live at x 375, at the same height.
-- Some stages draw solid bodies as outlines, and long walls below a deck run past the drawing's edge.
+- **Not tracked:** the unlocks and the 1P records until the save has loaded (its signature reads 666).
+- **Can be wrong:** fighter markers haven't been seen in a match a person plays: they were compared with the screen on the TAS replay's snapshots and the PC's attract demos (below), and the demos read as `title` and `cutscene`, so the app showed no markers there.
+- **Can be wrong:** item dots have been seen live only as Break the Targets' targets and Board the Platforms' "Stage Bumper" items in the replay; whether those five items in Kirby's Board the Platforms are bumpers hasn't been checked against the screen.
+- **Can be wrong:** moving platforms (Peach's Castle bumper, Hyrule's tornado, the Saffron doors) are drawn where the stage file places them, not where they are in play.
+- **Can be wrong:** a moving target is drawn at its start: Kirby's Break the Targets target 5 is drawn at x -1650 and was live at x 375, at the same height.
+- **Can be wrong:** some stages draw solid bodies as outlines, and long walls below a deck run past the drawing's edge.
+- **Not supported:** builds other than the US ROM (`NALE.0`).
 
 ## Verification
 
