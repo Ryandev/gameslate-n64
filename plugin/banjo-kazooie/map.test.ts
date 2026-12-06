@@ -12,6 +12,7 @@ import { mapReader, type BkMap } from './map-reader.js';
 import { mapToLocation } from './map.js';
 import { MAP_MODELS } from './map-models.js';
 import { BK_LOCATIONS } from './maps.js';
+import { BK_WARPS } from './warps.js';
 import { placeVertex, propSurfaces } from './props.js';
 import { EXIT_ACTORS, readSetup, SETUP_ASSET_BASE, type BkExit, type BkModelProp } from './setup.js';
 
@@ -145,6 +146,18 @@ function nodeBytes(category: number, actor: number, xyz: Vec3, radius = 0x1ff): 
     xyz.forEach((c, i) => v.setInt16(O['NodeProp.position'] + i * 2, c));
     v.setUint16(6, (radius << 7) | (category << 1) | 1);
     v.setUint16(O['NodeProp.actorId'], actor);
+    return out;
+}
+
+/**
+ * A category-3 node: warp `warp` at xyz with this radius, for marker bit `marker` (Banjo's is 0),
+ * bit0 clear unless `parked` (the game then puts it past the nodes it tests).
+ */
+function warpBytes(warp: number, xyz: Vec3, radius: number, opts: { marker?: number; parked?: boolean } = {}): Uint8Array {
+    const out = nodeBytes(3, warp, xyz, radius);
+    const v = new DataView(out.buffer);
+    v.setUint16(6, (radius << 7) | (3 << 1) | (opts.parked ? 1 : 0));
+    v.setUint8(O['NodeProp.markerId'], opts.marker ?? 0);
     return out;
 }
 
@@ -364,6 +377,25 @@ describe('setup files (gsworld_load, the cube code)', () => {
         expect(readSetup(oneCell(props(nodeBytes(EXIT_CATEGORY, C.ACTOR_379_UNKNOWN, [0, 0, 0])))).exits).toEqual([]);
     });
 
+    /* func_80307CA0 tests only nodes for the marker's bit, and only those without bit0 */
+    it("reads the warp nodes Banjo sets off, in file order, with their radius", () => {
+        const setup = oneCell(
+            props(
+                warpBytes(0x16, [10, -20, 30], 75),
+                warpBytes(0x17, [1, 2, 3], 50, { marker: 12 }),
+                warpBytes(0x18, [4, 5, 6], 50, { parked: true }),
+                nodeBytes(EXIT_CATEGORY, 0x16, [7, 8, 9]),
+                warpBytes(0x9f, [-4, 0, 4], 0x1ff),
+            ),
+        );
+        expect(readSetup(setup).warps).toEqual([
+            { warp: 0x16, x: 10, y: -20, z: 30, radius: 75 },
+            { warp: 0x9f, x: -4, y: 0, z: 4, radius: 0x1ff },
+        ]);
+        /* and the actor node beside them is no warp */
+        expect(readSetup(setup).actors).toEqual([{ actorId: 0x16, x: 7, y: 8, z: 9 }]);
+    });
+
     it('skips sections 2 before the cubes, and allows a missing list indicator only for an empty list', () => {
         const empty = bytes(2, 1, 1, s32s(0, 0, 0, 0, 0, 0), 3, 0x0a, 0, 0x08, 0, 1, 0);
         expect(readSetup(empty).exits).toEqual([]);
@@ -424,7 +456,7 @@ describe('maps from the ROM (mapModel_init, gsworld_load)', () => {
 
     it('reads a map with no translucent model from its opaque one', () => {
         const { rom, segment } = syntheticRom();
-        expect(mapReader(rom, segment)(C.MAP_8F_TTC_SHARKFOOD_ISLAND)).toEqual({ surfaces: [{ kind: 'floor', corners: UP_A.map(i => VERTICES[i]) }], props: [], exits: [] });
+        expect(mapReader(rom, segment)(C.MAP_8F_TTC_SHARKFOOD_ISLAND)).toEqual({ surfaces: [{ kind: 'floor', corners: UP_A.map(i => VERTICES[i]) }], props: [], exits: [], warps: [] });
     });
 
     it('has the models of every place the extractor lists', () => {
@@ -443,6 +475,7 @@ const MAP: BkMap = {
         { exit: 1, x: 500, y: 20, z: 400 },
         { exit: 0x5b, x: 900, y: 0, z: 100 },
     ],
+    warps: [],
 };
 
 /* the direction a projected heading points, clockwise from up, as the drawing shows it */
@@ -673,6 +706,44 @@ describe('the Banjo-Kazooie map (map.ts)', () => {
         }
     });
 
+    /* warps.ts names each warp; overlapping boxes of one warp are one doorway */
+    it('pins each doorway of a warp with where it leads, after the exits, by warp', () => {
+        const warps = [
+            { warp: 0x9f, x: 600, y: 0, z: 100, radius: 30 },
+            { warp: 0x16, x: 100, y: 0, z: 100, radius: 50 },
+            { warp: 0x01, x: 500, y: 0, z: 500, radius: 50 },
+            { warp: 0x16, x: 180, y: 10, z: 100, radius: 50 },
+            { warp: 0x9f, x: 700, y: 0, z: 100, radius: 30 },
+            { warp: 0x16, x: 800, y: 0, z: 800, radius: 50 },
+            { warp: 0x66, x: 300, y: 0, z: 300, radius: 10 },
+            /* joins the two 0x9f boxes above, which don't touch each other */
+            { warp: 0x9f, x: 650, y: 0, z: 100, radius: 30 },
+        ];
+        const pins = mapToLocation({ id: 'x', name: 'X' }, { ...MAP, warps }).location.map?.layers[0]?.landmarks.filter(l => l.kind === 'exit');
+        expect(pins?.map(l => [l.id, l.label, l.world])).toEqual([
+            ['warp-22', "To Mumbo's Skull", [140, 5, 100]],
+            ['warp-22-2', "To Mumbo's Skull", [800, 0, 800]],
+            ['warp-102', "To Mr. Vile's lair, as the crocodile", [300, 0, 300]],
+            ['warp-159', "To Mumbo's Mountain", [650, 0, 100]],
+        ]);
+    });
+
+    it('keeps boxes that only touch as two doorways', () => {
+        const warps = [
+            { warp: 0x16, x: 0, y: 0, z: 0, radius: 50 },
+            { warp: 0x16, x: 100, y: 0, z: 0, radius: 50 },
+        ];
+        const pins = mapToLocation({ id: 'x', name: 'X' }, { ...MAP, warps }).location.map?.layers[0]?.landmarks.filter(l => l.kind === 'exit');
+        expect(pins?.map(l => l.id)).toEqual(['warp-22', 'warp-22-2']);
+    });
+
+    it('refuses a warp past the table and one to a cut map', () => {
+        const cut = BK_WARPS.findIndex(w => w.kind === 'cut');
+        for (const warp of [BK_WARPS.length, cut]) {
+            expect(() => mapToLocation({ id: 'x', name: 'X' }, { ...MAP, warps: [{ warp, x: 0, y: 0, z: 0, radius: 1 }] })).toThrow(/past sWarpFunctions|cut test map/);
+        }
+    });
+
     it('adds corners on the drawing to a map with fewer than three exits', () => {
         const one = mapToLocation({ id: 'x', name: 'X' }, { ...MAP, exits: [{ exit: 2, x: 500, y: 0, z: 500 }] }).location.map?.layers[0];
         expect(one?.landmarks.map(l => l.id)).toEqual(['exit-2', 'corner_0', 'corner_1']);
@@ -695,13 +766,13 @@ describe('the Banjo-Kazooie map (map.ts)', () => {
     });
 
     it('draws water in its own colour among the floors by height, under ground at the same height', () => {
-        const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces: [flat('floor', 200, 300), flat('water', 200), flat('floor', 0)], props: [], exits: [] });
+        const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces: [flat('floor', 200, 300), flat('water', 200), flat('floor', 0)], props: [], exits: [], warps: [] });
         expect(d.layers.map(l => l.fill)).toEqual([BANDS[0], WATER, BANDS[2]]);
     });
 
     it('draws a run of one colour as one layer', () => {
         const surfaces = [flat('floor', 0), flat('water', 100), flat('water', 150, 300), flat('floor', 200)];
-        const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces, props: [], exits: [] });
+        const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces, props: [], exits: [], warps: [] });
         expect(d.layers.map(l => [l.fill, l.paths.length])).toEqual([
             [BANDS[0], 1],
             [WATER, 2],
@@ -712,15 +783,15 @@ describe('the Banjo-Kazooie map (map.ts)', () => {
     it('draws as many colour runs as a drawing holds, with the walls', () => {
         const striped = Array.from({ length: 99 }, (_, i) => flat(i % 2 === 0 ? 'water' : 'floor', i));
         const wall: BkSurface = { kind: 'wall', corners: [[0, 0, 0], [100, 0, 0], [0, 100, 0]] };
-        const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces: [...striped, wall], props: [], exits: [] });
+        const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces: [...striped, wall], props: [], exits: [], warps: [] });
         expect(AssetOutputSchema.safeParse({ kind: 'floorplan', id: 'x', drawing: d }).success).toBe(true);
         expect(d.layers).toHaveLength(100);
     });
 
     it('refuses more colour runs than a drawing holds, and a map with nothing but ceilings', () => {
         const striped = Array.from({ length: 100 }, (_, i) => flat(i % 2 === 0 ? 'water' : 'floor', i));
-        expect(() => mapToLocation({ id: 'x', name: 'X' }, { surfaces: striped, props: [], exits: [] })).toThrow(/100 floor layers: more than the drawing holds/);
-        expect(() => mapToLocation({ id: 'x', name: 'X' }, { surfaces: [{ ...flat('ceiling', 0) }], props: [], exits: [] })).toThrow(/x: nothing to draw/);
+        expect(() => mapToLocation({ id: 'x', name: 'X' }, { surfaces: striped, props: [], exits: [], warps: [] })).toThrow(/100 floor layers: more than the drawing holds/);
+        expect(() => mapToLocation({ id: 'x', name: 'X' }, { surfaces: [{ ...flat('ceiling', 0) }], props: [], exits: [], warps: [] })).toThrow(/x: nothing to draw/);
     });
 });
 
@@ -779,6 +850,10 @@ const EXIT_ABOVE_GROUND = 60;
 const LIVE_SM = { x: 3955, y: -490, z: 6484 };
 /* a marker within this of a floor stands on it (a Mumbo token on a Click Clock Wood leaf sits 1.2 above) */
 const MARKER_ON_FLOOR = 2;
+
+/* warp pins per place in the US 1.0 ROM: places without one are left out */
+// prettier-ignore
+const WARP_PINS: Readonly<Record<string, number>> = { 'sm-spiral-mountain': 2, 'mm-mumbos-mountain': 3, 'ttc-blubbers-ship': 2, 'ttc-nippers-shell': 1, 'ttc-treasure-trove-cove': 8, 'ttc-sharkfood-island': 1, 'ttc-sandcastle': 1, 'mm-tickers-tower': 2, 'bgs-bubblegloop-swamp': 4, 'mm-mumbos-skull': 1, 'bgs-mr-vile': 2, 'bgs-tiptup': 1, 'gv-gobis-valley': 7, 'gv-memory-game': 1, 'gv-sandybutts-maze': 2, 'gv-water-pyramid': 1, 'gv-rubees-chamber': 1, 'gv-inside-jinxy': 1, 'gv-sns-chamber': 1, 'mmm-mad-monster-mansion': 19, 'mmm-church': 1, 'mmm-cellar': 1, 'cc-witch-switch-room': 2, 'cc-inside-clanker': 5, 'cc-goldfeather-room': 1, 'mmm-tumblars-shed': 1, 'mmm-well': 2, 'mmm-nappers-room': 1, 'mmm-egg-room': 1, 'mmm-note-room': 1, 'mmm-feather-room': 1, 'mmm-secret-church-room': 1, 'mmm-bathroom': 1, 'mmm-bedroom': 1, 'mmm-honeycomb-room': 1, 'mmm-waterdrain-barrel': 1, 'mmm-mumbos-skull': 1, 'mmm-inside-loggo': 1, 'rbb-rusty-bucket-bay': 17, 'rbb-anchor-room': 1, 'rbb-engine-room': 2, 'rbb-warehouse': 1, 'rbb-boathouse': 1, 'rbb-container-1': 1, 'rbb-container-3': 1, 'rbb-crew-cabin': 1, 'rbb-boss-boom-box': 1, 'rbb-storage-room': 1, 'rbb-kitchen': 1, 'rbb-navigation-room': 1, 'rbb-container-2': 1, 'rbb-captains-cabin': 2, 'ccw-hub': 4, 'ccw-spring': 6, 'ccw-summer': 6, 'ccw-autumn': 7, 'ccw-winter': 6, 'bgs-mumbos-skull': 1, 'ccw-spring-mumbos-skull': 1, 'ccw-summer-mumbos-skull': 1, 'ccw-autumn-mumbos-skull': 1, 'ccw-winter-mumbos-skull': 1, 'fp-christmas-tree': 1, 'fp-boggys-igloo': 1, 'fp-freezeezy-peak': 4, 'fp-mumbos-skull': 1, 'ccw-summer-zubba-hive': 1, 'ccw-spring-zubba-hive': 1, 'ccw-autumn-zubba-hive': 1, 'ccw-spring-nabnuts-house': 2, 'ccw-summer-nabnuts-house': 2, 'ccw-autumn-nabnuts-house': 2, 'ccw-winter-nabnuts-house': 1, 'ccw-winter-honeycomb-room': 1, 'ccw-autumn-nabnuts-water-supply': 1, 'ccw-winter-nabnuts-water-supply': 1, 'ccw-spring-whipcrack-room': 1, 'ccw-summer-whipcrack-room': 1, 'ccw-autumn-whipcrack-room': 1, 'ccw-winter-whipcrack-room': 1, 'gl-mm-lobby': 3, 'gl-ttc-and-cc-puzzle': 2, 'gl-180-note-door': 5, 'gl-red-cauldron-room': 1, 'gl-ttc-lobby': 2, 'gl-cc-lobby': 2, 'gl-statue-room': 3, 'gl-bgs-lobby': 2, 'gl-gv-lobby': 4, 'gl-fp-lobby': 4, 'gl-gv-puzzle': 2, 'gl-mmm-lobby': 3, 'gl-crypt': 1, 'gl-640-note-door': 4, 'gl-rbb-lobby': 4, 'gl-rbb-and-mmm-puzzle': 2, 'gl-ccw-lobby': 4, 'gl-ff-entrance': 1, 'gl-furnace-fun': 1, 'gl-dingpot': 2, 'fp-wozzas-cave': 1, 'sm-banjos-house': 1 };
 
 describe.runIf(ROM_PATH)('a US 1.0 ROM', () => {
     let built = new Map<string, AssetOutput[]>();
@@ -839,6 +914,32 @@ describe.runIf(ROM_PATH)('a US 1.0 ROM', () => {
         }
         expect(checked).toBeGreaterThan(BK_LOCATIONS.length);
         expect(grounded / checked).toBeGreaterThan(0.7);
+    });
+
+    /*
+     * Where the ways out lead: every warp node Banjo sets off names a known place (warps.ts), and
+     * its pin lands on the drawing. The counts are the US 1.0 ROM's (2026-12-06): 361 nodes make
+     * 229 doorways in 102 places; a doorway merged wrongly, a node of another marker or a parked
+     * node read as Banjo's, or a warp left unnamed changes them.
+     */
+    it('pins every doorway of every warp Banjo sets off, on the drawing, by place', () => {
+        const pins = new Map<string, number>();
+        let nodes = 0;
+        for (const place of BK_LOCATIONS) {
+            nodes += read(place.mapId).warps.length;
+            const map = locationOf(built.get(place.slug) ?? []);
+            const only = map.layers[0];
+            if (!only) throw new Error(`${place.slug}: no layer`);
+            for (const l of only.landmarks.filter(x => x.kind === 'exit')) {
+                expect([l.id, l.label.startsWith('To ')]).toEqual([l.id, true]);
+                const p = worldToMapPoint(only, { x: l.world[0], y: l.world[1], z: l.world[2], headingDeg: 0 });
+                expect([place.slug, l.id, p.u > 0 && p.u < map.viewBox[0] && p.v > 0 && p.v < map.viewBox[1]]).toEqual([place.slug, l.id, true]);
+                pins.set(place.slug, (pins.get(place.slug) ?? 0) + 1);
+            }
+        }
+        expect(nodes).toBe(361);
+        expect(Object.fromEntries(pins)).toEqual(WARP_PINS);
+        expect([...pins.values()].reduce((a, b) => a + b, 0)).toBe(229);
     });
 
     /*

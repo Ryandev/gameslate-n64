@@ -162,7 +162,12 @@ where the code came from. Derived from it:
 - `plugin/banjo-kazooie/setup.ts`: the setup file as `gsworld_load` (`src/core2/gsworld.c`) and
   the cube code (`src/core2/gccube.c`, `src/core2/code_A5BC0.c`) read it, with `include/prop.h`,
   and the exit actors of `nodeprop_getExitActorId`; model props as `code7AF80_initCubeFromFile`
-  loads them and `func_803311D4` tests them (`src/core2/code_A5BC0.c`).
+  loads them and `func_803311D4` tests them (`src/core2/code_A5BC0.c`); the warp nodes Banjo
+  sets off, as `func_80307CA0` (`src/core2/gccube.c`) and `__codeA5BC0_initPropPointerForCube`
+  (`src/core2/code_A5BC0.c`) choose them.
+- `plugin/banjo-kazooie/warps.ts`: where each warp leads, `sWarpFunctions`
+  (`src/core2/code_AD110.c`) entry by entry, from its functions (`src/core2/code_956B0.c`,
+  `src/CC/ma/clanker.c` and the others the table names).
 - `plugin/banjo-kazooie/props.ts`: which model props collide (`func_803311D4`, `func_80331638`,
   `func_803319C0` in `src/core2/code_A5BC0.c`, `propModelList_getModel` in
   `src/core2/propModelList.c`) and where their models are placed (`collisionList_intersectLineGlobal`

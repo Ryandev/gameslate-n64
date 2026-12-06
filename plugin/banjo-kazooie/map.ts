@@ -2,6 +2,8 @@ import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } fro
 import { affineOf, padWithCalibration, projectionFor, svgAt, type Projection, type Vec3 as PlanePoint } from '../topdown.js';
 import type { BkSurface, Vec3 } from './collision.js';
 import type { BkMap } from './map-reader.js';
+import type { BkWarpNode } from './setup.js';
+import { warpLabel } from './warps.js';
 
 /*
  * A Banjo-Kazooie map, drawn from above (world x right, z down) from the surfaces Banjo touches
@@ -87,11 +89,50 @@ function exitLandmarks(map: BkMap): MapLandmark[] {
         });
 }
 
-/** A place's floorplan and its location, one layer for the whole map. */
+/* two nodes' boxes (position ± radius on each axis) overlap: one doorway */
+const overlap = (a: BkWarpNode, b: BkWarpNode) =>
+    Math.abs(a.x - b.x) < a.radius + b.radius && Math.abs(a.y - b.y) < a.radius + b.radius && Math.abs(a.z - b.z) < a.radius + b.radius;
+
+/** A warp's nodes in groups whose boxes chain together, each group in file order. */
+function doorways(nodes: readonly BkWarpNode[]): BkWarpNode[][] {
+    const groups: BkWarpNode[][] = [];
+    for (const node of nodes) {
+        const touching = groups.filter(g => g.some(n => overlap(n, node)));
+        const merged = [...touching.flat(), node];
+        for (const g of touching) groups.splice(groups.indexOf(g), 1);
+        groups.push(merged);
+    }
+    return groups;
+}
+
+/*
+ * A pin per doorway of each warp that moves Banjo, labelled with where it leads (warps.ts), at
+ * the mean of its nodes: a door is often several overlapping boxes of one warp. Sorted by warp.
+ */
+function warpLandmarks(map: BkMap): MapLandmark[] {
+    const byWarp = new Map<number, BkWarpNode[]>();
+    for (const node of map.warps) byWarp.set(node.warp, [...(byWarp.get(node.warp) ?? []), node]);
+    return [...byWarp]
+        .sort(([a], [b]) => a - b)
+        .flatMap(([warp, nodes]) => {
+            const label = warpLabel(warp);
+            if (label === null) return [];
+            return doorways(nodes).map((group, i): MapLandmark => {
+                const mean = (axis: 'x' | 'y' | 'z') => Math.round(group.reduce((sum, n) => sum + n[axis], 0) / group.length);
+                return { id: i === 0 ? `warp-${warp}` : `warp-${warp}-${i + 1}`, label, world: [mean('x'), mean('y'), mean('z')], kind: 'exit' };
+            });
+        });
+}
+
+/**
+ * A place's floorplan and its location, one layer for the whole map. The drawing is framed on the
+ * warp pins too: a room's way out often sits just past its walls (17 rooms in the US ROM).
+ */
 export function mapToLocation(place: { id: string; name: string }, map: BkMap): { drawing: FloorplanDrawing; location: BkLocation } {
     const shown = [...map.surfaces, ...map.props].filter(s => s.kind !== 'ceiling');
     if (shown.length === 0) throw new Error(`${place.id}: nothing to draw`);
-    const p = projectionFor(shown.flatMap(s => s.corners.map(plain)));
+    const warps = warpLandmarks(map);
+    const p = projectionFor([...shown.flatMap(s => s.corners.map(plain)), ...warps.map(w => w.world)]);
     return {
         drawing: mapToDrawing(p, shown),
         location: {
@@ -109,7 +150,7 @@ export function mapToLocation(place: { id: string; name: string }, map: BkMap): 
                         affine: affineOf(p),
                         headingOffsetDeg: HEADING_OFFSET_DEG,
                         headingSign: HEADING_SIGN,
-                        landmarks: padWithCalibration(p, exitLandmarks(map)),
+                        landmarks: padWithCalibration(p, [...exitLandmarks(map), ...warps]),
                     },
                 ],
             },

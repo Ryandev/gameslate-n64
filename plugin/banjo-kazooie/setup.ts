@@ -57,11 +57,25 @@ export interface BkPlacedActor {
 }
 
 /**
+ * A node prop of category 3 that Banjo sets off: a warp (warps.ts) or another trigger. Its box
+ * is its position ± radius on each axis (func_80307CA0, gccube.c).
+ */
+export interface BkWarpNode {
+    /** its index into sWarpFunctions (code_AD110.c): the node's actor id field */
+    warp: number;
+    x: number;
+    y: number;
+    z: number;
+    radius: number;
+}
+
+/**
  * What a setup file places: its category-6 actor nodes (read by the ROM test's census, not drawn),
- * the exits among them, and the model props.
+ * the exits among them, the warp nodes Banjo sets off, and the model props.
  */
 export interface BkSetup {
     actors: BkPlacedActor[];
+    warps: BkWarpNode[];
     exits: BkExit[];
     modelProps: BkModelProp[];
 }
@@ -83,6 +97,7 @@ const OTHER_NODES = 0x06;
 const OTHER_NODES_START = 0x07;
 const PROPS = 0x08;
 const PROPS_START = 0x09;
+const PROP_1_CATEGORY_3_WARP = 3;
 const PROP_1_CATEGORY_6_ACTOR = 6;
 const PROP_FLAGS_AT = 8;
 const IS_ACTOR_PROP = 0x1;
@@ -190,6 +205,18 @@ class Stream {
 }
 
 /*
+ * Which category-3 nodes Banjo sets off. func_80307CA0 (gccube.c) tests a moving marker against
+ * the first unk0_4 nodes of each cube it is in whose markerId is the marker's bit
+ * (sMarkerToBitfield); __codeA5BC0_initPropPointerForCube (code_A5BC0.c) puts a node with bit0
+ * set past those, so it is never tested. Banjo's marker is id 0 (baMarker_init: marker_init's
+ * marker id 0 through func_8032FBE4), and sMarkerToBitfield[0] is 0. The radius is the 9 bits
+ * above the category (NodeProp.selector_or_radius, prop.h).
+ */
+const PLAYER_MARKER_BIT = 0;
+const BIT0 = 0x1;
+const RADIUS_SHIFT = 7;
+
+/*
  * The category is bits 1–6 of the u16 just before the actor id (the word at +4 in the compiled
  * code), under the 9-bit radius: a bitfield, so no offsetof pins it; it is placed from actorId's.
  */
@@ -207,10 +234,16 @@ function readNodes(s: Stream, start: number, size: number, out: BkSetup): void {
     for (let i = 0; i < n; i++) {
         const node = at + i * size;
         const category = (s.view.getUint16(node + CATEGORY_AT) >>> 1) & 0x3f;
-        if (category !== PROP_1_CATEGORY_6_ACTOR) continue;
+        if (category !== PROP_1_CATEGORY_6_ACTOR && category !== PROP_1_CATEGORY_3_WARP) continue;
         const actorId = s.view.getUint16(node + O['NodeProp.actorId']);
         const p = node + O['NodeProp.position'];
         const where = { x: s.view.getInt16(p), y: s.view.getInt16(p + 2), z: s.view.getInt16(p + 4) };
+        if (category === PROP_1_CATEGORY_3_WARP) {
+            const word = s.view.getUint16(node + CATEGORY_AT);
+            const parked = (word & BIT0) !== 0;
+            if (!parked && s.view.getUint8(node + O['NodeProp.markerId']) === PLAYER_MARKER_BIT) out.warps.push({ warp: actorId, ...where, radius: word >>> RADIUS_SHIFT });
+            continue;
+        }
         out.actors.push({ actorId, ...where });
         const exit = EXIT_BY_ACTOR.get(actorId);
         if (exit !== undefined) out.exits.push({ exit, ...where });
@@ -272,10 +305,10 @@ function readCubes(s: Stream, out: BkSetup): void {
     if (!s.next(SECTION_END)) throw new Error(`setup file: the cubes don't end where they should (${s.unread()})`);
 }
 
-/** Every exit and model prop a map's setup file places, each in the order the file lists them. */
+/** Every exit, warp node and model prop a map's setup file places, each in the order the file lists them. */
 export function readSetup(bytes: Uint8Array): BkSetup {
     const s = new Stream(bytes);
-    const out: BkSetup = { actors: [], exits: [], modelProps: [] };
+    const out: BkSetup = { actors: [], warps: [], exits: [], modelProps: [] };
     for (;;) {
         if (s.next(SECTION_END)) throw new Error('setup file: no cubes section');
         if (s.next(SECTION_UNUSED)) continue;
