@@ -1,5 +1,5 @@
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
-import { givenShards, type K64ShardGiver, type K64ShardSource } from './given-shards.js';
+import { canGiveShard, givenShards, type K64ShardGiver, type K64ShardSource } from './given-shards.js';
 import { buildRoomPath, type RawPathNode, type RoomPath } from './path.js';
 import { STAGES, type K64StageSpec } from './stages.js';
 import type { Rom } from '../rom.js';
@@ -342,7 +342,10 @@ export function readK64StageRooms(rom: Rom, spec: K64StageSpec): K64Room[] {
         const nameVram = rom.view.getUint32(areaRom + O['struct StageArea.areaName']);
         const areaName = readAscii(rom.bytes, ovl1Rom(nameVram));
         const [start, end] = readBank7MiscRange(rom, miscIdx);
-        const { room, givers } = parseRoomBlock(rom.view, rom.bytes, start, end, roomIndex, areaName, stageContents);
+        const parsed = parseRoomBlock(rom.view, rom.bytes, start, end, roomIndex, areaName, stageContents);
+        const { room } = parsed;
+        const givers = parsed.givers.filter(canGiveShard);
+        if (ordinal < 0 && givers.length > 0) throw new Error(`${spec.id} is not a shard stage but has shard givers`);
         const knots = new Map(room.rawNodes.map(n => [n.index, n.knots]));
         rooms.push({ ...room, shards: [...room.shards, ...givenShards(rom, ordinal, givers, knots)] });
         roomIndex++;

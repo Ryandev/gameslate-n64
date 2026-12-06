@@ -11,8 +11,12 @@ import type { Vec3 } from '../topdown.js';
  * the spawn routine and to the save helper `func_800B9CB4`.
  * - Enemy waves (`enemies`): a bank 8 entity locks the room and sends waves (ovl18,
  *   `func_8021ED3C`). Once every wave is beaten it spawns the shard of its row in the ovl18 table
- *   `D_80229594[21]` (row = the entity's id, `D_8022BC90`): byte 0xC is the save index (0: none),
- *   0x10 how far along the path from the entity, 0x14 how far above it.
+ *   `D_80229594[21]` (row = the entity's id, `D_8022BC90`), whose address the routine loads with
+ *   `lui`/`addiu` at ROM 0x231AF8. Byte 0xC is the save index: 0 is none (`lbu` 0xC then `beqz`
+ *   past the spawn, ROM 0x231B34). The float at 0x10 is how far along the path from the entity, in
+ *   world units: `func_800F9974` adds it × 0.1 / the node's `Node_Length` to the 0..1 point along
+ *   the node, and `Node_Length` is in tenths (Rock Star 1's enemy-wave node: 48 for a 480-long
+ *   span). The float at 0x14 is added to the entity's height.
  * - Minibosses (`miniboss`, bank 1: one in each of Pop Star 1-3): the beaten miniboss (ovl10)
  *   drops bank 3 entity 8, whose pickup (ovl7) saves a fixed index per action: 2, 5 or 8, one for
  *   each stage, so the stage's ordinal picks it. It appears where the miniboss falls.
@@ -25,7 +29,12 @@ import type { Vec3 } from '../topdown.js';
  */
 
 const ENEMY_WAVES_BANK = 8;
-const ENEMY_WAVES_TABLE_ROM = 0x0023bf34;
+/* `lui $t1, %hi(D_80229594)` and `addiu $t1, $t1, %lo(D_80229594)` in func_8021ED3C */
+const ENEMY_WAVES_TABLE_HI: Immediate = { rom: 0x00231af8, top: 0x3c09 };
+const ENEMY_WAVES_TABLE_LO: Immediate = { rom: 0x00231afc, top: 0x2529 };
+const ENEMY_WAVES_TABLE_VRAM = 0x80229594;
+const OVL18_ROM = 0x002308c0;
+const OVL18_VRAM = 0x8021df20;
 const ENEMY_WAVES_ROWS = 21;
 const ENEMY_WAVES_ROW_BYTES = 28;
 const ENEMY_WAVES_SAVE_AT = 0xc;
@@ -76,6 +85,12 @@ export interface K64ShardGiver {
     pos: Vec3;
 }
 
+/** Whether an entity can give a shard: an enemy-wave room, a miniboss, or Adeleine in her second room. */
+export function canGiveShard(g: K64ShardGiver): boolean {
+    if (g.bankId === ENEMY_WAVES_BANK || g.bankId === MINIBOSS_BANK) return true;
+    return g.bankId === HELPER_BANK && g.action === ADELEINE_SHARD_ACTION && g.entityId in ADELEINE_SHARDS;
+}
+
 function immediate(rom: Rom, { rom: at, top }: Immediate): number {
     const word = rom.view.getUint32(at);
     if (word >>> 16 !== top) {
@@ -96,10 +111,12 @@ export function pointAlongNode(knots: readonly Vec3[], along: number, height: nu
     const spans = knots.slice(1).map((b, i) => ({ a: knots[i] ?? b, b }));
     const length = (s: { a: Vec3; b: Vec3 }) => Math.hypot(s.b[0] - s.a[0], s.b[2] - s.a[2]);
     let left = along * spans.reduce((sum, s) => sum + length(s), 0);
-    for (const span of spans) {
+    for (const [i, span] of spans.entries()) {
         const len = length(span);
-        if (left <= len && len > 0) {
-            const t = left / len;
+        const last = i === spans.length - 1;
+        /* on the last span, float drift can leave `left` a hair past its length */
+        if ((left <= len || last) && len > 0) {
+            const t = Math.min(1, left / len);
             return [span.a[0] + (span.b[0] - span.a[0]) * t, height, span.a[2] + (span.b[2] - span.a[2]) * t];
         }
         left -= len;
@@ -107,9 +124,24 @@ export function pointAlongNode(knots: readonly Vec3[], along: number, height: nu
     throw new Error(`Kirby 64 path node with ${knots.length} knots has no point ${along} along it`);
 }
 
+function enemyWavesTableRom(rom: Rom): number {
+    const hi = immediate(rom, ENEMY_WAVES_TABLE_HI);
+    const lo = immediate(rom, ENEMY_WAVES_TABLE_LO);
+    /* addiu sign-extends its immediate */
+    const vram = ((hi << 16) + (lo >= 0x8000 ? lo - 0x10000 : lo)) >>> 0;
+    if (vram !== ENEMY_WAVES_TABLE_VRAM) {
+        throw new Error(`Kirby 64 enemy-wave routine loads 0x${vram.toString(16)}, not the enemy-wave table 0x${ENEMY_WAVES_TABLE_VRAM.toString(16)}`);
+    }
+    const at = vram - OVL18_VRAM + OVL18_ROM;
+    if (at + ENEMY_WAVES_ROWS * ENEMY_WAVES_ROW_BYTES > rom.bytes.length) {
+        throw new Error(`Kirby 64 enemy-wave table at ROM 0x${at.toString(16)} runs past the ROM's end`);
+    }
+    return at;
+}
+
 function enemyWavesShard(rom: Rom, giver: K64ShardGiver): K64ShardPin | null {
     if (giver.entityId >= ENEMY_WAVES_ROWS) throw new Error(`Kirby 64 enemy-wave entity ${giver.entityId} has no row`);
-    const row = ENEMY_WAVES_TABLE_ROM + giver.entityId * ENEMY_WAVES_ROW_BYTES;
+    const row = enemyWavesTableRom(rom) + giver.entityId * ENEMY_WAVES_ROW_BYTES;
     const saveIndex = rom.view.getUint8(row + ENEMY_WAVES_SAVE_AT);
     if (saveIndex === 0) return null;
     const [x, y, z] = giver.pos;
