@@ -941,6 +941,11 @@ the plugin repos) in the same change as the fix. The next game should not have t
   (`@gameslate/sdk/host`). After a change that grows the geometry, run `gameslate extract-assets
   <game> --input <rom> --out-dir <scratch>` (the core's `dist/gameslate.mjs` with
   `GAMESLATE_PLUGINS_DIR=<plugin>/dist`).
+- **No type assertions.** `gameslate-plugin build` (sdk >= 0.3.34) refuses `x as T` and `<T>x`
+  in your bundled code, naming file:line; `as const` is the one allowed (tests, `.d.ts` and
+  `node_modules` aren't read). An assertion trusts a shape nothing checked (one reached DK64,
+  2026-12-06). Narrow instead (`typeof`, `in`, a type guard), give the value its type where it's
+  made, or parse untrusted data with zod once at the boundary.
 - **Reading a game's actor list.** A list that grows with `realloc` has no fixed size: cap the read
   at a pool every entry must take from (Banjo-Kazooie's 0xE0-entry marker pool, one per actor) and
   refuse a count above it. Read only the used slots, and test the size of every read by wrapping
@@ -1082,9 +1087,9 @@ the plugin repos) in the same change as the fix. The next game should not have t
   `bhvStaticObject`: the castle's tower, most of Rainbow Ride and the Bowser stages showed the
   fallback grey until it was), and leave out billboards (sprites turned to the camera have no
   footprint). Find a large drawn triangle's floor by more than its centre: SM64's castle roof is
-  two triangles whose centres lie under the tower, 1500 units up. When a floor looks wrong, first
-  read its fill: the fallback's shades mean no colour was found, anything else a colour found and
-  shaded. Render before and after to the scratchpad and look (SM64, 2026-12-06).
+  two triangles whose centres lie under the tower. When a floor looks wrong, first read its fill:
+  the fallback's shades mean no colour was found, anything else a colour found and shaded. Render
+  before and after to the scratchpad and look (SM64, 2026-12-06).
 - **Game text is read from the ROM, never committed.** Act, objective and menu names live in the
   ROM: read them on the player's PC from the game's own table and charset (SM64's
   `seg2_act_name_table`), number them in committed code ("Star 4"), use made-up names in tests,
