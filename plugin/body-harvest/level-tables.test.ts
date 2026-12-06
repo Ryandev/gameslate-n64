@@ -55,6 +55,8 @@ describe("Body Harvest's level tables", () => {
 
     it("refuses tables that fail the loader's own checks", () => {
         expect(() => tablesOf({ missions: [0x87] })).toThrow(/doesn't start a mission file/);
+        expect(tablesOf({ missions: [0x90, 0x41, 0xb7, 0xb3, 0x84, 0x87] }).missions[0]).toBe(0x90);
+        expect(tablesOf({ missions: [0xb0] }).missions[0]).toBe(0xb0);
         expect(() => tablesOf({ vehicleTypeCheck: 0x3038 })).toThrow(/LandVehicles table .* fails the loader's check/);
         expect(() => tablesOf({ packedSizes: [0x30000, 0x1800, 0xa000, 0x100] })).toThrow(/skyBackDropCMAP .* unpacks to 256 bytes, not 512/);
     });
@@ -69,6 +71,7 @@ describe("Body Harvest's level tables", () => {
 
     it('refuses a vehicle type past the table, a high type byte, or a lock category the game has no case for', () => {
         expect(() => tablesOf({ vehicles: [[5, 0, 0, 21, 0, 0]] })).toThrow(/vehicle 5 has type 21/);
+        expect(() => tablesOf({ vehicles: [[5, 0, 0, -1, 0, 0]] })).toThrow(/vehicle 5 has type -1/);
         expect(() => tablesOf({ vehicles: [[5, 0, 0, 0x101, 0, 0]] })).toThrow(/vehicle 5 has type 257/);
         expect(() => tablesOf({ vehicles: [[5, 0, 0, 1, 0, 18]] })).toThrow(/lock category 18/);
         expect(() => tablesOf({ vehicles: [[5, 0, 0, 1, 0, -1]] })).toThrow(/lock category -1/);
@@ -78,6 +81,7 @@ describe("Body Harvest's level tables", () => {
 
     it("refuses a vehicle name past the message table or pointing outside the core", () => {
         expect(() => tablesOf({ vehicleNames: [...NAMES.slice(0, 20), MESSAGE_COUNT] })).toThrow(/message 242 is past/);
+        expect(() => tablesOf({ vehicleNames: [...NAMES.slice(0, 20), -1] })).toThrow(/message -1 is past/);
         const rom = romOf(syntheticRom([flatLevel(30, 14)], MESSAGES));
         expect(messageAt(rom, 2)).toBe('Glider');
         /* entry 3 was never written: a null pointer */
@@ -85,7 +89,7 @@ describe("Body Harvest's level tables", () => {
     });
 
     it('refuses a name pointer past the core, or a name with no terminator in 64 bytes or in the core', () => {
-        const bytes = syntheticRom([flatLevel(30, 14)], [...MESSAGES, 'L'.repeat(64), 'L'.repeat(65)]);
+        const bytes = syntheticRom([flatLevel(30, 14)], [...MESSAGES, 'L'.repeat(64), 'L'.repeat(65), 'repointed', 'repointed', 'repointed', '', 'Tab\there', '~ !']);
         const view = new DataView(bytes.buffer);
         const point = (index: number, rom: number) => view.setUint32(MESSAGE_TABLE_ROM + index * 8 + 4, rom - CORE_ROM + CORE_RAM);
         /* entry 5 runs right up to the core's end, its terminator the first byte past it */
@@ -100,5 +104,9 @@ describe("Body Harvest's level tables", () => {
         expect(() => messageAt(rom, 5)).toThrow(/message 5 isn't a string .* ending in the core/);
         expect(messageAt(rom, 6)).toBe('EF');
         expect(() => messageAt(rom, 7)).toThrow(/message 7 points at 0x[0-9a-f]+, outside the core/);
+        expect(() => messageAt(rom, 8)).toThrow(/message 8 is empty/);
+        expect(() => messageAt(rom, 9)).toThrow(/message 9 isn't printable text/);
+        /* the printable range's two ends */
+        expect(messageAt(rom, 10)).toBe('~ !');
     });
 });

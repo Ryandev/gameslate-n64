@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import type { MapLandmark } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { readLevelTables, type LevelTables, type VehicleStart } from './level-tables.js';
-import { DRAWING_SIZE, affine } from './map.js';
+import { DRAWING_SIZE, affine, project } from './map.js';
 import { readMissionMap, type MissionMap } from './missions.js';
 import { levelPins, objectPoint, OPENS_LATER } from './pins.js';
 import { LEVELS } from './source.js';
@@ -81,6 +81,7 @@ describe("Body Harvest's pins", () => {
                 { mission: 0, scanner: true, object: { kind: 'building', index: 7 } },
                 { mission: 1, scanner: false, object: { kind: 'vehicle', index: 9 } },
                 { mission: 1, scanner: false, object: { kind: 'player' } },
+                /* the spec gives an AD cell's world position as (x × 256, z × 256): its corner, not its centre */
                 { mission: 2, scanner: false, object: { kind: 'cell', x: 64, z: -64 } },
                 { mission: 2, scanner: false, object: { kind: 'character', index: 0 } },
             ],
@@ -119,7 +120,15 @@ describe("Body Harvest's pins", () => {
         /* an s16 building position is always on the height map, at its edge too */
         expect(objectPoint({ kind: 'building', index: 1 }, tables({ buildings: [{ x: 1, y: 0, z: 0 }, { x: -32768, y: 5, z: 32767 }] }), ground)).toEqual([-32768, 5, 32767]);
         expect(objectPoint({ kind: 'building', index: 0 }, tables({ buildings: [{ x: 0, y: 0, z: 9 }] }), ground)).toEqual([0, 0, 9]);
+        expect(objectPoint({ kind: 'building', index: 0 }, tables({ buildings: [{ x: 0, y: 7, z: 0 }] }), ground)).toEqual([0, 7, 0]);
+        expect(objectPoint({ kind: 'building', index: 0 }, tables({ buildings: [{ x: 3, y: 0, z: 0 }] }), ground)).toEqual([3, 0, 0]);
         expect(() => levelPins(tables({ vehicleStarts: [start(1, 1, 0, 50, 128, 0)] }), noMissions, ground, 'g')).toThrow(/vehicle 1 at 32896, 128 is off the height map/);
+        /* west of column 0 would wrap onto the row above; south of the last row, off the grid */
+        expect(() => levelPins(tables({ vehicleStarts: [start(1, 1, 0, 50, -129, 0)] }), noMissions, ground, 'g')).toThrow(/vehicle 1 at -32896, 128 is off the height map/);
+        expect(() => levelPins(tables({ vehicleStarts: [start(1, 1, 0, 50, 0, 128)] }), noMissions, ground, 'g')).toThrow(/vehicle 1 at 128, 32896 is off the height map/);
+        expect(() => levelPins(tables({ vehicleStarts: [start(1, 1, 0, 50, 0, -129)] }), noMissions, ground, 'g')).toThrow(/vehicle 1 at 128, -32896 is off the height map/);
+        /* the grid's far corners are on it */
+        expect(levelPins(tables({ vehicleStarts: [start(1, 1, 0, 50, -128, 127), start(2, 1, 0, 50, 127, -128)] }), noMissions, ground, 'g')).toHaveLength(2);
         expect(() => levelPins(tables({ vehicleStarts: [start(1, 3)] }), noMissions, ground, 'g')).toThrow(/type 3 has no name/);
     });
 });
@@ -140,9 +149,8 @@ describe.runIf(ROM_PATH)("a Body Harvest US ROM's pins", () => {
             const t = readLevelTables(rom, tablesAt);
             const m = readMissionMap(t.missions);
             const pins = levelPins(t, m, g, id);
-            const [sa = 0, , tx = 0, , sd = 0, ty = 0] = affine();
             for (const pin of pins) {
-                const [u, v] = [sa * pin.world[0] + tx, sd * pin.world[2] + ty];
+                const [u, v] = project(affine(), pin.world[0], pin.world[2]);
                 expect(u >= 0 && u < DRAWING_SIZE && v >= 0 && v < DRAWING_SIZE, `${pin.id} on the drawing`).toBe(true);
             }
             const count = (category: string) => pins.filter(p => p.category === category).length;

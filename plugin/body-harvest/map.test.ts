@@ -1,20 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { AssetOutputSchema, Bytes, LocationMetaSchema, type FloorplanDrawing } from '@gameslate/sdk';
+import { AssetOutputSchema, Bytes, declaredPinCategories, LocationMetaSchema, undeclaredPinCategories, type FloorplanDrawing } from '@gameslate/sdk';
 import type { GameMemory } from '@gameslate/sdk/plugin';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CONSTANTS as C, OFFSETS, SYMBOLS } from './addresses.js';
 import { bhExtractor } from './assets.js';
-import { affine, CELL_DRAW_UNITS, cellKind, cellsPath, DRAWING_SIZE, groundDrawing, HEADING_OFFSET_DEG, HEADING_SIGN, levelToLocation } from './map.js';
-import { bodyHarvestSource, directionToDegrees, LEVELS } from './source.js';
+import { bodyHarvestPack } from './pack.js';
+import { PIN_CATEGORIES } from './pin-categories.js';
+import { affine, CELL_DRAW_UNITS, cellKind, cellsPath, DRAWING_SIZE, groundDrawing, HEADING_OFFSET_DEG, HEADING_SIGN, levelToLocation, project } from './map.js';
+import { bodyHarvestSource, directionToDegrees, GAME_ID, LEVELS } from './source.js';
 import { flatLevel, syntheticRom, syntheticTables } from './synthetic-rom.js';
 import { cellAt, GRID_CELLS, heightAt, HEIGHT_WORLD_UNITS, readLevelGround, type LevelGround } from './terrain.js';
 import { readRom } from '../rom.js';
-
-function project(a: readonly number[], x: number, z: number): [number, number] {
-    const [sa = 0, sb = 0, tx = 0, sc = 0, sd = 0, ty = 0] = a;
-    return [sa * x + sb * z + tx, sc * x + sd * z + ty];
-}
 
 /* the topmost filled layer drawing the point, as row runs M u0 v0 H u1 V v1 H u0 Z; the background if none */
 function colourAt(drawing: FloorplanDrawing, [u, v]: [number, number]): string {
@@ -76,6 +73,9 @@ describe('a Body Harvest level map', () => {
             expect([Math.floor(u / CELL_DRAW_UNITS), Math.floor(v / CELL_DRAW_UNITS)], `${x}, ${z}`).toEqual(cellAt(x, z));
         }
         expect(project(affine(), -32768, -32768)).toEqual([0, 0]);
+        /* the cross terms count: x moves v, z moves u */
+        expect(project([1, 2, 3, 4, 5, 6], 10, 100)).toEqual([10 + 200 + 3, 40 + 500 + 6]);
+        expect(() => project([1, 0, 0, 0, 1], 0, 0)).toThrow(/an affine has 6 terms, not 5/);
     });
 
     it.each([0, 45, 90, 200, 300])('points the arrow along the way the game moves at direction %s°', degrees => {
@@ -130,6 +130,15 @@ describe("Body Harvest's asset extractor", () => {
             ['java.mission-1-1', 'Mission 1 target', 'mission-targets'],
         ]);
         for (const output of outputs) expect(AssetOutputSchema.safeParse(output).success).toBe(true);
+        /* every pin's category has a toggle in the pack, so a spoiler can be hidden */
+        const locations = Object.fromEntries(outputs.flatMap(o => (o.kind === 'location' ? [[o.id, o.location]] : [])));
+        expect(Object.keys(locations)).toEqual(['java']);
+        expect(undeclaredPinCategories(GAME_ID, locations, declaredPinCategories([bodyHarvestPack], GAME_ID))).toEqual([]);
+        expect(undeclaredPinCategories(GAME_ID, locations, [])).toHaveLength(3);
+        const categories = bodyHarvestPack.catalogue.pinCategories ?? [];
+        expect(categories.map(c => c.id)).toEqual(Object.values(PIN_CATEGORIES));
+        /* mission targets are a spoiler: the only category hidden until asked for */
+        expect(categories.filter(c => !c.shownByDefault).map(c => c.id)).toEqual([PIN_CATEGORIES.missionTargets]);
         expect(() => extractor.buildAsset('frontend', [file(rom)])).toThrow(/no level frontend/);
     });
 

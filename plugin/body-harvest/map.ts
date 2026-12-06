@@ -40,6 +40,14 @@ export function affine(): MapLayer['affine'] {
     return [scale, 0, origin, 0, scale, origin];
 }
 
+/** Where an affine (sa, sb, tx, sc, sd, ty) puts a world point (x, z) on the drawing. */
+export function project(a: readonly number[], x: number, z: number): [number, number] {
+    const [sa, sb, tx, sc, sd, ty] = a;
+    if (a.length !== 6 || sa === undefined || sb === undefined || tx === undefined || sc === undefined || sd === undefined || ty === undefined)
+        throw new Error(`Body Harvest: an affine has 6 terms, not ${a.length}`);
+    return [sa * x + sb * z + tx, sc * x + sd * z + ty];
+}
+
 /** The cells a predicate picks, as one path of row runs (one path, so no seams between rows). */
 export function cellsPath(pick: (column: number, row: number) => boolean): string {
     /* pieces joined once: QuickJS copies the whole string on every += */

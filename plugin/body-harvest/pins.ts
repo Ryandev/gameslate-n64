@@ -2,6 +2,7 @@ import type { MapLandmark } from '@gameslate/sdk';
 import type { LevelTables } from './level-tables.js';
 import type { MissionMap, MissionObject } from './missions.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
+import type { Vec3 } from '../topdown.js';
 import { cellAt, CELL_WORLD_UNITS, GRID_CELLS, heightAt, HEIGHT_WORLD_UNITS, type LevelGround } from './terrain.js';
 
 /*
@@ -25,10 +26,8 @@ const CELL_CENTRE = 0x80;
 /* a lock category other than 0 waits on a story flag the map doesn't read */
 export const OPENS_LATER = "Opens to Adam later in the story; this map doesn't track when.";
 
-type World = [number, number, number];
-
 /** A world point inside the height map, on the ground there (or the water table). */
-function groundPoint(ground: LevelGround, x: number, z: number, what: string): World {
+function groundPoint(ground: LevelGround, x: number, z: number, what: string): Vec3 {
     const [column, row] = cellAt(x, z);
     if (column < 0 || column >= GRID_CELLS || row < 0 || row >= GRID_CELLS) throw new Error(`Body Harvest: ${what} at ${x}, ${z} is off the height map`);
     return [x, Math.max(heightAt(ground, column, row), ground.waterHeight) * HEIGHT_WORLD_UNITS, z];
@@ -69,7 +68,7 @@ function signpostPins(tables: LevelTables, ground: LevelGround, id: string): Map
 }
 
 /** Where a mission object stays put, or null for one that moves (the player, a character, a vehicle). */
-export function objectPoint(object: MissionObject, tables: LevelTables, ground: LevelGround): World | null {
+export function objectPoint(object: MissionObject, tables: LevelTables, ground: LevelGround): Vec3 | null {
     switch (object.kind) {
         case 'player':
         case 'character':

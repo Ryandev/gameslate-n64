@@ -64,6 +64,13 @@ const LAST_COMMAND = 0xa5;
 const PLACE_VEHICLE = 0x9c;
 const ASSIGN_CHARACTER = 0x9e;
 const ASSIGN_EXTRA = 0xb4;
+const isCommand = (b: number) => b >= FIRST_COMMAND && b <= LAST_COMMAND;
+/*
+ * Bytes the format gives another meaning, so never a test's first byte or an object test's
+ * operator: reading one as a plain operator would swallow a list, a command or a separator.
+ */
+const NOT_TEST_BYTES = new Set([...GROUP_ENDS, OPTIONAL_PREFIX, ASSIGN_EXTRA, DISTANCE_SEPARATOR, TIMER_END]);
+const isNotTestByte = (b: number) => NOT_TEST_BYTES.has(b) || isCommand(b);
 
 const hex = (n: number) => `0x${n.toString(16)}`;
 
@@ -128,7 +135,9 @@ function skipText(s: Stream): void {
 
 function readObjectTest(s: Stream): void {
     readObject(s);
+    const at = s.at;
     const operator = s.take();
+    if (isNotTestByte(operator)) throw new Error(`Body Harvest: mission byte ${hex(operator)} at ${hex(at)} isn't an object test's operator`);
     if (operator === WITHIN || operator === BEYOND) {
         s.take();
         s.expect(DISTANCE_SEPARATOR, "a distance test's separator");
@@ -142,6 +151,7 @@ function readTest(s: Stream): void {
     if (s.peek() === OPTIONAL_PREFIX) s.take();
     const first = s.peek();
     if (OBJECT_STARTS.has(first)) return readObjectTest(s);
+    if (isNotTestByte(first)) throw new Error(`Body Harvest: mission byte ${hex(first)} at ${hex(s.at)} doesn't start a test`);
     s.take();
     if (CONSTANTS.has(first)) return;
     s.take();
@@ -169,7 +179,7 @@ function readCommandLists(s: Stream, placed: Set<number>): void {
     for (const list of LISTS) {
         if (s.peek() !== list) continue;
         s.take();
-        while (s.peek() >= FIRST_COMMAND && s.peek() <= LAST_COMMAND) {
+        while (isCommand(s.peek())) {
             const command = s.take();
             const argument = s.take();
             if (command === PLACE_VEHICLE) placed.add(argument);
@@ -179,6 +189,8 @@ function readCommandLists(s: Stream, placed: Set<number>): void {
             }
         }
     }
+    /* a list out of order or twice would otherwise read as a mission of its own, renumbering the rest */
+    if (LIST_MARKERS.has(s.peek())) throw new Error(`Body Harvest: command list ${hex(s.peek())} at ${hex(s.at)} is repeated or out of order`);
 }
 
 function skipHeader(s: Stream): void {
@@ -190,6 +202,11 @@ function skipHeader(s: Stream): void {
     }
     if (s.peek() === END) s.take();
     if (s.peek() === RANDOM_GROUP) throw new Error(`Body Harvest: the mission stream has a random-object group at ${hex(s.at)}, and random objects are in no US level`);
+    /*
+     * An 87 here could close an empty list of random-object groups or end an empty mission list:
+     * the format doesn't say which, and every US level has missions, so neither is guessed.
+     */
+    if (s.peek() === END) throw new Error(`Body Harvest: a second 87 at ${hex(s.at)} where the first mission should start: an empty mission list, or a closed empty list of random objects`);
 }
 
 /** The map entries and placed vehicles of a level's Missions table. */

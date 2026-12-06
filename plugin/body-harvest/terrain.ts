@@ -63,6 +63,7 @@ export function packedBlockHeader(bytes: Uint8Array, at: number): { packed: numb
     if (at + BH_HEADER_BYTES > bytes.length || view.getUint32(at) !== MIO0_MAGIC)
         throw new Error(`Body Harvest: no packed block at ROM 0x${at.toString(16)}`);
     const packed = view.getUint32(at + 4);
+    if (packed < BH_HEADER_BYTES || at + packed > bytes.length) throw new Error(`Body Harvest: the packed block at ROM 0x${at.toString(16)} doesn't fit its own header`);
     return { packed, size: view.getUint32(at + 8), next: at + Math.ceil(packed / 4) * 4 };
 }
 
@@ -72,7 +73,7 @@ export function readPackedBlock(bytes: Uint8Array, at: number): { data: Uint8Arr
     const { packed, size, next } = packedBlockHeader(bytes, at);
     const refs = view.getUint32(at + 12);
     const literals = view.getUint32(at + 16);
-    if (packed < BH_HEADER_BYTES || at + packed > bytes.length || refs < BH_HEADER_BYTES || literals < BH_HEADER_BYTES || refs > packed || literals > packed)
+    if (refs < BH_HEADER_BYTES || literals < BH_HEADER_BYTES || refs > packed || literals > packed)
         throw new Error(`Body Harvest: the packed block at ROM 0x${at.toString(16)} doesn't fit its own header`);
     /* the same streams under a plain MIO0 header: the packed-size word dropped, offsets 4 nearer */
     const plain = new Uint8Array(packed - BH_HEADER_BYTES + STD_HEADER_BYTES);

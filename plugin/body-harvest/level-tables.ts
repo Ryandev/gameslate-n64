@@ -29,7 +29,7 @@ import type { Rom } from '../rom.js';
  *   func_80076088_85038).
  * - VehicleType, 0x70 bytes, 21 of them: at 0x18 the index of its name in the English message
  *   table D_800344B0_350B0 (core .data, ROM 0x350B0), whose entries are 8 bytes, the name's
- *   pointer at 4 (osSyncPrintf("Type %s", D_800344B0_350B0[vehicleTypes[i].unk18].name)).
+ *   pointer at 4 (a debug print names each vehicle type through its entry there).
  * - SignpostData, 3 bytes, 32 of them, read by DisplaySignposts (1416E0.c): s8 x and z cells
  *   (the sign stands at cell << 8 + 0x80), a slot with both 0 is empty.
  */
@@ -78,6 +78,9 @@ export const CORE_ROM = 0x1000;
 export const CORE_RAM = 0x80000400;
 export const CORE_END_ROM = 0x40720;
 const MAX_NAME_BYTES = 64;
+/* a vehicle name is plain ASCII: anything else means the pointer missed its string */
+const PRINTABLE_FIRST = 0x20;
+const PRINTABLE_LAST = 0x7e;
 /* VehicleStartInfo's flags word (s16 at 0xC): the vehicle follows a path by itself from load */
 const FOLLOWS_PATH = 0x400;
 /** the highest lock category the game's switch handles */
@@ -154,6 +157,8 @@ export function messageAt(rom: Rom, index: number): string {
     const length = rom.bytes.subarray(at, Math.min(CORE_END_ROM, at + MAX_NAME_BYTES + 1)).indexOf(0);
     if (length < 0) throw new Error(`Body Harvest: message ${index} isn't a string of at most ${MAX_NAME_BYTES} bytes ending in the core`);
     const end = at + length;
+    if (length === 0) throw new Error(`Body Harvest: message ${index} is empty`);
+    if (rom.bytes.subarray(at, end).some(b => b < PRINTABLE_FIRST || b > PRINTABLE_LAST)) throw new Error(`Body Harvest: message ${index} isn't printable text`);
     /* spread-ok: at most MAX_NAME_BYTES */
     return String.fromCharCode(...rom.bytes.subarray(at, end));
 }

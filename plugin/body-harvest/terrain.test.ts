@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { flatLevel, packBlock, syntheticRom } from './synthetic-rom.js';
-import { cellAt, GRID_CELLS, heightAt, LEVEL_DATA_TABLE_ROM, readLevelGround, readPackedBlock } from './terrain.js';
+import { cellAt, GRID_CELLS, heightAt, LEVEL_DATA_TABLE_ROM, packedBlockHeader, readLevelGround, readPackedBlock } from './terrain.js';
 import { readRom, type Rom } from '../rom.js';
 
 const romOf = (bytes: Uint8Array): Rom => readRom({ name: 'bh.z64', size: bytes.length, read: (offset, length) => bytes.subarray(offset, offset + length) });
@@ -23,6 +23,18 @@ describe("Body Harvest's ground", () => {
         const block = packBlock(new Uint8Array([1, 2, 3, 4]));
         new DataView(block.buffer).setUint32(16, block.length + 4);
         expect(() => readPackedBlock(block, 0)).toThrow(/doesn't fit its own header/);
+    });
+
+    it("refuses a header whose packed size is shorter than itself or runs past the ROM, for readers that only step over it", () => {
+        const block = packBlock(new Uint8Array([1, 2, 3, 4]));
+        const view = new DataView(block.buffer);
+        expect(packedBlockHeader(block, 0).packed).toBe(block.length);
+        view.setUint32(4, block.length + 1);
+        expect(() => packedBlockHeader(block, 0)).toThrow(/packed block at ROM 0x0 doesn't fit its own header/);
+        view.setUint32(4, 0x13);
+        expect(() => packedBlockHeader(block, 0)).toThrow(/doesn't fit its own header/);
+        view.setUint32(4, 0x14);
+        expect(packedBlockHeader(block, 0).next).toBe(0x14);
     });
 
     it("reads each level's cells and water table through the level table", () => {
