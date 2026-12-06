@@ -492,6 +492,46 @@ describe.runIf(ROM_PATH)('a US rev1 ROM', () => {
         expect(onLand).toBe(false);
     });
 
+    /* the drawn shapes on each course on 2026-12-06: wall lines, then the ground triangles in the
+     * shallows, shore and land layers (Port Blue has walls only; Glacier Coast is mostly shallows) */
+    const FILLS = { shallows: '#1f5873', shore: '#6f8f78', land: '#c8b070' };
+    const WALL = '#e0b862';
+    it.each([
+        [0, 55, 0, 70, 30],
+        [1, 49, 76, 125, 30],
+        [2, 63, 0, 16, 16],
+        [3, 92, 0, 38, 40],
+        [4, 72, 0, 16, 6],
+        [5, 117, 0, 0, 0],
+        [6, 78, 0, 10, 6],
+        [7, 59, 294, 7, 4],
+        [8, 127, 0, 125, 40],
+    ])('draws course %i as %i walls and %i shallows, %i shore and %i land triangles', (course, walls, shallows, shore, land) => {
+        const rom = readRom(file('wr64.z64', bytes));
+        const { drawing } = courseToLocation(readCourseLayouts(rom, course), readCourseTerrain(rom, course), { course, id: 'c', name: 'C' });
+        const shapes = (colour: string) => drawing.layers.filter(l => (l.fill ?? l.stroke) === colour).flatMap(l => l.paths).join('').split('M').length - 1;
+        expect([shapes(WALL), shapes(FILLS.shallows), shapes(FILLS.shore), shapes(FILLS.land)]).toEqual([walls, shallows, shore, land]);
+    });
+
+    /* The start and every buoy float: where a ground triangle lies under one (in plan), its plane
+     * (p0 and the normal, as func_8007F448 reads them) is below the water line there. */
+    it.each([0, 1, 2, 3, 4, 5, 6, 7, 8])('puts the start and every buoy of course %i over water, not land', course => {
+        const rom = readRom(file('wr64.z64', bytes));
+        const records = readGroundRecords(rom, course).map(({ record }) => ({ record, corners: groundCorners(record) }));
+        const pins = courseLandmarks(readCourseLayouts(rom, course), course);
+        expect(pins.length).toBeGreaterThan(0);
+        const aground = pins.filter(({ world: [x, , z] }) =>
+            records.some(({ record, corners: [a, b, c] }) => {
+                const side = (p: Vec3, q: Vec3) => (q[0] - p[0]) * (z - p[2]) - (q[2] - p[2]) * (x - p[0]);
+                const s = [side(a, b), side(b, c), side(c, a)];
+                if (!(s.every(n => n >= 0) || s.every(n => n <= 0))) return false;
+                const [p0x = NaN, p0y = NaN, p0z = NaN, nx = NaN, ny = NaN, nz = NaN] = record;
+                return p0y - (nx * (x - p0x) + nz * (z - p0z)) / ny >= 0;
+            }),
+        );
+        expect(aground.map(p => p.id)).toEqual([]);
+    });
+
     it('has no Normal course at Twilight City, which the Championship reaches only on Hard', () => {
         expect(readCourseLayouts(readRom(file('wr64.z64', bytes)), 6).normal).toEqual([]);
     });
