@@ -1,4 +1,4 @@
-import { evaluate, getCounterView, layoutCounterIds } from '@gameslate/sdk';
+import { evaluate, fillChipText, getCounterView, layoutCounterIds } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C, OFFSETS, SIZES, SYMBOLS } from './addresses.js';
 import { MISSION_SETS } from './mission-sets.js';
@@ -327,6 +327,16 @@ describe('Body Harvest', () => {
         expect(bodyHarvestState(r, 0).counters?.fuel).toBe(fuel);
     });
 
+    /* the prompt names no fuel figure: chips write a percent counter's raw value (sdk 0.3.33); the facts give the share */
+    it("fills the low-fuel chip's prompt", () => {
+        const chip = bodyHarvestPack.catalogue.chips.find(c => c.id === 'low-fuel');
+        if (!chip) throw new Error('the pack has a low-fuel chip');
+        const state = bodyHarvestState(raw({ vehicle: { ...SOMEWHERE, typeIndex: 1, hitPoints: 100, fuel: 5056 } }), 0);
+        expect(fillChipText(chip.prompt, { location: 'Greece, 1916' }, state, bodyHarvestPack.catalogue.counters)).toBe(
+            'In Body Harvest I am in Greece, 1916 and my vehicle is low on fuel. How can I refuel, or where can I find another vehicle?',
+        );
+    });
+
     it("shows a vehicle's fuel in the Adam layout, as a share of the HUD's gauge", () => {
         const state = bodyHarvestState(raw({ vehicle: { ...SOMEWHERE, typeIndex: 1, hitPoints: 100, fuel: 15100 } }), 0);
         const fuel = bodyHarvestPack.catalogue.counters.find(c => c.id === 'fuel');
@@ -341,6 +351,9 @@ describe('Body Harvest', () => {
 
     it('refuses fuel below empty, as the read is wrong', () => {
         expect(() => bodyHarvestState(raw({ vehicle: { ...SOMEWHERE, typeIndex: 1, hitPoints: 100, fuel: -1 } }), 0)).toThrow(/fuel is -1, below empty/);
+        /* the gauge's full mark is the most the game fills it to; one past it is a wrong read */
+        expect(bodyHarvestState(raw({ vehicle: { ...SOMEWHERE, typeIndex: 1, hitPoints: 100, fuel: 20224 } }), 0).counters?.fuel).toBe(20224);
+        expect(() => bodyHarvestState(raw({ vehicle: { ...SOMEWHERE, typeIndex: 1, hitPoints: 100, fuel: 20225 } }), 0)).toThrow(/fuel is 20225, past the gauge's full 20224/);
         /* on foot it isn't read, so whatever Adam's slot holds doesn't matter */
         expect(bodyHarvestState(raw({ vehicle: { ...ADAM, fuel: -1 } }), 0).counters).toEqual({ hitPoints: 600, onFoot: 1 });
     });
@@ -371,6 +384,18 @@ describe('Body Harvest', () => {
         expect(bodyHarvestSource.createSession(c.memory)?.poll()?.inventory).toEqual([]);
     });
 
+    it('reads no slots before boot, nor in a mode no one has described, so junk there names the mode', () => {
+        const c = console64('NBHE.0');
+        c.write(SYMBOLS.weaponSlots, 1, 0xff);
+        /* before boot: mode and level both 0 */
+        expect(bodyHarvestSource.createSession(c.memory)?.poll()).toBeNull();
+        c.write(SYMBOLS.currentLevel, 4, C.LEVEL_GREECE);
+        c.write(SYMBOLS.gameplayMode, 4, C.GAMEPLAY_MODE_UNK5);
+        expect(() => bodyHarvestSource.createSession(c.memory)?.poll()).toThrow(/gameplayMode is 5/);
+        c.write(SYMBOLS.gameplayMode, 4, 0x11);
+        expect(() => bodyHarvestSource.createSession(c.memory)?.poll()).toThrow(/gameplayMode is 17/);
+    });
+
     it("refuses weaponSlots that don't read, or hold an id past the last the game gives", () => {
         const c = console64('NBHE.0');
         c.write(SYMBOLS.gameplayMode, 4, C.GAMEPLAY_MODE_LOADING_LEVEL);
@@ -383,7 +408,16 @@ describe('Body Harvest', () => {
 
     it('tells the AI the fuel and what Adam carries, by the names the replay showed', () => {
         const state = bodyHarvestState(raw({ vehicle: { ...SOMEWHERE, typeIndex: 1, hitPoints: 100, fuel: 15100 }, carried: [11, 12] }), 0);
-        expect(bodyHarvestPack.describeState?.(state)).toEqual(['Greece, 1916', 'In a vehicle: 100 hit points', 'Fuel: 75% of the gauge', "Carrying: Vehicle's weapon, Weapon 12"]);
+        expect(bodyHarvestPack.describeState?.(state)).toEqual(['Greece, 1916', 'In a vehicle: 100 hit points', 'Fuel: 75% of the gauge', "Carrying: Vehicle's first weapon, Vehicle's second weapon"]);
+        /* a dry tank is known: 0%, not left out */
+        const dry = bodyHarvestState(raw({ vehicle: { ...SOMEWHERE, typeIndex: 1, hitPoints: 100, fuel: 0 }, carried: [1, 11] }), 0);
+        expect(bodyHarvestPack.describeState?.(dry)).toEqual([
+            'Greece, 1916',
+            'In a vehicle: 100 hit points',
+            'Fuel: 0% of the gauge',
+            "Carrying: Fuel refill, Vehicle's first weapon",
+            "A Fuel refill is carried: the vehicle menu's refuel entry uses it to fill the tank",
+        ]);
         expect(bodyHarvestPack.describeState?.(bodyHarvestState(raw({ carried: [2] }), 0))).toEqual(['Greece, 1916', 'Adam on foot: 600 hit points', 'Carrying: Pistol']);
         /* loading: no hit points, but the list is read */
         expect(bodyHarvestPack.describeState?.(bodyHarvestState(raw({ mode: C.GAMEPLAY_MODE_LOADING_LEVEL, carried: [2] }), 0))).toEqual(['Greece, 1916', 'Carrying: Pistol']);
@@ -399,6 +433,7 @@ describe('Body Harvest', () => {
         /* the HUD flashes the gauge at a quarter (5056) or less */
         ['a vehicle low on fuel', raw({ vehicle: { ...SOMEWHERE, typeIndex: 3, hitPoints: 100, fuel: 5056 } }), { label: 'Greece, 1916', detail: 'In a vehicle, fuel 25%', right: '100 HP', tone: 'warning' }],
         ['a vehicle just above it', raw({ vehicle: { ...SOMEWHERE, typeIndex: 3, hitPoints: 100, fuel: 5057 } }), { label: 'Greece, 1916', detail: 'In a vehicle, fuel 25%', right: '100 HP' }],
+        ['a vehicle run dry', raw({ vehicle: { ...SOMEWHERE, typeIndex: 3, hitPoints: 100, fuel: 0 } }), { label: 'Greece, 1916', detail: 'In a vehicle, fuel 0%', right: '100 HP', tone: 'warning' }],
         ['the gaugeless type', raw({ vehicle: { ...SOMEWHERE, typeIndex: 0x13, hitPoints: 100, fuel: 0 } }), { label: 'Greece, 1916', detail: 'In a vehicle', right: '100 HP' }],
         ['a loading level', raw({ mode: C.GAMEPLAY_MODE_LOADING_LEVEL, level: C.LEVEL_JAVA }), { label: 'Java, 1941' }],
         ['the frontend', raw({ mode: C.GAMEPLAY_MODE_FRONTEND }), null],

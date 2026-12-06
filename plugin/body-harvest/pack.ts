@@ -1,5 +1,5 @@
 import type { GamePack, GameState, StatusStripView } from '@gameslate/sdk';
-import { CARRIED_ITEMS } from './carried.js';
+import { CARRIED_ITEMS, carriedItemId, FUEL_REFILL } from './carried.js';
 import { MISSION_SETS } from './mission-sets.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { PLACES, type PlaceId } from './places.js';
@@ -74,7 +74,8 @@ export const bodyHarvestPack: GamePack = {
         inventoryLayouts: [
             /* fuel only in a vehicle with a gauge: on foot it doesn't apply */
             { kind: 'counters', id: 'adam', title: 'Adam', counters: ['onFoot', 'hitPoints', 'fuel'], hideMissing: true },
-            { kind: 'slotGrid', id: 'carried', title: 'Weapons and items', columns: 6, slots: CARRIED_ITEMS.map(item => item.id) },
+            /* the HUD picker's list: in a vehicle with weapons of its own, those replace Adam's (set aside) */
+            { kind: 'slotGrid', id: 'carried', title: 'Weapons ready', columns: 6, slots: CARRIED_ITEMS.map(item => item.id) },
         ],
         missions: [],
         collectibles: [],
@@ -97,7 +98,7 @@ export const bodyHarvestPack: GamePack = {
             {
                 id: 'low-fuel',
                 label: 'Low on fuel',
-                prompt: 'In Body Harvest I am in {location} and my vehicle is low on fuel. Where can I refuel or find another vehicle?',
+                prompt: 'In Body Harvest I am in {location} and my vehicle is low on fuel. How can I refuel, or where can I find another vehicle?',
                 /* where the HUD flashes the gauge; fuel is read only in a vehicle with one */
                 when: { counter: 'fuel', lte: LOW_FUEL },
             },
@@ -120,6 +121,8 @@ export const bodyHarvestPack: GamePack = {
             ...(c.hitPoints === undefined ? [] : [`${c.onFoot === 1 ? 'Adam on foot' : 'In a vehicle'}: ${c.hitPoints} hit points`]),
             ...(c.fuel === undefined ? [] : [`Fuel: ${fuelPct(c.fuel)}% of the gauge`]),
             ...(carried.length === 0 ? [] : [`Carrying: ${carried.join(', ')}`]),
+            /* the game's own answer to low fuel, when he has it */
+            ...(state.inventory.includes(carriedItemId(FUEL_REFILL)) ? ['A Fuel refill is carried: the vehicle menu\'s refuel entry uses it to fill the tank'] : []),
         ];
     },
 };

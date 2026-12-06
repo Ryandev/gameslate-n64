@@ -5,19 +5,29 @@ import type { Bytes, CatalogueItem } from '@gameslate/sdk';
  * is the decomp's: seven bytes (SaveSlotData.weaponSlots[7] in structs.h, and its code walks
  * seven), each an item id, 0 for an empty slot, kept sorted by id with the empty slots last. On
  * boarding a vehicle with weapons of its own, the game sets Adam's (ids 2 to 10) aside and lists the
- * vehicle's instead (ids 11 and 12); on leaving, his come back.
+ * vehicle's instead (ids 11 and 12, its type's first and second weapons); on leaving, his come back.
+ * Ids 13 to 17 are listed only for vehicle type 0x13, which gets a set of its own.
  *
- * Names only for the ids the replay showed on the HUD (README, Verification): the pistol (2) and a
- * vehicle's weapon (11). The rest are numbered until a run shows them.
+ * Names come from what the game does with an id, or from the replay's HUD (README, Verification):
+ * - 1 is a fuel refill: the vehicle menu offers a refuel only while the list starts with it, and
+ *   choosing it fills the tank and takes the 1 away; it is the one item dropped to make room when
+ *   the list is full, and the on-foot weapon picker passes over it;
+ * - 2, the pistol, by its HUD icon;
+ * - 11 and 12, the vehicle's two weapons, by how the game fills them in (11's switch seen on the HUD).
+ * The rest are numbered until a run shows them (the decomp's names for them are guesses).
  */
 
 export const CARRIED_SLOTS = 7;
 /* the highest id the game's code puts in the list (a special vehicle's set, 13 to 17) */
 const LAST_ID = 0x11;
 
+export const FUEL_REFILL = 1;
+
 const NAMES: ReadonlyMap<number, string> = new Map([
+    [FUEL_REFILL, 'Fuel refill'],
     [2, 'Pistol'],
-    [11, "Vehicle's weapon"],
+    [11, "Vehicle's first weapon"],
+    [12, "Vehicle's second weapon"],
 ]);
 
 export const carriedItemId = (id: number) => `carried_${id}`;

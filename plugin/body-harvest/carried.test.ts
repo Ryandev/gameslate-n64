@@ -26,12 +26,18 @@ describe("Body Harvest's carried list", () => {
         expect(() => readCarried(slots(0, 0, 0, 0, 0, 0, 0xff))).toThrow(/weaponSlots\[6\] is 255/);
     });
 
-    it('names only what the replay showed on the HUD, and numbers the rest', () => {
+    it.each([
+        ['carried_1', 'Fuel refill'],
+        ['carried_2', 'Pistol'],
+        ['carried_3', 'Weapon 3'],
+        ['carried_10', 'Weapon 10'],
+        ['carried_11', "Vehicle's first weapon"],
+        ['carried_12', "Vehicle's second weapon"],
+        ['carried_13', 'Weapon 13'],
+        ['carried_17', 'Weapon 17'],
+    ])('names %s by what the game does with it or the HUD showed, else by number', (id, label) => {
         expect(CARRIED_ITEMS.map(i => i.id)).toEqual(Array.from({ length: 17 }, (_, i) => `carried_${i + 1}`));
-        expect(CARRIED_ITEMS.find(i => i.id === 'carried_2')?.label).toBe('Pistol');
-        expect(CARRIED_ITEMS.find(i => i.id === 'carried_11')?.label).toBe("Vehicle's weapon");
-        expect(CARRIED_ITEMS.find(i => i.id === 'carried_3')?.label).toBe('Weapon 3');
-        expect(CARRIED_ITEMS.find(i => i.id === 'carried_12')?.label).toBe('Weapon 12');
+        expect(CARRIED_ITEMS.find(i => i.id === id)?.label).toBe(label);
     });
 
     it('lays every item out in the slot grid', () => {

@@ -62,8 +62,8 @@ function vouchesForVehicle(mode: number): boolean {
 export const ALIEN_SLOTS = 0xff;
 /* alienTypes[0x30] (overlay_gameplay/outside/linker_symbols.h): a slot's typeIndex indexes it */
 export const ALIEN_TYPE_COUNT = 0x30;
-/* the HUD's fuel gauge is full at 20224 (79 << 8) for every vehicle: it draws fuel / 20224 of its
- * 48 pixels (AAA70.c), and Greece's vehicle types all fill to it (maxFuel 79) */
+/* the HUD's fuel gauge is full at 20224 for every vehicle: it draws fuel / 20224 of its 48 pixels
+ * (AAA70.c), and the replay's vehicles fill it exactly */
 export const FUEL_GAUGE_FULL = 20224;
 /* the gauge flashes below 0x13C1: at a quarter of it or less */
 export const LOW_FUEL = 0x13c0;
@@ -114,7 +114,7 @@ export interface BodyHarvestRaw {
     aliens: BodyHarvestAlien[];
     /** the mission words: read in play and its pauses, else held from there (withHeldMissions), else null */
     missions: BodyHarvestMissionWords | null;
-    /** the item ids in weaponSlots, read in a level (every mode but the frontend), else null */
+    /** the item ids in weaponSlots, read in a level (every known mode but the frontend), else null */
     carried: number[] | null;
 }
 
@@ -157,8 +157,9 @@ function placeOf(raw: BodyHarvestRaw): PlaceId {
 /* a vehicle's fuel, where the HUD draws its gauge: not on foot, nor in the one type without one */
 function fuelOf(vehicle: BodyHarvestVehicle): { fuel: number } | Record<string, never> {
     if (vehicle.typeIndex === C.VEHICLE_TYPE_ON_FOOT || vehicle.typeIndex === VEHICLE_TYPE_WITHOUT_FUEL) return {};
-    /* the game stops it at 0 */
+    /* the game stops it at 0 and fills it to the gauge's mark: past either is a wrong read */
     if (vehicle.fuel < 0) throw new Error(`Body Harvest's vehicle fuel is ${vehicle.fuel}, below empty`);
+    if (vehicle.fuel > FUEL_GAUGE_FULL) throw new Error(`Body Harvest's vehicle fuel is ${vehicle.fuel}, past the gauge's full ${FUEL_GAUGE_FULL}`);
     return { fuel: vehicle.fuel };
 }
 
@@ -190,6 +191,8 @@ export function bodyHarvestState(raw: BodyHarvestRaw, asOf: number): GameState {
         position: vehicle ? positionOf(vehicle) : null,
         ...(live ? actorsOf(raw.aliens) : {}),
         ...(raw.missions ? { flagSets: missionFlagSets(raw.missions) } : {}),
+        /* not read (the frontend) is streamed as none, as other packs do at menus: the sdk has no
+         * "inventory unknown" yet (README, Limitations) */
         inventory: (raw.carried ?? []).map(carriedItemId),
         objectives: {},
         flags: {},
@@ -226,8 +229,7 @@ function readRaw(memory: GameMemory): BodyHarvestRaw | null {
     const pointer = memory.read(BigInt(SYMBOLS.D_80052B34), 4);
     if (!mode || !level || !pointer) return null;
     const at = pointer.readUInt32BE(0);
-    const carried = mode.readInt32BE(0) === C.GAMEPLAY_MODE_FRONTEND ? null : readCarriedSlots(memory);
-    if (!vouchesForVehicle(mode.readInt32BE(0))) return { mode: mode.readInt32BE(0), level: level.readInt32BE(0), vehicle: null, aliens: [], missions: null, carried };
+    if (!vouchesForVehicle(mode.readInt32BE(0))) return { mode: mode.readInt32BE(0), level: level.readInt32BE(0), vehicle: null, aliens: [], missions: null, carried: null };
     let vehicle: BodyHarvestRaw['vehicle'] = null;
     if (at !== 0) {
         const fields = memory.read(BigInt(at), SIZES.VehicleInstance);
@@ -246,14 +248,17 @@ function readRaw(memory: GameMemory): BodyHarvestRaw | null {
     const aliens = memory.read(BigInt(SYMBOLS.alienInstances), ALIEN_SLOTS * SIZES.AlienInstance);
     /* a fixed array in the core's BSS: one that doesn't read is a wrong address */
     if (!aliens) throw new Error(`Body Harvest's alienInstances at 0x${SYMBOLS.alienInstances.toString(16)} doesn't read`);
-    return { mode: mode.readInt32BE(0), level: level.readInt32BE(0), vehicle, aliens: readAliens(aliens), missions: readMissionWords(memory), carried };
+    return { mode: mode.readInt32BE(0), level: level.readInt32BE(0), vehicle, aliens: readAliens(aliens), missions: readMissionWords(memory), carried: null };
 }
 
 /*
- * In every mode of a level: the replay's loading, cutscenes, score screens and beacon launches all
- * hold the list play shows next. The frontend keeps the last level's.
+ * In every known mode of a level: the replay's loading, cutscenes, score screens and beacon launches
+ * all hold the list play shows next. The frontend keeps the last level's. Called only once the
+ * pre-boot case has returned, and not for a mode no one has described (the state refuses it, naming
+ * the mode), so junk there throws about the mode, not the slots.
  */
-function readCarriedSlots(memory: GameMemory): number[] {
+function readCarriedSlots(mode: number, memory: GameMemory): number[] | null {
+    if (!MODES.has(mode) || mode === C.GAMEPLAY_MODE_FRONTEND) return null;
     const bytes = memory.read(BigInt(SYMBOLS.weaponSlots), CARRIED_SLOTS);
     /* a fixed array in the core's BSS: one that doesn't read is a wrong address */
     if (!bytes) throw new Error(`Body Harvest's weaponSlots at 0x${SYMBOLS.weaponSlots.toString(16)} doesn't read`);
@@ -308,7 +313,7 @@ export const bodyHarvestSource: GamePlugin = {
                 const read = readRaw(memory);
                 if (read === null) return null;
                 if (read.mode === BEFORE_BOOT.mode && read.level === BEFORE_BOOT.level) return null;
-                const held = withHeldMissions(read, hold);
+                const held = withHeldMissions({ ...read, carried: readCarriedSlots(read.mode, memory) }, hold);
                 hold = held.hold;
                 return bodyHarvestState(held.raw, Date.now());
             },
