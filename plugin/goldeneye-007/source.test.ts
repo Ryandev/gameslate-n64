@@ -447,6 +447,23 @@ describe('GoldenEye 007', () => {
             expect(takenOf(session?.poll()?.flags)).toEqual({ taken_33_0: true });
         });
 
+        it.each([
+            ["Bond's player record", (c: ReturnType<typeof console64>) => c.write(S.g_CurrentPlayer, 4, 0x807fff00)],
+            ["Bond's position", (c: ReturnType<typeof console64>) => c.write(0x80200000 + O['struct player.prop'], 4, 0x807ffffc)],
+        ])("keeps a reused pickup taken through a poll that can't read %s", (_, fail) => {
+            const c = inDam();
+            const [ak = 0] = writeList(c, [AK]);
+            const session = geSource.createSession(c.memory);
+            c.write(ak + OBJECT.prop, 4, 0);
+            expect(takenOf(session?.poll()?.flags)).toEqual({ taken_33_0: true });
+            reuse(c, ak);
+            fail(c);
+            expect(session?.poll()).toBeNull();
+            c.write(S.g_CurrentPlayer, 4, 0x80200000);
+            c.write(0x80200000 + O['struct player.prop'], 4, BOND_PROP);
+            expect(takenOf(session?.poll()?.flags)).toEqual({ taken_33_0: true });
+        });
+
         it("reads no flag for a record reused before Bond was seen taking it", () => {
             const c = inDam();
             const [ak = 0] = writeList(c, [AK]);

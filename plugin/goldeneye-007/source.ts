@@ -298,7 +298,7 @@ function readAmmo(memory: GameMemory, player: number, hands: { weapon: number; r
 function readPosition(memory: GameMemory, prop: number | null, headingDeg: number): GeBond['position'] | null {
     if (!inRam(prop)) return undefined;
     const pos = memory.read(at(prop + O['PropRecord.pos']), 12);
-    if (!pos) return undefined;
+    if (!pos) return null;
     const roomId = readPropRoom(memory, prop);
     if (roomId === null) return null;
     return { x: pos.readFloatBE(0), y: pos.readFloatBE(4), z: pos.readFloatBE(8), headingDeg, ...(roomId === undefined ? {} : { roomId }) };
@@ -478,10 +478,13 @@ function readRaw(memory: GameMemory, pickupVisits: PickupVisits): GeRaw | null {
     const bond = solo ? readBond(memory) : undefined;
     const objectives = solo ? readObjectives(memory) : [];
     const chrs = solo ? readChrs(memory) : undefined;
+    /* a failed read leaves the visit as it was: only a read that finds the game off a solo stage
+     * (or loading) ends it */
+    if (bond === null || objectives === null || chrs === null) return null;
     const pickups = solo && bond?.position ? readPickups(memory, values.stageNum, pickupVisits) : undefined;
-    /* off a stage (or loading) the visit ends: a reload sets every pickup up again */
+    if (pickups === null) return null;
+    /* a reload sets every pickup up again */
     if (pickups === undefined) pickupVisits.current = undefined;
-    if (bond === null || objectives === null || chrs === null || pickups === null) return null;
     return {
         stageNum: values.stageNum,
         menu: values.menu,

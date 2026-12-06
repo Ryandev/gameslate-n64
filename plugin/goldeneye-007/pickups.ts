@@ -126,7 +126,6 @@ export const takenFlag = (level: number, index: number) => `taken_${level}_${ind
 /** A pickup pin's collectedBy. */
 export const pickupCollectedBy = (level: number, index: number): Condition => ({ flag: takenFlag(level, index) });
 
-/** The stage's taken flags, one per pickup the setup made at this difficulty. */
 /** The stage's taken flags, one per pickup the setup made at this difficulty: taken once seen
  * taken this visit (`latched`), else as its record reads, else none. */
 export function takenFlags(

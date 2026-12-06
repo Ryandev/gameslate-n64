@@ -362,6 +362,7 @@ describe.runIf(ROM_PATH)('a GoldenEye 007 US ROM', () => {
     });
 
     it("collects each pickup pin by its own propdef's flag, a pickup Bond can take", () => {
+        const WEAPON_BLANK_PAD = 1;
         const rom = { buildId: 'NGEE.0', bytes: file.read(0, file.size), view: new DataView(file.read(0, file.size).buffer) };
         const data = readGeData(rom);
         const files = geFiles(data);
@@ -387,6 +388,9 @@ describe.runIf(ROM_PATH)('a GoldenEye 007 US ROM', () => {
                 const slot = slots[Number(index)];
                 expect(slot && PICKUP_TYPES.has(slot.type), `${stage.id} ${flag}`).toBe(true);
                 expect(view.getUint32(base + (slot?.at ?? 0) + OBJECT.flags) & C.PROPFLAG_UNCOLLECTABLE, `${stage.id} ${flag}`).toBe(0);
+                /* weaponCreate's blank weapon has pad 1: a weapon pickup set on pad 1 would read
+                 * the same after reuse for its own model (source.ts tells reuse by obj and pad) */
+                if (slot?.type === C.PROPDEF_COLLECTABLE) expect(view.getUint16(base + slot.at + OBJECT.pad), `${stage.id} ${flag}`).not.toBe(WEAPON_BLANK_PAD);
             }
             for (const p of pins.filter(l => l.kind === 'poi')) counts[p.label] = (counts[p.label] ?? 0) + 1;
         }
