@@ -29,6 +29,7 @@ map:
     autoHideCollected: false
     customNotes: true
     wayfinding: false
+    pointsOfInterest: false
 panels:
   vitals: [hp, fp, bp, coins, starPoints, starPower]
   inventory:

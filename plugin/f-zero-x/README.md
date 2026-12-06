@@ -29,6 +29,7 @@ map:
     autoHideCollected: false
     customNotes: true
     wayfinding: false
+    pointsOfInterest: true
 panels:
   vitals: [place, lap, energy, raceTime]
   inventory:

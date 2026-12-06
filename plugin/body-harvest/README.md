@@ -29,6 +29,7 @@ map:
     autoHideCollected: false
     customNotes: false
     wayfinding: false
+    pointsOfInterest: true
 panels:
   vitals: [hitPoints, onFoot]
   inventory:

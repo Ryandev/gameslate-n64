@@ -29,6 +29,7 @@ map:
     autoHideCollected: false
     customNotes: false
     wayfinding: false
+    pointsOfInterest: false
 panels:
   vitals: [health, lives, eggs, redFeathers, goldFeathers, levelNotes, jinjos, jiggies, notes]
   inventory:

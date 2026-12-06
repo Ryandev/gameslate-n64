@@ -29,6 +29,7 @@ map:
     autoHideCollected: false
     customNotes: true
     wayfinding: true
+    pointsOfInterest: true
 panels:
   vitals: [health, armor, magazine, ammoReserve]
   inventory:

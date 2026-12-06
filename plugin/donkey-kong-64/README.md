@@ -29,6 +29,7 @@ map:
     autoHideCollected: true
     customNotes: false
     wayfinding: false
+    pointsOfInterest: false
 panels:
   vitals: [health, coins, goldenBananas]
   inventory:

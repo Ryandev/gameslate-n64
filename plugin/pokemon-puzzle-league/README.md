@@ -29,6 +29,7 @@ map:
     autoHideCollected: false
     customNotes: false
     wayfinding: false
+    pointsOfInterest: false
 panels:
   vitals: [score, speedLevel, timeSec]
   inventory:

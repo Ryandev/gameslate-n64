@@ -29,6 +29,7 @@ map:
     autoHideCollected: false
     customNotes: false
     wayfinding: false
+    pointsOfInterest: false
 panels:
   vitals: [p1Sets, p2Sets, p1Games, p2Games, p1Points, p2Points, p1Aces, p2Aces]
   inventory:

@@ -32,6 +32,7 @@ map:
     autoHideCollected: true
     customNotes: true
     wayfinding: false
+    pointsOfInterest: true
 panels:
   vitals: [shield, lives, hits, bombs, goldRings]
   inventory:

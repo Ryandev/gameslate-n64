@@ -29,6 +29,7 @@ map:
     autoHideCollected: false
     customNotes: false
     wayfinding: false
+    pointsOfInterest: false
 panels:
   vitals: [position, lap, bananas, balloons, worldBalloons, ttAmulet, wizpigAmulet]
   inventory:

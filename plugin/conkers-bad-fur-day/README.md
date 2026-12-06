@@ -29,6 +29,7 @@ map:
     autoHideCollected: false
     customNotes: false
     wayfinding: false
+    pointsOfInterest: true
 panels:
   vitals: [health, tails, cash, chaptersReached, scenesReached]
   inventory:
