@@ -1,7 +1,7 @@
 import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
 import type { Rom } from '../rom.js';
 import type { Vec3 } from '../topdown.js';
-import { append, extent } from '../arrays.js';
+import { append, extent } from '@gameslate/sdk';
 
 /*
  * F-Zero X's courses as the ROM stores them, and the track they make. A course is a CourseData

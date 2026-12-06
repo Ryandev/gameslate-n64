@@ -1,7 +1,7 @@
 import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { normalY, type CourseShape, type Triangle, type Vec3 } from './course.js';
 import { affineOf, lighten, padWithCalibration, projectionFor, svgAt as at, type Projection } from '../topdown.js';
-import { extent } from '../arrays.js';
+import { extent } from '@gameslate/sdk';
 
 /*
  * A course's floorplan: its collision floors from above, coloured by surface, walls as lines, the

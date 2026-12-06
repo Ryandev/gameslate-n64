@@ -4,7 +4,7 @@ import type { K64Room, K64Triangle } from './level.js';
 import { projectToRoomMap } from './path.js';
 import { levelId, type K64StageSpec } from './stages.js';
 import type { Vec3 } from '../topdown.js';
-import { append } from '../arrays.js';
+import { append } from '@gameslate/sdk';
 
 /*
  * Vector room floorplans for Kirby 64 (`NK4E.0`):

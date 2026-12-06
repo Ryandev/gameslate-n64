@@ -1,6 +1,6 @@
 import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import type { ObjectInit, Vec3 } from './level.js';
-import { extent } from '../arrays.js';
+import { extent } from '@gameslate/sdk';
 
 /*
  * A level's map, seen from above: x runs right and z down, the way Fox's position reads, so an

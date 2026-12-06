@@ -1,7 +1,7 @@
 import type { Rom } from '../rom.js';
 import { PLATFORMS_FIRST, TARGETS_FIRST, type SsbLocationSpec, type SsbRoomSpec } from './data.js';
 import { decodeVpk0 } from './vpk0.js';
-import { append } from '../arrays.js';
+import { append } from '@gameslate/sdk';
 
 /*
  * Super Smash Bros. (`NALE.0`) ROM stage geometry reader. The layouts, addresses and constants are

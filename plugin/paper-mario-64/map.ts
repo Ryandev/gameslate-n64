@@ -1,6 +1,6 @@
 import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import type { FloorTri, Pm64Room, Point2 } from './hit.js';
-import { extent } from '../arrays.js';
+import { extent } from '@gameslate/sdk';
 
 /*
  * A Paper Mario area's floorplans: one layer per unique room (`gGameStatus.mapID`, reported as

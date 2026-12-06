@@ -1,7 +1,7 @@
 import type { FloorplanDrawing, FloorplanLayer, LocalManifest } from '@gameslate/sdk';
 import type { Triangle } from './model.js';
 import { affineOf, padWithCorners, PADDING, projectionFor, svgAt, type Projection, type Vec3 } from '../topdown.js';
-import { extent } from '../arrays.js';
+import { extent } from '@gameslate/sdk';
 
 /*
  * A map seen from above: the floors of its model (the triangles that face up), x to the right and

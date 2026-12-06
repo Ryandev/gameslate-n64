@@ -2,7 +2,7 @@ import type { Condition, FloorplanDrawing, FloorplanLayer, LocalManifest, MapLan
 import type { GeSetupPin } from './setup.js';
 import type { StanTile, Vec3 } from './stan.js';
 import { affineOf, lighten, padWithCalibration, projectionFor, svgAt as at, type Projection } from '../topdown.js';
-import { extent } from '../arrays.js';
+import { extent } from '@gameslate/sdk';
 
 /*
  * A stage's map: its stand tiles from above, world x right and z down, as Bond's position reads.

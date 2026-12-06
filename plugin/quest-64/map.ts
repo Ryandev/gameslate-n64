@@ -1,7 +1,7 @@
 import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { Q64_MAPS } from './maps.js';
 import type { Point, Submap } from './walls.js';
-import { append, extent } from '../arrays.js';
+import { append, extent } from '@gameslate/sdk';
 
 /*
  * A Quest 64 map's floorplans: one layer per submap (gCurrentSubmap, which the reader reports as

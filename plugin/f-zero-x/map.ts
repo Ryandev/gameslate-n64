@@ -2,7 +2,7 @@ import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } fro
 import { CONSTANTS as C } from './addresses.js';
 import { courseGadgets, type Course, type DashPad, type TrackSample } from './course.js';
 import { affineOf, lighten, padWithCalibration, projectionFor, svgAt, type Projection, type Vec3 } from '../topdown.js';
-import { extent } from '../arrays.js';
+import { extent } from '@gameslate/sdk';
 
 /*
  * A course's floorplan: the track ribbon from above (centre line, edges at each control point's

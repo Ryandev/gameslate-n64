@@ -1,7 +1,7 @@
 import type { Condition, FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { itemAt, lineActions, ML_TWOSIDED, type Level, type Line, type Sector, type Thing, type Vertex } from './level.js';
 import type { CARDS, SKILLS } from './source.js';
-import { extent } from '../arrays.js';
+import { extent } from '@gameslate/sdk';
 
 /*
  * A Doom 64 level as the automap draws it (DOOM64-RE `am_main.c`, `AM_DrawLine`): walls, the lines

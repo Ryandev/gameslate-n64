@@ -2,7 +2,7 @@ import type { Condition, FloorplanDrawing, LocalManifest, MapLandmark } from '@g
 import { buoyColour, isStart, type CourseNode, type DifficultyId } from './course.js';
 import { DIFFICULTIES } from './data.js';
 import type { CourseTerrain } from './terrain.js';
-import { extent } from '../arrays.js';
+import { extent } from '@gameslate/sdk';
 
 /*
  * A course's map: its land and shallows (the ground triangles, terrain.ts) and walls, the water the

@@ -1,5 +1,5 @@
 import type { Vec3 } from '../topdown.js';
-import { append, extent } from '../arrays.js';
+import { append, extent } from '@gameslate/sdk';
 
 /*
  * Shared 2.5D room-path unwrapping for Kirby 64 (`NK4E.0`), used identically by ROM floorplan
