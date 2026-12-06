@@ -7,6 +7,8 @@ import { inspectPlugin, loadQuickJs, readPluginManifest } from '@gameslate/sdk/h
 import { expect, it } from 'vitest';
 import { MK64_FIELDS } from './mario-kart-64/source.js';
 import { console64 } from './fake-console.js';
+import { BEHAVIOUR_SEGMENT } from './super-mario-64/actors.js';
+import { CONSTANTS as SM64_C, OFFSETS as SM64_O, SIZES as SM64_SIZES, SYMBOLS as SM64_S } from './super-mario-64/addresses.js';
 
 /* The plugin as the core runs it: built, checked and loaded in the core's own sandbox. */
 it('builds, passes the core checks, and reads a race in the sandbox', async () => {
@@ -40,6 +42,22 @@ it('builds, passes the core checks, and reads a race in the sandbox', async () =
         locationId: 'luigi-raceway',
         counters: { place: 3, lap: 2 },
     });
+    /* Super Mario 64 reads its whole object pool (140 KiB) in one read: decoded in the sandbox */
+    const sm = console64('NSME.0');
+    const behaviourBase = 0x390000;
+    const goomba = SM64_S.gObjectPool + 5 * SM64_SIZES['struct Object'];
+    sm.write(SM64_S.gMarioObject, 4, 0x80361000);
+    sm.write(SM64_S.sSegmentTable + BEHAVIOUR_SEGMENT * 4, 4, behaviourBase);
+    sm.write(SM64_S.gCurrSaveFileNum, 2, 1);
+    sm.write(SM64_S.gCurrLevelNum, 2, SM64_C.LEVEL_BOB);
+    sm.write(SM64_S.gCurrCourseNum, 2, 1);
+    sm.write(SM64_S.gCurrAreaIndex, 2, 1);
+    sm.write(goomba + SM64_O['struct Object.activeFlags'], 2, SM64_C.ACTIVE_FLAG_ACTIVE);
+    sm.write(goomba + SM64_O['struct Object.behavior'], 4, 0x80000000 | (behaviourBase + (SM64_S.bhvGoomba & 0xffffff)));
+    sm.write(goomba + SM64_O['struct Object.header.gfx.areaIndex'], 1, 1);
+    sm.writeFloat(goomba + SM64_O['struct Object.oPosX'], 1500);
+    const sm64 = plugin.live.sources.find(s => s.gameId === 'super-mario-64');
+    expect(sm64?.createSession(sm.memory)?.poll()).toMatchObject({ enemies: [{ id: 'obj-5', label: 'Goomba', x: 1500 }], npcs: [] });
     /* the pack contract: every condition, slot and counter names something the catalogue has */
     for (const pack of plugin.live.packs) expect(checkCatalogue(pack.catalogue)).toEqual([]);
     /* a README's puzzle_panel map and the pack's missing map panel say the same thing */

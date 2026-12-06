@@ -4,6 +4,7 @@ import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.j
 import { SM64_LEVELS } from './levels.js';
 import { sm64Pack } from './pack.js';
 import { sm64Source, sm64State, starFlags, type Sm64Raw } from './source.js';
+import { BEHAVIOUR_SEGMENT, type Sm64Object } from './actors.js';
 import { CASTLE_STARS, SM64_COURSES, TOTAL_STARS } from './stars.js';
 import { console64 } from '../fake-console.js';
 
@@ -23,6 +24,8 @@ const RAW: Sm64Raw = {
     areaIndex: 1,
     mario: { flags: 0, x: 100, y: 200, z: -300, yaw: 0x4000, coins: 12, stars: 3, lives: 4, health: 0x880, },
     save: NO_STARS,
+    behaviourBase: 0,
+    objects: [],
 };
 
 const withStars = (course: number, bits: number) => ({
@@ -193,12 +196,26 @@ describe('Super Mario 64 map room (levels.ts roomOf)', () => {
     });
 });
 
+/* where levels/scripts.c's LOAD_RAW put the behaviour segment: any physical address will do */
+const BEHAVIOUR_BASE = 0x00390000;
+
+/** A console in a level: Mario spawned, the behaviour segment loaded, file 1. */
+function inLevel() {
+    const c = console64('NSME.0');
+    c.write(S.gMarioObject, 4, 0x80361000);
+    c.write(S.sSegmentTable + BEHAVIOUR_SEGMENT * 4, 4, BEHAVIOUR_BASE);
+    c.write(S.gCurrSaveFileNum, 2, 1);
+    c.write(S.gCurrCourseNum, 2, COURSE_BOB);
+    c.write(S.gCurrLevelNum, 2, C.LEVEL_BOB);
+    c.write(S.gCurrAreaIndex, 2, 1);
+    return c;
+}
+
 describe('Super Mario 64 memory', () => {
     it("reads Mario and the save being played at the decomp's addresses", () => {
-        const c = console64('NSME.0');
+        const c = inLevel();
         const M = 'struct MarioState';
         const F = 'struct SaveFile';
-        c.write(S.gMarioObject, 4, 0x80361000);
         c.write(S.gCurrCourseNum, 2, COURSE_BOB);
         c.write(S.gCurrActNum, 2, 1);
         c.write(S.gCurrLevelNum, 2, C.LEVEL_BOB);
@@ -224,10 +241,9 @@ describe('Super Mario 64 memory', () => {
     });
 
     it('reads the pause, heading, held stars, worn cap and the save flags and coin scores', () => {
-        const c = console64('NSME.0');
+        const c = inLevel();
         const M = 'struct MarioState';
         const F = 'struct SaveFile';
-        c.write(S.gMarioObject, 4, 0x80361000);
         c.write(S.sCurrPlayMode, 2, 2);
         c.write(S.gCurrCourseNum, 2, COURSE_BOB);
         c.write(S.gCurrLevelNum, 2, C.LEVEL_BOB);
@@ -256,5 +272,144 @@ describe('Super Mario 64 memory', () => {
         const c = console64('NSME.0');
         c.write(S.gCurrSaveFileNum, 2, 5);
         expect(() => sm64Source.createSession(c.memory)?.poll()).toThrow(/save file number 5/);
+    });
+});
+
+/* an object's behaviour pointer as create_object stores it: virtual, in the loaded segment */
+const behaviourAt = (script: number) => (0x80000000 | (BEHAVIOUR_BASE + (script & 0xffffff))) >>> 0;
+const OBJ: Sm64Object = { slot: 3, behavior: behaviourAt(S.bhvGoomba), areaIndex: 1, x: 10, y: 20, z: 30, yaw: 0x4000, bhvParam2: 0 };
+const withObjects = (...objects: Sm64Object[]): Sm64Raw => ({ ...RAW, behaviourBase: BEHAVIOUR_BASE, objects });
+
+describe('Super Mario 64 actors (actors.ts)', () => {
+    it('reports an empty pool as no actors, not as untracked', () => {
+        expect(sm64State(withObjects(), 0)).toMatchObject({ enemies: [], npcs: [] });
+    });
+
+    it('names an enemy and an NPC by behaviour script, in the room of its own area', () => {
+        const toad = { ...OBJ, slot: 7, behavior: behaviourAt(S.bhvToadMessage), areaIndex: 2, x: -5, y: 6, z: -7, yaw: 0 };
+        const state = sm64State(withObjects(OBJ, toad), 0);
+        /* level 9: area 1 is room 73, area 2 room 74 */
+        expect(state.enemies).toEqual([{ id: 'obj-3', label: 'Goomba', x: 10, y: 20, z: 30, headingDeg: 90, roomId: 73 }]);
+        expect(state.npcs).toEqual([{ id: 'obj-7', label: 'Toad', x: -5, y: 6, z: -7, headingDeg: 0, roomId: 74 }]);
+    });
+
+    it.each([
+        ['an unknown script (Mario, a coin)', { behavior: behaviourAt(S.bhvGoomba + 4) }],
+        ['a script in another segment base', { behavior: (behaviourAt(S.bhvGoomba) + 0x10000) >>> 0 }],
+    ])('leaves out %s', (_, change) => {
+        expect(sm64State(withObjects({ ...OBJ, ...change }), 0)).toMatchObject({ enemies: [], npcs: [] });
+    });
+
+    it.each([
+        ['the Bob-omb Battlefield race', C.KOOPA_BP_KOOPA_THE_QUICK_BOB, 'npcs', 'Koopa the Quick'],
+        ["Tiny-Huge Island's race", C.KOOPA_BP_KOOPA_THE_QUICK_THI, 'npcs', 'Koopa the Quick'],
+        /* KOOPA_BP_TINY (4) is past the race base but is a plain Koopa (bhv_koopa_init) */
+        ['a tiny Koopa', 4, 'enemies', 'Koopa'],
+        ['a shelled Koopa', 1, 'enemies', 'Koopa'],
+    ])('tells Koopa the Quick from a Koopa by its parameter: %s', (_, bhvParam2, list, label) => {
+        const state = sm64State(withObjects({ ...OBJ, behavior: behaviourAt(S.bhvKoopa), bhvParam2 }), 0);
+        expect(list === 'npcs' ? state.npcs : state.enemies).toMatchObject([{ label }]);
+    });
+
+    it('turns the s32 yaw into degrees from its low 16 bits, as the game draws it', () => {
+        /* one and a quarter turns, and a negative quarter turn */
+        expect(sm64State(withObjects({ ...OBJ, yaw: 0x14000 }), 0).enemies?.[0]?.headingDeg).toBe(90);
+        expect(sm64State(withObjects({ ...OBJ, yaw: -0x4000 }), 0).enemies?.[0]?.headingDeg).toBe(-90);
+    });
+
+    it('reports actors only in play', () => {
+        expect(sm64State({ ...withObjects(OBJ), inLevel: false }, 0)).not.toHaveProperty('enemies');
+        expect(sm64State({ ...withObjects(OBJ), credits: true }, 0)).not.toHaveProperty('npcs');
+        expect(sm64State({ ...withObjects(OBJ), playMode: 2 }, 0).enemies).toHaveLength(1);
+    });
+
+    it('refuses a named actor at a non-finite position', () => {
+        expect(() => sm64State(withObjects({ ...OBJ, y: Number.NaN }), 0)).toThrow(/object 3 \(Goomba\) has a non-finite position/);
+    });
+
+    it('refuses an actor in an area outside the level', () => {
+        expect(() => sm64State(withObjects({ ...OBJ, areaIndex: -1 }), 0)).toThrow(/area -1 is not 0..7/);
+    });
+
+    it('lists every behaviour in the one segment the scripts are linked in', () => {
+        expect(BEHAVIOUR_SEGMENT).toBe(0x13);
+    });
+});
+
+describe('Super Mario 64 object pool in memory', () => {
+    const OB = 'struct Object';
+    const slotAt = (slot: number) => S.gObjectPool + slot * SIZES[OB];
+    function spawn(c: ReturnType<typeof inLevel>, slot: number, script: number, at: { x: number; y: number; z: number; yaw: number; area: number }, activeFlags: number = C.ACTIVE_FLAG_ACTIVE) {
+        const base = slotAt(slot);
+        c.write(base + O[`${OB}.activeFlags`], 2, activeFlags);
+        c.write(base + O[`${OB}.behavior`], 4, behaviourAt(script));
+        c.write(base + O[`${OB}.header.gfx.areaIndex`], 1, at.area);
+        c.writeFloat(base + O[`${OB}.oPosX`], at.x);
+        c.writeFloat(base + O[`${OB}.oPosY`], at.y);
+        c.writeFloat(base + O[`${OB}.oPosZ`], at.z);
+        c.write(base + O[`${OB}.oFaceAngleYaw`], 4, at.yaw);
+    }
+
+    it('reads an empty pool as no actors', () => {
+        expect(sm64Source.createSession(inLevel().memory)?.poll()).toMatchObject({ enemies: [], npcs: [] });
+    });
+
+    it("reads the active slots' scripts, areas, positions and yaws, the last slot included, and skips inactive ones", () => {
+        const c = inLevel();
+        spawn(c, 0, S.bhvGoomba, { x: 1, y: 2, z: 3, yaw: 0x4000, area: 1 });
+        /* a freed Toad: deallocate_object clears activeFlags and leaves the rest */
+        spawn(c, 1, S.bhvToadMessage, { x: 4, y: 5, z: 6, yaw: 0, area: 1 }, 0);
+        /* far away and in another room still counts as in use */
+        spawn(c, 2, S.bhvHoot, { x: 7, y: 8, z: 9, yaw: -0x8000, area: 2 }, C.ACTIVE_FLAG_ACTIVE | 0x2 | 0x8);
+        spawn(c, C.OBJECT_POOL_CAPACITY - 1, S.bhvBobomb, { x: -10, y: -20, z: -30, yaw: 0x2000, area: 1 });
+        /* a slot past the pool: gMacroObjectDefaultParent, never an actor */
+        spawn(c, C.OBJECT_POOL_CAPACITY, S.bhvBoo, { x: 0, y: 0, z: 0, yaw: 0, area: 1 });
+        expect(sm64Source.createSession(c.memory)?.poll()).toMatchObject({
+            enemies: [
+                { id: 'obj-0', label: 'Goomba', x: 1, y: 2, z: 3, headingDeg: 90, roomId: 73 },
+                { id: `obj-${C.OBJECT_POOL_CAPACITY - 1}`, label: 'Bob-omb', x: -10, y: -20, z: -30, headingDeg: 45, roomId: 73 },
+            ],
+            npcs: [{ id: 'obj-2', label: 'Hoot', x: 7, y: 8, z: 9, headingDeg: -180, roomId: 74 }],
+        });
+    });
+
+    it("reads Koopa the Quick from the object's second parameter byte", () => {
+        const c = inLevel();
+        spawn(c, 4, S.bhvKoopa, { x: 1, y: 2, z: 3, yaw: 0, area: 1 });
+        c.write(slotAt(4) + O[`${OB}.oBhvParams2ndByte`], 4, C.KOOPA_BP_KOOPA_THE_QUICK_BOB);
+        expect(sm64Source.createSession(c.memory)?.poll()?.npcs).toMatchObject([{ label: 'Koopa the Quick' }]);
+    });
+
+    it('reports no actors in the attract demo, which plays a real level', () => {
+        const c = inLevel();
+        spawn(c, 0, S.bhvGoomba, { x: 1, y: 2, z: 3, yaw: 0, area: 1 });
+        c.write(S.gCurrDemoInput, 4, 0x80300000);
+        expect(sm64Source.createSession(c.memory)?.poll()).not.toHaveProperty('enemies');
+    });
+
+    it.each([
+        ['the attract demo', S.gCurrDemoInput],
+        ['the credits', S.gCurrCreditsEntry],
+        ['the menus', S.gMarioObject],
+    ])('reads the pool only in play, not in %s', (_, address) => {
+        const c = inLevel();
+        c.write(address, 4, address === S.gMarioObject ? 0 : 0x80300000);
+        const reads: bigint[] = [];
+        sm64Source.createSession({ ...c.memory, read: (at, n) => (reads.push(at), c.memory.read(at, n)) })?.poll();
+        expect(reads).not.toContain(BigInt(S.gObjectPool));
+        expect(reads.length).toBeGreaterThan(0);
+    });
+
+    it('reads the whole pool in one read in play', () => {
+        const c = inLevel();
+        const sizes: number[] = [];
+        sm64Source.createSession({ ...c.memory, read: (at, n) => (at === BigInt(S.gObjectPool) && sizes.push(n), c.memory.read(at, n)) })?.poll();
+        expect(sizes).toEqual([C.OBJECT_POOL_CAPACITY * SIZES['struct Object']]);
+    });
+
+    it('refuses a level with no behaviour segment loaded', () => {
+        const c = inLevel();
+        c.write(S.sSegmentTable + BEHAVIOUR_SEGMENT * 4, 4, 0);
+        expect(() => sm64Source.createSession(c.memory)?.poll()).toThrow(/no behaviour segment/);
     });
 });

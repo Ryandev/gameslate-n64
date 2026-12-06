@@ -19,8 +19,8 @@ map:
     heading: true
     roomOrFloor: true
   actors:
-    enemies: none
-    npcs: none
+    enemies: dots
+    npcs: dots
     rivalsOrPlayers: none
   pins:
     exits: false
@@ -59,7 +59,7 @@ panels:
 ## Map
 
 - **Geometry & Layers**: Each area's static collision (`collision.ts`, as `load_area_terrain` reads it), drawn from above (world x right, z down): floors (unit normal y above 0.01) shaded in four height bands by rank and drawn low to high, so a raised floor is never painted over by lower lava (`SURFACE_BURNING`) or quicksand, which have their own colours, and wall footprints as lines. The death plane, intangible and camera-boundary surfaces and ceilings are left out. One layer per area of each level (`per_room`): the reader reports `roomId` = level × 8 + `gCurrAreaIndex` (`levels.ts`), and each layer lists its one room. The Bowser arenas are layers of their Bowser course's place; the castle's areas are named Ground floor, Upper floors and Basement.
-- **Live Entities**: Mario's position (`gMarioStates[0].pos`) and heading (`faceAngle[1]`: Mario moves along (sin θ, cos θ) in x/z, so `headingSign` −1 and offset 180°).
+- **Live Entities**: Mario's position (`gMarioStates[0].pos`) and heading (`faceAngle[1]`: Mario moves along (sin θ, cos θ) in x/z, so `headingSign` −1 and offset 180°). Other actors come from `gObjectPool` (240 objects of 0x260 bytes, one read per poll, only in play): each slot with `ACTIVE_FLAG_ACTIVE` set, named by its behaviour script (`actors.ts`: the script's offset in segment 0x13, against the address `sSegmentTable[0x13]` says the segment was loaded at), at `oPosX/Y/Z`, facing `oFaceAngleYaw`, in the room of its own area (`header.gfx.areaIndex`). Enemies (Goombas, Bob-ombs, Koopas, Boos, Bullies, Thwomps, Whomps, Chain Chomp, the bosses and more) and NPCs (Toads, Bob-omb Buddies, MIPS, Hoot, Ukiki, the penguins, Yoshi, Dorrie, the manta ray, and Koopa the Quick, told from a Koopa by `oBhvParams2ndByte`) are listed by name; objects with any other script (coins, stars, platforms, spawners, particles) are left out.
 - **Pins**: Mario's start in the level (`MARIO_POS` in its script), on the area it names.
 
 ## Vitals, Inventory, Missions & Reference
@@ -72,13 +72,13 @@ panels:
 
 ## Known Gaps
 
-- **Map**: water boxes (the collision data's environment regions, after the special objects, whose records vary in length by a preset table in the game's code) aren't drawn, so the water in Jolly Roger Bay, Dire, Dire Docks, Wet-Dry World and the moat shows only as the floor under it. Objects with their own collision (moving platforms, and Bowser in the Fire Sea's tilting arena floor, so that arena draws as its lava alone) aren't drawn. The castle's upper floors (area 2) lie one over another, shaded by height. No other actors (enemies, coins, stars) are read. Only the castle grounds' start has been checked against a live position; courses still need a live run.
+- **Map**: water boxes (the collision data's environment regions, after the special objects, whose records vary in length by a preset table in the game's code) aren't drawn, so the water in Jolly Roger Bay, Dire, Dire Docks, Wet-Dry World and the moat shows only as the floor under it. Objects with their own collision (moving platforms, and Bowser in the Fire Sea's tilting arena floor, so that arena draws as its lava alone) aren't drawn. The castle's upper floors (area 2) lie one over another, shaded by height. Coins, stars and items aren't shown as actors, and an actor whose script isn't in `actors.ts` (Eyerok's body, Bowser's bombs, fish, birds, the camera Lakitu) is left out. Only the castle grounds' start has been checked against a live position; courses still need a live run.
 - Collecting a star in play, and the cap timer, the act select and the courses' own states, are not yet checked against a run (the stars were checked through the save, below).
 - Cannons (the top bit of each course's star byte) and the lost cap's whereabouts are not read.
 
 ## Verification
 
-- `source.test.ts` drives the decoder with synthetic memory laid out by `addresses.ts`.
+- `source.test.ts` drives the decoder with synthetic memory laid out by `addresses.ts`, the object pool included: an empty pool, a freed slot skipped, the last slot read and the one past the pool not, an unknown script left out, Koopa the Quick by its parameter, and the pool read once, in play only. The object offsets (`activeFlags` 0x74, `behavior` 0x20C, `oPosX` 0xA0, `oFaceAngleYaw` 0xD4, `oBhvParams2ndByte` 0x144) and `sizeof(struct Object)` 0x260 come from the probe and match the decomp's own comments; `gObjectPool`'s size in the map (up to `gMacroObjectDefaultParent`) is exactly 240 objects.
 - `map.test.ts`: the collision reader and the level-script walk on hand-made bytes (a synthetic ROM laid out as the game loads levels: the level table read by `OP_EQ` only, area 1's collision in a literal-only MIO0 block, area 2 in a sub-script with raw collision, and each malformed script it refuses), the drawing's affine, heading, draw order and each area's layer picked by its room (the castle's areas, Bowser in the Dark World and its arena). `source.test.ts` checks that each mapped level's place is the one the reader reports. With `SM64_ROM` set to the US ROM, it builds all 27 places (45 areas, each level's rooms on its own place only), and checks the castle grounds start, which the live run below read exactly: read from the ROM's `MARIO_POS`, it lands on the drawing of the layer its room picks, over a floor triangle at Mario's height.
 - **Run on 2026-12-03** (RetroArch 1.22.2 + mupen64plus-next on the dev machine, the US ROM, driven over the network RetroPad, RAM read with `READ_CORE_MEMORY`): the title and file select read `menu`; file A's start in the castle grounds read `in_stage` at the level script's `MARIO_POS` exactly, with 8 wedges, 4 lives and 0 coins; Start read `paused`. With known bits written into file A's save buffer at file select (BOB all 7, WF 1, CCM 1 and 2, Toad's first star, the Wing Cap switch), the game's own count on entering the file (`numStars`, and the HUD) was 11, and the decoder read the same 11 stars by name, 11 saved, and the Wing Cap switch.
 - No TAS covers it yet: TASVideos' only BizHawk `.bk2` (4490M) is for the Japanese ROM, and the US movies are Mupen `.m64`.

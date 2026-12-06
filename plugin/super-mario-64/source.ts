@@ -1,5 +1,6 @@
 import type { GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
+import { actorsOf, BEHAVIOUR_SEGMENT, type Sm64Object } from './actors.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { CASTLE_PLACES, roomOf } from './levels.js';
 import { CASTLE_STARS, castleStarFlag, courseByNum, SM64_COURSES, starFlag } from './stars.js';
@@ -19,6 +20,10 @@ import { CASTLE_STARS, castleStarFlag, courseByNum, SM64_COURSES, starFlag } fro
  *   after Save & Quit), so the save's stars and flags are left out there, not guessed.
  * - The save being played is gSaveBuffer.files[gCurrSaveFileNum - 1][0], which
  *   save_file_collect_star_or_key updates the moment a star is collected.
+ * - Other actors: the whole gObjectPool in one read, in a level only. A slot is in use while
+ *   activeFlags has ACTIVE_FLAG_ACTIVE (allocate_object sets it, deallocate_object and
+ *   clear_objects clear it); changing area unloads the old area's objects (unload_area), so the
+ *   pool holds only the area Mario is in. actors.ts names them by behaviour script.
  */
 
 export const GAME_ID = 'super-mario-64';
@@ -34,6 +39,7 @@ const FULL_TURN = 0x10000;
 
 const M = 'struct MarioState';
 const F = 'struct SaveFile';
+const OB = 'struct Object';
 
 /** Save-file flags the pack shows, by GameState flag id. */
 export const SAVE_FLAGS = {
@@ -97,6 +103,10 @@ export interface Sm64Raw {
         /** courseCoinScores, 15 bytes, the main courses' best coin counts */
         coinScores: readonly number[];
     };
+    /** sSegmentTable[0x13]: where the behaviour scripts sit, as a physical address */
+    behaviourBase: number;
+    /** gObjectPool's active slots, read only in a level (empty elsewhere) */
+    objects: readonly Sm64Object[];
 }
 
 function locationOf(raw: Sm64Raw): string {
@@ -161,6 +171,7 @@ export function sm64State(raw: Sm64Raw, asOf: number): GameState {
         provenance: { source: 'ram', asOf },
         locationId: locationOf(raw),
         position: playing ? { x: m.x, y: m.y, z: m.z, headingDeg: (m.yaw / FULL_TURN) * 360, roomId: roomOf(raw.levelNum, raw.areaIndex) } : null,
+        ...(playing ? actorsOf(raw.objects, raw.behaviourBase, area => roomOf(raw.levelNum, area)) : {}),
         inventory: !fileChosen ? [] : Object.entries({
             'wing-cap': has('wingCapSwitch'),
             'metal-cap': has('metalCapSwitch'),
@@ -189,6 +200,30 @@ export function sm64State(raw: Sm64Raw, asOf: number): GameState {
 }
 
 const at = (address: number) => BigInt(address);
+const SEGMENT_ENTRY_BYTES = 4;
+
+/** The pool's slots in use, from one read of all OBJECT_POOL_CAPACITY objects. */
+function readObjects(memory: GameMemory): Sm64Object[] | null {
+    const stride = SIZES[OB];
+    const pool = memory.read(at(S.gObjectPool), C.OBJECT_POOL_CAPACITY * stride);
+    if (!pool) return null;
+    const objects: Sm64Object[] = [];
+    for (let slot = 0; slot < C.OBJECT_POOL_CAPACITY; slot++) {
+        const base = slot * stride;
+        if ((pool.readInt16BE(base + O[`${OB}.activeFlags`]) & C.ACTIVE_FLAG_ACTIVE) === 0) continue;
+        objects.push({
+            slot,
+            behavior: pool.readUInt32BE(base + O[`${OB}.behavior`]),
+            areaIndex: pool.readInt8(base + O[`${OB}.header.gfx.areaIndex`]),
+            x: pool.readFloatBE(base + O[`${OB}.oPosX`]),
+            y: pool.readFloatBE(base + O[`${OB}.oPosY`]),
+            z: pool.readFloatBE(base + O[`${OB}.oPosZ`]),
+            yaw: pool.readInt32BE(base + O[`${OB}.oFaceAngleYaw`]),
+            bhvParam2: pool.readInt32BE(base + O[`${OB}.oBhvParams2ndByte`]),
+        });
+    }
+    return objects;
+}
 
 function readRaw(memory: GameMemory): Sm64Raw | null {
     const marioObject = memory.read(at(S.gMarioObject), 4);
@@ -210,10 +245,21 @@ function readRaw(memory: GameMemory): Sm64Raw | null {
     const save = memory.read(at(S.gSaveBuffer + (file - 1) * 2 * SIZES[F]), SIZES[F]);
     if (!save) return null;
     const bytes = (offset: number, count: number) => Array.from({ length: count }, (_, i) => save.readUInt8(offset + i));
+    const inLevel = marioObject.readUInt32BE(0) !== 0;
+    const inDemo = demo.readUInt32BE(0) !== 0;
+    const inCredits = credits.readUInt32BE(0) !== 0;
+    /* the pool is 140 KiB: read it only where the state reports actors */
+    const actorsShown = inLevel && !inDemo && !inCredits;
+    const segment = memory.read(at(S.sSegmentTable + BEHAVIOUR_SEGMENT * SEGMENT_ENTRY_BYTES), SEGMENT_ENTRY_BYTES);
+    const objects = actorsShown ? readObjects(memory) : [];
+    if (!segment || !objects) return null;
+    const behaviourBase = segment.readUInt32BE(0);
+    /* levels/scripts.c loads the behaviours at boot, long before any level spawns Mario */
+    if (actorsShown && behaviourBase === 0) throw new Error('Super Mario 64 is in a level with no behaviour segment loaded');
     return {
-        inLevel: marioObject.readUInt32BE(0) !== 0,
-        demo: demo.readUInt32BE(0) !== 0,
-        credits: credits.readUInt32BE(0) !== 0,
+        inLevel,
+        demo: inDemo,
+        credits: inCredits,
         playMode: playMode.readInt16BE(0),
         courseNum: course.readInt16BE(0),
         actNum: act.readInt16BE(0),
@@ -235,6 +281,8 @@ function readRaw(memory: GameMemory): Sm64Raw | null {
             courseStars: bytes(O[`${F}.courseStars`], C.COURSE_COUNT),
             coinScores: bytes(O[`${F}.courseCoinScores`], C.COURSE_STAGES_COUNT),
         },
+        behaviourBase,
+        objects,
     };
 }
 
