@@ -1,17 +1,21 @@
 import { assetReader, type AssetSegment } from './asset-table.js';
 import { readModelCollision, type BkSurface } from './collision.js';
 import { MAP_MODELS } from './map-models.js';
-import { readSetupExits, SETUP_ASSET_BASE, type BkExit } from './setup.js';
+import { propSurfaces } from './props.js';
+import { readSetup, SETUP_ASSET_BASE, type BkExit } from './setup.js';
 
 /*
  * A map from the ROM, along the game's load path: mapModel_init loads the map's opaque and
  * translucent models (map-models.ts) and collides with both, and gsworld_load reads its setup
- * file, which places the exits. The opaque model always has collision (mapModel_init keeps its
- * list unchecked); a translucent one may have none.
+ * file, which places the exits and the model props (props.ts). The opaque model always has
+ * collision (mapModel_init keeps its list unchecked); a translucent one may have none.
  */
 
 export interface BkMap {
+    /** the map's own models */
     surfaces: BkSurface[];
+    /** the model props its setup file places */
+    props: BkSurface[];
     exits: BkExit[];
 }
 
@@ -24,9 +28,11 @@ export function mapReader(rom: Uint8Array, segment: AssetSegment): (mapId: numbe
         const opaque = readModelCollision(asset(models.opa));
         if (!opaque) throw new Error(`map ${mapId}'s model ${models.opa} has no collision`);
         const translucent = models.xlu === null ? null : readModelCollision(asset(models.xlu));
+        const setup = readSetup(asset(SETUP_ASSET_BASE + mapId));
         return {
             surfaces: [...opaque, ...(translucent ?? [])],
-            exits: readSetupExits(asset(SETUP_ASSET_BASE + mapId)),
+            props: propSurfaces(setup.modelProps, asset),
+            exits: setup.exits,
         };
     };
 }

@@ -5,7 +5,7 @@ import type { BkMap } from './map-reader.js';
 
 /*
  * A Banjo-Kazooie map, drawn from above (world x right, z down) from the surfaces Banjo touches
- * (collision.ts): floors and water shaded by height rank and drawn low to high, so a ledge sits
+ * (collision.ts), the map's models and its model props (props.ts) alike: floors and water shaded by height rank and drawn low to high, so a ledge sits
  * over the ground under it, and walls as lines. Ceilings are left out. A map is one place with
  * no rooms the game tells apart, so it is one layer.
  *
@@ -89,7 +89,7 @@ function exitLandmarks(map: BkMap): MapLandmark[] {
 
 /** A place's floorplan and its location, one layer for the whole map. */
 export function mapToLocation(place: { id: string; name: string }, map: BkMap): { drawing: FloorplanDrawing; location: BkLocation } {
-    const shown = map.surfaces.filter(s => s.kind !== 'ceiling');
+    const shown = [...map.surfaces, ...map.props].filter(s => s.kind !== 'ceiling');
     if (shown.length === 0) throw new Error(`${place.id}: nothing to draw`);
     const p = projectionFor(shown.flatMap(s => s.corners.map(plain)));
     return {

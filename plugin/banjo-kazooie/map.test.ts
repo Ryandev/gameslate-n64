@@ -12,7 +12,8 @@ import { mapReader, type BkMap } from './map-reader.js';
 import { mapToLocation } from './map.js';
 import { MAP_MODELS } from './map-models.js';
 import { BK_LOCATIONS } from './maps.js';
-import { EXIT_ACTORS, readSetupExits, SETUP_ASSET_BASE, type BkExit } from './setup.js';
+import { placeVertex, propSurfaces } from './props.js';
+import { EXIT_ACTORS, readSetup, SETUP_ASSET_BASE, type BkExit, type BkModelProp } from './setup.js';
 
 /* ---------- hand-made bytes ---------- */
 
@@ -158,7 +159,9 @@ const props = (...nodes: Uint8Array[]) => bytes(3, 0x0a, nodes.length, 0x0b, ...
 const SM_SETUP = oneCell(props(nodeBytes(EXIT_CATEGORY, C.ACTOR_1CD_UNKNOWN, [100, 0, 900]), nodeBytes(EXIT_CATEGORY, C.ACTOR_1_UNKNOWN, [500, 20, 400])));
 
 /** A ROM whose Spiral Mountain is the test model (opaque) and a translucent one, every other asset empty. */
-function syntheticRom(opts: { opaque?: Uint8Array; xlu?: Uint8Array; setup?: Uint8Array; full?: boolean } = {}): { rom: Uint8Array; segment: AssetSegment } {
+function syntheticRom(
+    opts: { opaque?: Uint8Array; xlu?: Uint8Array; setup?: Uint8Array; full?: boolean; extra?: ReadonlyArray<[number, Uint8Array]> } = {},
+): { rom: Uint8Array; segment: AssetSegment } {
     const opaque = opts.opaque ?? modelBytes(VERTICES, [[{ v: UP_A }, { v: UP_B }]]);
     const xlu = opts.xlu ?? modelBytes(VERTICES, [[{ v: RAISED, flags: WATER_FLAG }]]);
     const assets = new Map<number, { bytes: Uint8Array; flags?: number }>([
@@ -168,6 +171,7 @@ function syntheticRom(opts: { opaque?: Uint8Array; xlu?: Uint8Array; setup?: Uin
         /* a map with no translucent model */
         [C.ASSET_1473_MODEL_TTC_SHARKFOOD_ISLAND_OPA, { bytes: modelBytes(VERTICES, [[{ v: UP_A }]]) }],
         [SETUP_ASSET_BASE + C.MAP_8F_TTC_SHARKFOOD_ISLAND, { bytes: oneCell(props()) }],
+        ...(opts.extra ?? []).map(([id, b]): [number, { bytes: Uint8Array }] => [id, { bytes: b }]),
     ]);
     const last = Math.max(...assets.keys());
     return romWith(segmentBytes(Array.from({ length: last + 1 }, (_, i) => assets.get(i) ?? { bytes: new Uint8Array() })), 'NBKE', 0, opts.full);
@@ -324,7 +328,7 @@ describe('setup files (gsworld_load, the cube code)', () => {
             1,
             0,
         );
-        expect(readSetupExits(setup)).toEqual([
+        expect(readSetup(setup).exits).toEqual([
             { exit: 3, x: -5, y: 6, z: -7 },
             { exit: 1, x: 8, y: 9, z: 10 },
         ]);
@@ -343,37 +347,37 @@ describe('setup files (gsworld_load, the cube code)', () => {
     });
 
     it('reads category as bits 1–6 whatever the radius above it', () => {
-        expect(readSetupExits(oneCell(props(nodeBytes(EXIT_CATEGORY, C.ACTOR_1_UNKNOWN, [0, 0, 0], 0))))).toHaveLength(1);
-        expect(readSetupExits(oneCell(props(nodeBytes(EXIT_CATEGORY | 0x20, C.ACTOR_1_UNKNOWN, [0, 0, 0], 0))))).toHaveLength(0);
+        expect(readSetup(oneCell(props(nodeBytes(EXIT_CATEGORY, C.ACTOR_1_UNKNOWN, [0, 0, 0], 0)))).exits).toHaveLength(1);
+        expect(readSetup(oneCell(props(nodeBytes(EXIT_CATEGORY | 0x20, C.ACTOR_1_UNKNOWN, [0, 0, 0], 0)))).exits).toHaveLength(0);
     });
 
     /* player_spawnAtMapExit returns for exit 0x65 before placing the player */
     it("leaves out exit 0x65's marker, which never places Banjo", () => {
-        expect(readSetupExits(oneCell(props(nodeBytes(EXIT_CATEGORY, C.ACTOR_379_UNKNOWN, [0, 0, 0]))))).toEqual([]);
+        expect(readSetup(oneCell(props(nodeBytes(EXIT_CATEGORY, C.ACTOR_379_UNKNOWN, [0, 0, 0])))).exits).toEqual([]);
     });
 
     it('skips sections 2 before the cubes, and allows a missing list indicator only for an empty list', () => {
         const empty = bytes(2, 1, 1, s32s(0, 0, 0, 0, 0, 0), 3, 0x0a, 0, 0x08, 0, 1, 0);
-        expect(readSetupExits(empty)).toEqual([]);
-        expect(() => readSetupExits(bytes(1, 1, s32s(0, 0, 0, 0, 0, 0), 3, 0x0a, 1, 0x08, 0, 1, 0))).toThrow(/1 node props without their list/);
-        expect(() => readSetupExits(bytes(1, 1, s32s(0, 0, 0, 0, 0, 0), 3, 0x08, 2, 1, 0))).toThrow(/2 props without their list/);
+        expect(readSetup(empty).exits).toEqual([]);
+        expect(() => readSetup(bytes(1, 1, s32s(0, 0, 0, 0, 0, 0), 3, 0x0a, 1, 0x08, 0, 1, 0))).toThrow(/1 node props without their list/);
+        expect(() => readSetup(bytes(1, 1, s32s(0, 0, 0, 0, 0, 0), 3, 0x08, 2, 1, 0))).toThrow(/2 props without their list/);
     });
 
     it("refuses a count past a cell's 6-bit field", () => {
-        expect(() => readSetupExits(bytes(1, 1, s32s(0, 0, 0, 0, 0, 0), 3, 0x0a, 64, 0x0b))).toThrow(/64 node props in a cell, more than its 63 hold/);
-        expect(() => readSetupExits(bytes(1, 1, s32s(0, 0, 0, 0, 0, 0), 3, 0x08, 64, 0x09))).toThrow(/64 props in a cell/);
+        expect(() => readSetup(bytes(1, 1, s32s(0, 0, 0, 0, 0, 0), 3, 0x0a, 64, 0x0b))).toThrow(/64 node props in a cell, more than its 63 hold/);
+        expect(() => readSetup(bytes(1, 1, s32s(0, 0, 0, 0, 0, 0), 3, 0x08, 64, 0x09))).toThrow(/64 props in a cell/);
         const full = bytes(1, 1, s32s(0, 0, 0, 0, 0, 0), 3, 0x08, 63, 0x09, new Uint8Array(63 * SIZES.Prop), 1, 0);
-        expect(readSetupExits(full)).toEqual([]);
+        expect(readSetup(full).exits).toEqual([]);
     });
 
     it('refuses a file with no cubes, a stray byte, cubes without bounds, and one cut short', () => {
-        expect(() => readSetupExits(bytes(0))).toThrow(/no cubes section/);
-        expect(() => readSetupExits(bytes(4))).toThrow(/a section before the cubes starts with byte 4/);
-        expect(() => readSetupExits(bytes(1, 2))).toThrow(/the cubes have no bounds/);
-        expect(() => readSetupExits(bytes(1, 1, s32s(0, 0, 0, 0, 0, 0), 9))).toThrow(/a cell record starts with byte 9/);
-        expect(() => readSetupExits(bytes(1, 1, s32s(0, 0, 0, -1, 0, 0)))).toThrow(/cubes from 0,0,0 to -1,0,0/);
-        expect(() => readSetupExits(bytes(1, 1, s32s(0, 0, 0, 0, 0, 0), 1, 5))).toThrow(/the cubes don't end where they should/);
-        expect(() => readSetupExits(SM_SETUP.subarray(0, 40))).toThrow(/run past its end|mid-record/);
+        expect(() => readSetup(bytes(0))).toThrow(/no cubes section/);
+        expect(() => readSetup(bytes(4))).toThrow(/a section before the cubes starts with byte 4/);
+        expect(() => readSetup(bytes(1, 2))).toThrow(/the cubes have no bounds/);
+        expect(() => readSetup(bytes(1, 1, s32s(0, 0, 0, 0, 0, 0), 9))).toThrow(/a cell record starts with byte 9/);
+        expect(() => readSetup(bytes(1, 1, s32s(0, 0, 0, -1, 0, 0)))).toThrow(/cubes from 0,0,0 to -1,0,0/);
+        expect(() => readSetup(bytes(1, 1, s32s(0, 0, 0, 0, 0, 0), 1, 5))).toThrow(/the cubes don't end where they should/);
+        expect(() => readSetup(SM_SETUP.subarray(0, 40))).toThrow(/run past its end|mid-record/);
     });
 });
 
@@ -412,7 +416,7 @@ describe('maps from the ROM (mapModel_init, gsworld_load)', () => {
 
     it('reads a map with no translucent model from its opaque one', () => {
         const { rom, segment } = syntheticRom();
-        expect(mapReader(rom, segment)(C.MAP_8F_TTC_SHARKFOOD_ISLAND)).toEqual({ surfaces: [{ kind: 'floor', corners: UP_A.map(i => VERTICES[i]) }], exits: [] });
+        expect(mapReader(rom, segment)(C.MAP_8F_TTC_SHARKFOOD_ISLAND)).toEqual({ surfaces: [{ kind: 'floor', corners: UP_A.map(i => VERTICES[i]) }], props: [], exits: [] });
     });
 
     it('has the models of every place the extractor lists', () => {
@@ -425,6 +429,7 @@ describe('maps from the ROM (mapModel_init, gsworld_load)', () => {
 const MAP: BkMap = {
     /* the raised floor first, so only sorting draws it last */
     surfaces: [RAISED, UP_A, UP_B, UPRIGHT, DOWN].flatMap(v => readModelCollision(modelBytes(VERTICES, [[{ v }]])) ?? []),
+    props: [],
     exits: [
         { exit: 0x5b, x: 100, y: 0, z: 900 },
         { exit: 1, x: 500, y: 20, z: 400 },
@@ -447,6 +452,175 @@ const flat = (kind: BkSurface['kind'], y: number, at = 0): BkSurface => ({
 
 const BANDS = ['#33402c', '#46583b', '#5c714c', '#768d61'];
 const WATER = '#2f6f9f';
+
+/* ---------- model props ---------- */
+
+interface PropSpec {
+    modelId?: number;
+    yaw?: number;
+    roll?: number;
+    position?: Vec3;
+    scale?: number;
+    /* the low byte of the word at +8: bit 0 actor prop, bit 1 model prop */
+    flags?: number;
+}
+
+/** A prop as the setup file stores it (12 bytes); a model prop unless the flags say otherwise. */
+function propBytes({ modelId = 0, yaw = 0, roll = 0, position = [0, 0, 0], scale = 100, flags = IS_MODEL }: PropSpec = {}): Uint8Array {
+    const out = new Uint8Array(SIZES.Prop);
+    const v = new DataView(out.buffer);
+    v.setUint16(0, (modelId << 4) | 0xf);
+    v.setUint8(O['ModelProp.yaw'], yaw);
+    v.setUint8(O['ModelProp.roll'], roll);
+    position.forEach((c, i) => v.setInt16(O['ModelProp.position'] + i * 2, c));
+    v.setUint8(O['ModelProp.scale'], scale);
+    v.setUint8(SIZES.Prop - 1, flags);
+    return out;
+}
+
+const IS_MODEL = 0x2;
+/** A cell holding these props and no node props. */
+const propCell = (...ps: Uint8Array[]) => oneCell(bytes(3, 0x08, ps.length, 0x09, ...ps));
+
+/* where func_80252C08's matrix puts a vertex: translate · yaw · pitch (0) · roll · scale, on row vectors */
+const near = (v: Vec3) => v.map(n => Math.round(n * 1000) / 1000 + 0);
+type Placing = Partial<Pick<BkModelProp, 'yaw' | 'roll' | 'position' | 'scale'>>;
+const placed = (p: Placing, v: Vec3) => near(placeVertex({ yaw: 0, roll: 0, position: [0, 0, 0], scale: 100, ...p }, v));
+/*
+ * Expected values from the game's own steps (mlMtxTranslate, mlMtxRotYaw, mlMtxRotRoll,
+ * mlMtxScale_xyz, mlMtx_apply_vec3f) run one by one on a 4×3 matrix in a scratch script.
+ */
+const PLACES: [string, Placing, Vec3, Vec3][] = [
+    ['unturned: scaled by hundredths, then moved', { position: [10, 20, 30], scale: 250 }, [1, 1, 1], [12.5, 22.5, 32.5]],
+    ['yaw 45 (90°): x turns to −z', { yaw: 45 }, [100, 0, 0], [0, 0, -100]],
+    ['yaw 45 (90°): z turns to x', { yaw: 45 }, [0, 0, 100], [100, 0, 0]],
+    ['yaw 45 (90°): y stays', { yaw: 45 }, [0, 100, 0], [0, 100, 0]],
+    ['roll 45 (90°): x turns to y', { roll: 45 }, [100, 0, 0], [0, 100, 0]],
+    ['roll 45 (90°): y turns to −x', { roll: 45 }, [0, 100, 0], [-100, 0, 0]],
+    /* the roll turns first, then the yaw: y → −x by the roll, then −x → z by the yaw */
+    ['roll, then yaw', { yaw: 45, roll: 45 }, [0, 100, 0], [0, 0, 100]],
+    ['scaled before it turns', { yaw: 45, scale: 200 }, [100, 0, 0], [0, 0, -200]],
+    ['turned, then moved', { yaw: 45, position: [1000, 0, 0] }, [100, 0, 0], [1000, 0, -100]],
+    /* every term at once, none of them 0 or 1 */
+    ['yaw 15 (30°), roll 30 (60°), scale 150', { yaw: 15, roll: 30, scale: 150 }, [100, 100, 100], [27.452, 204.904, 157.356]],
+    ['yaw 100 (200°), roll 7 (14°), scale 80, moved', { yaw: 100, roll: 7, scale: 80, position: [1000, -50, 2000] }, [30, -40, 70], [951.69, -75.243, 1957.99]],
+];
+
+describe("a model prop's place (collisionList_intersectLineGlobal, func_80252C08)", () => {
+    it.each(PLACES)('%s', (_, p, v, want) => {
+        expect(placed(p, v)).toEqual(want);
+    });
+});
+
+describe('model props in the setup file (code7AF80_initCubeFromFile)', () => {
+    it("reads a model prop's model, angles, place and scale, and passes over sprites", () => {
+        const setup = propCell(
+            propBytes({ modelId: 0x2a1, yaw: 200, roll: 7, position: [-300, 40, 5000], scale: 255 }),
+            propBytes({ modelId: 3, flags: 0 }),
+            /* the other bits (isNotFeatherEggOrNote among them, which the game sets on load) don't matter */
+            propBytes({ modelId: 5, flags: 0xfe }),
+        );
+        expect(readSetup(setup).modelProps).toEqual([
+            { modelId: 0x2a1, yaw: 200, roll: 7, position: [-300, 40, 5000], scale: 255 },
+            { modelId: 5, yaw: 0, roll: 0, position: [0, 0, 0], scale: 100 },
+        ]);
+    });
+
+    it('refuses an actor prop, which only the running game makes', () => {
+        expect(() => readSetup(propCell(propBytes({ flags: IS_MODEL | 1 })))).toThrow(/is an actor prop/);
+        expect(() => readSetup(propCell(propBytes({ flags: 1 })))).toThrow(/is an actor prop/);
+    });
+
+    it('reads the actor markers alongside the exits', () => {
+        const setup = oneCell(props(nodeBytes(EXIT_CATEGORY, C.ACTOR_1_UNKNOWN, [1, 2, 3]), nodeBytes(EXIT_CATEGORY, 0x46, [4, 5, 6]), nodeBytes(EXIT_CATEGORY + 1, 0x46, [7, 8, 9])));
+        expect(readSetup(setup).actors).toEqual([
+            { actorId: C.ACTOR_1_UNKNOWN, x: 1, y: 2, z: 3 },
+            { actorId: 0x46, x: 4, y: 5, z: 6 },
+        ]);
+    });
+});
+
+/* a floor square of 100 at y 0 around the model's origin, wound to face up */
+const PAD: Vec3[] = [
+    [-50, 0, -50],
+    [-50, 0, 50],
+    [50, 0, -50],
+    [50, 0, 50],
+];
+const padModel = (flags = 0) => modelBytes(PAD, [[{ v: [0, 1, 2], flags }, { v: [1, 3, 2], flags }]]);
+const PROP: BkModelProp = { modelId: 7, yaw: 0, roll: 0, position: [1000, 300, -2000], scale: 100 };
+
+describe('model prop collision (func_803311D4)', () => {
+    const models = (bytesFor: Readonly<Record<number, Uint8Array>>) => {
+        const asked: number[] = [];
+        const read = (id: number) => {
+            asked.push(id);
+            const b = bytesFor[id];
+            if (!b) throw new Error(`no asset ${id}`);
+            return b;
+        };
+        return { asked, read };
+    };
+
+    it("places its model's triangles and reads each model once, from asset 0x2D1 + its id", () => {
+        const { asked, read } = models({ [0x2d1 + 7]: padModel() });
+        const out = propSurfaces([PROP, { ...PROP, position: [0, 0, 0], scale: 200 }], read);
+        expect(asked).toEqual([0x2d1 + 7]);
+        expect(out.map(s => s.kind)).toEqual(['floor', 'floor', 'floor', 'floor']);
+        expect(out[0]?.corners).toEqual([
+            [950, 300, -2050],
+            [950, 300, -1950],
+            [1050, 300, -2050],
+        ]);
+        expect(out[2]?.corners[0]).toEqual([-100, 0, -100]);
+    });
+
+    it('decides floor, wall and ceiling after the prop is turned', () => {
+        const { read } = models({ [0x2d1 + 7]: padModel() });
+        /* roll 90 (180°) turns the floor over, roll 45 (90°) stands it up */
+        expect(propSurfaces([{ ...PROP, roll: 90 }], read).map(s => s.kind)).toEqual(['ceiling', 'ceiling']);
+        expect(propSurfaces([{ ...PROP, roll: 45 }], read).map(s => s.kind)).toEqual(['wall', 'wall']);
+        expect(propSurfaces([{ ...PROP, yaw: 100 }], read).map(s => s.kind)).toEqual(['floor', 'floor']);
+    });
+
+    it("keeps the model's flags: water faces up, and what the player passes through is left out", () => {
+        const { read } = models({ [0x2d1 + 7]: padModel(WATER_FLAG), [0x2d1 + 8]: padModel(PLAYER_PASSES) });
+        expect(propSurfaces([PROP], read).map(s => s.kind)).toEqual(['water', 'water']);
+        expect(propSurfaces([{ ...PROP, roll: 90 }], read)).toEqual([]);
+        expect(propSurfaces([{ ...PROP, modelId: 8 }], read)).toEqual([]);
+    });
+
+    it('passes over a model without a collision list', () => {
+        const none = padModel();
+        new DataView(none.buffer).setInt32(O['BKModelBin.collision_list_offset'], 0);
+        expect(propSurfaces([PROP], models({ [0x2d1 + 7]: none }).read)).toEqual([]);
+    });
+
+    it("refuses a model past the game's prop model table, and a scale of 0", () => {
+        const { read } = models({ [0x2d1 + 7]: padModel() });
+        expect(() => propSurfaces([{ ...PROP, modelId: 0x2a2 }], read)).toThrow(/model 674, past the 674 the game holds/);
+        expect(propSurfaces([{ ...PROP, modelId: 0x2a1 }], models({ [0x2d1 + 0x2a1]: padModel() }).read)).toHaveLength(2);
+        expect(() => propSurfaces([{ ...PROP, scale: 0 }], read)).toThrow(/scale 0/);
+    });
+
+    it("draws a map's model props with its models", () => {
+        const { rom, segment } = syntheticRom({ setup: propCell(propBytes({ modelId: 7, position: [500, 900, 500] })), extra: [[0x2d1 + 7, padModel()]] });
+        const map = mapReader(rom, segment)(C.MAP_1_SM_SPIRAL_MOUNTAIN);
+        expect(map.props.map(s => [s.kind, s.corners[0]])).toEqual([
+            ['floor', [450, 900, 450]],
+            ['floor', [450, 900, 550]],
+        ]);
+        const { drawing } = mapToLocation({ id: 'sm', name: 'SM' }, map);
+        /* the ground, the water at 200, then the prop's two triangles at 900, highest and so drawn last */
+        expect(drawing.layers.filter(l => l.fill !== undefined).map(l => [l.fill, l.paths.length])).toEqual([
+            [BANDS[0], 2],
+            [WATER, 1],
+            [BANDS[2], 1],
+            [BANDS[3], 1],
+        ]);
+    });
+});
+
 
 describe('the Banjo-Kazooie map (map.ts)', () => {
     const { drawing, location } = mapToLocation({ id: 'sm-spiral-mountain', name: 'Spiral Mountain' }, MAP);
@@ -505,13 +679,13 @@ describe('the Banjo-Kazooie map (map.ts)', () => {
     });
 
     it('draws water in its own colour among the floors by height, under ground at the same height', () => {
-        const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces: [flat('floor', 200, 300), flat('water', 200), flat('floor', 0)], exits: [] });
+        const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces: [flat('floor', 200, 300), flat('water', 200), flat('floor', 0)], props: [], exits: [] });
         expect(d.layers.map(l => l.fill)).toEqual([BANDS[0], WATER, BANDS[2]]);
     });
 
     it('draws a run of one colour as one layer', () => {
         const surfaces = [flat('floor', 0), flat('water', 100), flat('water', 150, 300), flat('floor', 200)];
-        const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces, exits: [] });
+        const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces, props: [], exits: [] });
         expect(d.layers.map(l => [l.fill, l.paths.length])).toEqual([
             [BANDS[0], 1],
             [WATER, 2],
@@ -522,15 +696,15 @@ describe('the Banjo-Kazooie map (map.ts)', () => {
     it('draws as many colour runs as a drawing holds, with the walls', () => {
         const striped = Array.from({ length: 99 }, (_, i) => flat(i % 2 === 0 ? 'water' : 'floor', i));
         const wall: BkSurface = { kind: 'wall', corners: [[0, 0, 0], [100, 0, 0], [0, 100, 0]] };
-        const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces: [...striped, wall], exits: [] });
+        const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces: [...striped, wall], props: [], exits: [] });
         expect(AssetOutputSchema.safeParse({ kind: 'floorplan', id: 'x', drawing: d }).success).toBe(true);
         expect(d.layers).toHaveLength(100);
     });
 
     it('refuses more colour runs than a drawing holds, and a map with nothing but ceilings', () => {
         const striped = Array.from({ length: 100 }, (_, i) => flat(i % 2 === 0 ? 'water' : 'floor', i));
-        expect(() => mapToLocation({ id: 'x', name: 'X' }, { surfaces: striped, exits: [] })).toThrow(/100 floor layers: more than the drawing holds/);
-        expect(() => mapToLocation({ id: 'x', name: 'X' }, { surfaces: [{ ...flat('ceiling', 0) }], exits: [] })).toThrow(/x: nothing to draw/);
+        expect(() => mapToLocation({ id: 'x', name: 'X' }, { surfaces: striped, props: [], exits: [] })).toThrow(/100 floor layers: more than the drawing holds/);
+        expect(() => mapToLocation({ id: 'x', name: 'X' }, { surfaces: [{ ...flat('ceiling', 0) }], props: [], exits: [] })).toThrow(/x: nothing to draw/);
     });
 });
 
@@ -587,10 +761,15 @@ const EXIT_INTO_GROUND = 10;
 const EXIT_ABOVE_GROUND = 60;
 /* the 2026-12-03 live read in Spiral Mountain (README, Verification): Banjo standing */
 const LIVE_SM = { x: 3955, y: -490, z: 6484 };
+/* a marker within this of a floor stands on it (a Mumbo token on a Click Clock Wood leaf sits 1.2 above) */
+const MARKER_ON_FLOOR = 2;
 
 describe.runIf(ROM_PATH)('a US 1.0 ROM', () => {
     let built = new Map<string, AssetOutput[]>();
     let read: (mapId: number) => BkMap = () => {
+        throw new Error('not read');
+    };
+    let asset: (id: number) => Uint8Array = () => {
         throw new Error('not read');
     };
     beforeAll(() => {
@@ -598,6 +777,7 @@ describe.runIf(ROM_PATH)('a US 1.0 ROM', () => {
         const extractor = bkExtractor();
         built = new Map(BK_LOCATIONS.map(p => [p.slug, extractor.buildAsset(p.slug, [file('bk', rom)])]));
         read = mapReader(readRom(file('bk', rom)).bytes, US_ASSETS);
+        asset = assetReader(readRom(file('bk', rom)).bytes, US_ASSETS);
     }, 120_000);
 
     it('builds every place, schema-valid, with water where Banjo swims', () => {
@@ -643,6 +823,48 @@ describe.runIf(ROM_PATH)('a US 1.0 ROM', () => {
         }
         expect(checked).toBeGreaterThan(BK_LOCATIONS.length);
         expect(grounded / checked).toBeGreaterThan(0.7);
+    });
+
+    /*
+     * The model props' check: every actor marker the setup files place (enemies, collectibles,
+     * exits, the markers code_C9F00.c hands props to), standing on a drawn floor or water to within
+     * MARKER_ON_FLOOR, with the map's models only and with its model props too. The counts are the
+     * US 1.0 ROM's (2026-12-06); a prop turned the other way, by half its angle, or unscaled
+     * stands fewer. The three markers inside Clanker are the ones that set its moving props going.
+     */
+    it('stands more actor markers on a drawn floor with the model props', () => {
+        let without = 0;
+        let withProps = 0;
+        const gained = new Map<string, number>();
+        for (const place of BK_LOCATIONS) {
+            const m = read(place.mapId);
+            const all = [...m.surfaces, ...m.props];
+            for (const a of readSetup(asset(SETUP_ASSET_BASE + place.mapId)).actors) {
+                const before = groundDrops(m.surfaces, a).some(dy => Math.abs(dy) <= MARKER_ON_FLOOR);
+                const after = groundDrops(all, a).some(dy => Math.abs(dy) <= MARKER_ON_FLOOR);
+                if (before) without++;
+                if (after) withProps++;
+                if (after && !before) gained.set(place.slug, (gained.get(place.slug) ?? 0) + 1);
+            }
+        }
+        expect({ without, withProps }).toEqual({ without: 1957, withProps: 1978 });
+        expect(Object.fromEntries(gained)).toEqual({
+            'mm-mumbos-mountain': 1,
+            'ttc-blubbers-ship': 1,
+            'cc-clankers-cavern': 2,
+            'bgs-bubblegloop-swamp': 1,
+            'gv-gobis-valley': 1,
+            'mmm-church': 1,
+            'cc-inside-clanker': 3,
+            'mmm-tumblars-shed': 1,
+            'mmm-bedroom': 1,
+            'rbb-rusty-bucket-bay': 1,
+            'rbb-warehouse': 1,
+            'ccw-summer': 2,
+            'ccw-autumn': 3,
+            'gl-fp-lobby': 1,
+            'gl-ccw-lobby': 1,
+        });
     });
 });
 

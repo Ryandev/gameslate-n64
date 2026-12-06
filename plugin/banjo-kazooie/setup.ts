@@ -16,6 +16,13 @@ import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
  * when its count is 0 (the game then reads nothing); with a count it would read garbage, and a
  * byte no reader takes would hang the game's loop, so both are refused.
  *
+ * A prop (12 bytes, the Prop union in prop.h) is a sprite or a model prop; the flags are the low
+ * bits of the word at +8, as func_803311D4's compiled code tests them (`lw 8`): bit 0 marks an
+ * actor prop, which the game makes at run time from a node prop (its first word is a marker
+ * pointer), so a file holding one is refused; bit 1 marks a model prop. A model prop's model is
+ * the 12 bits above the low 4 of the u16 at 0 (`lhu 0; srl 4`); its yaw, roll, position and
+ * scale are ModelProp's fields (offsetof from the probe).
+ *
  * An exit is a node prop of category PROP_1_CATEGORY_6_ACTOR (an enum in code_A5BC0.c) whose
  * actor is the one nodeprop_getExitActorId (gccube.c) names for the exit; the player is placed
  * at its position (player_getExitPosition, code_7060.c). The category is bits 1–6 of the word at
@@ -27,6 +34,33 @@ export interface BkExit {
     x: number;
     y: number;
     z: number;
+}
+
+/** A model prop as the setup file places it: the raw fields, before the game scales its angles and size. */
+export interface BkModelProp {
+    /** the prop model, asset MODEL_ASSET_OFFSET + modelId */
+    modelId: number;
+    /** in units of 2° (the game doubles it) */
+    yaw: number;
+    roll: number;
+    position: readonly [number, number, number];
+    /** in hundredths */
+    scale: number;
+}
+
+/** An actor marker the setup file places (a node prop of the actor category). */
+export interface BkPlacedActor {
+    actorId: number;
+    x: number;
+    y: number;
+    z: number;
+}
+
+/** What a setup file places: every actor marker, the exits among them, and the model props. */
+export interface BkSetup {
+    actors: BkPlacedActor[];
+    exits: BkExit[];
+    modelProps: BkModelProp[];
 }
 
 /** Asset id of map 0's setup file (file_openMap). */
@@ -47,6 +81,10 @@ const OTHER_NODES_START = 0x07;
 const PROPS = 0x08;
 const PROPS_START = 0x09;
 const PROP_1_CATEGORY_6_ACTOR = 6;
+const PROP_FLAGS_AT = 8;
+const IS_ACTOR_PROP = 0x1;
+const IS_MODEL_PROP = 0x2;
+const MODEL_ID_SHIFT = 4;
 const WORD = 4;
 /* a cell's counts are 6-bit fields (Cube.prop1Cnt, prop2Cnt): a larger byte would be cut short */
 const MAX_CELL_COUNT = 0x3f;
@@ -155,7 +193,7 @@ class Stream {
 const CATEGORY_AT = O['NodeProp.actorId'] - 2;
 
 /* both lists are read as NodeProps (cube_findNodePropByActorId), each at its own record size */
-function readNodes(s: Stream, start: number, size: number, out: BkExit[]): void {
+function readNodes(s: Stream, start: number, size: number, out: BkSetup): void {
     const n = cellCount(s, 'node props');
     if (!s.next(start)) {
         /* the game reads no list then, and leaves the byte for the next test */
@@ -166,26 +204,47 @@ function readNodes(s: Stream, start: number, size: number, out: BkExit[]): void 
     for (let i = 0; i < n; i++) {
         const node = at + i * size;
         const category = (s.view.getUint16(node + CATEGORY_AT) >>> 1) & 0x3f;
-        const exit = EXIT_BY_ACTOR.get(s.view.getUint16(node + O['NodeProp.actorId']));
-        if (category !== PROP_1_CATEGORY_6_ACTOR || exit === undefined) continue;
+        if (category !== PROP_1_CATEGORY_6_ACTOR) continue;
+        const actorId = s.view.getUint16(node + O['NodeProp.actorId']);
         const p = node + O['NodeProp.position'];
-        out.push({ exit, x: s.view.getInt16(p), y: s.view.getInt16(p + 2), z: s.view.getInt16(p + 4) });
+        const where = { x: s.view.getInt16(p), y: s.view.getInt16(p + 2), z: s.view.getInt16(p + 4) };
+        out.actors.push({ actorId, ...where });
+        const exit = EXIT_BY_ACTOR.get(actorId);
+        if (exit !== undefined) out.exits.push({ exit, ...where });
+    }
+}
+
+function readProps(s: Stream, n: number, out: BkSetup): void {
+    const at = s.skip(n * SIZES.Prop);
+    for (let i = 0; i < n; i++) {
+        const prop = at + i * SIZES.Prop;
+        const flags = s.view.getUint32(prop + PROP_FLAGS_AT);
+        if ((flags & IS_ACTOR_PROP) !== 0) throw new Error(`setup file: the prop at byte ${prop} is an actor prop, which only the running game makes`);
+        if ((flags & IS_MODEL_PROP) === 0) continue;
+        const p = prop + O['ModelProp.position'];
+        out.modelProps.push({
+            modelId: s.view.getUint16(prop) >>> MODEL_ID_SHIFT,
+            yaw: s.view.getUint8(prop + O['ModelProp.yaw']),
+            roll: s.view.getUint8(prop + O['ModelProp.roll']),
+            position: [s.view.getInt16(p), s.view.getInt16(p + 2), s.view.getInt16(p + 4)],
+            scale: s.view.getUint8(prop + O['ModelProp.scale']),
+        });
     }
 }
 
 /* code7AF80_initCubeFromFile */
-function readCellProps(s: Stream, out: BkExit[]): void {
+function readCellProps(s: Stream, out: BkSetup): void {
     if (s.next(NODES)) readNodes(s, NODES_START, SIZES.NodeProp, out);
     else if (s.next(OTHER_NODES)) readNodes(s, OTHER_NODES_START, SIZES.OtherNode, out);
     if (s.next(PROPS)) {
         const n = cellCount(s, 'props');
-        if (s.next(PROPS_START)) s.skip(n * SIZES.Prop);
+        if (s.next(PROPS_START)) readProps(s, n, out);
         else if (n !== 0) throw new Error(`setup file: ${n} props without their list (${s.unread()})`);
     }
 }
 
 /* __code7AF80_initCubeFromFile */
-function readCell(s: Stream, out: BkExit[]): void {
+function readCell(s: Stream, out: BkSetup): void {
     while (!s.next(CUBE_SEPARATOR)) {
         if (s.next(CUBE_SKIP_6)) s.words(6);
         else if (s.next(CUBE_SKIP_3)) s.words(3);
@@ -195,7 +254,7 @@ function readCell(s: Stream, out: BkExit[]): void {
 }
 
 /* cubeList_fromFile */
-function readCubes(s: Stream, out: BkExit[]): void {
+function readCubes(s: Stream, out: BkSetup): void {
     if (!s.next(CUBE_BOUNDS)) throw new Error(`setup file: the cubes have no bounds (${s.unread()})`);
     const from = s.words(3);
     const to = s.words(3);
@@ -210,10 +269,10 @@ function readCubes(s: Stream, out: BkExit[]): void {
     if (!s.next(SECTION_END)) throw new Error(`setup file: the cubes don't end where they should (${s.unread()})`);
 }
 
-/** Every exit a map's setup file places, in the order the file lists them. */
-export function readSetupExits(bytes: Uint8Array): BkExit[] {
+/** Every exit and model prop a map's setup file places, each in the order the file lists them. */
+export function readSetup(bytes: Uint8Array): BkSetup {
     const s = new Stream(bytes);
-    const out: BkExit[] = [];
+    const out: BkSetup = { actors: [], exits: [], modelProps: [] };
     for (;;) {
         if (s.next(SECTION_END)) throw new Error('setup file: no cubes section');
         if (s.next(SECTION_UNUSED)) continue;

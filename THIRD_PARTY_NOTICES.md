@@ -153,7 +153,13 @@ where the code came from. Derived from it:
   test (`src/core2/ba/marker.c`) and the floor normal of `func_8029350C`.
 - `plugin/banjo-kazooie/setup.ts`: the setup file as `gsworld_load` (`src/core2/gsworld.c`) and
   the cube code (`src/core2/gccube.c`, `src/core2/code_A5BC0.c`) read it, with `include/prop.h`,
-  and the exit actors of `nodeprop_getExitActorId`.
+  and the exit actors of `nodeprop_getExitActorId`; model props as `code7AF80_initCubeFromFile`
+  loads them and `func_803311D4` tests them (`src/core2/code_A5BC0.c`).
+- `plugin/banjo-kazooie/props.ts`: which model props collide (`func_803311D4`, `func_80331638`,
+  `func_803319C0` in `src/core2/code_A5BC0.c`, `propModelList_getModel` in
+  `src/core2/propModelList.c`) and where their models are placed (`collisionList_intersectLineGlobal`
+  in `src/core2/code_5FD90.c`, `func_80252C08` and the rotations in `src/core1/mlmtx.c`), with the
+  props handed to moving objects by `func_803515EC` (`src/core2/code_C9F00.c`).
 - `plugin/banjo-kazooie/map-models.ts`: each map's models, from `sMapModelDescriptions`
   (`src/core2/mapModel.c`).
 - `plugin/banjo-kazooie/actors.ts`: the live actor array as `actor_new`, `__actor_free` and

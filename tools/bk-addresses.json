@@ -70,6 +70,10 @@
     "BKCollisionTriangle.flags",
     "NodeProp.position",
     "NodeProp.actorId",
+    "ModelProp.yaw",
+    "ModelProp.roll",
+    "ModelProp.position",
+    "ModelProp.scale",
     "ActorArray.cnt",
     "ActorArray.max_cnt",
     "ActorArray.data",
@@ -88,6 +92,7 @@
     "NodeProp",
     "OtherNode",
     "Prop",
+    "ModelProp",
     "ActorArray",
     "Actor"
   ],
@@ -100,6 +105,7 @@
     "BKCollisionTriangle": "0xc",
     "NodeProp": "0x14",
     "Prop": "0xc",
+    "ModelProp": "0xc",
     "ActorArray": "0x8",
     "Actor": "0x180"
   },

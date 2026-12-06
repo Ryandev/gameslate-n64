@@ -39,6 +39,10 @@ export const OFFSETS = {
     "BKCollisionTriangle.flags": 0x8,
     "NodeProp.position": 0x0,
     "NodeProp.actorId": 0x8,
+    "ModelProp.yaw": 0x2,
+    "ModelProp.roll": 0x3,
+    "ModelProp.position": 0x4,
+    "ModelProp.scale": 0xa,
     "ActorArray.cnt": 0x0,
     "ActorArray.max_cnt": 0x4,
     "ActorArray.data": 0x8,
@@ -58,6 +62,7 @@ export const SIZES = {
     NodeProp: 0x14,
     OtherNode: 0x14,
     Prop: 0xc,
+    ModelProp: 0xc,
     ActorArray: 0x8,
     Actor: 0x180,
 } as const;

@@ -61,8 +61,22 @@ function inModel(bytes: Uint8Array, offset: number, length: number, what: string
     return offset;
 }
 
+/** A collision triangle in the model's own space, with its flags. */
+export interface BkTriangle {
+    corners: readonly [Vec3, Vec3, Vec3];
+    flags: number;
+}
+
 /** Every surface Banjo can touch in a model, or null when the model has no collision list. */
 export function readModelCollision(bytes: Uint8Array): BkSurface[] | null {
+    return readModelTriangles(bytes)?.flatMap(({ corners, flags }) => {
+        const kind = surfaceKind(corners, flags);
+        return kind ? [{ kind, corners }] : [];
+    }) ?? null;
+}
+
+/** Every triangle Banjo can touch in a model, unplaced, or null when the model has no collision list. */
+export function readModelTriangles(bytes: Uint8Array): BkTriangle[] | null {
     const view = viewOf(bytes);
     inModel(bytes, 0, SIZES.BKModelBin, 'header');
     const list = view.getInt32(O['BKModelBin.collision_list_offset']);
@@ -88,7 +102,7 @@ export function readModelCollision(bytes: Uint8Array): BkSurface[] | null {
         return [view.getInt16(v), view.getInt16(v + 2), view.getInt16(v + 4)];
     };
     const seen = new Set<string>();
-    const out: BkSurface[] = [];
+    const out: BkTriangle[] = [];
     for (let t = 0; t < entries; t++) {
         const at = trianglesAt + t * SIZES.BKCollisionTriangle;
         const key = Array.from(bytes.subarray(at, at + SIZES.BKCollisionTriangle)).join(',');
@@ -97,9 +111,7 @@ export function readModelCollision(bytes: Uint8Array): BkSurface[] | null {
         const flags = view.getUint32(at + O['BKCollisionTriangle.flags']);
         if ((flags & PLAYER_PASSES) !== 0) continue;
         const index = at + O['BKCollisionTriangle.unk0'];
-        const corners: readonly [Vec3, Vec3, Vec3] = [corner(view.getInt16(index)), corner(view.getInt16(index + 2)), corner(view.getInt16(index + 4))];
-        const kind = surfaceKind(corners, flags);
-        if (kind) out.push({ kind, corners });
+        out.push({ corners: [corner(view.getInt16(index)), corner(view.getInt16(index + 2)), corner(view.getInt16(index + 4))], flags });
     }
     return out;
 }
