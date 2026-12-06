@@ -1006,6 +1006,15 @@ the plugin repos) in the same change as the fix. The next game should not have t
   and position (the same point in another area is another coin), test the whole byte, not a
   bit of it, and tie the preset ids the reader keeps to the extractor's behaviours in a ROM
   test. Leave a pin with no such record uncollected and say so (gameslate-n64, 2026-12-06).
+- **A "gone this visit" mark is "collected" only for objects that leave no other way.** SM64
+  marks any deactivated object's spawn entry the same, whatever deactivated it: a sliding or
+  hidden 1-up that flickers away uncollected, a spawner that goes once the player is near, an
+  init that deletes a 1-up before a key is held. Before giving a pin `collectedBy` from such a
+  mark, read every place the object's behaviour deactivates it; keep one table of the kinds that
+  count, shared by the reader and the pins, and add what else must hold (`{ all: [taken,
+  keyFlag] }`, from save flags that are absent before a file is chosen, never from an inventory
+  that reads empty there). Objects placed by level-script commands keep their mark too, in another list (SM64's
+  `SpawnInfo.behaviorArg`): read every list the area spawns from (gameslate-n64, 2026-12-06).
 - **Save bits that run across maps need a game-wide index.** DK64 numbers a coloured banana's
   bit as 0x320 plus every counted model of the worlds before its own, of the maps before its own
   in that world and of its setup before it (a lobby counts as DK Isles); balloons count from
