@@ -2,9 +2,10 @@
  * Addresses from the dk64 decompilation (commit e4e5d28), by
  * gameslate-plugin addresses dk64-addresses.json:
  * - symbols from symbol_addrs.us.txt;
- * - offsets, sizes and constants from a probe of common.h, actor.h, map.h, water.h,
+ * - offsets, sizes and constants from a probe of common.h, actor.h, map.h, water.h, model.h,
  *   with CollisionStaticTri, enum SurfaceKind lifted from src/global/6AD90_collision.c,
  *   with CollisionStaticTriIn lifted from src/global/70FD0_collision_geometry.c,
+ *   with ModelAssetTri lifted from src/global/36880_model_slot.c,
  *   compiled by clang-18 --target=mips-unknown-linux-gnu -mabi=32 -fno-pic -std=gnu89 -fsigned-char -D_LANGUAGE_C -D_FINALROM -DF3DEX_GBI_2 -DTARGET_N64 -D_MIPS_SZLONG=32 -ffreestanding -nostdinc -isystem /usr/lib/llvm-18/lib/clang/18/include -Wno-everything.
  * Generated: rerun `gameslate-plugin addresses` rather than editing.
  */
@@ -76,6 +77,18 @@ export const OFFSETS = {
     "CollisionStaticTriIn.x2": 0xc,
     "CollisionStaticTriIn.y2": 0xe,
     "CollisionStaticTriIn.z2": 0x10,
+    "ModelAssetEntry.x": 0x0,
+    "ModelAssetEntry.y": 0x4,
+    "ModelAssetEntry.z": 0x8,
+    "ModelAssetEntry.scale": 0xc,
+    "ModelAssetEntry.rotX": 0x18,
+    "ModelAssetEntry.rotY": 0x1c,
+    "ModelAssetEntry.rotZ": 0x20,
+    "ModelAssetEntry.modelType": 0x28,
+    "ModelAssetHeader.modelKind": 0x1c,
+    "ModelAssetHeader.trisOff": 0x50,
+    "ModelAssetTri.v": 0x0,
+    "ModelAssetTri.bone": 0x13,
 } as const;
 
 export const SIZES = {
@@ -87,6 +100,8 @@ export const SIZES = {
     WaterSurfaceDef: 0x6c,
     CollisionStaticTri: 0x18,
     CollisionStaticTriIn: 0x18,
+    ModelAssetEntry: 0x30,
+    ModelAssetTri: 0x18,
 } as const;
 
 export const CONSTANTS = {
@@ -236,4 +251,6 @@ export const CONSTANTS = {
     SURFACE_KIND_WATER: 1,
     SURFACE_KIND_LETHAL_FLOOR: 2,
     SURFACE_KIND_DAMAGE_FLOOR: 3,
+    RENDER_OBJ_MODEL: 1,
+    RENDER_OBJ_QUAD: 2,
 } as const;

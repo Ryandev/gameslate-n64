@@ -19,14 +19,23 @@ export interface Projection {
     height: number;
 }
 
+/* a loop, not Math.min(...xs): the sandbox's QuickJS takes at most 65535 arguments a call, and a big map has more corners */
+function extent(values: readonly number[]): { min: number; max: number } {
+    let [min, max] = [Infinity, -Infinity];
+    for (const v of values) {
+        if (v < min) min = v;
+        if (v > max) max = v;
+    }
+    return { min, max };
+}
+
 /** The projection that fits these points into the drawing. */
 export function projectionFor(points: readonly Vec3[]): Projection {
-    const xs = points.map(p => p[0]);
-    const zs = points.map(p => p[2]);
-    const minX = Math.min(...xs);
-    const minZ = Math.min(...zs);
-    const scale = (VIEW_WIDTH - 2 * PADDING) / Math.max(1, Math.max(...xs) - minX);
-    const height = Math.ceil((Math.max(...zs) - minZ) * scale + 2 * PADDING);
+    const x = extent(points.map(p => p[0]));
+    const z = extent(points.map(p => p[2]));
+    const [minX, minZ] = [x.min, z.min];
+    const scale = (VIEW_WIDTH - 2 * PADDING) / Math.max(1, x.max - minX);
+    const height = Math.ceil((z.max - minZ) * scale + 2 * PADDING);
     return { scale, minX, minZ, width: VIEW_WIDTH, height };
 }
 

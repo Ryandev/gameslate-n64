@@ -3,13 +3,14 @@ import zlib from 'node:zlib';
 import { AssetOutputSchema, LocationMetaSchema, selectMapLayer, worldToMapPoint, type AssetOutput } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readRom } from '../rom.js';
-import { OFFSETS as O, SIZES } from './addresses.js';
+import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
 import { assetReader, gunzipAsset, US_ASSETS, type AssetSegment } from './asset-table.js';
 import { DK64_US, dk64Extractor, MAPPED_MAPS } from './assets.js';
 import { floorKind, readFloors, readMapHeader, readSpawnPoints, readWalls, readWaterSurfaces, triangleOffsets, type Surface, type Vec3 } from './collision.js';
 import { mapReader, type DkMapData } from './map-reader.js';
 import { mapToLocation } from './map.js';
 import { ID_SLUG, MAP_COUNT, MAPS } from './maps.js';
+import { isObjectFloor, objectFloors, placer, readModelCollision, readPlacements, type ModelCollision, type Placement } from './objects.js';
 
 /* ---------- hand-made bytes ---------- */
 
@@ -130,15 +131,81 @@ function mapFile(opts: { gzip?: number; water?: readonly WaterSpec[]; wallBytes?
     return out;
 }
 
-const spawn = (x: number, y: number, z: number, kind = 0) => {
+const spawn = (x: number, y: number, z: number, kind = 0, yaw = 0) => {
     const out = new Uint8Array(SIZES.SpawnPoint);
     const v = new DataView(out.buffer);
     v.setInt16(O['SpawnPoint.x'], x);
     v.setInt16(O['SpawnPoint.y'], y);
     v.setInt16(O['SpawnPoint.z'], z);
+    v.setUint8(O['SpawnPoint.yaw'], yaw);
     v.setUint8(O['SpawnPoint.spawnKind'], kind);
     return out;
 };
+
+/** One placed model of a setup, every field its own value. */
+const placed = (p: Placement) => {
+    const out = new Uint8Array(SIZES.ModelAssetEntry);
+    const v = new DataView(out.buffer);
+    const f32s: Array<[Extract<keyof typeof O, `ModelAssetEntry.${string}`>, number]> = [
+        ['ModelAssetEntry.x', p.position[0]],
+        ['ModelAssetEntry.y', p.position[1]],
+        ['ModelAssetEntry.z', p.position[2]],
+        ['ModelAssetEntry.rotX', p.rotation[0]],
+        ['ModelAssetEntry.rotY', p.rotation[1]],
+        ['ModelAssetEntry.rotZ', p.rotation[2]],
+        ['ModelAssetEntry.scale', p.scale],
+    ];
+    for (const [field, value] of f32s) v.setFloat32(O[field], value);
+    v.setInt16(O['ModelAssetEntry.modelType'], p.modelType);
+    return out;
+};
+
+/** A map's setup: the count, the placed models, then the next list's count (0). */
+const setupOf = (placements: readonly Placement[]) => concat([words(placements.length), ...placements.map(placed), words(0)]);
+
+interface ModelTri {
+    corners: readonly Vec3[];
+    bone?: number;
+}
+
+/* where the hand-made models keep their triangles: past the probed header fields */
+const TRIS_AT = 0x80;
+
+/** A model file: its kind, then at TRIS_AT the triangle count, the box, and each triangle (corner by corner). */
+function modelOf(tris: readonly ModelTri[], opts: { kind?: number; box?: readonly [Vec3, Vec3] } = {}): Uint8Array {
+    const out = new Uint8Array(TRIS_AT + 0x10 + tris.length * SIZES.ModelAssetTri);
+    const v = new DataView(out.buffer);
+    v.setUint8(O['ModelAssetHeader.modelKind'], opts.kind ?? C.RENDER_OBJ_MODEL);
+    v.setInt32(O['ModelAssetHeader.trisOff'], TRIS_AT);
+    v.setInt32(TRIS_AT, tris.length);
+    const [min, max] = opts.box ?? [
+        [-1000, -1000, -1000],
+        [1000, 1000, 1000],
+    ];
+    [...min, ...max].forEach((b, i) => v.setInt16(TRIS_AT + 4 + i * 2, b));
+    tris.forEach((t, i) => {
+        const at = TRIS_AT + 0x10 + i * SIZES.ModelAssetTri;
+        t.corners.flat().forEach((c, j) => v.setInt16(at + O['ModelAssetTri.v'] + j * 2, c));
+        v.setInt8(at + O['ModelAssetTri.bone'], t.bone ?? -1);
+        /* the bytes after the bone (surface, part) set, so a misread bone or corner shows */
+        v.setUint8(at + 0x12, 0x0f);
+        v.setUint8(at + 0x14, 0xe8);
+        v.setUint8(at + 0x15, 0x40);
+    });
+    return out;
+}
+
+/* a platform 100 across at the model's origin, wound to face up, and its underside */
+const PLATFORM: readonly [Vec3, Vec3, Vec3] = [
+    [0, 0, 0],
+    [0, 0, 100],
+    [100, 0, 0],
+];
+const UNDERSIDE: readonly [Vec3, Vec3, Vec3] = [
+    [0, 0, 0],
+    [100, 0, 0],
+    [0, 0, 100],
+];
 
 /* a ground square at y 0 from (0, 0) to (1000, 1000), wound to face up as the game's floors are */
 const GROUND: Vec3[][] = [
@@ -164,18 +231,30 @@ const WALL: Vec3[] = [
     [0, 200, 0],
 ];
 
+/* the setup mapTables gives map 0: a platform (model 0) raised to y 50, a sprite (model 1) and a platform turned upside down */
+const SETUP: Placement[] = [
+    { modelType: 0, position: [200, 50, 600], rotation: [0, 0, 0], scale: 2 },
+    { modelType: 1, position: [0, 0, 0], rotation: [0, 0, 0], scale: 1 },
+    { modelType: 0, position: [700, 80, 100], rotation: [180, 0, 0], scale: 1 },
+];
+
 /** A ROM's asset tables for two maps: map 0 with these lists, map 1 redirecting to map 0. */
-function mapTables(opts: { gzip?: number; spawns?: Uint8Array | null } = {}): Map<number, Entry[]> {
+function mapTables(opts: { gzip?: number; spawns?: Uint8Array | null; setup?: Uint8Array | null } = {}): Map<number, Entry[]> {
     const floors = triangleList([[...GROUND.map(t => floorTri(t)), floorTri(LEDGE)]]);
     const walls = triangleList([[wallTri(WALL)]]);
     const gzip = opts.gzip ?? 3;
     const header = mapFile({ gzip, wallBytes: walls.length, floorBytes: floors.length, water: [{ x: [600, 900], z: [600, 900], y: -10, kind: 1 }] });
+    const setup = opts.setup === undefined ? setupOf(SETUP) : opts.setup;
+    const models = [modelOf([{ corners: PLATFORM }, { corners: UNDERSIDE }, { corners: PLATFORM, bone: 2 }]), modelOf([{ corners: PLATFORM }], { kind: C.RENDER_OBJ_QUAD })];
+    const sizes = (...bytes: Array<Uint8Array | null>) => words(...bytes.map(b => b?.length ?? 0));
     return new Map<number, Entry[]>([
         [1, [gzipped(header), { redirect: 0 }]],
         [2, [gzip & 1 ? gzipped(walls) : walls, { redirect: 0 }]],
         [3, [gzip & 2 ? gzippedNamed(floors) : floors, { redirect: 0 }]],
+        [4, models.map(m => gzippedNamed(m))],
+        [9, [setup && gzipped(setup), { redirect: 0 }]],
         [0x17, [opts.spawns === undefined ? concat([spawn(500, 0, 500), spawn(200, 200, 200, 1)]) : opts.spawns, { redirect: 0 }]],
-        [0x1a, [null, words(header.length, header.length)]],
+        [0x1a, [null, sizes(header, header), null, null, sizes(...models), null, null, null, null, sizes(setup, setup)]],
     ]);
 }
 
@@ -445,17 +524,218 @@ describe('the water surfaces (collision.ts)', () => {
 
 describe('the spawn points (collision.ts)', () => {
     it('reads every kind as a point the kong starts at, numbered by exit', () => {
-        expect(readSpawnPoints(concat([spawn(1, 2, 3), spawn(4, 5, 6, 1), spawn(-7, 8, 9, 2)]))).toEqual([
-            { exit: 0, x: 1, y: 2, z: 3 },
-            { exit: 1, x: 4, y: 5, z: 6 },
-            { exit: 2, x: -7, y: 8, z: 9 },
+        /* only the walk-in one walks: the others keep the kong at the point, whatever their yaw */
+        expect(readSpawnPoints(concat([spawn(1, 2, 3, 0, 64), spawn(4, 5, 6, 1), spawn(-7, 8, 9, 2, 64)]))).toEqual([
+            { exit: 0, x: 1, y: 2, z: 3, walksTo: null },
+            { exit: 1, x: 4, y: 5, z: 6, walksTo: [4, 56] },
+            { exit: 2, x: -7, y: 8, z: 9, walksTo: null },
         ]);
         expect(readSpawnPoints(null)).toEqual([]);
+    });
+
+    /* playerWaypointPathStartLineFromPoint: 50 units along yaw / 255 × 4095 steps of 4096 a turn, truncated */
+    it.each([
+        [0, 0],
+        [64, 1027],
+        [128, 2055],
+        [200, 3211],
+        [255, 4095],
+    ])('walks a walk-in spawn with yaw %i in 50 units, along step %i of the turn', (yaw, steps) => {
+        const [point] = readSpawnPoints(spawn(100, 7, -300, 1, yaw));
+        const turn = (steps / 4096) * 2 * Math.PI;
+        expect(point?.walksTo).toEqual([Math.trunc(100 + 50 * Math.sin(turn)), Math.trunc(-300 + 50 * Math.cos(turn))]);
     });
 
     it('refuses a kind playerWarpToSpawnPoint has no case for, and a part record', () => {
         expect(() => readSpawnPoints(concat([spawn(1, 2, 3), spawn(1, 2, 3, 3)]))).toThrow(/spawn point 1 has kind 3/);
         expect(() => readSpawnPoints(new Uint8Array(15))).toThrow(/15 bytes aren't whole 10-byte records/);
+    });
+});
+
+/* ---------- the objects ---------- */
+
+/*
+ * The placement as 4 × 4 matrices, independently of objects.ts: scale, then a right-handed turn
+ * about x, y and z in degrees, then the move, chained left to right and applied to a row vector,
+ * the conventions the N64 SDK documents for guScaleF, guRotateF, guTranslateF, guMtxCatF and
+ * guMtxXFMF.
+ */
+function matrixPlace(p: Placement, v: Vec3): Vec3 {
+    type M = number[][];
+    const cat = (a: M, b: M): M => a.map(row => [0, 1, 2, 3].map(c => row.reduce((sum, x, k) => sum + x * (b[k]?.[c] ?? 0), 0)));
+    const turn = (axis: 0 | 1 | 2, deg: number): M => {
+        const [sn, cs] = [Math.sin((deg * Math.PI) / 180), Math.cos((deg * Math.PI) / 180)];
+        if (axis === 0) return [[1, 0, 0, 0], [0, cs, sn, 0], [0, -sn, cs, 0], [0, 0, 0, 1]];
+        if (axis === 1) return [[cs, 0, -sn, 0], [0, 1, 0, 0], [sn, 0, cs, 0], [0, 0, 0, 1]];
+        return [[cs, sn, 0, 0], [-sn, cs, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]];
+    };
+    const k = p.scale;
+    const scale: M = [[k, 0, 0, 0], [0, k, 0, 0], [0, 0, k, 0], [0, 0, 0, 1]];
+    const move: M = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [...p.position, 1]];
+    const m = [turn(0, p.rotation[0]), turn(1, p.rotation[1]), turn(2, p.rotation[2]), move].reduce(cat, scale);
+    const [out] = cat([[...v, 1]], m);
+    return [out?.[0] ?? Number.NaN, out?.[1] ?? Number.NaN, out?.[2] ?? Number.NaN];
+}
+
+describe('the placed models (objects.ts)', () => {
+    const at = (position: Vec3, rotation: Vec3 = [0, 0, 0], scale = 1, modelType = 0): Placement => ({ modelType, position, rotation, scale });
+
+    it('reads each placed model from its own probed offsets, and none without a setup', () => {
+        const ps = [at([1.5, -2.25, 3], [10, 20, 30], 0.75, 7), at([-400, 50, 1e4], [0, 270, 0], 3, 0x2ac)];
+        expect(readPlacements(setupOf(ps))).toEqual(ps);
+        expect(readPlacements(null)).toEqual([]);
+        expect(readPlacements(words(0, 0))).toEqual([]);
+    });
+
+    it('refuses a setup too short for its count, its records or the count after them, and one with a value that is not a number', () => {
+        expect(() => readPlacements(new Uint8Array(3))).toThrow(/a setup of 3 bytes is too short for its count/);
+        expect(() => readPlacements(words(-1, 0))).toThrow(/can't hold -1 placed models/);
+        const one = setupOf([at([1, 2, 3])]);
+        expect(() => readPlacements(one.subarray(0, one.length - 4))).toThrow(/a setup of 52 bytes can't hold 1 placed models/);
+        expect(readPlacements(one)).toHaveLength(1);
+        for (const field of ['ModelAssetEntry.x', 'ModelAssetEntry.rotZ', 'ModelAssetEntry.scale'] as const) {
+            const bad = setupOf([at([1, 2, 3])]);
+            new DataView(bad.buffer).setFloat32(4 + O[field], Number.NaN);
+            expect(() => readPlacements(bad)).toThrow(/placed model 0 has a value that isn't a number/);
+        }
+    });
+
+    it('reads a model\'s still triangles corner by corner, leaves the boned ones out, and gives a sprite none', () => {
+        const tri: Vec3[] = [
+            [1, 2, 3],
+            [-4, 5, -6],
+            [7, -8, 9],
+        ];
+        const model = readModelCollision(modelOf([{ corners: tri }, { corners: PLATFORM, bone: 0 }, { corners: UNDERSIDE, bone: 5 }, { corners: PLATFORM }]), 'm');
+        expect(model).toEqual({ still: [tri, PLATFORM] });
+        expect(readModelCollision(modelOf([]), 'm')).toEqual({ still: [] });
+        expect(readModelCollision(modelOf([{ corners: PLATFORM }], { kind: C.RENDER_OBJ_QUAD }), 'm')).toBeNull();
+    });
+
+    it('refuses an unknown kind, triangles outside the model, and a corner outside the box', () => {
+        expect(() => readModelCollision(modelOf([], { kind: 3 }), 'model 9')).toThrow(/model 9: model kind 3, neither a model nor a quad/);
+        expect(() => readModelCollision(new Uint8Array(O['ModelAssetHeader.trisOff'] + 3), 'm')).toThrow(/m: \d+ bytes is too short for a model/);
+        /* just long enough for the header fields, its triangles past them: refused for where they start, not its length */
+        const header = new Uint8Array(O['ModelAssetHeader.trisOff'] + 4);
+        new DataView(header.buffer).setUint8(O['ModelAssetHeader.modelKind'], C.RENDER_OBJ_MODEL);
+        new DataView(header.buffer).setInt32(O['ModelAssetHeader.trisOff'], header.length);
+        expect(() => readModelCollision(header, 'm')).toThrow(/its triangles start at \d+, outside the model/);
+        const outside = modelOf([]);
+        new DataView(outside.buffer).setInt32(O['ModelAssetHeader.trisOff'], outside.length - 0xf);
+        expect(() => readModelCollision(outside, 'm')).toThrow(/its triangles start at \d+, outside the model/);
+        new DataView(outside.buffer).setInt32(O['ModelAssetHeader.trisOff'], -4);
+        expect(() => readModelCollision(outside, 'm')).toThrow(/its triangles start at -4, outside the model/);
+        const long = modelOf([{ corners: PLATFORM }]);
+        new DataView(long.buffer).setInt32(TRIS_AT, 2);
+        expect(() => readModelCollision(long, 'm')).toThrow(/m: 2 triangles run past the model/);
+        new DataView(long.buffer).setInt32(TRIS_AT, -1);
+        expect(() => readModelCollision(long, 'm')).toThrow(/m: -1 triangles run past the model/);
+        /* each bound of the box on its own: the corner (0, 0, 0) or (100, 0, 100) just past it */
+        const boxes: Array<readonly [Vec3, Vec3]> = [
+            [[1, 0, 0], [100, 0, 100]],
+            [[0, 1, 0], [100, 1, 100]],
+            [[0, 0, 1], [100, 0, 100]],
+            [[0, 0, 0], [99, 0, 100]],
+            [[0, -1, 0], [100, -1, 100]],
+            [[0, 0, 0], [100, 0, 99]],
+        ];
+        for (const box of boxes) expect(() => readModelCollision(modelOf([{ corners: PLATFORM }], { box }), 'm')).toThrow(/m: triangle 0 has a corner outside its box/);
+        expect(readModelCollision(modelOf([{ corners: PLATFORM }], { box: [[0, 0, 0], [100, 0, 100]] }), 'm')?.still).toHaveLength(1);
+        /* a boned triangle moves with its bone, so its box isn't the still one's */
+        expect(readModelCollision(modelOf([{ corners: PLATFORM, bone: 1 }], { box: [[1, 1, 1], [2, 2, 2]] }), 'm')).toEqual({ still: [] });
+    });
+
+    it.each<[string, Placement, Vec3, Vec3]>([
+        ['scales about the origin, then moves', at([10, 20, 30], [0, 0, 0], 2.5), [1, -2, 3], [12.5, 15, 37.5]],
+        ['turns about x right-handed: y towards z', at([0, 0, 0], [90, 0, 0]), [0, 1, 0], [0, 0, 1]],
+        ['turns about y right-handed: z towards x', at([0, 0, 0], [0, 90, 0]), [0, 0, 1], [1, 0, 0]],
+        ['turns about z right-handed: x towards y', at([0, 0, 0], [0, 0, 90]), [1, 0, 0], [0, 1, 0]],
+        /* x first: (2, 4, 6) → (2, −6, 4) → (4, −6, −2); y first would give (16, 22, 34) */
+        ['turns about x before y', at([10, 20, 30], [90, 90, 0], 2), [1, 2, 3], [14, 14, 28]],
+        /* y before z: (1, 0, 0) → (0, 0, −1) → stays; z first would give (0, 1, 0) */
+        ['turns about y before z', at([0, 0, 0], [0, 90, 90]), [1, 0, 0], [0, 0, -1]],
+        /* scaled before turning: the turn doesn't scale the position */
+        ['scales before it turns and moves after', at([100, 0, 0], [0, 0, 90], 3), [1, 0, 0], [100, 3, 0]],
+    ])('%s', (_, p, v, want) => {
+        const got = placer(p)(v);
+        got.forEach((g, i) => expect(g).toBeCloseTo(want[i] ?? Number.NaN, 9));
+    });
+
+    it('places a point as the chained matrices do, for distinct angles, scales and positions', () => {
+        const cases: Placement[] = [at([12.5, -40, 7], [30, 45, 60], 1.7), at([-300, 5, 900], [-15, 200, 85], 0.25), at([0, 0, 0], [359, 1, 181], 4)];
+        const points: Vec3[] = [
+            [3, -7, 11],
+            [-20, 4, 0.5],
+            [100, 100, -100],
+        ];
+        for (const p of cases) {
+            for (const v of points) {
+                const got = placer(p)(v);
+                matrixPlace(p, v).forEach((want, i) => expect(got[i]).toBeCloseTo(want, 6));
+            }
+        }
+    });
+
+    it.each<[string, readonly [Vec3, Vec3, Vec3], boolean]>([
+        ['a triangle wound to face up', PLATFORM, true],
+        ['its underside', UNDERSIDE, false],
+        [
+            'a sloped one wound to face up',
+            [
+                [0, 0, 0],
+                [0, 80, 100],
+                [100, 10, 0],
+            ],
+            true,
+        ],
+        [
+            'an upright one, with no footprint',
+            [
+                [0, 0, 0],
+                [100, 0, 0],
+                [0, 100, 0],
+            ],
+            false,
+        ],
+        /* the plane's y term at ±0.01 / 2000 is no footprint; just past it is */
+        [
+            'one whose footprint is the floor test\'s limit',
+            [
+                [0, 0, 0],
+                [0, 0, 0.01 / 2000],
+                [1, 0, 0],
+            ],
+            false,
+        ],
+        [
+            'one whose footprint is just past the limit',
+            [
+                [0, 0, 0],
+                [0, 0, 0.011 / 2000],
+                [1, 0, 0],
+            ],
+            true,
+        ],
+    ])('stands on %s: %s', (_, corners, want) => {
+        expect(isObjectFloor(corners)).toBe(want);
+    });
+
+    it('draws the still floors of each placed model where it is placed, and nothing of a sprite', () => {
+        const models = new Map<number, ModelCollision | null>([
+            [0, { still: [PLATFORM, UNDERSIDE] }],
+            [1, null],
+        ]);
+        const floors = objectFloors([at([5, 6, 7], [0, 90, 0], 0.5), at([0, 0, 0], [0, 0, 0], 1, 1)], t => models.get(t) ?? null);
+        expect(floors.map(f => [f.kind, f.corners.map(c => c.map(v => Math.round(v * 1e9) / 1e9 + 0))])).toEqual([
+            [
+                'floor',
+                [
+                    [5, 6, 7],
+                    [55, 6, 7],
+                    [5, 6, -43],
+                ],
+            ],
+        ]);
     });
 });
 
@@ -471,14 +751,63 @@ describe('the map reader (map-reader.ts)', () => {
         const map = readerFor(mapTables({ gzip }))(0);
         expect(map.surfaces.map(s => s.kind)).toEqual(['floor', 'floor', 'floor', 'water', 'water', 'wall']);
         expect(map.exits).toEqual([
-            { exit: 0, x: 500, y: 0, z: 500 },
-            { exit: 1, x: 200, y: 200, z: 200 },
+            { exit: 0, x: 500, y: 0, z: 500, walksTo: null },
+            { exit: 1, x: 200, y: 200, z: 200, walksTo: [200, 250] },
         ]);
     });
 
     it('reads a map whose entries redirect to another, and one with no spawn points', () => {
         expect(readerFor(mapTables())(1).surfaces).toHaveLength(6);
+        expect(readerFor(mapTables())(1).objects).toHaveLength(2);
         expect(readerFor(mapTables({ spawns: null }))(0).exits).toEqual([]);
+    });
+
+    /* -0 and float noise from a half turn read as 0 */
+    const tidy = (surfaces: readonly Surface[]) => surfaces.map(s => [s.kind, s.corners.map(c => c.map(v => Math.round(v * 1e9) / 1e9 + 0))]);
+
+    it('draws the floors of the models the setup places, where it places them, and nothing of a sprite', () => {
+        expect(tidy(readerFor(mapTables())(0).objects)).toEqual([
+            /* the platform, doubled and raised: its underside and its boned triangle aren't floors */
+            [
+                'floor',
+                [
+                    [200, 50, 600],
+                    [200, 50, 800],
+                    [400, 50, 600],
+                ],
+            ],
+            /* turned over about x, the underside faces up and the platform down */
+            [
+                'floor',
+                [
+                    [700, 80, 100],
+                    [800, 80, 100],
+                    [700, 80, 0],
+                ],
+            ],
+        ]);
+    });
+
+    it('takes a map with no setup as one placing nothing', () => {
+        expect(readerFor(mapTables({ setup: null }))(0).objects).toEqual([]);
+    });
+
+    it('refuses a placed model with no file, and a model or a setup of the wrong size', () => {
+        const noModel = mapTables();
+        noModel.set(4, [null, modelOf([])]);
+        expect(() => readerFor(noModel)(0)).toThrow(/model 0 has no file/);
+        const sized = mapTables();
+        const sizes = sized.get(0x1a) ?? [];
+        sized.set(0x1a, sizes.map((e, i) => (i === 4 ? words(1, 1) : e)));
+        expect(() => readerFor(sized)(0)).toThrow(/model 0 unpacks to \d+ bytes, not 1/);
+        const setupSized = mapTables();
+        setupSized.set(0x1a, sizes.map((e, i) => (i === 9 ? words(1, 1) : e)));
+        expect(() => readerFor(setupSized)(0)).toThrow(/map 0's setup unpacks to \d+ bytes, not 1/);
+        const past = mapTables();
+        const modelSizes = sizes[4];
+        if (!(modelSizes instanceof Uint8Array)) throw new Error('no model sizes');
+        past.set(0x1a, sizes.map((e, i) => (i === 4 ? modelSizes.subarray(0, 4) : e)));
+        expect(() => readerFor(past)(0)).toThrow(/model 1 is past the table of unpacked sizes/);
     });
 
     it('refuses a map with no file, one past the table of sizes, and a file of the wrong size', () => {
@@ -487,7 +816,7 @@ describe('the map reader (map-reader.ts)', () => {
         expect(() => readerFor(tables)(0)).toThrow(/map 0 has no map file/);
         expect(() => readerFor(mapTables())(2)).toThrow(/map 2 is past the table of unpacked sizes/);
         const sized = mapTables();
-        sized.set(0x1a, [null, words(1, 1)]);
+        sized.set(0x1a, (sized.get(0x1a) ?? []).map((e, i) => (i === 1 ? words(1, 1) : e)));
         expect(() => readerFor(sized)(0)).toThrow(/map 0's file unpacks to \d+ bytes, not 1/);
         const unsized = mapTables();
         unsized.set(0x1a, [null, null]);
@@ -512,10 +841,11 @@ const WATER = '#2f6f9f';
 const HAZARD = '#a8452f';
 const MAP: DkMapData = {
     surfaces: [flat('floor', 0, 0), flat('floor', 0, 1000), { kind: 'wall', corners: [WALL[0] ?? [0, 0, 0], WALL[1] ?? [0, 0, 0], WALL[2] ?? [0, 0, 0]] }],
+    objects: [],
     exits: [
-        { exit: 0, x: 50, y: 0, z: 50 },
-        { exit: 1, x: 1050, y: 0, z: 20 },
-        { exit: 2, x: 500, y: 10, z: 0 },
+        { exit: 0, x: 50, y: 0, z: 50, walksTo: null },
+        { exit: 1, x: 1050, y: 0, z: 20, walksTo: null },
+        { exit: 2, x: 500, y: 10, z: 0, walksTo: null },
     ],
 };
 
@@ -554,7 +884,7 @@ describe('the Donkey Kong 64 map (map.ts)', () => {
     });
 
     it('adds corners to a map with fewer than three spawn points', () => {
-        const one = mapToLocation({ id: 'x', name: 'X' }, { ...MAP, exits: [{ exit: 4, x: 50, y: 0, z: 50 }] }).location.map?.layers[0];
+        const one = mapToLocation({ id: 'x', name: 'X' }, { ...MAP, exits: [{ exit: 4, x: 50, y: 0, z: 50, walksTo: null }] }).location.map?.layers[0];
         expect(one?.landmarks.map(l => l.id)).toEqual(['exit-4', 'corner_0', 'corner_1']);
     });
 
@@ -569,7 +899,7 @@ describe('the Donkey Kong 64 map (map.ts)', () => {
 
     it('draws eight bands of height rank low to high, water then ground then hazards in each', () => {
         const surfaces = [flat('floor', 50), flat('hazard', 50), flat('water', 50), ...Array.from({ length: 13 }, (_, i) => flat(i % 2 ? 'water' : 'floor', 100 + i))];
-        const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces, exits: [] });
+        const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces, objects: [], exits: [] });
         expect(d.layers.map(l => [l.fill, l.paths.length])).toEqual([
             [WATER, 1],
             [GROUND_BANDS[0], 1],
@@ -584,7 +914,7 @@ describe('the Donkey Kong 64 map (map.ts)', () => {
 
     it('stays within the drawing schema however the colours interleave', () => {
         const striped = Array.from({ length: 400 }, (_, i) => flat((['floor', 'water', 'hazard'] as const)[i % 3] ?? 'floor', i));
-        const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces: [...striped, ...MAP.surfaces], exits: [] });
+        const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces: [...striped, ...MAP.surfaces], objects: [], exits: [] });
         expect(AssetOutputSchema.safeParse({ kind: 'floorplan', id: 'x', drawing: d }).success).toBe(true);
         expect(d.layers).toHaveLength(25);
     });
@@ -592,7 +922,15 @@ describe('the Donkey Kong 64 map (map.ts)', () => {
     it('frames on the walls too, so a spawn point past every floor but inside a wall stays on the drawing', () => {
         const floor: Surface = { kind: 'floor', corners: [[0, 0, 0], [0, 0, 100], [100, 0, 0]] };
         const wall: Surface = { kind: 'wall', corners: [[0, 0, 0], [0, 0, 500], [0, 100, 500]] };
-        const framed = mapToLocation({ id: 'x', name: 'X' }, { surfaces: [floor, wall], exits: [{ exit: 0, x: 50, y: 0, z: 400 }, { exit: 1, x: 50, y: 0, z: 50 }, { exit: 2, x: 0, y: 0, z: 0 }] }).location.map;
+        const framed = mapToLocation({ id: 'x', name: 'X' }, {
+            surfaces: [floor, wall],
+            objects: [],
+            exits: [
+                { exit: 0, x: 50, y: 0, z: 400, walksTo: null },
+                { exit: 1, x: 50, y: 0, z: 50, walksTo: null },
+                { exit: 2, x: 0, y: 0, z: 0, walksTo: null },
+            ],
+        }).location.map;
         const only = framed?.layers[0];
         if (!framed || !only) throw new Error('no map');
         const p = worldToMapPoint(only, { x: 50, y: 0, z: 400, headingDeg: 0 });
@@ -600,7 +938,29 @@ describe('the Donkey Kong 64 map (map.ts)', () => {
     });
 
     it('refuses a map with only walls', () => {
-        expect(() => mapToLocation({ id: 'x', name: 'X' }, { surfaces: MAP.surfaces.filter(s => s.kind === 'wall'), exits: [] })).toThrow(/x: no floor to draw/);
+        expect(() => mapToLocation({ id: 'x', name: 'X' }, { surfaces: MAP.surfaces.filter(s => s.kind === 'wall'), objects: [], exits: [] })).toThrow(/x: no floor to draw/);
+    });
+
+    it('draws object floors among the map\'s own by height, and frames on them', () => {
+        const walls = MAP.surfaces.filter(s => s.kind === 'wall');
+        /* a platform between the map's two floors in height, far off to the side */
+        const platform = { kind: 'floor' as const, corners: flat('floor', 50, 3000).corners };
+        const withObject = mapToLocation({ id: 'x', name: 'X' }, { surfaces: [flat('floor', 100, 0), flat('floor', 0, 0), ...walls], objects: [platform], exits: [] });
+        expect(withObject.drawing.layers.map(l => [l.fill ?? l.stroke, l.paths.length])).toEqual([
+            [GROUND_BANDS[0], 1],
+            [GROUND_BANDS[1], 1],
+            [GROUND_BANDS[2], 1],
+            ['#e2e8f0', 1],
+        ]);
+        const only = withObject.location.map?.layers[0];
+        if (!only) throw new Error('no layer');
+        /* ranked between them: the middle band, drawn before the higher floor */
+        expect(withObject.drawing.layers[1]?.paths[0]).toMatch(/^M\d{3}/);
+        const p = worldToMapPoint(only, { x: 3100, y: 50, z: 100, headingDeg: 0 });
+        expect(p.u).toBeLessThanOrEqual(withObject.drawing.width);
+        expect(p.u).toBeGreaterThan(withObject.drawing.width * 0.9);
+        /* a map with none of its own floors is a misread, whatever objects it places */
+        expect(() => mapToLocation({ id: 'x', name: 'X' }, { surfaces: walls, objects: [platform], exits: [] })).toThrow(/x: no floor to draw/);
     });
 });
 
@@ -623,10 +983,14 @@ describe('the Donkey Kong 64 extractor', () => {
         expect(() => extractor.buildAsset('map-98', [rom])).toThrow(/no Donkey Kong 64 place map-98/);
         /* a map the enum doesn't name builds as any other: map 0x0C here shares map 0's data */
         const upTo = (entries: readonly Entry[]) => [...entries, ...Array.from({ length: UNNAMED + 1 - entries.length }, (): Entry => ({ redirect: 0 }))];
-        const tables = new Map([...mapTables()].map(([t, entries]) => [t, t === 0x1a ? entries : upTo(entries)]));
-        const header = tables.get(1)?.[0];
-        if (!(header instanceof Uint8Array)) throw new Error('no map file');
-        tables.set(0x1a, [null, words(...Array.from({ length: UNNAMED + 1 }, () => zlib.gunzipSync(header).length))]);
+        /* the maps' tables run up to it; the models' don't, nor the tables of sizes, past the maps' files and setups */
+        const tables = new Map([...mapTables()].map(([t, entries]) => [t, t === 0x1a || t === 4 ? entries : upTo(entries)]));
+        const sizedAsMap0 = (table: number) => {
+            const first = tables.get(table)?.[0];
+            if (!(first instanceof Uint8Array)) throw new Error(`no table ${table} asset 0`);
+            return words(...Array.from({ length: UNNAMED + 1 }, () => zlib.gunzipSync(first).length));
+        };
+        tables.set(0x1a, (tables.get(0x1a) ?? []).map((e, i) => (i === 1 || i === 9 ? sizedAsMap0(i) : e)));
         const unnamed = extractor.buildAsset(`map-0${UNNAMED.toString(16)}`, [romFor(tables)]);
         for (const o of unnamed) expect(AssetOutputSchema.safeParse(o).success).toBe(true);
         expect(unnamed.map(o => o.id)).toEqual(['map-0c', 'map-0c']);
@@ -670,10 +1034,10 @@ describe('the Donkey Kong 64 extractor', () => {
  */
 const ROM_PATH = process.env.DK64_ROM;
 /*
- * Spawn points allowed to have no drawn floor or water under them: the kong arrives on an object
- * (a model's or an actor's floor, which the map's collision doesn't hold; README, Known Gaps).
- * The maps the enum names keep their old cap; over every place, a share no larger than that cap
- * allowed them.
+ * Spawn points allowed to have no drawn floor or water under them. Each must be a walk-in start
+ * (in a doorway past the floor's edge) whose walk ends over a drawn floor, which the test checks;
+ * the caps bound how many there are. The maps the enum names keep their old cap; over every
+ * place, a share no larger than that cap allowed them.
  */
 const MAX_NOTHING_UNDER_NAMED = 10;
 /* our own tolerance for the maps slugged by id, as tight as the named maps' */
@@ -722,7 +1086,7 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
 
     /*
      * The projection check: each spawn point lands inside the drawing, over a drawn floor or water
-     * but for a few that arrive on objects; most stand on it.
+     * but for a few walk-in starts in doorways, and each walk-in ends over one; most stand on it.
      */
     it('puts every spawn point on the drawing, over a drawn floor or water, and most on it', () => {
         let checked = 0;
@@ -730,15 +1094,23 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         let nothingUnder = 0;
         let nothingUnderNamed = 0;
         let nothingUnderById = 0;
+        let walkIns = 0;
         for (const place of MAPPED_MAPS) {
             const m = read(place.id);
+            const drawn = [...m.surfaces, ...m.objects];
             const map = locationOf(built.get(place.slug) ?? []);
             const only = map.layers[0];
             if (!only) throw new Error(`${place.slug}: no layer`);
             for (const e of m.exits) {
                 const p = worldToMapPoint(only, { ...e, headingDeg: 0 });
                 expect([place.slug, p.u > 0 && p.u < map.viewBox[0] && p.v > 0 && p.v < map.viewBox[1]]).toEqual([place.slug, true]);
-                const drops = groundDrops(m.surfaces, e);
+                const drops = groundDrops(drawn, e);
+                /* a walk-in's walk ends over a drawn floor or water; a spawn with nothing under it is a walk-in */
+                if (e.walksTo) {
+                    walkIns++;
+                    expect([place.slug, e.exit, groundDrops(drawn, { x: e.walksTo[0], y: e.y, z: e.walksTo[1] }).length > 0]).toEqual([place.slug, e.exit, true]);
+                }
+                if (drops.length === 0) expect([place.slug, e.exit, e.walksTo !== null]).toEqual([place.slug, e.exit, true]);
                 if (drops.length === 0) nothingUnder++;
                 if (drops.length === 0 && !ID_SLUG.test(place.slug)) nothingUnderNamed++;
                 if (drops.length === 0 && ID_SLUG.test(place.slug)) nothingUnderById++;
@@ -747,10 +1119,33 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
             }
         }
         expect(checked).toBeGreaterThan(300);
+        expect(walkIns).toBeGreaterThan(100);
         expect(nothingUnderNamed).toBeLessThanOrEqual(MAX_NOTHING_UNDER_NAMED);
         expect(nothingUnderById).toBeLessThanOrEqual(MAX_NOTHING_UNDER_BY_ID);
         expect(nothingUnder / checked).toBeLessThanOrEqual(MAX_NOTHING_UNDER_SHARE);
         expect(grounded / checked).toBeGreaterThan(0.8);
+    });
+
+    /*
+     * The object floors' own check: some spawn points stand on a placed model's floor, nearer than
+     * on any floor of the map's own, which only a model placed, turned and scaled where the game
+     * puts it can give.
+     */
+    it('draws object floors, and some spawn points stand on one rather than on the map\'s own floors', () => {
+        let objectFloorCount = 0;
+        let onObjects = 0;
+        for (const place of MAPPED_MAPS) {
+            const m = read(place.id);
+            objectFloorCount += m.objects.length;
+            for (const e of m.exits) {
+                const nearest = (surfaces: readonly Surface[]) => Math.min(...groundDrops(surfaces, e).map(Math.abs));
+                /* on an object's floor: the spawn at or above it (a top face, not an underside), nearer than the map's own */
+                const onTop = groundDrops(m.objects, e).some(dy => dy >= -1 && dy <= ON_GROUND);
+                if (onTop && nearest(m.objects) < nearest(m.surfaces)) onObjects++;
+            }
+        }
+        expect(objectFloorCount).toBeGreaterThan(1000);
+        expect(onObjects).toBeGreaterThan(0);
     });
 });
 

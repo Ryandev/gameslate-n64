@@ -55,6 +55,8 @@ export interface SpawnPoint {
     x: number;
     y: number;
     z: number;
+    /** where a walk-in spawn walks the kong to (x, z), null for one that leaves him at the point */
+    walksTo: readonly [number, number] | null;
 }
 
 /* one stride walks both lists, so both records must be the same size */
@@ -79,6 +81,11 @@ const SURFACE_KINDS: ReadonlyMap<number, FloorSurface['kind']> = new Map([
 ]);
 const SURFACE_COUNT_AT = 3;
 const SPAWN_KINDS: readonly number[] = [C.SPAWN_POINT_PLACE, C.SPAWN_POINT_WAYPOINT_PATH, C.SPAWN_POINT_UNDERWATER];
+/* playerWarpToSpawnPoint's walk-in line, in world units; SpawnPoint.yaw is 255 steps to 4095 of the game's 4096 a turn */
+const WALK_IN_LENGTH = 0x32;
+const SPAWN_YAW_STEPS = 255;
+const ANGLE_STEPS = 4095;
+const TURN_STEPS = 4096;
 
 const viewOf = (b: Uint8Array) => new DataView(b.buffer, b.byteOffset, b.byteLength);
 
@@ -200,7 +207,8 @@ export function readWalls(bytes: Uint8Array, cells: number): Surface[] {
 /**
  * A map's spawn points (asset table 0x17, loaded by playerLoadSpawnerAsset), by exit number. Every
  * kind starts the kong at the point (playerWarpToSpawnPoint): a waypoint-path one then walks him
- * in from it (playerWaypointPathStartLineFromPoint).
+ * in from it, WALK_IN_LENGTH units along its yaw (playerWaypointPathStartLineFromPoint, with
+ * mathSinF and mathCosF as the kong's heading uses them).
  */
 export function readSpawnPoints(bytes: Uint8Array | null): SpawnPoint[] {
     if (!bytes) return [];
@@ -211,11 +219,15 @@ export function readSpawnPoints(bytes: Uint8Array | null): SpawnPoint[] {
         const at = exit * SIZES.SpawnPoint;
         const kind = view.getUint8(at + O['SpawnPoint.spawnKind']);
         if (!SPAWN_KINDS.includes(kind)) throw new Error(`spawn point ${exit} has kind ${kind}, not one playerWarpToSpawnPoint handles`);
+        const [x, z] = [view.getInt16(at + O['SpawnPoint.x']), view.getInt16(at + O['SpawnPoint.z'])];
+        const turn = (Math.trunc((view.getUint8(at + O['SpawnPoint.yaw']) / SPAWN_YAW_STEPS) * ANGLE_STEPS) / TURN_STEPS) * 2 * Math.PI;
         return {
             exit,
-            x: view.getInt16(at + O['SpawnPoint.x']),
+            x,
             y: view.getInt16(at + O['SpawnPoint.y']),
-            z: view.getInt16(at + O['SpawnPoint.z']),
+            z,
+            /* the end is a WaypointNode's s16 x and z, cut toward zero */
+            walksTo: kind === C.SPAWN_POINT_WAYPOINT_PATH ? [Math.trunc(x + Math.sin(turn) * WALK_IN_LENGTH), Math.trunc(z + Math.cos(turn) * WALK_IN_LENGTH)] : null,
         };
     });
 }

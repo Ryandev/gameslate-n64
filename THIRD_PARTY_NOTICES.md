@@ -155,9 +155,15 @@ aren't used. No notice is required; this one records where the code came from. D
 - `plugin/donkey-kong-64/collision.ts`: the map header (`include/map.h`), the floor and wall
   lists as `collisionBuildCellTable` and `collisionInitStaticCache` read them, the floor flags
   of `collisionTestStaticMeshFloor`, the water surfaces of `effectWaterInitNodes`
-  (`include/water.h`) and the spawn points of `playerLoadSpawnerAsset` (`include/actor.h`).
+  (`include/water.h`), and the spawn points of `playerLoadSpawnerAsset` (`include/actor.h`)
+  with the walk-in of `playerWaypointPathStartLineFromPoint`.
 - `plugin/donkey-kong-64/map-reader.ts`: the map load path of `mapLoadLevel`
-  (`src/global/450_main_loop.c`).
+  (`src/global/450_main_loop.c`), the setup and model files included.
+- `plugin/donkey-kong-64/objects.ts`: the placed models of a map's setup as `modelSlotsLoadMap`
+  reads them (`include/model.h`), their collision triangles and placement as
+  `modelSlotBuildTriangleBuffer` builds them (`src/global/36880_model_slot.c`), and the floor test
+  of `collisionTestDynamicActorFloor`. The placement follows the conventions the N64 SDK documents
+  for its `gu` matrix functions; no libultra code is used.
 - `plugin/donkey-kong-64/maps.ts`: the map ids of `enum MapId` (`include/actor.h`), the count of
   `gMapLevelSettings`, and the maps its code singles out (`bonusControllerUpdate`,
   `gfxDrawMapBackground`, `actorScriptedUpdate`), with its emulator survey's notes

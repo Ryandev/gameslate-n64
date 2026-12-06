@@ -5,8 +5,9 @@ import type { DkMapData } from './map-reader.js';
 
 /*
  * A Donkey Kong 64 map, drawn from above (world x right, z down) from its collision
- * (collision.ts): floors, water and hazards shaded by height rank and drawn low to high, so a
- * ledge sits over the ground under it, and walls as lines. A map is one place with no rooms the
+ * (collision.ts) and the floors of the objects it places (objects.ts): floors, water and hazards
+ * shaded by height rank and drawn low to high, so a ledge or a platform sits over the ground
+ * under it, and walls as lines. A map is one place with no rooms the
  * game tells apart, so it is one layer.
  *
  * Heading: a kong at yaw θ (a 12-bit angle, shown in degrees) moves along (sin θ, cos θ) in x/z:
@@ -87,12 +88,17 @@ const exitLandmarks = (map: DkMapData): MapLandmark[] =>
         spoilerFree: true,
     }));
 
-/** A place's floorplan and its location, one layer for the whole map, framed on all its surfaces (walls too, which bound the spawn points). */
+/**
+ * A place's floorplan and its location, one layer for the whole map, framed on all its surfaces
+ * (walls too, which bound the spawn points). Object floors are drawn among the map's own, by height.
+ */
 export function mapToLocation(place: { id: string; name: string }, map: DkMapData): { drawing: FloorplanDrawing; location: DkLocation } {
+    /* the map's own floors, not the objects': a map with none is a misread, however many platforms it places */
     if (!map.surfaces.some(isFloor)) throw new Error(`${place.id}: no floor to draw`);
-    const p = projectionFor(map.surfaces.flatMap(s => s.corners.map(plain)));
+    const surfaces = [...map.surfaces, ...map.objects];
+    const p = projectionFor(surfaces.flatMap(s => s.corners.map(plain)));
     return {
-        drawing: mapToDrawing(p, map.surfaces),
+        drawing: mapToDrawing(p, surfaces),
         location: {
             name: place.name,
             map: {

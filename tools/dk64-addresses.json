@@ -7,7 +7,8 @@
     "common.h",
     "actor.h",
     "map.h",
-    "water.h"
+    "water.h",
+    "model.h"
   ],
   "sourceTypes": [
     {
@@ -21,6 +22,12 @@
       "file": "src/global/70FD0_collision_geometry.c",
       "types": [
         "CollisionStaticTriIn"
+      ]
+    },
+    {
+      "file": "src/global/36880_model_slot.c",
+      "types": [
+        "ModelAssetTri"
       ]
     }
   ],
@@ -114,7 +121,19 @@
     "CollisionStaticTriIn.z1",
     "CollisionStaticTriIn.x2",
     "CollisionStaticTriIn.y2",
-    "CollisionStaticTriIn.z2"
+    "CollisionStaticTriIn.z2",
+    "ModelAssetEntry.x",
+    "ModelAssetEntry.y",
+    "ModelAssetEntry.z",
+    "ModelAssetEntry.scale",
+    "ModelAssetEntry.rotX",
+    "ModelAssetEntry.rotY",
+    "ModelAssetEntry.rotZ",
+    "ModelAssetEntry.modelType",
+    "ModelAssetHeader.modelKind",
+    "ModelAssetHeader.trisOff",
+    "ModelAssetTri.v",
+    "ModelAssetTri.bone"
   ],
   "sizes": [
     "Actor",
@@ -124,7 +143,9 @@
     "SpawnPoint",
     "WaterSurfaceDef",
     "CollisionStaticTri",
-    "CollisionStaticTriIn"
+    "CollisionStaticTriIn",
+    "ModelAssetEntry",
+    "ModelAssetTri"
   ],
   "expectSizes": {
     "Actor": "0x178",
@@ -133,7 +154,9 @@
     "MapFileHeader": "0x74",
     "SpawnPoint": "0xA",
     "WaterSurfaceDef": "0x6C",
-    "CollisionStaticTri": "0x18"
+    "CollisionStaticTri": "0x18",
+    "ModelAssetEntry": "0x30",
+    "ModelAssetTri": "0x18"
   },
   "constants": {
     "GAME_MODE_PLAY": "GAME_MODE_PLAY",
@@ -281,6 +304,8 @@
     "SURFACE_KIND_SOLID": "SURFACE_KIND_SOLID",
     "SURFACE_KIND_WATER": "SURFACE_KIND_WATER",
     "SURFACE_KIND_LETHAL_FLOOR": "SURFACE_KIND_LETHAL_FLOOR",
-    "SURFACE_KIND_DAMAGE_FLOOR": "SURFACE_KIND_DAMAGE_FLOOR"
+    "SURFACE_KIND_DAMAGE_FLOOR": "SURFACE_KIND_DAMAGE_FLOOR",
+    "RENDER_OBJ_MODEL": "RENDER_OBJ_MODEL",
+    "RENDER_OBJ_QUAD": "RENDER_OBJ_QUAD"
   }
 }
