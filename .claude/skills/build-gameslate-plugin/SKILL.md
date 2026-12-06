@@ -344,8 +344,38 @@ Anything with a place to move through, a track or a board still gets one.
 
 - `listAssets(inputs, pick)` must be cheap: name what can be built.
 - `buildAsset(id, inputs)` returns outputs in the SDK's shapes: floorplan, location, nav, mesh
-  (GS3D), image, and notes (the text of one JSON object, written as `notes/<id>.json` for a
-  pack's `localSource`, e.g. `{ file: 'notes/check-notes.json', key: 'collectibleSets.gs' }`).
+  (GS3D), image, notes (the text of one JSON object, written as `notes/<id>.json` for a
+  pack's `localSource`, e.g. `{ file: 'notes/check-notes.json', key: 'collectibleSets.gs' }`),
+  and labels (below).
+
+**Mission titles that are the game's text** (sdk 0.3.31). Commit the catalogue's missions with
+numbered titles (`{ id: 'bob.1', title: 'Star 1', … }`) and have one asset return the real names
+read from the player's files:
+
+```ts
+{ kind: 'labels', id: 'star-names', missions: { 'bob.1': '…', 'bob.2': '…' } }
+```
+
+Keys are the catalogue's mission ids; each title is one line of 1 to 200 characters, at most
+5000 per output. The core writes `labels/<id>.json`, and the daemon puts the labels over the
+titles it serves, so the Missions panel shows them after a build with no change to the pack.
+
+- **For the AI**, name a mission with the context's `missionTitle(id)` (the label, else the
+  committed title), never from a table of names of your own. The core always passes the
+  context; your own tests may not, so default it:
+  `describeState: (state, context = noLabelsContext(catalogue)) => [...]`.
+- **Build label ids and catalogue ids from one table.** Labels naming a mission the pack doesn't
+  have are never applied: the pack serves its committed titles and the app shows a banner naming
+  the labels file and asking for a rebuild.
+- **Renaming or dropping a mission id needs players to rebuild** the game's assets (the cog's
+  Build button). Until they do, their old labels are refused as above. Say so in the release
+  notes.
+- **Labels need a core with sdk 0.3.31 or later** (core 2.3.0 doesn't have them). An older core
+  refuses the whole result of an asset that returns one, maps included, so return labels from
+  an asset of their own, never one that also builds maps or locations.
+- Objective labels of a registry location aren't missions: return them as the `objectives` of a
+  `location` output, which merges over the registry's numbered ones (it replaces the whole list,
+  so carry each objective's difficulty fields too).
 
 Images have a `purpose` (`atlas`, `map`, `icon`, `actor`, which picks the folder) and an `encoding`:
 
@@ -1022,6 +1052,22 @@ the plugin repos) in the same change as the fix. The next game should not have t
 - **Show the HUD's number, not the stored counter.** Read the HUD's draw function: Conker's cash is
   scaled during the lava race and offset in cutscenes, and the "Heist" gap a README named was
   really the race.
+- **Save bits that count across maps need a game-wide index.** DK64's coloured bananas and coins
+  take one bit each in a run that counts every map before this one, so the extractor reads every
+  map's setup once per builder (a build went from 13 s to 60 s). Pin the run against the game's
+  own total (`gModelCountTotal`) in a ROM test.
+- **Bits a game reads as big-endian words are not byte-addressed flags.** DK64's
+  `eepromReadBitfield` takes bit n lowest-first inside a big-endian u32: build the test buffer the
+  way that function reads it, cite the line, and don't test the formula against itself.
+- **Find a packed segment's data member by its one gzip magic, then prove the split** with the
+  members' ISIZE sum against the segment's size (DK64's global data).
+- **A save item as a mission step is its slot bit, not `has`.** Off a file the inventory is `[]`,
+  so `has` reads "not done"; a `{ bit }` on the streamed slot reads unknown.
+- **A pin helper spreads its spec** (`...spec`), never `category: spec.category` by hand, or the
+  pin-categories scan can't see the category (gameslate-n64, 2026-12-06).
+- **A ROM table's length comes from its declared size,** not the gap to the next symbol; check the
+  gap is rows × stride exactly. And give hubs one meaning everywhere: DK64's lobbies are DK Isles
+  for the save grid, so the chips must say so too.
 - **An "exit" node may be where the player arrives, not what sends them on.** Banjo-Kazooie's
   numbered entrance markers are arrival spots; the ways out are separate trigger boxes whose
   destination comes from the warp function table the box's id selects. Read the code that fires
@@ -1380,7 +1426,8 @@ the plugin repos) in the same change as the fix. The next game should not have t
 - **Keep game text out of committed tables.** A builder that copies objective labels from the
   game's language files into a committed table or manifest commits the publisher's text. Commit
   ids only ("Objective 1", or the bank and entry number), and join the real labels by id from a
-  file on the player's PC or an asset extractor. Then grep your hint prose for quoted game strings:
+  file on the player's PC or an asset extractor (a `labels` output for mission titles, a
+  `location` output's `objectives` for a place's objectives: §5). Then grep your hint prose for quoted game strings:
   Perfect Dark's hints quoted an objective verbatim, and MM's objective labels carried the boss
   title cards (2026-12-05).
 - **A floorplan drawing is not an SVG.** It has no text, no fill opacity, and fills and strokes are
