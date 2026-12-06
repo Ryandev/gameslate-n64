@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { AssetOutputSchema, Bytes, declaredPinCategories, LocationMetaSchema, undeclaredPinCategories, type FloorplanDrawing } from '@gameslate/sdk';
+import { AssetOutputSchema, Bytes, evaluate, declaredPinCategories, LocationMetaSchema, undeclaredPinCategories, type FloorplanDrawing } from '@gameslate/sdk';
 import type { GameMemory } from '@gameslate/sdk/plugin';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CONSTANTS as C, OFFSETS, SYMBOLS } from './addresses.js';
@@ -10,7 +10,11 @@ import { PIN_CATEGORIES } from './pin-categories.js';
 import { affine, CELL_DRAW_UNITS, cellKind, cellsPath, DRAWING_SIZE, groundDrawing, HEADING_OFFSET_DEG, HEADING_SIGN, levelToLocation, project } from './map.js';
 import { bodyHarvestSource, directionToDegrees, GAME_ID, LEVELS } from './source.js';
 import { flatLevel, syntheticRom, syntheticTables } from './synthetic-rom.js';
-import { cellAt, GRID_CELLS, heightAt, HEIGHT_WORLD_UNITS, readLevelGround, type LevelGround } from './terrain.js';
+import { cellAt, GRID_CELLS, heightAt, HEIGHT_WORLD_UNITS, readLevel, readLevelGround, type LevelGround } from './terrain.js';
+import { readLevelTables } from './level-tables.js';
+import { MISSION_SETS } from './mission-sets.js';
+import { readMissionMap } from './missions.js';
+import { levelPins } from './pins.js';
 import { readRom } from '../rom.js';
 
 /* the topmost filled layer drawing the point, as row runs M u0 v0 H u1 V v1 H u0 Z; the background if none */
@@ -227,6 +231,37 @@ describe.runIf(ROM_PATH)('a Body Harvest US ROM', () => {
         }
         console.log(`on the ground: ${grounded.join(', ')}; airborne: ${flying.join(', ')}`);
         expect(grounded.length).toBeGreaterThan(0);
+    });
+
+    /* a bit's mission is the stream ordinal: a word that set one past the level's missions would say otherwise */
+    it.runIf(SNAPSHOTS)("sets mission bits only for the level's own missions, and hides the targets of finished ones", () => {
+        const rom = readRom(file(bytes));
+        const frames = fs.readdirSync(SNAPSHOTS ?? '').filter(f => fs.existsSync(path.join(SNAPSHOTS ?? '', f, 'rdram.bin')));
+        const ever = { active: 0, completed: 0, failed: 0 };
+        const targets = new Map<string, string>();
+        for (const frame of frames) {
+            const ram = new Uint8Array(fs.readFileSync(path.join(SNAPSHOTS ?? '', frame, 'rdram.bin')));
+            const state = bodyHarvestSource.createSession(rdramMemory(ram))?.poll();
+            if (!state?.flagSets) continue;
+            const level = [...LEVELS].find(([, id]) => id === state.locationId)?.[0] ?? 0;
+            const { ground: g, tablesAt } = readLevel(rom, level);
+            const tables = readLevelTables(rom, tablesAt);
+            const missions = readMissionMap(tables.missions);
+            for (const [key, set] of Object.entries(MISSION_SETS) as [keyof typeof MISSION_SETS, string][]) {
+                const word = (state.flagSets[set] ?? []).reduce((w, b, i) => w | (b << (i * 8)), 0) >>> 0;
+                expect(word >>> missions.missionCount, `${frame}: ${set} past mission ${missions.missionCount - 1}`).toBe(0);
+                ever[key] |= word;
+            }
+            for (const pin of levelPins(tables, missions, g, state.locationId)) {
+                if (pin.category === PIN_CATEGORIES.missionTargets) targets.set(`${frame} ${pin.label}`, pin.hiddenWhen ? evaluate(pin.hiddenWhen, state) : 'no condition');
+            }
+        }
+        /* WMJ's level-1 replay: eight of Greece's missions completed, none failed; the three with
+         * targets (ordinals 2, 15 and 16) not finished, 16 started at frame 47382 */
+        expect([ever.completed.toString(2), ever.failed, ever.active & (1 << 16)]).toEqual(['11101000000011000001001', 0, 1 << 16]);
+        const results = new Set(targets.values());
+        expect([...results]).toEqual(['unmet']);
+        expect(targets.size).toBe(3 * new Set([...targets.keys()].map(k => k.split(' ')[0])).size);
     });
 });
 

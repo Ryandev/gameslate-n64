@@ -1,6 +1,7 @@
 import { evaluate } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C, OFFSETS, SIZES, SYMBOLS } from './addresses.js';
+import { MISSION_SETS } from './mission-sets.js';
 import { bodyHarvestPack, placeName, statusStrip } from './pack.js';
 import { ALIEN_TYPE_COUNT, bodyHarvestSource, bodyHarvestState, LEVELS, MODES, UNDESCRIBED, type BodyHarvestAlien, type BodyHarvestRaw } from './source.js';
 import { console64 } from '../fake-console.js';
@@ -13,6 +14,7 @@ const raw = (change: Partial<BodyHarvestRaw> = {}): BodyHarvestRaw => ({
     level: C.LEVEL_GREECE,
     vehicle: ADAM,
     aliens: [],
+    missions: null,
     ...change,
 });
 const at = (r: BodyHarvestRaw) => {
@@ -203,6 +205,44 @@ describe('Body Harvest', () => {
         /* past the fake console's 8 MB */
         c.write(SYMBOLS.D_80052B34, 4, 0x80fffff0 | 0);
         expect(() => bodyHarvestSource.createSession(c.memory)?.poll()).toThrow(/D_80052B34 is 0x80fffff0, not a readable VehicleInstance/);
+    });
+
+    it("polls the level's mission words, each its own word, in play and its pauses only", () => {
+        const c = console64('NBHE.0');
+        c.write(SYMBOLS.gameplayMode, 4, C.GAMEPLAY_MODE_NORMAL);
+        c.write(SYMBOLS.currentLevel, 4, C.LEVEL_GREECE);
+        /* bits 0, 9 and 23: a byte each, so a word read the wrong way round or a byte off moves them */
+        c.write(SYMBOLS.D_8004D150, 4, 0x00800000);
+        c.write(SYMBOLS.missionCompleteSet, 4, 0x00000201);
+        c.write(SYMBOLS.missionFailSet, 4, 0x80000004);
+        const sets = {
+            [MISSION_SETS.active]: [0, 0, 0x80, 0],
+            [MISSION_SETS.completed]: [0x01, 0x02, 0, 0],
+            [MISSION_SETS.failed]: [0x04, 0, 0, 0x80],
+        };
+        expect(bodyHarvestSource.createSession(c.memory)?.poll()?.flagSets).toEqual(sets);
+        c.write(SYMBOLS.gameplayMode, 4, C.GAMEPLAY_MODE_PAUSE_MENU);
+        expect(bodyHarvestSource.createSession(c.memory)?.poll()?.flagSets).toEqual(sets);
+        /* loading, cutscenes and the frontend: the words may be the last level's, or not yet set */
+        for (const mode of [C.GAMEPLAY_MODE_LOADING_LEVEL, C.GAMEPLAY_MODE_LEVEL_START_CUTSCENE, C.GAMEPLAY_MODE_END_OF_LEVEL, C.GAMEPLAY_MODE_FRONTEND]) {
+            c.write(SYMBOLS.gameplayMode, 4, mode);
+            expect(bodyHarvestSource.createSession(c.memory)?.poll()?.flagSets, `mode ${mode}`).toBeUndefined();
+        }
+    });
+
+    it("leaves the mission words out where they don't vouch, even when read", () => {
+        const missions = { active: 1, completed: 2, failed: 4 };
+        expect(bodyHarvestState(raw({ missions }), 0).flagSets?.[MISSION_SETS.completed]).toEqual([2, 0, 0, 0]);
+        expect(bodyHarvestState(raw({ mode: C.GAMEPLAY_MODE_LOADING_LEVEL, missions }), 0).flagSets).toBeUndefined();
+        expect(bodyHarvestState(raw({ mode: C.GAMEPLAY_MODE_FRONTEND, missions }), 0).flagSets).toBeUndefined();
+    });
+
+    it("refuses mission words that don't read in a mode that vouches for them", () => {
+        const c = console64('NBHE.0');
+        c.write(SYMBOLS.gameplayMode, 4, C.GAMEPLAY_MODE_NORMAL);
+        c.write(SYMBOLS.currentLevel, 4, C.LEVEL_GREECE);
+        const memory = { ...c.memory, read: (address: bigint, n: number) => (address === BigInt(SYMBOLS.missionFailSet) ? null : c.memory.read(address, n)) };
+        expect(() => bodyHarvestSource.createSession(memory)?.poll()).toThrow(/missionFailSet at 0x8004d158 doesn't read/);
     });
 
     it("refuses alienInstances that don't read in a mode that vouches for them", () => {

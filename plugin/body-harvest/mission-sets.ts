@@ -1,0 +1,32 @@
+import type { Condition } from '@gameslate/sdk';
+
+/*
+ * The level's mission words as flag sets: D_8004D150 (active), missionCompleteSet (D_8004D154) and
+ * missionFailSet (D_8004D158). The game tests mission m as word & (1 << m), m being the mission's
+ * ordinal in its level's stream from 0 (the parser's counter, which also numbers the map entries
+ * the target pins come from). Streamed as the word's bytes from its low end, as the save file
+ * stores them, so mission m is byte m >> 3, mask 1 << (m & 7).
+ */
+
+export const MISSION_SETS = {
+    active: 'missionsActive',
+    completed: 'missionsCompleted',
+    failed: 'missionsFailed',
+} as const;
+
+const BITS_PER_BYTE = 8;
+const WORD_BYTES = 4;
+
+/** A 32-bit mission word as its bytes, low byte first. */
+export function wordToFlagSet(word: number): number[] {
+    return Array.from({ length: WORD_BYTES }, (_, i) => (word >>> (i * BITS_PER_BYTE)) & 0xff);
+}
+
+const missionBit = (set: string, mission: number): Condition => ({
+    bit: { set, index: mission >> 3, mask: 1 << (mission & (BITS_PER_BYTE - 1)) },
+});
+
+/** Mission `mission` (its ordinal from 0) is over: completed or failed. Unknown while the words aren't read. */
+export function missionFinished(mission: number): Condition {
+    return { any: [missionBit(MISSION_SETS.completed, mission), missionBit(MISSION_SETS.failed, mission)] };
+}

@@ -1,5 +1,6 @@
 import type { MapLandmark } from '@gameslate/sdk';
 import type { LevelTables } from './level-tables.js';
+import { missionFinished } from './mission-sets.js';
 import type { MissionMap, MissionObject } from './missions.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import type { Vec3 } from '../topdown.js';
@@ -12,8 +13,8 @@ import { cellAt, CELL_WORLD_UNITS, GRID_CELLS, heightAt, HEIGHT_WORLD_UNITS, typ
  *   later in the story say so in their context;
  * - the signposts, by slot number (their text is the publisher's and stays in the game);
  * - each mission's map entries that have a fixed place (a building or a cell), as "Mission N
- *   target". Vehicles move (slot 0 is Adam's own, which the game rewrites as he plays), so they get
- *   none, like the player and characters.
+ *   target", hidden once its mission is completed or failed. Vehicles move (slot 0 is Adam's
+ *   own, which the game rewrites as he plays), so they get none, like the player and characters.
  * Buildings get no pins of their own: their types have no names, only models.
  */
 
@@ -100,9 +101,11 @@ function missionPins(tables: LevelTables, missions: MissionMap, ground: LevelGro
                 id: `${id}.mission-${entry.mission + 1}-${seen.size}`,
                 label: `Mission ${entry.mission + 1} target`,
                 world,
-                /* no done state is read yet, so not an objective (those feed chat chips and nudges) */
+                /* a place the mission names, not a goal to reach: objectives feed chat chips and nudges */
                 kind: 'poi',
                 category: PIN_CATEGORIES.missionTargets,
+                /* the stream's ordinal is the game's mission id, the bit its words test */
+                hiddenWhen: missionFinished(entry.mission),
             },
         ];
     });

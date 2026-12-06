@@ -1,6 +1,7 @@
 import type { Bytes, EnemyActor, GamePhase, GameState, NpcActor, Position3D } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS, SIZES, SYMBOLS } from './addresses.js';
+import { MISSION_SETS, wordToFlagSet } from './mission-sets.js';
 import type { PlaceId } from './places.js';
 
 /*
@@ -8,7 +9,8 @@ import type { PlaceId } from './places.js';
  * (addresses.ts): the level (currentLevel), what the game is doing (gameplayMode, which the
  * gameplay loop switches on) and the hit points of what Adam is driving or Adam himself
  * (D_80052B34, the active VehicleInstance; typeIndex 0 is Adam on foot), where it is and where it
- * heads, and the aliens and humans in alienInstances (humans are its ALIEN_TYPE_HUMAN entries).
+ * heads, the aliens and humans in alienInstances (humans are its ALIEN_TYPE_HUMAN entries), and
+ * the level's mission words (D_8004D150 active, missionCompleteSet, missionFailSet: mission-sets.ts).
  */
 
 export const GAME_ID = 'body-harvest';
@@ -84,6 +86,13 @@ export interface BodyHarvestAlien {
     z: number;
 }
 
+/** The level's three mission words, a bit per mission. */
+export interface BodyHarvestMissionWords {
+    active: number;
+    completed: number;
+    failed: number;
+}
+
 /** What one poll reads. */
 export interface BodyHarvestRaw {
     mode: number;
@@ -92,6 +101,8 @@ export interface BodyHarvestRaw {
     vehicle: BodyHarvestVehicle | null;
     /** the used alien slots, read only where the vehicle is (in play and its pauses) */
     aliens: BodyHarvestAlien[];
+    /** the mission words, read only in play and its pauses (null elsewhere) */
+    missions: BodyHarvestMissionWords | null;
 }
 
 /* the types the decomp names, as the labels on their dots */
@@ -130,6 +141,14 @@ function placeOf(raw: BodyHarvestRaw): PlaceId {
     return level;
 }
 
+function missionFlagSets(words: BodyHarvestMissionWords): Record<string, number[]> {
+    return {
+        [MISSION_SETS.active]: wordToFlagSet(words.active),
+        [MISSION_SETS.completed]: wordToFlagSet(words.completed),
+        [MISSION_SETS.failed]: wordToFlagSet(words.failed),
+    };
+}
+
 /** A poll's reads in, a GameState out (pure: the tests drive it). */
 export function bodyHarvestState(raw: BodyHarvestRaw, asOf: number): GameState {
     const phase = MODES.get(raw.mode);
@@ -144,6 +163,7 @@ export function bodyHarvestState(raw: BodyHarvestRaw, asOf: number): GameState {
         provenance: { source: 'ram', asOf },
         position: vehicle ? positionOf(vehicle) : null,
         ...(live ? actorsOf(raw.aliens) : {}),
+        ...(live && raw.missions ? { flagSets: missionFlagSets(raw.missions) } : {}),
         inventory: [],
         objectives: {},
         flags: {},
@@ -162,7 +182,7 @@ function readRaw(memory: GameMemory): BodyHarvestRaw | null {
     const pointer = memory.read(BigInt(SYMBOLS.D_80052B34), 4);
     if (!mode || !level || !pointer) return null;
     const at = pointer.readUInt32BE(0);
-    if (!vouchesForVehicle(mode.readInt32BE(0))) return { mode: mode.readInt32BE(0), level: level.readInt32BE(0), vehicle: null, aliens: [] };
+    if (!vouchesForVehicle(mode.readInt32BE(0))) return { mode: mode.readInt32BE(0), level: level.readInt32BE(0), vehicle: null, aliens: [], missions: null };
     let vehicle: BodyHarvestRaw['vehicle'] = null;
     if (at !== 0) {
         const fields = memory.read(BigInt(at), SIZES.VehicleInstance);
@@ -180,7 +200,21 @@ function readRaw(memory: GameMemory): BodyHarvestRaw | null {
     const aliens = memory.read(BigInt(SYMBOLS.alienInstances), ALIEN_SLOTS * SIZES.AlienInstance);
     /* a fixed array in the core's BSS: one that doesn't read is a wrong address */
     if (!aliens) throw new Error(`Body Harvest's alienInstances at 0x${SYMBOLS.alienInstances.toString(16)} doesn't read`);
-    return { mode: mode.readInt32BE(0), level: level.readInt32BE(0), vehicle, aliens: readAliens(aliens) };
+    return { mode: mode.readInt32BE(0), level: level.readInt32BE(0), vehicle, aliens: readAliens(aliens), missions: readMissionWords(memory) };
+}
+
+/*
+ * Read in play and its pauses only, like the vehicle: each new level clears all three before it
+ * loads and its mission parse runs, and the frontend keeps the last level's words.
+ */
+function readMissionWords(memory: GameMemory): BodyHarvestMissionWords {
+    const word = (name: 'D_8004D150' | 'missionCompleteSet' | 'missionFailSet') => {
+        const bytes = memory.read(BigInt(SYMBOLS[name]), 4);
+        /* a fixed word in the core's BSS: one that doesn't read is a wrong address */
+        if (!bytes) throw new Error(`Body Harvest's ${name} at 0x${SYMBOLS[name].toString(16)} doesn't read`);
+        return bytes.readUInt32BE(0);
+    };
+    return { active: word('D_8004D150'), completed: word('missionCompleteSet'), failed: word('missionFailSet') };
 }
 
 function readAliens(bytes: Bytes): BodyHarvestAlien[] {

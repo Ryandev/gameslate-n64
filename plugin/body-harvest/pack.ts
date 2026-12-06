@@ -1,4 +1,5 @@
 import type { GamePack, GameState, StatusStripView } from '@gameslate/sdk';
+import { MISSION_SETS } from './mission-sets.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { PLACES, type PlaceId } from './places.js';
 import { GAME_ID } from './source.js';
@@ -53,7 +54,8 @@ export const bodyHarvestPack: GamePack = {
             { id: 'hitPoints', label: 'Hit points', role: 'health' },
             { id: 'onFoot', label: 'On foot', display: { '0': 'In a vehicle', '1': 'On foot' } },
         ],
-        flagSets: [],
+        /* the mission words (source.ts), which the mission-target pins hide by */
+        flagSets: Object.values(MISSION_SETS),
         inventoryLayouts: [{ kind: 'counters', id: 'adam', title: 'Adam', counters: ['onFoot', 'hitPoints'], hideMissing: true }],
         missions: [],
         collectibles: [],

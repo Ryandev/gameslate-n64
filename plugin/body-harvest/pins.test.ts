@@ -3,6 +3,7 @@ import type { MapLandmark } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { readLevelTables, type LevelTables, type VehicleStart } from './level-tables.js';
 import { DRAWING_SIZE, affine, project } from './map.js';
+import { missionFinished } from './mission-sets.js';
 import { readMissionMap, type MissionMap } from './missions.js';
 import { levelPins, objectPoint, OPENS_LATER } from './pins.js';
 import { LEVELS } from './source.js';
@@ -93,7 +94,7 @@ describe("Body Harvest's pins", () => {
             ['Mission 3 target', 64 * 256, 30 * HEIGHT_WORLD_UNITS, -64 * 256],
         ]);
         expect(new Set(pins.map(p => p.id)).size).toBe(2);
-        /* no done state yet: points of interest, not objectives, and a spoiler */
+        /* places a mission names, not goals: points of interest, not objectives, and a spoiler */
         expect(pins.every(p => p.kind === 'poi' && p.spoilerFree === undefined)).toBe(true);
     });
 
@@ -111,6 +112,8 @@ describe("Body Harvest's pins", () => {
             ['java.mission-1-1', 'Mission 1 target', 700, 64, -700],
             ['java.mission-2-2', 'Mission 2 target', 700, 64, -700],
         ]);
+        /* each hides when its own mission (the stream ordinal, the game's bit) is over */
+        expect(pins.map(p => p.hiddenWhen)).toEqual([missionFinished(0), missionFinished(1)]);
     });
 
     it('refuses a mission object it has no place for, or a point off the height map', () => {

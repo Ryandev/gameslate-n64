@@ -13,6 +13,9 @@ export const SYMBOLS = {
     D_80052B34: 0x80052b34,
     alienInstances: 0x80048198,
     waterLevel: 0x80222a70,
+    D_8004D150: 0x8004d150,
+    missionCompleteSet: 0x8004d154,
+    missionFailSet: 0x8004d158,
 } as const;
 
 export const OFFSETS = {

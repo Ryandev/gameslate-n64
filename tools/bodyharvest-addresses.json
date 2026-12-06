@@ -32,7 +32,10 @@
     "gameplayMode",
     "D_80052B34",
     "alienInstances",
-    "waterLevel"
+    "waterLevel",
+    "D_8004D150",
+    "missionCompleteSet",
+    "missionFailSet"
   ],
   "offsets": [
     "VehicleInstance.typeIndex",
