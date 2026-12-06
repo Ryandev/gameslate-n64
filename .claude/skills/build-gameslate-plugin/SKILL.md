@@ -927,9 +927,19 @@ the plugin repos) in the same change as the fix. The next game should not have t
   so a spoiler can't be hidden. Write it as `PIN_CATEGORIES.<key>` from the game's
   `pin-categories.ts`, which the pack's declarations read too, never as an expression; shared
   builders (`topdown.ts`) set none. `plugin/pin-categories.test.ts` refuses anything else, and a
-  map test checks the built pins' categories. Mark spoilers `shownByDefault: false`. Renaming an
-  id leaves maps built by earlier releases on the old id until the player rebuilds them
-  (gameslate-n64, 2026-12-06).
+  map test checks the built pins' categories. The core checks too: `gameslate-plugin validate`
+  (sdk 0.3.28) fails on registry pins in an undeclared category, and `extract-assets` writes
+  extracted ones but prints each category and exits 1 for pins your current asset code built
+  (pins in maps an earlier release left are reported, and a rebuild replaces them), so run it
+  on a real build before a release. Mark spoilers
+  `shownByDefault: false`. Renaming an id leaves maps built by earlier releases on the old id
+  until the player rebuilds them (gameslate-n64, 2026-12-06).
+- **An "exit" node may be where the player arrives, not what sends them on.** Banjo-Kazooie's
+  numbered entrance markers are arrival spots; the ways out are separate trigger boxes whose
+  destination comes from the warp function table the box's id selects. Read the code that fires
+  the warp before labelling anything. Filter nodes by the game's own test: a node-prop bit can mean
+  the game never tests the node, and such nodes carry ids past the table (BK's bit0, 0x8000,
+  2026-12-06).
 - **Tables loaded back to back: walk them exactly as the loader does.** Body Harvest's
   `loadLevelData` skips 4 bytes after one table and aligns to 16 before the packed blocks; apply
   the loader's own sanity checks (a first byte, a magic word) at each step, and confirm the walk
