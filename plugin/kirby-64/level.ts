@@ -1,6 +1,7 @@
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
+import { givenShards, type K64ShardGiver, type K64ShardSource } from './given-shards.js';
 import { buildRoomPath, type RawPathNode, type RoomPath } from './path.js';
-import type { K64StageSpec } from './stages.js';
+import { STAGES, type K64StageSpec } from './stages.js';
 import type { Rom } from '../rom.js';
 import type { Vec3 } from '../topdown.js';
 
@@ -17,6 +18,8 @@ export const STAGE_TABLE_ROM = 0x0007a1e8;
 const LEVELS_STRIDE = 12;
 const SETUP_BANK = 7;
 const ENTITY_END = 0x99999999;
+/* entity banks that can give a shard: minibosses, helpers (Adeleine), enemy-wave rooms (given-shards.ts) */
+const GIVER_BANKS: ReadonlySet<number> = new Set([1, 7, 8]);
 const MAX_COORD = 25000;
 
 export interface K64Triangle {
@@ -47,8 +50,12 @@ export interface K64ShardPin {
     /** the spawn's `saveToEeprom`: stage ordinal (STAGES) * 3 + the shard's bit in its stage's save byte
      * (the pickup's func_800B9CB4 sets bit `saveIndex % 3`; shards.ts) */
     saveIndex: number;
+    /** placed in the entity list, or spawned when something is done (given-shards.ts) */
+    source: K64ShardSource;
     nodeIndex: number;
     pos: Vec3;
+    /** how far along the room's path from `pos` it appears (enemy waves) */
+    pathOffset: number;
 }
 
 export interface K64Room {
@@ -108,7 +115,7 @@ function parseRoomBlock(
     roomIndex: number,
     areaName: string,
     stageContents: number,
-): K64Room {
+): { room: K64Room; givers: K64ShardGiver[] } {
     const blockLen = blockEnd - blockStart;
     if (blockLen < SIZES['struct LevelHeader']) throw new Error(`${areaName}: level header too short`);
     const colRel = view.getUint32(blockStart + O['struct LevelHeader.collisionHeader']);
@@ -253,8 +260,9 @@ function parseRoomBlock(
         }
     }
 
-    /* 3. Static Entity spawns: Crystal Shards ([3, 7]) and Goal Bonus star ([3, 10]) */
+    /* 3. Static Entity spawns: Crystal Shards ([3, 7]), entities that give one (GIVER_BANKS) and Goal Bonus star ([3, 10]) */
     const shards: K64ShardPin[] = [];
+    const givers: K64ShardGiver[] = [];
     let goalPos: Vec3 | null = null;
     if (entRel > 0 && entRel < blockLen) {
         let eo = blockStart + entRel;
@@ -272,9 +280,13 @@ function parseRoomBlock(
                     if (bankId === 3 && entityId === 7) {
                         shards.push({
                             saveIndex: view.getInt16(eo + O['struct Entity.saveToEeprom']),
+                            source: 'placed',
                             nodeIndex: nodeNum,
                             pos: [ex, ey, ez],
+                            pathOffset: 0,
                         });
+                    } else if (GIVER_BANKS.has(bankId)) {
+                        givers.push({ bankId, entityId, action: bytes[eo + O['struct Entity.action']] ?? 0, nodeIndex: nodeNum, pos: [ex, ey, ez] });
                     } else if (bankId === 3 && entityId === 10 && !goalPos) {
                         goalPos = [ex, ey, ez];
                     }
@@ -288,16 +300,19 @@ function parseRoomBlock(
     const path = buildRoomPath(rawNodes, topDown);
 
     return {
-        roomIndex,
-        areaName: areaName || `Room ${roomIndex + 1}`,
-        stageContents,
-        path,
-        rawNodes,
-        triangles,
-        waterBoxes,
-        doors,
-        shards,
-        goalPos,
+        room: {
+            roomIndex,
+            areaName: areaName || `Room ${roomIndex + 1}`,
+            stageContents,
+            path,
+            rawNodes,
+            triangles,
+            waterBoxes,
+            doors,
+            shards,
+            goalPos,
+        },
+        givers,
     };
 }
 
@@ -312,6 +327,7 @@ export function readK64StageRooms(rom: Rom, spec: K64StageSpec): K64Room[] {
     }
 
     const rooms: K64Room[] = [];
+    const ordinal = STAGES.findIndex(s => s.id === spec.id);
     let roomIndex = 0;
     while (areaRom + SIZES['struct StageArea'] <= rom.bytes.length && roomIndex < 24) {
         const geoA = rom.view.getUint32(areaRom + O['struct StageArea.liGeoBlockA']);
@@ -326,7 +342,9 @@ export function readK64StageRooms(rom: Rom, spec: K64StageSpec): K64Room[] {
         const nameVram = rom.view.getUint32(areaRom + O['struct StageArea.areaName']);
         const areaName = readAscii(rom.bytes, ovl1Rom(nameVram));
         const [start, end] = readBank7MiscRange(rom, miscIdx);
-        rooms.push(parseRoomBlock(rom.view, rom.bytes, start, end, roomIndex, areaName, stageContents));
+        const { room, givers } = parseRoomBlock(rom.view, rom.bytes, start, end, roomIndex, areaName, stageContents);
+        const knots = new Map(room.rawNodes.map(n => [n.index, n.knots]));
+        rooms.push({ ...room, shards: [...room.shards, ...givenShards(rom, ordinal, givers, knots)] });
         roomIndex++;
         areaRom += SIZES['struct StageArea'];
     }

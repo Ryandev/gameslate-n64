@@ -63,7 +63,7 @@ describe('Kirby 64 2.5D path unwrapping, room floorplans & live SOA actors', () 
             ],
             waterBoxes: [{ minX: 40, maxX: 110, minY: -30, maxY: 20 }],
             doors: [{ nodeIndex: 0, pos: [390, 0, 0], destWorld: 0, destLevel: 0, destRoom: 1 }],
-            shards: [{ saveIndex: 1, nodeIndex: 0, pos: [280, 60, 0] }],
+            shards: [{ saveIndex: 1, source: 'placed', nodeIndex: 0, pos: [280, 60, 0], pathOffset: 0 }],
             goalPos: null,
         };
         const room1: K64Room = {
@@ -138,8 +138,8 @@ describe('Kirby 64 2.5D path unwrapping, room floorplans & live SOA actors', () 
             waterBoxes: [],
             doors: [],
             shards: [
-                { saveIndex: 15, nodeIndex: 0, pos: [100, 0, 0] },
-                { saveIndex: 17, nodeIndex: 0, pos: [300, 0, 0] },
+                { saveIndex: 15, source: 'placed', nodeIndex: 0, pos: [100, 0, 0], pathOffset: 0 },
+                { saveIndex: 17, source: 'placed', nodeIndex: 0, pos: [300, 0, 0], pathOffset: 0 },
             ],
             goalPos: null,
         };
@@ -161,6 +161,51 @@ describe('Kirby 64 2.5D path unwrapping, room floorplans & live SOA actors', () 
         for (const set of sets) expect(kirby64Pack.catalogue.flagSets).toContain(set);
     });
 
+    /* the 17 shards the game spawns are pinned where they appear, saying how they're got */
+    it('labels a given shard by how it is got and moves an enemy-wave one along the path', () => {
+        const node = { index: 0, knots: [[0, 0, 0], [400, 0, 0]] as Array<[number, number, number]>, prevNode: null, nextNode: null, isLoop: false };
+        const room: K64Room = {
+            roomIndex: 2,
+            areaName: 'RG',
+            stageContents: 0,
+            path: buildRoomPath([node], false),
+            rawNodes: [node],
+            triangles: [],
+            waterBoxes: [],
+            doors: [],
+            shards: [
+                { saveIndex: 10, source: 'enemies', nodeIndex: 0, pos: [220, 60, 0], pathOffset: -120 },
+                { saveIndex: 9, source: 'miniboss', nodeIndex: 0, pos: [50, 20, 0], pathOffset: 0 },
+                { saveIndex: 11, source: 'adeleine', nodeIndex: 0, pos: [300, 0, 0], pathOffset: 0 },
+            ],
+            goalPos: null,
+        };
+        const spec = K64_STAGE_SPECS.find(s => s.id === 'rock-star-1')!;
+        const map = stageToLocation(spec, [room]).location.map as LocationMapConfig;
+        const pins = map.layers[0]!.landmarks!.filter(p => p.label.startsWith('Crystal Shard'));
+        expect(pins.map(p => [p.label, p.world, p.collectedBy])).toEqual([
+            ['Crystal Shard 2 (beat the enemy waves)', [100, 60, -60], { bit: { set: SHARD_SET, index: 4, mask: 0b010 } }],
+            ['Crystal Shard 1 (miniboss)', [50, 20, -20], { bit: { set: SHARD_SET, index: 4, mask: 0b001 } }],
+            ['Crystal Shard 3 (from Adeleine)', [300, 0, 0], { bit: { set: SHARD_SET, index: 4, mask: 0b100 } }],
+        ]);
+    });
+
+    it('refuses a shard along the path in a top-down room', () => {
+        const room: K64Room = {
+            roomIndex: 0,
+            areaName: 'TOP',
+            stageContents: C.FINAL_BOSS,
+            path: buildRoomPath([], true),
+            rawNodes: [],
+            triangles: [],
+            waterBoxes: [],
+            doors: [],
+            shards: [{ saveIndex: 10, source: 'enemies', nodeIndex: 0, pos: [0, 0, 0], pathOffset: 40 }],
+            goalPos: null,
+        };
+        expect(() => stageToLocation(K64_STAGE_SPECS.find(s => s.id === 'rock-star-1')!, [room])).toThrow(/TOP: a shard along a path/);
+    });
+
     it.each([
         ['no save index', 'pop-star-1', -1, /save index -1 is not a bit/],
         /* Rock Star 3 is shard stage 5: index 18 is Rock Star 4's first shard */
@@ -176,7 +221,7 @@ describe('Kirby 64 2.5D path unwrapping, room floorplans & live SOA actors', () 
             triangles: [],
             waterBoxes: [],
             doors: [],
-            shards: [{ saveIndex, nodeIndex: 0, pos: [100, 0, 0] }],
+            shards: [{ saveIndex, source: 'placed', nodeIndex: 0, pos: [100, 0, 0], pathOffset: 0 }],
             goalPos: null,
         };
         expect(() => stageToLocation(K64_STAGE_SPECS.find(s => s.id === stageId)!, [room])).toThrow(message);
@@ -356,18 +401,35 @@ describe.skipIf(!romPath)('Kirby 64 US ROM stage & room extraction (all 29 stage
         expect(totalRooms).toBe(174);
     });
 
-    /* func_800B9CB4 sets bit saveIndex % 3 of the current stage's byte, so a spawn's index must
-     * fall in its own stage's three (ordinal * 3 + 0..2), once. The other 17 shards aren't placed
-     * Crystal Shard spawns in the rooms' entity lists, so they have no pin; bosses have none */
-    it("numbers every placed shard spawn inside its own stage's three", () => {
-        let placed = 0;
-        for (const spec of K64_STAGE_SPECS) {
-            const indexes = readK64StageRooms(rom, spec).flatMap(r => r.shards.map(s => s.saveIndex));
+    /* func_800B9CB4 sets bit saveIndex % 3 of the current stage's byte, so a shard's index must
+     * fall in its own stage's three, once: 49 placed spawns and 17 the game spawns (given-shards.ts),
+     * all 66; bosses have none */
+    it("numbers every shard inside its own stage's three, each bit once", () => {
+        const all = K64_STAGE_SPECS.flatMap(spec => {
             const ordinal = STAGES.findIndex(s => s.id === spec.id);
-            const outside = indexes.filter(i => Math.floor(i / SHARDS_PER_STAGE) !== ordinal);
-            expect([spec.id, outside, new Set(indexes).size]).toEqual([spec.id, [], indexes.length]);
-            placed += indexes.length;
-        }
-        expect(placed).toBe(49);
+            return readK64StageRooms(rom, spec).flatMap(r => r.shards.map(s => ({ spec: spec.id, ordinal, ...s })));
+        });
+        expect(all.filter(s => Math.floor(s.saveIndex / SHARDS_PER_STAGE) !== s.ordinal)).toEqual([]);
+        expect(all.map(s => s.saveIndex).sort((a, b) => a - b)).toEqual(Array.from({ length: 66 }, (_, i) => i));
+        expect(all.filter(s => s.source === 'placed')).toHaveLength(49);
+        expect(all.filter(s => s.source !== 'placed').map(s => [s.spec, s.source, s.saveIndex])).toEqual([
+            ['pop-star-1', 'miniboss', 2],
+            ['pop-star-2', 'enemies', 4],
+            ['pop-star-2', 'miniboss', 5],
+            ['pop-star-3', 'miniboss', 8],
+            ['rock-star-1', 'enemies', 10],
+            ['rock-star-4', 'adeleine', 19],
+            ['rock-star-4', 'enemies', 20],
+            ['aqua-star-3', 'enemies', 28],
+            ['neo-star-3', 'adeleine', 40],
+            ['shiver-star-1', 'enemies', 46],
+            ['shiver-star-2', 'enemies', 50],
+            ['shiver-star-3', 'enemies', 52],
+            ['shiver-star-3', 'adeleine', 53],
+            ['shiver-star-4', 'enemies', 55],
+            ['ripple-star-1', 'enemies', 58],
+            ['ripple-star-3', 'enemies', 63],
+            ['ripple-star-3', 'enemies', 65],
+        ]);
     });
 });

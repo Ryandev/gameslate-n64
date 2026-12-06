@@ -1,6 +1,7 @@
 import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { CONSTANTS as C } from './addresses.js';
-import type { K64Room, K64Triangle } from './level.js';
+import type { K64ShardSource } from './given-shards.js';
+import type { K64Room, K64ShardPin, K64Triangle } from './level.js';
 import { projectToRoomMap } from './path.js';
 import { shardBit, shardCollectedBy } from './shards.js';
 import { levelId, STAGES, type K64StageSpec } from './stages.js';
@@ -72,6 +73,14 @@ const ABILITY_NAMES: Readonly<Record<number, string>> = {
 
 export type K64Location = LocalManifest['locations'][string];
 
+/* how a pin says the player gets a shard the room doesn't place */
+const SHARD_SOURCE_NOTES: Readonly<Record<K64ShardSource, string>> = {
+    placed: '',
+    enemies: ' (beat the enemy waves)',
+    miniboss: ' (miniboss)',
+    adeleine: ' (from Adeleine)',
+};
+
 interface RoomFit {
     scale: number;
     dx: number;
@@ -87,6 +96,12 @@ const toUv = (f: RoomFit, [x, , z]: Vec3): [number, number] => [x * f.scale + f.
 const rectPath = (x0: number, y0: number, x1: number, y1: number): string =>
     `M${fmt(x0)} ${fmt(y0)}H${fmt(x1)}V${fmt(y1)}H${fmt(x0)}Z`;
 
+function shardMapPoint(room: K64Room, s: K64ShardPin): Vec3 {
+    if (room.path.topDown && s.pathOffset !== 0) throw new Error(`${room.areaName}: a shard along a path in a room without one`);
+    const [along, y, z] = projectToRoomMap(room.path, s.pos[0], s.pos[1], s.pos[2], s.nodeIndex);
+    return [along + s.pathOffset, y, z];
+}
+
 function roomMapPoints(room: K64Room): Vec3[] {
     const pts: Vec3[] = [];
     for (const t of room.triangles) {
@@ -101,7 +116,7 @@ function roomMapPoints(room: K64Room): Vec3[] {
             pts.push(projectToRoomMap(room.path, k[0], k[1], k[2], node.index));
         }
     }
-    for (const s of room.shards) pts.push(projectToRoomMap(room.path, s.pos[0], s.pos[1], s.pos[2], s.nodeIndex));
+    for (const s of room.shards) pts.push(shardMapPoint(room, s));
     if (room.goalPos) pts.push(projectToRoomMap(room.path, room.goalPos[0], room.goalPos[1], room.goalPos[2]));
     return pts;
 }
@@ -383,8 +398,8 @@ function roomLandmarks(spec: K64StageSpec, room: K64Room, totalRooms: number, fi
         const bit = shardBit(s.saveIndex, ordinal);
         pins.push({
             id: `shard-${bit + 1}-${idx}`,
-            label: `Crystal Shard ${bit + 1}`,
-            world: round3(projectToRoomMap(room.path, s.pos[0], s.pos[1], s.pos[2], s.nodeIndex)),
+            label: `Crystal Shard ${bit + 1}${SHARD_SOURCE_NOTES[s.source]}`,
+            world: round3(shardMapPoint(room, s)),
             kind: 'poi',
             spoilerFree: false,
             collectedBy: shardCollectedBy(spec.world, spec.level, bit),
