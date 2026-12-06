@@ -3,17 +3,25 @@ import { CONSTANTS as C } from './addresses.js';
 import { HONEYCOMBS, JIGGIES } from './collectibles.js';
 import { BK_PLACES, getLevel, NOTE_LEVELS } from './maps.js';
 import {
+    CAULDRON_PAIRS,
+    cauldronFlag,
     CHEATO_CODES,
+    cheatoEnteredFlag,
     cheatoFlag,
+    DOOR_OF_GRUNTY_OPEN,
     formFlag,
     FORMS,
     isTransformed,
     JINJO_COLOURS,
     jinjoCounter,
+    LAIR_ROUTES,
+    lairRouteFlag,
     NOTE_DOORS,
     noteDoorFlag,
     PUZZLES,
     puzzleCounter,
+    WORLD_ENTRANCES,
+    worldOpenFlag,
 } from './progress.js';
 import {
     GAME_ID,
@@ -29,9 +37,9 @@ import {
 
 /*
  * What Banjo-Kazooie means to GameSlate: every jiggy and empty honeycomb piece as a mission under
- * its world, each world's 100 notes, the lair's note doors, puzzles and Cheato's codes, the moves
- * learned, and what Banjo carries and which form he is in. Every condition
- * names an id this file or source.ts declares.
+ * its world, each world's 100 notes, the lair's note doors, puzzles, world entrances, switches,
+ * grates and warp cauldrons, Cheato's codes, the moves learned, and what Banjo carries and which
+ * form he is in. Every condition names an id this file or source.ts declares.
  */
 
 /* nine worlds of 100 notes */
@@ -42,10 +50,6 @@ const PIECES_PER_HEALTH = 6;
 const HEALTH_BASE = 5;
 const HEALTH_MAX = 8;
 const HEALTH_CHEAT_MAX = 16;
-/* the most each can be carried, with Cheato's doubling (item_adjustByDiffWithHud) */
-const EGGS_MAX = 200;
-const RED_FEATHERS_MAX = 100;
-const GOLD_FEATHERS_MAX = 20;
 const JINJOS_PER_LEVEL = 5;
 const LOW_HEALTH = 2;
 
@@ -74,6 +78,7 @@ const noteMissions: CatalogueMission[] = NOTE_LEVELS.map(l => ({
 }));
 
 const LAIR = getLevel(C.LEVEL_6_LAIR).name;
+const LAIR_ROUTES_SECTION = `${LAIR}: switches, grates and cauldrons`;
 
 const noteDoorMissions: CatalogueMission[] = NOTE_DOORS.map(d => ({
     id: noteDoorFlag(d),
@@ -98,8 +103,44 @@ const cheatoMissions: CatalogueMission[] = CHEATO_CODES.map(c => ({
     title: `Cheato's code ${c.slug.slice(-1)} (${c.effect})`,
     group: 'side',
     section: LAIR,
-    done: { flag: cheatoFlag(c.slug) },
+    done: { flag: cheatoEnteredFlag(c.slug) },
+    steps: [
+        { id: 'given', label: 'Given by Cheato', done: { flag: cheatoFlag(c.slug) } },
+        { id: 'entered', label: "Entered at Treasure Trove Cove's sandcastle", done: { flag: cheatoEnteredFlag(c.slug) } },
+    ],
 }));
+
+const worldName = (slug: string) => {
+    const puzzle = PUZZLES.find(p => p.slug === slug);
+    if (!puzzle) throw new Error(`Banjo-Kazooie world ${slug} has no puzzle`);
+    return puzzle.name;
+};
+
+const lairMissions: CatalogueMission[] = [
+    {
+        id: 'worlds_open',
+        title: `Open the ${WORLD_ENTRANCES.length} worlds`,
+        group: 'main',
+        section: LAIR,
+        done: { all: WORLD_ENTRANCES.map(w => ({ flag: worldOpenFlag(w.slug) })) },
+        progress: { counter: 'worldsOpen', target: WORLD_ENTRANCES.length },
+        steps: WORLD_ENTRANCES.map(w => ({ id: w.slug, label: worldName(w.slug), done: { flag: worldOpenFlag(w.slug) } })),
+    },
+    { id: DOOR_OF_GRUNTY_OPEN, title: 'Door of Grunty open', group: 'main', section: LAIR, done: { flag: DOOR_OF_GRUNTY_OPEN } },
+    ...LAIR_ROUTES.map(
+        (r): CatalogueMission => ({ id: lairRouteFlag(r.slug), title: r.title, group: 'side', section: LAIR_ROUTES_SECTION, done: { flag: lairRouteFlag(r.slug) } }),
+    ),
+    ...CAULDRON_PAIRS.map(
+        (p, i): CatalogueMission => ({
+            id: `cauldrons_${p.slug}`,
+            title: `Warp cauldrons, pair ${i + 1}`,
+            group: 'side',
+            section: LAIR_ROUTES_SECTION,
+            done: { all: p.progressFlags.map((_, which) => ({ flag: cauldronFlag(p.slug, which) })) },
+            steps: p.progressFlags.map((_, which) => ({ id: `cauldron-${which + 1}`, label: `Cauldron ${which + 1} woken`, done: { flag: cauldronFlag(p.slug, which) } })),
+        }),
+    ),
+];
 
 const transformed = { any: FORMS.filter(isTransformed).map(f => ({ flag: formFlag(f.slug) })) };
 
@@ -134,15 +175,19 @@ export const bkPack: GamePack = {
             { id: 'mumboTokensFound', label: 'Mumbo tokens found', max: MUMBO_TOKEN_COUNT },
             { id: 'noteDoorsOpen', label: 'Note doors open', max: NOTE_DOORS.length },
             { id: 'puzzlesDone', label: 'Puzzles finished', max: PUZZLES.length },
+            { id: 'worldsOpen', label: 'Worlds open', max: WORLD_ENTRANCES.length },
             ...PUZZLES.map(p => ({ id: puzzleCounter(p), label: `${p.name} puzzle`, max: p.pieces })),
             ...NOTE_LEVELS.map(l => ({ id: notesCounter(l.slug), label: `${l.name} notes`, max: NOTES_PER_LEVEL })),
             { id: 'levelNotes', label: 'Notes this visit', max: NOTES_PER_LEVEL },
             { id: 'health', label: 'Honeycombs', role: 'health', max: 'healthMax' },
             { id: 'healthMax', label: 'Honeycomb health', max: HEALTH_CHEAT_MAX },
             { id: 'lives', label: 'Lives' },
-            { id: 'eggs', label: 'Eggs', max: EGGS_MAX },
-            { id: 'redFeathers', label: 'Red feathers', max: RED_FEATHERS_MAX },
-            { id: 'goldFeathers', label: 'Gold feathers', max: GOLD_FEATHERS_MAX },
+            { id: 'eggs', label: 'Eggs', max: 'eggsMax' },
+            { id: 'eggsMax', label: 'Egg capacity' },
+            { id: 'redFeathers', label: 'Red feathers', max: 'redFeathersMax' },
+            { id: 'redFeathersMax', label: 'Red feather capacity' },
+            { id: 'goldFeathers', label: 'Gold feathers', max: 'goldFeathersMax' },
+            { id: 'goldFeathersMax', label: 'Gold feather capacity' },
             { id: 'jinjos', label: 'Jinjos', max: JINJOS_PER_LEVEL },
             ...JINJO_COLOURS.map(j => ({ id: jinjoCounter(j.slug), label: j.label, max: 1 })),
             { id: 'air', label: 'Air' },
@@ -154,11 +199,11 @@ export const bkPack: GamePack = {
             { kind: 'counters', id: 'world', title: 'This world', counters: ['levelNotes', 'jinjos'] },
             { kind: 'counters', id: 'jinjos', title: 'Jinjos found here', counters: JINJO_COLOURS.map(j => jinjoCounter(j.slug)) },
             { kind: 'counters', id: 'progress', title: 'Progress', counters: ['jiggies', 'notes', 'honeycombs', 'mumboTokensFound'] },
-            { kind: 'counters', id: 'lair', title: 'Lair', counters: ['noteDoorsOpen', 'puzzlesDone'] },
+            { kind: 'counters', id: 'lair', title: 'Lair', counters: ['noteDoorsOpen', 'puzzlesDone', 'worldsOpen'] },
             { kind: 'counters', id: 'puzzles', title: 'Puzzle pieces placed', counters: PUZZLES.map(puzzleCounter) },
             { kind: 'slotGrid', id: 'moves', title: 'Moves', columns: 6, slots: MOVES.map(m => m.id) },
         ],
-        missions: [...jiggyMissions, ...honeycombMissions, ...noteMissions, ...noteDoorMissions, ...puzzleMissions, ...cheatoMissions],
+        missions: [...jiggyMissions, ...honeycombMissions, ...noteMissions, ...noteDoorMissions, ...puzzleMissions, ...lairMissions, ...cheatoMissions],
         collectibles: [],
         reference: [
             {
@@ -203,7 +248,9 @@ export const bkPack: GamePack = {
             ...(c.jiggies !== undefined ? [`${c.jiggies} of ${JIGGY_COUNT} jiggies, ${c.notes ?? '?'} of ${NOTE_TOTAL} notes`] : []),
             ...(c.health !== undefined ? [`${c.health} of ${c.healthMax ?? '?'} honeycombs of health, ${c.lives ?? '?'} lives`] : []),
             ...(c.levelNotes !== undefined ? [`${c.levelNotes} notes this visit`] : []),
-            ...(c.noteDoorsOpen !== undefined ? [`${c.noteDoorsOpen} of ${NOTE_DOORS.length} note doors open, ${c.puzzlesDone ?? '?'} of ${PUZZLES.length} puzzles finished`] : []),
+            ...(c.noteDoorsOpen !== undefined
+                ? [`${c.noteDoorsOpen} of ${NOTE_DOORS.length} note doors open, ${c.puzzlesDone ?? '?'} of ${PUZZLES.length} puzzles finished, ${c.worldsOpen ?? '?'} of ${WORLD_ENTRANCES.length} worlds open`]
+                : []),
             ...FORMS.filter(f => isTransformed(f) && state.flags?.[formFlag(f.slug)] === true).map(f => `Banjo is ${f.label}`),
         ];
     },

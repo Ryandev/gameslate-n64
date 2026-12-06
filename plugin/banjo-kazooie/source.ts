@@ -5,8 +5,15 @@ import { CONSTANTS as C, SYMBOLS as S } from './addresses.js';
 import { HONEYCOMBS, JIGGIES } from './collectibles.js';
 import { NOTE_LEVELS, placeByMapId, type BkPlace } from './maps.js';
 import {
+    CAULDRON_PAIRS,
+    cauldronFlag,
     CHEATO_CODES,
+    cheatoEnteredFlag,
     cheatoFlag,
+    DOOR_OF_GRUNTY_FLAG,
+    DOOR_OF_GRUNTY_OPEN,
+    LAIR_ROUTES,
+    lairRouteFlag,
     formFlag,
     FORMS,
     getForm,
@@ -19,6 +26,8 @@ import {
     PUZZLES,
     puzzleCounter,
     puzzlePiecesPlaced,
+    WORLD_ENTRANCES,
+    worldOpenFlag,
 } from './progress.js';
 
 /*
@@ -163,13 +172,25 @@ function placeOf(raw: BkScene): BkPlace | undefined {
     return place;
 }
 
-/** The save's flags: every jiggy and honeycomb piece, note door and Cheato code. */
+/** The save's flags: every jiggy and honeycomb piece, and the lair's doors, routes and Cheato codes. */
 export function saveFlags(raw: BkRaw): Record<string, boolean> {
     const flags: Record<string, boolean> = {};
     for (const j of JIGGIES) flags[jiggyFlag(j.slug)] = scoreBit(raw.jiggies, j.id);
     for (const h of HONEYCOMBS) flags[honeycombFlag(h.slug)] = scoreBit(raw.honeycombs, h.id);
-    for (const d of NOTE_DOORS) flags[noteDoorFlag(d)] = progressBit(raw.progressFlags, d.progressFlag);
-    for (const c of CHEATO_CODES) flags[cheatoFlag(c.slug)] = progressBit(raw.progressFlags, c.progressFlag);
+    return { ...flags, ...lairFlags(raw.progressFlags) };
+}
+
+/** The lair's progress bits: note doors, world entrances, routes, warp cauldrons and Cheato's codes. */
+function lairFlags(bits: Uint8Array): Record<string, boolean> {
+    const flags: Record<string, boolean> = { [DOOR_OF_GRUNTY_OPEN]: progressBit(bits, DOOR_OF_GRUNTY_FLAG) };
+    for (const d of NOTE_DOORS) flags[noteDoorFlag(d)] = progressBit(bits, d.progressFlag);
+    for (const w of WORLD_ENTRANCES) flags[worldOpenFlag(w.slug)] = progressBit(bits, w.progressFlag);
+    for (const r of LAIR_ROUTES) flags[lairRouteFlag(r.slug)] = progressBit(bits, r.progressFlag);
+    for (const p of CAULDRON_PAIRS) p.progressFlags.forEach((bit, i) => (flags[cauldronFlag(p.slug, i)] = progressBit(bits, bit)));
+    for (const c of CHEATO_CODES) {
+        flags[cheatoFlag(c.slug)] = progressBit(bits, c.progressFlag);
+        flags[cheatoEnteredFlag(c.slug)] = progressBit(bits, c.enteredFlag);
+    }
     return flags;
 }
 
@@ -184,7 +205,9 @@ export function saveCounters(raw: BkRaw): Record<string, number> {
         notes: NOTE_LEVELS.reduce((sum, l) => sum + noteScore(raw, l.id), 0),
         noteDoorsOpen: NOTE_DOORS.filter(d => progressBit(raw.progressFlags, d.progressFlag)).length,
         puzzlesDone: PUZZLES.filter(p => puzzlePiecesPlaced(raw.progressFlags, p) === p.pieces).length,
+        worldsOpen: WORLD_ENTRANCES.filter(w => progressBit(raw.progressFlags, w.progressFlag)).length,
     };
+    for (const c of CHEATO_CODES) counters[c.capacityCounter] = progressBit(raw.progressFlags, c.enteredFlag) ? c.capacity * 2 : c.capacity;
     for (const level of NOTE_LEVELS) counters[notesCounter(level.slug)] = noteScore(raw, level.id);
     for (const p of PUZZLES) counters[puzzleCounter(p)] = puzzlePiecesPlaced(raw.progressFlags, p);
     return counters;

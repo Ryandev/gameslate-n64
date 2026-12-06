@@ -93,13 +93,118 @@ export function puzzlePiecesPlaced(bytes: Uint8Array, p: BkPuzzle): number {
 
 /*
  * The codes Cheato gives in the lair (cheato.c sets FILEPROG_AD_CHEATO_BLUEEGGS_UNLOCKED + page),
- * named by number and by what each doubles (item_adjustByDiffWithHud, code_BEF20.c: eggs 100 to
- * 200, red feathers 50 to 100, gold feathers 10 to 20). The code words are the game's text.
+ * and the same code entered at Treasure Trove Cove's sandcastle (castle.c, through
+ * showProgressFlagDialog, sets FILEPROG_BE_CHEATO_BLUEEGGS + code - 1), which is what doubles the
+ * capacity: item_adjustByDiffWithHud (code_BEF20.c) caps eggs at 200 rather than 100, red feathers
+ * at 100 rather than 50 and gold feathers at 20 rather than 10 while the entered bit is set. Named
+ * by number and by what each doubles; the code words are the game's text.
  */
-export const CHEATO_CODES: ReadonlyArray<{ slug: string; effect: string; progressFlag: number }> = [
-    { slug: 'code-1', effect: 'egg capacity', progressFlag: C.FILEPROG_AD_CHEATO_BLUEEGGS_UNLOCKED },
-    { slug: 'code-2', effect: 'red feather capacity', progressFlag: C.FILEPROG_AE_CHEATO_REDFEATHERS_UNLOCKED },
-    { slug: 'code-3', effect: 'gold feather capacity', progressFlag: C.FILEPROG_AF_CHEATO_GOLDFEATHERS_UNLOCKED },
+export interface BkCheatoCode {
+    slug: string;
+    effect: string;
+    /** given by Cheato */
+    progressFlag: number;
+    /** entered at the sandcastle */
+    enteredFlag: number;
+    /** the counter holding what the item can be carried up to: `capacity`, doubled once entered */
+    capacityCounter: string;
+    capacity: number;
+}
+
+export const CHEATO_CODES: readonly BkCheatoCode[] = [
+    {
+        slug: 'code-1',
+        effect: 'egg capacity',
+        progressFlag: C.FILEPROG_AD_CHEATO_BLUEEGGS_UNLOCKED,
+        enteredFlag: C.FILEPROG_BE_CHEATO_BLUEEGGS,
+        capacityCounter: 'eggsMax',
+        capacity: 100,
+    },
+    {
+        slug: 'code-2',
+        effect: 'red feather capacity',
+        progressFlag: C.FILEPROG_AE_CHEATO_REDFEATHERS_UNLOCKED,
+        enteredFlag: C.FILEPROG_BF_CHEATO_REDFEATHERS,
+        capacityCounter: 'redFeathersMax',
+        capacity: 50,
+    },
+    {
+        slug: 'code-3',
+        effect: 'gold feather capacity',
+        progressFlag: C.FILEPROG_AF_CHEATO_GOLDFEATHERS_UNLOCKED,
+        enteredFlag: C.FILEPROG_C0_CHEATO_GOLDFEATHERS,
+        capacityCounter: 'goldFeathersMax',
+        capacity: 10,
+    },
+];
+
+/*
+ * Each world's entrance, open for good: when a lobby loads with the world's picture finished,
+ * its entrance actor sets FILEPROG_31_MM_OPEN + world (lairspawnqueue.c, the entrance doors'
+ * case of each ACTOR_2xx_*_ENTRANCE), after the opening cutscene. The sandcastle's world cheats
+ * set the same bits (castle.c). In PUZZLES' order, which is the bits' order.
+ */
+export const WORLD_ENTRANCES: ReadonlyArray<{ slug: string; progressFlag: number }> = [
+    { slug: 'mm', progressFlag: C.FILEPROG_31_MM_OPEN },
+    { slug: 'ttc', progressFlag: C.FILEPROG_32_TTC_OPEN },
+    { slug: 'cc', progressFlag: C.FILEPROG_33_CC_OPEN },
+    { slug: 'bgs', progressFlag: C.FILEPROG_34_BGS_OPEN },
+    { slug: 'fp', progressFlag: C.FILEPROG_35_FP_OPEN },
+    { slug: 'gv', progressFlag: C.FILEPROG_36_GV_OPEN },
+    { slug: 'mmm', progressFlag: C.FILEPROG_37_MMM_OPEN },
+    { slug: 'rbb', progressFlag: C.FILEPROG_38_RBB_OPEN },
+    { slug: 'ccw', progressFlag: C.FILEPROG_39_CCW_OPEN },
+];
+
+/*
+ * What Banjo opens in the lair that changes the way through it, each a save bit that stays set,
+ * labelled from where the game sets it: a switch's cutscene (lairspawnqueue.c's grates and pipes;
+ * the water and jump-pad switches through func_802D6114 once their cutscene's map change ends,
+ * marker.c), a breakable object (code_4C020_breakableObjectSfx), or the crypt's lid and gate.
+ * The third water switch's level (FILEPROG_27) drains after 30 seconds or on leaving its rooms
+ * (func_802D5260), so it isn't progress.
+ */
+export const LAIR_ROUTES: ReadonlyArray<{ slug: string; title: string; progressFlag: number }> = [
+    { slug: 'grate-bgs-puzzle', title: 'Grate to the Bubblegloop Swamp puzzle opened', progressFlag: C.FILEPROG_1E_LAIR_GRATE_TO_BGS_PUZZLE_OPEN },
+    { slug: 'cc-pipe-1', title: "Clanker's Cavern lobby pipe 1 raised", progressFlag: C.FILEPROG_1F_CC_LOBBY_PIPE_1_RAISED },
+    { slug: 'cc-pipe-2', title: "Clanker's Cavern lobby pipe 2 raised", progressFlag: C.FILEPROG_20_CC_LOBBY_PIPE_2_RAISED },
+    { slug: 'cc-pipe-3', title: "Clanker's Cavern lobby pipe 3 raised", progressFlag: C.FILEPROG_21_CC_LOBBY_PIPE_3_RAISED },
+    { slug: 'water-level-1', title: 'Lair water raised by the first switch', progressFlag: C.FILEPROG_23_LAIR_WATER_LEVEL_1 },
+    { slug: 'water-level-2', title: 'Lair water raised by the second switch', progressFlag: C.FILEPROG_25_LAIR_WATER_LEVEL_2 },
+    { slug: 'grate-water-switch-3', title: 'Grate to the third water switch broken', progressFlag: C.FILEPROG_CD_GRATE_TO_WATER_SWITCH_3_OPEN },
+    { slug: 'grate-rbb-puzzle', title: 'Grate to the Rusty Bucket Bay puzzle broken', progressFlag: C.FILEPROG_C2_GRATE_TO_RBB_PUZZLE_OPEN },
+    { slug: 'grate-mmm-puzzle', title: 'Grate between the Mad Monster Mansion and Rusty Bucket Bay puzzles broken', progressFlag: C.FILEPROG_CE_GRATE_TO_MMM_PUZZLE_OPEN },
+    { slug: 'ccw-podium', title: 'Click Clock Wood puzzle podium raised', progressFlag: C.FILEPROG_54_CCW_PUZZLE_PODIUM_ACTIVE },
+    { slug: 'shock-jump-pad', title: 'Shock jump pad switched on', progressFlag: C.FILEPROG_C7_LAIR_JUMP_PAD_ACTIVE },
+    { slug: 'wall-wading-boots', title: 'Brick wall to the wading boots broken', progressFlag: C.FILEPROG_C8_LAIR_BRICKWALL_TO_WADINGBOOTS_BROKEN },
+    { slug: 'wall-shock-jump-pad', title: 'Brick wall to the shock jump pad broken', progressFlag: C.FILEPROG_C9_LAIR_BRICKWALL_TO_SHOCKJUMP_PAD_BROKEN },
+    { slug: 'cobweb-flight-pad', title: 'Cobweb over the flight pad broken', progressFlag: C.FILEPROG_CB_LAIR_COBWEB_OVER_FLIGHTPAD_BROKEN },
+    { slug: 'cobweb-green-cauldron', title: 'Cobweb over the green cauldron broken', progressFlag: C.FILEPROG_CC_LAIR_COBWEB_OVER_GREEN_CAULDRON_BROKEN },
+    { slug: 'cobweb-wall-cauldron', title: 'Cobweb wall before a warp cauldron broken', progressFlag: C.FILEPROG_CA_COBWEB_BLOCKING_PURPLE_CAULDRON_BROKEN },
+    { slug: 'ice-ball-cheato', title: 'Ice ball in front of Cheato broken', progressFlag: C.FILEPROG_C3_ICE_BALL_TO_CHEATO_BROKEN },
+    { slug: 'crypt-gate', title: 'Crypt gate broken', progressFlag: C.FILEPROG_A5_LAIR_CRYPT_GATE_OPEN },
+    { slug: 'crypt-coffin', title: 'Crypt coffin lid opened', progressFlag: C.FILEPROG_9E_CRYPT_COFFIN_LID_OPEN },
+];
+
+/*
+ * The Door of Grunty, open for good: its door actor sets FILEPROG_E2 when its map loads with the
+ * picture finished (lairspawnqueue.c), and the picture's cutscene sets it directly
+ * (func_802D5178, code_4C020.c).
+ */
+export const DOOR_OF_GRUNTY_FLAG = C.FILEPROG_E2_DOOR_OF_GRUNTY_OPEN;
+
+/*
+ * The warp cauldrons, two to a pair: each sets FILEPROG_49 + (its setup field - 1) once Banjo
+ * wakes it (cauldron.c, chWarpCauldron_getFileProgressFlagIndex), and one warps to its partner
+ * (field - 1 xor 1) only once that one is awake too (marker.c). The fourth pair's bits
+ * (FILEPROG_4F, FILEPROG_50) are named unused in the decomp. Pairs are numbered, not coloured:
+ * the enum's colour names haven't been checked against the game.
+ */
+export const CAULDRON_PAIRS: ReadonlyArray<{ slug: string; progressFlags: readonly [number, number] }> = [
+    { slug: 'pair-1', progressFlags: [C.FILEPROG_49_PINK_CAULDRON_1_ACTIVE, C.FILEPROG_4A_PINK_CAULDRON_2_ACTIVE] },
+    { slug: 'pair-2', progressFlags: [C.FILEPROG_4B_GREEN_CAULDRON_1_ACTIVE, C.FILEPROG_4C_GREEN_CAULDRON_2_ACTIVE] },
+    { slug: 'pair-3', progressFlags: [C.FILEPROG_4D_RED_CAULDRON_1_ACTIVE, C.FILEPROG_4E_RED_CAULDRON_2_ACTIVE] },
+    { slug: 'pair-4', progressFlags: [C.FILEPROG_51_YELLOW_CAULDRON_1_ACTIVE, C.FILEPROG_52_YELLOW_CAULDRON_2_ACTIVE] },
 ];
 
 /* the colours' mask when all five are found (jinjo.c tests for it) */
@@ -144,5 +249,10 @@ export function getForm(id: number) {
 export const noteDoorFlag = (d: BkNoteDoor) => `note_door_${d.notes}`;
 export const puzzleCounter = (p: BkPuzzle) => `puzzle_${p.slug}`;
 export const cheatoFlag = (slug: string) => `cheato_${slug}`;
+export const cheatoEnteredFlag = (slug: string) => `cheato_entered_${slug}`;
+export const worldOpenFlag = (slug: string) => `world_open_${slug}`;
+export const lairRouteFlag = (slug: string) => `lair_${slug}`;
+export const cauldronFlag = (pair: string, which: number) => `cauldron_${pair}_${which + 1}`;
+export const DOOR_OF_GRUNTY_OPEN = 'door_of_grunty_open';
 export const formFlag = (slug: string) => `form_${slug}`;
 export const jinjoCounter = (slug: string) => `jinjo_${slug}`;

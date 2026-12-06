@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C } from './addresses.js';
-import { FORMS, getForm, JINJO_COLOURS, NOTE_DOORS, progressBit, progressBits, PUZZLES, puzzlePiecesPlaced } from './progress.js';
+import {
+    CAULDRON_PAIRS,
+    CHEATO_CODES,
+    FORMS,
+    getForm,
+    JINJO_COLOURS,
+    LAIR_ROUTES,
+    NOTE_DOORS,
+    progressBit,
+    progressBits,
+    PUZZLES,
+    puzzlePiecesPlaced,
+    WORLD_ENTRANCES,
+} from './progress.js';
 
 const PROGRESS_BYTES = 0x25;
 
@@ -60,6 +73,34 @@ describe('Banjo-Kazooie lair tables', () => {
         if (!cc) throw new Error('no CC puzzle');
         expect(puzzlePiecesPlaced(withProgress([0x60, 0x62]), cc)).toBe(5);
         expect(() => puzzlePiecesPlaced(withProgress([0x61, 0x62]), cc)).toThrow(/Clanker's Cavern puzzle holds 6 of 5 pieces/);
+    });
+
+    it("opens each world's entrance with the bit after the last, in its picture's order", () => {
+        expect(WORLD_ENTRANCES.map(w => w.slug)).toEqual(PUZZLES.slice(0, 9).map(p => p.slug));
+        expect(WORLD_ENTRANCES.map(w => w.progressFlag)).toEqual(WORLD_ENTRANCES.map((_, i) => C.FILEPROG_31_MM_OPEN + i));
+        expect(C.FILEPROG_39_CCW_OPEN + 1).toBe(C.FILEPROG_3A_NOTE_DOOR_50_OPEN);
+    });
+
+    it("enters Cheato's codes at FILEPROG_BE on, doubling 100 eggs, 50 red and 10 gold feathers", () => {
+        expect(CHEATO_CODES.map(c => c.enteredFlag)).toEqual([C.FILEPROG_BE_CHEATO_BLUEEGGS, C.FILEPROG_BE_CHEATO_BLUEEGGS + 1, C.FILEPROG_BE_CHEATO_BLUEEGGS + 2]);
+        expect(CHEATO_CODES.map(c => [c.capacityCounter, c.capacity])).toEqual([
+            ['eggsMax', 100],
+            ['redFeathersMax', 50],
+            ['goldFeathersMax', 10],
+        ]);
+    });
+
+    it('pairs each warp cauldron with its partner (setup field - 1, xor 1), less the unused fourth pair', () => {
+        for (const p of CAULDRON_PAIRS) {
+            const [a, b] = p.progressFlags.map(f => f - C.FILEPROG_49_PINK_CAULDRON_1_ACTIVE);
+            expect(a !== undefined && (a ^ 1) === b && a % 2 === 0).toBe(true);
+        }
+        expect(CAULDRON_PAIRS.flatMap(p => p.progressFlags)).toEqual([0x49, 0x4a, 0x4b, 0x4c, 0x4d, 0x4e, 0x51, 0x52]);
+    });
+
+    it('gives each lair route its own bit and id', () => {
+        expect(new Set(LAIR_ROUTES.map(r => r.progressFlag)).size).toBe(LAIR_ROUTES.length);
+        expect(new Set(LAIR_ROUTES.map(r => r.slug)).size).toBe(LAIR_ROUTES.length);
     });
 
     it("gives each Jinjo colour the bit the game's shift lands on", () => {

@@ -107,8 +107,105 @@ describe('Banjo-Kazooie lair progress', () => {
         [C.FILEPROG_AD_CHEATO_BLUEEGGS_UNLOCKED, 'cheato_code-1'],
         [C.FILEPROG_AE_CHEATO_REDFEATHERS_UNLOCKED, 'cheato_code-2'],
         [C.FILEPROG_AF_CHEATO_GOLDFEATHERS_UNLOCKED, 'cheato_code-3'],
+        [C.FILEPROG_BE_CHEATO_BLUEEGGS, 'cheato_entered_code-1'],
+        [C.FILEPROG_BF_CHEATO_REDFEATHERS, 'cheato_entered_code-2'],
+        [C.FILEPROG_C0_CHEATO_GOLDFEATHERS, 'cheato_entered_code-3'],
+        [C.FILEPROG_31_MM_OPEN, 'world_open_mm'],
+        [C.FILEPROG_32_TTC_OPEN, 'world_open_ttc'],
+        [C.FILEPROG_33_CC_OPEN, 'world_open_cc'],
+        [C.FILEPROG_34_BGS_OPEN, 'world_open_bgs'],
+        [C.FILEPROG_35_FP_OPEN, 'world_open_fp'],
+        [C.FILEPROG_36_GV_OPEN, 'world_open_gv'],
+        [C.FILEPROG_37_MMM_OPEN, 'world_open_mmm'],
+        [C.FILEPROG_38_RBB_OPEN, 'world_open_rbb'],
+        [C.FILEPROG_39_CCW_OPEN, 'world_open_ccw'],
+        [C.FILEPROG_E2_DOOR_OF_GRUNTY_OPEN, 'door_of_grunty_open'],
+        [C.FILEPROG_1E_LAIR_GRATE_TO_BGS_PUZZLE_OPEN, 'lair_grate-bgs-puzzle'],
+        [C.FILEPROG_1F_CC_LOBBY_PIPE_1_RAISED, 'lair_cc-pipe-1'],
+        [C.FILEPROG_20_CC_LOBBY_PIPE_2_RAISED, 'lair_cc-pipe-2'],
+        [C.FILEPROG_21_CC_LOBBY_PIPE_3_RAISED, 'lair_cc-pipe-3'],
+        [C.FILEPROG_23_LAIR_WATER_LEVEL_1, 'lair_water-level-1'],
+        [C.FILEPROG_25_LAIR_WATER_LEVEL_2, 'lair_water-level-2'],
+        [C.FILEPROG_CD_GRATE_TO_WATER_SWITCH_3_OPEN, 'lair_grate-water-switch-3'],
+        [C.FILEPROG_C2_GRATE_TO_RBB_PUZZLE_OPEN, 'lair_grate-rbb-puzzle'],
+        [C.FILEPROG_CE_GRATE_TO_MMM_PUZZLE_OPEN, 'lair_grate-mmm-puzzle'],
+        [C.FILEPROG_54_CCW_PUZZLE_PODIUM_ACTIVE, 'lair_ccw-podium'],
+        [C.FILEPROG_C7_LAIR_JUMP_PAD_ACTIVE, 'lair_shock-jump-pad'],
+        [C.FILEPROG_C8_LAIR_BRICKWALL_TO_WADINGBOOTS_BROKEN, 'lair_wall-wading-boots'],
+        [C.FILEPROG_C9_LAIR_BRICKWALL_TO_SHOCKJUMP_PAD_BROKEN, 'lair_wall-shock-jump-pad'],
+        [C.FILEPROG_CB_LAIR_COBWEB_OVER_FLIGHTPAD_BROKEN, 'lair_cobweb-flight-pad'],
+        [C.FILEPROG_CC_LAIR_COBWEB_OVER_GREEN_CAULDRON_BROKEN, 'lair_cobweb-green-cauldron'],
+        [C.FILEPROG_CA_COBWEB_BLOCKING_PURPLE_CAULDRON_BROKEN, 'lair_cobweb-wall-cauldron'],
+        [C.FILEPROG_C3_ICE_BALL_TO_CHEATO_BROKEN, 'lair_ice-ball-cheato'],
+        [C.FILEPROG_A5_LAIR_CRYPT_GATE_OPEN, 'lair_crypt-gate'],
+        [C.FILEPROG_9E_CRYPT_COFFIN_LID_OPEN, 'lair_crypt-coffin'],
+        [C.FILEPROG_49_PINK_CAULDRON_1_ACTIVE, 'cauldron_pair-1_1'],
+        [C.FILEPROG_4A_PINK_CAULDRON_2_ACTIVE, 'cauldron_pair-1_2'],
+        [C.FILEPROG_4B_GREEN_CAULDRON_1_ACTIVE, 'cauldron_pair-2_1'],
+        [C.FILEPROG_4C_GREEN_CAULDRON_2_ACTIVE, 'cauldron_pair-2_2'],
+        [C.FILEPROG_4D_RED_CAULDRON_1_ACTIVE, 'cauldron_pair-3_1'],
+        [C.FILEPROG_4E_RED_CAULDRON_2_ACTIVE, 'cauldron_pair-3_2'],
+        [C.FILEPROG_51_YELLOW_CAULDRON_1_ACTIVE, 'cauldron_pair-4_1'],
+        [C.FILEPROG_52_YELLOW_CAULDRON_2_ACTIVE, 'cauldron_pair-4_2'],
+        /* the third water switch's level, which drains; a world's opening cutscene seen; the unused cauldrons */
+        [0x27, undefined],
+        [0x28, undefined],
+        [0x4f, undefined],
+        [0x50, undefined],
     ])('reads progress bit %i as %s, and nothing else', (bit, flag) => {
-        expect(opened({ ...RAW, progressFlags: withProgress([bit]) })).toEqual([flag]);
+        expect(opened({ ...RAW, progressFlags: withProgress([bit]) })).toEqual(flag === undefined ? [] : [flag]);
+    });
+
+    const missionStatus = (id: string, bits: readonly number[], scene: Partial<BkRaw> = {}) => {
+        const mission = bkPack.catalogue.missions.find(m => m.id === id);
+        if (!mission) throw new Error(`no mission ${id}`);
+        return evaluate(mission.done, bkState({ ...RAW, ...scene, progressFlags: withProgress(bits) }, 0));
+    };
+    const ALL_WORLDS = [0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39];
+
+    it.each([
+        ['no world', [], 0, 'unmet'],
+        ["Mumbo's Mountain's puzzle finished, its entrance not yet open", [C.FILEPROG_5D_MM_PUZZLE_PIECES_PLACED], 0, 'unmet'],
+        ['eight worlds', ALL_WORLDS.slice(0, 8), 8, 'unmet'],
+        ['eight worlds and the bit after them (a note door)', [...ALL_WORLDS.slice(0, 8), C.FILEPROG_3A_NOTE_DOOR_50_OPEN], 8, 'unmet'],
+        ['all nine', ALL_WORLDS, 9, 'met'],
+    ])('opens the worlds with %s: %i open, the mission %s', (_, bits, open, status) => {
+        expect(saveCounters({ ...RAW, progressFlags: withProgress(bits) }).worldsOpen).toBe(open);
+        expect(missionStatus('worlds_open', bits)).toBe(status);
+    });
+
+    it.each([
+        ['neither cauldron woken', [], 'unmet'],
+        ['one cauldron woken', [C.FILEPROG_4B_GREEN_CAULDRON_1_ACTIVE], 'unmet'],
+        ['its partner woken', [C.FILEPROG_4C_GREEN_CAULDRON_2_ACTIVE], 'unmet'],
+        ['another pair woken', [C.FILEPROG_49_PINK_CAULDRON_1_ACTIVE, C.FILEPROG_4A_PINK_CAULDRON_2_ACTIVE], 'unmet'],
+        ['both woken', [C.FILEPROG_4B_GREEN_CAULDRON_1_ACTIVE, C.FILEPROG_4C_GREEN_CAULDRON_2_ACTIVE], 'met'],
+    ])('warps by the second pair of cauldrons with %s: %s', (_, bits, status) => {
+        expect(missionStatus('cauldrons_pair-2', bits)).toBe(status);
+    });
+
+    it.each([
+        ['neither given nor entered', [], 'unmet'],
+        ['given by Cheato only', [C.FILEPROG_AE_CHEATO_REDFEATHERS_UNLOCKED], 'unmet'],
+        ['given and entered', [C.FILEPROG_AE_CHEATO_REDFEATHERS_UNLOCKED, C.FILEPROG_BF_CHEATO_REDFEATHERS], 'met'],
+        ["another code's entered", [C.FILEPROG_BE_CHEATO_BLUEEGGS, C.FILEPROG_C0_CHEATO_GOLDFEATHERS], 'unmet'],
+    ])("finishes Cheato's second code %s: %s", (_, bits, status) => {
+        expect(missionStatus('cheato_code-2', bits)).toBe(status);
+    });
+
+    it.each([
+        ['no code entered', [], { eggsMax: 100, redFeathersMax: 50, goldFeathersMax: 10 }],
+        ['the egg code entered', [C.FILEPROG_BE_CHEATO_BLUEEGGS], { eggsMax: 200, redFeathersMax: 50, goldFeathersMax: 10 }],
+        ['the red feather code entered', [C.FILEPROG_BF_CHEATO_REDFEATHERS], { eggsMax: 100, redFeathersMax: 100, goldFeathersMax: 10 }],
+        ['the gold feather code entered', [C.FILEPROG_C0_CHEATO_GOLDFEATHERS], { eggsMax: 100, redFeathersMax: 50, goldFeathersMax: 20 }],
+        ['the codes given, none entered', [C.FILEPROG_AD_CHEATO_BLUEEGGS_UNLOCKED, C.FILEPROG_AE_CHEATO_REDFEATHERS_UNLOCKED, C.FILEPROG_AF_CHEATO_GOLDFEATHERS_UNLOCKED], { eggsMax: 100, redFeathersMax: 50, goldFeathersMax: 10 }],
+    ])('caps what Banjo carries with %s', (_, bits, capacity) => {
+        expect(saveCounters({ ...RAW, progressFlags: withProgress(bits) })).toMatchObject(capacity);
+    });
+
+    it("holds eggs and feathers against the capacity counters, which the vitals strip reads", () => {
+        const max = (id: string) => bkPack.catalogue.counters.find(c => c.id === id)?.max;
+        expect([max('eggs'), max('redFeathers'), max('goldFeathers')]).toEqual(['eggsMax', 'redFeathersMax', 'goldFeathersMax']);
     });
 
     it.each([
@@ -150,11 +247,30 @@ describe('Banjo-Kazooie lair progress', () => {
         ['the attract demo', { gameMode: C.GAME_MODE_7_ATTRACT_DEMO }],
         ['file playback', { gameMode: C.GAME_MODE_6_FILE_PLAYBACK }],
     ])('leaves the lair unknown on %s, which has no save of its own', (_, scene) => {
-        const state = bkState({ ...RAW, ...scene, progressFlags: withProgress([C.FILEPROG_3A_NOTE_DOOR_50_OPEN, C.FILEPROG_5D_MM_PUZZLE_PIECES_PLACED]) }, 0);
+        const state = bkState(
+            {
+                ...RAW,
+                ...scene,
+                progressFlags: withProgress([
+                    C.FILEPROG_3A_NOTE_DOOR_50_OPEN,
+                    C.FILEPROG_5D_MM_PUZZLE_PIECES_PLACED,
+                    C.FILEPROG_AD_CHEATO_BLUEEGGS_UNLOCKED,
+                    C.FILEPROG_BE_CHEATO_BLUEEGGS,
+                    ...[0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39],
+                    C.FILEPROG_E2_DOOR_OF_GRUNTY_OPEN,
+                    C.FILEPROG_C2_GRATE_TO_RBB_PUZZLE_OPEN,
+                    C.FILEPROG_49_PINK_CAULDRON_1_ACTIVE,
+                    C.FILEPROG_4A_PINK_CAULDRON_2_ACTIVE,
+                ]),
+            },
+            0,
+        );
         expect(state.flags).not.toHaveProperty('note_door_50');
         expect(state.counters).not.toHaveProperty('noteDoorsOpen');
         expect(state.counters).not.toHaveProperty('puzzle_mm');
-        for (const id of ['note_door_50', 'puzzle_mm', 'cheato_code-1']) {
+        expect(state.counters).not.toHaveProperty('worldsOpen');
+        expect(state.counters).not.toHaveProperty('eggsMax');
+        for (const id of ['note_door_50', 'puzzle_mm', 'cheato_code-1', 'worlds_open', 'door_of_grunty_open', 'lair_grate-rbb-puzzle', 'cauldrons_pair-1']) {
             const mission = bkPack.catalogue.missions.find(m => m.id === id);
             expect(mission && evaluate(mission.done, state)).toBe('unknown');
         }
@@ -235,8 +351,14 @@ describe('Banjo-Kazooie form and Jinjos', () => {
     });
 
     it('tells the AI the form, the note doors and the puzzles', () => {
-        const raw = { ...RAW, transformation: C.TRANSFORM_6_BEE, progressFlags: withProgress([C.FILEPROG_3A_NOTE_DOOR_50_OPEN, C.FILEPROG_5D_MM_PUZZLE_PIECES_PLACED]) };
-        expect(bkPack.describeState?.(bkState(raw, 0))).toEqual(expect.arrayContaining(['1 of 12 note doors open, 1 of 11 puzzles finished', 'Banjo is the bee']));
+        const raw = {
+            ...RAW,
+            transformation: C.TRANSFORM_6_BEE,
+            progressFlags: withProgress([C.FILEPROG_3A_NOTE_DOOR_50_OPEN, C.FILEPROG_5D_MM_PUZZLE_PIECES_PLACED, C.FILEPROG_31_MM_OPEN]),
+        };
+        expect(bkPack.describeState?.(bkState(raw, 0))).toEqual(
+            expect.arrayContaining(['1 of 12 note doors open, 1 of 11 puzzles finished, 1 of 9 worlds open', 'Banjo is the bee']),
+        );
         expect(bkPack.describeState?.(bkState(RAW, 0)).filter(l => l.startsWith('Banjo is'))).toEqual([]);
     });
 });
@@ -328,6 +450,9 @@ describe('the Banjo-Kazooie pack', () => {
         expect(missions.find(m => m.id === 'puzzle_cc')?.progress).toEqual({ counter: 'puzzle_cc', target: 5 });
         expect(missions.find(m => m.id === 'puzzle_double-health')?.group).toBe('side');
         expect(missions.find(m => m.id === 'puzzle_dog')?.group).toBe('main');
+        expect(missions.filter(m => m.id.startsWith('lair_'))).toHaveLength(19);
+        expect(missions.filter(m => m.id.startsWith('cauldrons_'))).toHaveLength(4);
+        expect(missions.find(m => m.id === 'worlds_open')?.steps?.map(s => s.label)).toEqual(PUZZLES.slice(0, 9).map(p => p.name));
         expect(missions.filter(m => m.id.startsWith('cheato_')).map(m => m.title)).toEqual([
             "Cheato's code 1 (egg capacity)",
             "Cheato's code 2 (red feather capacity)",
@@ -349,7 +474,7 @@ describe('the Banjo-Kazooie pack', () => {
             '2 of 100 jiggies, 0 of 900 notes',
             '5 of 5 honeycombs of health, 3 lives',
             '12 notes this visit',
-            '0 of 12 note doors open, 0 of 11 puzzles finished',
+            '0 of 12 note doors open, 0 of 11 puzzles finished, 0 of 9 worlds open',
         ]);
         expect(bkPack.describeState?.(bkState({ ...RAW, mapId: C.MAP_91_FILE_SELECT }, 0))).toEqual(['the menus']);
         expect(() => placeName('nowhere')).toThrow(/location nowhere is not a place/);
