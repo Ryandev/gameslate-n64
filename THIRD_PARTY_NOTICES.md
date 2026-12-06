@@ -134,7 +134,15 @@ where the code came from. Derived from it:
   `get_wave_properties` find it (`src/tracks.c`), with the flags of
   `include/structs.h` and the surface types of `src/textures_sprites.h`.
 - `plugin/diddy-kong-racing/object-map.ts`: the object map as `track_spawn_objects` and
-  `spawn_object` read it (`src/objects.c`), with `include/level_object_entries.h`.
+  `spawn_object` read it, and object headers as `load_object_header` reads them
+  (`src/objects.c`), with `include/level_object_entries.h`.
+- `plugin/diddy-kong-racing/object-model.ts`: object models as `object_model_init` lays them out
+  and the triangles `model_init_collision` builds collision from (`src/object_models.c`).
+- `plugin/diddy-kong-racing/solid-objects.ts`: which objects collide (`obj_init_property_flags`,
+  `process_object_interactions`, `collision_objectmodel`, `src/objects.c`), where their init
+  functions place, turn and size them (`src/object_functions.c`; `obj_init_animation`,
+  `func_8001F23C` and `obj_init_animobject` for animation nodes), and their matrix as
+  `mtxf_from_transform` builds it (`src/hasm/math_util.c`, matching `src/hasm/ido/math_util.s`).
 - `plugin/diddy-kong-racing/level.ts`: the level header's fields as `level_load` and `init_track`
   use them.
 

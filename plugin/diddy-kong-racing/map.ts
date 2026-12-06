@@ -5,7 +5,8 @@ import type { DkrSurface, Vec3 } from './level-model.js';
 
 /*
  * A Diddy Kong Racing place's map, drawn from above (world x right, z down) from the surfaces a
- * racer touches (level-model.ts): ground and water shaded by height rank and drawn low to high,
+ * racer touches, the level model's (level-model.ts) and the collidable objects' where they spawn
+ * (solid-objects.ts), drawn alike: ground and water shaded by height rank and drawn low to high,
  * so a bridge sits over the road under it, and walls as lines. Ceilings are left out.
  *
  * Heading: a racer moves along −(sin θ, cos θ) for its yaw θ. Its velocity is
@@ -79,7 +80,7 @@ const startLandmarks = (level: DkrLevel): MapLandmark[] =>
 
 /** A place's floorplan and its location, one layer for the whole level. */
 export function levelToLocation(place: { id: string; name: string }, level: DkrLevel): { drawing: FloorplanDrawing; location: DkrLocation } {
-    const shown = level.surfaces.filter(s => s.kind !== 'ceiling');
+    const shown = [...level.surfaces, ...level.objects.flatMap(o => o.surfaces)].filter(s => s.kind !== 'ceiling');
     if (shown.length === 0) throw new Error(`${place.id}: nothing to draw`);
     const p = projectionFor(shown.flatMap(s => s.corners.map(plain)));
     return {

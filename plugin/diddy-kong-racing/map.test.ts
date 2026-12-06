@@ -10,7 +10,8 @@ import { dkrExtractor, MAPPED_PLACES } from './assets.js';
 import { levelReader, type DkrLevel } from './level.js';
 import { readLevelModel, surfaceKind, type DkrSurface, type Vec3 } from './level-model.js';
 import { levelToLocation } from './map.js';
-import { behaviourLookup, readSetupPoints } from './object-map.js';
+import { PAD, PAD_TRIS, concat, objectMapBytes, objectModelBytes } from './fixtures/bytes.js';
+import { headerLookup, readMapEntries, readSetupPoints } from './object-map.js';
 
 /* ---------- hand-made bytes ---------- */
 
@@ -19,16 +20,6 @@ const file = (name: string, bytes: Uint8Array) => ({
     size: bytes.length,
     read: (offset: number, length: number) => bytes.subarray(offset, offset + length),
 });
-
-const concat = (parts: readonly Uint8Array[]) => {
-    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-    let at = 0;
-    for (const p of parts) {
-        out.set(p, at);
-        at += p.length;
-    }
-    return out;
-};
 
 const s32s = (...ws: number[]) => {
     const out = new Uint8Array(ws.length * 4);
@@ -151,37 +142,24 @@ const DOWN: [number, number, number] = [0, 2, 1];
 const SCENERY = 2;
 const SETUP_ID = 0x12c; /* a nine-bit object id: the size byte carries its top bit */
 const OTHER_ID = 7;
+const CABINET_ID = 9;
 
-/** An object map: the byte count, twelve zero bytes, then entries (id, size byte, x, y, z, …). */
-function objectMapBytes(entries: ReadonlyArray<{ id: number; length?: number; xyz: Vec3; extra?: number[] }>): Uint8Array {
-    const body = entries.map(e => {
-        const length = e.length ?? 8 + (e.extra?.length ?? 0);
-        const out = new Uint8Array(Math.max(length, 8 + (e.extra?.length ?? 0)));
-        const v = new DataView(out.buffer);
-        out[0] = e.id & 0xff;
-        out[1] = (length & 0x3f) | ((e.id >> 1) & 0x80);
-        v.setInt16(2, e.xyz[0]);
-        v.setInt16(4, e.xyz[1]);
-        v.setInt16(6, e.xyz[2]);
-        (e.extra ?? []).forEach((b, i) => (out[8 + i] = b));
-        return out;
-    });
-    const entriesBytes = concat(body);
-    const head = new Uint8Array(16);
-    new DataView(head.buffer).setInt32(0, entriesBytes.length);
-    return concat([head, entriesBytes]);
-}
-
-/* translation: SETUP_ID → header 1 (a setup point), everything else header 0 (scenery) */
+/* translation: SETUP_ID → header 1 (a setup point), CABINET_ID → header 2 (a trophy cabinet, object model 1), everything else header 0 (scenery) */
 function objectTables() {
     const translation = new Uint8Array(512 * 2);
     new DataView(translation.buffer).setInt16(SETUP_ID * 2, 1);
-    const header = (behaviour: number) => {
-        const h = new Uint8Array(SIZES['struct ObjectHeader']);
-        new DataView(h.buffer).setInt8(O['struct ObjectHeader.behaviorId'], behaviour);
+    new DataView(translation.buffer).setInt16(CABINET_ID * 2, 2);
+    const header = (behaviour: number, models: number[] = []) => {
+        const h = new Uint8Array(SIZES['struct ObjectHeader'] + models.length * 4);
+        const v = new DataView(h.buffer);
+        v.setInt8(O['struct ObjectHeader.behaviorId'], behaviour);
+        v.setFloat32(O['struct ObjectHeader.scale'], 1);
+        v.setInt8(O['struct ObjectHeader.numberOfModelIds'], models.length);
+        v.setUint32(O['struct ObjectHeader.modelIds'], SIZES['struct ObjectHeader']);
+        models.forEach((m, i) => v.setInt32(SIZES['struct ObjectHeader'] + i * 4, m));
         return h;
     };
-    const headers = [header(SCENERY), header(C.BHV_SETUP_POINT)];
+    const headers = [header(SCENERY), header(C.BHV_SETUP_POINT), header(C.BHV_TROPHY_CABINET, [1])];
     return { translation, headerTable: tableFor(headers), headers: concat(headers) };
 }
 
@@ -196,13 +174,17 @@ function syntheticRom(opts: { mapId: number; headerCount?: number; geometry?: nu
     const maps = [
         new Uint8Array(),
         zipped(objectMapBytes([{ ...START_ENTRY, xyz: [7, 8, 9], extra: [0, 2, 0, 0] }, START_ENTRY, { id: SETUP_ID, xyz: [1, 2, 3], extra: [1, 0, 0, 0] }, { id: OTHER_ID, xyz: [9, 9, 9] }])),
+        /* the second map: a trophy cabinet turned a quarter (16 of 64), and a setup point, which only the first map's count */
+        zipped(objectMapBytes([{ id: CABINET_ID, xyz: [500, 400, 500], extra: [16, 0] }, { ...START_ENTRY, xyz: [5, 5, 5] }])),
     ];
+    const objectModels = [zipped(objectModelBytes([[0, 0, 0], [0, 0, 10], [10, 0, 0]], [{ tris: [[0, 0, 1, 2]] }])), zipped(objectModelBytes(PAD, [{ tris: PAD_TRIS }]))];
     const count = opts.headerCount ?? C.ASSET_LEVEL_HEADERS_COUNT;
     const headers = Array.from({ length: count }, (_, i) => {
         const h = new Uint8Array(SIZES['struct LevelHeader']);
         const v = new DataView(h.buffer);
         v.setInt16(O['struct LevelHeader.geometry'], i === opts.mapId ? (opts.geometry ?? 1) : 0);
         v.setInt16(O['struct LevelHeader.unkBA'], i === opts.mapId ? 1 : 0);
+        v.setInt16(O['struct LevelHeader.collectables'], i === opts.mapId ? 2 : 0);
         return h;
     });
     const objects = objectTables();
@@ -218,6 +200,8 @@ function syntheticRom(opts: { mapId: number; headerCount?: number; geometry?: nu
                 [C.ASSET_OBJECT_HEADERS_TABLE, objects.headerTable],
                 [C.ASSET_OBJECTS, objects.headers],
                 [C.ASSET_LEVEL_OBJECT_TRANSLATION_TABLE, objects.translation],
+                [C.ASSET_OBJECT_MODELS_TABLE, tableFor(objectModels)],
+                [C.ASSET_OBJECT_MODELS, concat(objectModels)],
             ]),
         ),
     );
@@ -355,36 +339,37 @@ describe('level models (generate_track, track_init_collision)', () => {
 
 describe('object maps (track_spawn_objects, spawn_object)', () => {
     const { translation, headerTable, headers } = objectTables();
-    const behaviourOf = behaviourLookup(translation, offsetTable(headerTable), headers);
+    const headerOf = headerLookup(translation, offsetTable(headerTable), headers);
+    const setupPoints = (map: Uint8Array) => readSetupPoints(readMapEntries(map), headerOf);
 
     it("finds setup points by their header's behaviour, nine-bit ids included", () => {
         const map = objectMapBytes([{ id: OTHER_ID, xyz: [1, 1, 1] }, { ...START_ENTRY, extra: [3, 2, 0, 0] }]);
-        expect(readSetupPoints(map, behaviourOf)).toEqual([{ racer: 3, entrance: 2, x: 500, y: 20, z: 400 }]);
+        expect(setupPoints(map)).toEqual([{ racer: 3, entrance: 2, x: 500, y: 20, z: 400 }]);
         /* the same id without its ninth bit is another object */
-        expect(behaviourOf(SETUP_ID & 0xff)).toBe(SCENERY);
+        expect(headerOf(SETUP_ID & 0xff).behaviour).toBe(SCENERY);
     });
 
     it('stops after the byte count, as the spawn loop does', () => {
         const map = objectMapBytes([START_ENTRY, START_ENTRY]);
         new DataView(map.buffer).setInt32(0, 12);
-        expect(readSetupPoints(map, behaviourOf)).toHaveLength(1);
+        expect(setupPoints(map)).toHaveLength(1);
     });
 
     it('refuses a header index past the table, which spawn_object would read as header 0', () => {
         const far = new Uint8Array(translation);
-        new DataView(far.buffer).setInt16(OTHER_ID * 2, 2);
-        expect(() => behaviourLookup(far, offsetTable(headerTable), headers)(OTHER_ID)).toThrow(/translates to header 2 of 2/);
+        new DataView(far.buffer).setInt16(OTHER_ID * 2, 3);
+        expect(() => headerLookup(far, offsetTable(headerTable), headers)(OTHER_ID)).toThrow(/translates to header 3 of 3/);
     });
 
     it('refuses an entry too short to be one, a setup point too short for its racer, one past the map, and a negative header index', () => {
-        expect(() => readSetupPoints(objectMapBytes([{ id: OTHER_ID, length: 0, xyz: [0, 0, 0] }]), behaviourOf)).toThrow(/is 0 bytes long/);
-        expect(() => readSetupPoints(objectMapBytes([{ id: SETUP_ID, length: 8, xyz: [0, 0, 0] }]), behaviourOf)).toThrow(/setup point at 16 is 8 bytes long/);
+        expect(() => setupPoints(objectMapBytes([{ id: OTHER_ID, length: 0, xyz: [0, 0, 0] }]))).toThrow(/is 0 bytes long/);
+        expect(() => setupPoints(objectMapBytes([{ id: SETUP_ID, length: 8, xyz: [0, 0, 0] }]))).toThrow(/setup point at 16 is 8 bytes long/);
         const cut = objectMapBytes([START_ENTRY]);
         new DataView(cut.buffer).setInt32(0, 40);
-        expect(() => readSetupPoints(cut, behaviourOf)).toThrow(/runs past the map/);
+        expect(() => setupPoints(cut)).toThrow(/runs past the map/);
         const negative = new Uint8Array(translation);
         new DataView(negative.buffer).setInt16(OTHER_ID * 2, -2);
-        expect(() => behaviourLookup(negative, offsetTable(headerTable), headers)(OTHER_ID)).toThrow(/translates to header -2/);
+        expect(() => headerLookup(negative, offsetTable(headerTable), headers)(OTHER_ID)).toThrow(/translates to header -2/);
     });
 });
 
@@ -398,8 +383,19 @@ describe('levels from the ROM (level_load, init_track)', () => {
         ]);
     });
 
+    it("places the second object map's collidable objects with their model, turned and moved", () => {
+        const level = levelReader(syntheticRom())(C.ASSET_LEVEL_ANCIENTLAKE);
+        expect(level.objects.map(o => [o.solid.objectId, o.solid.modelId, o.solid.placement.yaw])).toEqual([[CABINET_ID, 1, 0x4000]]);
+        /* a quarter turn takes model (x, z) to (z, −x): the triangles' first corners (−50, −50) and (−50, 50) to (−50, 50) and (50, 50) */
+        expect(level.objects[0]?.surfaces.map(s => [s.kind, s.corners[0].map(Math.round)])).toEqual([
+            ['floor', [450, 400, 550]],
+            ['floor', [550, 400, 550]],
+        ]);
+    });
+
     it('reads an empty object map as no objects', () => {
-        expect(levelReader(syntheticRom())(C.ASSET_LEVEL_CENTRALAREAHUB).starts).toEqual([]);
+        const level = levelReader(syntheticRom())(C.ASSET_LEVEL_CENTRALAREAHUB);
+        expect([level.starts, level.objects]).toEqual([[], []]);
     });
 
     it("refuses a ROM with another number of level headers, and a header naming a model the table lacks", () => {
@@ -417,6 +413,7 @@ const LEVEL: DkrLevel = {
         { racer: 0, entrance: 0, x: 500, y: 20, z: 400 },
         { racer: 0, entrance: 2, x: 100, y: 0, z: 900 },
     ],
+    objects: [],
 };
 
 /* the direction a projected heading points, clockwise from up, as the drawing shows it */
@@ -480,13 +477,13 @@ describe('the Diddy Kong Racing map (map.ts)', () => {
     });
 
     it('draws water in its own colour among the floors by height, under ground at the same height', () => {
-        const { drawing: d } = levelToLocation({ id: 'x', name: 'X' }, { surfaces: [flat('water', 200), flat('floor', 0), flat('floor', 200, 300)], starts: [] });
+        const { drawing: d } = levelToLocation({ id: 'x', name: 'X' }, { surfaces: [flat('water', 200), flat('floor', 0), flat('floor', 200, 300)], objects: [], starts: [] });
         expect(d.layers.map(l => l.fill)).toEqual([BANDS[0], WATER, BANDS[2]]);
     });
 
     it('draws a run of one colour as one layer', () => {
         const surfaces = [flat('floor', 0), flat('water', 100), flat('water', 150, 300), flat('floor', 200)];
-        const { drawing: d } = levelToLocation({ id: 'x', name: 'X' }, { surfaces, starts: [] });
+        const { drawing: d } = levelToLocation({ id: 'x', name: 'X' }, { surfaces, objects: [], starts: [] });
         expect(d.layers.map(l => [l.fill, l.paths.length])).toEqual([
             [BANDS[0], 1],
             [WATER, 2],
@@ -496,9 +493,9 @@ describe('the Diddy Kong Racing map (map.ts)', () => {
 
     it('refuses more colour runs than a drawing holds, and a level with nothing but ceilings', () => {
         const striped = Array.from({ length: 100 }, (_, i) => flat(i % 2 === 0 ? 'water' : 'floor', i));
-        expect(() => levelToLocation({ id: 'x', name: 'X' }, { surfaces: striped, starts: [] })).toThrow(/100 floor layers: more than the drawing holds/);
+        expect(() => levelToLocation({ id: 'x', name: 'X' }, { surfaces: striped, objects: [], starts: [] })).toThrow(/100 floor layers: more than the drawing holds/);
         const ceiling: DkrSurface = { kind: 'ceiling', corners: [VERTICES[0] ?? [0, 0, 0], VERTICES[2] ?? [0, 0, 0], VERTICES[1] ?? [0, 0, 0]] };
-        expect(() => levelToLocation({ id: 'x', name: 'X' }, { surfaces: [ceiling], starts: [] })).toThrow(/x: nothing to draw/);
+        expect(() => levelToLocation({ id: 'x', name: 'X' }, { surfaces: [ceiling], objects: [], starts: [] })).toThrow(/x: nothing to draw/);
     });
 });
 
