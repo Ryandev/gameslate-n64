@@ -231,7 +231,17 @@ aren't used. No notice is required; this one records where the code came from. D
 - `plugin/donkey-kong-64/global-data.ts`: the global segment's two gzip members as
   `decompressGlobal` unpacks them (`src/boot/main.c`), and the flag tables a collectible's save
   bit is looked up in (`gMapObjectFlags`, `gSpawnFlagConditions`, `gRewardDropFlags`,
-  `gVolumeTriggerHooks`).
+  `gVolumeTriggerHooks`), and each world's boss map (`gWorldBossMaps`).
+- `plugin/donkey-kong-64/scripts.ts`: the model scripts as `csScriptLoad` reads them
+  (`42630_cutscene_interp.c`), the camera paths as `camLoadPathData` and `camLoadPathTable` read
+  them (`201B0_camera.c`), and the reward of `camPathCommandDispatch`'s spawn command
+  (`2C910.c`).
+- `plugin/donkey-kong-64/scripted.ts`: the golden bananas the code hands out (the minecart goals of
+  `minecartCoinGoalUpdate*`, the boulder of `carryObjectUpdateScaled`, the vulture of
+  `behaviourEnemyBatUpdate`, the races' wins), the arenas' crown flags of `bonusGetSoundForMap`,
+  the boss keys of `bossSpawnParticleRing` on each world's boss map (`gWorldBossMaps`), and a
+  golden banana's kong as `flagLookupValueById` gives it.
+- `plugin/donkey-kong-64/pin-spec.ts`: a pin's kong from `enum MapObjectKongOnly`.
 - `plugin/donkey-kong-64/setup.ts`: a setup's actor list (`actorListSpawnNodeInternal`,
   `src/global/8D3E0_actor_list.c`), the spawn nodes as `spawnNodeListInitFromMap` reads them and
   the volume triggers as `volumeTriggerTableLoad` reads them (`src/global/1332B0_volume_trigger.c`).

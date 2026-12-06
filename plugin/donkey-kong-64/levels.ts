@@ -175,7 +175,7 @@ function revealOf(level: string): { revealWhen?: Condition } {
     return { revealWhen: { counter: `gb-${level}`, gte: 1 } };
 }
 
-const SNIDE_ROW = "One golden banana a kong: turn in that kong's blueprint from this level at Snide's HQ. The map has no pin for it."
+const SNIDE_ROW = "One golden banana a kong: turn in that kong's blueprint from this level at Snide's HQ. The map has no pin for it.";
 
 /** Per level: its golden bananas, who is freed there, and the boss and who fights it. */
 export const LEVEL_REFERENCE: ReferenceSection = {

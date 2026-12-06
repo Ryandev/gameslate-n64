@@ -217,8 +217,10 @@ const undescribed = (id: number): DkMap => map(id, idSlug(id), `map ${hexId(id)}
  * only as far as they agree: the decomp's code or tables, its emulator survey's note on a
  * screenshot of each map (tools/emu/maps.tsv, "survey" below), and a recorded live run. The
  * survey alone isn't enough: it often names the wrong world (it calls Frantic Factory's main map a
- * Creepy Castle tower). The game's map → world table (gMapHubWorldIndex) is the game's own data,
- * not the decomp's, so it is read live (describeState names the world) and never copied here.
+ * Creepy Castle tower). The game's map → world table (gMapHubWorldIndex) may be committed ("ids
+ * commit, values don't": core data-licensing.md, decided 2026-12-06, names DK64's map → world), but
+ * it gives a map's world, not its name, so it names none of these; it is read live (describeState
+ * names the world).
  */
 const OTHER_MAPS: readonly DkMap[] = [
     /* not a place: gCurrentMap holds it before boot loads the first map (BSS), and no state is sent there */

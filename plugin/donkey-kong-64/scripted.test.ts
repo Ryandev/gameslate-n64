@@ -1,9 +1,10 @@
+import type { MapLandmark } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C } from './addresses.js';
 import type { GlobalTables } from './global-data.js';
 import type { Placement } from './objects.js';
 import { CROWN_FLAGS, fileFlagBit, KEY_FLAGS } from './save.js';
-import { ARENA_CROWNS, CODE_GIVEN, scriptedPins, type ScriptedSources } from './scripted.js';
+import { ARENA_CROWNS, checkMaplessGivenOnce, CODE_GIVEN, scriptedPins, type ScriptedSources } from './scripted.js';
 import type { ModelScript, ScriptCommand } from './scripts.js';
 import type { ActorRecord, SpawnNodeRef } from './setup.js';
 
@@ -76,6 +77,24 @@ describe('what scripts hand out (scripted.ts)', () => {
         ]);
     });
 
+    it('takes a cutscene banana\'s kong from the reward row it hands out, not from another row of its flag', () => {
+        const tables = { ...TABLES, rewardDrops: [{ flag: 0x1a8, value: C.MAP_OBJ_CHUNKY_ONLY }, { flag: 0x1a8, value: C.MAP_OBJ_LANKY_ONLY }] };
+        const m = mapOf(ISLES, { placements: [place(48, 1)], scripts: [script(48, [cmd(C.CS_CMD_CAM_PATH_START, 13)])], pathRewards: new Map([[13, [2]]]) });
+        expect(scriptedPins(tables, m)).toEqual([expect.objectContaining({ id: 'gb-1a8', label: 'Golden banana (Lanky Kong)' })]);
+    });
+
+    it('refuses a reward two models hand out from two places', () => {
+        const m = mapOf(ISLES, {
+            placements: [place(48, 1), place(49, 2)],
+            scripts: [script(48, [cmd(C.CS_CMD_CAM_PATH_START, 13)]), script(49, [cmd(C.CS_CMD_CAM_PATH_START, 14)])],
+            pathRewards: new Map([
+                [13, [1]],
+                [14, [1]],
+            ]),
+        });
+        expect(() => ids(m)).toThrow(/map .* hands out gb-1a8 from two places/);
+    });
+
     it('leaves out a path started on the global paths, and refuses a model it doesn\'t place and a reward past the table', () => {
         const global = script(48, [cmd(C.CS_CMD_CAM_GLOBAL_PATHS_SET, 1), cmd(C.CS_CMD_CAM_PATH_START, 13)]);
         expect(ids(mapOf(ISLES, { placements: [place(48, 1)], scripts: [global], pathRewards: new Map([[13, [1]]]) }))).toEqual([]);
@@ -137,7 +156,15 @@ describe('what the code hands out (scripted.ts)', () => {
     });
 
     it('lists seven code-given golden bananas, each flag once', () => {
-        expect(new Set(CODE_GIVEN.map(g => g.flag)).size).toBe(7);
+        expect(CODE_GIVEN).toHaveLength(7);
+        expect(new Set(CODE_GIVEN.map(g => g.flag)).size).toBe(CODE_GIVEN.length);
+    });
+
+    it('requires the boulder\'s and the vulture\'s golden bananas once across all the maps', () => {
+        const gb = (flag: number): MapLandmark => ({ id: `gb-${flag.toString(16)}`, label: '', kind: 'poi', world: [0, 0, 0] });
+        expect(() => checkMaplessGivenOnce(new Map([[7, [gb(0x19)]], [0x10, [gb(0x44), gb(0x18)]]]))).not.toThrow();
+        expect(() => checkMaplessGivenOnce(new Map([[7, [gb(0x19)]]]))).toThrow(/golden banana 44 is pinned 0 times/);
+        expect(() => checkMaplessGivenOnce(new Map([[7, [gb(0x19)]], [8, [gb(0x19)]], [0x10, [gb(0x44)]]]))).toThrow(/golden banana 19 is pinned 2 times/);
     });
 });
 

@@ -3,12 +3,10 @@ import type { MapLandmark } from '@gameslate/sdk';
 import { CONSTANTS as C, OFFSETS as O } from './addresses.js';
 import type { GlobalTables } from './global-data.js';
 import { WORLD_ISLES } from './maps.js';
-import type { Placement } from './objects.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { hex, kongName, kongOfValue, pin } from './pin-spec.js';
 import { scriptedPins, type ScriptedSources } from './scripted.js';
 import { BLUEPRINT_FLAG_BASE, FAIRY_FLAGS, fileFlagBit, KONGS, modelBit } from './save.js';
-import type { ActorRecord, SpawnNodeRef } from './setup.js';
 
 /*
  * The collectibles each map places, each with the save bit the game itself tests for it, so the
@@ -50,12 +48,8 @@ import type { ActorRecord, SpawnNodeRef } from './setup.js';
 
 export { kongOfValue };
 
-export interface MapPlacements extends ScriptedSources {
-    map: number;
-    placements: readonly Placement[];
-    actors: readonly ActorRecord[];
-    spawnNodes: readonly SpawnNodeRef[];
-}
+/* a map's sources: the same as what its scripts and code hand out are read from */
+export type MapPlacements = ScriptedSources;
 
 /* the bonus stages and multiplayer arenas, where a Kasplat carries no blueprint (kongItemEnemyUpdate) */
 const WORLD_BONUS = 9;

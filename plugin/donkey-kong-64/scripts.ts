@@ -50,6 +50,13 @@ const COMMAND_BYTES = 0xc;
 /* the spline points' headers before their keys (camLoadPathData) */
 const SPLINE_LOOK_HEAD = 0x20;
 const SPLINE_HEAD = 0x14;
+/*
+ * camLoadPathTable (201B0_camera.c) loads a map's paths, then sets the types of points 48-53 to
+ * its own fade, end, look-ahead, keep-eye, blend and wait points: whatever command the file holds
+ * at those indices never runs, so it hands out nothing.
+ */
+const TABLE_RETYPED_FIRST = 48;
+const TABLE_RETYPED_LAST = 53;
 /* the payload of each point type camLoadPathData copies (its camCopyPathPayload sizes) */
 const PAYLOAD_BYTES: ReadonlyMap<number, number> = new Map([
     [C.CAM_POINT_COMMAND, COMMAND_BYTES],
@@ -169,7 +176,8 @@ export function readPathRewards(bytes: Uint8Array | null, what: string): Map<num
             if (type === C.CAM_POINT_COMMAND && (c.view.getInt32(at) & 0xff) === C.CAM_PATH_CMD_SPAWN_RESOURCE_ACTOR) {
                 /* the third word's high half: camPathCommandDispatch's c */
                 const reward = c.view.getInt16(at + 8);
-                if (reward !== 0) rewardsAt.set(point, [...(rewardsAt.get(point) ?? []), reward]);
+                const retyped = point >= TABLE_RETYPED_FIRST && point <= TABLE_RETYPED_LAST;
+                if (reward !== 0 && !retyped) rewardsAt.set(point, [...(rewardsAt.get(point) ?? []), reward]);
             }
         } else if (type === C.CAM_POINT_SPLINE_LOOK || type === C.CAM_POINT_SPLINE) {
             const look = type === C.CAM_POINT_SPLINE_LOOK;

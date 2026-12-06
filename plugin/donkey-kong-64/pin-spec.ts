@@ -2,6 +2,7 @@
 import type { Condition, MapLandmark } from '@gameslate/sdk';
 import { CONSTANTS as C } from './addresses.js';
 import type { Vec3 } from './collision.js';
+import type { PIN_CATEGORIES } from './pin-categories.js';
 import { FILE_FLAG_SET, KONGS } from './save.js';
 
 /* the pins' shared shape: a point of interest the save's own bit marks collected */
@@ -24,7 +25,7 @@ const bitCondition = (bit: { index: number; mask: number }): Condition => ({ bit
 export interface PinSpec {
     id: string;
     label: string;
-    category: string;
+    category: (typeof PIN_CATEGORIES)[keyof typeof PIN_CATEGORIES];
     world: Vec3;
     bit: { index: number; mask: number };
     context: string;

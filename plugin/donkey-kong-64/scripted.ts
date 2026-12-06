@@ -103,10 +103,9 @@ const KEY_DROPPERS: ReadonlyMap<number, readonly number[]> = new Map([
 
 const GOLDEN_BANANAS: ReadonlySet<number> = new Set([C.COLLECTABLE_GOLDEN_BANANA, C.COLLECTABLE_GOLDEN_BANANA_ALT]);
 
-/** A golden banana's pin, its kong from its flag's reward row. */
-function goldenPin(tables: GlobalTables, flag: number, world: Vec3, context: (kong: string) => string): MapLandmark {
-    const row = tables.rewardDrops.find(r => r.flag === flag);
-    const kong = row && row.value !== 0 ? kongName(kongOfValue(row.value, `reward flag ${hex(flag)}`)) : null;
+/** A golden banana's pin; `kongValue` is its reward row's value (MapObjectKongOnly, 0 for any kong). */
+function goldenPin(flag: number, kongValue: number, world: Vec3, context: (kong: string) => string): MapLandmark {
+    const kong = kongValue !== 0 ? kongName(kongOfValue(kongValue, `reward flag ${hex(flag)}`)) : null;
     return pin({
         id: `gb-${hex(flag)}`,
         label: `Golden banana (${kong ?? 'any kong'})`,
@@ -140,7 +139,9 @@ function codeGivenPins(tables: GlobalTables, m: ScriptedSources): MapLandmark[] 
             if (given.map === undefined) return [];
             throw new Error(`map ${hex(m.map)} doesn't place golden banana ${hex(given.flag)}'s holder`);
         }
-        return [goldenPin(tables, given.flag, where, who => `${who}. ${given.context}`)];
+        /* the code hands the flag out with no reward index, so its kong is the row the pickup registers it by: none is any kong (flagLookupValueById) */
+        const kongValue = tables.rewardDrops.find(r => r.flag === given.flag)?.value ?? 0;
+        return [goldenPin(given.flag, kongValue, where, who => `${who}. ${given.context}`)];
     });
 }
 
@@ -153,14 +154,18 @@ const placementOf = (m: ScriptedSources, modelId: number, what: string): Placeme
 function modelScriptPins(tables: GlobalTables, m: ScriptedSources): MapLandmark[] {
     const rewarding = new Set(m.pathRewards.keys());
     const out = new Map<string, MapLandmark>();
-    /* a reward two paths or nodes hand out is one pin */
-    const add = (landmark: MapLandmark) => out.set(landmark.id, landmark);
+    /* a reward two paths or nodes of one model hand out is one pin; two models at two places would leave where it is unknown */
+    const add = (landmark: MapLandmark) => {
+        const seen = out.get(landmark.id);
+        if (seen && seen.world.some((v, k) => v !== landmark.world[k])) throw new Error(`map ${hex(m.map)} hands out ${landmark.id} from two places`);
+        out.set(landmark.id, landmark);
+    };
     for (const script of m.scripts) {
         for (const path of mapPathsStarted(script, rewarding, `map ${hex(m.map)}`)) {
             for (const reward of m.pathRewards.get(path) ?? []) {
                 const row = tables.rewardDrops[reward - 1];
                 if (!row) throw new Error(`map ${hex(m.map)}'s camera path ${path} hands out reward ${reward}, past gRewardDropFlags`);
-                add(goldenPin(tables, row.flag, placementOf(m, script.modelId, 'cutscene').position, who => `${who}. The cutscene this starts hands it over.`));
+                add(goldenPin(row.flag, row.value, placementOf(m, script.modelId, 'cutscene').position, who => `${who}. The cutscene this starts hands it over.`));
             }
         }
         for (const cmd of script.nodes.flat()) {
@@ -184,9 +189,14 @@ function modelScriptPins(tables: GlobalTables, m: ScriptedSources): MapLandmark[
     return [...out.values()];
 }
 
-function keyPin(key: number, world: Vec3, context: string): MapLandmark {
+function keyFlag(key: number): number {
     const flag = KEY_FLAGS[key];
     if (flag === undefined) throw new Error(`no Boss Key ${key + 1}`);
+    return flag;
+}
+
+function keyPin(key: number, world: Vec3, context: string): MapLandmark {
+    const flag = keyFlag(key);
     return pin({ id: `key-${hex(flag)}`, label: `Boss Key ${key + 1}`, category: PIN_CATEGORIES.keys, world, bit: fileFlagBit(flag), context });
 }
 
@@ -196,8 +206,8 @@ const BOSS_KEYS = KEY_FLAGS.length - 1;
 /* the boss of a world's boss map that drops its key */
 function bossKeyPins(tables: GlobalTables, m: ScriptedSources): MapLandmark[] {
     return tables.bossMaps.slice(0, BOSS_KEYS).flatMap((bossMap, world) => {
-        const flag = KEY_FLAGS[world];
-        if (bossMap !== m.map || flag === undefined) return [];
+        if (bossMap !== m.map) return [];
+        const flag = keyFlag(world);
         const bosses = [
             ...m.spawnNodes.map(n => ({ type: tables.spawnEntryType(n.entryIndex), position: n.position })),
             ...m.actors.map(a => ({ type: a.actorType, position: a.position })),
@@ -207,6 +217,20 @@ function bossKeyPins(tables: GlobalTables, m: ScriptedSources): MapLandmark[] {
         if (!KEY_DROPPERS.get(boss.type)?.includes(flag)) throw new Error(`boss map ${hex(m.map)}'s boss (type ${boss.type}) doesn't drop Boss Key ${world + 1}`);
         return [keyPin(world, boss.position, `Boss Key ${world + 1}: beat this arena's boss, and the key appears where it falls.`)];
     });
+}
+
+/**
+ * Refuses an index where a code-given golden banana that names no map (the boulder, the vulture)
+ * isn't pinned exactly once: each map pins every holder it places, so only all the maps together
+ * show one is missing or doubled.
+ */
+export function checkMaplessGivenOnce(pins: ReadonlyMap<number, readonly MapLandmark[]>): void {
+    for (const given of CODE_GIVEN) {
+        if (given.map !== undefined) continue;
+        const id = `gb-${hex(given.flag)}`;
+        const n = [...pins.values()].reduce((sum, list) => sum + list.filter(p => p.id === id).length, 0);
+        if (n !== 1) throw new Error(`golden banana ${hex(given.flag)} is pinned ${n} times across the maps, not once`);
+    }
 }
 
 /** The collectibles a map's scripts and code hand out. */

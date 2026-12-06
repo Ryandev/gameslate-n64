@@ -3,6 +3,7 @@ import { assetReader, gunzipAsset, type AssetSegment } from './asset-table.js';
 import { readFloors, readMapHeader, readSpawnPoints, readWalls, readWaterSurfaces, type FloorSurface, type SpawnPoint, type Surface } from './collision.js';
 import type { MapLandmark } from '@gameslate/sdk';
 import { collectiblePins, type MapPlacements } from './collectibles.js';
+import { checkMaplessGivenOnce } from './scripted.js';
 import { exitLabels, loadingZones, type LoadingZone } from './exits.js';
 import { readGlobalTables } from './global-data.js';
 import { getMap, MAP_COUNT } from './maps.js';
@@ -99,7 +100,9 @@ export function readMapIndex(rom: Uint8Array, segment: AssetSegment): MapIndex {
         });
         for (const zone of loadingZones(map, readVolumeTriggers(triggers(map, `map ${map}'s triggers`), `map ${map}'s triggers`), tables.hooks)) zones.push(zone);
     }
-    return { pins: collectiblePins(tables, maps), zones };
+    const pins = collectiblePins(tables, maps);
+    checkMaplessGivenOnce(pins);
+    return { pins, zones };
 }
 
 /** A reader of the ROM's maps by map id; it reads each asset table once, and the index when a map is first read. */

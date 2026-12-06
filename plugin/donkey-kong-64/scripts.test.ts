@@ -142,6 +142,42 @@ describe('the camera paths (scripts.ts)', () => {
     });
 });
 
+describe('the camera paths a map table retypes (scripts.ts)', () => {
+    const NO_SEGMENTS = s16s(...new Array<number>(0x18).fill(0));
+    /* a file with no segments or zones: its paths, then its points */
+    const pathFile = (paths: number[][], points: Uint8Array[], counted: number) =>
+        concat(NO_SEGMENTS, s16s(0), s16s(paths.length), ...paths.map(p => s16s(p.length, ...p.flatMap(i => [i, 1]))), s16s(counted), ...points);
+    const reward = (c: number) => {
+        const out = new Uint8Array(4 + 12);
+        const v = new DataView(out.buffer);
+        v.setUint8(1, C.CAM_POINT_COMMAND);
+        v.setInt32(4, C.CAM_PATH_CMD_SPAWN_RESOURCE_ACTOR);
+        v.setInt16(12, c);
+        return out;
+    };
+    const bare = new Uint8Array([0, 8, 0, 0]);
+
+    it('hands out nothing from points 48-53, whose types camLoadPathTable sets after the load', () => {
+        const at = [47, 48, 53, 54];
+        const points = Array.from({ length: 55 }, (_, i) => (at.includes(i) ? reward(i) : bare));
+        const padded = (b: Uint8Array) => concat(b, zeros((16 - (b.length % 16)) % 16));
+        expect(readPathRewards(padded(pathFile(at.map(i => [i]), points, at.length)), 'test')).toEqual(
+            new Map([
+                [0, [47]],
+                [3, [54]],
+            ]),
+        );
+    });
+
+    it.each([
+        ['-1 steps of path 0', concat(NO_SEGMENTS, s16s(0), s16s(1), s16s(-1))],
+        ['-1 points', concat(NO_SEGMENTS, s16s(0), s16s(0), s16s(-1))],
+        ['-1 keys of point 0', concat(NO_SEGMENTS, s16s(0), s16s(0), s16s(1), new Uint8Array([0, C.CAM_POINT_SPLINE, 0, 0]), s16s(-1))],
+    ])('refuses %s', (message, bytes) => {
+        expect(() => readPathRewards(bytes, 'test')).toThrow(`test: ${message}`);
+    });
+});
+
 describe('the paths a model starts (scripts.ts)', () => {
     const start = (path: number) => ({ op: C.CS_CMD_CAM_PATH_START, a: path, b: 1, c: 0 });
     const global = (on: number) => ({ op: C.CS_CMD_CAM_GLOBAL_PATHS_SET, a: on, b: 0, c: 0 });
