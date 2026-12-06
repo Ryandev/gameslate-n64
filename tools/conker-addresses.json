@@ -9,7 +9,8 @@
     "structs.h",
     "conker/game.h",
     "conker/rom.h",
-    "rombank.h"
+    "rombank.h",
+    "conker/level.h"
   ],
   "clang": {
     "args": [
@@ -62,7 +63,33 @@
     "ModelAsset.materials",
     "ModelAsset.vertices",
     "SpawnPoint.pos",
-    "Vtx_t.ob"
+    "Vtx_t.ob",
+    "ObjectSpawn.x",
+    "ObjectSpawn.y",
+    "ObjectSpawn.z",
+    "ObjectSpawn.rotX",
+    "ObjectSpawn.rotY",
+    "ObjectSpawn.rotZ",
+    "ObjectSpawn.displayList",
+    "ObjectSpawn.modelId",
+    "ObjectSpawn.scaleX",
+    "ObjectSpawn.scaleY",
+    "ObjectSpawn.scaleZ",
+    "ObjectSpawn.cullRadiusXZ",
+    "ObjectSpawn.flags",
+    "ObjectSpawn.inactive",
+    "TriggerZone.x",
+    "TriggerZone.y",
+    "TriggerZone.z",
+    "TriggerZone.xSize",
+    "TriggerZone.ySize",
+    "TriggerZone.zSize",
+    "TriggerZone.pitch",
+    "TriggerZone.yaw",
+    "TriggerZone.inactive",
+    "TriggerZone.kind",
+    "TriggerZone.flags",
+    "TriggerZone.subTypeData"
   ],
   "sizes": [
     "Actor",
@@ -70,7 +97,9 @@
     "MatchState",
     "RomTableEntry",
     "SpawnPoint",
-    "Vtx"
+    "Vtx",
+    "ObjectSpawn",
+    "TriggerZone"
   ],
   "expectSizes": {
     "Actor": "0x32C",
@@ -78,7 +107,9 @@
     "MatchState": "0x20C",
     "RomTableEntry": "0x8",
     "SpawnPoint": "0x18",
-    "Vtx": "0x10"
+    "Vtx": "0x10",
+    "ObjectSpawn": "0x44",
+    "TriggerZone": "0x34"
   },
   "constants": {
     "LEVEL_W1_BULL_PADDOCK": "LEVEL_W1_BULL_PADDOCK",
@@ -153,6 +184,12 @@
     "LEVEL_COUNT": "LEVEL_COUNT",
     "ROM_BANK_04": "ROM_BANK_04",
     "ROM_BANK_0C": "ROM_BANK_0C",
-    "ROM_BANK_1D": "ROM_BANK_1D"
+    "ROM_BANK_1D": "ROM_BANK_1D",
+    "ZONE_TYPE_CHAR_FLAGS": "ZONE_TYPE_CHAR_FLAGS",
+    "ZONE_AREA_CYLINDER": "ZONE_AREA_CYLINDER",
+    "ZONE_AREA_SPHERE": "ZONE_AREA_SPHERE",
+    "ZONE_AREA_BOX": "ZONE_AREA_BOX",
+    "ZONE_AREA_GATE": "ZONE_AREA_GATE",
+    "ROM_BANK_0B": "ROM_BANK_0B"
   }
 }

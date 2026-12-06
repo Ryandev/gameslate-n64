@@ -3,6 +3,8 @@ import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } fro
 import { affineOf, padWithCalibration, projectionFor, svgAt, type Projection, type Vec3 as PlanePoint } from '../topdown.js';
 import type { ConkerTriangle, Vec3 } from './collision.js';
 import type { ConkerLevelData, SpawnPoint } from './level-reader.js';
+import { facesDown, waterHeightAt } from './under-water.js';
+import type { WaterSurface } from './water.js';
 
 /*
  * A Conker level, drawn from above (world x right, z down) from the triangles Conker collides
@@ -17,6 +19,12 @@ import type { ConkerLevelData, SpawnPoint } from './level-reader.js';
  * A floor whose material is surface type 0xE (the low 5 bits, collision_getSurfaceType) is drawn
  * as a hazard: movement.c hits Conker while he stands on one (actor_hitScripted) and he dies
  * there with death kind 0xD.
+ *
+ * Water (water.ts, under-water.ts): a floor is drawn as water where the game gives Conker standing
+ * on it a water height at or over it, from the water props, the water zones or the mesh's surface
+ * type 8, and the water props' own surfaces are drawn at their heights. A zone is only a volume
+ * that sets the height for whoever is inside, not a surface, so it shows through the floors it
+ * covers. Water sits under the ground and hazards of its height band.
  *
  * A level is one place with no rooms the game tells apart, so it is one layer.
  *
@@ -39,10 +47,11 @@ const COLOURS = {
     background: '#14161a',
     ground: ['#3b3a2e', '#545240', '#6e6b52', '#8a8667'],
     hazard: '#b4432f',
+    water: '#2f6f9f',
     walls: '#e2e8f0',
 };
 
-export type ConkerSurfaceKind = 'floor' | 'hazard' | 'wall' | 'ceiling';
+export type ConkerSurfaceKind = 'floor' | 'hazard' | 'water' | 'wall' | 'ceiling';
 
 export interface ConkerSurface {
     kind: ConkerSurfaceKind;
@@ -52,7 +61,7 @@ export interface ConkerSurface {
 export type ConkerLocation = LocalManifest['locations'][string];
 
 /** What a collision triangle is on the map, or null when it has no area. */
-export function surfaceKind(t: ConkerTriangle): ConkerSurfaceKind | null {
+export function surfaceKind(t: ConkerTriangle): Exclude<ConkerSurfaceKind, 'water'> | null {
     const [a, b, c] = t.corners;
     const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
     const [vx, vy, vz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
@@ -65,43 +74,61 @@ export function surfaceKind(t: ConkerTriangle): ConkerSurfaceKind | null {
     return ny / length >= WALL_LOWEST_NORMAL_Y ? 'wall' : 'ceiling';
 }
 
-/** The surfaces of a level's triangles, those with no area left out. */
-export function levelSurfaces(triangles: readonly ConkerTriangle[]): ConkerSurface[] {
-    return triangles.flatMap(t => {
+const middle = ([a, b, c]: ConkerTriangle['corners']): Vec3 => [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3];
+
+/** The surfaces of a level's triangles, those with no area left out: a floor under water is water. */
+export function levelSurfaces(triangles: readonly ConkerTriangle[], water: readonly WaterSurface[]): ConkerSurface[] {
+    const ceilings = triangles.filter(facesDown);
+    return triangles.flatMap((t): ConkerSurface[] => {
         const kind = surfaceKind(t);
+        if (kind === 'floor') {
+            const at = middle(t.corners);
+            const height = waterHeightAt(at, t.material, ceilings, water);
+            return [{ kind: height !== null && height >= at[1] ? 'water' : 'floor', corners: t.corners }];
+        }
         return kind ? [{ kind, corners: t.corners }] : [];
     });
 }
 
-const meanY = (s: ConkerSurface) => (s.corners[0][1] + s.corners[1][1] + s.corners[2][1]) / 3;
+/* what is filled on the map, from the mesh or from the water props and zones */
+interface Fill {
+    kind: 'floor' | 'hazard' | 'water';
+    outline: ConkerTriangle['corners'];
+}
+
+const fillOf = (s: ConkerSurface): Fill[] => (s.kind === 'floor' || s.kind === 'hazard' || s.kind === 'water' ? [{ kind: s.kind, outline: s.corners }] : []);
+const meanY = (f: Fill) => f.outline.reduce((sum, v) => sum + v[1], 0) / f.outline.length;
 const plain = (v: Vec3): PlanePoint => [v[0], v[1], v[2]];
-const triPath = (p: Projection, t: ConkerSurface['corners']) => `M${t.map(v => svgAt(p, plain(v))).join('L')}Z`;
+const outlinePath = (p: Projection, outline: readonly Vec3[]) => `M${outline.map(v => svgAt(p, plain(v))).join('L')}Z`;
 
 /*
- * Floors and hazards in height bands by rank, low to high, each band's hazards over its floors: at
- * most two layers a band. (Lava and ground interleave by height in the volcano levels, so a layer
- * per run of one colour would pass the drawing's cap.)
+ * Floors, water and hazards in height bands by rank, low to high; in each band water, then ground,
+ * then hazards: at most three layers a band. (Lava and ground interleave by height in the volcano
+ * levels, so a layer per run of one colour would pass the drawing's cap.)
  */
-function floorLayers(p: Projection, floors: readonly ConkerSurface[]): FloorplanLayer[] {
-    const ranked = [...floors].sort((a, b) => meanY(a) - meanY(b));
-    return COLOURS.ground.flatMap((fill, band) => {
+function floorLayers(p: Projection, fills: readonly Fill[]): FloorplanLayer[] {
+    const ranked = [...fills].sort((a, b) => meanY(a) - meanY(b));
+    return COLOURS.ground.flatMap((ground, band) => {
         const inBand = ranked.filter((_, i) => Math.floor((i * COLOURS.ground.length) / ranked.length) === band);
+        const of = (kind: Fill['kind']) => inBand.filter(f => f.kind === kind).map(f => outlinePath(p, f.outline));
         return [
-            { fill, paths: inBand.filter(s => s.kind === 'floor').map(s => triPath(p, s.corners)) },
-            { fill: COLOURS.hazard, paths: inBand.filter(s => s.kind === 'hazard').map(s => triPath(p, s.corners)) },
+            { fill: COLOURS.water, paths: of('water') },
+            { fill: ground, paths: of('floor') },
+            { fill: COLOURS.hazard, paths: of('hazard') },
         ].filter(layer => layer.paths.length > 0);
     });
 }
 
-/** A level drawn from above. */
-export function levelToDrawing(p: Projection, surfaces: readonly ConkerSurface[]): FloorplanDrawing {
-    const walls = surfaces.filter(s => s.kind === 'wall').map(s => triPath(p, s.corners));
+/** A level drawn from above: its surfaces, and the water props' surfaces. */
+export function levelToDrawing(p: Projection, surfaces: readonly ConkerSurface[], water: readonly WaterSurface[]): FloorplanDrawing {
+    const walls = surfaces.filter(s => s.kind === 'wall').map(s => outlinePath(p, s.corners));
+    const fills = [...surfaces.flatMap(fillOf), ...water.flatMap((w): Fill[] => (w.source === 'prop' ? [{ kind: 'water', outline: w.outline }] : []))];
     return {
         width: p.width,
         height: p.height,
         background: COLOURS.background,
         layers: [
-            ...floorLayers(p, surfaces.filter(s => s.kind === 'floor' || s.kind === 'hazard')),
+            ...floorLayers(p, fills),
             ...(walls.length > 0 ? [{ stroke: COLOURS.walls, strokeWidth: WALL_WIDTH, strokeOpacity: 0.5, lineCap: 'round' as const, paths: walls }] : []),
         ],
     };
@@ -119,11 +146,15 @@ const entranceLandmarks = (spawns: readonly SpawnPoint[]): MapLandmark[] =>
 
 /** A level's floorplan and its location, one layer for the whole level. */
 export function levelToLocation(place: { id: string; name: string }, level: ConkerLevelData): { drawing: FloorplanDrawing; location: ConkerLocation } {
-    const shown = levelSurfaces(level.triangles).filter(s => s.kind !== 'ceiling');
-    if (!shown.some(s => s.kind === 'floor' || s.kind === 'hazard')) throw new Error(`${place.id}: no floor to draw`);
-    const p = projectionFor([...shown.flatMap(s => s.corners.map(plain)), ...level.spawns.map((s): PlanePoint => [s.x, s.y, s.z])]);
+    const shown = levelSurfaces(level.triangles, level.water).filter(s => s.kind !== 'ceiling');
+    if (!shown.some(s => s.kind !== 'wall')) throw new Error(`${place.id}: no floor to draw`);
+    const p = projectionFor([
+        ...shown.flatMap(s => s.corners.map(plain)),
+        ...level.water.flatMap(w => (w.source === 'prop' ? w.outline.map(plain) : [])),
+        ...level.spawns.map((s): PlanePoint => [s.x, s.y, s.z]),
+    ]);
     return {
-        drawing: levelToDrawing(p, shown),
+        drawing: levelToDrawing(p, shown, level.water),
         location: {
             name: place.name,
             map: {

@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
  * and that file lists it beside the decomp's licence.
  */
 const ROOT = path.resolve(import.meta.dirname, '../..');
-const DERIVED = ['rom-table.ts', 'collision.ts', 'level-reader.ts', 'map.ts'].map(f => `plugin/conkers-bad-fur-day/${f}`);
+const DERIVED = ['rom-table.ts', 'collision.ts', 'level-reader.ts', 'water.ts', 'under-water.ts', 'map.ts'].map(f => `plugin/conkers-bad-fur-day/${f}`);
 const HEADER = '/*! Derived from sholdee/conker-decomp (MIT, Copyright (c) 2026 sholdee); see THIRD_PARTY_NOTICES.md */';
 
 describe("Conker's Bad Fur Day's third-party notices", () => {

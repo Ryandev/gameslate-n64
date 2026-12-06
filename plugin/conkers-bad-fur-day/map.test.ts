@@ -10,6 +10,10 @@ import { levelReader, readSpawnPoints, type ConkerLevelData, type SpawnPoint } f
 import { LEVELS } from './levels.js';
 import { levelSurfaces, levelToLocation, surfaceKind, type ConkerSurface } from './map.js';
 import { assetTree, fileEntries, US_BANK_COUNT, US_ROOT_TABLE, type RomRead } from './rom-table.js';
+import type { WaterSurface } from './water.js';
+import { OBJECT, objectBytes, ZONE, zoneBytes } from './water-bytes.js';
+
+const ZONE_BOX = (C.ZONE_TYPE_CHAR_FLAGS << 2) | C.ZONE_AREA_BOX;
 
 /* ---------- hand-made bytes ---------- */
 
@@ -274,9 +278,13 @@ const spawnBytes = (points: readonly Vec3[]) => {
 interface LevelSpec {
     models: (Uint8Array | null)[] | null;
     spawns?: Uint8Array | null;
+    /** bank 0x0B's object list, and bank 0x0C's entries 2 (grouped objects) and 5 (zones) */
+    objects?: Uint8Array;
+    grouped?: Uint8Array;
+    zones?: Uint8Array;
 }
 
-/** The root table's banks for these levels: models in bank 0x04, placement in 0x0C (entry 6). */
+/** The root table's banks for these levels: models in bank 0x04, objects in 0x0B, placement in 0x0C (entries 2, 5 and 6). */
 function rootBanks(levels: ReadonlyMap<number, LevelSpec>): Node[] {
     const count = C.LEVEL_COUNT;
     const models: Node[] = Array.from({ length: count }, (_, id) => {
@@ -284,11 +292,14 @@ function rootBanks(levels: ReadonlyMap<number, LevelSpec>): Node[] {
         return m ? { packed: rzip(fileTableBytes(m)) } : null;
     });
     const placement: Node[] = Array.from({ length: count }, (_, id) => {
-        const spawns = levels.get(id)?.spawns;
-        if (spawns === undefined) return null;
-        return Array.from({ length: 12 }, (_, entry): Node => (entry === 6 ? spawns : null));
+        const spec = levels.get(id);
+        if (spec?.spawns === undefined) return null;
+        const entries: Readonly<Record<number, Node>> = { 2: spec.grouped ?? null, 5: spec.zones ?? null, 6: spec.spawns };
+        return Array.from({ length: 12 }, (_, entry): Node => entries[entry] ?? null);
     });
-    return Array.from({ length: US_BANK_COUNT }, (_, bank): Node => (bank === C.ROM_BANK_04 ? models : bank === C.ROM_BANK_0C ? placement : null));
+    const objects: Node[] = Array.from({ length: count }, (_, id) => levels.get(id)?.objects ?? null);
+    const banks: Readonly<Record<number, Node[]>> = { [C.ROM_BANK_04]: models, [C.ROM_BANK_0B]: objects, [C.ROM_BANK_0C]: placement };
+    return Array.from({ length: US_BANK_COUNT }, (_, bank): Node => banks[bank] ?? null);
 }
 
 const treeOf = (levels: ReadonlyMap<number, LevelSpec>) => assetTree(readOf(tableBytes(rootBanks(levels))), 0);
@@ -325,6 +336,26 @@ describe('levels from the ROM (level_loadModels, player_loadSpawnPoints)', () =>
         const read = levelReader(treeOf(new Map([[PADDOCK, { models: [null, groundMesh()] }]])));
         expect(() => read(C.LEVEL_W1_BARN_INSIDE)).toThrow(/level 1 has no level models/);
         expect(() => read(PADDOCK)).toThrow(/level 0 has no level mesh/);
+    });
+
+    it('reads the water props of both object lists and the water zones, none from files the level lacks, and none from a grouped record with no display list', () => {
+        const water = { ...OBJECT, modelId: 1 };
+        const read = levelReader(
+            treeOf(
+                new Map([
+                    [PADDOCK, { models: [groundMesh(), groundMesh()], spawns: spawnBytes([[500, 0, 500]]), objects: objectBytes({ ...water, pos: [0, 10, 0] }), grouped: objectBytes({ ...water, pos: [0, 20, 0] }), zones: zoneBytes(ZONE) }],
+                    [C.LEVEL_W1_BARN_INSIDE, { models: [groundMesh()], spawns: spawnBytes([[500, 0, 500]]), grouped: objectBytes({ ...water, displayList: 0 }) }],
+                ]),
+            ),
+        );
+        expect(read(PADDOCK).water.map(w => [w.source, w.source === 'prop' ? w.outline[0][1] : w.surface])).toEqual([
+            ['prop', 10],
+            ['prop', 10],
+            ['prop', 20],
+            ['prop', 20],
+            ['zone', -100],
+        ]);
+        expect(read(C.LEVEL_W1_BARN_INSIDE).water).toEqual([]);
     });
 
     it('refuses a spawn file of part of a record', () => {
@@ -370,7 +401,7 @@ describe('what each triangle is on the map', () => {
     });
 
     it('leaves out triangles with no area', () => {
-        expect(levelSurfaces([tri(UP), tri([[0, 0, 0], [0, 0, 0], [5, 0, 0]])]).map(s => s.kind)).toEqual(['floor']);
+        expect(levelSurfaces([tri(UP), tri([[0, 0, 0], [0, 0, 0], [5, 0, 0]])], []).map(s => s.kind)).toEqual(['floor']);
     });
 });
 
@@ -383,9 +414,10 @@ const flat = (y: number, at = 0, material = 0): ConkerTriangle =>
         ],
         material,
     );
-const level = (triangles: ConkerTriangle[], spawns: SpawnPoint[] = []): ConkerLevelData => ({ triangles, spawns });
+const level = (triangles: ConkerTriangle[], spawns: SpawnPoint[] = [], water: WaterSurface[] = []): ConkerLevelData => ({ triangles, spawns, water });
 const BANDS = ['#3b3a2e', '#545240', '#6e6b52', '#8a8667'];
 const HAZARD = '#b4432f';
+const WATER_FILL = '#2f6f9f';
 const drawnAngle = (du: number, dv: number) => ((((Math.atan2(du, -dv) * 180) / Math.PI) % 360) + 360) % 360;
 
 describe("a Conker level's map (map.ts)", () => {
@@ -455,7 +487,7 @@ describe("a Conker level's map (map.ts)", () => {
         expect(d.layers.map(l => [l.fill, l.paths.length])).toEqual(BANDS.flatMap(b => [[b, 50], [HAZARD, 50]]));
     });
 
-    it('bounds the drawing by what it draws and the spawn points, not by ceilings', () => {
+    it('bounds the drawing by what it draws and the spawn points, not by ceilings or zones', () => {
         const far: [Vec3, Vec3, Vec3] = [
             [0, 0, 5000],
             [100, 0, 5000],
@@ -463,6 +495,47 @@ describe("a Conker level's map (map.ts)", () => {
         ];
         const alone = levelToLocation({ id: 'x', name: 'X' }, level([flat(0)])).drawing;
         expect(levelToLocation({ id: 'x', name: 'X' }, level([flat(0), tri(far)])).drawing.height).toBe(alone.height);
+        /* a water prop's surface is drawn, so it widens the frame; a zone isn't */
+        const props = level([flat(0)], [], [{ source: 'prop', outline: far }]);
+        expect(levelToLocation({ id: 'x', name: 'X' }, props).drawing.height).toBeGreaterThan(alone.height);
+        const zones = level([flat(0)], [], [{ source: 'zone', zone: { ...ZONE, kind: ZONE_BOX, pos: [50, -100, 5050], size: [50, 100, 50] }, surface: 0 }]);
+        expect(levelToLocation({ id: 'x', name: 'X' }, zones).drawing.height).toBe(alone.height);
+    });
+
+    it('draws a floor under water as water, under the ground of its band, and a water prop at its surface', () => {
+        const surface: WaterSurface = { source: 'prop', outline: [[0, 50, 0], [0, 50, 100], [100, 50, 0]] };
+        const dry = [10, 60, 100, 110, 200, 210].map(y => flat(y, 900));
+        const { drawing: d } = levelToLocation({ id: 'x', name: 'X' }, level([flat(0), ...dry], [], [surface]));
+        /* eight fills, two a band: the floor under the surface (water) and ground at 10, the surface and ground at 60, … */
+        expect(d.layers.map(l => [l.fill, l.paths.length])).toEqual([
+            [WATER_FILL, 1],
+            [BANDS[0], 1],
+            [WATER_FILL, 1],
+            [BANDS[1], 1],
+            [BANDS[2], 2],
+            [BANDS[3], 2],
+        ]);
+    });
+
+    it('draws a floor over a water prop as ground, and one under it as water, unless a ceiling between shuts the prop out', () => {
+        const surface: WaterSurface = { source: 'prop', outline: [[0, 50, 0], [0, 50, 100], [100, 50, 0]] };
+        const kinds = (triangles: ConkerTriangle[]) => levelSurfaces(triangles, [surface]).map(s => s.kind);
+        expect(kinds([flat(100)])).toEqual(['floor']);
+        expect(kinds([flat(0)])).toEqual(['water']);
+        /* facesDown: a face down at 60 is over the floor and under nothing; at 40 it shuts out the prop at 50 */
+        expect(kinds([flat(0), tri(DOWN.map(([x, , z]): Vec3 => [x, 60, z]) as [Vec3, Vec3, Vec3])])).toEqual(['water', 'ceiling']);
+        expect(kinds([flat(0), tri(DOWN.map(([x, , z]): Vec3 => [x, 40, z]) as [Vec3, Vec3, Vec3])])).toEqual(['floor', 'ceiling']);
+        /* a face up over the floor is no ceiling */
+        expect(kinds([flat(0), flat(40, 0, 8)])).toEqual(['water', 'water']);
+    });
+
+        it("draws a type 8 floor as water, and a zone only through the floors it holds: it's a volume, not a surface", () => {
+        const deep: WaterSurface = { source: 'zone', zone: { ...ZONE, kind: ZONE_BOX, pos: [50, -100, 50], size: [200, 170, 200] }, surface: 70 };
+        const kinds = (water: WaterSurface[], material = 0) => levelSurfaces([flat(0, 0, material), flat(0, 900)], water).map(s => s.kind);
+        expect(kinds([], 8)).toEqual(['water', 'floor']);
+        expect(kinds([deep])).toEqual(['water', 'floor']);
+        const { drawing: d } = levelToLocation({ id: 'x', name: 'X' }, level([flat(0, 900)], [], [deep]));
+        expect(d.layers.map(l => l.fill)).toEqual([BANDS[0]]);
     });
 
     it('refuses a level with no floor', () => {
@@ -580,6 +653,15 @@ const INTO_GROUND = 2;
 const ABOVE_GROUND = 60;
 /* levels the ROM has no models for: the cut levels and the multiplayer Arena */
 const WITHOUT_MODELS = ['molehole', 'hits-test', 'warzone', 'missile-silo', 'dog-fish-nursery-cut', 'ed-test', 'mark-test', 'present-cutscene', 'mp-arena', 'mp-haunted-house'];
+/*
+ * Levels with water by two written sources each: the harbour's camera hook (levelhookharbour.c,
+ * Conker in water) and prop_animateWaveMesh's harbour mode; outside the molehole, the same wave
+ * mode and actor_applyWaterCurrent's current for a swimming actor; the training area, that current
+ * and Rare's task name TRAINING_WATERFALL_CASH. Dry: the volcano and the flame tunnel, by Rare's
+ * level names and their lava (WITH_HAZARDS).
+ */
+const WET = ['harbour', 'outside-molehole', 'training'];
+const DRY = ['volcano-inside', 'flame-tunnel'];
 /* where the game hurts Conker standing on a floor (surface type 0xE) */
 const WITH_HAZARDS = ['volcano-inside', 'flame-tunnel', 'volcano-race', 'mp-race', 'u-bend', 'raptor-nest'];
 
@@ -609,6 +691,23 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         }
     });
 
+    it('draws water where the game has it and none where it has none', () => {
+        const water = (slug: string) => {
+            const floorplan = built.get(slug)?.find(o => o.kind === 'floorplan');
+            if (floorplan?.kind !== 'floorplan') throw new Error(`${slug}: no floorplan`);
+            return floorplan.drawing.layers.filter(l => l.fill === WATER_FILL).reduce((n, l) => n + l.paths.length, 0);
+        };
+        for (const slug of WET) expect([slug, water(slug) > 0]).toEqual([slug, true]);
+        for (const slug of DRY) expect([slug, water(slug)]).toEqual([slug, 0]);
+        /* every prop surface read is a real point, and every zone stands taller than its base */
+        for (const place of places) {
+            for (const w of read(place.id).water) {
+                if (w.source === 'zone') expect([place.slug, w.zone.size[1] > 0]).toEqual([place.slug, true]);
+                else expect([place.slug, w.outline.flat().every(Number.isFinite)]).toEqual([place.slug, true]);
+            }
+        }
+    });
+
     /*
      * The projection check: each spawn point, read from its level's placement file, lands inside
      * the drawing over a drawn floor; most stand on it (some drop Conker in from above).
@@ -621,7 +720,7 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
             const map = locationOf(built.get(place.slug) ?? []);
             const only = map.layers[0];
             if (!only) throw new Error(`${place.slug}: no layer`);
-            const floors = levelSurfaces(lvl.triangles).filter(s => s.kind === 'floor' || s.kind === 'hazard');
+            const floors = levelSurfaces(lvl.triangles, lvl.water).filter(s => s.kind === 'floor' || s.kind === 'hazard' || s.kind === 'water');
             for (const s of lvl.spawns) {
                 const p = worldToMapPoint(only, { ...s, headingDeg: 0 });
                 expect([place.slug, p.u > 0 && p.u < map.viewBox[0] && p.v > 0 && p.v < map.viewBox[1]]).toEqual([place.slug, true]);

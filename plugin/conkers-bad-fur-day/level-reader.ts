@@ -2,6 +2,7 @@
 import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
 import { modelTriangles, type ConkerTriangle } from './collision.js';
 import { fileEntries, type AssetTree } from './rom-table.js';
+import { propWater, readObjectSpawns, readTriggerZones, zoneWater, type WaterSurface } from './water.js';
 
 /*
  * A level from the ROM, along the game's load path:
@@ -14,6 +15,8 @@ import { fileEntries, type AssetTree } from './rom-table.js';
  *   every level shares (level_loadSpawnTable, spawntable.c), not from the level: there is no
  *   entrance to read for it, so a level without the file is refused. Every level the US ROM has
  *   models for has one (the ROM-gated test).
+ * - the water props and zones (water.ts): level_spawnObjects reads bank 0x0B's file for the level and
+ *   bank 0x0C's entry 2, zone_loadObjects bank 0x0C's entry 5. A missing file gives the game none.
  */
 
 export interface SpawnPoint {
@@ -27,11 +30,15 @@ export interface ConkerLevelData {
     /** map 0's triangles with their materials, then map 1's */
     triangles: ConkerTriangle[];
     spawns: SpawnPoint[];
+    /** the water props' and water zones' surfaces */
+    water: WaterSurface[];
 }
 
 const MESH_MODEL = 0;
 const HIDDEN_COLLISION_MODEL = 3;
 const SPAWN_POINTS_ENTRY = 6;
+const GROUPED_OBJECTS_ENTRY = 2;
+const ZONES_ENTRY = 5;
 
 /** The spawn points of a placement entry 6 file. Stricter than the game, which rounds a part record down: the US ROM has none. */
 export function readSpawnPoints(file: Uint8Array): SpawnPoint[] {
@@ -55,9 +62,17 @@ export function levelReader(tree: AssetTree): (level: number) => ConkerLevelData
         const hidden = entries[HIDDEN_COLLISION_MODEL] ?? null;
         const spawns = tree.file(C.ROM_BANK_0C, level, SPAWN_POINTS_ENTRY);
         if (!spawns) throw new Error(`level ${level} has no spawn points (bank 0x0C entry ${SPAWN_POINTS_ENTRY})`);
+        const ungrouped = tree.file(C.ROM_BANK_0B, level);
+        const grouped = tree.file(C.ROM_BANK_0C, level, GROUPED_OBJECTS_ENTRY);
+        const zones = tree.file(C.ROM_BANK_0C, level, ZONES_ENTRY);
         return {
             triangles: [...modelTriangles(mesh, 'mesh'), ...(hidden ? modelTriangles(hidden, 'hidden') : [])],
             spawns: readSpawnPoints(spawns),
+            water: [
+                ...(ungrouped ? propWater(readObjectSpawns(ungrouped), 'ungrouped', entries) : []),
+                ...(grouped ? propWater(readObjectSpawns(grouped), 'grouped', entries) : []),
+                ...(zones ? zoneWater(readTriggerZones(zones)) : []),
+            ],
         };
     };
 }

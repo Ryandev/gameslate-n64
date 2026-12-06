@@ -41,16 +41,23 @@ SOFTWARE.
 
 The Conker's Bad Fur Day decompilation, <https://github.com/sholdee/conker-decomp> (commit
 b7370dd), following the layouts, bit fields and constants it documents (`docs/formats/`) and
-its source reads (`conker/include/structs.h`, `conker/include/conker/rom.h`). Derived from it:
+its source reads (`conker/include/structs.h`, `conker/include/conker/rom.h`,
+`conker/include/conker/level.h`). Derived from it:
 
 - `plugin/conkers-bad-fur-day/rom-table.ts`: the asset table tree and its rzip files, as
   `rom_loadPathTable` and `rom_loadPathTo` (`src/game/Rom/RomTable/romtable.c`) read them.
 - `plugin/conkers-bad-fur-day/collision.ts`: the collision triangles of a level model, as
   `level_buildCollisionTris` (`src/game/Level/LevelModels/levelmodels.c`) and `collision_addDlTris`
   (`src/game/Collision/QuadTree/quadtree.c`) build them.
-- `plugin/conkers-bad-fur-day/level-reader.ts`: a level's models and spawn points, as
-  `level_loadModels` and `player_loadSpawnPoints` read them.
-- `plugin/conkers-bad-fur-day/map.ts`: floors, hazards and heading, from
+- `plugin/conkers-bad-fur-day/level-reader.ts`: a level's models, spawn points, objects and zones,
+  as `level_loadModels`, `player_loadSpawnPoints`, `level_spawnObjects` and `zone_loadObjects` read
+  them.
+- `plugin/conkers-bad-fur-day/water.ts`: the water props and zones, as
+  `collision_findPropsInBox`, `zone_updateActor`, `zone_computeAllBounds` and `zone_isOutside`
+  find them.
+- `plugin/conkers-bad-fur-day/under-water.ts`: the water height, as `collision_findFloorCore`
+  (`src/game/Collision/Floor/floor.c`) and `movement.c` take it.
+- `plugin/conkers-bad-fur-day/map.ts`: floors, hazards, water and heading, from
   `collision_isHitFacingUp`, `collision_getSurfaceType` and `actor_splitVelocity`.
 
 ```text

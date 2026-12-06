@@ -66,6 +66,11 @@ panels:
   - **Geometry** (`collision.ts`): the triangles Conker collides with, as `level_buildCollisionTris` builds them: every triangle of level display list 0 (with its material word) and of list 3 (invisible collision), walked as `collision_addDlTris` reads `G_VTX`, `G_TRI1`, `G_TRI2` and Conker's `G_TRI4`. Unknown layouts throw rather than draw.
   - **Floors**: faces up (`collision_isHitFacingUp`), in four height bands by rank, low to high. Ceilings are left out.
   - **Hazards**: floors of surface type 0xE (`collision_getSurfaceType`) are red: standing on one hits Conker (`actor_hitScripted`) and he dies there.
+  - **Water** (`water.ts`, `under-water.ts`): blue, under the ground and hazards of its height band. The floor probe gives Conker a water height (`collision_findFloorCore`), and he swims more than 60 units under it. A floor is drawn as water where standing on it gives a water height at or over it:
+    - **Water props**: objects whose `object_status & 0x60` is 0x40 or 0x60 (bank 0x0B's list, and bank 0x0C entry 2's). Their highest surface under the nearest ceiling counts. Their own surfaces are drawn too, at their heights, scaled and placed as the game places them.
+    - **Water zones**: `ZONE_TYPE_CHAR_FLAGS` zones with subTypeData 2 (bank 0x0C entry 5) hold the water at the top of their shape (y + ySize) for whoever is inside, tested as `zone_isOutside` tests it (cylinder, sphere or box, turned and tilted); where zones overlap, the last in the file wins. A zone is a volume, not a surface, so only the floors inside it are drawn as water.
+    - **The mesh's surface type 8**: a type 8 ceiling as the nearest ceiling over a floor puts it under water. A type 8 floor with no water prop over it holds the water at the floor itself.
+    - Each floor is probed from its middle.
   - **Walls**: wall pushes are hand-written assembly this doesn't read, so which faces are drawn as wall lines is a drawing choice: faces within 60° of upright.
   - **One layer a level**: the game tells no rooms apart inside a level.
   - **Heading**: Conker moves along (cos θ, −sin θ) in x/z for his angle θ (`actor_splitVelocity`), so the arrow points 90° − θ from up.
@@ -94,7 +99,8 @@ panels:
 ## Known Gaps
 
 - **The map hasn't been seen live**: the heading's zero and the entrances are checked against the ROM only.
-- **Water isn't drawn**: it comes from props and zones (`zoneWaterHeight`), not the level mesh's materials.
+- **Water a script turns on later** isn't drawn: a water prop or zone that is inactive when the level loads is left out, as the game leaves it out until then. Water props that move or wave are drawn where the level places them. Ceilings come from the mesh only: the game also takes them from props and objects, which can cancel a type 8 ceiling's water.
+- **Water props the US ROM doesn't have are refused**, not guessed at: one with an object model (bank 0x03), one turned, one that reaches past its cull radius, and water in a gate zone.
 - **Objects** (level display list 2: props, doors, bridges) aren't drawn.
 - **Places without a map**: the multiplayer Arena (level 42) and the cut or test levels the ROM has no models for (the molehole, the war zone, the missile silo and others).
 - **The barn's entrance 3** has no floor under it.
@@ -107,7 +113,8 @@ panels:
 
 - `source.test.ts` drives the decoder with synthetic memory laid out by `addresses.ts`.
 - `map.test.ts` pins the asset table, the display-list walker, the spawn points and the drawing on hand-made bytes, and the extractor's refusals.
-  - **With `CONKER_ROM` set** to a US dump, it builds every place from the ROM: 53 maps in about half a second. 410 of the 411 spawn points lie over a drawn floor, and 367 stand on one (no more than 60 units above it), as the projection check.
+- `water.test.ts` pins the object and zone records, which objects and zones hold water, whether each zone shape holds a point (turns, tilts and the s16 truncation), and the water height (props, ceilings, surface type 8, zones) on hand-made bytes.
+  - **With `CONKER_ROM` set** to a US dump, it builds every place from the ROM: 53 maps in about a second. Water is drawn in the harbour, outside the molehole and in the training area, each wet by two of the decomp's sources (the harbour's camera hook for Conker in water, `prop_animateWaveMesh`'s harbour and molehole modes, `actor_applyWaterCurrent`'s current, Rare's task name `TRAINING_WATERFALL_CASH`), and none inside the volcano or in the flame tunnel. 410 of the 411 spawn points lie over a drawn floor, and 367 stand on one (no more than 60 units above it), as the projection check.
 - **Run on 2026-12-03** (RetroArch 1.22.2 + mupen64plus-next on the dev machine, the US ROM, driven over the network RetroPad, RAM read with `READ_CORE_MEMORY`):
   - **The menus**: the front-end table (level 33) and the front end (level 29) read `menu`. Starting a game read `loading` while `gLevelChangeRequest` was set.
   - **The opening**: the throne room's opening cutscene (level 24) read `cutscene` there.

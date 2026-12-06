@@ -2,7 +2,7 @@
  * Addresses from the conker decompilation (commit b7370dd), by
  * gameslate-plugin addresses conker-addresses.json:
  * - symbols from symbol_addrs.us.txt;
- * - offsets, sizes and constants from a probe of version.h, ultra64.h, structs.h, conker/game.h, conker/rom.h, rombank.h,
+ * - offsets, sizes and constants from a probe of version.h, ultra64.h, structs.h, conker/game.h, conker/rom.h, rombank.h, conker/level.h,
  *   compiled by clang-18 --target=mips-unknown-linux-gnu -mabi=32 -fno-pic -std=gnu89 -fsigned-char -D_LANGUAGE_C -D_FINALROM -DF3DEX_GBI_2 -D_MIPS_SZLONG=32 -DVERSION=VERSION_US -ffreestanding -nostdinc -isystem /usr/lib/llvm-18/lib/clang/18/include -Wno-everything.
  * Generated: rerun `gameslate-plugin addresses` rather than editing.
  */
@@ -35,6 +35,32 @@ export const OFFSETS = {
     "ModelAsset.vertices": 0x28,
     "SpawnPoint.pos": 0x0,
     "Vtx_t.ob": 0x0,
+    "ObjectSpawn.x": 0x0,
+    "ObjectSpawn.y": 0x2,
+    "ObjectSpawn.z": 0x4,
+    "ObjectSpawn.rotX": 0x6,
+    "ObjectSpawn.rotY": 0x8,
+    "ObjectSpawn.rotZ": 0xa,
+    "ObjectSpawn.displayList": 0xc,
+    "ObjectSpawn.modelId": 0x10,
+    "ObjectSpawn.scaleX": 0x20,
+    "ObjectSpawn.scaleY": 0x24,
+    "ObjectSpawn.scaleZ": 0x28,
+    "ObjectSpawn.cullRadiusXZ": 0x2e,
+    "ObjectSpawn.flags": 0x32,
+    "ObjectSpawn.inactive": 0x34,
+    "TriggerZone.x": 0x0,
+    "TriggerZone.y": 0x2,
+    "TriggerZone.z": 0x4,
+    "TriggerZone.xSize": 0x6,
+    "TriggerZone.ySize": 0x8,
+    "TriggerZone.zSize": 0xa,
+    "TriggerZone.pitch": 0xc,
+    "TriggerZone.yaw": 0x10,
+    "TriggerZone.inactive": 0x14,
+    "TriggerZone.kind": 0x15,
+    "TriggerZone.flags": 0x16,
+    "TriggerZone.subTypeData": 0x17,
 } as const;
 
 export const SIZES = {
@@ -44,6 +70,8 @@ export const SIZES = {
     RomTableEntry: 0x8,
     SpawnPoint: 0x18,
     Vtx: 0x10,
+    ObjectSpawn: 0x44,
+    TriggerZone: 0x34,
 } as const;
 
 export const CONSTANTS = {
@@ -120,4 +148,10 @@ export const CONSTANTS = {
     ROM_BANK_04: 4,
     ROM_BANK_0C: 12,
     ROM_BANK_1D: 29,
+    ZONE_TYPE_CHAR_FLAGS: 1,
+    ZONE_AREA_CYLINDER: 0,
+    ZONE_AREA_SPHERE: 1,
+    ZONE_AREA_BOX: 2,
+    ZONE_AREA_GATE: 3,
+    ROM_BANK_0B: 11,
 } as const;
