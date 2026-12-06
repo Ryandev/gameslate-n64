@@ -208,12 +208,12 @@ export function layoutLandmarks(layout: ModeLayout): MapLandmark[] {
     return layout.placed.flatMap((o, i): MapLandmark[] => {
         const pin = ITEM_PINS[o.init.id];
         if (!pin) return [];
+        /* spread, so the category is written once, in ITEM_PINS, where pin-categories.test.ts reads it */
         return [{
+            ...pin,
             id: `${pin.category}-${i}`,
-            label: pin.label,
             world: [Math.round(o.world[0]), Math.round(o.world[1]), Math.round(o.world[2])],
             kind: 'poi',
-            category: pin.category,
             spoilerFree: true,
         }];
     });

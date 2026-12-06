@@ -6,6 +6,7 @@ import { SIZES, OFFSETS as O, SYMBOLS as S } from './addresses.js';
 import { wr64Extractor } from './assets.js';
 import { buoyColour, classOf, laneOf, onMainLine, readCourseLayouts, type CourseNode } from './course.js';
 import { courseLandmarks, courseToLocation, waterLevel, type Layouts } from './map.js';
+import { wr64Pack } from './pack.js';
 import { groundCorners, meet, readCourseTerrain, readGroundRecords, type CourseTerrain, type Vec3 } from './terrain.js';
 
 const NO_TERRAIN: CourseTerrain = { walls: [], ground: [] };
@@ -231,6 +232,13 @@ describe('a course map', () => {
             ['Yellow buoy', [0, 0, 1000], 'yellow'],
             ['Yellow buoy', [800, 0, 1200], 'yellow'],
         ]);
+    });
+
+    it("puts every buoy in a category the pack declares, so the map's toggle has the buoys behind it", () => {
+        const declared = (wr64Pack.catalogue.pinCategories ?? []).map(c => c.id);
+        const buoys = courseLandmarks(layouts, SUNNY_BEACH).filter(p => p.label.endsWith('buoy'));
+        expect(declared).toEqual(['buoys']);
+        expect(buoys.map(p => p.category)).toEqual(['buoys', 'buoys', 'buoys']);
     });
 
     it('hides a buoy on the difficulties without it, and shows it when the difficulty is unknown', () => {

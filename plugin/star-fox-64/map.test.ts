@@ -7,7 +7,8 @@ import { readRom } from '../rom.js';
 import { classifyActors, type RawActor } from './actors.js';
 import { levelLayouts, sf64Extractor } from './assets.js';
 import { allRangeWorld, LEVEL_MAPS, onRailsWorld, readAssetFile, readList, readObjectInits, type ObjectInit } from './level.js';
-import { COLOURS, kindOf, levelToLocation, type ModeLayout } from './map.js';
+import { COLOURS, kindOf, layoutLandmarks, levelToLocation, type ModeLayout } from './map.js';
+import { sf64Pack } from './pack.js';
 import { LEVELS } from './data.js';
 import { SF64_LEADS, sf64Rev1Source, sf64Source } from './source.js';
 import { console64 } from '../fake-console.js';
@@ -186,6 +187,19 @@ describe('a level map', () => {
             ['Map corner', [1000, 0, -33000]],
         ]);
     });
+});
+
+/* every item ObjectId (include/sf64object.h: 322 up to 339) */
+const EVERY_ITEM: ModeLayout = {
+    mode: 0,
+    placed: Array.from({ length: 339 - 322 }, (_, i) => ({ init: init({ id: 322 + i }), world: [0, 0, -1000 * i] })),
+};
+
+it("pins every item category the pack declares, and only those, so each map toggle has pins behind it", () => {
+    const declared = (sf64Pack.catalogue.pinCategories ?? []).map(c => c.id).sort();
+    const built = [...new Set(layoutLandmarks(EVERY_ITEM).map(p => p.category))].sort();
+    expect(declared).toEqual(['checkpoints', 'rings', 'supplies']);
+    expect(built).toEqual(declared);
 });
 
 const actor = (o: Partial<RawActor>): RawActor => ({ slot: 1, boss: false, id: 197, aiType: 0, eventType: 0, teamId: 0, animFrame: 0, pos: [1, 2, 3], ...o });

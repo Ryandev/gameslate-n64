@@ -1230,6 +1230,7 @@ __metadata:
     "@vitest/coverage-v8": "npm:2.1.9"
     typescript: "npm:~5.7.0"
     vitest: "npm:~2.1.8"
+    zod: "npm:^3.24.1"
   languageName: unknown
   linkType: soft
 

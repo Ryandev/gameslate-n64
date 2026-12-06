@@ -1,53 +1,125 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { expect, it } from 'vitest';
+import ts from 'typescript';
+import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import plugin from './live.js';
 
 /*
- * The map offers a toggle only for the categories a pack declares (catalogue.pinCategories), and
- * the core's chips, nudge and AI pin list skip a categorised pin whose category isn't shown. So
- * every category a pack's pin code can emit must be declared. A pack's categories live in its
- * pin-categories.ts (PIN_CATEGORIES), read by both its pins and its pack; this also catches a
- * pin file that writes a category as a string literal instead.
+ * The map offers a toggle only for the categories a pack declares (catalogue.pinCategories), so
+ * every category a pack's pin code can emit must be declared, and every declared one needs pins.
+ * A pack's categories live in its pin-categories.ts (PIN_CATEGORIES), read by both its pins and
+ * its pack. This reads the pin code's syntax: a `category:` written as anything but a string
+ * literal or PIN_CATEGORIES.<key> fails, since its value can't be checked here. Forwarding a
+ * table entry by spread isn't seen; the pack's map test checks the pins it builds.
  */
 
-/* a file that builds pins says so: MapLandmark, landmarks, layoutLandmarks… */
-const PIN_CODE = /landmark/i;
-const LITERAL_CATEGORY = /\bcategory\s*:\s*(['"`])([^'"`]*)\1/g;
+const PinCategoriesModule = z.object({ PIN_CATEGORIES: z.record(z.string(), z.string()) });
 
-function sourceFiles(dir: string): string[] {
+interface PinSourceScan {
+    /** categories written as string literals */
+    literals: string[];
+    /** PIN_CATEGORIES keys written as PIN_CATEGORIES.<key> */
+    sharedKeys: string[];
+}
+
+function parse(fileName: string, text: string): ts.SourceFile {
+    return ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true);
+}
+
+/** Whether a file builds pins: it imports MapLandmark. */
+function importsMapLandmark(src: ts.SourceFile): boolean {
+    return src.statements.some(
+        s =>
+            ts.isImportDeclaration(s) &&
+            s.importClause?.namedBindings !== undefined &&
+            ts.isNamedImports(s.importClause.namedBindings) &&
+            s.importClause.namedBindings.elements.some(e => (e.propertyName ?? e.name).text === 'MapLandmark'),
+    );
+}
+
+/** Every `category:` an object literal in the file sets, as a category or a shared key. */
+function scanPinSource(fileName: string, text: string): PinSourceScan {
+    const src = parse(fileName, text);
+    const scan: PinSourceScan = { literals: [], sharedKeys: [] };
+    const visit = (node: ts.Node): void => {
+        const name = ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node) ? node.name : undefined;
+        if (name && ts.isIdentifier(name) && name.text === 'category') {
+            const value = ts.isPropertyAssignment(node) ? node.initializer : undefined;
+            if (value && (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value))) scan.literals.push(value.text);
+            else if (value && ts.isPropertyAccessExpression(value) && value.expression.getText(src) === 'PIN_CATEGORIES')
+                scan.sharedKeys.push(value.name.text);
+            else {
+                const line = src.getLineAndCharacterOfPosition(node.getStart(src)).line + 1;
+                throw new Error(`${fileName}:${line}: a pin category must be a string literal or PIN_CATEGORIES.<key>, not \`${node.getText(src)}\``);
+            }
+        }
+        ts.forEachChild(node, visit);
+    };
+    visit(src);
+    return scan;
+}
+
+function sourceFiles(dir: string, recursive: boolean): string[] {
     return fs
-        .readdirSync(dir, { recursive: true, encoding: 'utf8' })
+        .readdirSync(dir, { recursive, encoding: 'utf8' })
         .filter(f => f.endsWith('.ts') && !f.endsWith('.test.ts') && !f.includes('fixtures'))
         .map(f => path.join(dir, f));
 }
 
-/** The string-literal categories written in a pack folder's pin code. */
-function literalPinCategories(sources: readonly string[]): string[] {
-    return sources
-        .filter(src => PIN_CODE.test(src))
-        .flatMap(src => [...src.matchAll(LITERAL_CATEGORY)].map(m => m[2] ?? ''));
+/** What a pack folder's pin code (its files that import MapLandmark) writes as categories. */
+function scanPackPins(dir: string): PinSourceScan {
+    const scans = sourceFiles(dir, true)
+        .map(f => [f, fs.readFileSync(f, 'utf8')] as const)
+        .filter(([f, text]) => importsMapLandmark(parse(f, text)))
+        .map(([f, text]) => scanPinSource(f, text));
+    return { literals: scans.flatMap(s => s.literals), sharedKeys: scans.flatMap(s => s.sharedKeys) };
 }
 
-async function sharedPinCategories(dir: string): Promise<string[]> {
+async function sharedPinCategories(dir: string): Promise<Readonly<Record<string, string>>> {
     const file = path.join(dir, 'pin-categories.ts');
-    if (!fs.existsSync(file)) return [];
-    const mod: { PIN_CATEGORIES?: Readonly<Record<string, string>> } = await import(file);
-    if (!mod.PIN_CATEGORIES) throw new Error(`${file} exports no PIN_CATEGORIES`);
-    return Object.values(mod.PIN_CATEGORIES);
+    if (!fs.existsSync(file)) return {};
+    return PinCategoriesModule.parse(await import(file)).PIN_CATEGORIES;
 }
 
-it('finds a literal category only in pin code', () => {
-    expect(literalPinCategories(["const p: MapLandmark = { category: 'Buoys' };", "items: [{ category: 'Rider' }]"])).toEqual(['Buoys']);
+describe('reading pin code', () => {
+    const pins = (body: string) => scanPinSource('x.ts', `import type { MapLandmark } from '@gameslate/sdk';\nconst pin = ${body};`);
+
+    it.each([
+        ["{ category: 'buoys' }", { literals: ['buoys'], sharedKeys: [] }],
+        ['{ category: "buoys" }', { literals: ['buoys'], sharedKeys: [] }],
+        ['{ category: `buoys` }', { literals: ['buoys'], sharedKeys: [] }],
+        ['{ category: PIN_CATEGORIES.rings }', { literals: [], sharedKeys: ['rings'] }],
+        ['{ label: "x" } as { category: Sf64PinCategory } /* category: "comment" */', { literals: [], sharedKeys: [] }],
+    ])('reads %s', (body, scan) => {
+        expect(pins(body)).toEqual(scan);
+    });
+
+    it.each(['{ category: pin.category }', '{ category: `${kind}s` }', '{ category: kindOf(o) }', '{ category }'])('refuses %s', body => {
+        expect(() => pins(body)).toThrow(/x\.ts:2: a pin category must be/);
+    });
+
+    it('counts only the files that import MapLandmark as pin code', () => {
+        expect(importsMapLandmark(parse('a.ts', "import { type MapLandmark, extent } from '@gameslate/sdk';"))).toBe(true);
+        expect(importsMapLandmark(parse('b.ts', "/* MapLandmark */ const items = [{ category: 'Rider' }];"))).toBe(false);
+    });
+});
+
+/* the shared builders (topdown.ts…) can't know a pack's categories: the pack's own code sets them */
+it.each(sourceFiles(__dirname, false).map(f => [path.basename(f), f]))('shared %s sets no pin category', (_, file) => {
+    const scan = scanPinSource(file, fs.readFileSync(file, 'utf8'));
+    expect([...scan.literals, ...scan.sharedKeys]).toEqual([]);
 });
 
 it.each(plugin.packs.map(p => [p.id, p] as const))('%s declares every pin category its pins can emit', async (id, pack) => {
     const dir = path.join(__dirname, id);
-    const sources = sourceFiles(dir).map(f => fs.readFileSync(f, 'utf8'));
     const shared = await sharedPinCategories(dir);
-    const emitted = new Set([...shared, ...literalPinCategories(sources)]);
+    const { literals, sharedKeys } = scanPackPins(dir);
+    const unknownKeys = sharedKeys.filter(k => !(k in shared));
+    expect(unknownKeys).toEqual([]);
+    const emitted = new Set([...literals, ...sharedKeys.flatMap(k => shared[k] ?? [])]);
     const declared = (pack.catalogue.pinCategories ?? []).map(c => c.id);
     expect([...emitted].filter(c => !declared.includes(c))).toEqual([]);
     /* a declared toggle with no pins behind it is a toggle that does nothing */
-    expect(declared.filter(c => !shared.includes(c))).toEqual([]);
+    expect(declared.filter(c => !emitted.has(c))).toEqual([]);
 });
