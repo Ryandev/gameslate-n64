@@ -80,13 +80,21 @@ is and their strokes on the hole, and the game mode.
 - **Variants**: the game mode (stroke play, match game, training, get character, tournament, speed golf, ring shot, skins, club slots, replay).
 - **Reference & AI**: the courses; the round's facts; a "How do I play this hole?" chip.
 
-## Known Gaps
+## Limitations
 
-- **No live round was checked on the map**: the only snapshots are of the title's hole. The morning check below covers it: on a stroke-play hole, the arrow should point where the aim line goes, the ball should sit where the HUD's overhead map shows it, the map should change when the hole does, and of a hole's cup positions only the one the green's flag stands at should keep its pin.
-- Water is drawn as the hole's flat triangles over the terrain, not clipped to the ground. Ring Shot's rings, trees, slopes and the hole's height aren't drawn. Between turns, until the next golfer's shot is set up, the map has no position (the sdk's position needs a heading, and the game holds none for that golfer yet), so it stays on the layer it last showed: on a new hole, the old hole's layer until the first shot is set up.
-- The score card (strokes per hole, `Player.holes`), wind, lie, club and power shots aren't read yet; all are named in the decomp (`round/player.h`, `round/scorecard.h`).
-- Ring Shot's rings and stars, tournament standings and the save's unlocked golfers aren't read.
-- **No round was played on a real game**: no Mario Golf movie exists (TASVideos 5998 is a ROM hack), and a blank movie only reaches the title. Everything a round shows is tested against synthetic memory only. Morning check: start a stroke-play round and compare course, hole, par and strokes with the HUD, then the map (above).
+- **Not shown:** the score card (strokes per hole, `Player.holes`), wind, lie, club and power shots aren't read yet; all are named in the decomp (`round/player.h`, `round/scorecard.h`).
+- **Not shown:** Ring Shot's rings and stars, tournament standings and the save's unlocked golfers aren't read. The "On the tee" grid is the golfer on the tee, not a roster of unlocked golfers.
+- **Not shown:** Ring Shot's rings, trees, slopes and the hole's height aren't drawn on the map.
+- **Not shown:** the map can't be rotated or tilted, and golfers have no icons.
+- **Not shown:** no hints of our own or wayfinding: the chat answers from the live state and the "How do I play this hole?" chip.
+- **Can be wrong:** no round was played on a real game: no Mario Golf movie exists (TASVideos 5998 is a ROM hack), and a blank movie only reaches the title. Everything a round shows is tested against synthetic memory only.
+    - Morning check: start a stroke-play round and compare course, hole, par and strokes with the HUD, then the map (below).
+- **Can be wrong:** no live round was checked on the map: the only snapshots are of the title's hole.
+    - Morning check: on a stroke-play hole, the arrow should point where the aim line goes, the ball should sit where the HUD's overhead map shows it, the map should change when the hole does, and of a hole's cup positions only the one the green's flag stands at should keep its pin.
+- **Can be wrong:** water is drawn as the hole's flat triangles over the terrain, not clipped to the ground.
+- **Can be wrong:** between turns, until the next golfer's shot is set up, the map has no position (the sdk's position needs a heading, and the game holds none for that golfer yet), so it stays on the layer it last showed: on a new hole, the old hole's layer until the first shot is set up.
+- **Not supported:** the editor's debug scenes: they throw.
+- **Not supported:** any build but the US ROM (`NMFE.0`).
 
 ## Verification
 

@@ -70,14 +70,21 @@ panels:
 - **Milestones as missions**: 16 bits of `lifeEventBits` (`gameStatus.h`'s life event bits, read as `checkLifeEventBit` does: bit *i* in word *i*/32): house extensions (kitchen, bathroom, stairs, log terrace, baby bed), the horse, marriage and a baby, wins at the Horse Race, Dog Race, Sea Festival and Cow Festival (set by `SET_SPECIAL_BIT` in each festival's cutscene bytecode), the stable (a Horse Race medal prize, `handleGetHorseRacePrize`), the mountain bridge, the hot springs and the mountain boulder. Each is set once and cleared only by a new game; `HAVE_GREENHOUSE` is left out because a typhoon clears it.
 - **Reference & AI**: Bachelorette directory, calendar/stamina/affection facts, and daily priority / low-stamina prompt chips.
 
-## Known Gaps
+## Limitations
 
-- Livestock counts and the photo album are not yet read. Heart events aren't missions: the decomp has no bit per event (Karen's yellow heart has a daily bit only), so they'd need the dialogue bits mapped first. Festivals with no win (Flower, Egg, Firefly…) aren't missions either.
-- The milestones are unit-tested at the decomp's address and bit layout but not yet seen live.
-- The inventory is unit-tested at the decomp's addresses but not yet seen live. Live check: open the rucksack and the toolbox on a save and compare the Tools and Key items grids.
-- How many of a good the rucksack holds isn't shown (the sdk has no item count yet).
-- Naming a horse, baby, or animal mid-game uses `NAMING_SCREEN` and reports `phase: 'menu'`.
-- Mountain 1's Winter frozen-lake geometry (`map 20`) uses the 3-season Spring base slice (`map 17`).
+- **Not shown:** livestock counts and the photo album are not yet read.
+- **Not shown:** heart events aren't missions: the decomp has no bit per event (Karen's yellow heart has a daily bit only), so they'd need the dialogue bits mapped first.
+- **Not shown:** festivals with no win (Flower, Egg, Firefly…) aren't missions.
+- **Not shown:** the greenhouse isn't a milestone: a typhoon clears `HAVE_GREENHOUSE`, so it is left out.
+- **Not shown:** the rucksack's goods have no grid in Inventory (only the AI is told them), and how many of a good the rucksack holds isn't shown (the sdk has no item count yet).
+- **Not shown:** the map is flat, seen from above (no 3D tilt), and items have no icons; item names are `items.h`'s identifiers.
+- **Not shown:** no hints of our own or wayfinding: the chat answers from the live state and the chips.
+- **Can be wrong:** naming a horse, baby, or animal mid-game uses `NAMING_SCREEN` and reads as a menu (`phase: 'menu'`).
+- **Can be wrong:** in Winter, Mountain 1's frozen lake (`map 20`) is drawn from the 3-season Spring base slice (`map 17`).
+- **Can be wrong:** the milestones are unit-tested at the decomp's address and bit layout but not yet seen live.
+- **Can be wrong:** the inventory is unit-tested at the decomp's addresses but not yet seen live.
+    - Live check: open the rucksack and the toolbox on a save and compare the Tools and Key items grids.
+- **Not supported:** any build but the US ROM (`NYWE.0`).
 
 ## Verification
 

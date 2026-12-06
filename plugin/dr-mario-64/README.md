@@ -68,12 +68,13 @@ panels:
 - **How a bottle ended**: `cnd_static` mapped for every value the game sets it to: cleared (a VS win, a Score Attack clear), out (a loss, a game over, a Score Attack time-up or top-out) or a 2P draw. Any other value throws. Attract demos and the How-to-Play manual report as `title` and `cutscene`.
 - **Reference & AI**: Game mode & combo rules, live bottle state facts, and strategy prompt chips.
 
-## Known Gaps
+## Limitations
 
-- **No bottle grid**: the 8×16 cells (`blk`) aren't drawn.
-- **Wins per match aren't read**: `win_count` and `vs_win_count` live in `struct_watchGame`, which the decomp defines in `dm_game_main.c` rather than a header, so the address probe can't reach it, and `watchGame` is a heap pointer.
-- **4P teams aren't shown**: each bottle's `team_no` decides who plays with whom in 4P; it isn't read.
-- **The other bottles are unit-tested only**: their offsets are `offsetof` on the decomp's struct, one `0x3C4` stride apart, but no VS game has been checked live yet.
+- **Not shown:** there's no bottle grid: the 8×16 cells (`blk`) aren't drawn, and there is no map panel (Map).
+- **Not shown:** wins per match aren't read: `win_count` and `vs_win_count` live in `struct_watchGame`, which the decomp defines in `dm_game_main.c` rather than a header, so the address probe can't reach it, and `watchGame` is a heap pointer.
+- **Not shown:** 4P teams: each bottle's `team_no` decides who plays with whom in 4P; it isn't read.
+- **Can be wrong:** the other bottles (2P, VS COM, 4P, story) are unit-tested only: their offsets are `offsetof` on the decomp's struct, one `0x3C4` stride apart, but no VS game has been checked live yet.
+- **Not supported:** any build but the US ROM (`NN6E.0`).
 
 ## Verification
 

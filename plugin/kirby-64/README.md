@@ -70,10 +70,15 @@ panels:
 - **Missions**: One Crystal Shard mission per world (Pop Star through Ripple Star), with a step per stage. Shard bits and % update the moment a shard is picked up (the game saves the file then).
 - **Reference & AI**: Complete 28 Power Combo recipe guide, World directory, live ability/shard facts, and stage shard & combo prompt chips.
 
-## Known Gaps
+## Limitations
 
-- The 17 given shards' places are read from the code that spawns them, not seen on screen: a miniboss's shard appears where it's beaten (pinned at its placement), and an Adeleine who walks gives hers where she then stands.
-- Shard pins' collected state is checked against TASVideos 7288M's snapshots (below) but not yet in a live run on the PC.
+- **Not tracked:** all 66 Crystal Shard pins read unknown before a file is loaded (title, attract demos, file select, options) and in the Boss Rush: the shard bits aren't streamed there.
+- **Not shown:** the map is flat (no 3D tilt), and abilities and items have no icons.
+- **Not shown:** no hints of our own or wayfinding: the chat answers from the live state and the chips.
+- **Can be wrong:** the 17 given shards' pins are placed from the code that spawns them, not seen on screen: a miniboss's shard appears where it's beaten (pinned at its placement), and an Adeleine who walks gives hers where she then stands.
+- **Can be wrong:** the shard pins' collected state is checked against TASVideos 7288M's snapshots (Verification) but not yet in a live run on the PC.
+- **Can be wrong:** Cutter's ability number (7) is by elimination: the TAS replay saw six of the seven base abilities and 15 of the 28 Power Combos on the HUD (Verification).
+- **Not supported:** any build but the US ROM (`NK4E.0`).
 
 ## Verification
 

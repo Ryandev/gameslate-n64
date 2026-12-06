@@ -82,15 +82,19 @@ of that stage built from the player's ROM, and the HUD (health, bombs, fire, gem
 - **Where**: planet, area and stage, from the map's record.
 - **AI**: where the player is and the HUD as facts, and a chip when one health segment is left.
 
-## Known Gaps
+## Limitations
 
-- **Some ground isn't drawn.** Each model has entries after its display lists (a word of 7, then another) holding data in another form, likely a tile or height grid, not decoded. Most maps draw whole without them, but 0E (planet 1, area 2, stage 6) draws 36 triangles and 12 (planet 1, area 3, stage 3) 156, and the replay stands off their drawn floors at 45000, 57500 and 60000. Decoding those entries is what makes the map `done`.
-- **No enemies or items.** The player is the first object of an array at 0x80154150 (0x150 bytes each) that holds other objects too, but no field telling an enemy from an item or a dead slot from a live one was confirmed.
-- **The title and menus aren't recognised.** The replay's first snapshot (frame 2500) is already in play, so no title memory was seen. A screen that clears the HUD's bytes is refused with an error rather than shown as play, as is a map index past the 192 tables or a record pointer outside the static data.
-- **Kind 5** (map 6E's record) was never seen in the replay, so a poll on it throws rather than guess whether it is play or a scene. Its map is still drawn, since its record names a planet.
-- **Not read yet**: crystal keys, the card key and data disk, bomb types, Millian's treasures and the gold bombs (the lists name them, but the HUD never showed them in the snapshots checked).
-- **Bounds**: health is held to the bar's length, the bar to at least its starting 4 segments, bombs and fire to the HUD's one digit, the score to its five, the position to the maps' s16 range and the facing to 0 to 360. The bar's longest isn't known (8 by frame 242500 of a 100% run), nor the gem count's limit (a byte).
-- **Not confirmed live**: confirmed against a TAS replay only (`tas_verified`). A live run on the PC makes it `live_route`.
+- **Not shown:** enemies and items aren't on the map. The player is the first object of an array at 0x80154150 (0x150 bytes each) that holds other objects too, but no field telling an enemy from an item or a dead slot from a live one was confirmed.
+- **Not shown:** crystal keys, the card key and data disk, bomb types, Millian's treasures and the gold bombs aren't read yet (the lists name them, but the HUD never showed them in the snapshots checked).
+- **Not shown:** which stages are cleared: the pack has no catalogue missions or collectibles, only the HUD's counts and where the player is.
+- **Not shown:** some ground isn't drawn. Each model has entries after its display lists (a word of 7, then another) holding data in another form, likely a tile or height grid, not decoded. Most maps draw whole without them, but 0E (planet 1, area 2, stage 6) draws 36 triangles and 12 (planet 1, area 3, stage 3) 156, and the replay stands off their drawn floors at 45000, 57500 and 60000. Decoding those entries is what makes the map `done`.
+- **Not shown:** walls and ceilings aren't drawn, only floors; the map is flat, seen from above, and can't be turned or tilted; there are no exit pins.
+- **Not shown:** no hints of our own or wayfinding: the chat answers from the live state and the chips.
+- **Can be wrong:** the health bar's longest and the gem count's limit aren't known. Health is held to the bar's length, the bar to at least its starting 4 segments, bombs and fire to the HUD's one digit, the score to its five, the position to the maps' s16 range and the facing to 0 to 360. The bar's longest isn't known (8 by frame 242500 of a 100% run), nor the gem count's limit (a byte).
+- **Can be wrong:** not confirmed live: checked against a TAS replay only (`tas_verified`). A live run on the PC makes it `live_route`.
+- **Not supported:** the title and menus aren't recognised. The replay's first snapshot (frame 2500) is already in play, so no title memory was seen. A screen that clears the HUD's bytes is refused with an error rather than shown as play, as is a map index past the 192 tables or a record pointer outside the static data.
+- **Not supported:** map 6E (its record's kind 5) was never seen in the replay, so a poll on it throws rather than guess whether it is play or a scene. Its map is still drawn, since its record names a planet.
+- **Not supported:** any build but the US ROM (`NBDE.0`).
 
 ## Verification
 

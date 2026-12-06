@@ -72,18 +72,25 @@ panels:
 - **Missions**: Each of the 20 tracks' win and silver-coin challenge (`courseFlagsPtr` by map id); each door world's boss, rematch and key; the trophy race in all five worlds past Central Area (Future Fun Land's included); both Wizpig races; and Taj's three challenges.
 - **Reference & AI**: The balloon doors, and chips for a tip on the track being raced and for the balloons left in this world.
 
-## Known Gaps
+## Limitations
 
-- The map has been seen live only in the title's attract races (below), which read as `menu`, so the app showed no position there. The solid objects (Boulder Canyon's bridge and logs, Dino Domain's doors) haven't been crossed live: the attract races never drove over them.
-- A mirrored race (Adventure Two, the mirror code) is shown on the course as built, as Mario Kart 64 does; the screen is mirrored, the map isn't.
-- Objects that move are drawn where they spawn: doors closed (they swing or rise once their balloons are in), the bridge down, the whale and logs at rest, and the rolling and flying hazards (snowballs, boulders, haystacks, asteroids, pillars, windmill sails) at the start of their path.
-- Objects whose model follows the save are drawn as on a new file: the Wizpig head with no amulet pieces, the rocket signpost with no gold trophies, Adventure One's level doors, each door's model as placed (a door's model changes as its races are won). The lighthouse signpost is drawn though it goes once its cutscene has played.
-- Bluey's two races and Darkwater Beach have no setup points for player 1 in their first object map, so no start pin. Smokey's two races start him in the air, above nothing drawn.
-- Central Area's map takes in the sea around the island, so the hub itself is small in the frame.
-- On the menus and in Tracks mode the key slots show empty: the save's keys are unknown there, but an inventory has no "unknown" (the `keys` counter is left out, so it does read as unknown).
-- Lap and race times, the vehicle, and T.T.'s time trial ghosts are not read.
-- Missions don't tell Adventure One from Adventure Two (the second run's silver coins and harder rivals); the flag is read but not used.
-- The adventure's save bits (balloons, keys, trophies, bosses) have been checked against the decomp's code, not yet against a played file.
+- **Not tracked:** on the menus and in Tracks mode the save (balloons, keys, amulet pieces, trophies, missions) isn't read: Tracks mode merges every save into the settings (`menu.c`) and on the menus no file is chosen yet, so it is left out (untracked, not "none") there.
+- **Not shown:** balloons, bananas, silver coins, keys and amulet pieces have no map pins, and neither have doors, exits or objectives: the only pins are player 1's starts (the frontmatter's `exits`, `collectiblesOrItems` and `objectives: false`).
+- **Not shown:** the silver coins picked up in the current race: only whether each track's silver coin challenge is won.
+- **Not shown:** lap and race times, the vehicle, and T.T.'s time trial ghosts aren't read.
+- **Not shown:** Adventure One and Adventure Two aren't told apart in Missions (the second run's silver coins and harder rivals): the flag is read but not used.
+- **Not shown:** Bluey's two races and Darkwater Beach have no start pin: they have no setup points for player 1 in their first object map.
+- **Not shown:** the map is flat, seen from above (no 3D tilt), and items have no icons.
+- **Not shown:** no hints of our own or wayfinding: the chat answers from the live state and the chips.
+- **Can be wrong:** the map has been seen live only in the title's attract races (Verification), which read as `menu`, so the app showed no position there. The solid objects (Boulder Canyon's bridge and logs, Dino Domain's doors) haven't been crossed live: the attract races never drove over them.
+- **Can be wrong:** a mirrored race (Adventure Two, the mirror code) is shown on the course as built, as Mario Kart 64 does: the screen is mirrored, the map isn't.
+- **Can be wrong:** objects that move are drawn where they spawn: doors closed (they swing or rise once their balloons are in), the bridge down, the whale and logs at rest, and the rolling and flying hazards (snowballs, boulders, haystacks, asteroids, pillars, windmill sails) at the start of their path.
+- **Can be wrong:** objects whose model follows the save are drawn as on a new file: the Wizpig head with no amulet pieces, the rocket signpost with no gold trophies, Adventure One's level doors, each door's model as placed (a door's model changes as its races are won). The lighthouse signpost is drawn though it goes once its cutscene has played.
+- **Can be wrong:** Smokey's two races start him in the air, above nothing drawn.
+- **Can be wrong:** Central Area's map takes in the sea around the island, so the hub itself is small in the frame.
+- **Can be wrong:** on the menus and in Tracks mode the key slots show empty: the save's keys are unknown there, but an inventory has no "unknown" (the `keys` counter is left out, so it does read as unknown).
+- **Can be wrong:** the adventure's save bits (balloons, keys, trophies, bosses) have been checked against the decomp's code, not yet against a played file.
+- **Not supported:** any build but the US 1.1 ROM (`NDYE.1`).
 
 ## Verification
 

@@ -71,12 +71,23 @@ panels:
 - **Missions**: All 20 solo missions with Agent / Secret Agent / 00 Agent save-folder completion steps, plus live in-stage watch objectives (`a`..`e`) at the active difficulty.
 - **Reference & AI**: Mission dossiers & difficulty rules, live Bond/dual-wield/objective facts, wayfind nudges, and stage prompt chips.
 
-## Known Gaps
+## Limitations
 
-- A pickup reads taken when the game frees it with its holder and no mark: a gun still inside a crate that is itself freed (only through a projectile slot taken back while the intact crate falls, or ages out), or a tagged object an AI handed a guard whom the AI then removes. No placed pickup is known to do either.
-- A pickup's record can be reused: with its 30 weapon slots busy (thrown knives, dropped guns), `weaponCreate` takes a setup weapon record (`setupFindObjForReuse`, `loadobjectmodel.c`), one Bond already took or else an unheld one lying offscreen, which it frees first, and writes a new weapon over it. The reader tells a reused record by its model number and pad changing (a dropped weapon gets pad 1, a guard's gets his chr number; flags2, zeroed too, is already 0 on nearly every placed weapon, and the new prop is usually the old one, as freed props are reused last-in first-out), and keeps a pickup it saw taken taken. No placed weapon in the US ROM sits on pad 1 (the `GE_ROM` test checks), so only reuse for the same model by a guard whose number is the pickup's pad would go unseen. But a gun freed this way before it was seen taken has no flag (unknown), and one reused before the daemon first read the stage reads as the new weapon.
-- A pickup a script gives Bond (`AI_BondCollectObject`) reads taken, as Bond holds it. Magazines and ammo boxes aren't pinned.
-- Best cheat-target times and 2P–4P multiplayer arenas (`multiplayer` location) are not read/mapped.
+- **Not tracked:** the objective pins (`Destroy` / `Collect` / `Photograph` targets, `Objective Zone` and `Drop-off Zone`) never turn done: they have no `collectedBy`. The stage's watch objectives in Missions do show their state.
+- **Not tracked:** a pickup freed by `weaponCreate` for reuse before the reader saw it taken has no flag, so its pin reads unknown. With its 30 weapon slots busy (thrown knives, dropped guns), `weaponCreate` takes a setup weapon record (`setupFindObjForReuse`, `loadobjectmodel.c`), one Bond already took or else an unheld one lying offscreen, which it frees first, and writes a new weapon over it. The reader tells a reused record by its model number and pad changing (a dropped weapon gets pad 1, a guard's gets his chr number; flags2, zeroed too, is already 0 on nearly every placed weapon, and the new prop is usually the old one, as freed props are reused last-in first-out), and keeps a pickup it saw taken taken.
+- **Not tracked:** pickup pins read unknown off a solo stage (menus, debrief, loading, attract demos, multiplayer): no flag is streamed there.
+- **Not shown:** magazines and ammo boxes aren't pinned, nor the uncollectable grenades the stages blow up by script.
+- **Not shown:** the missions' best times and the cheat-target times: the save's times (`save_data.times`) are read only to tell which difficulties are completed.
+- **Not shown:** 007 completions: the save keeps a time for Agent, Secret Agent and 00 Agent only, and 007 isn't kept per mission.
+- **Not shown:** the map is flat, seen from above (no 3D tilt), and weapons and gadgets have no icons.
+- **Not shown:** no hints of our own: the chat answers from the live state, the chips and the wayfind nudges.
+- **Can be wrong:** a pickup reads taken when the game frees it with its holder and no mark: a gun still inside a crate that is itself freed (only through a projectile slot taken back while the intact crate falls, or ages out), or a tagged object an AI handed a guard whom the AI then removes. No placed pickup is known to do either.
+- **Can be wrong:** a pickup reused before the daemon first read the stage reads as the new weapon, and reuse for the same model by a guard whose number is the pickup's pad goes unseen. No placed weapon in the US ROM sits on pad 1 (the `GE_ROM` test checks), so only that case of reuse is missed.
+- **Can be wrong:** a pickup a script gives Bond (`AI_BondCollectObject`) reads taken, as Bond holds it.
+- **Can be wrong:** the collected pickups are unverified live: no GoldenEye TAS replay was at hand and the PC was off (Verification).
+    - Live check: start Dam on Agent, open the map and walk to the Body Armour pin (Dam shows one on Agent) and to a KF7 Soviet pin lying in the open: each pin turns collected as Bond walks over it, as the HUD reports the pickup; restart the mission and both show uncollected again.
+- **Not supported:** the 2P–4P multiplayer arenas (`multiplayer` location) aren't read or mapped.
+- **Not supported:** any build but the US ROM (`NGEE.0`).
 
 ## Verification
 

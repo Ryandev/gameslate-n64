@@ -15,7 +15,7 @@ const REQUIRED_HEADINGS = [
     '## Builds & Asset Extraction',
     '## Map',
     '## Vitals, Inventory, Missions & Reference',
-    '## Known Gaps',
+    '## Limitations',
     '## Verification',
 ];
 

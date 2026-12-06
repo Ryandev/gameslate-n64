@@ -84,16 +84,21 @@ drawn yet: the room formats are written up below as far as they are known.
 - **Reference**: the stages GameSlate names.
 - **AI**: the stage and vitals as facts, and a chip asking where to heal when health is under a third.
 
-## Known Gaps
+## Limitations
 
-- **The title after a game over** isn't confirmed: the replay reaches the title once, at boot. The first frames of boot (before frame 26) read as play at Forest of Silence with health 0.
-- **One character.** The replay plays Cornell, so only his stages are named, and the character isn't read: the GameShark list's character byte (0x8031B22B) moved with the heap.
-- **No map drawn**: the room formats are only partly known (`## Map`), so the map panel shows no room yet. The main repo's `docs/maps-backlog.md` entry stays open.
-- **No enemies**: no actor list was confirmed against the screen. The game keeps models like the player's (position at +0x50, yaw at +0x5E) for everything it draws, but which are enemies, and when one is alive, isn't known.
-- **The heading on a map is unchecked**: the convention comes from the replay's movement, not from a drawn room.
-- **A room's first frame** can read the new model at the origin before the game places it (frame 1064 read (0, 0, 0) on Foggy Lake's black first frame).
-- **Not read yet**: gold, items and keys (the run never changed them), the time of day (it reads 0-23 and 0-59 at 0x801CAB21 and 0x801CAB22, but the HUD's clock face is too small to read in a snapshot), the status (poison, vampirism) and the sub-weapon.
-- **Not confirmed live**: confirmed against a TAS replay only (`tas_verified`). A live run on the PC makes it `live_route`.
+- **Not shown:** no map is drawn: the room formats are only partly known (`## Map`), so the map panel shows no room yet, only the position read. The main repo's `docs/maps-backlog.md` entry stays open.
+- **Not shown:** enemies aren't read: no actor list was confirmed against the screen. The game keeps models like the player's (position at +0x50, yaw at +0x5E) for everything it draws, but which are enemies, and when one is alive, isn't known.
+- **Not shown:** gold, items and keys (the run never changed them), the time of day (it reads 0-23 and 0-59 at 0x801CAB21 and 0x801CAB22, but the HUD's clock face is too small to read in a snapshot), the status (poison, vampirism) and the sub-weapon aren't read yet.
+- **Not shown:** which character is playing isn't read: the GameShark list's character byte (0x8031B22B) moved with the heap.
+- **Not shown:** the stages have no missions or collectibles: the pack lists the stages it names as reference only.
+- **Not shown:** the player's position between rooms, in story scenes and on the title: the stage byte (`0x801CAE79`) moves to the next room as a transition starts, while the old room is still drawn, so none is sent until the room byte follows.
+- **Not shown:** no hints of our own or wayfinding: the chat answers from the live state and the chips.
+- **Can be wrong:** a room's first frame can read the new model at the origin before the game places it (frame 1064 read (0, 0, 0) on Foggy Lake's black first frame).
+- **Can be wrong:** the heading on a map is unchecked: the convention comes from the replay's movement, not from a drawn room.
+- **Can be wrong:** the title after a game over isn't confirmed: the replay reaches the title once, at boot. The first frames of boot (before frame 26) read as play at Forest of Silence with health 0.
+- **Can be wrong:** not confirmed live: checked against a TAS replay only (`tas_verified`). A live run on the PC makes it `live_route`.
+- **Not supported:** one character. The replay plays Cornell, so only his stages are named; another character's stage reads as "an area not named yet", with its id.
+- **Not supported:** any build but the US ROM (`ND4E.0`).
 
 ## Verification
 

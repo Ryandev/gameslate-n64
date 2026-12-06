@@ -121,21 +121,28 @@ panels:
 - **Reference**: a Chapters section, an entry per chapter in our own words: what happens there and its places. Each is revealed once one of its scenes is reached; the first always.
 - **AI**: chips for a hint in this level, for what's left in the save's chapters (with its progress counts), for what the B pads here do, and for low chocolate. The state facts carry the save's progress.
 
-## Known Gaps
+## Limitations
 
-- **The map hasn't been seen live**: the heading's zero and the entrances are checked against the ROM only.
-- **Water a script turns on later** isn't drawn: a water prop or zone that is inactive when the level loads is left out, as the game leaves it out until then. Water props that move or wave are drawn where the level places them. Ceilings come from the mesh only: the game also takes them from props and objects, which can cancel a type 8 ceiling's water.
-- **Water props the US ROM doesn't have are refused**, not guessed at: one with an object model (bank 0x03), one turned, one that reaches past its cull radius, and water in a gate zone.
-- **Objects are drawn where the level places them**: a door that swings, a platform that moves or an object the game removes is drawn as the level starts, and one a script turns on later isn't drawn. Their ceilings don't shut water props out (the mesh's do). One US object reaches past the cull radius its record presets, so the game may not find its far parts; it's drawn whole.
-- **Places without a map**: the multiplayer Arena (level 42) and the cut or test levels the ROM has no models for (the molehole, the war zone, the missile silo and others).
-- **Cash has no collected state**: see Map. Wads per chapter are censused, but what each pays isn't: payouts are in the task scripts, which aren't read, so the census can't check the wads against the cash the game pays.
-- **Context pads aren't told apart**: each is a `Context pad`; what B does there (its context id) isn't named. One pad, the raptor nest's zone 5, stands over the nest's open middle, where no floor is drawn as the level loads.
-- **The Chapters menu merges files**: the game lists the scenes of the best save the EEPROM scan found, and unlocks some with cheats (`D_800E9D00`) and the Heist's last scene by a seen-text bit; the phone shows the loaded slot's own bits.
-- **A slot's progress a few frames early**: `gCurrentSaveSlot` is set when a slot is chosen, before its EEPROM read lands; the fade to play takes longer than the read, so this hasn't been seen to matter.
-- The HUD hides tails until task 0xCA (the first death) when a save slot is in use; the phone shows them anyway.
-- In multiplayer only P1 is read: no rivals, scores or teams. Other players and bots (actors with `playernumber` set) aren't sent as dots.
-- **Characters the tables don't place** aren't shown, so the lists can miss them: the monk goblin, the scarecrow, the dinosaur baby, Jugga, the Clang goblin, the earthworm and the bone worm, the brontosaurus, Reagan, Poppet, Carl and Quentin, the Grotesque, the red-loincloth leopard and the wasp larva. Neither their names nor the hit, chase and targeting code read so far settle whether they're hostile. Unnamed models, vehicles and turrets aren't shown either. The rest of the split is by the character's part in the story; the code has no enemy flag. A carried character (`attach_char` set) shows no dot while carried, Heinrich included while Conker holds him. An enemy a level script links to an object (`script_attachToObject`, the actor commands that set `attach_char`) would also show no dot while linked; which models the scripts link isn't censused yet. Actors haven't been seen live.
-- The chocolate cap (the HUD's six) isn't checked against the code, so health has no max.
+- **Not tracked:** all 49 cash pins (55 cash records in the US ROM) show no collected state: they're plain points of interest. The records are the level's own, reloaded with it, so nothing per wad survives taking it; the task that pays it has a done bit, but which task's script brings out which record lives in the task scripts, which aren't read. Wads per chapter are censused, but what each pays isn't: payouts are in the task scripts, so the census can't check the wads against the cash the game pays.
+- **Not shown:** what B does at a context pad: each pin is a `Context pad`; its context id isn't named.
+- **Not shown:** water a script turns on later isn't drawn: a water prop or zone that is inactive when the level loads is left out, as the game leaves it out until then.
+- **Not shown:** places without a map: the multiplayer Arena (level 42) and the cut or test levels the ROM has no models for (the molehole, the war zone, the missile silo and others).
+- **Not shown:** characters the tables don't place have no dot, so the lists can miss them: the monk goblin, the scarecrow, the dinosaur baby, Jugga, the Clang goblin, the earthworm and the bone worm, the brontosaurus, Reagan, Poppet, Carl and Quentin, the Grotesque, the red-loincloth leopard and the wasp larva. Neither their names nor the hit, chase and targeting code read so far settle whether they're hostile. Unnamed models, vehicles and turrets aren't shown either.
+- **Not shown:** a carried or linked character has no dot: a carried character (`attach_char` set) shows no dot while carried, Heinrich included while Conker holds him. An enemy a level script links to an object (`script_attachToObject`, the actor commands that set `attach_char`) would also show no dot while linked; which models the scripts link isn't censused yet.
+- **Not shown:** chocolate (health) has no max: the HUD's six isn't checked against the code.
+- **Not shown:** the map is flat, seen from above (no 3D tilt), and has no objective pins; there are no side missions, and items have no icons.
+- **Not shown:** no hints of our own or wayfinding: the chat answers from the live state and the chips.
+- **Can be wrong:** the map hasn't been seen live: the heading's zero and the entrances are checked against the ROM only.
+- **Can be wrong:** enemies and NPCs haven't been seen live. The split between them is by the character's part in the story; the code has no enemy flag.
+- **Can be wrong:** water props that move or wave are drawn where the level places them. Ceilings come from the mesh only: the game also takes them from props and objects, which can cancel a type 8 ceiling's water.
+- **Can be wrong:** objects are drawn where the level places them: a door that swings, a platform that moves or an object the game removes is drawn as the level starts, and one a script turns on later isn't drawn. Their ceilings don't shut water props out (the mesh's do). One US object reaches past the cull radius its record presets, so the game may not find its far parts; it's drawn whole.
+- **Can be wrong:** one context pad, the raptor nest's zone 5, stands over the nest's open middle, where no floor is drawn as the level loads.
+- **Can be wrong:** the game's Chapters menu merges files, the phone doesn't: the game lists the scenes of the best save the EEPROM scan found, and unlocks some with cheats (`D_800E9D00`) and the Heist's last scene by a seen-text bit; the phone shows the loaded slot's own bits.
+- **Can be wrong:** a slot's progress can show a few frames early: `gCurrentSaveSlot` is set when a slot is chosen, before its EEPROM read lands; the fade to play takes longer than the read, so this hasn't been seen to matter.
+- **Can be wrong:** tails show before the game shows them: the HUD hides tails until task 0xCA (the first death) when a save slot is in use; the phone shows them anyway.
+- **Not supported:** in multiplayer only P1 is read: no rivals, scores or teams. Other players and bots (actors with `playernumber` set) aren't sent as dots.
+- **Not supported:** water props the US ROM doesn't have are refused, not guessed at: one with an object model (bank 0x03), one turned, one that reaches past its cull radius, and water in a gate zone.
+- **Not supported:** any build but the US ROM (`NFUE.0`); another region's ROM gets a note, not a map.
 
 ## Verification
 

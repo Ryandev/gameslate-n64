@@ -123,37 +123,45 @@ panels:
 - **Reference** (`levels.ts`, in our own words, every fact from two sources): per level, its golden bananas, the kongs freed there, and the boss and the kong it's fought as (the kong ids are `gWorldRequiredKongs`', which `map.test.ts` checks against the ROM, as it does the lobbies). A level shows once one of its golden bananas is found (Hideout Helm once Creepy Castle's key is won); Jungle Japes and DK Isles from the start. The game's costs (what B. Locker and Scoff ask, the shops' prices) aren't in it: they're gameplay values, which stay off the repo (core `data-licensing.md`, 2026-12-06).
 - **AI**: chips for a hint in this place and for low health, and one a level, shown while the kong is in it (the `level` counter, sent in a file at a level's maps; a lobby is DK Isles', as its pins count there, and Hideout Helm has none): each kong's golden bananas there and the level's coloured bananas. `describeState` names the place, with its live world when the place is known only by its id.
 
-## Known Gaps
+## Limitations
 
-- **78 maps have no name but their id** ("map 0x38"): the decomp's enum doesn't name them, and no two written sources agree on what they are (the emulator survey's notes often name the wrong world: they call Frantic Factory's main map a Creepy Castle tower). The phone shows "map 0x38"; the AI hears the live world too. The game's map → world table is the game's own data, so it isn't copied into a name or slug; whether it may be committed is the maintainer's call. Their drawings are right, as they are read by id; a live run that visits them can name them without changing a slug.
-- **The 10 maps left undrawn** (Map, Places): the title, menus, four cutscene maps, the arcade game, Jetpac and the test map. A cutscene map shows no kong, so it shows no map either.
-- The map has not been seen live: the drawings and spawn points are checked against the ROM only.
-- **Object floors that move** are drawn where the setup places them: a model a script moves or turns (`modelSlotTransformBoundsAndNodes`) isn't followed.
-- **Object floors not drawn**:
-  - Triangles that move with a bone of their model's animation: the game poses them each frame from the animation (`modelBuildBoneChainMatrix`), so where they are depends on the frame. Many placed models have some.
-  - Actors' floors (`collisionTestActorBoxFloor`): an actor's collision is built at run time from its animated node matrices, and the actor is spawned by its own behaviour code.
-  - Models the game adds at run time (`modelSlotAppend`), which no setup places.
-- **Object floors drawn that the game may not have**: a model a save flag removes (`flagGetForMapObject`, such as a gate already opened) is drawn; a script can switch a model's floor off (`CsState.floorEnabled`) or disable some of its parts; a model can let a shrunk Tiny pass through (`playerSlotMatchesSizeMask`).
-- **Spawn points with nothing drawn under them**: a few walk-in spawn points sit in a doorway past the floor's edge. Each walks the kong onto a drawn floor, which `map.test.ts` checks; the object floors didn't change how many there are, since none of them is on an object.
-- Water surfaces are drawn as the game's rectangles at their resting height: they can overrun the walls round a pool, and Gloomy Galleon's moving water level isn't followed.
-- **Exits no zone leads to** (246 of 434 spawn points) keep "Entrance *n*": they're reached by cutscenes, deaths, warps or code. A first visit the game redirects through a cutscene (`menuCheckCutsceneTransition`) isn't followed, and three zones name an exit their map doesn't have.
-- **Battle crowns and boss keys aren't pinned**: a crown's arena pad is placed by a script, and no loading zone leads to the arenas; a key drops in the boss's map, which every level shares. Both are counted and listed.
-- **12 golden bananas aren't pinned**: the ones a script hands out (races, minecarts, instrument pads, the Aztec vulture, the Japes boulder and the like) register their flag at run time (`flagTempRegister`), which isn't followed. Snide's 40 aren't pinned either: they're the blueprints' turn-ins.
-- **7 coloured bananas and coins** have no drawn floor under them (`map.test.ts` caps them at 10): they float over a gap or sit on a floor that isn't drawn.
-- **B. Locker's and Scoff's counts and the shops' prices aren't shown**: they're gameplay values, read on the PC or left out (core `data-licensing.md`); the game holds them in `gWorldGoldenBananaGoals`, `gWorldBananaDeliveryGoals` and `gShop*Offers`, which a later change can read live.
-- **What the shops sell from each level isn't in the reference**: the moves are ids (which move from which level, `gShop*Offers`), but those tables sit in the menu overlay, which the ROM check doesn't unpack yet, and an id table is committed only with that check.
-- Coloured bananas have no most: the pause menu shows none, and a level's census isn't exactly 100 a kong.
-- **Actors have been checked against the decomp, a synthetic table and the ROM's placements only, not live**: no dot has been seen beside its enemy in a running game.
-- **A just-allocated actor can show where it isn't yet**: `actorAllocate` clears the actor and puts it in the table before its spawner sets the position (`actorSpawnFromInfo`), so for one poll a new enemy can show at the map's origin. An actor read while its spawner writes it, or a freed actor's memory reused under a table that reads the same twice, isn't caught either.
-- **Some characters aren't named**: the table names the types a player meets as enemies or characters. A type it doesn't name is left out, among them Wrinkly (whose spawn the decomp's cutscene code makes with the same model argument as a minigame's bug, so the name isn't settled), the Spotlight and Mechanical Fish, the Skeleton Head, the race cars, the Snake and Turtle of Teetering Turtle Trouble, and K. Rool's glove and toes. Types the same name covers (two Zinger types, two Mr. Dice types with different models) aren't told apart.
-- **Two polls in a row with the actors unknown clear the dots**: when `enemies` or `npcs` is left out for one poll (the table kept changing, or a map loaded under its read), the daemon keeps the previous list for that sample (core 2caa29e) and removes it only on the second absent poll in a row, until a poll reads the table again. An empty table's `[]` is sent at once.
-- **Bosses show as their actor**: a boss built from several actors (King Kut Out's parts, K. Rool's foot and toes) shows only the actors the table names.
-- The arcade game and Jetpac read `in_stage` at their place, with no counters.
-- No save flag past the Training Grounds has been seen set in a run (the one TAS desyncs there): the collectibles' ids rest on the decomp's tables, not a replay.
-- Blueprints picked up but not yet turned in aren't in the pause menu's count, but each one held is an item.
-- A poll that lands inside a save's sector swap (`eepromCopySlot`'s three XORs, a few instructions) sees a sector repeated and throws for that poll.
-- Homing ammo isn't shown: the pause menu shows plain ammo.
-- In multiplayer only P1 is read.
+- **Not tracked:** off a file (the startup screens, the main menu, the attract demo) the pins' collected state and the missions' steps read unknown, not to do: they read the file's flags.
+- **Not shown:** 52 of the 201 golden bananas have no pin.
+    - 12 a script hands out (races, minecarts, instrument pads, the Aztec vulture, the Japes boulder and the like): they register their flag at run time (`flagTempRegister`), which isn't followed.
+    - Snide's 40: they're the blueprints' turn-ins.
+- **Not shown:** the 10 battle crowns and the 8 boss keys aren't pinned: a crown's arena pad is placed by a script, and no loading zone leads to the arenas; a key drops in the boss's map, which every level shares. Both are counted and listed.
+- **Not shown:** the kongs to free, and the Nintendo and Rareware Coins, have no pins: they're items in slot grids.
+- **Not shown:** 78 maps have no name but their id ("map 0x38"): the decomp's enum doesn't name them, and no two written sources agree on what they are (the emulator survey's notes often name the wrong world: they call Frantic Factory's main map a Creepy Castle tower). The phone shows "map 0x38"; the AI hears the live world too. The game's map → world table is the game's own data, so it isn't copied into a name or slug; whether it may be committed is the maintainer's call. Their drawings are right, as they are read by id; a live run that visits them can name them without changing a slug.
+- **Not shown:** 10 maps aren't drawn (Map, Places): the title, menus, four cutscene maps, the arcade game, Jetpac and the test map. A cutscene map shows no kong, so it shows no map either.
+- **Not shown:** some object floors aren't drawn.
+    - Triangles that move with a bone of their model's animation: the game poses them each frame from the animation (`modelBuildBoneChainMatrix`), so where they are depends on the frame. Many placed models have some.
+    - Actors' floors (`collisionTestActorBoxFloor`): an actor's collision is built at run time from its animated node matrices, and the actor is spawned by its own behaviour code.
+    - Models the game adds at run time (`modelSlotAppend`), which no setup places.
+- **Not shown:** 246 of the 434 spawn points keep "Entrance *n*": no zone leads to them; they're reached by cutscenes, deaths, warps or code. A first visit the game redirects through a cutscene (`menuCheckCutsceneTransition`) isn't followed, and three zones name an exit their map doesn't have.
+- **Not shown:** B. Locker's and Scoff's counts and the shops' prices: they're gameplay values, read on the PC or left out (core `data-licensing.md`); the game holds them in `gWorldGoldenBananaGoals`, `gWorldBananaDeliveryGoals` and `gShop*Offers`, which a later change can read live.
+- **Not shown:** what the shops sell from each level isn't in the reference: the moves are ids (which move from which level, `gShop*Offers`), but those tables sit in the menu overlay, which the ROM check doesn't unpack yet, and an id table is committed only with that check.
+- **Not shown:** coloured bananas have no most: the pause menu shows none, and a level's census isn't exactly 100 a kong.
+- **Not shown:** some characters aren't named, so have no dot: the table names the types a player meets as enemies or characters. A type it doesn't name is left out, among them Wrinkly (whose spawn the decomp's cutscene code makes with the same model argument as a minigame's bug, so the name isn't settled), the Spotlight and Mechanical Fish, the Skeleton Head, the race cars, the Snake and Turtle of Teetering Turtle Trouble, and K. Rool's glove and toes. Types the same name covers (two Zinger types, two Mr. Dice types with different models) aren't told apart.
+- **Not shown:** a boss built from several actors (King Kut Out's parts, K. Rool's foot and toes) shows only the actors the table names.
+- **Not shown:** the arcade game and Jetpac read `in_stage` at their place, with no counters.
+- **Not shown:** blueprints picked up but not yet turned in aren't in the pause menu's count, but each one held is an item.
+- **Not shown:** homing ammo: the pause menu shows plain ammo.
+- **Not shown:** in multiplayer only P1 is read.
+- **Not shown:** coins are left out while the kong is Rambi or Enguarde: the coin row isn't the kong's.
+- **Not shown:** the map is flat, seen from above (no 3D tilt), and items have no icons.
+- **Not shown:** no hints of our own or wayfinding: the chat answers from the live state and the chips.
+- **Can be wrong:** the map has not been seen live: the drawings and spawn points are checked against the ROM only.
+- **Can be wrong:** object floors that move are drawn where the setup places them: a model a script moves or turns (`modelSlotTransformBoundsAndNodes`) isn't followed.
+- **Can be wrong:** object floors can be drawn that the game no longer has: a model a save flag removes (`flagGetForMapObject`, such as a gate already opened) is drawn; a script can switch a model's floor off (`CsState.floorEnabled`) or disable some of its parts; a model can let a shrunk Tiny pass through (`playerSlotMatchesSizeMask`).
+- **Can be wrong:** a few walk-in spawn points sit in a doorway past the floor's edge, with nothing drawn under them. Each walks the kong onto a drawn floor, which `map.test.ts` checks; the object floors didn't change how many there are, since none of them is on an object.
+- **Can be wrong:** water surfaces are drawn as the game's rectangles at their resting height: they can overrun the walls round a pool, and Gloomy Galleon's moving water level isn't followed.
+- **Can be wrong:** 7 coloured bananas and coins have no drawn floor under them (`map.test.ts` caps them at 10): they float over a gap or sit on a floor that isn't drawn.
+- **Can be wrong:** actors have been checked against the decomp, a synthetic table and the ROM's placements only, not live: no dot has been seen beside its enemy in a running game.
+- **Can be wrong:** a just-allocated actor can show where it isn't yet: `actorAllocate` clears the actor and puts it in the table before its spawner sets the position (`actorSpawnFromInfo`), so for one poll a new enemy can show at the map's origin. An actor read while its spawner writes it, or a freed actor's memory reused under a table that reads the same twice, isn't caught either.
+- **Can be wrong:** two polls in a row with the actors unknown clear the dots: when `enemies` or `npcs` is left out for one poll (the table kept changing, or a map loaded under its read), the daemon keeps the previous list for that sample (core 2caa29e) and removes it only on the second absent poll in a row, until a poll reads the table again. An empty table's `[]` is sent at once.
+- **Can be wrong:** no save flag past the Training Grounds has been seen set in a run (the one TAS desyncs there): the collectibles' ids rest on the decomp's tables, not a replay.
+- **Can be wrong:** a poll that lands inside a save's sector swap (`eepromCopySlot`'s three XORs, a few instructions) sees a sector repeated and throws for that poll.
+- **Not supported:** any build but the US ROM (`NDOE.0`); other regions get a note saying only the US ROM is read.
 
 ## Verification
 

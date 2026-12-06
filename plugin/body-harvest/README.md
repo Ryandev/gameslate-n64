@@ -86,20 +86,30 @@ and each mission's targets.
 - **Nothing yet**: before the boot code sets `gameplayMode` and `currentLevel` (both 0), no state is reported.
 - **AI**: the level and hit points as facts; a "where next" chip in a level and a low-health chip for Adam on foot below a quarter of his health.
 
-## Known Gaps
+## Limitations
 
-- **Modes no one has described** (`GAMEPLAY_MODE_UNK5`, `UNK8`, `UNKE`) are refused with an error naming the mode, as is any value the decomp doesn't name; so is a level outside 1 to 5. A report of one is news for the decomp.
-- **No max for a vehicle's hit points**: only Adam's full health (600) is known; vehicles differ by type.
-- **Weapons, items, fuel and the mission list aren't read yet**: `weaponSlots`, `hudWeaponItems` and `currentMissionEntry` are named in the decomp but not their layouts.
-- **Map checked on Greece only**: the replay plays level 1, so the projection check covers Greece. Java, America, Siberia and the Comet build and draw from the same reader (each block's size checked), but no snapshot places anyone on them yet: a run through them (or a live run) makes the map `done`.
-- **Map orientation from the game's code**: x right and z down follows the game's own level map and its velocity maths, and the projection check confirms x and z aren't swapped; no screenshot of the in-game map page was compared (no snapshot shows it).
-- **Pins are the level as loaded**: pins show each level as it loads and, mission targets aside, don't follow play. A vehicle Adam drives off stays pinned at its start, one a mission places later isn't pinned, and one that opens later in the story says so even after it opens. In Greece, vehicles of one type (0x12) are hidden once the beacons are deployed, but their pins stay. Mission targets hide once their mission is finished, but a mission not yet started still shows its target (the active word is streamed, but no pin uses it). A pin's mission number is the game's mission id plus 1; whether the game shows mission numbers anywhere to compare with isn't known.
-- **No building pins**: building types have models but no names, so a building pin could say nothing but "Building". Mission targets that are buildings are pinned.
-- **The map doesn't follow the game's fog**: the game reveals its level map as Adam explores (the high nibble of `texBlockMap`, which changes in RAM); the drawing shows the whole level.
-- **Runtime terrain changes aren't drawn**: the game rewrites some cell flags while playing (bits 11-14, and one height edit in America's code); the drawing is the level as loaded.
-- **Held words after a reload without the frontend**: if the game reloads a level from a save beacon without passing the frontend (not seen; the game-over path isn't traced), the words held from before would stand in until play reads the save's.
-- **No target seen hiding**: the replay finishes none of Greece's target missions, so a pin hiding is shown by the unit tests and the decomp's bit test only, not on a screen.
-- **Not confirmed live**: confirmed against a TAS replay only (`tas_verified`). A live run on the PC makes it `live_route`.
+- **Not tracked:** vehicle pins are the level as loaded and don't follow play: a vehicle Adam drives off stays pinned at its start, and one that opens later in the story says so even after it opens. In Greece, vehicles of one type (0x12) are hidden once the beacons are deployed, but their pins stay.
+- **Not tracked:** a mission target shows until its mission is completed or failed, so a mission not yet started still shows its target (the active word is streamed, but no pin uses it).
+- **Not shown:** the missions have no Missions panel: the pack has no catalogue missions, and the mission words only hide the targets' pins.
+- **Not shown:** weapons, items, fuel and the mission list aren't read yet: `weaponSlots`, `hudWeaponItems` and `currentMissionEntry` are named in the decomp but not their layouts.
+- **Not shown:** a vehicle's hit points have no bar: only Adam's full health (600) is known; vehicles differ by type.
+- **Not shown:** a vehicle a mission places later (its 9C command) isn't pinned, nor one that drives a path on its own from load (flags 0x400) or one the game never lets Adam in (lock category 2).
+- **Not shown:** buildings have no pins: building types have models but no names, so a building pin could say nothing but "Building". Mission targets that are buildings are pinned.
+- **Not shown:** mission targets that move (the player, a mission character or a vehicle) have no pin.
+- **Not shown:** signposts are labelled by number ("Signpost N"), never by their text.
+- **Not shown:** which way aliens and humans face: only the player's direction convention is checked.
+- **Not shown:** the map doesn't follow the game's fog: the game reveals its level map as Adam explores (the high nibble of `texBlockMap`, which changes in RAM); the drawing shows the whole level.
+- **Not shown:** runtime terrain changes aren't drawn: the game rewrites some cell flags while playing (bits 11-14, and one height edit in America's code); the drawing is the level as loaded.
+- **Not shown:** the map is flat, seen from above, and can't be turned or tilted; there are no exit pins.
+- **Not shown:** no hints of our own or wayfinding: the chat answers from the live state and the chips.
+- **Can be wrong:** the map is checked on Greece only: the replay plays level 1, so the projection check covers Greece. Java, America, Siberia and the Comet build and draw from the same reader (each block's size checked), but no snapshot places anyone on them yet: a run through them (or a live run) makes the map `done`.
+- **Can be wrong:** the map's orientation comes from the game's code: x right and z down follows the game's own level map and its velocity maths, and the projection check confirms x and z aren't swapped; no screenshot of the in-game map page was compared (no snapshot shows it). The pins haven't been seen on the in-game map or a screenshot either.
+- **Can be wrong:** a pin's mission number ("Mission N target") is the game's mission id plus 1; whether the game shows mission numbers anywhere to compare with isn't known.
+- **Can be wrong:** no target has been seen hiding: the replay finishes none of Greece's target missions, so a pin hiding is shown by the unit tests and the decomp's bit test only, not on a screen.
+- **Can be wrong:** if the game reloads a level from a save beacon without passing the frontend (not seen; the game-over path isn't traced), the mission words held from before would stand in until play reads the save's, so targets could show or hide by the old words.
+- **Can be wrong:** not confirmed live: checked against a TAS replay only (`tas_verified`). A live run on the PC makes it `live_route`.
+- **Not supported:** the modes no one has described (`GAMEPLAY_MODE_UNK5`, `UNK8`, `UNKE`) are refused with an error naming the mode, as is any value the decomp doesn't name; so is a level outside 1 to 5. A report of one is news for the decomp.
+- **Not supported:** any build but the US ROM (`NBHE.0`).
 
 ## Verification
 

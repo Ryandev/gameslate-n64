@@ -71,12 +71,16 @@ panels:
 - **Time Attack records**: each cup course's best race time and best lap (`gCourseInfos[course].timeRecord[0]` and `.bestTime`, ms, copied from the save by `Save_LoadCourseRecord` at boot), as counters, and how many courses have one. The AI gets them written as the records screen does (`1'23"456`): the count everywhere, and the course's own record while racing it. A "Beat my record here" chip shows in Time Attack on a course with a record. Untracked until the save has loaded (the bss reads 0 before, which no time can be), and while `Save_Load` is part way through copying the courses in order; a never-loaded course with loaded ones after it throws.
 - **Reference & AI**: Cups/courses and difficulty classes, live race telemetry facts, and course tips and record chips.
 
-## Known Gaps
+## Limitations
 
-- Procedurally generated X Cup courses (`x-cup-1`..`6`) and 64DD edit courses have no static ROM track to extract.
-- X Cup completion is not stored in `gCupNumDifficultiesCleared`.
-- Which pilots have won each cup (the machine select's cup marks) lives only in the save (`CupSave.cupCompletion`) and in menu object buffers while a menu is open (`Save_UpdateCupSave`), never in fixed RAM, so it isn't read.
-- The records have no inventory layout: 48 cards would bury the race. They're duration counters (shown as 1'23"456, sdk 0.3.13) that the AI facts and a chip can read.
+- **Not tracked:** the Time Attack records read untracked until the save has loaded at boot (the bss reads 0 before, which no time can be), and while `Save_Load` is part way through copying the courses in order.
+- **Not shown:** the X Cup's courses (`x-cup-1`..`6`) and the 64DD edit courses have no map: the X Cup's are generated per run and the edit courses live on a 64DD disk, so neither has a static ROM track to extract.
+- **Not shown:** the X Cup isn't a mission: its completion is not stored in `gCupNumDifficultiesCleared`.
+- **Not shown:** which pilots have won each cup (the machine select's cup marks): it lives only in the save (`CupSave.cupCompletion`) and in menu object buffers while a menu is open (`Save_UpdateCupSave`), never in fixed RAM, so it isn't read.
+- **Not shown:** the map is flat, seen from above (no 3D tilt), and pilots and machines have no icons.
+- **Not shown:** no hints of our own or wayfinding: the chat answers from the live state and the chips.
+- **Can be wrong:** a set Time Attack record has only been tested against synthetic memory; on a real save only the empty records (`MAX_TIMER`) have been read (Verification). Live check: set a record in Time Attack, then see it in Inventory's "Time Attack records".
+- **Not supported:** any build but the US ROM (`CFZE.0`).
 
 ## Verification
 

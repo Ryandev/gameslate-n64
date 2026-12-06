@@ -85,21 +85,25 @@ pinned.
 - **Reference**: the levels by number.
 - **AI**: the level, skill, status bar and keys as facts; a chip at 25 health or less, one medikit's worth, while alive, and one asking where the level's secrets are.
 
-## Known Gaps
+## Limitations
 
-- **A level with no secrets (or no items) shows "—"**, not the game's 100%: the sdk's `percent` format leaves a share of a zero total unknown. Some levels count no secrets.
-- **The counts' offsets rest on `offsetof`** and on `P_SpawnPlayer` clearing them (0x80063310/14/18); the HUD never shows them, and on MAP01 the replay read only 0–3.
-- **A found secret and a picked-up pickup are checked on MAP01's replay only in part**: the replay never found a secret, so the cleared flag rests on the ROM's code; pickups were seen taken (1–4 at a time) and every tracked pickup pin of the skill played was seen in the ring.
-- **Copying a secret sector's flags onto another sector** (action 220 from a secret sector) would make a secret the total doesn't count, and the count over its total would throw. A probe of the US ROM's macros (2026-12-06) found none; no test checks that direction.
-- **Between levels the inventory is empty**: the stats screen, the story text and the menus don't read `players[0]` (after Quit Game it still holds the last game's player), so the weapon and key grids show nothing held there.
-- **The stats screen after a level** reads as the menus (`DrawerStatus` is 0 there).
-- **Checked on MAP01 only**: the replay desynced (below), so the other levels' numbers rest on the source, not the screen.
-- **The title and attract demos are unchecked on screen**: no snapshot caught `demoplayback` at 1 (frame 501 was still loading the title), so the title phase rests on the RE's address.
-- **Not confirmed live**: confirmed against a TAS replay only (`tas_verified`). A live run on the PC makes it `live_route`.
-- **The map is checked on MAP01 only**: the other 31 levels unpack, parse and draw, but no snapshot stood in them.
-- **The stricter level checks (2026-12-05) haven't met the ROM yet**: MACROS' total word (read as the sum of the macros' action counts), a two-sided line needing a back sidedef, a seg side of 0 or 1, and a counted kill needing a known type all throw, and were checked on synthetic data only. The `D64_ROM` and `D64_SNAPSHOTS` runs above show whether real levels and monsters pass them.
-- **Monsters a level spawns later** (`MTF_SPAWN`) show once spawned, like any other; their pins aren't drawn beforehand.
-- **Monsters aren't pinned** where they're placed: they show live instead.
+- **Not tracked:** pickups with a tid (a minority of the pins; every thing that waits to spawn has one) show as not tracked, and their pin says so: `Fade Out Thing` (action 242) removes things by tid with no pickup.
+- **Not tracked:** a pickup taken before GameSlate attached, or not seen since the level last started (a new `gamemap` or `end_time`, a death's reload included, or a poll outside a level or unread), stays unknown: a pickup is collected only once the source has seen it lying in the ring in this instance of the level and then seen it gone.
+- **Not tracked:** a secret sector whose tag a `Modify Sector Flags` action (220) names isn't tracked; on the US ROM no action names a secret sector (the ROM test checks it).
+- **Not tracked:** between levels the inventory is empty: the stats screen, the story text and the menus don't read `players[0]` (after Quit Game it still holds the last game's player), so the weapon and key grids show nothing held there.
+- **Not shown:** a level with no secrets (or no items) shows "—", not the game's 100%: the sdk's `percent` format leaves a share of a zero total unknown. Some levels count no secrets.
+- **Not shown:** monsters aren't pinned where they're placed: they show live instead. Monsters a level spawns later (`MTF_SPAWN`) show once spawned, like any other; their pins aren't drawn beforehand.
+- **Not shown:** the map is flat, seen from above (no 3D tilt), and items have no icons.
+- **Not shown:** no hints of our own or wayfinding: the chat answers from the live state and the chips.
+- **Can be wrong:** the stats screen after a level reads as the menus (`DrawerStatus` is 0 there).
+- **Can be wrong:** the kills, items and secrets counts' offsets rest on `offsetof` and on `P_SpawnPlayer` clearing them (0x80063310/14/18); the HUD never shows them, and on MAP01 the replay read only 0–3.
+- **Can be wrong:** a found secret and a picked-up pickup are checked on MAP01's replay only in part: the replay never found a secret, so the cleared flag rests on the ROM's code; pickups were seen taken (1–4 at a time) and every tracked pickup pin of the skill played was seen in the ring.
+- **Can be wrong:** copying a secret sector's flags onto another sector (action 220 from a secret sector) would make a secret the total doesn't count, and the count over its total would throw. A probe of the US ROM's macros (2026-12-06) found none; no test checks that direction.
+- **Can be wrong:** everything is checked on MAP01 only: the replay desynced (Verification), so the other levels' numbers rest on the source, not the screen. The other 31 levels' maps unpack, parse and draw, but no snapshot stood in them.
+- **Can be wrong:** the title and attract demos are unchecked on screen: no snapshot caught `demoplayback` at 1 (frame 501 was still loading the title), so the title phase rests on the RE's address.
+- **Can be wrong:** not confirmed live: confirmed against a TAS replay only (`tas_verified`). A live run on the PC makes it `live_route`.
+- **Can be wrong:** the stricter level checks (2026-12-05) haven't met the ROM yet: MACROS' total word (read as the sum of the macros' action counts), a two-sided line needing a back sidedef, a seg side of 0 or 1, and a counted kill needing a known type all throw, and were checked on synthetic data only. The `D64_ROM` and `D64_SNAPSHOTS` runs (Verification) show whether real levels and monsters pass them.
+- **Not supported:** any build but the US 1.0 ROM (`NDME.0`). Version 1.1 (`NDME.1`) moves the player block by +0xB0 (the leads' V1.1 list); it isn't supported yet.
 
 ## Verification
 
