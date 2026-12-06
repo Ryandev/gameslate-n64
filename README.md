@@ -10,7 +10,7 @@ yarn install
 yarn check   # typecheck, tests (in the core's own sandbox), build, validate
 ```
 
-Built against `@gameslate/sdk` ^0.3.17.
+Built against `@gameslate/sdk` ^0.3.34.
 
 Each game's registry entry (title, capabilities, location and item names, hints) is committed in
 `plugin/registry/games/<game-id>/` and ships in the build; the core serves it at
