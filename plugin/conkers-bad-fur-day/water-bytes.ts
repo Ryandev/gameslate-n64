@@ -22,7 +22,7 @@ export function objectBytes(o: ObjectSpawn): Uint8Array {
     v.setUint16(O['ObjectSpawn.cullRadiusXZ'], o.cullRadiusXZ);
     v.setUint8(O['ObjectSpawn.flags'], o.flags);
     v.setUint8(O['ObjectSpawn.inactive'], o.inactive);
-    v.setInt32(O['ObjectSpawn.material'], o.material);
+    v.setUint32(O['ObjectSpawn.material'], o.material);
     /* neighbours the reader must not pick up */
     out[O['ObjectSpawn.flags'] + 1] = 0xff;
     out[O['ObjectSpawn.inactive'] + 1] = 0xff;

@@ -23,6 +23,12 @@ const PLACES: [string, Placing, Vec3, Vec3][] = [
         ['t then u', { rot: [90, 90, 0] }, [0, 100, 0], [100, 0, 0]],
         ['v then u', { rot: [0, 90, 90] }, [100, 0, 0], [0, 100, 0]],
         ['turned, then moved', { rot: [0, 90, 0], pos: [1000, 0, 0] }, [100, 0, 0], [1000, 0, -100]],
+        /* about x and z together: the roll turns x to y, then the pitch turns y to z */
+        ['t and v: x', { rot: [90, 0, 90] }, [100, 0, 0], [0, 100, 0]],
+        ['t and v: y', { rot: [90, 0, 90] }, [0, 100, 0], [0, 0, 100]],
+        ['t and v: z', { rot: [90, 0, 90] }, [0, 0, 100], [100, 0, 0]],
+        /* every term of the header's rows at once, none of them 0 or 1 */
+        ['30°, 45°, 60°', { rot: [30, 45, 60] }, [1, 1, 1], [1.095, 1.049, 0.837]],
 ];
 
 describe("an object's place (collision_transformPropTris)", () => {
@@ -50,8 +56,11 @@ describe("an object model's collision triangles", () => {
         expect(objectModelTriangles(square(), 7).map(t => t.material)).toEqual([7, 7]);
     });
 
-    it('refuses too few materials for its triangles', () => {
+    it('refuses too few materials for its triangles, and materials before the model', () => {
         expect(() => objectModelTriangles(square([1]), 0)).toThrow(/2 materials from .* run past/);
+        const before = square([1, 2]);
+        new DataView(before.buffer).setInt32(O['ModelAsset.materials'], -8);
+        expect(() => objectModelTriangles(before, 0)).toThrow(/2 materials from -8 run past/);
     });
 });
 
@@ -64,8 +73,10 @@ const BOTH_WATER = 0x61;
 const HAZARD_MODEL = 0x71;
 
 /* level models 0-3 are the level's display lists; 4 is the first an object may use */
-const LEVEL: (Uint8Array | null)[] = [null, null, null, null, square(), null];
-const models = (grouped: (id: number) => number = () => SOLID, objectModels: Readonly<Record<number, Uint8Array>> = { 2: square(), [HAZARD_MODEL]: square() }): ObjectModels => ({
+/* level model 6 has its own materials: as an object's, the first word is the first triangle's (only model 0, the mesh, has the two-word header level_setMeshTriMaterials skips) */
+const LEVEL: (Uint8Array | null)[] = [null, null, null, null, square(), null, square([0x09, 0x0e])];
+const DEFAULT_OBJECT_MODELS: Readonly<Record<number, Uint8Array>> = { 2: square(), [HAZARD_MODEL]: square() };
+const models = (grouped: (id: number) => number = () => SOLID, objectModels = DEFAULT_OBJECT_MODELS): ObjectModels => ({
     level: LEVEL,
     object: id => objectModels[id] ?? null,
     grouped,
@@ -104,6 +115,17 @@ describe('the solid objects (level_buildCollisionTris, map 2)', () => {
         expect(material({ displayList: 0, modelId: 2 })).toEqual([3, 3]);
     });
 
+    it("gives a level model's own materials from its first word, with no header, over the record's", () => {
+        const material = (displayList: number) => objectTriangles([placed({ displayList, modelId: 6, material: 3 })], 'ungrouped', models()).map(t => t.material);
+        expect(material(1)).toEqual([0x09, 0x0e]);
+        expect(material(2)).toEqual([0x09, 0x0e]);
+    });
+
+    it("lets object model 0x71's own materials win over the hazard: 0xE only replaces floorHitAttrib, which the probe reads when materials is NULL", () => {
+        const own = models(() => SOLID, { [HAZARD_MODEL]: square([0x05, 0x01]) });
+        expect(objectTriangles([placed({ displayList: 0, modelId: HAZARD_MODEL })], 'ungrouped', own).map(t => t.material)).toEqual([0x05, 0x01]);
+    });
+
     it('refuses another display list, a level display list (models 0-3) and a model the ROM lacks', () => {
         expect(() => heights('ungrouped', [placed({ displayList: 3 })])).toThrow(/ungrouped object 0: display list 3 is neither/);
         expect(() => heights('ungrouped', [placed({ modelId: 3 })])).toThrow(/level model 3 is one of the level's display lists/);
@@ -129,13 +151,13 @@ const TABLE = SYMBOLS.gGroupedObjectDefaults - SYMBOLS.gLevelAssetLists;
 const ROM_BYTES = 0x1a0000;
 
 /** A ROM with the game segment's header word and its data rzip, flags at the given models. */
-function romWithData(flags: Readonly<Record<number, number>>, size = DATA_BYTES): Uint8Array {
+function romWithData(flags: Readonly<Record<number, number>>, size = DATA_BYTES, sizeWord = size): Uint8Array {
     const data = new Uint8Array(size);
     for (const [id, f] of Object.entries(flags)) data[TABLE + Number(id) * SIZES.GroupedObjectDefaults + O['GroupedObjectDefaults.flags']] = f;
     const rom = new Uint8Array(ROM_BYTES);
     const header = 0x1000;
     rom.set(u32s(header), GAME_RZIP);
-    rom.set(rzip(data), GAME_RZIP + header);
+    rom.set(rzip(data, sizeWord), GAME_RZIP + header);
     return rom;
 }
 
@@ -150,6 +172,10 @@ describe('the grouped objects\' defaults (gGroupedObjectDefaults)', () => {
             throw new Error('read');
         });
         expect(() => defaults(0)).toThrow(/read/);
+    });
+
+    it('refuses a segment that unpacks to another size than its size word says', () => {
+        expect(() => groupedDefaults(readOf(romWithData({}, DATA_BYTES - 16, DATA_BYTES)))(0)).toThrow(/unpacked 189072 bytes, its header says 189088/);
     });
 
     it('refuses a model past the table, a segment of another size and a header past the game segment', () => {

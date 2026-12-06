@@ -40,7 +40,7 @@ export interface ObjectSpawn {
     cullRadiusXZ: number;
     flags: number;
     inactive: number;
-    /** the collision material of an object model without per-triangle materials */
+    /** the collision material of an object model without per-triangle materials (an s32 in the decomp; read unsigned like every other material word, whose low 5 bits are the surface type) */
     material: number;
 }
 
@@ -97,7 +97,7 @@ export function readObjectSpawns(file: Uint8Array): ObjectSpawn[] {
         cullRadiusXZ: v.getUint16(at + O['ObjectSpawn.cullRadiusXZ']),
         flags: v.getUint8(at + O['ObjectSpawn.flags']),
         inactive: v.getUint8(at + O['ObjectSpawn.inactive']),
-        material: v.getInt32(at + O['ObjectSpawn.material']),
+        material: v.getUint32(at + O['ObjectSpawn.material']),
     }));
 }
 

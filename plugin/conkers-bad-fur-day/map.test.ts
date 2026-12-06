@@ -9,9 +9,9 @@ import { displayListTriangles, modelTriangles, type ConkerTriangle, type Vec3 } 
 import { levelReader, readSpawnPoints, type ConkerLevelData, type SpawnPoint } from './level-reader.js';
 import { LEVELS } from './levels.js';
 import { levelSurfaces, levelToLocation, surfaceKind, type ConkerSurface } from './map.js';
-import { groupedDefaults, type GroupedDefaults } from './objects.js';
-import { assetTree, fileEntries, US_BANK_COUNT, US_ROOT_TABLE, type RomRead } from './rom-table.js';
-import type { WaterSurface } from './water.js';
+import { groupedDefaults, objectTriangles, type GroupedDefaults } from './objects.js';
+import { assetTree, fileEntries, US_BANK_COUNT, US_ROOT_TABLE, type AssetTree, type RomRead } from './rom-table.js';
+import { readObjectSpawns, type WaterSurface } from './water.js';
 import { concat, ENDDL, modelBytes, objectModelBytes, OTHER, readOf, rzip, tri1, tri2, u32s, vtx } from './model-bytes.js';
 import { OBJECT, objectBytes, ZONE, zoneBytes } from './water-bytes.js';
 
@@ -693,8 +693,7 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         throw new Error('not read');
     };
     let places: typeof LEVELS = [];
-    /* the same levels with no grouped object solid, whatever the game data says */
-    let readUngroupedOnly: (id: number) => ConkerLevelData = read;
+    let tree: AssetTree | null = null;
     let gameDataDefaults: GroupedDefaults = NO_GROUPED;
     beforeAll(() => {
         const bytes = new Uint8Array(fs.readFileSync(ROM_PATH ?? ''));
@@ -704,7 +703,7 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         built = new Map(places.map(p => [p.slug, extractor.buildAsset(p.slug, [file('conker', bytes)])]));
         gameDataDefaults = groupedDefaults(readOf(rom));
         read = levelReader(assetTree(readOf(rom)), gameDataDefaults);
-        readUngroupedOnly = levelReader(assetTree(readOf(rom)), NO_GROUPED);
+        tree = assetTree(readOf(rom));
     }, 120_000);
 
     it('builds every place the source reports that has models, schema-valid, with hazards where the game hurts Conker', () => {
@@ -769,7 +768,8 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
             const floors = levelSurfaces(lvl.triangles, lvl.water, lvl.objects).filter(s => s.kind === 'floor' || s.kind === 'hazard' || s.kind === 'water');
             for (const s of lvl.spawns) {
                 const p = worldToMapPoint(only, { ...s, headingDeg: 0 });
-                expect([place.slug, p.u > 0 && p.u < map.viewBox[0] && p.v > 0 && p.v < map.viewBox[1]]).toEqual([place.slug, true]);
+                /* the message names the point: this failed once in six full runs (2026-12-06) and never alone */
+                expect([place.slug, p.u > 0 && p.u < map.viewBox[0] && p.v > 0 && p.v < map.viewBox[1]], `${place.slug}:${s.index} at ${p.u}, ${p.v} in ${map.viewBox.join('x')}`).toEqual([place.slug, true]);
                 const drops = groundDrops(floors, s);
                 const key = `${place.slug}:${s.index}`;
                 expect([key, drops.length > 0]).toEqual([key, true]);
@@ -783,20 +783,31 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
 
     /*
      * The objects (collision map 2): placed where the game puts them, more spawn points stand on a
-     * drawn floor than on the mesh alone, and one stands only on an object. Both lists add some,
-     * the grouped list by the game data's defaults, which collide for some models and not others.
+     * drawn floor than on the mesh alone (the README's 367 and 378), and one stands only on an
+     * object. Each list on its own adds some: the ungrouped list (bank 0x0B) and the grouped list,
+     * whose US records all name object models (display list 0), solid by the game data's defaults,
+     * which collide for some models and not others.
      */
     it("draws the objects' collision, from both lists, under spawn points the mesh alone leaves in the air", () => {
         const standing = (floors: readonly ConkerSurface[], s: SpawnPoint) => groundDrops(floors, s).some(dy => dy >= -INTO_GROUND && dy <= ABOVE_GROUND);
         let onMesh = 0;
         let onBoth = 0;
-        let objects = 0;
-        let ungroupedOnly = 0;
+        const perList = { ungrouped: 0, groupedLevelModels: 0, groupedObjectModels: 0 };
+        if (!tree) throw new Error('no tree');
+        const rom = tree;
         for (const place of places) {
             const lvl = read(place.id);
             for (const t of lvl.objects) expect([place.slug, t.corners.flat().every(Number.isFinite)]).toEqual([place.slug, true]);
-            objects += lvl.objects.length;
-            ungroupedOnly += readUngroupedOnly(place.id).objects.length;
+            const models = { level: fileEntries(rom.file(C.ROM_BANK_04, place.id) ?? new Uint8Array()), object: (id: number) => rom.file(C.ROM_BANK_03, id), grouped: gameDataDefaults };
+            const listOf = (file: Uint8Array | null) => (file ? readObjectSpawns(file) : []);
+            const ungrouped = objectTriangles(listOf(rom.file(C.ROM_BANK_0B, place.id)), 'ungrouped', models).length;
+            const grouped = listOf(rom.file(C.ROM_BANK_0C, place.id, 2));
+            const groupedLevelModels = objectTriangles(grouped.filter(o => o.displayList !== 0), 'grouped', models).length;
+            const groupedObjectModels = objectTriangles(grouped.filter(o => o.displayList === 0), 'grouped', models).length;
+            expect([place.slug, ungrouped + groupedLevelModels + groupedObjectModels]).toEqual([place.slug, lvl.objects.length]);
+            perList.ungrouped += ungrouped;
+            perList.groupedLevelModels += groupedLevelModels;
+            perList.groupedObjectModels += groupedObjectModels;
             const shown = (objs: ConkerTriangle[]) => levelSurfaces(lvl.triangles, lvl.water, objs).filter(s => s.kind === 'floor' || s.kind === 'hazard' || s.kind === 'water');
             const [mesh, both] = [shown([]), shown(lvl.objects)];
             for (const s of lvl.spawns) {
@@ -804,9 +815,8 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
                 if (standing(both, s)) onBoth++;
             }
         }
-        expect(onBoth).toBeGreaterThan(onMesh);
-        expect(ungroupedOnly).toBeGreaterThan(0);
-        expect(objects).toBeGreaterThan(ungroupedOnly);
+        expect([onMesh, onBoth]).toEqual([367, 378]);
+        expect([perList.ungrouped > 0, perList.groupedLevelModels, perList.groupedObjectModels > 0]).toEqual([true, 0, true]);
         const statuses = Array.from({ length: 114 }, (_, id) => gameDataDefaults(id) & 0x60);
         expect([statuses.includes(0), statuses.includes(0x20)]).toEqual([true, true]);
 

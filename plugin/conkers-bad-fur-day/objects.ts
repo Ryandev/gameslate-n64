@@ -57,7 +57,6 @@ const DEBUGGER_ROM_START = 0x19ea88;
 /* gGroupedObjectDefaults[114] (VERSION_US, game/Level/ObjectTables/objecttables.c) */
 const GROUPED_DEFAULTS_COUNT = 114;
 const WORD = 4;
-const RZIP_SIZE_MASK = 0x7fffffff;
 
 /** The status flags (`object_status`) the game data segment gives a grouped object without a display list, by model id. */
 export type GroupedDefaults = (modelId: number) => number;
@@ -69,7 +68,7 @@ export function readGameData(read: RomRead): Uint8Array {
     const at = GAME_RZIP_ROM_START + viewOf(read(GAME_RZIP_ROM_START, WORD)).getUint32(0);
     if (at + WORD >= DEBUGGER_ROM_START) throw new Error(`game data: its header points to 0x${at.toString(16)}, past the game segment`);
     const packed = read(at, DEBUGGER_ROM_START - at);
-    const size = viewOf(packed).getUint32(0) & RZIP_SIZE_MASK;
+    const size = viewOf(packed).getUint32(0);
     if (size !== GAME_DATA_BYTES) throw new Error(`game data: ${size} bytes, not the ${GAME_DATA_BYTES} of the US data segment`);
     const data = inflateRaw(packed.subarray(WORD));
     if (data.length !== size) throw new Error(`game data: unpacked ${data.length} bytes, its header says ${size}`);

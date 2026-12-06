@@ -46,9 +46,17 @@ its source reads (`conker/include/structs.h`, `conker/include/conker/rom.h`,
 
 - `plugin/conkers-bad-fur-day/rom-table.ts`: the asset table tree and its rzip files, as
   `rom_loadPathTable` and `rom_loadPathTo` (`src/game/Rom/RomTable/romtable.c`) read them.
-- `plugin/conkers-bad-fur-day/collision.ts`: the collision triangles of a level model, as
-  `level_buildCollisionTris` (`src/game/Level/LevelModels/levelmodels.c`) and `collision_addDlTris`
-  (`src/game/Collision/QuadTree/quadtree.c`) build them.
+- `plugin/conkers-bad-fur-day/collision.ts`: the collision triangles of a level model and of an
+  object's model, as `level_buildCollisionTris` (`src/game/Level/LevelModels/levelmodels.c`) and
+  `collision_addDlTris` (`src/game/Collision/QuadTree/quadtree.c`) build them, with the materials
+  `level_setMeshTriMaterials` and `collision_findFloorCore` give them.
+- `plugin/conkers-bad-fur-day/objects.ts`: the objects' collision (map 2 of
+  `level_buildCollisionTris`), which objects and models as `level_spawnObjects`
+  (`src/game/Level/LevelObjects/levelobjects.c`) loads them, their place as
+  `collision_transformPropTris` (`src/game/Collision/PropTris/proptris.s`) and
+  `gfx_getObjectModelMtx` (`src/game/Gfx/WorldObject/worldobject.c`) compute it, and the
+  `gGroupedObjectDefaults` read from the game data segment as `boot_mainThread`
+  (`src/init/Boot/BootMain/bootmain.c`) unpacks it.
 - `plugin/conkers-bad-fur-day/level-reader.ts`: a level's models, spawn points, objects and zones,
   as `level_loadModels`, `player_loadSpawnPoints`, `level_spawnObjects` and `zone_loadObjects` read
   them.
