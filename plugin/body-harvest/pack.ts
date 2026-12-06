@@ -1,18 +1,27 @@
 import type { GamePack, GameState, StatusStripView } from '@gameslate/sdk';
+import { CARRIED_ITEMS } from './carried.js';
 import { MISSION_SETS } from './mission-sets.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { PLACES, type PlaceId } from './places.js';
-import { GAME_ID } from './source.js';
+import { FUEL_GAUGE_FULL, GAME_ID, LOW_FUEL } from './source.js';
 
 /*
- * What Body Harvest means to GameSlate in its first cut: the level, what the game is doing, and
- * the hit points of Adam or the vehicle he's in (source.ts). Every condition names an id this
- * file declares.
+ * What Body Harvest means to GameSlate: the level, what the game is doing, the hit points of Adam
+ * or the vehicle he's in and the vehicle's fuel, and what Adam carries (source.ts, carried.ts).
+ * Every condition names an id this file declares.
  */
 
 /* Adam at full health, as the decomp measured (VehicleInstance.hitPoints) */
 const ADAM_FULL_HIT_POINTS = 600;
 const LOW_HIT_POINTS = ADAM_FULL_HIT_POINTS / 4;
+
+/* the fuel as the HUD's gauge shows it: a share of FUEL_GAUGE_FULL */
+const fuelPct = (fuel: number) => Math.round((fuel / FUEL_GAUGE_FULL) * 100);
+
+/* the carried items' names, in the list's order */
+function carriedLabels(state: GameState): string[] {
+    return CARRIED_ITEMS.filter(item => state.inventory.includes(item.id)).map(item => item.label);
+}
 
 function isPlaceId(id: string): id is PlaceId {
     return Object.hasOwn(PLACES, id);
@@ -30,9 +39,10 @@ export function statusStrip(state: GameState): StatusStripView | null {
     const place = placeName(state.locationId);
     if (c.hitPoints === undefined) return { label: place };
     const onFoot = c.onFoot === 1;
+    const fuel = c.fuel === undefined ? '' : `, fuel ${fuelPct(c.fuel)}%`;
     return {
         label: place,
-        detail: onFoot ? 'Adam on foot' : 'In a vehicle',
+        detail: onFoot ? 'Adam on foot' : `In a vehicle${fuel}`,
         right: `${c.hitPoints} HP`,
         /* a vehicle's full hit points differ by type and aren't known: no bar, no warning */
         ...(onFoot
@@ -40,7 +50,10 @@ export function statusStrip(state: GameState): StatusStripView | null {
                   progressPct: Math.min(100, Math.max(0, (c.hitPoints / ADAM_FULL_HIT_POINTS) * 100)),
                   tone: c.hitPoints <= LOW_HIT_POINTS ? 'warning' : 'normal',
               }
-            : {}),
+            : /* the HUD flashes its fuel gauge here */
+              c.fuel !== undefined && c.fuel <= LOW_FUEL
+              ? { tone: 'warning' }
+              : {}),
     };
 }
 
@@ -49,14 +62,20 @@ export const bodyHarvestPack: GamePack = {
     title: 'Body Harvest',
     world: { unitsPerMeter: 1 },
     catalogue: {
-        items: [],
+        items: CARRIED_ITEMS,
         counters: [
             { id: 'hitPoints', label: 'Hit points', role: 'health' },
             { id: 'onFoot', label: 'On foot', display: { '0': 'In a vehicle', '1': 'On foot' } },
+            /* a vehicle's, as a share of the HUD's gauge */
+            { id: 'fuel', label: 'Fuel', max: FUEL_GAUGE_FULL, format: 'percent' },
         ],
         /* the mission words (source.ts), which the mission-target pins hide by */
         flagSets: Object.values(MISSION_SETS),
-        inventoryLayouts: [{ kind: 'counters', id: 'adam', title: 'Adam', counters: ['onFoot', 'hitPoints'], hideMissing: true }],
+        inventoryLayouts: [
+            /* fuel only in a vehicle with a gauge: on foot it doesn't apply */
+            { kind: 'counters', id: 'adam', title: 'Adam', counters: ['onFoot', 'hitPoints', 'fuel'], hideMissing: true },
+            { kind: 'slotGrid', id: 'carried', title: 'Weapons and items', columns: 6, slots: CARRIED_ITEMS.map(item => item.id) },
+        ],
         missions: [],
         collectibles: [],
         reference: [],
@@ -75,6 +94,13 @@ export const bodyHarvestPack: GamePack = {
                 /* Adam only: a vehicle's full hit points differ by type, and none is known */
                 when: { all: [{ counter: 'onFoot', gte: 1 }, { counter: 'hitPoints', lte: LOW_HIT_POINTS }] },
             },
+            {
+                id: 'low-fuel',
+                label: 'Low on fuel',
+                prompt: 'In Body Harvest I am in {location} and my vehicle is low on fuel. Where can I refuel or find another vehicle?',
+                /* where the HUD flashes the gauge; fuel is read only in a vehicle with one */
+                when: { counter: 'fuel', lte: LOW_FUEL },
+            },
         ],
         pinRules: [],
         pinCategories: [
@@ -88,7 +114,12 @@ export const bodyHarvestPack: GamePack = {
     describeState: state => {
         const c = state.counters ?? {};
         const place = placeName(state.locationId);
-        if (c.hitPoints === undefined) return [place];
-        return [place, `${c.onFoot === 1 ? 'Adam on foot' : 'In a vehicle'}: ${c.hitPoints} hit points`];
+        const carried = carriedLabels(state);
+        return [
+            place,
+            ...(c.hitPoints === undefined ? [] : [`${c.onFoot === 1 ? 'Adam on foot' : 'In a vehicle'}: ${c.hitPoints} hit points`]),
+            ...(c.fuel === undefined ? [] : [`Fuel: ${fuelPct(c.fuel)}% of the gauge`]),
+            ...(carried.length === 0 ? [] : [`Carrying: ${carried.join(', ')}`]),
+        ];
     },
 };

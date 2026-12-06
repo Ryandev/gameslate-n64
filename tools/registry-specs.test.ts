@@ -268,7 +268,7 @@ describe('tools/registry-specs.ts', () => {
         expectCovers(
             out,
             bodyHarvestSource,
-            [...BH_MODES.keys()].flatMap(mode => [...BH_LEVELS.keys()].map(level => bodyHarvestState({ mode, level, vehicle: null, aliens: [], missions: null }, 0).locationId)),
+            [...BH_MODES.keys()].flatMap(mode => [...BH_LEVELS.keys()].map(level => bodyHarvestState({ mode, level, vehicle: null, aliens: [], missions: null, carried: null }, 0).locationId)),
         );
     });
 });

@@ -1,6 +1,7 @@
 import type { Bytes, EnemyActor, GamePhase, GameState, NpcActor, Position3D } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS, SIZES, SYMBOLS } from './addresses.js';
+import { CARRIED_SLOTS, carriedItemId, readCarried } from './carried.js';
 import { MISSION_SETS, wordToFlagSet } from './mission-sets.js';
 import type { PlaceId } from './places.js';
 
@@ -10,7 +11,8 @@ import type { PlaceId } from './places.js';
  * gameplay loop switches on) and the hit points of what Adam is driving or Adam himself
  * (D_80052B34, the active VehicleInstance; typeIndex 0 is Adam on foot), where it is and where it
  * heads, the aliens and humans in alienInstances (humans are its ALIEN_TYPE_HUMAN entries), and
- * the level's mission words (D_8004D150 active, missionCompleteSet, missionFailSet: mission-sets.ts).
+ * the level's mission words (D_8004D150 active, missionCompleteSet, missionFailSet: mission-sets.ts),
+ * the vehicle's fuel, and what Adam carries (weaponSlots: carried.ts).
  */
 
 export const GAME_ID = 'body-harvest';
@@ -60,6 +62,13 @@ function vouchesForVehicle(mode: number): boolean {
 export const ALIEN_SLOTS = 0xff;
 /* alienTypes[0x30] (overlay_gameplay/outside/linker_symbols.h): a slot's typeIndex indexes it */
 export const ALIEN_TYPE_COUNT = 0x30;
+/* the HUD's fuel gauge is full at 20224 (79 << 8) for every vehicle: it draws fuel / 20224 of its
+ * 48 pixels (AAA70.c), and Greece's vehicle types all fill to it (maxFuel 79) */
+export const FUEL_GAUGE_FULL = 20224;
+/* the gauge flashes below 0x13C1: at a quarter of it or less */
+export const LOW_FUEL = 0x13c0;
+/* the one vehicle type the HUD draws no fuel gauge for (AAA70.c) */
+const VEHICLE_TYPE_WITHOUT_FUEL = 0x13;
 /* a 16-bit binary angle: 0x10000 is a full turn */
 const ANGLE_STEPS = 0x10000;
 
@@ -73,6 +82,8 @@ export interface BodyHarvestVehicle {
     z: number;
     /** unkE: the direction it moves along, (cos θ, sin θ) in x/z, as a 16-bit angle */
     direction: number;
+    /** fuel: a vehicle's, on the HUD gauge's scale (FUEL_GAUGE_FULL); Adam's own slot holds a constant */
+    fuel: number;
 }
 
 /** One used alienInstances slot. */
@@ -103,6 +114,8 @@ export interface BodyHarvestRaw {
     aliens: BodyHarvestAlien[];
     /** the mission words: read in play and its pauses, else held from there (withHeldMissions), else null */
     missions: BodyHarvestMissionWords | null;
+    /** the item ids in weaponSlots, read in a level (every mode but the frontend), else null */
+    carried: number[] | null;
 }
 
 /* the types the decomp names, as the labels on their dots */
@@ -141,6 +154,19 @@ function placeOf(raw: BodyHarvestRaw): PlaceId {
     return level;
 }
 
+/* a vehicle's fuel, where the HUD draws its gauge: not on foot, nor in the one type without one */
+function fuelOf(vehicle: BodyHarvestVehicle): { fuel: number } | Record<string, never> {
+    if (vehicle.typeIndex === C.VEHICLE_TYPE_ON_FOOT || vehicle.typeIndex === VEHICLE_TYPE_WITHOUT_FUEL) return {};
+    /* the game stops it at 0 */
+    if (vehicle.fuel < 0) throw new Error(`Body Harvest's vehicle fuel is ${vehicle.fuel}, below empty`);
+    return { fuel: vehicle.fuel };
+}
+
+function countersOf(vehicle: BodyHarvestVehicle | null): Record<string, number> {
+    if (!vehicle) return {};
+    return { hitPoints: vehicle.hitPoints, onFoot: vehicle.typeIndex === C.VEHICLE_TYPE_ON_FOOT ? 1 : 0, ...fuelOf(vehicle) };
+}
+
 function missionFlagSets(words: BodyHarvestMissionWords): Record<string, number[]> {
     return {
         [MISSION_SETS.active]: wordToFlagSet(words.active),
@@ -164,12 +190,12 @@ export function bodyHarvestState(raw: BodyHarvestRaw, asOf: number): GameState {
         position: vehicle ? positionOf(vehicle) : null,
         ...(live ? actorsOf(raw.aliens) : {}),
         ...(raw.missions ? { flagSets: missionFlagSets(raw.missions) } : {}),
-        inventory: [],
+        inventory: (raw.carried ?? []).map(carriedItemId),
         objectives: {},
         flags: {},
         phase,
         locationId: place,
-        counters: vehicle ? { hitPoints: vehicle.hitPoints, onFoot: vehicle.typeIndex === C.VEHICLE_TYPE_ON_FOOT ? 1 : 0 } : {},
+        counters: countersOf(vehicle),
     };
 }
 
@@ -200,7 +226,8 @@ function readRaw(memory: GameMemory): BodyHarvestRaw | null {
     const pointer = memory.read(BigInt(SYMBOLS.D_80052B34), 4);
     if (!mode || !level || !pointer) return null;
     const at = pointer.readUInt32BE(0);
-    if (!vouchesForVehicle(mode.readInt32BE(0))) return { mode: mode.readInt32BE(0), level: level.readInt32BE(0), vehicle: null, aliens: [], missions: null };
+    const carried = mode.readInt32BE(0) === C.GAMEPLAY_MODE_FRONTEND ? null : readCarriedSlots(memory);
+    if (!vouchesForVehicle(mode.readInt32BE(0))) return { mode: mode.readInt32BE(0), level: level.readInt32BE(0), vehicle: null, aliens: [], missions: null, carried };
     let vehicle: BodyHarvestRaw['vehicle'] = null;
     if (at !== 0) {
         const fields = memory.read(BigInt(at), SIZES.VehicleInstance);
@@ -213,12 +240,24 @@ function readRaw(memory: GameMemory): BodyHarvestRaw | null {
             y: fields.readInt16BE(OFFSETS['VehicleInstance.unk2']),
             z: fields.readInt16BE(OFFSETS['VehicleInstance.unk4']),
             direction: fields.readInt16BE(OFFSETS['VehicleInstance.unkE']),
+            fuel: fields.readInt16BE(OFFSETS['VehicleInstance.fuel']),
         };
     }
     const aliens = memory.read(BigInt(SYMBOLS.alienInstances), ALIEN_SLOTS * SIZES.AlienInstance);
     /* a fixed array in the core's BSS: one that doesn't read is a wrong address */
     if (!aliens) throw new Error(`Body Harvest's alienInstances at 0x${SYMBOLS.alienInstances.toString(16)} doesn't read`);
-    return { mode: mode.readInt32BE(0), level: level.readInt32BE(0), vehicle, aliens: readAliens(aliens), missions: readMissionWords(memory) };
+    return { mode: mode.readInt32BE(0), level: level.readInt32BE(0), vehicle, aliens: readAliens(aliens), missions: readMissionWords(memory), carried };
+}
+
+/*
+ * In every mode of a level: the replay's loading, cutscenes, score screens and beacon launches all
+ * hold the list play shows next. The frontend keeps the last level's.
+ */
+function readCarriedSlots(memory: GameMemory): number[] {
+    const bytes = memory.read(BigInt(SYMBOLS.weaponSlots), CARRIED_SLOTS);
+    /* a fixed array in the core's BSS: one that doesn't read is a wrong address */
+    if (!bytes) throw new Error(`Body Harvest's weaponSlots at 0x${SYMBOLS.weaponSlots.toString(16)} doesn't read`);
+    return readCarried(bytes);
 }
 
 /*
@@ -258,7 +297,7 @@ function readAliens(bytes: Bytes): BodyHarvestAlien[] {
 export const bodyHarvestSource: GamePlugin = {
     gameId: GAME_ID,
     stateSchemaVersion: 2,
-    capabilities: ['location', 'map_2d', 'chat_chips'],
+    capabilities: ['location', 'map_2d', 'chat_chips', 'inventory'],
     /* found by its ROM on an emulator's command line */
     supportedBuildIds: new Map([['NBHE.0', { region: 'body-harvest-us (bodyharvest-decomp, matching sha1)' }]]),
     executableHints: [],

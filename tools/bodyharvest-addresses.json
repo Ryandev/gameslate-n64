@@ -35,7 +35,8 @@
     "waterLevel",
     "D_8004D150",
     "missionCompleteSet",
-    "missionFailSet"
+    "missionFailSet",
+    "weaponSlots"
   ],
   "offsets": [
     "VehicleInstance.typeIndex",
@@ -45,6 +46,7 @@
     "VehicleInstance.unk4",
     "VehicleInstance.unkE",
     "VehicleInstance.flags",
+    "VehicleInstance.fuel",
     "AlienInstance.unk0",
     "AlienInstance.unk2",
     "AlienInstance.unk4",

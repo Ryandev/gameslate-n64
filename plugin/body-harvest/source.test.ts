@@ -1,4 +1,4 @@
-import { evaluate } from '@gameslate/sdk';
+import { evaluate, getCounterView, layoutCounterIds } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C, OFFSETS, SIZES, SYMBOLS } from './addresses.js';
 import { MISSION_SETS } from './mission-sets.js';
@@ -7,7 +7,8 @@ import { ALIEN_TYPE_COUNT, bodyHarvestSource, bodyHarvestState, LEVELS, MODES, U
 import { console64 } from '../fake-console.js';
 
 /* where a vehicle stands, for the tests about hit points */
-const SOMEWHERE = { x: 0, y: 0, z: 0, direction: 0 };
+/* fuel 10000: what Adam's own slot holds, and half the gauge in a vehicle */
+const SOMEWHERE = { x: 0, y: 0, z: 0, direction: 0, fuel: 10000 };
 const ADAM = { ...SOMEWHERE, typeIndex: C.VEHICLE_TYPE_ON_FOOT, hitPoints: 600 };
 const raw = (change: Partial<BodyHarvestRaw> = {}): BodyHarvestRaw => ({
     mode: C.GAMEPLAY_MODE_NORMAL,
@@ -15,6 +16,7 @@ const raw = (change: Partial<BodyHarvestRaw> = {}): BodyHarvestRaw => ({
     vehicle: ADAM,
     aliens: [],
     missions: null,
+    carried: null,
     ...change,
 });
 const at = (r: BodyHarvestRaw) => {
@@ -42,7 +44,7 @@ describe('Body Harvest', () => {
         expect(at(raw({ mode: C.GAMEPLAY_MODE_END_OF_LEVEL }))).toEqual(['cutscene', 'greece']);
         expect(at(raw({ mode: C.GAMEPLAY_MODE_UNKB }))).toEqual(['cutscene', 'greece']);
         /* vehicles the replay drove: type 1 at 186 hit points (14732), type 4 at 640 (22961) */
-        expect(bodyHarvestState(raw({ vehicle: { ...SOMEWHERE, typeIndex: 1, hitPoints: 186 } }), 0).counters).toEqual({ hitPoints: 186, onFoot: 0 });
+        expect(bodyHarvestState(raw({ vehicle: { ...SOMEWHERE, typeIndex: 1, hitPoints: 186 } }), 0).counters).toEqual({ hitPoints: 186, onFoot: 0, fuel: 10000 });
     });
 
     it.each([
@@ -91,7 +93,7 @@ describe('Body Harvest', () => {
 
     it("counts the hit points of Adam or his vehicle, in a level only", () => {
         expect(bodyHarvestState(raw(), 0).counters).toEqual({ hitPoints: 600, onFoot: 1 });
-        expect(bodyHarvestState(raw({ vehicle: { ...SOMEWHERE, typeIndex: 3, hitPoints: 250 } }), 0).counters).toEqual({ hitPoints: 250, onFoot: 0 });
+        expect(bodyHarvestState(raw({ vehicle: { ...SOMEWHERE, typeIndex: 3, hitPoints: 250 } }), 0).counters).toEqual({ hitPoints: 250, onFoot: 0, fuel: 10000 });
         /* the frontend keeps the last level's vehicle pointer: not Adam's health now */
         expect(bodyHarvestState(raw({ mode: C.GAMEPLAY_MODE_FRONTEND }), 0).counters).toEqual({});
         /* the pointer outlives a level: only live play and its pauses vouch for it */
@@ -109,8 +111,10 @@ describe('Body Harvest', () => {
         c.write(SYMBOLS.D_80052B34, 4, VEHICLE_AT | 0);
         c.write(VEHICLE_AT + OFFSETS['VehicleInstance.typeIndex'], 1, 2);
         c.write(VEHICLE_AT + OFFSETS['VehicleInstance.hitPoints'], 2, 0x123);
+        /* bytes that differ, so a fuel read the wrong way round or a byte off moves it */
+        c.write(VEHICLE_AT + OFFSETS['VehicleInstance.fuel'], 2, 0x1234);
         const state = bodyHarvestSource.createSession(c.memory)?.poll();
-        expect([state?.phase, state?.locationId, state?.counters]).toEqual(['in_stage', 'java', { hitPoints: 0x123, onFoot: 0 }]);
+        expect([state?.phase, state?.locationId, state?.counters]).toEqual(['in_stage', 'java', { hitPoints: 0x123, onFoot: 0, fuel: 0x1234 }]);
         /* a stray high byte: read as one byte, this would pass as Java */
         c.write(SYMBOLS.currentLevel, 4, 0x01000002);
         expect(() => bodyHarvestSource.createSession(c.memory)?.poll()).toThrow(/currentLevel is 16777218/);
@@ -306,8 +310,83 @@ describe('Body Harvest', () => {
     it('names every place the source reports, for the AI', () => {
         expect(bodyHarvestPack.describeState?.(bodyHarvestState(raw(), 0))).toEqual(['Greece, 1916', 'Adam on foot: 600 hit points']);
         expect(bodyHarvestPack.describeState?.(bodyHarvestState(raw({ mode: C.GAMEPLAY_MODE_FRONTEND }), 0))).toEqual(['The title and file select']);
-        expect(bodyHarvestPack.describeState?.(bodyHarvestState(raw({ vehicle: { ...SOMEWHERE, typeIndex: 3, hitPoints: 250 } }), 0))).toEqual(['Greece, 1916', 'In a vehicle: 250 hit points']);
+        expect(bodyHarvestPack.describeState?.(bodyHarvestState(raw({ vehicle: { ...SOMEWHERE, typeIndex: 3, hitPoints: 250 } }), 0))).toEqual(['Greece, 1916', 'In a vehicle: 250 hit points', 'Fuel: 49% of the gauge']);
         expect(() => placeName('mars')).toThrow(/not a Body Harvest place/);
+    });
+
+    it.each([
+        ['Adam on foot: none, his own slot holds a constant', raw(), undefined],
+        ['a vehicle: its fuel', raw({ vehicle: { ...SOMEWHERE, typeIndex: 1, hitPoints: 100, fuel: 12345 } }), 12345],
+        ['a vehicle run dry: 0, known', raw({ vehicle: { ...SOMEWHERE, typeIndex: 4, hitPoints: 100, fuel: 0 } }), 0],
+        ['type 0x12: its fuel', raw({ vehicle: { ...SOMEWHERE, typeIndex: 0x12, hitPoints: 100, fuel: 777 } }), 777],
+        ['type 0x13, which the HUD gives no gauge: none', raw({ vehicle: { ...SOMEWHERE, typeIndex: 0x13, hitPoints: 100, fuel: 777 } }), undefined],
+        ['type 0x14: its fuel', raw({ vehicle: { ...SOMEWHERE, typeIndex: 0x14, hitPoints: 100, fuel: 777 } }), 777],
+        ['the pause menu: its fuel', raw({ mode: C.GAMEPLAY_MODE_PAUSE_MENU, vehicle: { ...SOMEWHERE, typeIndex: 2, hitPoints: 100, fuel: 4321 } }), 4321],
+        ['the score screen: none, the pointer not vouched for', raw({ mode: C.GAMEPLAY_MODE_END_OF_LEVEL, vehicle: { ...SOMEWHERE, typeIndex: 2, hitPoints: 100, fuel: 4321 } }), undefined],
+    ])('reads the fuel of %s', (_what, r, fuel) => {
+        expect(bodyHarvestState(r, 0).counters?.fuel).toBe(fuel);
+    });
+
+    it("shows a vehicle's fuel in the Adam layout, as a share of the HUD's gauge", () => {
+        const state = bodyHarvestState(raw({ vehicle: { ...SOMEWHERE, typeIndex: 1, hitPoints: 100, fuel: 15100 } }), 0);
+        const fuel = bodyHarvestPack.catalogue.counters.find(c => c.id === 'fuel');
+        if (!fuel) throw new Error('the pack declares a fuel counter');
+        expect(getCounterView(fuel, state)?.text).toBe('75%');
+        const adam = bodyHarvestPack.catalogue.inventoryLayouts.find(l => l.id === 'adam');
+        if (adam?.kind !== 'counters') throw new Error('the pack has an Adam counters layout');
+        expect(layoutCounterIds(adam, state)).toEqual(['onFoot', 'hitPoints', 'fuel']);
+        /* on foot it doesn't apply: left out, not shown unknown */
+        expect(layoutCounterIds(adam, bodyHarvestState(raw(), 0))).toEqual(['onFoot', 'hitPoints']);
+    });
+
+    it('refuses fuel below empty, as the read is wrong', () => {
+        expect(() => bodyHarvestState(raw({ vehicle: { ...SOMEWHERE, typeIndex: 1, hitPoints: 100, fuel: -1 } }), 0)).toThrow(/fuel is -1, below empty/);
+        /* on foot it isn't read, so whatever Adam's slot holds doesn't matter */
+        expect(bodyHarvestState(raw({ vehicle: { ...ADAM, fuel: -1 } }), 0).counters).toEqual({ hitPoints: 600, onFoot: 1 });
+    });
+
+    it('streams what Adam carries as items, in the list\'s order', () => {
+        expect(bodyHarvestState(raw({ carried: [2, 5, 9] }), 0).inventory).toEqual(['carried_2', 'carried_5', 'carried_9']);
+        expect(bodyHarvestState(raw({ carried: [11, 12] }), 0).inventory).toEqual(['carried_11', 'carried_12']);
+        expect(bodyHarvestState(raw({ carried: [] }), 0).inventory).toEqual([]);
+        expect(bodyHarvestState(raw({ carried: null }), 0).inventory).toEqual([]);
+        for (const item of bodyHarvestState(raw({ carried: [1, 17] }), 0).inventory) {
+            expect(bodyHarvestPack.catalogue.items.map(i => i.id), item).toContain(item);
+        }
+    });
+
+    it('polls weaponSlots in every mode of a level, and not at the frontend', () => {
+        const c = console64('NBHE.0');
+        c.write(SYMBOLS.currentLevel, 4, C.LEVEL_GREECE);
+        /* all seven slots used, the last one too, and the byte after them not an item */
+        [3, 4, 6, 7, 8, 9, 10].forEach((id, slot) => c.write(SYMBOLS.weaponSlots + slot, 1, id));
+        c.write(SYMBOLS.weaponSlots + 7, 1, 0x7f);
+        const all = ['carried_3', 'carried_4', 'carried_6', 'carried_7', 'carried_8', 'carried_9', 'carried_10'];
+        for (const mode of [...MODES.keys()].filter(m => m !== C.GAMEPLAY_MODE_FRONTEND)) {
+            c.write(SYMBOLS.gameplayMode, 4, mode);
+            expect(bodyHarvestSource.createSession(c.memory)?.poll()?.inventory, `mode ${mode}`).toEqual(all);
+        }
+        /* the frontend keeps the last level's list */
+        c.write(SYMBOLS.gameplayMode, 4, C.GAMEPLAY_MODE_FRONTEND);
+        expect(bodyHarvestSource.createSession(c.memory)?.poll()?.inventory).toEqual([]);
+    });
+
+    it("refuses weaponSlots that don't read, or hold an id past the last the game gives", () => {
+        const c = console64('NBHE.0');
+        c.write(SYMBOLS.gameplayMode, 4, C.GAMEPLAY_MODE_LOADING_LEVEL);
+        c.write(SYMBOLS.currentLevel, 4, C.LEVEL_GREECE);
+        const memory = { ...c.memory, read: (address: bigint, n: number) => (address === BigInt(SYMBOLS.weaponSlots) ? null : c.memory.read(address, n)) };
+        expect(() => bodyHarvestSource.createSession(memory)?.poll()).toThrow(/weaponSlots at 0x80048138 doesn't read/);
+        c.write(SYMBOLS.weaponSlots + 2, 1, 18);
+        expect(() => bodyHarvestSource.createSession(c.memory)?.poll()).toThrow(/weaponSlots\[2\] is 18/);
+    });
+
+    it('tells the AI the fuel and what Adam carries, by the names the replay showed', () => {
+        const state = bodyHarvestState(raw({ vehicle: { ...SOMEWHERE, typeIndex: 1, hitPoints: 100, fuel: 15100 }, carried: [11, 12] }), 0);
+        expect(bodyHarvestPack.describeState?.(state)).toEqual(['Greece, 1916', 'In a vehicle: 100 hit points', 'Fuel: 75% of the gauge', "Carrying: Vehicle's weapon, Weapon 12"]);
+        expect(bodyHarvestPack.describeState?.(bodyHarvestState(raw({ carried: [2] }), 0))).toEqual(['Greece, 1916', 'Adam on foot: 600 hit points', 'Carrying: Pistol']);
+        /* loading: no hit points, but the list is read */
+        expect(bodyHarvestPack.describeState?.(bodyHarvestState(raw({ mode: C.GAMEPLAY_MODE_LOADING_LEVEL, carried: [2] }), 0))).toEqual(['Greece, 1916', 'Carrying: Pistol']);
     });
 
     it.each([
@@ -316,7 +395,11 @@ describe('Body Harvest', () => {
         /* a death's overshoot below 0 still draws an empty bar */
         ['Adam past dead', raw({ vehicle: { ...ADAM, hitPoints: -20 } }), { label: 'Greece, 1916', detail: 'Adam on foot', right: '-20 HP', progressPct: 0, tone: 'warning' }],
         /* a vehicle's full hit points aren't known: no bar, no warning */
-        ['a vehicle', raw({ vehicle: { ...SOMEWHERE, typeIndex: 3, hitPoints: 100 } }), { label: 'Greece, 1916', detail: 'In a vehicle', right: '100 HP' }],
+        ['a vehicle', raw({ vehicle: { ...SOMEWHERE, typeIndex: 3, hitPoints: 100 } }), { label: 'Greece, 1916', detail: 'In a vehicle, fuel 49%', right: '100 HP' }],
+        /* the HUD flashes the gauge at a quarter (5056) or less */
+        ['a vehicle low on fuel', raw({ vehicle: { ...SOMEWHERE, typeIndex: 3, hitPoints: 100, fuel: 5056 } }), { label: 'Greece, 1916', detail: 'In a vehicle, fuel 25%', right: '100 HP', tone: 'warning' }],
+        ['a vehicle just above it', raw({ vehicle: { ...SOMEWHERE, typeIndex: 3, hitPoints: 100, fuel: 5057 } }), { label: 'Greece, 1916', detail: 'In a vehicle, fuel 25%', right: '100 HP' }],
+        ['the gaugeless type', raw({ vehicle: { ...SOMEWHERE, typeIndex: 0x13, hitPoints: 100, fuel: 0 } }), { label: 'Greece, 1916', detail: 'In a vehicle', right: '100 HP' }],
         ['a loading level', raw({ mode: C.GAMEPLAY_MODE_LOADING_LEVEL, level: C.LEVEL_JAVA }), { label: 'Java, 1941' }],
         ['the frontend', raw({ mode: C.GAMEPLAY_MODE_FRONTEND }), null],
     ])('shows %s in the status strip', (_what, r, view) => {
@@ -333,6 +416,8 @@ describe('Body Harvest', () => {
         ['where-next', raw({ vehicle: { ...ADAM, hitPoints: -20 } }), raw({ mode: C.GAMEPLAY_MODE_FRONTEND })],
         /* a vehicle low in hit points isn't Adam low on health */
         ['low-hit-points', raw({ vehicle: { ...ADAM, hitPoints: 100 } }), raw({ vehicle: { ...SOMEWHERE, typeIndex: 1, hitPoints: 100 } })],
+        ['low-fuel', raw({ vehicle: { ...SOMEWHERE, typeIndex: 1, hitPoints: 100, fuel: 5056 } }), raw({ vehicle: { ...SOMEWHERE, typeIndex: 1, hitPoints: 100, fuel: 5057 } })],
+        ['low-fuel', raw({ vehicle: { ...SOMEWHERE, typeIndex: 1, hitPoints: 100, fuel: 0 } }), raw({ vehicle: { ...ADAM, fuel: 0 } })],
     ])('offers %s only when it applies', (id, applies, doesnt) => {
         const chip = bodyHarvestPack.catalogue.chips.find(c => c.id === id);
         if (!chip?.when) throw new Error(`the pack has a ${id} chip`);

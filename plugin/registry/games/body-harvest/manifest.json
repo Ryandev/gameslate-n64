@@ -6,7 +6,8 @@
   "capabilities": [
     "location",
     "map_2d",
-    "chat_chips"
+    "chat_chips",
+    "inventory"
   ],
   "locations": {
     "frontend": {

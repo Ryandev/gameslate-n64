@@ -16,6 +16,7 @@ export const SYMBOLS = {
     D_8004D150: 0x8004d150,
     missionCompleteSet: 0x8004d154,
     missionFailSet: 0x8004d158,
+    weaponSlots: 0x80048138,
 } as const;
 
 export const OFFSETS = {
@@ -26,6 +27,7 @@ export const OFFSETS = {
     "VehicleInstance.unk4": 0x4,
     "VehicleInstance.unkE": 0xe,
     "VehicleInstance.flags": 0x20,
+    "VehicleInstance.fuel": 0x3c,
     "AlienInstance.unk0": 0x0,
     "AlienInstance.unk2": 0x2,
     "AlienInstance.unk4": 0x4,

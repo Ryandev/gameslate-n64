@@ -283,7 +283,7 @@ const SPECS = [
     {
         id: 'body-harvest',
         title: 'Body Harvest',
-        capabilities: ['location', 'map_2d', 'chat_chips'],
+        capabilities: ['location', 'map_2d', 'chat_chips', 'inventory'],
         locations: named(BH_PLACES),
     },
 ];
