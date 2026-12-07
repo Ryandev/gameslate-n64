@@ -1736,8 +1736,9 @@ the plugin repos) in the same change as the fix. The next game should not have t
   eight in Wikipedia, so the reference says "too many". Archive.org keeps OCR text beside a
   scanned strategy guide (`https://archive.org/download/<id>/<name>_djvu.txt`, the names listed
   at `https://archive.org/metadata/<id>/files`): read that when the PDF tools aren't installed.
-  A level's notes revealed by `{ at: <level> }` hide again once the player leaves; where nothing
-  read records the levels reached, say so in Limitations (Body Harvest, 2026-12-07).
+  `revealWhen` means unlocked by progress: the Reference panel counts an unmet entry as locked
+  ("Not yet", the N of M unlocked count). Gate an entry only on progress the state records,
+  never on where the player is now (Body Harvest, 2026-12-07).
 - **Build every published pin from the inputs; don't carry old ones forward.** The Zelda builder
   copied 201 MM exits, grottos and Pieces of Heart from the previous manifest because nothing
   made them; once the maps moved into the extractor there was no previous manifest. Each came

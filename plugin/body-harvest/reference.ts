@@ -4,8 +4,8 @@ import { isLevelId, PLACE_IDS, PLACES, type LevelId } from './places.js';
 
 /*
  * The Reference panel: our own words, fact-checked against walkthroughs (named in the commit that
- * added it), with no game text and no values from the ROM's tables. A level's own notes show while
- * Adam is in that level, the one place the pack knows: nothing records which levels a save reached.
+ * added it), with no game text and no values from the ROM's tables. Every entry always shows:
+ * revealWhen means unlocked by progress, and nothing read records which levels a save reached.
  */
 
 const LEVEL_IDS: readonly LevelId[] = PLACE_IDS.filter(isLevelId);
@@ -26,7 +26,7 @@ const LEVEL_SUMMARIES: Readonly<Record<LevelId, string>> = {
     comet: "The aliens' own world: no stages, shield walls or processors, one long fight to the end.",
 };
 
-/* tactics for each level, shown while Adam is there */
+/* tactics for each level */
 const LEVEL_NOTES: Readonly<Record<LevelId, readonly string[]>> = {
     greece: [
         'A car is parked within a few steps of where Adam lands: take it before the first wave.',
@@ -62,7 +62,6 @@ const levelEntry = (level: LevelId): ReferenceEntry => ({
     id: level,
     title: PLACES[level],
     notes: [...LEVEL_NOTES[level]],
-    revealWhen: { at: level },
 });
 
 const levels: ReferenceSection = {
