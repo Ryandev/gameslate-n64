@@ -124,11 +124,13 @@ describe('Castlevania: Legacy of Darkness', () => {
         expect(cvlodPack.describeState?.(state)?.[4]).toBe(fact);
     });
 
-    it("skips a story scene's unused bytes, and the power-up digit with no sub-weapon", () => {
+    it("skips a story scene's unused bytes, and the power-up digit with no sub-weapon or an unchecked one", () => {
         expect(cvlodState(raw({ map: 0x2d, hour: 0xffff, minute: 0xffff, subWeapon: 0xffff, powerUp: 0xff, health: 0xffff }), 0)).toEqual(
             expect.objectContaining({ phase: 'cutscene', counters: { character: CORNELL } }),
         );
         expect(cvlodState(raw({ subWeapon: 0, powerUp: 3 }), 0).counters).not.toHaveProperty('powerUp');
+        /* the knife's digit no run checked: neither sent nor bounded */
+        expect(cvlodState(raw({ subWeapon: 1, powerUp: 0xff }), 0).counters).not.toHaveProperty('powerUp');
     });
 
     /* frame 23 of both runs: no state manager yet, and every stage byte 0 (Forest of Silence) */
@@ -214,6 +216,7 @@ describe('Castlevania: Legacy of Darkness', () => {
     it.each([
         ['event flags', A.eventFlags],
         ['flags', A.saveFlags],
+        ['gold', A.gold],
     ])("polls nothing while the save's %s can't be read", (_, unreadable) => {
         const c = consoleIn(GAMEPLAY);
         const memory = { ...c.memory, read: (address: bigint, n: number) => (address === BigInt(unreadable) ? null : c.memory.read(address, n)) };
@@ -254,12 +257,12 @@ describe('Castlevania: Legacy of Darkness', () => {
     it.each([
         [0, 0, { subWeapon: 0 }, 'no sub-weapon'],
         /* the live run (2026-12-07): the knife from 20:52:48, the power-up byte 0 */
-        [1, 0, { subWeapon: 1, powerUp: 1 }, 'sub-weapon: Knife, power-up 1 of 3'],
+        [1, 0, { subWeapon: 1 }, 'sub-weapon: Knife, its power-up not tracked'],
         [4, 0, { subWeapon: 4, powerUp: 1 }, 'sub-weapon: Axe, power-up 1 of 3'],
         [4, 1, { subWeapon: 4, powerUp: 2 }, 'sub-weapon: Axe, power-up 2 of 3'],
         [4, 2, { subWeapon: 4, powerUp: 3 }, 'sub-weapon: Axe, power-up 3 of 3'],
         /* one the run never held: its id, not a guessed name */
-        [2, 0, { subWeapon: 2, powerUp: 1 }, 'sub-weapon: sub-weapon 2 (not named yet), power-up 1 of 3'],
+        [2, 0, { subWeapon: 2 }, 'sub-weapon: sub-weapon 2 (not named yet), its power-up not tracked'],
     ])('reads sub-weapon %s at power-up %s as the HUD shows it', (subWeapon, powerUp, counters, fact) => {
         const state = cvlodState(raw({ map: 0x02, subWeapon, powerUp }), 0);
         expect(state.counters).toEqual({ health: 10000, jewels: 0, ...BASE, ...counters });
@@ -342,7 +345,8 @@ describe('Castlevania: Legacy of Darkness', () => {
         c.write(A.map, 1, 0x23);
         c.write(A.health, 2, 6667);
         c.write(A.jewels, 1, 59);
-        c.write(A.gold, 4, 1000);
+        /* past 0xFFFF, so a read of the word's low half alone would fail */
+        c.write(A.gold, 4, 70000);
         c.write(A.items + 0x1e, 1, 1);
         c.write(A.currentMap, 1, 0x23);
         c.write(A.subWeapon, 2, 4);
@@ -356,7 +360,7 @@ describe('Castlevania: Legacy of Darkness', () => {
         expect(cvlodSource.createSession(c.memory)?.poll()).toMatchObject({
             locationId: 'tower-of-ruins',
             position: null,
-            counters: { character: 1, health: 6667, jewels: 59, gold: 1000, subWeapon: 4, powerUp: 3, hour: 11, minute: 8, 'sun-card-count': 2, 'moon-card-count': 1, 'deck-key-count': 1, 'clocktower-key-b-count': 1 },
+            counters: { character: 1, health: 6667, jewels: 59, gold: 70000, subWeapon: 4, powerUp: 3, hour: 11, minute: 8, 'sun-card-count': 2, 'moon-card-count': 1, 'deck-key-count': 1, 'clocktower-key-b-count': 1 },
             inventory: ['sun-card', 'moon-card', 'deck-key', 'clocktower-key-b'],
         });
     });

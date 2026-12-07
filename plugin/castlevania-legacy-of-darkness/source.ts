@@ -57,6 +57,12 @@ export const CHARACTERS: Readonly<Record<string, string>> = { '0': 'Reinhardt', 
  */
 export const GOLD_MAX = 99999;
 
+/*
+ * The sub-weapons whose corner digit a run has checked against the HUD: the axe (TAS 10360S). The
+ * knife's never was (addresses.ts `powerUp`), so its digit isn't sent.
+ */
+export const POWER_UP_CHECKED: ReadonlySet<number> = new Set([4]);
+
 /* the box's corner digit runs 1 to 3; memory holds it less one (addresses.ts `powerUp`) */
 export const POWER_UP_MAX = 3;
 
@@ -128,11 +134,11 @@ function positionOf(raw: CvlodRaw): Position3D | null {
     return { x, y, z, headingDeg: (yaw / YAW_TURN) * 360, roomId: raw.currentMap };
 }
 
-/* the HUD's: the corner digit is drawn only with a sub-weapon in the box */
+/* the HUD's: the corner digit only for a sub-weapon whose digit a run checked (`POWER_UP_CHECKED`) */
 function vitalsOf(raw: CvlodRaw): Record<string, number> {
     const vitals = { health: raw.health, jewels: raw.jewels, gold: raw.gold, subWeapon: raw.subWeapon, hour: raw.hour, minute: raw.minute };
     const counts = Object.fromEntries(ITEMS.map(item => [countId(item), itemCount(raw, item.id)]));
-    return raw.subWeapon === 0 ? { ...vitals, ...counts } : { ...vitals, ...counts, powerUp: raw.powerUp + 1 };
+    return POWER_UP_CHECKED.has(raw.subWeapon) ? { ...vitals, ...counts, powerUp: raw.powerUp + 1 } : { ...vitals, ...counts };
 }
 
 function itemCount(raw: CvlodRaw, id: string): number {
@@ -149,8 +155,8 @@ function checkVitals(raw: CvlodRaw): void {
     if (raw.health > HEALTH_MAX) throw new Error(`health ${raw.health} is over ${HEALTH_MAX}`);
     if (raw.gold > GOLD_MAX) throw new Error(`gold ${raw.gold} is past the HUD's five digits (${GOLD_MAX})`);
     if (raw.subWeapon > SUB_WEAPON_MAX) throw new Error(`sub-weapon ${raw.subWeapon} is past the last (${SUB_WEAPON_MAX})`);
-    /* the digit is drawn, and sent, only with a sub-weapon in the box (vitalsOf) */
-    if (raw.subWeapon !== 0 && raw.powerUp >= POWER_UP_MAX) throw new Error(`power-up ${raw.powerUp} is past the box's 3`);
+    /* the digit is sent only for a sub-weapon whose digit a run checked (vitalsOf) */
+    if (POWER_UP_CHECKED.has(raw.subWeapon) && raw.powerUp >= POWER_UP_MAX) throw new Error(`power-up ${raw.powerUp} is past the box's 3`);
     if (raw.hour >= HOURS_PER_DAY || raw.minute >= MINUTES_PER_HOUR) throw new Error(`clock ${raw.hour}:${raw.minute} is no time of day`);
 }
 

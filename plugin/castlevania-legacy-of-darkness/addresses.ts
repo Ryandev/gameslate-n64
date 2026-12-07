@@ -96,6 +96,10 @@ export const ADDRESSES = {
      * (0-2)" 801CAE27). The HUD read 1 while it held 0 (7277, 9000, 12000), 2 while it held 1
      * (15000, 24000, 33000) and 3 while it held 2 (34796, 42000, 90000, 114000). A search of all
      * 8 MB for 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 2 at those frames found this byte alone.
+     * All of those frames had the axe in the box. In the live run (the PC, 2026-12-07) Cornell held
+     * the knife, and the byte stayed 0 through a power-up pickup (about 20:59:40 to 21:00:00), but
+     * the HUD's digit wasn't read, so nothing ties the byte to the knife's digit: it is sent only
+     * for the axe (source.ts `POWER_UP_CHECKED`).
      */
     powerUp: 0x801cae27,
     /*
