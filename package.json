@@ -11,6 +11,7 @@
     "validate": "gameslate-plugin validate dist/n64",
     "support": "gameslate-plugin support plugin --built dist/n64",
     "check": "yarn typecheck && yarn test && yarn build && yarn validate && yarn support",
+    "check-and-commit": "node tools/check-and-commit.mjs",
     "postinstall": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
