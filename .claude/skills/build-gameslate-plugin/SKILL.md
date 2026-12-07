@@ -659,6 +659,22 @@ bundles; a package without a licence file fails the build) and copies the repo's
    compressed data segment too (GoldenEye's `.cdata`): unpack it once per run and read the
    tables at `vaddr − segment vaddr`, checking what you read (the empty first entry, each
    entry's index) so a wrong mapping fails loud. A run over all 20 stages took 5 s in the sandbox.
+16. **A sister game's decomp is leads, not facts (Castlevania: Legacy of Darkness).** No decomp
+   covers LoD; Castlevania 64's (same engine) named the ideas: map overlays, a model hierarchy,
+   spawn lists of actors. Every layout differed: CV64's spawn entries are 0x10 bytes of s16s, LoD's
+   0x20 with f32 positions. Re-find each structure in your own ROM and RAM, and check it against
+   the replay's snapshots before drawing from it. A symbol list (a recomp's `.syms.toml`) gives
+   the overlay ranges; the ROM tables holding them are found by searching the ROM for those
+   ranges' pointers.
+17. **When the render lists sit in the wrong place, compare with what the game built.** A room
+   file whose triangles miss the player's floor in most rooms is placed at run time. Walk the RAM
+   for the nodes the game drew that frame (LoD's 0xB8-byte model nodes: display list, file,
+   matrix pointer), group them by what put them there (a culling grid's lists drawn at the
+   origin; pieces placed by spawn entries), then rebuild each placement from the ROM and assert
+   it equals the matrix in RAM. Display lists can carry their own G_MTX loads: walk them with a
+   matrix stack rather than assuming identity. The check then counts every play snapshot: on a
+   floor, over one, or over none with a named reason per frame (a boat, a lift), never a
+   percentage.
 
 ## 6. Tests
 

@@ -240,7 +240,8 @@ const SPECS = [
     {
         id: 'castlevania-legacy-of-darkness',
         title: 'Castlevania: Legacy of Darkness',
-        capabilities: [...CAPABILITIES, 'inventory'],
+        /* stage maps come from the player's ROM (plugin/castlevania-legacy-of-darkness/assets.ts) */
+        capabilities: [...CAPABILITIES, 'inventory', 'map_2d'],
         locations: named(CVLOD_PLACES),
     },
     {

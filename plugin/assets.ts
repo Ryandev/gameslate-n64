@@ -2,6 +2,7 @@ import type { PluginAssetsModule } from '@gameslate/sdk/plugin';
 import { bkExtractor } from './banjo-kazooie/assets.js';
 import { bhExtractor } from './body-harvest/assets.js';
 import { bmhExtractor } from './bomberman-hero/assets.js';
+import { cvlodExtractor } from './castlevania-legacy-of-darkness/assets.js';
 import { conkerExtractor } from './conkers-bad-fur-day/assets.js';
 import { dkrExtractor } from './diddy-kong-racing/assets.js';
 import { dk64Extractor } from './donkey-kong-64/assets.js';
@@ -30,6 +31,7 @@ const assets: PluginAssetsModule = {
         ['banjo-kazooie', bkExtractor],
         ['body-harvest', bhExtractor],
         ['bomberman-hero', bmhExtractor],
+        ['castlevania-legacy-of-darkness', cvlodExtractor],
         ['conkers-bad-fur-day', conkerExtractor],
         ['diddy-kong-racing', dkrExtractor],
         ['donkey-kong-64', dk64Extractor],

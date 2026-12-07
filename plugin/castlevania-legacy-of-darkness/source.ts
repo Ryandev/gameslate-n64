@@ -190,7 +190,7 @@ function readRaw(memory: GameMemory): CvlodRaw | null {
 export const cvlodSource: GamePlugin = {
     gameId: GAME_ID,
     stateSchemaVersion: 2,
-    capabilities: ['location', 'stats', 'chat_chips', 'inventory'],
+    capabilities: ['location', 'map_2d', 'stats', 'chat_chips', 'inventory'],
     /* found by its ROM on an emulator's command line */
     supportedBuildIds: new Map([['ND4E.0', { region: 'cvlod-us (TAS-found addresses, 10360S)' }]]),
     executableHints: [],
