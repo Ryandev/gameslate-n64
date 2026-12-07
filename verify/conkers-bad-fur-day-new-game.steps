@@ -1,0 +1,10 @@
+# Conker's Bad Fur Day (U) (NFUE.0): power-on with empty EEPROM to a new game on GAME 1, then no
+# input: the game plays its opening (throne room, the bar, outside the windmill, the throne room)
+# and stands Conker in the training area, in play, from about frame 29700.
+# Proven 2026-12-07 on BizHawk 2.9.1 (`gameslate drive attract <rom> 45000 --every 300
+# --steps-file <this>`). GAME 1 is up by frame 4200; the fade to the game (gFrontEndState 7)
+# began right after the second A (frame 4749), so keep both presses.
+wait 4500f
+A             # GAME 1 (empty)
+wait 4s
+A             # starts the new game
