@@ -223,6 +223,7 @@ const TITLE_HOLE_ATTRIBUTES = 0x3f6;
 /* ASSET_TITLE_HOLE_POINTS: the title hole's own tee and cups */
 const TITLE_HOLE_POINTS = 0x3f4;
 const SNAPSHOTS = process.env['MG64_SNAPSHOTS'];
+const ROUND_SNAPSHOTS = process.env['MG64_ROUND_SNAPSHOTS'];
 
 describe.skipIf(!ROM)("Mario Golf's hole maps, from the player's ROM", () => {
     let bytes: Uint8Array;
@@ -271,5 +272,31 @@ describe.skipIf(!ROM)("Mario Golf's hole maps, from the player's ROM", () => {
             checked++;
         }
         expect(checked).toBeGreaterThan(0);
+    });
+
+    /*
+     * The tournament run (MG64_ROUND_SNAPSHOTS, source.test.ts): Plum's ball lands on the drawn code its
+     * lie names, on Toad Highlands' 1st and 2nd, and the round's cup on a drawn green.
+     */
+    it.skipIf(!ROUND_SNAPSHOTS).each([
+        ['002760', 0, C.TERRAIN_CODE_TEE_GROUND],
+        ['005040', 0, C.TERRAIN_CODE_ROUGH],
+        ['010920', 0, C.TERRAIN_CODE_DEEP_ROUGH],
+        ['012513', 0, C.TERRAIN_CODE_DEEP_ROUGH],
+        ['014400', 1, C.TERRAIN_CODE_ROUGH],
+    ])("puts the tournament's ball at frame %s on hole %i's drawn code %i, and the cup on its green", (frame, holeIndex, code) => {
+        const holes = readCourseHoles(readRom(file()), 0);
+        const f = frameOf(MAIN_GROUND, windowOf(MAIN_GROUND, holes));
+        const hole = holes[holeIndex];
+        if (!hole) throw new Error(`no hole ${holeIndex + 1}`);
+        const ram = new DataView(new Uint8Array(fs.readFileSync(path.join(ROUND_SNAPSHOTS ?? '', frame, 'rdram.bin'))).buffer);
+        const point = (address: number): Vec3 => [0, 4, 8].map(i => ram.getInt32((address & 0x1fffffff) + i)) as Vec3;
+        const codeUnder = (p: Vec3) => {
+            const [c, r] = texelUnder(f, project(f, p));
+            return hole.codes[r * COLS + c];
+        };
+        expect(ram.getInt32((S.g_GameState & 0x1fffffff) + O['GameState.holeIndex'])).toBe(holeIndex);
+        expect(codeUnder(point(S.g_Players + O['Player.ballPosition']))).toBe(code);
+        expect(codeUnder(point(S.g_HoleSetup + O['HoleSetup.cupPosition']))).toBe(C.TERRAIN_CODE_GREEN);
     });
 });

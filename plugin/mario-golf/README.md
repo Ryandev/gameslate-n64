@@ -4,7 +4,7 @@ title: Mario Golf
 builds:
   - id: NMFE.0
     label: US N64 ROM (sha1 c7b9e24f…, the decomp's e2c4e7a9… once padded)
-    verification: unit_only
+    verification: tas_verified
 map:
   status: partial
   assetSource: local_rom
@@ -94,7 +94,7 @@ their strokes, lie and club, their score card for the round, and the game mode.
 - **Can be wrong:** no Mario Golf movie exists (TASVideos 5998 is a ROM hack), so the only round played is a tournament's first two holes on Toad Highlands, from a blind boot recipe (below). Other modes and courses are tested against synthetic memory only.
     - Morning check: in a stroke-play round, after a hole, the "Score card" box should list that hole's strokes as the game's scorecard does, and "To par" should match the number under the stroke count beside the golfer's face.
 - **Can be wrong:** as a golfer finishes a hole, the card counts it (and "To par" moves) a moment before the HUD's own to-par, which waits for the next hole.
-- **Can be wrong:** no live round was checked on the map: the only snapshots are of the title's hole.
+- **Can be wrong:** the map was checked in a round only on Toad Highlands' first two holes (below), and the arrow's direction not against the screen.
     - Morning check: on a stroke-play hole, the arrow should point where the aim line goes, the ball should sit where the HUD's overhead map shows it, the map should change when the hole does, and of a hole's cup positions only the one the green's flag stands at should keep its pin.
 - **Can be wrong:** water is drawn as the hole's flat triangles over the terrain, not clipped to the ground.
 - **Can be wrong:** between turns, until the next golfer's shot is set up, the map has no position (the sdk's position needs a heading, and the game holds none for that golfer yet), so it stays on the layer it last showed: on a new hole, the old hole's layer until the first shot is set up.
@@ -103,7 +103,7 @@ their strokes, lie and club, their score card for the round, and the game mode.
 
 ## Verification
 
-- **A tournament's first two holes, 2026-12-07** (BizHawk 2.9.1, `gameslate drive attract <rom> 16500 --every 120 --steps-file verify/mario-golf-tournament.steps` from an empty save: Plum, Toad Highlands, blind swings every 13 s). Plum hit 12 strokes on the 1st (par 4: the stroke limit put her out at frame 12513) and 3 on the 2nd. Checked against `screen.png` (`source.test.ts`, with `MG64_ROUND_SNAPSHOTS=<snapshot dir>`): at 2760 the tee, 1W, 8 m, no strokes, an empty card; at 5040 3 strokes, 2I, 8 m, rough (the HUD's poorer rough lie); at 10920 10 strokes, deep rough; at 12513 12 strokes, the DEEP ROUGH banner, and the card's 1st reading 12; at 14400 the 2nd, par 3, 9 m, 1 stroke and "+8" under it, the card's total 12 and +8 to par. The clubs' `Club.distance` read 208 and 165, the HUD's 208Y and 165Y.
+- **A tournament's first two holes, 2026-12-07** (BizHawk 2.9.1, `gameslate drive attract <rom> 16500 --every 120 --steps-file verify/mario-golf-tournament.steps` from an empty save: Plum, Toad Highlands, blind swings every 13 s). Plum hit 12 strokes on the 1st (par 4: the stroke limit put her out at frame 12513) and 3 on the 2nd. Checked against `screen.png` (`source.test.ts`, with `MG64_ROUND_SNAPSHOTS=<snapshot dir>`): at 2760 the tee, 1W, 8 m, no strokes, an empty card; at 5040 3 strokes, 2I, 8 m, rough (the HUD's poorer rough lie); at 10920 10 strokes, deep rough; at 12513 12 strokes, the DEEP ROUGH banner, and the card's 1st reading 12; at 14400 the 2nd, par 3, 9 m, 1 stroke and "+8" under it, the card's total 12 and +8 to par. The clubs' `Club.distance` read 208 and 165, the HUD's 208Y and 165Y. With `MG64_ROM` too (`map.test.ts`), the ball lands on the drawn code its lie names in each of those frames (tee ground, rough, deep rough, and rough on the 2nd), and the round's cup on a drawn green.
 
 - **Blank-movie boot, 2026-12-04** (BizHawk 2.9.1, Mupen64Plus; Start at frame 600): every snapshot from the logos through the title screen and back to the opening read as the title. The title's own hole read as Toad Highlands' 10th, par 4, with one golfer. On every snapshot the course records read par 72 for each of the six main courses and par 3 for all 18 holes of each mini-golf record, which pins `CourseRecord` and `HoleRecord`'s layout and stride. Run the check with `MG64_SNAPSHOTS=<snapshot dir> yarn test`.
 - **Hole maps, 2026-12-05**: with the US ROM (`MG64_ROM=<.z64> yarn test`), all 13 courses build, schema-valid. Seen rendered: Toad Highlands' 4th has its pond, Koopa Park its river, and Mario's Star its islands in water. The driving range draws, and the mini-golf holes read as their digits. The projection check runs with both `MG64_ROM` and `MG64_SNAPSHOTS`. The title hole's terrain codes are the 10th's byte for byte. On every title-hole snapshot of both boot runs, the RAM's cup projects onto a drawn green texel and golfer 1's ball onto a drawn tee-ground texel, at the hole's tee. The arrow's direction and the even-odd outlines are pinned by synthetic tests (`map.test.ts`), and the hole reader by a synthetic ROM (`hole.test.ts`).
