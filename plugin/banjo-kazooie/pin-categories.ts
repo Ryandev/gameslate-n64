@@ -5,4 +5,7 @@ export const PIN_CATEGORIES = {
     mumboTokens: 'mumbo-tokens',
     jinjos: 'jinjos',
     notes: 'notes',
+    lairSwitches: 'lair-switches',
+    lairBarriers: 'lair-barriers',
+    warpCauldrons: 'warp-cauldrons',
 } as const;

@@ -21,7 +21,7 @@ export interface BkMap {
     exits: BkExit[];
     /** the warp nodes Banjo sets off */
     warps: BkWarpNode[];
-    /** the jiggies, honeycomb pieces, Mumbo tokens, Jinjos and notes its setup file places */
+    /** the jiggies, honeycomb pieces, Mumbo tokens, Jinjos and notes its setup file places, and the lair's switches, barriers and cauldrons (pins.ts) */
     collectibles: MapLandmark[];
 }
 

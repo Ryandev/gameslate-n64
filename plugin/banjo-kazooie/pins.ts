@@ -3,6 +3,7 @@ import type { Condition, MapLandmark } from '@gameslate/sdk';
 import { CONSTANTS as C } from './addresses.js';
 import { HONEYCOMBS, honeycombFlag, JIGGIES, jiggyFlag, MUMBO_TOKEN_SET, scoreBitAt, type BkCollectible } from './collectibles.js';
 import { fileFlagNodes, flagAt, type FlagGroup } from './flags.js';
+import { lairPin } from './lair-pins.js';
 import { inCubeGrid, type CubeGrid } from './map-models.js';
 import { BK_PLACES, getLevel, placeByMapId } from './maps.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
@@ -29,6 +30,7 @@ import type { BkPlacedActor, BkSetup } from './setup.js';
  *   counters aren't streamed, so the pin reads unknown there, never missing.
  * - Notes: sprite props of the note sprite (ASSET_6D6_SPRITE_MUSIC_NOTE). The game keeps no record
  *   of single notes, only each world's best count, so they have no collected state.
+ * - The lair's switches, grates and barriers and its warp cauldrons: lair-pins.ts.
  */
 
 /* func_802C9C40: Mumbo's Mountain's two honeycomb pieces, told apart by height */
@@ -121,7 +123,7 @@ function actorPin(mapId: number, groups: readonly FlagGroup[], a: BkPlacedActor)
     if (a.actorId === C.ACTOR_46_JIGGY) return jiggyPin(groups, a);
     if (a.actorId === C.ACTOR_47_EMPTY_HONEYCOMB) return honeycombPin(mapId, groups, a);
     if (a.actorId === C.ACTOR_2D_MUMBO_TOKEN) return tokenPin(groups, a);
-    return jinjoPin(mapId, a);
+    return jinjoPin(mapId, a) ?? lairPin(mapId, a);
 }
 
 /*

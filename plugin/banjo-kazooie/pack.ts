@@ -1,12 +1,10 @@
 import type { CatalogueMission, GamePack } from '@gameslate/sdk';
-import { CONSTANTS as C } from './addresses.js';
 import { HONEYCOMBS, JIGGIES, MUMBO_TOKEN_SET } from './collectibles.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
+import { CAULDRON_MISSIONS, LAIR, LAIR_ROUTE_MISSIONS } from './lair-missions.js';
 import { BK_PLACES, getLevel, NOTE_LEVELS } from './maps.js';
 import {
     capacityCounter,
-    CAULDRON_PAIRS,
-    cauldronFlag,
     CHEATO_CODES,
     cheatoEnteredFlag,
     cheatoFlag,
@@ -16,8 +14,6 @@ import {
     isTransformed,
     JINJO_COLOURS,
     jinjoCounter,
-    LAIR_ROUTES,
-    lairRouteFlag,
     NOTE_DOORS,
     noteDoorFlag,
     PUZZLES,
@@ -79,9 +75,6 @@ const noteMissions: CatalogueMission[] = NOTE_LEVELS.map(l => ({
     done: { counter: notesCounter(l.slug), gte: NOTES_PER_LEVEL },
 }));
 
-const LAIR = getLevel(C.LEVEL_6_LAIR).name;
-const LAIR_ROUTES_SECTION = `${LAIR}: switches, grates and cauldrons`;
-
 const noteDoorMissions: CatalogueMission[] = NOTE_DOORS.map(d => ({
     id: noteDoorFlag(d),
     title: `Note door ${d.notes}`,
@@ -129,19 +122,8 @@ const lairMissions: CatalogueMission[] = [
         steps: WORLD_ENTRANCES.map(w => ({ id: w.slug, label: worldName(w.slug), done: { flag: worldOpenFlag(w.slug) } })),
     },
     { id: DOOR_OF_GRUNTY_OPEN, title: 'Door of Grunty open', group: 'main', section: LAIR, done: { flag: DOOR_OF_GRUNTY_OPEN } },
-    ...LAIR_ROUTES.map(
-        (r): CatalogueMission => ({ id: lairRouteFlag(r.slug), title: r.title, group: 'side', section: LAIR_ROUTES_SECTION, done: { flag: lairRouteFlag(r.slug) } }),
-    ),
-    ...CAULDRON_PAIRS.map(
-        (p, i): CatalogueMission => ({
-            id: `cauldrons_${p.slug}`,
-            title: `Warp cauldrons, pair ${i + 1}`,
-            group: 'side',
-            section: LAIR_ROUTES_SECTION,
-            done: { all: p.progressFlags.map((_, which) => ({ flag: cauldronFlag(p.slug, which) })) },
-            steps: p.progressFlags.map((_, which) => ({ id: `cauldron-${which + 1}`, label: `Cauldron ${which + 1} woken`, done: { flag: cauldronFlag(p.slug, which) } })),
-        }),
-    ),
+    ...LAIR_ROUTE_MISSIONS,
+    ...CAULDRON_MISSIONS,
 ];
 
 const transformed = { any: FORMS.filter(isTransformed).map(f => ({ flag: formFlag(f.slug) })) };
@@ -241,13 +223,17 @@ export const bkPack: GamePack = {
         ],
         pinRules: [],
         /* the jiggies, honeycomb pieces and tokens are what the worlds hide, and the notes are a
-         * hundred a world: shown when the player asks. Jinjos call out to be found. */
+         * hundred a world: shown when the player asks. Jinjos call out to be found, and the lair's
+         * switches, barriers and cauldrons are the way through it. */
         pinCategories: [
             { id: PIN_CATEGORIES.jinjos, label: 'Jinjos', shownByDefault: true, icon: 'npc' },
             { id: PIN_CATEGORIES.jiggies, label: 'Jiggies', shownByDefault: false, icon: 'item' },
             { id: PIN_CATEGORIES.honeycombs, label: 'Empty honeycomb pieces', shownByDefault: false, icon: 'health' },
             { id: PIN_CATEGORIES.mumboTokens, label: 'Mumbo tokens', shownByDefault: false, icon: 'bonus' },
             { id: PIN_CATEGORIES.notes, label: 'Notes', shownByDefault: false, icon: 'bonus' },
+            { id: PIN_CATEGORIES.lairSwitches, label: 'Lair switches', shownByDefault: true, icon: 'switch' },
+            { id: PIN_CATEGORIES.lairBarriers, label: 'Lair grates and barriers', shownByDefault: true, icon: 'door' },
+            { id: PIN_CATEGORIES.warpCauldrons, label: 'Warp cauldrons', shownByDefault: true, icon: 'exit' },
         ],
     },
     describeState: state => {
