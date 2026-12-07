@@ -1,7 +1,7 @@
 import type { GamePack, GameState } from '@gameslate/sdk';
 import { CATALOGUE_ITEMS, countId, ITEMS } from './items.js';
 import { PLACES, STAGES } from './places.js';
-import { CHARACTERS, GAME_ID, HEALTH_MAX, POWER_UP_MAX } from './source.js';
+import { CHARACTERS, characterName, GAME_ID, HEALTH_MAX, POWER_UP_MAX } from './source.js';
 
 /*
  * What Castlevania: Legacy of Darkness means to GameSlate: the stage, the character, health, red jewels, the
@@ -24,9 +24,7 @@ const LOW_HEALTH = Math.floor(HEALTH_MAX / 3);
 function describeCharacter(state: GameState): string[] {
     const character = state.counters?.character;
     if (character === undefined) return [];
-    const name = CHARACTERS[String(character)];
-    if (name === undefined) throw new Error(`character ${character} is none of the four`);
-    return [`playing as ${name}`];
+    return [`playing as ${characterName(character)}`];
 }
 
 function describeVitals(state: GameState): string {

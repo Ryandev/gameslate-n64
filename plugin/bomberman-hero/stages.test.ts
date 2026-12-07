@@ -86,9 +86,15 @@ describe.runIf(SAVE_SNAPSHOTS)('the save run, against its Score pages', () => {
         ['007200', 2, [[2, 1, 2, 3, 2], [2, 2, 1, 4, 1, 1], [4, 3, 5, 1]], 34],
     ])('reads frame %s: planet %s medal by medal', (frame, planet, medals, total) => {
         const ram = new Uint8Array(fs.readFileSync(path.join(SAVE_SNAPSHOTS ?? '', frame, 'rdram.bin')));
-        const nibble = (area: number, stage: number) => (ram[(A.stageTable & RDRAM_MASK) + stageIndex({ planet, area, stage })] ?? -1) & STAGE_NIBBLE;
+        const nibble = (area: number, stage: number) => {
+            const offset = (A.stageTable & RDRAM_MASK) + stageIndex({ planet, area, stage });
+            const byte = ram[offset];
+            if (byte === undefined) throw new Error(`frame ${frame}'s RAM is short at 0x${offset.toString(16)}`);
+            return byte & STAGE_NIBBLE;
+        };
         const read = (STAGE_COUNTS[planet - 1] ?? []).map((count, a) => Array.from({ length: count }, (_, s) => nibble(a + 1, s + 1)));
         expect(read).toEqual(medals);
-        expect(read.flat().reduce((a, b) => a + b, 0)).toBe(total);
+        /* the page's printed Clear Points: a check that the medals above were copied off the screen whole, not a read of RAM */
+        expect(medals.flat().reduce((a, b) => a + b, 0)).toBe(total);
     });
 });

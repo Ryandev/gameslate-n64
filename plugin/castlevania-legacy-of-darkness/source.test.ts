@@ -185,6 +185,20 @@ describe('Castlevania: Legacy of Darkness', () => {
         expect(() => cvlodPack.describeState?.({ ...state, counters })).toThrow(error);
     });
 
+    it('refuses to describe a character past the four, on a stage or in a scene', () => {
+        for (const map of [0x03, 0x2c]) {
+            const state = cvlodState(raw({ map }), 0);
+            expect(() => cvlodPack.describeState?.({ ...state, counters: { ...state.counters, character: 4 } })).toThrow(/none of the four/);
+        }
+    });
+
+    it("polls nothing while the character can't be read", () => {
+        const c = consoleIn(GAMEPLAY);
+        const memory = { ...c.memory, read: (address: bigint, n: number) => (address === BigInt(A.character) ? null : c.memory.read(address, n)) };
+        expect(cvlodSource.createSession(c.memory)?.poll()).not.toBeNull();
+        expect(cvlodSource.createSession(memory)?.poll()).toBeNull();
+    });
+
     it('refuses to describe a stage whose items were not read', () => {
         const { inventory: _, ...state } = cvlodState(raw({ map: 0x02 }), 0);
         expect(() => cvlodPack.describeState?.(state)).toThrow(/items read/);
@@ -538,6 +552,10 @@ describe.runIf(TAS)('TAS 10360S, against its snapshots', () => {
         expect(oldPlay).toHaveLength(TAS_OLD_PLAY);
         expect(oldPlay).toEqual(expect.arrayContaining([...NOT_PLAY.keys()]));
         for (const frame of oldPlay) expect(read.get(frame), frame).toBe(NOT_PLAY.get(frame) ?? 'in_stage');
+        /* Cornell (addresses.ts `character`) in every frame of play */
+        const played = all.map(([frame, ram]) => [frame, cvlodSource.createSession(rdramMemory(ram))?.poll()] as const).filter(([, s]) => s?.phase === 'in_stage');
+        expect(played.length).toBeGreaterThan(0);
+        for (const [frame, state] of played) expect(state?.counters?.character, frame).toBe(CORNELL);
         expect([...read].filter(([, phase]) => phase === 'in_stage').map(([frame]) => frame)).toEqual(oldPlay.filter(frame => !NOT_PLAY.has(frame)));
     });
 });

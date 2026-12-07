@@ -165,9 +165,16 @@ function placeOf(gameState: number | null): string {
     return gameState !== null && SCREENS.get(Math.abs(gameState)) === 'cutscene' ? 'scene' : 'menus';
 }
 
-/* the character in play; an id past the four is a wrong read */
+/** A character's name by the save's id; an id past the four is a wrong read. */
+export function characterName(character: number): string {
+    const name = CHARACTERS[String(character)];
+    if (name === undefined) throw new Error(`character ${character} is none of the four`);
+    return name;
+}
+
+/* the character in play, checked */
 function characterOf(raw: CvlodRaw): number {
-    if (CHARACTERS[String(raw.character)] === undefined) throw new Error(`character ${raw.character} is none of the four`);
+    characterName(raw.character);
     return raw.character;
 }
 
