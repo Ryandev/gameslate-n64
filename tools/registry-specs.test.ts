@@ -119,6 +119,7 @@ const MG_ROUND: MgRaw = {
         firstHole: 0,
         windSpeed: 0,
         club: MG.CLUB_TYPE_DRIVER,
+        finished: false,
     },
 };
 

@@ -48,6 +48,7 @@ const KOOPA_4TH: MgRound = {
     /* 24 steps of WIND_SPEED_STEP: 8 m on the HUD */
     windSpeed: 240000,
     club: C.CLUB_TYPE_FIVE_IRON,
+    finished: false,
 };
 const ROUND: MgRaw = { scene: C.SCENE_PLAY_ROUND, gameMode: C.GAME_MODE_STROKE, round: KOOPA_4TH };
 const round = (r: Partial<MgRound>): MgRaw => ({ ...ROUND, round: { ...KOOPA_4TH, ...r } });
@@ -223,6 +224,7 @@ describe('Mario Golf', () => {
 
     it.each([
         ['stroke play', C.GAME_MODE_STROKE, true],
+        ['an unlisted stroke round', C.GAME_MODE_UNLISTED_STROKE, true],
         ['an unrecorded stroke round', C.GAME_MODE_UNRECORDED_STROKE, true],
         ['a tournament', C.GAME_MODE_TOURNAMENT, true],
         ['speed golf', C.GAME_MODE_SPEED_GOLF, true],
@@ -260,6 +262,43 @@ describe('Mario Golf', () => {
         expect(mgState(round({ windSpeed }), 0).counters?.['wind']).toBe(wind);
     });
 
+    /* regression: the pause menu's wind steps (0xAAAA, then 0x71C7) aren't the loader's steps of 10000 */
+    it.each([
+        [0xaaaa, 1],
+        [0xaaaa + 0x71c7, 2],
+        [0x99cf0, 21],
+    ])("reads Training's paused-in wind %i as %i m", (windSpeed, wind) => {
+        expect(mgState({ ...round({ windSpeed }), gameMode: C.GAME_MODE_TRAINING }, 0).counters?.['wind']).toBe(wind);
+    });
+
+    it.each<[string, Partial<MgRound>, number, string]>([
+        ['no hole finished yet', { hole: 0 }, C.GAME_MODE_STROKE, 'no hole finished yet this round'],
+        ['an even round', { pars: [4, 5, ...KOOPA_PARS.slice(2)], players: [{ ...MARIO, holes: cardOf(4, 5, 3) }] }, C.GAME_MODE_STROKE, 'score card (strokes by hole) 1: 4, 2: 5, 3: 3; 12 strokes, even'],
+        ['a round under par', { firstHole: 9, hole: 11, players: [{ ...MARIO, holes: [...UNPLAYED.slice(0, 9), 3, 4] }] }, C.GAME_MODE_TOURNAMENT, 'score card (strokes by hole) 10: 3, 11: 4; 7 strokes, 1 under par'],
+        ['a round over par', {}, C.GAME_MODE_SPEED_GOLF, 'score card (strokes by hole) 1: 4, 2: 6, 3: 3; 13 strokes, 2 over par'],
+        ['a match', {}, C.GAME_MODE_MATCH_GAME, "this mode's score card (holes won) isn't tracked"],
+        ['a skins match', {}, C.GAME_MODE_SKINS_MATCH, "this mode's score card (skins) isn't tracked"],
+        ['Ring Shot', {}, C.GAME_MODE_RING_SHOT, "this mode's score card (rings and stars) isn't tracked"],
+    ])('tells the AI the score card of %s', (_, r, gameMode, line) => {
+        const facts = mgPack.describeState?.(mgState({ ...round({ playerCount: r.players?.length ?? 2, ...r }), gameMode }, 0)) ?? [];
+        expect(facts.filter(f => /score card|no hole finished/.test(f))).toEqual([line]);
+    });
+
+    it('tells the AI nothing of a card in training, which keeps none', () => {
+        const facts = mgPack.describeState?.(mgState({ ...ROUND, gameMode: C.GAME_MODE_TRAINING }, 0)) ?? [];
+        expect(facts.filter(f => /score card|no hole finished/.test(f))).toEqual([]);
+    });
+
+    it.each([
+        ['an 18-hole round', { firstHole: 0, hole: 17 }, 18, 72],
+        ['the back nine', { firstHole: 9, hole: 17 }, 9, 37],
+    ])('counts every hole of %s once it is over, golfers back to playing', (_, r, holes, par) => {
+        const played = UNPLAYED.map((__, h) => KOOPA_PARS[h] ?? 0);
+        const state = mgState(round({ ...r, finished: true, playerCount: 1, players: [{ ...MARIO, holes: played }] }), 0);
+        expect(Object.keys(state.counters ?? {}).filter(id => /^hole\d+Strokes$/.test(id))).toHaveLength(holes);
+        expect(state.counters).toMatchObject({ hole: 18, roundStrokes: par, roundToPar: 0 });
+    });
+
     it("shows the golfer's lie, and the club only once the shot is theirs", () => {
         expect(mgState(ROUND, 0).counters).toMatchObject({ lie: C.SURFACE_FAIRWAY, club: C.CLUB_TYPE_FIVE_IRON });
         const yoshis = mgState(round({ currentPlayer: 1, shot: { player: 0, heading: 0, clubSlot: 0 }, club: null }), 0).counters;
@@ -276,8 +315,7 @@ describe('Mario Golf', () => {
         ['strokes past the count', round({ players: [{ ...MARIO, strokes: 100 }] }), /taken 100 strokes/],
         ['negative strokes', round({ players: [{ ...MARIO, strokes: -1 }] }), /taken -1 strokes/],
         ['a surface past the enum', round({ players: [{ ...MARIO, lie: C.SURFACE_COUNT }] }), /surface 27/],
-        ['a wind between steps', round({ windSpeed: 245000 }), /wind speed is 245000/],
-        ['a wind past the strongest', round({ windSpeed: 640000 }), /wind speed is 640000/],
+        ['a wind past the strongest', round({ windSpeed: 0x99cf1 }), /wind speed is 630001/],
         ['a negative wind', round({ windSpeed: -10000 }), /wind speed is -10000/],
     ])('refuses %s', (_, raw, message) => {
         expect(() => mgState({ ...raw, round: raw.round && { ...raw.round, playerCount: raw.round.players.length } }, 0)).toThrow(message);
@@ -388,6 +426,61 @@ describe("Mario Golf's console", () => {
         expect(() => poll(c)).toThrow(message);
     });
 
+    it("leaves the club out on another golfer's turn, whatever the last shot's bag slot holds", () => {
+        const c = backNine();
+        c.write(g + O['GameState.playerCount'], 4, 2);
+        c.write(g + O['GameState.currentPlayerIndex'], 4, 1);
+        c.write(S.g_CurrentShot + O['CurrentShot.playerIndex'], 4, 0);
+        c.write(S.g_CurrentShot + O['CurrentShot.clubSlot'], 4, 16);
+        [9, 10].forEach(h => c.write(holeAt(1, h), 1, 4));
+        const state = poll(c);
+        expect(state?.counters).not.toHaveProperty('club');
+        expect(state?.counters).toMatchObject({ lie: C.SURFACE_OUT_OF_BOUNDS, wind: 16 });
+    });
+
+    it("reads nothing while the shot's club can't be read", () => {
+        const c = backNine();
+        const unread = BigInt(clubTypeAt(4 * 14 + 3));
+        const memory = { ...c.memory, read: (address: bigint, n: number) => (address === unread ? null : c.memory.read(address, n)) };
+        expect(mgSource.createSession(memory)?.poll()).toBeNull();
+    });
+
+    it.each([
+        ['the front nine', C.HOLE_SELECTION_FRONT_NINE, 3, { hole: 4, roundStrokes: 0 }],
+        ['all 18', C.HOLE_SELECTION_ALL, 3, { hole: 4, roundStrokes: 0 }],
+    ])('starts the card at the 1st on %s', (_, selection, hole, counters) => {
+        const c = inRound(C.GAME_MODE_STROKE, 1, hole, 1);
+        c.write(g + O['GameState.holeSelection'], 4, selection);
+        KOOPA_PARS.forEach((par, h) => c.write(parAt(1, h), 1, par));
+        [0, 1, 2].forEach(h => c.write(holeAt(0, h), 1, 4));
+        expect(poll(c)?.counters).toMatchObject({ ...counters, roundStrokes: 12, hole1Strokes: 4, hole3Strokes: 4 });
+    });
+
+    it.each([
+        ['18 holes, after the 18th', C.HOLE_SELECTION_ALL, 18, 18, 18],
+        ['the front nine, after the 9th', C.HOLE_SELECTION_FRONT_NINE, 9, 9, 9],
+    ])("reads a round's end, as HOLE_END steps past the last hole: %s", (_, selection, holeIndex, lastHole, cardHoles) => {
+        const c = inRound(C.GAME_MODE_STROKE, 1, holeIndex, 1);
+        c.write(g + O['GameState.holeSelection'], 4, selection);
+        KOOPA_PARS.forEach((par, h) => {
+            c.write(parAt(1, h), 1, par);
+            c.write(holeAt(0, h), 1, par);
+        });
+        const counters = poll(c)?.counters ?? {};
+        expect(counters['hole']).toBe(lastHole);
+        expect(Object.keys(counters).filter(id => /^hole\d+Strokes$/.test(id))).toHaveLength(cardHoles);
+        expect(counters['roundToPar']).toBe(0);
+    });
+
+    it.each([
+        ['18 holes', C.HOLE_SELECTION_ALL, 19, /hole 20, past the round's last, 18/],
+        ['the front nine', C.HOLE_SELECTION_FRONT_NINE, 10, /hole 11, past the round's last, 9/],
+    ])('refuses a hole past the end of %s', (_, selection, holeIndex, message) => {
+        const c = inRound(C.GAME_MODE_STROKE, 1, holeIndex, 1);
+        c.write(g + O['GameState.holeSelection'], 4, selection);
+        expect(() => poll(c)).toThrow(message);
+    });
+
     it("reads a mini-golf hole's par from its shared record", () => {
         /* Peach's Castle (2) is course 10, kept in record 7 with the other Peach's Castle rounds */
         const c = inRound(C.GAME_MODE_STROKE, 10, 2, 1);
@@ -424,7 +517,8 @@ describe("Mario Golf's console", () => {
     it.each([
         ['more golfers than a round holds', inRound(C.GAME_MODE_STROKE, 0, 0, 5), /5 players/],
         ['no golfers', inRound(C.GAME_MODE_STROKE, 0, 0, 0), /0 players/],
-        ['a hole past the course', inRound(C.GAME_MODE_STROKE, 0, 18, 1), /hole 19 of 18/],
+        /* training wraps holeIndex (play.c), so 18 there is no round's end */
+        ['a hole past the course', inRound(C.GAME_MODE_TRAINING, 0, 18, 1), /hole 19 of 18/],
         ['a hole before the course', inRound(C.GAME_MODE_STROKE, 0, -1, 1), /hole 0 of 18/],
         ['a Ring Shot stage past the six', inRound(C.GAME_MODE_RING_SHOT, 0, 6, 1), /Ring Shot course 0, stage 7/],
         ['a Ring Shot course past the six', inRound(C.GAME_MODE_RING_SHOT, 6, 0, 1), /Ring Shot course 6/],
@@ -510,12 +604,26 @@ describe.skipIf(!ROUND_SNAPSHOTS)("Mario Golf's tournament, from snapshots", () 
         expect(club(rdramMemory(ram(frame)))).toBe(yards);
     });
 
+    it("holds only pars of 3 to 5 in every course record, mini golf's included, as the card's bound takes", () => {
+        const memory = rdramMemory(ram('014400'));
+        for (let record = 0; record < C.COURSE_RECORD_COUNT; record++)
+            for (let hole = 0; hole < C.COURSE_HOLE_COUNT; hole++) {
+                const par = memory.read(BigInt(S.g_CourseRecords + record * SIZES.CourseRecord + O['CourseRecord.holes'] + hole * SIZES.HoleRecord + O['HoleRecord.par']), 1)?.readInt8(0);
+                expect(par, `record ${record}, hole ${hole + 1}`).toBeGreaterThanOrEqual(C.PAR_THREE);
+                expect(par, `record ${record}, hole ${hole + 1}`).toBeLessThanOrEqual(C.PAR_FIVE);
+            }
+    });
+
     it('reads every snapshot of the round, and the card only ever grows', () => {
         const frames = fs.readdirSync(ROUND_SNAPSHOTS ?? '').filter(f => fs.existsSync(path.join(ROUND_SNAPSHOTS ?? '', f, 'rdram.bin'))).sort();
         expect(frames.length).toBeGreaterThan(100);
         let holes = 0;
         for (const frame of frames) {
-            const counters = read(frame)?.counters ?? {};
+            const state = read(frame);
+            if (!state) throw new Error(`frame ${frame} wasn't read`);
+            /* the round's scene is up from frame 1909 */
+            if (frame >= '001920') expect(state.phase, frame).toBe('in_stage');
+            const counters = state.counters ?? {};
             const card = Object.keys(counters).filter(id => /^hole\d+Strokes$/.test(id)).length;
             expect(card, frame).toBeGreaterThanOrEqual(holes);
             holes = card;

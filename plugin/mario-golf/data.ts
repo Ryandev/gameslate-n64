@@ -9,6 +9,9 @@ import { CONSTANTS as C } from './addresses.ts';
 
 export const GAME_ID = 'mario-golf';
 
+/** the score card's counter for a hole, from 1 */
+export const holeStrokesId = (hole: number): string => `hole${hole}Strokes`;
+
 /** GameState.courseIndex, from 0: the six main courses, the mini-golf rounds, the driving range */
 export const COURSES = [
     { id: 'toad-highlands', name: 'Toad Highlands' },

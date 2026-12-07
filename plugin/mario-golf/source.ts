@@ -1,7 +1,8 @@
+/*! Derived from monde-lointain/mariogolf64 (MIT, Copyright (c) 2023 monde-lointain); see THIRD_PARTY_NOTICES.md */
 import type { Bytes, GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
-import { CLUBS, COURSES, courseRecordIndex, GAME_ID, GOLFERS, LIES, MODES } from './data.js';
+import { CLUBS, COURSES, courseRecordIndex, GAME_ID, GOLFERS, holeStrokesId, LIES, MODES } from './data.js';
 import type { Vec3 } from './hole.js';
 import { worldOf } from './map.js';
 
@@ -29,10 +30,14 @@ export { GAME_ID } from './data.js';
  */
 const STROKE_COUNT_MAX = 99;
 const STROKE_LIMIT_PER_PAR = 3;
-/* hole_loader.c: a hole's wind is (rand() & RANDOM_WIND_STEP_MASK) × WIND_SPEED_STEP, nothing else sets it in a round */
-const WIND_SPEED_STEP = 10000;
-const WIND_SPEED_MAX = C.RANDOM_WIND_STEP_MASK * WIND_SPEED_STEP;
-/* round_hud.c: the HUD shows (windSpeed × 3600) / 104857600 metres (no overflow below WIND_SPEED_MAX) */
+/*
+ * The most wind a round holds. The loader's is (rand() & RANDOM_WIND_STEP_MASK) × 10000 (hole_loader.c), at
+ * most 630000; Training's pause menu raises or lowers it in uneven steps (0xAAAA, then 0x71C7) and clamps
+ * it to 0 at or below PAUSE_WIND_SPEED_CALM and to PAUSE_WIND_SPEED_MAX (0x99CF0, also 630000) above
+ * (pause_menu.c), so any value from 0 to 630000 can be there.
+ */
+const WIND_SPEED_MAX = 0x99cf0;
+/* round_hud.c: the HUD shows (windSpeed × 3600) / 104857600 metres (no u32 overflow up to WIND_SPEED_MAX) */
 const WIND_SPEED_TO_METERS_SCALE = 3600;
 const WIND_SPEED_TO_METERS_DIVISOR = 104857600;
 /* the modes whose Player.holes are strokes: match play adds handicaps, and skins and club slots keep skins there */
@@ -92,6 +97,9 @@ export interface MgRound {
     pars: number[] | null;
     /** the round's first hole, from 0: the 10th when it plays the back nine (GetFirstHoleIndex) */
     firstHole: number;
+    /** past its last hole: HOLE_END steps holeIndex on past it before the round's scene ends, and `hole`
+     * stays the last one played */
+    finished: boolean;
     /** g_HoleSetup.conditions.windSpeed, fixed point */
     windSpeed: number;
     /** the ClubType of the club the shot is set up with; null until the shot is the golfer's */
@@ -192,8 +200,7 @@ function lieOf(surface: number): number {
 
 /* the HUD's wind, in whole metres */
 function windMeters(windSpeed: number): number {
-    if (windSpeed < 0 || windSpeed > WIND_SPEED_MAX || windSpeed % WIND_SPEED_STEP !== 0)
-        throw new Error(`Mario Golf's wind speed is ${windSpeed}, not a step of ${WIND_SPEED_STEP} up to ${WIND_SPEED_MAX}`);
+    if (windSpeed < 0 || windSpeed > WIND_SPEED_MAX) throw new Error(`Mario Golf's wind speed is ${windSpeed}, outside 0 to ${WIND_SPEED_MAX}`);
     return Math.floor((windSpeed * WIND_SPEED_TO_METERS_SCALE) / WIND_SPEED_TO_METERS_DIVISOR);
 }
 
@@ -204,7 +211,8 @@ function windMeters(windSpeed: number): number {
 function scoreCard(round: MgRound, golfer: MgPlayer): Record<string, number> {
     if (round.hole === null || round.pars === null) return {};
     if (round.hole < round.firstHole) throw new Error(`Mario Golf is on hole ${round.hole + 1}, before the round's first, ${round.firstHole + 1}`);
-    const end = round.hole + (golfer.holeStatus === C.HOLE_STATUS_PLAYING ? 0 : 1);
+    /* HOLE_END puts every golfer back to playing before it steps holeIndex past the last hole */
+    const end = round.hole + (round.finished || golfer.holeStatus !== C.HOLE_STATUS_PLAYING ? 1 : 0);
     const card: Record<string, number> = {};
     let strokes = 0;
     let par = 0;
@@ -215,7 +223,7 @@ function scoreCard(round: MgRound, golfer: MgPlayer): Record<string, number> {
         if (holePar < C.PAR_THREE || holePar > C.PAR_FIVE) throw new Error(`Mario Golf's hole ${hole + 1} has par ${holePar}`);
         if (holeStrokes < 1 || holeStrokes > holePar * STROKE_LIMIT_PER_PAR)
             throw new Error(`Mario Golf's card has ${holeStrokes} strokes on hole ${hole + 1}, par ${holePar}`);
-        card[`hole${hole + 1}Strokes`] = holeStrokes;
+        card[holeStrokesId(hole + 1)] = holeStrokes;
         strokes += holeStrokes;
         par += holePar;
     }
@@ -342,12 +350,16 @@ function readClubType(memory: GameMemory, player: number, slot: number): number 
     return type;
 }
 
-/* GetFirstHoleIndex: a round of the back nine starts at the 10th */
-function firstHoleOf(holeSelection: number): number {
-    if (holeSelection === C.HOLE_SELECTION_BACK_NINE) return C.HOLES_PER_NINE;
-    if (holeSelection === C.HOLE_SELECTION_ALL || holeSelection === C.HOLE_SELECTION_FRONT_NINE) return 0;
+/* GetFirstHoleIndex and GetLastHoleIndex: a nine's round plays 9 holes, the back nine's from the 10th */
+function roundHolesOf(holeSelection: number): { first: number; last: number } {
+    if (holeSelection === C.HOLE_SELECTION_BACK_NINE) return { first: C.HOLES_PER_NINE, last: C.COURSE_HOLE_COUNT - 1 };
+    if (holeSelection === C.HOLE_SELECTION_FRONT_NINE) return { first: 0, last: C.HOLES_PER_NINE - 1 };
+    if (holeSelection === C.HOLE_SELECTION_ALL) return { first: 0, last: C.COURSE_HOLE_COUNT - 1 };
     throw new Error(`Mario Golf's round plays hole selection ${holeSelection}, which isn't a HoleSelection`);
 }
+
+/* the modes whose holeIndex wraps instead of running past the round's last hole (play.c, HOLE_END) */
+const WRAPPING_MODES: ReadonlySet<number> = new Set([C.GAME_MODE_TRAINING, C.GAME_MODE_RING_SHOT]);
 
 function readRound(memory: GameMemory, g: Bytes, gameMode: number): MgRound | null {
     const word = (name: 'courseIndex' | 'holeIndex' | 'playerCount' | 'currentPlayerIndex' | 'holeSelection') => g.readInt32BE(O[`GameState.${name}`]);
@@ -363,15 +375,21 @@ function readRound(memory: GameMemory, g: Bytes, gameMode: number): MgRound | nu
     const aiming = shot.player === currentPlayer;
     const club = aiming ? readClubType(memory, currentPlayer, shot.clubSlot) : null;
     if (aiming && club === null) return null;
-    const round = { courseIndex, playerCount, currentPlayer, players, shot, windSpeed, club, firstHole: firstHoleOf(word('holeSelection')) };
-    if (courseIndex >= C.DRIVING_RANGE_COURSE_INDEX) return { ...round, hole: null, par: null, pars: null, cupSlot: null };
-    const place = readHolePlace(memory, gameMode, courseIndex, word('holeIndex'));
+    const holes = roundHolesOf(word('holeSelection'));
+    const round = { courseIndex, playerCount, currentPlayer, players, shot, windSpeed, club, firstHole: holes.first };
+    if (courseIndex >= C.DRIVING_RANGE_COURSE_INDEX) return { ...round, hole: null, par: null, pars: null, cupSlot: null, finished: false };
+    const holeIndex = word('holeIndex');
+    /* the round's end: HOLE_END has stepped holeIndex past the last hole, and the scene hasn't left yet */
+    const finished = !WRAPPING_MODES.has(gameMode) && holeIndex === holes.last + 1;
+    if (!WRAPPING_MODES.has(gameMode) && holeIndex > holes.last + 1)
+        throw new Error(`Mario Golf is on hole ${holeIndex + 1}, past the round's last, ${holes.last + 1}`);
+    const place = readHolePlace(memory, gameMode, courseIndex, finished ? holes.last : holeIndex);
     const pars = place && readPars(memory, place);
     const cupSlot = readCupSlot(memory);
     if (!place || !pars || cupSlot === null) return null;
     const par = pars[place.hole];
     if (par === undefined) throw new Error(`Mario Golf's course record has no hole ${place.hole + 1}`);
-    return { ...round, hole: place.hole, par, pars, cupSlot };
+    return { ...round, hole: place.hole, par, pars, cupSlot, finished };
 }
 
 /* the scene and mode first: the round's fields are only read, and checked, once a round is in play,

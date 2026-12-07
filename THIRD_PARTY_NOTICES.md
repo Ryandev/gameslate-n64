@@ -12,6 +12,11 @@ The Mario Golf decompilation, <https://github.com/monde-lointain/mariogolf64>. D
 - `plugin/mario-golf/hole.ts`: the hole reader, following `ReadHoleTriangles`
   (`src/course/hole_builder.c`), `ShrinkMiniGolfHole` and `ShrinkMiniGolfHolePoints`
   (`src/course/hole_loader.c`) and `ReadAssetFileBounds` (`src/system/asset.c`).
+- `plugin/mario-golf/source.ts`: the live reader, following `GetCourseRecordIndex` and
+  `GetHoleRecordIndex` (`src/course/course.c`), `GetFirstHoleIndex` and `GetLastHoleIndex`
+  (`src/round/scoring.c`), `DrawScoresPage`'s holes (`src/round/scorecard_drawing.c`),
+  `GetSelectedClub`, the HUD's wind in metres (`src/round/round_hud.c`) and the wind limits of
+  `src/course/hole_loader.c` and `src/round/pause_menu.c`.
 
 ```text
 MIT License

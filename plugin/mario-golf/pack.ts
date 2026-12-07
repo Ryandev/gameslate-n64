@@ -1,6 +1,6 @@
 import type { GamePack, GameState } from '@gameslate/sdk';
 import { CONSTANTS as C } from './addresses.js';
-import { CLUBS, COURSES, GAME_ID, GOLFERS, LIES, MODES } from './data.js';
+import { CLUBS, COURSES, GAME_ID, GOLFERS, holeStrokesId, LIES, MODES } from './data.js';
 
 /*
  * What Mario Golf means to GameSlate: the course, the hole, its par and wind, the golfer on the tee,
@@ -9,7 +9,14 @@ import { CLUBS, COURSES, GAME_ID, GOLFERS, LIES, MODES } from './data.js';
  */
 
 const HOLE_NUMBERS = Array.from({ length: C.COURSE_HOLE_COUNT }, (_, i) => i + 1);
-const holeStrokesId = (hole: number) => `hole${hole}Strokes`;
+/* the modes whose card holds something other than strokes, which the pack doesn't read (source.ts) */
+const UNTRACKED_CARDS: ReadonlyMap<string, string> = new Map([
+    ['match', 'holes won'],
+    ['get-character', 'holes won'],
+    ['skins', 'skins'],
+    ['club-slots', 'skins'],
+    ['ring-shot', 'rings and stars'],
+]);
 const displayOf = (names: ReadonlyMap<number, string>) => Object.fromEntries([...names].map(([value, name]) => [String(value), name]));
 
 /*
@@ -59,7 +66,9 @@ function describeShot(counters: Record<string, number>): string {
     return `the ball lies: ${nameOf(LIES, lie, 'lie').toLowerCase()}${withClub}; wind ${wind} m`;
 }
 
-function describeCard(counters: Record<string, number>): string[] {
+function describeCard(counters: Record<string, number>, variant: string | undefined): string[] {
+    const untracked = variant === undefined ? undefined : UNTRACKED_CARDS.get(variant);
+    if (untracked !== undefined) return [`this mode's score card (${untracked}) isn't tracked`];
     const { roundStrokes, roundToPar } = counters;
     if (roundStrokes === undefined || roundToPar === undefined) return [];
     const holes = HOLE_NUMBERS.filter(h => counters[holeStrokesId(h)] !== undefined);
@@ -79,7 +88,7 @@ function describeRound(state: GameState): string[] {
         `playing ${courseName(state.locationId)} (${variantLabel(state.variant)})${where}`,
         `${golferName(state)}${state.flags?.cpuTurn ? ' (computer)' : ''} has taken ${strokes} stroke${strokes === 1 ? '' : 's'} on this hole`,
         describeShot(counters),
-        ...describeCard(counters),
+        ...describeCard(counters, state.variant),
         ...(players > 1 ? [`${players} golfers in the round`] : []),
     ];
 }
