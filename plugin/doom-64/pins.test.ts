@@ -9,7 +9,7 @@ import { itemHereFlag, PICKUPS } from './pickups.js';
 import { KEY_THINGS, pickupPin, secretPins } from './pins.js';
 import { romOrder, toBigEndian } from '../rom.js';
 import { MAPS } from './places.js';
-import { rdramMemory } from './rdram-memory.js';
+import { rdramMemory } from '../rdram-memory.js';
 import { d64Source, d64State, SKILLS, type D64Mobj, type D64Raw } from './source.js';
 import { mapWad, romWad, type Wad } from './wad.js';
 
@@ -284,7 +284,7 @@ describe.runIf(ROM_PATH)('the pins of a Doom 64 US 1.0 ROM', () => {
         const tracked = new Map<string, Set<string>>();
         for (const frame of frames) {
             /* each frame alone: its flags are exactly the pickups lying in it */
-            const memory = rdramMemory(new Uint8Array(fs.readFileSync(path.join(dir, frame, 'rdram.bin'))));
+            const memory = rdramMemory(new Uint8Array(fs.readFileSync(path.join(dir, frame, 'rdram.bin'))), 'NDME.0');
             const state: GameState | null | undefined = d64Source.createSession(memory)?.poll();
             if (!state?.position || !state.difficulty) continue;
             const map = Number(state.locationId.slice('map-'.length));

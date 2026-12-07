@@ -11,7 +11,7 @@ import { MAPS } from './places.js';
 import { d64Source, d64State, type D64Mobj, type D64Raw } from './source.js';
 import { buildWad, roomLevel } from './synthetic-wad.js';
 import { ADDRESSES } from './addresses.js';
-import { rdramMemory } from './rdram-memory.js';
+import { rdramMemory } from '../rdram-memory.js';
 
 const room = () => readLevel(readWad(buildWad(roomLevel()), 'test'), 'MAP01');
 
@@ -345,7 +345,7 @@ describe.runIf(ROM_PATH)('a Doom 64 US 1.0 ROM', () => {
         const landed: string[] = [];
         for (const frame of frames) {
             const ram = new Uint8Array(fs.readFileSync(path.join(SNAPSHOTS ?? '', frame, 'rdram.bin')));
-            const state = d64Source.createSession(rdramMemory(ram))?.poll();
+            const state = d64Source.createSession(rdramMemory(ram, 'NDME.0'))?.poll();
             if (!state?.position) continue;
             const map = Number(state.locationId.slice('map-'.length));
             const level = readLevel(mapWad(wad, map), state.locationId);

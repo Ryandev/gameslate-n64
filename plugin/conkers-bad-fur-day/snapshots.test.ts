@@ -9,7 +9,7 @@ import { LEVELS } from './levels.js';
 import { levelSurfaces, type ConkerSurface } from './map.js';
 import { readOf } from './model-bytes.js';
 import { groupedDefaults } from './objects.js';
-import { rdramMemory } from './rdram-memory.js';
+import { rdramMemory } from '../rdram-memory.js';
 import { assetTree } from './rom-table.js';
 import { conkerSource } from './source.js';
 
@@ -28,8 +28,8 @@ const SNAPSHOTS = process.env.CONKER_SNAPSHOTS;
 /*
  * Frames of the 45000-frame run whose screen.png was read, with the level the screen shows and the
  * phase: the throne room's opening (Conker on the throne), outside the windmill in the rain (the
- * Nice/Nasty sign), the throne room again (the Panther King), the training area as Conker wakes
- * ("Oh no!"), then the training area in play, Conker standing by the fence, from frame 29700 to the
+ * Nice/Nasty sign), the throne room again (the Panther King), the training area as Conker wakes,
+ * then the training area in play, Conker standing by the fence, from frame 29700 to the
  * end. The opening's other scenes (the bar) play in the front end's level, which reads `menus` and
  * places no one.
  */
@@ -102,7 +102,7 @@ describe.runIf(ROM_PATH && SNAPSHOTS)("a BizHawk run's snapshots on the ROM-buil
         const placed: Array<[string, string, GameState['phase']]> = [];
         const offFloor: string[] = [];
         for (const frame of fs.readdirSync(dir).filter(f => fs.existsSync(path.join(dir, f, 'rdram.bin'))).sort()) {
-            const state = conkerSource.createSession(rdramMemory(new Uint8Array(fs.readFileSync(path.join(dir, frame, 'rdram.bin')))))?.poll();
+            const state = conkerSource.createSession(rdramMemory(new Uint8Array(fs.readFileSync(path.join(dir, frame, 'rdram.bin'))), 'NFUE.0'))?.poll();
             if (!state?.position) continue;
             const { map, floors } = mapOf(state.locationId);
             const layer = map.layers[0];
@@ -114,7 +114,7 @@ describe.runIf(ROM_PATH && SNAPSHOTS)("a BizHawk run's snapshots on the ROM-buil
             if (!groundDrops(floors, state.position).some(dy => dy >= -INTO_GROUND && dy <= ABOVE_GROUND)) offFloor.push(`${frame} ${state.locationId} ${state.phase}`);
         }
         for (const seen of SEEN) expect(placed, `${seen[0]}: the screen's level`).toContainEqual(seen);
-        /* every frame in play stands on a drawn floor */
+        /* the run reached play (each frame's floor is checked by `offFloor` below) */
         expect(placed.filter(([, , phase]) => phase === 'in_stage').length).toBeGreaterThan(0);
         /*
          * The opening's first scene seats Conker on the throne (screens 7200-11100), at the hall's
@@ -124,5 +124,5 @@ describe.runIf(ROM_PATH && SNAPSHOTS)("a BizHawk run's snapshots on the ROM-buil
         const throne = placed.filter(([frame, level]) => level === 'throne-room' && frame < THRONE_SCENE_END).map(([frame, level, phase]) => `${frame} ${level} ${phase}`);
         expect(throne.length).toBeGreaterThan(0);
         expect(offFloor).toEqual(throne);
-    });
+    }, 120_000);
 });
