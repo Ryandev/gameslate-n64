@@ -9,7 +9,7 @@
       "title": "Mario Kart 64",
       "inputs": [
         {
-          "label": "Your Mario Kart 64 (US) ROM: .z64, .v64 or .n64",
+          "label": "Mario Kart 64 (US) ROM: .z64, .v64 or .n64",
           "folders": [
             "~/ROMs/n64",
             "~/roms/n64",
@@ -31,7 +31,7 @@
       "title": "Star Fox 64",
       "inputs": [
         {
-          "label": "Your Star Fox 64 (US 1.0) ROM: .z64, .v64 or .n64",
+          "label": "Star Fox 64 (US 1.0) ROM: .z64, .v64 or .n64",
           "folders": [
             "~/ROMs/n64",
             "~/roms/n64",
@@ -57,7 +57,7 @@
       "title": "Paper Mario",
       "inputs": [
         {
-          "label": "Your Paper Mario (US) ROM: .z64, .v64 or .n64",
+          "label": "Paper Mario (US) ROM: .z64, .v64 or .n64",
           "folders": [
             "~/ROMs/n64",
             "~/roms/n64",
@@ -89,7 +89,7 @@
       "title": "Super Smash Bros.",
       "inputs": [
         {
-          "label": "Your Super Smash Bros. (US) ROM: .z64, .v64 or .n64",
+          "label": "Super Smash Bros. (US) ROM: .z64, .v64 or .n64",
           "folders": [
             "~/ROMs/n64",
             "~/roms/n64",
@@ -111,7 +111,7 @@
       "title": "Harvest Moon 64",
       "inputs": [
         {
-          "label": "Your Harvest Moon 64 (US) ROM: .z64, .v64 or .n64",
+          "label": "Harvest Moon 64 (US) ROM: .z64, .v64 or .n64",
           "folders": [
             "~/ROMs/n64",
             "~/roms/n64",
@@ -133,7 +133,7 @@
       "title": "Kirby 64: The Crystal Shards",
       "inputs": [
         {
-          "label": "Your Kirby 64: The Crystal Shards (US) ROM: .z64, .v64 or .n64",
+          "label": "Kirby 64: The Crystal Shards (US) ROM: .z64, .v64 or .n64",
           "folders": [
             "~/ROMs/n64",
             "~/roms/n64",
@@ -155,7 +155,7 @@
       "title": "Quest 64",
       "inputs": [
         {
-          "label": "Your Quest 64 (US) ROM: .z64, .v64 or .n64",
+          "label": "Quest 64 (US) ROM: .z64, .v64 or .n64",
           "folders": [
             "~/ROMs/n64",
             "~/roms/n64",
@@ -177,7 +177,7 @@
       "title": "Mario Party 3",
       "inputs": [
         {
-          "label": "Your Mario Party 3 (US) ROM: .z64, .v64 or .n64",
+          "label": "Mario Party 3 (US) ROM: .z64, .v64 or .n64",
           "folders": [
             "~/ROMs/n64",
             "~/roms/n64",
@@ -199,7 +199,7 @@
       "title": "F-Zero X",
       "inputs": [
         {
-          "label": "Your F-Zero X (US) ROM: .z64, .v64 or .n64",
+          "label": "F-Zero X (US) ROM: .z64, .v64 or .n64",
           "folders": [
             "~/ROMs/n64",
             "~/roms/n64",
@@ -221,7 +221,7 @@
       "title": "Wave Race 64",
       "inputs": [
         {
-          "label": "Your Wave Race 64 (US rev1) ROM: .z64, .v64 or .n64",
+          "label": "Wave Race 64 (US rev1) ROM: .z64, .v64 or .n64",
           "folders": [
             "~/ROMs/n64",
             "~/roms/n64",
@@ -247,7 +247,7 @@
       ],
       "inputs": [
         {
-          "label": "Your GoldenEye 007 (US) ROM: .z64, .v64 or .n64",
+          "label": "GoldenEye 007 (US) ROM: .z64, .v64 or .n64",
           "folders": [
             "~/ROMs/n64",
             "~/roms/n64",
@@ -269,7 +269,7 @@
       "title": "Yoshi's Story",
       "inputs": [
         {
-          "label": "Your Yoshi's Story (US) ROM: .z64, .v64 or .n64",
+          "label": "Yoshi's Story (US) ROM: .z64, .v64 or .n64",
           "folders": [
             "~/ROMs/n64",
             "~/roms/n64",
@@ -291,7 +291,7 @@
       "title": "Super Mario 64",
       "inputs": [
         {
-          "label": "Your Super Mario 64 (US) ROM: .z64, .v64 or .n64",
+          "label": "Super Mario 64 (US) ROM: .z64, .v64 or .n64",
           "folders": [
             "~/ROMs/n64",
             "~/roms/n64",
@@ -313,7 +313,7 @@
       "title": "Diddy Kong Racing",
       "inputs": [
         {
-          "label": "Your Diddy Kong Racing (US) ROM: .z64, .v64 or .n64",
+          "label": "Diddy Kong Racing (US) ROM: .z64, .v64 or .n64",
           "folders": [
             "~/ROMs/n64",
             "~/roms/n64",
@@ -335,7 +335,7 @@
       "title": "Banjo-Kazooie",
       "inputs": [
         {
-          "label": "Your Banjo-Kazooie (US) ROM: .z64, .v64 or .n64",
+          "label": "Banjo-Kazooie (US) ROM: .z64, .v64 or .n64",
           "folders": [
             "~/ROMs/n64",
             "~/roms/n64",
@@ -357,7 +357,7 @@
       "title": "Mario Party",
       "inputs": [
         {
-          "label": "Your Mario Party (US) ROM: .z64, .v64 or .n64",
+          "label": "Mario Party (US) ROM: .z64, .v64 or .n64",
           "folders": [
             "~/ROMs/n64",
             "~/roms/n64",
@@ -379,7 +379,7 @@
       "title": "Conker's Bad Fur Day",
       "inputs": [
         {
-          "label": "Your Conker's Bad Fur Day (US) ROM: .z64, .v64 or .n64",
+          "label": "Conker's Bad Fur Day (US) ROM: .z64, .v64 or .n64",
           "folders": [
             "~/ROMs/n64",
             "~/roms/n64",
@@ -401,7 +401,7 @@
       "title": "Donkey Kong 64",
       "inputs": [
         {
-          "label": "Your Donkey Kong 64 (US) ROM: .z64, .v64 or .n64",
+          "label": "Donkey Kong 64 (US) ROM: .z64, .v64 or .n64",
           "folders": [
             "~/ROMs/n64",
             "~/roms/n64",
@@ -443,7 +443,7 @@
       "title": "Bomberman Hero",
       "inputs": [
         {
-          "label": "Your Bomberman Hero (US) ROM: .z64, .v64 or .n64",
+          "label": "Bomberman Hero (US) ROM: .z64, .v64 or .n64",
           "folders": [
             "~/ROMs/n64",
             "~/roms/n64",
@@ -465,7 +465,7 @@
       "title": "Doom 64",
       "inputs": [
         {
-          "label": "Your Doom 64 (US 1.0) ROM: .z64, .v64 or .n64",
+          "label": "Doom 64 (US 1.0) ROM: .z64, .v64 or .n64",
           "folders": [
             "~/ROMs/n64",
             "~/roms/n64",
@@ -487,7 +487,7 @@
       "title": "Space Station Silicon Valley",
       "inputs": [
         {
-          "label": "Your Space Station Silicon Valley (US) ROM: .z64, .v64 or .n64",
+          "label": "Space Station Silicon Valley (US) ROM: .z64, .v64 or .n64",
           "folders": [
             "~/ROMs/n64",
             "~/roms/n64",
@@ -509,7 +509,7 @@
       "title": "Mario Golf",
       "inputs": [
         {
-          "label": "Your Mario Golf (US) ROM: .z64, .v64 or .n64",
+          "label": "Mario Golf (US) ROM: .z64, .v64 or .n64",
           "folders": [
             "~/ROMs/n64",
             "~/roms/n64",
@@ -551,7 +551,7 @@
       "title": "Body Harvest",
       "inputs": [
         {
-          "label": "Your Body Harvest (US) ROM: .z64, .v64 or .n64",
+          "label": "Body Harvest (US) ROM: .z64, .v64 or .n64",
           "folders": [
             "~/ROMs/n64",
             "~/roms/n64",
