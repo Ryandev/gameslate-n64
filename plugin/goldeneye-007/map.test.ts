@@ -207,8 +207,21 @@ describe('floors', () => {
                 room: 4,
                 hiddenDifficulties: ['agent'],
             },
+            {
+                id: 'obj_1_2',
+                label: 'Collect: Key / Item',
+                kind: 'objective',
+                pos: [1200, 0, 100],
+                room: 4,
+                collectedBy: { flag: 'objective_33_1_complete' },
+                requiresObjective: 'objective_33_1',
+                context: 'Shows done when its whole objective is complete.',
+            },
         ];
-        const built = stageToLocation({ id: 'dam', name: 'Dam' }, tiles, setupPins);
+        const objectives = [{ id: 'objective_33_1', label: 'Objective two', difficulties: ['00_agent', '007'] }];
+        const built = stageToLocation({ id: 'dam', name: 'Dam', objectives }, tiles, setupPins);
+        expect(built.location.objectives).toEqual(objectives);
+        expect(stageToLocation({ id: 'dam', name: 'Dam', objectives: [] }, tiles).location).not.toHaveProperty('objectives');
         const builtMap = built.location.map as LocationMapConfig;
         expect(LocationMetaSchema.safeParse(built.location).success).toBe(true);
         const floor1 = builtMap.layers.find(l => l.id === 'dam-floor-1')?.landmarks ?? [];
@@ -220,6 +233,11 @@ describe('floors', () => {
         });
         expect(floor2.find(l => l.id === 'armour_1')?.collectedBy).toEqual({ flag: 'taken_33_12' });
         expect(floor1.find(l => l.id === 'obj_0_1')?.collectedBy).toBeUndefined();
+        expect(floor1.find(l => l.id === 'obj_1_2')).toMatchObject({
+            collectedBy: { flag: 'objective_33_1_complete' },
+            requiresObjective: 'objective_33_1',
+            context: 'Shows done when its whole objective is complete.',
+        });
     });
 });
 
@@ -378,7 +396,8 @@ describe.runIf(ROM_PATH)('a GoldenEye 007 US ROM', () => {
             const slots = walkPropDefs(off => view.getUint8(base + off + O['PropDefHeaderRecord.type'])) ?? [];
             const location = ex.buildAsset(stage.id, [file]).find(o => o.kind === 'location');
             const pins = location?.kind === 'location' ? (location.location.map?.layers ?? []).flatMap(l => l.landmarks) : [];
-            const flags = pins.flatMap(p => (p.collectedBy && 'flag' in p.collectedBy ? [p.collectedBy.flag] : []));
+            /* the objective pins' flags are objectives.test.ts's */
+            const flags = pins.flatMap(p => (p.kind !== 'objective' && p.collectedBy && 'flag' in p.collectedBy ? [p.collectedBy.flag] : []));
             /* every pickup pin and nothing else, one flag each */
             expect(flags.length, stage.id).toBe(pins.filter(p => p.kind === 'poi').length);
             expect(new Set(flags).size, stage.id).toBe(flags.length);

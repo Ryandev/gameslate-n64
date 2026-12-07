@@ -4,6 +4,17 @@ import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.j
 import { classifyChrs, readChrs, readPropRoom, type GeChr } from './chrs.js';
 import { DIFFICULTIES, HELD_ITEMS, STAGES } from './data.js';
 import { OBJECT, PICKUP_TYPES, pickupTaken, takenFlags, walkPropDefs, type PickupRead, type PropDefSlot } from './pickups.js';
+import {
+    CRITERIA_WITH_RECORD,
+    CRITERION_FLAG,
+    CRITERION_TAG,
+    criterionFlags,
+    objectiveReport,
+    RUNTIMEBITFLAG_TAGGED,
+    TAG,
+    type CriterionRead,
+    type GeObjective,
+} from './objectives.js';
 import { isComplete } from '../leads.js';
 
 /*
@@ -41,7 +52,7 @@ export interface GeRaw {
     completed: number[] | undefined;
     /** *g_CurrentPlayer, while a solo stage runs */
     bond: GeBond | undefined;
-    /** the stage's objectives (objective_ptrs[0..objective_count]) */
+    /** the stage's objectives (objective_ptrs[0..objective_count]), by menu */
     objectives: GeObjective[];
     /** the stage's characters in use (g_ChrSlots), while a solo stage runs; undefined until the
      * stage has set up its table */
@@ -49,6 +60,9 @@ export interface GeRaw {
     /** the stage's placed pickups (pickups.ts) and Bond's prop, while a solo stage runs; undefined
      * until the stage has its setup and Bond his prop */
     pickups?: GePickups;
+    /** the objective criteria that keep a record of their own (objectives.ts), read with the
+     * pickups */
+    criteria?: CriterionRead[];
 }
 
 export interface GePickups {
@@ -76,13 +90,6 @@ export interface GeBond {
     /** prop->pos, vv_theta in degrees, and the room of the stand tile under him (prop->stan->room,
      * the map's floor layers list rooms) */
     position: { x: number; y: number; z: number; headingDeg: number; roomId?: number } | undefined;
-}
-
-export interface GeObjective {
-    /** OBJECTIVESTATUS objectiveStatuses[i]: the watch's status, refreshed each first-person frame */
-    status: number;
-    /** objective_entry.difficulty: the lowest difficulty that lists it */
-    difficulty: number;
 }
 
 const stageByLevel = new Map<number, (typeof STAGES)[number]>(STAGES.map(s => [s.level, s]));
@@ -172,24 +179,6 @@ function bondCounters(bond: GeBond): Record<string, number> {
     };
 }
 
-/* The objectives listed at this difficulty, lettered as the watch letters them (a, b, c…) */
-function objectivesOf(objectives: readonly GeObjective[], difficulty: number): GameState['objectives'] {
-    const out: GameState['objectives'] = {};
-    const listed = objectives.filter(o => o.difficulty <= difficulty);
-    listed.forEach((o, i) => {
-        /* a status outside the enum is untracked, not incomplete */
-        const status = OBJECTIVE_STATUSES[o.status];
-        if (status) out[`objective_${String.fromCharCode(0x61 + i)}`] = status;
-    });
-    return out;
-}
-
-const OBJECTIVE_STATUSES: Readonly<Record<number, GameState['objectives'][string]>> = {
-    [C.OBJECTIVESTATUS_INCOMPLETE]: 'incomplete',
-    [C.OBJECTIVESTATUS_COMPLETE]: 'complete',
-    [C.OBJECTIVESTATUS_FAILED]: 'failed',
-};
-
 /* the guards and others on the map, beside Bond */
 function actorsOf(chrs: readonly GeChr[]): Pick<GameState, 'enemies' | 'npcs'> {
     const actors = classifyChrs(chrs);
@@ -214,6 +203,7 @@ export function geState(raw: GeRaw, asOf: number): GameState {
             ? HELD_ITEMS.find(i => i.value === hands.leftWeapon)
             : undefined;
     const heldIds = [...new Set([held, leftHeld].filter(i => i !== undefined).map(i => `item_${i.id}`))];
+    const report = solo ? objectiveReport(raw.stageNum, raw.difficulty, raw.objectives) : undefined;
     return {
         phase,
         provenance: { source: 'ram', asOf },
@@ -223,9 +213,11 @@ export function geState(raw: GeRaw, asOf: number): GameState {
         ...(bond && raw.chrs ? actorsOf(raw.chrs) : {}),
         /* what Bond holds, in a solo mission with his hands set up: left out elsewhere (not tracked) */
         ...(hands ? { inventory: heldIds, equipped: held ? `item_${held.id}` : null } : {}),
-        objectives: solo ? objectivesOf(raw.objectives, raw.difficulty) : {},
+        objectives: report?.objectives ?? {},
         flags: {
+            ...report?.flags,
             ...(solo && raw.pickups ? takenFlags(raw.stageNum, raw.difficulty, raw.pickups) : {}),
+            ...(solo && raw.criteria ? criterionFlags(raw.stageNum, raw.criteria) : {}),
             ...(bond ? { dead: bond.dead } : {}),
             ...(leftHeld ? { dualWield: true } : {}),
             ...(mission ? { debrief: DEBRIEF_MENUS.has(raw.menu) } : {}),
@@ -392,20 +384,24 @@ interface PickupSlot extends PropDefSlot {
     flags2: number;
 }
 
-/** One stage visit's pickups: their slots, and those seen taken (taken stays taken). */
+/** A criterion with a record: where its flag is, or for DESTROY_OBJECT where the tag that
+ * names its target is (undefined: no tag has its id, so objFindByTagId finds nothing). */
+type CriterionSlot = { index: number; flagAt: number } | { index: number; tagAt: number | undefined };
+
+/** One stage visit's pickups: their slots, and those seen taken (taken stays taken); and the
+ * objective criteria with records. */
 interface PickupVisit {
     key: string;
     slots: PickupSlot[];
     latched: Set<number>;
+    criteria: CriterionSlot[];
 }
 
 export interface PickupVisits {
     current: PickupVisit | undefined;
 }
 
-function walkPickups(memory: GameMemory, base: number): PickupSlot[] | null {
-    const walked = walkRamPropDefs(memory, base);
-    if (!walked) return null;
+function walkPickups(memory: GameMemory, base: number, walked: readonly PropDefSlot[]): PickupSlot[] | null {
     const slots: PickupSlot[] = [];
     for (const slot of walked.filter(s => PICKUP_TYPES.has(s.type))) {
         const o = memory.read(at(base + slot.at), OBJECT_READ_BYTES);
@@ -413,6 +409,58 @@ function walkPickups(memory: GameMemory, base: number): PickupSlot[] | null {
         slots.push({ ...slot, obj: o.readUInt16BE(OBJECT.obj), pad: o.readUInt16BE(OBJECT.pad), flags2: o.readUInt32BE(OBJECT.flags2) });
     }
     return slots;
+}
+
+/* The criteria with records, each DESTROY_OBJECT with the tag objFindByTagId would find: the tag
+ * list is built by prepending as the setup loads (set_parent_cur_tag_entry), so the last tag in
+ * the file with the id. */
+function walkCriteria(memory: GameMemory, base: number, walked: readonly PropDefSlot[]): CriterionSlot[] | null {
+    const tagAtById = new Map<number, number>();
+    for (const slot of walked.filter(s => s.type === C.PROPDEF_TAG)) {
+        const id = memory.read(at(base + slot.at + TAG.id), 2);
+        if (!id) return null;
+        tagAtById.set(id.readUInt16BE(0), base + slot.at);
+    }
+    const out: CriterionSlot[] = [];
+    for (const slot of walked.filter(s => CRITERIA_WITH_RECORD.has(s.type))) {
+        const flagOffset = CRITERION_FLAG[slot.type];
+        if (flagOffset !== undefined) {
+            out.push({ index: slot.index, flagAt: base + slot.at + flagOffset });
+            continue;
+        }
+        const ref = word(memory, base + slot.at + CRITERION_TAG);
+        if (ref === null) return null;
+        out.push({ index: slot.index, tagAt: tagAtById.get(ref & 0xffff) });
+    }
+    return out;
+}
+
+/* ObjectRecord up to maxdamage, the last field a target's health reads */
+const TARGET_READ_BYTES = OBJECT.maxdamage + 4;
+
+type Target = NonNullable<(CriterionRead & { kind: 'destroy' })['target']>;
+
+/* the tagged object as objFindByTagId finds it, with what objIsHealthy reads; undefined for none
+ * (no tag, no object, or one not marked tagged) */
+function readTarget(memory: GameMemory, tagAt: number | undefined): Target | undefined | null {
+    if (tagAt === undefined) return undefined;
+    const object = pointer(memory, tagAt + TAG.taggedObject);
+    if (object === null || (object !== 0 && !inRam(object))) return null;
+    if (object === 0) return undefined;
+    const o = memory.read(at(object), TARGET_READ_BYTES);
+    if (!o) return null;
+    if ((o.readUInt32BE(OBJECT.runtimeBitflags) & RUNTIMEBITFLAG_TAGGED) === 0) return undefined;
+    return { prop: o.readUInt32BE(OBJECT.prop), state: o.readUInt8(OBJECT.state), maxdamage: o.readFloatBE(OBJECT.maxdamage) };
+}
+
+function readCriterion(memory: GameMemory, slot: CriterionSlot): CriterionRead | null {
+    if ('flagAt' in slot) {
+        const flag = word(memory, slot.flagAt);
+        return flag === null ? null : { index: slot.index, kind: 'flag', flag };
+    }
+    const target = readTarget(memory, slot.tagAt);
+    if (target === null) return null;
+    return { index: slot.index, kind: 'destroy', ...(target ? { target } : {}) };
 }
 
 function readPickup(memory: GameMemory, base: number, slot: PickupSlot): PickupRead | null {
@@ -436,7 +484,11 @@ function readPickup(memory: GameMemory, base: number, slot: PickupSlot): PickupR
 /* The pickups' records through g_CurrentSetup.propDefs (prop.c rebases it onto the loaded file),
  * and each held one's prop->parent; undefined (ending the visit) until the stage has its setup
  * and Bond his prop. */
-function readPickups(memory: GameMemory, stageNum: number, visits: PickupVisits): GePickups | undefined | null {
+function readPickups(
+    memory: GameMemory,
+    stageNum: number,
+    visits: PickupVisits,
+): { pickups: GePickups; criteria: CriterionRead[] } | undefined | null {
     const base = pointer(memory, S.g_CurrentSetup + O['stagesetup.propDefs']);
     const player = pointer(memory, S.g_CurrentPlayer);
     const bondProp = inRam(player) ? pointer(memory, player + O['struct player.prop']) : 0;
@@ -447,9 +499,11 @@ function readPickups(memory: GameMemory, stageNum: number, visits: PickupVisits)
     }
     const key = `${stageNum}:${base}`;
     if (visits.current?.key !== key) {
-        const slots = walkPickups(memory, base);
-        if (!slots) return null;
-        visits.current = { key, slots, latched: new Set() };
+        const walked = walkRamPropDefs(memory, base);
+        const slots = walked && walkPickups(memory, base, walked);
+        const criteria = walked && walkCriteria(memory, base, walked);
+        if (!slots || !criteria) return null;
+        visits.current = { key, slots, latched: new Set(), criteria };
     }
     const visit = visits.current;
     const objects: PickupRead[] = [];
@@ -458,8 +512,14 @@ function readPickups(memory: GameMemory, stageNum: number, visits: PickupVisits)
         if (!o) return null;
         objects.push(o);
     }
+    const criteria: CriterionRead[] = [];
+    for (const slot of visit.criteria) {
+        const c = readCriterion(memory, slot);
+        if (!c) return null;
+        criteria.push(c);
+    }
     for (const o of objects) if (pickupTaken(o, bondProp) === true) visit.latched.add(o.index);
-    return { bondProp, objects, latched: new Set(visit.latched) };
+    return { pickups: { bondProp, objects, latched: new Set(visit.latched) }, criteria };
 }
 
 function readRaw(memory: GameMemory, pickupVisits: PickupVisits): GeRaw | null {
@@ -485,10 +545,10 @@ function readRaw(memory: GameMemory, pickupVisits: PickupVisits): GeRaw | null {
     /* a failed read leaves the visit as it was: only a read that finds the game off a solo stage
      * (or loading) ends it */
     if (bond === null || objectives === null || chrs === null) return null;
-    const pickups = solo && bond?.position ? readPickups(memory, values.stageNum, pickupVisits) : undefined;
-    if (pickups === null) return null;
+    const setup = solo && bond?.position ? readPickups(memory, values.stageNum, pickupVisits) : undefined;
+    if (setup === null) return null;
     /* a reload sets every pickup up again */
-    if (pickups === undefined) pickupVisits.current = undefined;
+    if (setup === undefined) pickupVisits.current = undefined;
     return {
         stageNum: values.stageNum,
         menu: values.menu,
@@ -501,7 +561,7 @@ function readRaw(memory: GameMemory, pickupVisits: PickupVisits): GeRaw | null {
         bond,
         objectives,
         chrs,
-        ...(pickups ? { pickups } : {}),
+        ...(setup ? { pickups: setup.pickups, criteria: setup.criteria } : {}),
     };
 }
 

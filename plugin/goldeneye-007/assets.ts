@@ -2,7 +2,9 @@ import type { AssetList, AssetOutput, InputFile } from '@gameslate/sdk';
 import type { AssetExtractor } from '@gameslate/sdk/plugin';
 import { STAGES } from './data.js';
 import { stageToLocation } from './map.js';
-import { readStageSetupPins } from './setup.js';
+import { geText } from './lang.js';
+import { objectiveMeta } from './objectives.js';
+import { readStageSetup } from './setup.js';
 import { geFiles, readGeData, readStageTiles, type GeData } from './stan.js';
 import { peekBuildId, readRom, type Rom } from '../rom.js';
 
@@ -21,6 +23,7 @@ interface Loaded {
     rom: Rom;
     data: GeData;
     files: ReturnType<typeof geFiles>;
+    text: (id: number) => string;
 }
 
 /** One extractor per run: it keeps the ROM and its tables between stages. */
@@ -32,7 +35,8 @@ export function geExtractor(): AssetExtractor {
         if (cached?.file !== file) {
             const rom = readRom(file);
             const data = readGeData(rom);
-            cached = { file, rom, data, files: geFiles(data) };
+            const files = geFiles(data);
+            cached = { file, rom, data, files, text: geText(rom, data, files) };
         }
         return cached;
     };
@@ -53,10 +57,11 @@ export function geExtractor(): AssetExtractor {
         buildAsset(id, inputs): AssetOutput[] {
             const stage = STAGES.find(s => s.id === id);
             if (!stage) throw new Error(`no stage ${id}`);
-            const { rom, data, files } = load(inputs);
+            const { rom, data, files, text } = load(inputs);
             const tiles = readStageTiles(rom, data, files, stage.level);
-            const pins = readStageSetupPins(rom, data, files, stage.level, tiles);
-            const { drawings, location } = stageToLocation({ id, name: stage.name, act: stage.part }, tiles, pins);
+            const setup = readStageSetup(rom, data, files, stage.level, tiles);
+            const objectives = setup.objectives.map(o => objectiveMeta(stage.level, o, text(o.text)));
+            const { drawings, location } = stageToLocation({ id, name: stage.name, act: stage.part, objectives }, tiles, setup.pins);
             return [
                 ...drawings.map(({ id: drawingId, drawing }): AssetOutput => ({ kind: 'floorplan', id: drawingId, drawing })),
                 { kind: 'location', id, location },

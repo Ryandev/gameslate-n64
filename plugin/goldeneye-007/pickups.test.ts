@@ -27,8 +27,9 @@ const pickup = (o: Partial<PickupRead>): PickupRead => ({ index: 7, flags2: 0, p
 describe('GoldenEye 007 pickups', () => {
     it('reads ObjectRecord where the compiled code does, past the header the probe drops', () => {
         /* objFree: lw/sw 0x10 (prop), lw 0x14 (model, never stored); objInit: sw 0x14, 0x10;
-         * objTick: lw 0x64, andi 0x4 (REMOVE); setup obj 0x4, pad 0x6, flags 0x8, flags2 0xc */
-        expect(OBJECT).toEqual({ obj: 0x4, pad: 0x6, flags: 0x8, flags2: 0xc, prop: 0x10, model: 0x14, runtimeBitflags: 0x64 });
+         * objTick: lw 0x64, andi 0x4 (REMOVE); setup obj 0x4, pad 0x6, flags 0x8, flags2 0xc;
+         * objGetDestroyedLevel: lbu 0x2 (state), lwc1 0x70 (maxdamage) */
+        expect(OBJECT).toEqual({ obj: 0x4, pad: 0x6, flags: 0x8, flags2: 0xc, prop: 0x10, model: 0x14, runtimeBitflags: 0x64, state: 0x2, maxdamage: 0x70 });
         expect(RUNTIMEBITFLAG_REMOVE).toBe(0x4);
     });
 

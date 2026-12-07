@@ -30,6 +30,7 @@ export const SYMBOLS = {
     file_resource_table: 0x80046054,
     setup_text_pointers: 0x800374e4,
     g_CurrentSetup: 0x80075d00,
+    LnameX_lookuptable: 0x800484d4,
 } as const;
 
 export const OFFSETS = {
@@ -94,6 +95,14 @@ export const OFFSETS = {
     "ObjectRecord.model": 0x10,
     "ObjectRecord.runtime_bitflags": 0x60,
     "PropRecord.parent": 0x1c,
+    "struct objective_entry.text": 0xa,
+    "PropDefHeaderRecord.state": 0x2,
+    "TagObjectRecord.ID": 0x0,
+    "TagObjectRecord.TaggedObject": 0x8,
+    "struct criteria_roomentered.status": 0x8,
+    "struct criteria_deposit.flag": 0xc,
+    "struct criteria_picture.flag": 0x8,
+    "ObjectRecord.maxdamage": 0x6c,
 } as const;
 
 export const SIZES = {
@@ -328,4 +337,5 @@ export const CONSTANTS = {
     PROPFLAG2_DONT_LOAD_AGENT: 16,
     PROPFLAG2_DONT_LOAD_SECRET: 32,
     PROPFLAG2_DONT_LOAD_00: 64,
+    PROPSTATE_DESTROYED: 128,
 } as const;

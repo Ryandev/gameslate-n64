@@ -2,6 +2,7 @@ import type { Condition } from '@gameslate/sdk';
 import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
 import { scanSetupAiLists } from './ai.js';
 import { DIFFICULTIES, HELD_ITEMS } from './data.js';
+import { CRITERIA_WITH_RECORD, CRITERION_TAG, criterionDone, objectiveDone, objectiveId, TAG } from './objectives.js';
 import { OBJECT, pickupCollectedBy, PICKUP_TYPES, setUpAt, walkPropDefs } from './pickups.js';
 import { levelFiles, unpackRz, type GeData, type StanTile, type Vec3 } from './stan.js';
 import type { Rom } from '../rom.js';
@@ -25,9 +26,7 @@ const WEAPON_NUM = 0x80;
 const MONITOR_OWNER_OFFSET = 0xf4;
 const GUARD_CHRNUM = 0x04;
 const GUARD_PAD = 0x06;
-const TAG_ID = 0x04;
 const TAG_OFFSET = 0x06;
-const CRIT_REF = 0x04;
 
 export type GeDifficultyId = (typeof DIFFICULTIES)[number]['id'];
 
@@ -40,8 +39,13 @@ export interface GeSetupPin {
     pos: Vec3;
     room?: number;
     hiddenDifficulties?: readonly GeDifficultyId[];
-    /** a pickup's: taken, by the reader's flag for its propdef (pickups.ts) */
+    /** a pickup's: taken, by the reader's flag for its propdef (pickups.ts); an objective
+     * target's: done, by its objective or its own criterion (objectives.ts) */
     collectedBy?: Condition;
+    /** an objective target's objective (objectiveId) */
+    requiresObjective?: string;
+    /** what the card says about the pin's done state */
+    context?: string;
 }
 
 interface ParsedPad {
@@ -257,6 +261,39 @@ function resolveObjectPad(
     return undefined;
 }
 
+/** A criterion record of an objective, by propdef index. */
+interface Criterion {
+    index: number;
+    type: number;
+}
+
+/** An objective target's pin, its objective (menu) and the criterion that names it. */
+interface ObjectiveTarget {
+    pin: GeSetupPin;
+    menu: number;
+    criterion: Criterion;
+}
+
+const SHARED_STATE_CONTEXT =
+    'Shows done when its whole objective is complete: the game keeps no record for this target on its own.';
+
+/* An objective's only target pin takes the objective's own condition; one of several takes its
+ * criterion's record where the game keeps one, else the objective's, and says so (objectives.ts). */
+function giveTargetsDoneStates(level: number, targets: readonly ObjectiveTarget[]): void {
+    const pinsPerObjective = new Map<number, number>();
+    for (const t of targets) pinsPerObjective.set(t.menu, (pinsPerObjective.get(t.menu) ?? 0) + 1);
+    for (const { pin, menu, criterion } of targets) {
+        pin.requiresObjective = objectiveId(level, menu);
+        const several = (pinsPerObjective.get(menu) ?? 0) > 1;
+        if (several && CRITERIA_WITH_RECORD.has(criterion.type)) {
+            pin.collectedBy = criterionDone(level, criterion.index);
+            continue;
+        }
+        pin.collectedBy = objectiveDone(level, menu);
+        if (several) pin.context = SHARED_STATE_CONTEXT;
+    }
+}
+
 const OBJ_TYPE_LABELS: Readonly<Record<number, string>> = {
     [C.PROPDEF_ALARM]: 'Alarm',
     [C.PROPDEF_CCTV]: 'Security Camera',
@@ -312,7 +349,7 @@ export function parseSetupPins(
         if (type === C.PROPDEF_GUARD) {
             guardPadByChr.set(view.getInt16(at + GUARD_CHRNUM), view.getUint16(at + GUARD_PAD));
         } else if (type === C.PROPDEF_TAG) {
-            objIndexByTag.set(view.getUint16(at + TAG_ID), idx + view.getInt16(at + TAG_OFFSET));
+            objIndexByTag.set(view.getUint16(at + TAG.id), idx + view.getInt16(at + TAG_OFFSET));
         }
     }
 
@@ -322,7 +359,8 @@ export function parseSetupPins(
     let curObjMenu: number | null = null;
     let curObjMinDiff = 0;
     let objPinSeq = 0;
-    const emitTaggedObjective = (tagId: number, verb: string, objHidden: readonly GeDifficultyId[]) => {
+    const targets: ObjectiveTarget[] = [];
+    const emitTaggedObjective = (tagId: number, verb: string, objHidden: readonly GeDifficultyId[], criterion: Criterion) => {
         const targetIdx = objIndexByTag.get(tagId);
         const targetSlot = targetIdx !== undefined ? slots[targetIdx] : undefined;
         const pad =
@@ -335,7 +373,7 @@ export function parseSetupPins(
             targetSlot.type === C.PROPDEF_COLLECTABLE
                 ? (ITEM_NAMES.get(view.getInt8(targetSlot.at + WEAPON_NUM)) ?? 'Item')
                 : (OBJ_TYPE_LABELS[targetSlot.type] ?? 'Target');
-        pins.push({
+        const pin: GeSetupPin = {
             id: `obj_${curObjMenu}_${++objPinSeq}`,
             label: `${verb}: ${targetNoun}`,
             kind: 'objective',
@@ -343,10 +381,13 @@ export function parseSetupPins(
             pos: pad.pos,
             ...(pad.room !== undefined ? { room: pad.room } : {}),
             ...(objHidden.length > 0 ? { hiddenDifficulties: objHidden } : {}),
-        });
+        };
+        pins.push(pin);
+        targets.push({ pin, menu: curObjMenu, criterion });
     };
     const seenTagsInCurObj = new Set<number>();
-    for (const slot of slots) {
+    for (const [index, slot] of slots.entries()) {
+        const criterion = { index, type: slot.type };
         if (slot.type === C.PROPDEF_OBJECTIVE_START) {
             curObjMenu = view.getInt32(slot.at + O['struct objective_entry.menu']);
             curObjMinDiff = view.getInt8(slot.at + O['struct objective_entry.difficulty']);
@@ -368,7 +409,7 @@ export function parseSetupPins(
             const tagId =
                 slot.type === C.PROPDEF_OBJECTIVE_PHOTOGRAPH
                     ? view.getInt32(slot.at + O['struct criteria_picture.tag_id']) & 0xffff
-                    : view.getInt32(slot.at + CRIT_REF) & 0xffff;
+                    : view.getInt32(slot.at + CRITERION_TAG) & 0xffff;
             const verb =
                 slot.type === C.PROPDEF_OBJECTIVE_DESTROY_OBJECT
                     ? 'Destroy'
@@ -378,13 +419,13 @@ export function parseSetupPins(
                         ? 'Collect / Copy'
                         : 'Photograph';
             seenTagsInCurObj.add(tagId);
-            emitTaggedObjective(tagId, verb, objHidden);
+            emitTaggedObjective(tagId, verb, objHidden, criterion);
         } else if (slot.type === C.PROPDEF_OBJECTIVE_COMPLETE_CONDITION) {
-            const bit = view.getInt32(slot.at + CRIT_REF);
+            const bit = view.getInt32(slot.at + CRITERION_TAG);
             for (const tagId of aiHints.tagsByStageFlag.get(bit) ?? []) {
                 if (seenTagsInCurObj.has(tagId)) continue;
                 seenTagsInCurObj.add(tagId);
-                emitTaggedObjective(tagId, 'Objective', objHidden);
+                emitTaggedObjective(tagId, 'Objective', objHidden, criterion);
             }
         } else if (
             slot.type === C.PROPDEF_OBJECTIVE_ENTER_ROOM ||
@@ -402,7 +443,7 @@ export function parseSetupPins(
                 : slot.type === C.PROPDEF_OBJECTIVE_ENTER_ROOM
                   ? 'Objective Zone'
                   : 'Drop-off Zone';
-            pins.push({
+            const pin: GeSetupPin = {
                 id: `obj_room_${curObjMenu}_${++objPinSeq}`,
                 label,
                 kind: isExit ? 'exit' : 'objective',
@@ -410,9 +451,13 @@ export function parseSetupPins(
                 pos: pad.pos,
                 ...(pad.room !== undefined ? { room: pad.room } : {}),
                 ...(objHidden.length > 0 ? { hiddenDifficulties: objHidden } : {}),
-            });
+            };
+            pins.push(pin);
+            /* an exit is the way out, not a target to tick off */
+            if (!isExit) targets.push({ pin, menu: curObjMenu, criterion });
         }
     }
+    giveTargetsDoneStates(level, targets);
 
     if (!pins.some(p => p.kind === 'exit')) {
         const exitPad = aiHints.exitPads.map(id => lookupPad(id, pads, boundPads)).find(p => p !== undefined);
@@ -463,17 +508,43 @@ export function parseSetupPins(
     return pins;
 }
 
-/** Reads and parses a stage's `Usetup*Z` setup pins from the US ROM. */
-export function readStageSetupPins(
+/** One of a stage's objectives as its setup file lists it (an OBJECTIVE_START record). */
+export interface GeSetupObjective {
+    /** objective_entry.menu: its slot in objective_ptrs and objectiveStatuses */
+    menu: number;
+    /** objective_entry.difficulty: the lowest difficulty that lists it */
+    minDifficulty: number;
+    /** objective_entry.text: the watch's line for it (a text id, lang.ts) */
+    text: number;
+}
+
+/** A stage setup file's objectives, in the file's order. */
+export function parseSetupObjectives(bytes: Uint8Array): GeSetupObjective[] {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const propDefsAt = view.getUint32(O['stagesetup.propDefs']);
+    const walked = walkPropDefs(off => view.getUint8(propDefsAt + off + O['PropDefHeaderRecord.type']));
+    if (!walked) throw new Error('GoldenEye 007 setup: propdef list unread');
+    return walked
+        .filter(slot => slot.type === C.PROPDEF_OBJECTIVE_START)
+        .map(slot => ({
+            menu: view.getInt32(propDefsAt + slot.at + O['struct objective_entry.menu']),
+            minDifficulty: view.getInt8(propDefsAt + slot.at + O['struct objective_entry.difficulty']),
+            text: view.getUint16(propDefsAt + slot.at + O['struct objective_entry.text']),
+        }));
+}
+
+/** Reads and parses a stage's `Usetup*Z` setup from the US ROM: its pins and its objectives. */
+export function readStageSetup(
     rom: Rom,
     data: GeData,
     files: ReadonlyMap<string, { start: number; end: number }>,
     levelId: number,
     tiles: readonly StanTile[],
-): GeSetupPin[] {
+): { pins: GeSetupPin[]; objectives: GeSetupObjective[] } {
     const level = levelFiles(data, levelId);
-    if (!level.setup) return [];
+    if (!level.setup) return { pins: [], objectives: [] };
     const span = files.get(level.setup);
     if (!span) throw new Error(`no setup file ${level.setup} in file_resource_table`);
-    return parseSetupPins(unpackRz(rom.bytes.subarray(span.start, span.end), level.setup), level.scale, tiles, levelId);
+    const bytes = unpackRz(rom.bytes.subarray(span.start, span.end), level.setup);
+    return { pins: parseSetupPins(bytes, level.scale, tiles, levelId), objectives: parseSetupObjectives(bytes) };
 }

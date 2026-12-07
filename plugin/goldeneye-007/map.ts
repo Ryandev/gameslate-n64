@@ -1,4 +1,4 @@
-import type { Condition, FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import type { Condition, FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark, ObjectiveMeta } from '@gameslate/sdk';
 import type { GeSetupPin } from './setup.js';
 import type { StanTile, Vec3 } from './stan.js';
 import { affineOf, lighten, padWithCalibration, projectionFor, svgAt as at, type Projection } from '../topdown.js';
@@ -180,6 +180,8 @@ function toLandmark(pin: GeSetupPin): MapLandmark {
         ...(pin.spoilerFree !== undefined ? { spoilerFree: pin.spoilerFree } : {}),
         ...(hiddenWhen ? { hiddenWhen } : {}),
         ...(pin.collectedBy ? { collectedBy: pin.collectedBy } : {}),
+        ...(pin.requiresObjective ? { requiresObjective: pin.requiresObjective } : {}),
+        ...(pin.context ? { context: pin.context } : {}),
     };
 }
 
@@ -200,9 +202,9 @@ function pinFloorIndex(pin: GeSetupPin, floors: readonly Floor[], yRanges: Reado
     return bestIdx;
 }
 
-/** A stage's floorplans (one per floor) and its location. */
+/** A stage's floorplans (one per floor) and its location, with its objectives (objectives.ts). */
 export function stageToLocation(
-    opts: { id: string; name: string; act?: string },
+    opts: { id: string; name: string; act?: string; objectives?: ObjectiveMeta[] },
     tiles: readonly StanTile[],
     setupPins: readonly GeSetupPin[] = [],
 ): { drawings: Array<{ id: string; drawing: FloorplanDrawing }>; location: GeLocation } {
@@ -220,6 +222,7 @@ export function stageToLocation(
         location: {
             name: opts.name,
             ...(opts.act ? { act: opts.act } : {}),
+            ...(opts.objectives?.length ? { objectives: opts.objectives } : {}),
             map: {
                 viewBox: [p.width, p.height],
                 hysteresisMs: HYSTERESIS_MS,

@@ -93,7 +93,10 @@ export const gePack: GamePack = {
     describeState: state => {
         if (state.phase !== 'in_stage' && state.phase !== 'paused') return [];
         const c = state.counters ?? {};
-        const open = Object.entries(state.objectives).filter(([, s]) => s !== 'complete');
+        /* the objectives' own text is the stage location's (local assets), so counts here */
+        const statuses = Object.values(state.objectives);
+        const failed = statuses.filter(s => s === 'failed').length;
+        const left = statuses.filter(s => s === 'incomplete').length;
         const rightName = state.equipped ? state.equipped.slice('item_'.length).replaceAll('_', ' ') : undefined;
         /* an unread inventory names no other hand */
         const otherHand = state.inventory
@@ -113,7 +116,7 @@ export const gePack: GamePack = {
             ...(heldLine ? [heldLine] : []),
             ...(c.ammo !== undefined ? [`${c.ammo} in the magazine, ${c.ammoReserve ?? '?'} held`] : []),
             ...(c.ammo === undefined && c.ammoReserve !== undefined ? [`${c.ammoReserve} held`] : []),
-            ...(open.length ? [`objectives left: ${open.map(([id, s]) => `${id.slice(-1)} (${s})`).join(', ')}`] : []),
+            ...(left || failed ? [`objectives: ${left} left${failed ? `, ${failed} failed` : ''} of ${statuses.length}`] : []),
         ];
     },
 };

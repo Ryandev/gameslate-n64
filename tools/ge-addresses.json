@@ -71,7 +71,8 @@
     "levelinfotable",
     "file_resource_table",
     "setup_text_pointers",
-    "g_CurrentSetup"
+    "g_CurrentSetup",
+    "LnameX_lookuptable"
   ],
   "offsets": [
     "struct player.prop",
@@ -134,7 +135,15 @@
     "ObjectRecord.prop",
     "ObjectRecord.model",
     "ObjectRecord.runtime_bitflags",
-    "PropRecord.parent"
+    "PropRecord.parent",
+    "struct objective_entry.text",
+    "PropDefHeaderRecord.state",
+    "TagObjectRecord.ID",
+    "TagObjectRecord.TaggedObject",
+    "struct criteria_roomentered.status",
+    "struct criteria_deposit.flag",
+    "struct criteria_picture.flag",
+    "ObjectRecord.maxdamage"
   ],
   "sizes": [
     "struct player",
@@ -383,6 +392,7 @@
     "PROPFLAG2_DONT_LOAD_MP": "PROPFLAG2_00000008",
     "PROPFLAG2_DONT_LOAD_AGENT": "PROPFLAG2_00000010",
     "PROPFLAG2_DONT_LOAD_SECRET": "PROPFLAG2_00000020",
-    "PROPFLAG2_DONT_LOAD_00": "PROPFLAG2_00000040"
+    "PROPFLAG2_DONT_LOAD_00": "PROPFLAG2_00000040",
+    "PROPSTATE_DESTROYED": "PROPSTATE_DESTROYED"
   }
 }

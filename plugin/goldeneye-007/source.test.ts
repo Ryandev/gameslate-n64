@@ -171,10 +171,10 @@ describe('GoldenEye 007', () => {
     });
 
     it.each([
-        [C.DIFFICULTY_AGENT, { objective_a: 'complete' }],
-        [C.DIFFICULTY_SECRET, { objective_a: 'complete', objective_b: 'incomplete' }],
-        [C.DIFFICULTY_00, { objective_a: 'complete', objective_b: 'incomplete', objective_c: 'failed' }],
-    ])('letters the objectives difficulty %i lists', (difficulty, objectives) => {
+        [C.DIFFICULTY_AGENT, { objective_33_0: 'complete' }],
+        [C.DIFFICULTY_SECRET, { objective_33_0: 'complete', objective_33_1: 'incomplete' }],
+        [C.DIFFICULTY_00, { objective_33_0: 'complete', objective_33_1: 'incomplete', objective_33_2: 'failed' }],
+    ])('lists the objectives difficulty %i lists, each under its stage and menu', (difficulty, objectives) => {
         expect(geState({ ...IN_DAM, difficulty }, 0).objectives).toEqual(objectives);
     });
 
@@ -298,10 +298,10 @@ describe('GoldenEye 007', () => {
             difficulty: '00_agent',
             equipped: 'item_klobb',
             inventory: ['item_klobb', 'item_knife'],
-            flags: { dualWield: true },
+            flags: { dualWield: true, objective_34_0_complete: true },
             counters: { health: 100, armour: 25, ammo: 20, ammoReserve: 100 },
             position: { x: 100, y: -50, z: 25, headingDeg: 180 },
-            objectives: { objective_a: 'complete' },
+            objectives: { objective_34_0: 'complete' },
             flagSets: { completed: expect.arrayContaining([1 << C.DIFFICULTY_AGENT]) },
         });
     });

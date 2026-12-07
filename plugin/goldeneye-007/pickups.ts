@@ -58,6 +58,10 @@ export const OBJECT = {
     prop: SIZES.PropDefHeaderRecord + O['ObjectRecord.prop'],
     model: SIZES.PropDefHeaderRecord + O['ObjectRecord.model'],
     runtimeBitflags: SIZES.PropDefHeaderRecord + O['ObjectRecord.runtime_bitflags'],
+    /* the header's own field, so the probe's offset is the record's: objGetDestroyedLevel's lbu 0x2 */
+    state: O['PropDefHeaderRecord.state'],
+    /* objGetDestroyedLevel's lwc1 0x70 */
+    maxdamage: SIZES.PropDefHeaderRecord + O['ObjectRecord.maxdamage'],
 } as const;
 
 /* RUNTIMEBITFLAG_REMOVE: the third name in bondconstants.h's BITFLAG(RUNTIMEBITFLAG, …) list,
