@@ -1451,7 +1451,8 @@ the plugin repos) in the same change as the fix. The next game should not have t
   Darkness's title byte held from boot to the TAS's player select, but run idle it cleared
   partway through the first opening and never set again: the skeleton cinematic, the second
   opening's stages (with frozen models, one under the floor) and the demo all read as play.
-  Run the ROM idle through two attract cycles before trusting a phase signal, and prefer the
+  Run the ROM idle through two attract cycles (`gameslate drive attract`, with `--press` past any
+  boot prompt) before trusting a phase signal, and prefer the
   game's own state machine: find the function that changes state (a recomp's or decomp's
   `gamestate_change`) and read what it writes. LoD keeps its state id in the state manager
   object (pointer at `0x800C1520`, s32 at +0x24), negated while a change is pending, which is the
