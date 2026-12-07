@@ -31,7 +31,7 @@ map:
     wayfinding: false
     pointsOfInterest: true
 panels:
-  vitals: [hole, par, strokes]
+  vitals: [hole, par, strokes, wind, lie, club, score card]
   inventory:
     items: partial
     equipment: false
@@ -52,8 +52,8 @@ panels:
 
 # Mario Golf
 
-A first cut from the matching decomp: the course, the hole and its par, the golfer whose turn it
-is and their strokes on the hole, and the game mode.
+From the matching decomp: the course, the hole, its par and wind, the golfer whose turn it is with
+their strokes, lie and club, their score card for the round, and the game mode.
 
 ## Builds & Asset Extraction
 
@@ -76,19 +76,24 @@ is and their strokes on the hole, and the game mode.
 - **Place**: the course (`GameState.courseIndex`): the six main courses, the three rounds each of Luigi's Garden and Peach's Castle mini golf, and the driving range. Outside a round, "the menus".
 - **Phase**: `g_Scene`. The round scenes are play, except the title's own hole (`GAME_MODE_TITLE_HOLE`, which `SetUpTitleHole` sets during the Camelot logo) and replays, which read as the title and a cutscene. The boot logos, the opening and the title screen read as the title; the menus and the Game Boy transfer as menus. The editor's debug scenes throw.
 - **Vitals & counters**: hole (from 1), its par, the strokes on this hole of the golfer whose turn it is (`GameState.currentPlayerIndex`), the number of golfers, and the cup position the round plays (`cupPosition`, from 1; it drives the map's cup pins and isn't in a panel). The hole is the one the game looks up (`GetCourseRecordIndex`/`GetHoleRecordIndex`). In Ring Shot, `holeIndex` is the stage, so it goes through `f_RingShotHoles` to the course's own hole: stage 2 on Toad Highlands reads as hole 17. The driving range has no hole or par. The round's fields are only read once a round scene is up, because the course select steps `holeIndex` past either end before it wraps it.
+- **This hole** (Inventory): hole, par, strokes and "Wind (m)", in metres as the HUD shows it (`g_HoleSetup.conditions.windSpeed` × 3600 / 104857600, `round_hud.c`; a hole's wind is a step of 10000 up to 63 steps, `hole_loader.c`, and anything else throws).
+- **This shot** (Inventory): the lie (`Player.ballSurface`, named from `enum Surface`: "Rough (deep in the grass)" is `SURFACE_ROUGH_POOR_LIE`, "Teed up" `SURFACE_TEE_UP`) and the club (`g_CurrentShot.clubSlot` → `Player.clubs` → `g_Clubs[].type`, named from `enum ClubType`), the club only once the shot is the golfer's, as the map's heading is.
+- **Score card** (Inventory): the golfer's strokes on each hole the round has played (`Player.holes[].strokeCount`, labelled "Hole 1" and so on), "Total strokes" and "To par", over the holes `DrawScoresPage` shows: from the round's first (the 10th on the back nine, `GetFirstHoleIndex`) to the one before this, and this one once the golfer is done with it. Only stroke play, tournaments and speed golf keep one: a match's holes carry handicaps and the skins modes keep skins there. A hole on the card must hold 1 to par × 3 strokes (the stroke limit, `turn.c`) on a par 3 to 5, and the strokes 0 to 99, or the read throws.
 - **Inventory**: the golfer on the tee (`Player.characterIndex`, the "On the tee" grid; it isn't a roster of unlocked golfers), and whether the computer plays them.
 - **Variants**: the game mode (stroke play, match game, training, get character, tournament, speed golf, ring shot, skins, club slots, replay).
 - **Reference & AI**: the courses; the round's facts; a "How do I play this hole?" chip.
 
 ## Limitations
 
-- **Not shown:** the score card (strokes per hole, `Player.holes`), wind, lie, club and power shots aren't read yet; all are named in the decomp (`round/player.h`, `round/scorecard.h`).
+- **Not shown:** power shots, putts and the wind's direction aren't read; neither are match play's, skins' and club slots' cards (holes won, skins) or the tournament's leaderboard.
+- **Not shown:** the score card is the golfer's whose turn it is, so with several golfers it changes with the turn.
 - **Not shown:** Ring Shot's rings and stars, tournament standings and the save's unlocked golfers aren't read. The "On the tee" grid is the golfer on the tee, not a roster of unlocked golfers.
 - **Not shown:** Ring Shot's rings, trees, slopes and the hole's height aren't drawn on the map.
 - **Not shown:** the map can't be rotated or tilted, and golfers have no icons.
 - **Not shown:** no hints of our own or wayfinding: the chat answers from the live state and the "How do I play this hole?" chip.
-- **Can be wrong:** no round was played on a real game: no Mario Golf movie exists (TASVideos 5998 is a ROM hack), and a blank movie only reaches the title. Everything a round shows is tested against synthetic memory only.
-    - Morning check: start a stroke-play round and compare course, hole, par and strokes with the HUD, then the map (below).
+- **Can be wrong:** no Mario Golf movie exists (TASVideos 5998 is a ROM hack), so the only round played is a tournament's first two holes on Toad Highlands, from a blind boot recipe (below). Other modes and courses are tested against synthetic memory only.
+    - Morning check: in a stroke-play round, after a hole, the "Score card" box should list that hole's strokes as the game's scorecard does, and "To par" should match the number under the stroke count beside the golfer's face.
+- **Can be wrong:** as a golfer finishes a hole, the card counts it (and "To par" moves) a moment before the HUD's own to-par, which waits for the next hole.
 - **Can be wrong:** no live round was checked on the map: the only snapshots are of the title's hole.
     - Morning check: on a stroke-play hole, the arrow should point where the aim line goes, the ball should sit where the HUD's overhead map shows it, the map should change when the hole does, and of a hole's cup positions only the one the green's flag stands at should keep its pin.
 - **Can be wrong:** water is drawn as the hole's flat triangles over the terrain, not clipped to the ground.
@@ -97,6 +102,8 @@ is and their strokes on the hole, and the game mode.
 - **Not supported:** any build but the US ROM (`NMFE.0`).
 
 ## Verification
+
+- **A tournament's first two holes, 2026-12-07** (BizHawk 2.9.1, `gameslate drive attract <rom> 16500 --every 120 --steps-file verify/mario-golf-tournament.steps` from an empty save: Plum, Toad Highlands, blind swings every 13 s). Plum hit 12 strokes on the 1st (par 4: the stroke limit put her out at frame 12513) and 3 on the 2nd. Checked against `screen.png` (`source.test.ts`, with `MG64_ROUND_SNAPSHOTS=<snapshot dir>`): at 2760 the tee, 1W, 8 m, no strokes, an empty card; at 5040 3 strokes, 2I, 8 m, rough (the HUD's poorer rough lie); at 10920 10 strokes, deep rough; at 12513 12 strokes, the DEEP ROUGH banner, and the card's 1st reading 12; at 14400 the 2nd, par 3, 9 m, 1 stroke and "+8" under it, the card's total 12 and +8 to par. The clubs' `Club.distance` read 208 and 165, the HUD's 208Y and 165Y.
 
 - **Blank-movie boot, 2026-12-04** (BizHawk 2.9.1, Mupen64Plus; Start at frame 600): every snapshot from the logos through the title screen and back to the opening read as the title. The title's own hole read as Toad Highlands' 10th, par 4, with one golfer. On every snapshot the course records read par 72 for each of the six main courses and par 3 for all 18 holes of each mini-golf record, which pins `CourseRecord` and `HoleRecord`'s layout and stride. Run the check with `MG64_SNAPSHOTS=<snapshot dir> yarn test`.
 - **Hole maps, 2026-12-05**: with the US ROM (`MG64_ROM=<.z64> yarn test`), all 13 courses build, schema-valid. Seen rendered: Toad Highlands' 4th has its pond, Koopa Park its river, and Mario's Star its islands in water. The driving range draws, and the mini-golf holes read as their digits. The projection check runs with both `MG64_ROM` and `MG64_SNAPSHOTS`. The title hole's terrain codes are the 10th's byte for byte. On every title-hole snapshot of both boot runs, the RAM's cup projects onto a drawn green texel and golfer 1's ball onto a drawn tee-ground texel, at the hole's tee. The arrow's direction and the even-odd outlines are pinned by synthetic tests (`map.test.ts`), and the hole reader by a synthetic ROM (`hole.test.ts`).

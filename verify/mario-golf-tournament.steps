@@ -1,0 +1,122 @@
+# Mario Golf (U) (NMFE.0): power-on with an empty save to a 1P tournament on Toad Highlands
+# (Plum, the first golfer under the cursor), then 16 blind swings: A starts the gauge, A sets the
+# power near full (the gauge fills in 30 frames, GAUGE_FULL_FRAME), A sets the impact (60 frames).
+# Proven 2026-12-07 on BizHawk 2.9.1 (run 2,
+# `gameslate drive attract <rom> 16500 --every 120 --steps-file <this>`): the round was up by frame
+# 2400; 12 strokes put Plum out of the 1st at frame 12513 (the stroke limit), 3 more on the 2nd.
+# Between the holes the scorecard showed its leaderboard page (frames 12661-12960).
+wait 10s
+Start         # skips the opening to the title screen
+wait 4s
+Start         # title screen -> the menus' title (new game, 1P)
+wait 5s
+A             # new game -> character select
+wait 4s
+A             # the first golfer
+wait 4s
+A             # -> mode select
+wait 4s
+A             # tournament (the first mode) -> course select
+wait 4s
+A             # Toad Highlands
+wait 4s
+A
+wait 4s
+A             # the round loads (aiming from about frame 2400)
+wait 4s
+A             # swing: start the gauge
+wait 22f
+A             # power
+wait 30f
+A             # impact
+wait 13s
+A             # swing: start the gauge
+wait 22f
+A             # power
+wait 30f
+A             # impact
+wait 13s
+A             # swing: start the gauge
+wait 22f
+A             # power
+wait 30f
+A             # impact
+wait 13s
+A             # swing: start the gauge
+wait 22f
+A             # power
+wait 30f
+A             # impact
+wait 13s
+A             # swing: start the gauge
+wait 22f
+A             # power
+wait 30f
+A             # impact
+wait 13s
+A             # swing: start the gauge
+wait 22f
+A             # power
+wait 30f
+A             # impact
+wait 13s
+A             # swing: start the gauge
+wait 22f
+A             # power
+wait 30f
+A             # impact
+wait 13s
+A             # swing: start the gauge
+wait 22f
+A             # power
+wait 30f
+A             # impact
+wait 13s
+A             # swing: start the gauge
+wait 22f
+A             # power
+wait 30f
+A             # impact
+wait 13s
+A             # swing: start the gauge
+wait 22f
+A             # power
+wait 30f
+A             # impact
+wait 13s
+A             # swing: start the gauge
+wait 22f
+A             # power
+wait 30f
+A             # impact
+wait 13s
+A             # swing: start the gauge
+wait 22f
+A             # power
+wait 30f
+A             # impact
+wait 13s
+A             # swing: start the gauge
+wait 22f
+A             # power
+wait 30f
+A             # impact
+wait 13s
+A             # swing: start the gauge
+wait 22f
+A             # power
+wait 30f
+A             # impact
+wait 13s
+A             # swing: start the gauge
+wait 22f
+A             # power
+wait 30f
+A             # impact
+wait 13s
+A             # swing: start the gauge
+wait 22f
+A             # power
+wait 30f
+A             # impact
+wait 13s

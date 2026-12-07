@@ -72,3 +72,57 @@ export function courseRecordIndex(courseIndex: number): number {
     if (courseIndex >= C.DRIVING_RANGE_COURSE_INDEX) return C.COURSE_RECORD_COUNT - 1;
     return C.MINI_GOLF_COURSE_INDEX + Math.floor((courseIndex - C.MINI_GOLF_COURSE_INDEX) / C.MINI_GOLF_COURSES_PER_RECORD);
 }
+
+/*
+ * Player.ballSurface (include/course/surface.h enum Surface) → the lie, named from the identifiers.
+ * The FAIR_LIE and POOR_LIE surfaces are the ball sitting worse in that surface (their kinds' comments:
+ * a tuft, a divot, half or mostly buried); SURFACE_UNNAMED_ROCK is a rock, and BUNKER_UNUSED_LIE, which
+ * no decompiled code gives a ball, a bunker.
+ */
+export const LIES: ReadonlyMap<number, string> = new Map([
+    [C.SURFACE_OUT_OF_BOUNDS, 'Out of bounds'],
+    [C.SURFACE_FAIRWAY, 'Fairway'],
+    [C.SURFACE_ROUGH, 'Rough'],
+    [C.SURFACE_BUNKER, 'Bunker'],
+    [C.SURFACE_GREEN, 'Green'],
+    [C.SURFACE_WATER_HAZARD, 'Water hazard'],
+    [C.SURFACE_CART_WAY, 'Cart way'],
+    [C.SURFACE_TEE_GROUND, 'Tee ground'],
+    [C.SURFACE_ROCK, 'Rock'],
+    [C.SURFACE_GREEN_EDGE, 'Green edge'],
+    [C.SURFACE_SEMI_ROUGH, 'Semi rough'],
+    [C.SURFACE_BARE_GROUND, 'Bare ground'],
+    [C.SURFACE_DEEP_ROUGH, 'Deep rough'],
+    [C.SURFACE_NO_DROP_GROUND, 'No drop ground'],
+    [C.SURFACE_WASTE_AREA, 'Waste area'],
+    [C.SURFACE_UNNAMED_ROCK, 'Rock'],
+    [C.SURFACE_BUNKER_FAIR_LIE, 'Bunker (half buried)'],
+    [C.SURFACE_BUNKER_POOR_LIE, 'Bunker (mostly buried)'],
+    [C.SURFACE_BUNKER_UNUSED_LIE, 'Bunker'],
+    [C.SURFACE_FAIRWAY_FAIR_LIE, 'Fairway (in a tuft)'],
+    [C.SURFACE_FAIRWAY_POOR_LIE, 'Fairway (in a divot)'],
+    [C.SURFACE_ROUGH_POOR_LIE, 'Rough (deep in the grass)'],
+    [C.SURFACE_OUT_OF_COURSE, 'Out of course'],
+    [C.SURFACE_TEE_UP, 'Teed up'],
+    [C.SURFACE_MINI_GOLF_GREEN, 'Green'],
+    [C.SURFACE_MINI_GOLF_FAIRWAY, 'Fairway'],
+    [C.SURFACE_MINI_GOLF_CART_WAY, 'Cart way'],
+]);
+
+/* Club.type (include/shot/club.h enum ClubType) → the club, named from the identifiers */
+export const CLUBS: ReadonlyMap<number, string> = new Map([
+    [C.CLUB_TYPE_DRIVER, 'Driver'],
+    [C.CLUB_TYPE_THREE_WOOD, '3 wood'],
+    [C.CLUB_TYPE_FOUR_WOOD, '4 wood'],
+    [C.CLUB_TYPE_TWO_IRON, '2 iron'],
+    [C.CLUB_TYPE_THREE_IRON, '3 iron'],
+    [C.CLUB_TYPE_FOUR_IRON, '4 iron'],
+    [C.CLUB_TYPE_FIVE_IRON, '5 iron'],
+    [C.CLUB_TYPE_SIX_IRON, '6 iron'],
+    [C.CLUB_TYPE_SEVEN_IRON, '7 iron'],
+    [C.CLUB_TYPE_EIGHT_IRON, '8 iron'],
+    [C.CLUB_TYPE_NINE_IRON, '9 iron'],
+    [C.CLUB_TYPE_PITCHING_WEDGE, 'Pitching wedge'],
+    [C.CLUB_TYPE_SAND_WEDGE, 'Sand wedge'],
+    [C.CLUB_TYPE_PUTTER, 'Putter'],
+]);

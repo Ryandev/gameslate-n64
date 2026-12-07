@@ -1,11 +1,16 @@
 import type { GamePack, GameState } from '@gameslate/sdk';
 import { CONSTANTS as C } from './addresses.js';
-import { COURSES, GAME_ID, GOLFERS, MODES } from './data.js';
+import { CLUBS, COURSES, GAME_ID, GOLFERS, LIES, MODES } from './data.js';
 
 /*
- * What Mario Golf means to GameSlate in its first cut: the course, the hole and its par, the golfer
- * on the tee and their strokes (source.ts). Every condition names an id this file declares.
+ * What Mario Golf means to GameSlate: the course, the hole, its par and wind, the golfer on the tee,
+ * their strokes, lie and club, and their score card (source.ts). Every condition names an id this
+ * file declares.
  */
+
+const HOLE_NUMBERS = Array.from({ length: C.COURSE_HOLE_COUNT }, (_, i) => i + 1);
+const holeStrokesId = (hole: number) => `hole${hole}Strokes`;
+const displayOf = (names: ReadonlyMap<number, string>) => Object.fromEntries([...names].map(([value, name]) => [String(value), name]));
 
 /*
  * A hole with more than one cup position pins each as "Cup position N" (map.ts); the round plays one,
@@ -40,14 +45,41 @@ function variantLabel(variant: string | undefined): string {
     return found.label;
 }
 
+function nameOf(names: ReadonlyMap<number, string>, value: number, what: string): string {
+    const name = names.get(value);
+    if (name === undefined) throw new Error(`${value} is not a Mario Golf ${what}`);
+    return name;
+}
+
+/* the shot's lie and club (the club once the shot is set up), and the hole's wind */
+function describeShot(counters: Record<string, number>): string {
+    const { lie, club, wind } = counters;
+    if (lie === undefined || wind === undefined) throw new Error('a Mario Golf round has its lie and wind');
+    const withClub = club === undefined ? '' : `, ${nameOf(CLUBS, club, 'club').toLowerCase()} in hand`;
+    return `the ball lies: ${nameOf(LIES, lie, 'lie').toLowerCase()}${withClub}; wind ${wind} m`;
+}
+
+function describeCard(counters: Record<string, number>): string[] {
+    const { roundStrokes, roundToPar } = counters;
+    if (roundStrokes === undefined || roundToPar === undefined) return [];
+    const holes = HOLE_NUMBERS.filter(h => counters[holeStrokesId(h)] !== undefined);
+    if (holes.length === 0) return ['no hole finished yet this round'];
+    const toPar = roundToPar === 0 ? 'even' : roundToPar > 0 ? `${roundToPar} over par` : `${-roundToPar} under par`;
+    const card = holes.map(h => `${h}: ${counters[holeStrokesId(h)]}`).join(', ');
+    return [`score card (strokes by hole) ${card}; ${roundStrokes} strokes, ${toPar}`];
+}
+
 function describeRound(state: GameState): string[] {
-    const { hole, par, strokes, players } = state.counters ?? {};
+    const counters = state.counters ?? {};
+    const { hole, par, strokes, players } = counters;
     if (strokes === undefined || players === undefined) throw new Error('a Mario Golf round has its strokes and players');
     /* the driving range has no hole, so no hole or par (source.ts) */
     const where = hole === undefined || par === undefined ? '' : `, hole ${hole}, par ${par}`;
     return [
         `playing ${courseName(state.locationId)} (${variantLabel(state.variant)})${where}`,
         `${golferName(state)}${state.flags?.cpuTurn ? ' (computer)' : ''} has taken ${strokes} stroke${strokes === 1 ? '' : 's'} on this hole`,
+        describeShot(counters),
+        ...describeCard(counters),
         ...(players > 1 ? [`${players} golfers in the round`] : []),
     ];
 }
@@ -64,10 +96,24 @@ export const mgPack: GamePack = {
             { id: 'strokes', label: 'Strokes' },
             { id: 'players', label: 'Golfers', max: C.PLAYER_COUNT_MAX },
             { id: 'cupPosition', label: 'Cup position', max: C.CUP_POSITION_COUNT },
+            { id: 'wind', label: 'Wind (m)' },
+            { id: 'lie', label: 'Lie', display: displayOf(LIES) },
+            { id: 'club', label: 'Club', display: displayOf(CLUBS) },
+            { id: 'roundStrokes', label: 'Total strokes' },
+            { id: 'roundToPar', label: 'To par' },
+            ...HOLE_NUMBERS.map(h => ({ id: holeStrokesId(h), label: `Hole ${h}` })),
         ],
         flagSets: [],
         inventoryLayouts: [
-            { kind: 'counters', id: 'hole', title: 'This hole', counters: ['hole', 'par', 'strokes'] },
+            { kind: 'counters', id: 'hole', title: 'This hole', counters: ['hole', 'par', 'strokes', 'wind'] },
+            { kind: 'counters', id: 'shot', title: 'This shot', counters: ['lie', 'club'], hideMissing: true },
+            {
+                kind: 'counters',
+                id: 'card',
+                title: 'Score card',
+                counters: ['roundStrokes', 'roundToPar', ...HOLE_NUMBERS.map(holeStrokesId)],
+                hideMissing: true,
+            },
             { kind: 'slotGrid', id: 'golfer', title: 'On the tee', columns: 6, slots: GOLFERS.map(g => `golfer_${g.id}`) },
         ],
         missions: [],

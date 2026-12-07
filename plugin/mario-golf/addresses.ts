@@ -2,7 +2,7 @@
  * Addresses from the mariogolf64 decompilation (commit e67090f2), by
  * gameslate-plugin addresses mg64-addresses.json:
  * - symbols from build/mariogolf64.map;
- * - offsets, sizes and constants from a probe of game/scene.h, round/game_state.h, round/player.h, course/course.h, characters/character.h, shot/current_shot.h, course/hole_setup.h, course/hole_loader.h, course/terrain.h, course/hole_triangles.h,
+ * - offsets, sizes and constants from a probe of game/scene.h, round/game_state.h, round/player.h, course/course.h, characters/character.h, shot/current_shot.h, course/hole_setup.h, course/hole_loader.h, course/terrain.h, course/hole_triangles.h, shot/club.h, course/surface.h, course/hole_conditions.h,
  *   compiled by clang-18 --target=mips-unknown-linux-gnu -mabi=32 -fno-pic -std=gnu89 -funsigned-char -D_LANGUAGE_C -D_MIPS_SZLONG=32 -D_MIPS_SZINT=32 -DF3DEX_GBI_2 -DNDEBUG -D_FINALROM -DBUILD_VERSION=VERSION_J -ffreestanding -nostdinc -isystem /usr/lib/llvm-18/lib/clang/18/include -Wno-everything.
  * Generated: rerun `gameslate-plugin addresses` rather than editing.
  */
@@ -14,6 +14,7 @@ export const SYMBOLS = {
     g_CourseRecords: 0x800c1420,
     g_CurrentShot: 0x800fbe48,
     g_HoleSetup: 0x800ba9d8,
+    g_Clubs: 0x800bb258,
     f_RingShotHoles: 0x800c1b28,
     f_HoleAssetIds: 0x802543ac,
 } as const;
@@ -46,6 +47,13 @@ export const OFFSETS = {
     "HoleSetup.nextCupIndex": 0x2d,
     "HolePoints.cupPositions": 0x0,
     "HolePoints.teePositions": 0x30,
+    "GameState.holeSelection": 0x24,
+    "Player.ballSurface": 0x1c,
+    "Player.clubs": 0x52,
+    "HoleSetup.conditions.windSpeed": 0x18,
+    "CurrentShot.clubSlot": 0x10,
+    "Club.type": 0x16,
+    "Club.distance": 0xc,
 } as const;
 
 export const SIZES = {
@@ -58,6 +66,8 @@ export const SIZES = {
     CurrentShot: 0x58,
     HoleSetup: 0x34,
     HolePoints: 0x120,
+    Club: 0x34,
+    ClubIndex16: 0x2,
 } as const;
 
 export const CONSTANTS = {
@@ -134,4 +144,56 @@ export const CONSTANTS = {
     HOLE_STATUS_HOLED_OUT: 1,
     HOLE_STATUS_NEWLY_OUT: 2,
     HOLE_STATUS_OUT: 3,
+    HOLE_SELECTION_ALL: 0,
+    HOLE_SELECTION_BACK_NINE: 2,
+    HOLE_SELECTION_FRONT_NINE: 4,
+    HOLES_PER_NINE: 9,
+    PAR_THREE: 3,
+    PAR_FIVE: 5,
+    CLUB_SLOT_COUNT: 16,
+    CLUB_COUNT: 252,
+    WIND_SPEED_UNIT: 65536,
+    RANDOM_WIND_STEP_MASK: 63,
+    SURFACE_OUT_OF_BOUNDS: 0,
+    SURFACE_FAIRWAY: 1,
+    SURFACE_ROUGH: 2,
+    SURFACE_BUNKER: 3,
+    SURFACE_GREEN: 4,
+    SURFACE_WATER_HAZARD: 5,
+    SURFACE_CART_WAY: 6,
+    SURFACE_TEE_GROUND: 7,
+    SURFACE_ROCK: 8,
+    SURFACE_GREEN_EDGE: 9,
+    SURFACE_SEMI_ROUGH: 10,
+    SURFACE_BARE_GROUND: 11,
+    SURFACE_DEEP_ROUGH: 12,
+    SURFACE_NO_DROP_GROUND: 13,
+    SURFACE_WASTE_AREA: 14,
+    SURFACE_UNNAMED_ROCK: 15,
+    SURFACE_BUNKER_FAIR_LIE: 16,
+    SURFACE_BUNKER_POOR_LIE: 17,
+    SURFACE_BUNKER_UNUSED_LIE: 18,
+    SURFACE_FAIRWAY_FAIR_LIE: 19,
+    SURFACE_FAIRWAY_POOR_LIE: 20,
+    SURFACE_ROUGH_POOR_LIE: 21,
+    SURFACE_OUT_OF_COURSE: 22,
+    SURFACE_TEE_UP: 23,
+    SURFACE_MINI_GOLF_GREEN: 24,
+    SURFACE_MINI_GOLF_FAIRWAY: 25,
+    SURFACE_MINI_GOLF_CART_WAY: 26,
+    SURFACE_COUNT: 27,
+    CLUB_TYPE_DRIVER: 0,
+    CLUB_TYPE_THREE_WOOD: 1,
+    CLUB_TYPE_FOUR_WOOD: 2,
+    CLUB_TYPE_TWO_IRON: 3,
+    CLUB_TYPE_THREE_IRON: 4,
+    CLUB_TYPE_FOUR_IRON: 5,
+    CLUB_TYPE_FIVE_IRON: 6,
+    CLUB_TYPE_SIX_IRON: 7,
+    CLUB_TYPE_SEVEN_IRON: 8,
+    CLUB_TYPE_EIGHT_IRON: 9,
+    CLUB_TYPE_NINE_IRON: 10,
+    CLUB_TYPE_PITCHING_WEDGE: 11,
+    CLUB_TYPE_SAND_WEDGE: 12,
+    CLUB_TYPE_PUTTER: 13,
 } as const;

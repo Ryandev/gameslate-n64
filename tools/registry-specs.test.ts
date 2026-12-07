@@ -112,9 +112,13 @@ const MT_RAW: MtRaw = { playerMatch: 0, onCourt: 5, p1Points: 0, p2Points: 0, p1
 const MG_ROUND: MgRaw = {
     scene: MG.SCENE_PLAY_ROUND,
     gameMode: MG.GAME_MODE_STROKE,
-    round: { courseIndex: 0, hole: 0, par: 4, playerCount: 1, currentPlayer: 0, players: [{ character: 9, isComputer: false, strokes: 0, ball: [2112512, -413696, 7205888], holeStatus: 0 }],
-        shot: { player: 0, heading: 0 },
+    round: { courseIndex: 0, hole: 0, par: 4, playerCount: 1, currentPlayer: 0, players: [{ character: 9, isComputer: false, strokes: 0, ball: [2112512, -413696, 7205888], holeStatus: 0, holes: Array.from({ length: 18 }, () => 0), lie: MG.SURFACE_TEE_UP }],
+        shot: { player: 0, heading: 0, clubSlot: 0 },
         cupSlot: 0,
+        pars: Array.from({ length: 18 }, () => 4),
+        firstHole: 0,
+        windSpeed: 0,
+        club: MG.CLUB_TYPE_DRIVER,
     },
 };
 

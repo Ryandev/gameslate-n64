@@ -13,7 +13,10 @@
     "course/hole_setup.h",
     "course/hole_loader.h",
     "course/terrain.h",
-    "course/hole_triangles.h"
+    "course/hole_triangles.h",
+    "shot/club.h",
+    "course/surface.h",
+    "course/hole_conditions.h"
   ],
   "clang": {
     "args": [
@@ -50,7 +53,8 @@
     "g_Players",
     "g_CourseRecords",
     "g_CurrentShot",
-    "g_HoleSetup"
+    "g_HoleSetup",
+    "g_Clubs"
   ],
   "offsets": [
     "GameState.step",
@@ -79,7 +83,14 @@
     "HoleSetup.teePosition",
     "HoleSetup.nextCupIndex",
     "HolePoints.cupPositions",
-    "HolePoints.teePositions"
+    "HolePoints.teePositions",
+    "GameState.holeSelection",
+    "Player.ballSurface",
+    "Player.clubs",
+    "HoleSetup.conditions.windSpeed",
+    "CurrentShot.clubSlot",
+    "Club.type",
+    "Club.distance"
   ],
   "sizes": [
     "GameState",
@@ -90,13 +101,16 @@
     "RingShotHole",
     "CurrentShot",
     "HoleSetup",
-    "HolePoints"
+    "HolePoints",
+    "Club",
+    "ClubIndex16"
   ],
   "expectSizes": {
     "PlayerHole": "0x2",
     "RingShotHole": "0x2",
     "HoleSetup": "0x34",
-    "HolePoints": "0x120"
+    "HolePoints": "0x120",
+    "ClubIndex16": "0x2"
   },
   "constants": {
     "SCENE_PLAY_HOLE": "SCENE_PLAY_HOLE",
@@ -171,7 +185,59 @@
     "PLAYER_STATE_BALL_IN_FLIGHT": "PLAYER_STATE_BALL_IN_FLIGHT",
     "HOLE_STATUS_HOLED_OUT": "HOLE_STATUS_HOLED_OUT",
     "HOLE_STATUS_NEWLY_OUT": "HOLE_STATUS_NEWLY_OUT",
-    "HOLE_STATUS_OUT": "HOLE_STATUS_OUT"
+    "HOLE_STATUS_OUT": "HOLE_STATUS_OUT",
+    "HOLE_SELECTION_ALL": "HOLE_SELECTION_ALL",
+    "HOLE_SELECTION_BACK_NINE": "HOLE_SELECTION_BACK_NINE",
+    "HOLE_SELECTION_FRONT_NINE": "HOLE_SELECTION_FRONT_NINE",
+    "HOLES_PER_NINE": "HOLES_PER_NINE",
+    "PAR_THREE": "PAR_THREE",
+    "PAR_FIVE": "PAR_FIVE",
+    "CLUB_SLOT_COUNT": "CLUB_SLOT_COUNT",
+    "CLUB_COUNT": "CLUB_COUNT",
+    "WIND_SPEED_UNIT": "WIND_SPEED_UNIT",
+    "RANDOM_WIND_STEP_MASK": "RANDOM_WIND_STEP_MASK",
+    "SURFACE_OUT_OF_BOUNDS": "SURFACE_OUT_OF_BOUNDS",
+    "SURFACE_FAIRWAY": "SURFACE_FAIRWAY",
+    "SURFACE_ROUGH": "SURFACE_ROUGH",
+    "SURFACE_BUNKER": "SURFACE_BUNKER",
+    "SURFACE_GREEN": "SURFACE_GREEN",
+    "SURFACE_WATER_HAZARD": "SURFACE_WATER_HAZARD",
+    "SURFACE_CART_WAY": "SURFACE_CART_WAY",
+    "SURFACE_TEE_GROUND": "SURFACE_TEE_GROUND",
+    "SURFACE_ROCK": "SURFACE_ROCK",
+    "SURFACE_GREEN_EDGE": "SURFACE_GREEN_EDGE",
+    "SURFACE_SEMI_ROUGH": "SURFACE_SEMI_ROUGH",
+    "SURFACE_BARE_GROUND": "SURFACE_BARE_GROUND",
+    "SURFACE_DEEP_ROUGH": "SURFACE_DEEP_ROUGH",
+    "SURFACE_NO_DROP_GROUND": "SURFACE_NO_DROP_GROUND",
+    "SURFACE_WASTE_AREA": "SURFACE_WASTE_AREA",
+    "SURFACE_UNNAMED_ROCK": "SURFACE_UNNAMED_ROCK",
+    "SURFACE_BUNKER_FAIR_LIE": "SURFACE_BUNKER_FAIR_LIE",
+    "SURFACE_BUNKER_POOR_LIE": "SURFACE_BUNKER_POOR_LIE",
+    "SURFACE_BUNKER_UNUSED_LIE": "SURFACE_BUNKER_UNUSED_LIE",
+    "SURFACE_FAIRWAY_FAIR_LIE": "SURFACE_FAIRWAY_FAIR_LIE",
+    "SURFACE_FAIRWAY_POOR_LIE": "SURFACE_FAIRWAY_POOR_LIE",
+    "SURFACE_ROUGH_POOR_LIE": "SURFACE_ROUGH_POOR_LIE",
+    "SURFACE_OUT_OF_COURSE": "SURFACE_OUT_OF_COURSE",
+    "SURFACE_TEE_UP": "SURFACE_TEE_UP",
+    "SURFACE_MINI_GOLF_GREEN": "SURFACE_MINI_GOLF_GREEN",
+    "SURFACE_MINI_GOLF_FAIRWAY": "SURFACE_MINI_GOLF_FAIRWAY",
+    "SURFACE_MINI_GOLF_CART_WAY": "SURFACE_MINI_GOLF_CART_WAY",
+    "SURFACE_COUNT": "SURFACE_COUNT",
+    "CLUB_TYPE_DRIVER": "CLUB_TYPE_DRIVER",
+    "CLUB_TYPE_THREE_WOOD": "CLUB_TYPE_THREE_WOOD",
+    "CLUB_TYPE_FOUR_WOOD": "CLUB_TYPE_FOUR_WOOD",
+    "CLUB_TYPE_TWO_IRON": "CLUB_TYPE_TWO_IRON",
+    "CLUB_TYPE_THREE_IRON": "CLUB_TYPE_THREE_IRON",
+    "CLUB_TYPE_FOUR_IRON": "CLUB_TYPE_FOUR_IRON",
+    "CLUB_TYPE_FIVE_IRON": "CLUB_TYPE_FIVE_IRON",
+    "CLUB_TYPE_SIX_IRON": "CLUB_TYPE_SIX_IRON",
+    "CLUB_TYPE_SEVEN_IRON": "CLUB_TYPE_SEVEN_IRON",
+    "CLUB_TYPE_EIGHT_IRON": "CLUB_TYPE_EIGHT_IRON",
+    "CLUB_TYPE_NINE_IRON": "CLUB_TYPE_NINE_IRON",
+    "CLUB_TYPE_PITCHING_WEDGE": "CLUB_TYPE_PITCHING_WEDGE",
+    "CLUB_TYPE_SAND_WEDGE": "CLUB_TYPE_SAND_WEDGE",
+    "CLUB_TYPE_PUTTER": "CLUB_TYPE_PUTTER"
   },
   "statics": {
     "f_RingShotHoles": {

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { Bytes, isPinHidden } from '@gameslate/sdk';
+import { isPinHidden, type GameState } from '@gameslate/sdk';
 import type { GameMemory } from '@gameslate/sdk/plugin';
 import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
@@ -8,9 +8,31 @@ import { courseRecordIndex } from './data.js';
 import { mgPack } from './pack.js';
 import { mgSource, mgState, type MgPlayer, type MgRaw, type MgRound } from './source.js';
 import { console64 } from '../fake-console.js';
+import { rdramMemory as sharedRdramMemory } from '../rdram-memory.js';
 
-const MARIO: MgPlayer = { character: 9, isComputer: false, strokes: 2, ball: [2000000, -300000, 5000000], holeStatus: C.HOLE_STATUS_PLAYING };
-const CPU_YOSHI: MgPlayer = { character: 10, isComputer: true, strokes: 3, ball: [2100000, -310000, 4000000], holeStatus: C.HOLE_STATUS_PLAYING };
+/* the holes a golfer hasn't finished, as the round's start clears them */
+const UNPLAYED: number[] = Array.from({ length: C.COURSE_HOLE_COUNT }, () => 0);
+const cardOf = (...strokes: number[]) => [...strokes, ...UNPLAYED.slice(strokes.length)];
+const MARIO: MgPlayer = {
+    character: 9,
+    isComputer: false,
+    strokes: 2,
+    ball: [2000000, -300000, 5000000],
+    holeStatus: C.HOLE_STATUS_PLAYING,
+    holes: cardOf(4, 6, 3),
+    lie: C.SURFACE_FAIRWAY,
+};
+const CPU_YOSHI: MgPlayer = {
+    character: 10,
+    isComputer: true,
+    strokes: 3,
+    ball: [2100000, -310000, 4000000],
+    holeStatus: C.HOLE_STATUS_PLAYING,
+    holes: cardOf(5, 5, 2),
+    lie: C.SURFACE_ROUGH,
+};
+/* Koopa Park's pars as a test sets them: par 72 */
+const KOOPA_PARS = [4, 4, 3, 3, 5, 4, 4, 3, 5, 4, 4, 3, 5, 4, 4, 3, 5, 5];
 const KOOPA_4TH: MgRound = {
     courseIndex: 1,
     hole: 3,
@@ -19,8 +41,13 @@ const KOOPA_4TH: MgRound = {
     currentPlayer: 0,
     players: [MARIO, CPU_YOSHI],
     /* a quarter turn: heading +z */
-    shot: { player: 0, heading: C.BINARY_ANGLE_TURN / 4 },
+    shot: { player: 0, heading: C.BINARY_ANGLE_TURN / 4, clubSlot: 0 },
     cupSlot: 1,
+    pars: KOOPA_PARS,
+    firstHole: 0,
+    /* 24 steps of WIND_SPEED_STEP: 8 m on the HUD */
+    windSpeed: 240000,
+    club: C.CLUB_TYPE_FIVE_IRON,
 };
 const ROUND: MgRaw = { scene: C.SCENE_PLAY_ROUND, gameMode: C.GAME_MODE_STROKE, round: KOOPA_4TH };
 const round = (r: Partial<MgRound>): MgRaw => ({ ...ROUND, round: { ...KOOPA_4TH, ...r } });
@@ -61,15 +88,15 @@ describe('Mario Golf', () => {
     });
 
     it('has no hole or par on the driving range', () => {
-        const state = mgState({ ...round({ courseIndex: 12, hole: null, par: null, cupSlot: null }), gameMode: C.GAME_MODE_TRAINING }, 0);
+        const state = mgState({ ...round({ courseIndex: 12, hole: null, par: null, pars: null, cupSlot: null, windSpeed: 0 }), gameMode: C.GAME_MODE_TRAINING }, 0);
         expect(state).toMatchObject({ locationId: 'driving-range', variant: 'training' });
-        expect(state.counters).toEqual({ strokes: 2, players: 2 });
+        expect(state.counters).toEqual({ strokes: 2, players: 2, wind: 0, lie: C.SURFACE_FAIRWAY, club: C.CLUB_TYPE_FIVE_IRON });
         expect(mgPack.describeState?.(state)?.[0]).toBe('playing Driving range (Training)');
     });
 
     it("puts the golfer whose turn it is at their ball, heading their shot's way, on the hole's layer", () => {
         expect(mgState(ROUND, 0).position).toEqual({ x: 2000000, y: 300000, z: 5000000, roomId: 3, headingDeg: 90 });
-        expect(mgState(round({ shot: { player: 0, heading: -C.BINARY_ANGLE_TURN / 8 } }), 0).position?.headingDeg).toBe(-45);
+        expect(mgState(round({ shot: { player: 0, heading: -C.BINARY_ANGLE_TURN / 8, clubSlot: 0 } }), 0).position?.headingDeg).toBe(-45);
     });
 
     it("shows the other golfers' balls, and no cup as a character", () => {
@@ -111,13 +138,13 @@ describe('Mario Golf', () => {
     });
 
     it("shows the golfer whose turn it is as a ball until their shot is set up", () => {
-        const state = mgState(round({ currentPlayer: 1, shot: { player: 0, heading: 0 } }), 0);
+        const state = mgState(round({ currentPlayer: 1, shot: { player: 0, heading: 0, clubSlot: 0 }, club: null }), 0);
         expect(state.position).toBeNull();
         expect(state.enemies?.map(e => e.label)).toEqual(["Mario's ball", "Yoshi's ball"]);
     });
 
     it("puts the driving range's balls on its one hole, with no cup", () => {
-        const state = mgState({ ...round({ courseIndex: 12, hole: null, par: null, cupSlot: null }), gameMode: C.GAME_MODE_TRAINING }, 0);
+        const state = mgState({ ...round({ courseIndex: 12, hole: null, par: null, pars: null, cupSlot: null }), gameMode: C.GAME_MODE_TRAINING }, 0);
         expect(state.position?.roomId).toBe(0);
         expect(state.counters?.['cupPosition']).toBeUndefined();
     });
@@ -160,12 +187,14 @@ describe('Mario Golf', () => {
         expect(mgPack.describeState?.(mgState(ROUND, 0))).toEqual([
             'playing Koopa Park (Stroke play), hole 4, par 3',
             'Mario has taken 2 strokes on this hole',
+            'the ball lies: fairway, 5 iron in hand; wind 8 m',
+            'score card (strokes by hole) 1: 4, 2: 6, 3: 3; 13 strokes, 2 over par',
             '2 golfers in the round',
         ]);
         expect(mgPack.describeState?.(mgState(round({ currentPlayer: 1, players: [MARIO, { ...CPU_YOSHI, strokes: 1 }] }), 0))?.[1]).toBe(
             'Yoshi (computer) has taken 1 stroke on this hole',
         );
-        expect(mgPack.describeState?.(mgState(round({ playerCount: 1, players: [MARIO] }), 0))).toHaveLength(2);
+        expect(mgPack.describeState?.(mgState(round({ playerCount: 1, players: [MARIO] }), 0))).toHaveLength(4);
         /* a round always reads whose turn it is: one without is a broken state, not "no golfer" */
         const { inventory: _, ...unread } = mgState(ROUND, 0);
         expect(() => mgPack.describeState?.(unread)).toThrow(/golfer on the tee read/);
@@ -175,6 +204,83 @@ describe('Mario Golf', () => {
         const state = mgState(ROUND, 0);
         expect(() => mgPack.describeState?.({ ...state, inventory: [] })).toThrow(/golfer on the tee/);
         expect(() => mgPack.describeState?.({ ...state, variant: 'croquet' })).toThrow(/croquet is not a Mario Golf mode/);
+    });
+
+    const card = (state: GameState) => Object.fromEntries(Object.entries(state.counters ?? {}).filter(([id]) => /^(hole\d+Strokes|roundStrokes|roundToPar)$/.test(id)));
+
+    it.each<[string, Partial<MgRound>, Record<string, number>]>([
+        ['the holes before this one while it is played', {}, { hole1Strokes: 4, hole2Strokes: 6, hole3Strokes: 3, roundStrokes: 13, roundToPar: 2 }],
+        [
+            'this hole too once the golfer has holed out',
+            { players: [{ ...MARIO, holeStatus: C.HOLE_STATUS_HOLED_OUT, holes: cardOf(4, 6, 3, 2) }, CPU_YOSHI] },
+            { hole1Strokes: 4, hole2Strokes: 6, hole3Strokes: 3, hole4Strokes: 2, roundStrokes: 15, roundToPar: 1 },
+        ],
+        ['nothing but an even total on the first hole', { hole: 0 }, { roundStrokes: 0, roundToPar: 0 }],
+        ['from the 10th on the back nine', { firstHole: 9, hole: 11, players: [{ ...MARIO, holes: [...UNPLAYED.slice(0, 9), 3, 4] }] }, { hole10Strokes: 3, hole11Strokes: 4, roundStrokes: 7, roundToPar: -1 }],
+    ])('keeps a score card of %s', (_, r, expected) => {
+        expect(card(mgState(round({ playerCount: r.players?.length ?? 2, ...r }), 0))).toEqual(expected);
+    });
+
+    it.each([
+        ['stroke play', C.GAME_MODE_STROKE, true],
+        ['an unrecorded stroke round', C.GAME_MODE_UNRECORDED_STROKE, true],
+        ['a tournament', C.GAME_MODE_TOURNAMENT, true],
+        ['speed golf', C.GAME_MODE_SPEED_GOLF, true],
+        ['a match game, whose holes carry handicaps', C.GAME_MODE_MATCH_GAME, false],
+        ['get character, a match', C.GAME_MODE_GET_CHARACTER, false],
+        ['a skins match, whose holes hold skins', C.GAME_MODE_SKINS_MATCH, false],
+        ['club slots, skins too', C.GAME_MODE_CLUB_SLOTS, false],
+        ['training', C.GAME_MODE_TRAINING, false],
+        ['Ring Shot', C.GAME_MODE_RING_SHOT, false],
+    ])('keeps a score card in %s: %s', (_, gameMode, kept) => {
+        expect(mgState({ ...ROUND, gameMode }, 0).counters?.['roundStrokes'] !== undefined).toBe(kept);
+    });
+
+    it('shows the score card, the shot and the wind in the panels', () => {
+        const layouts = new Map(mgPack.catalogue.inventoryLayouts.map(l => [l.id, l]));
+        expect(layouts.get('hole')).toMatchObject({ kind: 'counters', counters: ['hole', 'par', 'strokes', 'wind'] });
+        expect(layouts.get('shot')).toMatchObject({ kind: 'counters', title: 'This shot', counters: ['lie', 'club'], hideMissing: true });
+        expect(layouts.get('card')).toMatchObject({ kind: 'counters', title: 'Score card', hideMissing: true });
+        const counters = new Map(mgPack.catalogue.counters.map(c => [c.id, c]));
+        expect(counters.get('hole17Strokes')?.label).toBe('Hole 17');
+        expect(counters.get('lie')?.display?.[String(C.SURFACE_ROUGH_POOR_LIE)]).toBe('Rough (deep in the grass)');
+        expect(counters.get('lie')?.display?.[String(C.SURFACE_TEE_UP)]).toBe('Teed up');
+        expect(counters.get('club')?.display?.[String(C.CLUB_TYPE_TWO_IRON)]).toBe('2 iron');
+        /* every Surface and ClubType the decomp names has a name */
+        expect(Object.keys(counters.get('lie')?.display ?? {})).toHaveLength(C.SURFACE_COUNT);
+        expect(Object.keys(counters.get('club')?.display ?? {})).toHaveLength(C.CLUB_TYPE_PUTTER + 1);
+    });
+
+    it.each([
+        [0, 0],
+        [240000, 8],
+        [470000, 16],
+        [630000, 21],
+    ])('reads wind speed %i as %i m, as the HUD rounds it', (windSpeed, wind) => {
+        expect(mgState(round({ windSpeed }), 0).counters?.['wind']).toBe(wind);
+    });
+
+    it("shows the golfer's lie, and the club only once the shot is theirs", () => {
+        expect(mgState(ROUND, 0).counters).toMatchObject({ lie: C.SURFACE_FAIRWAY, club: C.CLUB_TYPE_FIVE_IRON });
+        const yoshis = mgState(round({ currentPlayer: 1, shot: { player: 0, heading: 0, clubSlot: 0 }, club: null }), 0).counters;
+        expect(yoshis?.['lie']).toBe(C.SURFACE_ROUGH);
+        expect(yoshis).not.toHaveProperty('club');
+        expect(mgPack.describeState?.(mgState(round({ currentPlayer: 1, shot: { player: 0, heading: 0, clubSlot: 0 }, club: null }), 0))?.[2]).toBe('the ball lies: rough; wind 8 m');
+    });
+
+    it.each([
+        ['a finished hole with no strokes', round({ players: [{ ...MARIO, holes: cardOf(4, 0, 3) }] }), /0 strokes on hole 2, par 4/],
+        ['a finished hole past the stroke limit', round({ players: [{ ...MARIO, holes: cardOf(4, 13, 3) }] }), /13 strokes on hole 2, par 4/],
+        ['a par past the course pars', round({ pars: [4, 6, ...KOOPA_PARS.slice(2)] }), /hole 2 has par 6/],
+        ['a hole before the round starts', round({ firstHole: 9 }), /hole 4, before the round's first, 10/],
+        ['strokes past the count', round({ players: [{ ...MARIO, strokes: 100 }] }), /taken 100 strokes/],
+        ['negative strokes', round({ players: [{ ...MARIO, strokes: -1 }] }), /taken -1 strokes/],
+        ['a surface past the enum', round({ players: [{ ...MARIO, lie: C.SURFACE_COUNT }] }), /surface 27/],
+        ['a wind between steps', round({ windSpeed: 245000 }), /wind speed is 245000/],
+        ['a wind past the strongest', round({ windSpeed: 640000 }), /wind speed is 640000/],
+        ['a negative wind', round({ windSpeed: -10000 }), /wind speed is -10000/],
+    ])('refuses %s', (_, raw, message) => {
+        expect(() => mgState({ ...raw, round: raw.round && { ...raw.round, playerCount: raw.round.players.length } }, 0)).toThrow(message);
     });
 });
 
@@ -231,12 +337,65 @@ describe("Mario Golf's console", () => {
         expect(poll(c)?.counters?.['cupPosition']).toBe(4);
     });
 
+    const holeAt = (i: number, hole: number) => player(i) + O['Player.holes'] + hole * SIZES.PlayerHole + O['PlayerHole.strokeCount'];
+    const bagSlotAt = (i: number, slot: number) => player(i) + O['Player.clubs'] + slot * SIZES.ClubIndex16;
+    const clubTypeAt = (club: number) => S.g_Clubs + club * SIZES.Club + O['Club.type'];
+    /* a tournament on Koopa Park's back nine, on the 12th, golfer 1 setting up a shot from bag slot 3 */
+    function backNine() {
+        const c = inRound(C.GAME_MODE_TOURNAMENT, 1, 11, 1);
+        c.write(g + O['GameState.holeSelection'], 4, C.HOLE_SELECTION_BACK_NINE);
+        KOOPA_PARS.forEach((par, hole) => c.write(parAt(1, hole), 1, par));
+        c.write(holeAt(0, 9), 1, 5);
+        c.write(holeAt(0, 10), 1, 3);
+        /* a stale 9th from no round of this one: the back nine's card starts at the 10th */
+        c.write(holeAt(0, 8), 1, 7);
+        c.write(player(0) + O['Player.ballSurface'], 1, C.SURFACE_BUNKER_FAIR_LIE);
+        c.write(S.g_HoleSetup + O['HoleSetup.conditions.windSpeed'], 4, 470000);
+        c.write(S.g_CurrentShot + O['CurrentShot.clubSlot'], 4, 3);
+        /* Luigi's set is the fifth: his 2 iron is club 4 × 14 + 3 */
+        c.write(bagSlotAt(0, 3), 2, 4 * 14 + 3);
+        c.write(clubTypeAt(4 * 14 + 3), 2, C.CLUB_TYPE_TWO_IRON);
+        return c;
+    }
+
+    it("reads the score card, the lie, the wind and the club at the decomp's addresses", () => {
+        expect(poll(backNine())?.counters).toEqual({
+            hole: 12,
+            par: 3,
+            strokes: 0,
+            players: 1,
+            cupPosition: 4,
+            wind: 16,
+            lie: C.SURFACE_BUNKER_FAIR_LIE,
+            club: C.CLUB_TYPE_TWO_IRON,
+            hole10Strokes: 5,
+            hole11Strokes: 3,
+            roundStrokes: 8,
+            roundToPar: 0,
+        });
+    });
+
+    it.each([
+        ['a bag slot past the sixteen', (c: ReturnType<typeof console64>) => c.write(S.g_CurrentShot + O['CurrentShot.clubSlot'], 4, 16), /bag slot 16/],
+        ['an empty bag slot', (c: ReturnType<typeof console64>) => c.write(bagSlotAt(0, 3), 2, -1), /holds club -1/],
+        ['a club past the sets', (c: ReturnType<typeof console64>) => c.write(bagSlotAt(0, 3), 2, C.CLUB_COUNT), new RegExp(`holds club ${C.CLUB_COUNT}`)],
+        ['a club type past the enum', (c: ReturnType<typeof console64>) => c.write(clubTypeAt(4 * 14 + 3), 2, 14), /type 14/],
+        ['a hole selection past the enum', (c: ReturnType<typeof console64>) => c.write(g + O['GameState.holeSelection'], 4, 1), /hole selection 1/],
+        ['a turn past the golfers', (c: ReturnType<typeof console64>) => c.write(g + O['GameState.currentPlayerIndex'], 4, 1), /player 1 of 1/],
+    ])('refuses %s', (_, spoil, message) => {
+        const c = backNine();
+        spoil(c);
+        expect(() => poll(c)).toThrow(message);
+    });
+
     it("reads a mini-golf hole's par from its shared record", () => {
         /* Peach's Castle (2) is course 10, kept in record 7 with the other Peach's Castle rounds */
         const c = inRound(C.GAME_MODE_STROKE, 10, 2, 1);
-        c.write(parAt(7, 2), 1, 3);
+        [0, 1, 2].forEach(hole => c.write(parAt(7, hole), 1, 3));
         c.write(parAt(10, 2), 1, 9);
-        expect(poll(c)).toMatchObject({ locationId: 'peachs-castle-2', counters: { hole: 3, par: 3 } });
+        /* the card's first two holes, two strokes each, against the same record's pars */
+        [0, 1].forEach(hole => c.write(holeAt(0, hole), 1, 2));
+        expect(poll(c)).toMatchObject({ locationId: 'peachs-castle-2', counters: { hole: 3, par: 3, roundStrokes: 4, roundToPar: -2 } });
     });
 
     it("reads Ring Shot's stage as the course hole the game's table maps it to", () => {
@@ -252,7 +411,8 @@ describe("Mario Golf's console", () => {
 
     it('reads no hole on the driving range, whatever holeIndex holds', () => {
         const c = inRound(C.GAME_MODE_TRAINING, 12, 40, 1);
-        expect(poll(c)?.counters).toEqual({ strokes: 0, players: 1 });
+        /* zeroed memory: no wind, the ball out of bounds, the first bag slot's club (g_Clubs[0], a driver) */
+        expect(poll(c)?.counters).toEqual({ strokes: 0, players: 1, wind: 0, lie: C.SURFACE_OUT_OF_BOUNDS, club: C.CLUB_TYPE_DRIVER });
     });
 
     it("reads the menus while the course select steps the hole past its ends", () => {
@@ -280,21 +440,7 @@ describe("Mario Golf's console", () => {
 /* A blank-movie boot's snapshots (BizHawk 2.9.1, Start at frame 600), as `gameslate drive tas` files them */
 const SNAPSHOTS = process.env.MG64_SNAPSHOTS;
 
-function rdramMemory(bytes: Uint8Array): GameMemory {
-    const at = (guest: number) => guest & 0x1fffffff;
-    return {
-        buildId: 'NMFE.0',
-        commandLine: [],
-        moduleBase: 0n,
-        read: (address, n) => {
-            const i = at(Number(address));
-            return i + n <= bytes.length ? new Bytes(bytes.slice(i, i + n)) : null;
-        },
-        isValidRange: (address, n) => at(Number(address)) + n <= bytes.length,
-        resolveSymbol: () => null,
-        refreshMappings: () => {},
-    };
-}
+const rdramMemory = (bytes: Uint8Array) => sharedRdramMemory(bytes, 'NMFE.0');
 
 describe.skipIf(!SNAPSHOTS)("Mario Golf's boot, from snapshots", () => {
     const frames = SNAPSHOTS ? fs.readdirSync(SNAPSHOTS).filter(f => fs.existsSync(path.join(SNAPSHOTS, f, 'rdram.bin'))) : [];
@@ -328,5 +474,52 @@ describe.skipIf(!SNAPSHOTS)("Mario Golf's boot, from snapshots", () => {
             expect(stages.every(s => s.record === course && s.hole < C.COURSE_HOLE_COUNT)).toBe(true);
             expect(new Set(stages.map(s => s.hole)).size).toBe(C.RING_SHOT_HOLE_COUNT);
         }
+    });
+});
+
+/*
+ * A tournament's first two holes on Toad Highlands from an empty save (BizHawk 2.9.1, `gameslate drive attract
+ * <rom> 16500 --every 120 --steps-file verify/mario-golf-tournament.steps`): Plum swings blind every 13 s, takes
+ * 12 strokes on the 1st (par 4, put out by the stroke limit at frame 12513) and 3 on the 2nd. Each row is what
+ * the frame's screen.png shows: the stroke count and the to-par beside her face, the wind, the club (1W 208Y,
+ * 2I 165Y) and the lie.
+ */
+const ROUND_SNAPSHOTS = process.env.MG64_ROUND_SNAPSHOTS;
+
+describe.skipIf(!ROUND_SNAPSHOTS)("Mario Golf's tournament, from snapshots", () => {
+    const ram = (frame: string) => new Uint8Array(fs.readFileSync(path.join(ROUND_SNAPSHOTS ?? '', frame, 'rdram.bin')));
+    const read = (frame: string) => mgSource.createSession(rdramMemory(ram(frame)))?.poll();
+    const club = (memory: GameMemory) => {
+        const at = (address: number, n: number) => memory.read(BigInt(address), n);
+        const slot = at(S.g_CurrentShot + O['CurrentShot.clubSlot'], 4)?.readInt32BE(0) ?? -1;
+        const index = at(S.g_Players + O['Player.clubs'] + slot * SIZES.ClubIndex16, 2)?.readInt16BE(0) ?? -1;
+        return at(S.g_Clubs + index * SIZES.Club + O['Club.distance'], 2)?.readInt16BE(0);
+    };
+
+    it.each([
+        ['002760', { hole: 1, par: 4, strokes: 0, wind: 8, club: C.CLUB_TYPE_DRIVER, lie: C.SURFACE_TEE_UP, roundStrokes: 0, roundToPar: 0 }, 208],
+        ['005040', { hole: 1, strokes: 3, wind: 8, club: C.CLUB_TYPE_TWO_IRON, lie: C.SURFACE_ROUGH_POOR_LIE, roundStrokes: 0 }, 165],
+        ['010920', { hole: 1, strokes: 10, wind: 8, club: C.CLUB_TYPE_TWO_IRON, lie: C.SURFACE_DEEP_ROUGH, roundStrokes: 0 }, 165],
+        /* put out: the card takes the hole at once (the HUD's to-par still reads ±0 until the next hole) */
+        ['012513', { hole: 1, strokes: 12, lie: C.SURFACE_DEEP_ROUGH, hole1Strokes: 12, roundStrokes: 12, roundToPar: 8 }, 165],
+        ['014400', { hole: 2, par: 3, strokes: 1, wind: 9, club: C.CLUB_TYPE_TWO_IRON, hole1Strokes: 12, roundStrokes: 12, roundToPar: 8 }, 165],
+    ])('reads frame %s as its screen shows it', (frame, counters, yards) => {
+        const state = read(frame);
+        expect(state).toMatchObject({ phase: 'in_stage', locationId: 'toad-highlands', variant: 'tournament', inventory: ['golfer_plum'], counters });
+        expect(state?.counters).not.toHaveProperty('hole2Strokes');
+        expect(club(rdramMemory(ram(frame)))).toBe(yards);
+    });
+
+    it('reads every snapshot of the round, and the card only ever grows', () => {
+        const frames = fs.readdirSync(ROUND_SNAPSHOTS ?? '').filter(f => fs.existsSync(path.join(ROUND_SNAPSHOTS ?? '', f, 'rdram.bin'))).sort();
+        expect(frames.length).toBeGreaterThan(100);
+        let holes = 0;
+        for (const frame of frames) {
+            const counters = read(frame)?.counters ?? {};
+            const card = Object.keys(counters).filter(id => /^hole\d+Strokes$/.test(id)).length;
+            expect(card, frame).toBeGreaterThanOrEqual(holes);
+            holes = card;
+        }
+        expect(holes).toBe(1);
     });
 });
