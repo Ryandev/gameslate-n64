@@ -1,6 +1,6 @@
 import type { EnemyActor, GamePhase, GameState, Position3D } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
-import { ADDRESSES as A, DATA_RAM_END, DATA_RAM_START, MAP_COUNT, MAP_KIND, MAP_RECORD, OBJECT, OBJECT_TYPE, SAVE_SLOT, SAVE_SLOTS_WRITTEN, TREASURE_MODE_MAX, type MapRecord } from './addresses.js';
+import { ADDRESSES as A, DATA_RAM_END, DATA_RAM_START, GEMS_MAX, MAP_COUNT, MAP_KIND, MAP_RECORD, OBJECT, OBJECT_TYPE, SAVE_SLOT, SAVE_SLOTS_WRITTEN, SCORE_TENTHS_MAX, TREASURE_MODE_MAX, type MapRecord } from './addresses.js';
 import { countBits, GOLD_BOMBS_SET, TREASURES_PLACED, TREASURES_SET } from './collectibles.js';
 import { mapLocationId, TITLE_LOCATION } from './places.js';
 import { CLEARED, STAGE_NIBBLE, STAGE_TABLE_BYTES, STAGES, STAGES_CLEARED, stageIndex, stageResult } from './stages.js';
@@ -28,8 +28,6 @@ const BAR_START = 4;
 const BAR_LONGEST = 8;
 /* the bar's length before any game sets it: RAM as the boot clears it */
 const NO_BAR = 0;
-/* the HUD draws the score in five digits */
-const SCORE_MAX = 99999;
 /* the maps' vertices are s16: a position past them is off every map */
 const WORLD_LIMIT = 0x8000;
 const FULL_TURN_DEG = 360;
@@ -115,7 +113,8 @@ function stageProgress(nibbles: readonly number[]): { cleared: number[]; counter
 function hudCounters(raw: BhRaw): Record<string, number> {
     if (raw.healthMax < BAR_START || raw.healthMax > BAR_LONGEST || raw.health > raw.healthMax) throw new Error(`health ${raw.health} of ${raw.healthMax} isn't a health bar`);
     if (raw.bombs + HUD_BASE > LEVEL_MAX || raw.fire + HUD_BASE > LEVEL_MAX) throw new Error(`bombs ${raw.bombs} and fire ${raw.fire} are past the HUD's ${LEVEL_MAX}`);
-    if (raw.scoreTenths * SCORE_UNIT > SCORE_MAX) throw new Error(`score ${raw.scoreTenths * SCORE_UNIT} is past the HUD's five digits`);
+    if (raw.scoreTenths > SCORE_TENTHS_MAX) throw new Error(`score ${raw.scoreTenths * SCORE_UNIT} is past the game's ${SCORE_TENTHS_MAX * SCORE_UNIT}`);
+    if (raw.gems > GEMS_MAX) throw new Error(`gems ${raw.gems} are past ${GEMS_MAX}: the game takes 200 off at 200`);
     return {
         health: raw.health,
         healthMax: raw.healthMax,

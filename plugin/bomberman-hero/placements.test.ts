@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { AssetOutputSchema, evaluate, type GameState } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { ADDRESSES as A, CAMERA, CODE_RAM_TO_ROM, DATA_RAM_TO_ROM, MAP_KIND, MAP_RECORD, OBJECT, OBJECT_TYPE, PICKUP_SWITCH, PLACEMENT } from './addresses.js';
+import { ADDRESSES as A, CAMERA, CODE_RAM_TO_ROM, DATA_RAM_TO_ROM, MAP_KIND, MAP_RECORD, OBJECT, OBJECT_INFO, OBJECT_TYPE, PICKUP_SWITCH, PLACEMENT } from './addresses.js';
 import { bmhExtractor } from './assets.js';
 import { codeEffects } from '../mips.js';
 import { GOLD_BOMBS_SET, TREASURES_PLACED, TREASURES_SET } from './collectibles.js';
@@ -137,6 +137,8 @@ const SAME_PLACE = 1;
 /* a case is a few dozen instructions; the gem case's walk passes its first three branches (the +1/+5 split, the under-200 and the bar's arms) */
 const CASE_LIMIT = 120;
 const GEM_CASE_BRANCHES = 3;
+/* the robot dispenser on planet 1's first stage (OBJ_E_ROBO): placed, never moving, not an enemy */
+const ROBOT_DISPENSER = 0x187;
 
 describe.runIf(ROM_PATH)("the player's ROM", () => {
     const rom = () => readRom(romFile(new Uint8Array(fs.readFileSync(ROM_PATH ?? ''))));
@@ -167,6 +169,21 @@ describe.runIf(ROM_PATH)("the player's ROM", () => {
         /* each other pinned type has a case of its own */
         const others = [P.extraBomb, P.fire, P.heart, P.fullHeart, P.gem, P.extraLife].map(caseOf);
         expect(new Set(others).size).toBe(others.length);
+    });
+
+    it("gives each enemy type the type table's marks of an enemy, and each pinned pickup its collect mark (OBJECT_INFO)", () => {
+        const { view } = rom();
+        /* each mark as zero or not: the values are the game's */
+        const marks = (type: number) => {
+            const at = OBJECT_INFO.table - DATA_RAM_TO_ROM + type * OBJECT_INFO.size;
+            const set = (k: number) => view.getUint8(at + k) !== 0;
+            return { flags: set(OBJECT_INFO.flags), target: set(OBJECT_INFO.target), collect: set(OBJECT_INFO.collect), score: set(OBJECT_INFO.score) };
+        };
+        /* a creature, a target of the homing bomb, hurts on touch, scores when killed */
+        for (const type of OBJECT_TYPE.enemies) expect(marks(type), `0x${type.toString(16)}`).toEqual({ flags: false, target: true, collect: false, score: true });
+        for (const type of [OBJECT_TYPE.goldBomb, ...OBJECT_TYPE.treasures, ...Object.values(OBJECT_TYPE.pickups)]) expect(marks(type), `0x${type.toString(16)}`).toMatchObject({ target: false, collect: true });
+        /* the robot dispenser on planet 1's first stage, left out: no target */
+        expect(marks(ROBOT_DISPENSER).target).toBe(false);
     });
 
     it.runIf(SNAPSHOTS)('finds each live pickup of the replay on a placement record of its type, bar the two listed', () => {
@@ -215,26 +232,28 @@ const RUNS: Readonly<Record<string, { snapshots: number; moving: Record<number, 
 const MOVED = 500;
 /* the frames whose screen showed a creature of the type where the camera puts its object */
 const SEEN: ReadonlyArray<[string, number]> = [
-    ['010000', 0x138],
-    ['022500', 0x7f], ['027500', 0x8c], ['057500', 0x136], ['060000', 0x136], ['080000', 0xbd], ['092500', 0x136], ['095000', 0xa2],
-    ['105000', 0xa2], ['132500', 0x8b], ['135000', 0x8b], ['137500', 0x8b], ['142500', 0x13a], ['160000', 0xba], ['162500', 0x88],
-    ['165000', 0x6f], ['182500', 0x89], ['185000', 0x89], ['190000', 0x89], ['195000', 0xbc], ['200000', 0xbc],
+    ['005000', 0xc8], ['010000', 0x138],
+    ['022500', 0x7f], ['025000', 0xc4], ['025000', 0xc5], ['027500', 0x8c], ['040000', 0xbe], ['057500', 0x136], ['060000', 0x136], ['072500', 0xb8],
+    ['080000', 0x96], ['080000', 0xbd], ['092500', 0x136], ['095000', 0xa2], ['100000', 0x122],
+    ['105000', 0xa2], ['115000', 0x171], ['132500', 0x8b], ['135000', 0x8b], ['137500', 0x8b], ['142500', 0x13a], ['152500', 0x94], ['157500', 0xc3],
+    ['160000', 0xba], ['162500', 0x88], ['165000', 0x6f], ['182500', 0x89], ['185000', 0x89], ['190000', 0x89], ['195000', 0xbc], ['200000', 0xbc],
+    ['200000', 0x8a], ['222500', 0xd4], ['225000', 0x167],
 ];
 /* world units: some types spawn a few units off their record (0xA2 5 above it), so nearer than this is still where it was placed */
 const OFF_RECORD = 10;
 /*
  * The screen's edges, as right and up over depth from the camera, with a quarter more for a body
  * that reaches past its object's point (0x138's base sits just below the frame at 10000, its dome
- * on the screen). 45° is assumed for the vertical field of view, at 4:3: the projection matrix
- * wasn't found (0x8016E158 follows the camera's pitch, not a field of view), and markers drawn at
- * 45° land on the player's feet and on the creatures in the screens of SEEN.
+ * on the screen). The field of view and aspect are the decomp's guPerspective call's (CAMERA).
  */
-const HALF_HEIGHT = Math.tan((22.5 * Math.PI) / 180);
-const IN_VIEW = { right: HALF_HEIGHT * (4 / 3) * 1.25, up: HALF_HEIGHT * 1.25 };
+const HALF_HEIGHT = Math.tan((CAMERA.fovYDeg / 2) * (Math.PI / 180));
+const BODY_MARGIN = 1.25;
+const IN_VIEW = { right: HALF_HEIGHT * CAMERA.aspect * BODY_MARGIN, up: HALF_HEIGHT * BODY_MARGIN };
 const inView = ([right, up]: [number, number]) => Math.abs(right) <= IN_VIEW.right && Math.abs(up) <= IN_VIEW.up;
 /* sightings in play and those off every placement record of their type, by type, across the replay's snapshots */
 const SIGHTINGS: Readonly<Record<number, [number, number]>> = {
-    0x6f: [3, 3], 0x7f: [8, 8], 0x88: [3, 3], 0x89: [14, 14], 0x8b: [8, 6], 0x8c: [7, 3], 0xa2: [14, 4], 0xba: [5, 5], 0xbc: [13, 11], 0xbd: [5, 5], 0x136: [6, 6], 0x138: [7, 7], 0x13a: [8, 8],
+    0x6f: [3, 3], 0x7f: [8, 8], 0x88: [3, 3], 0x89: [14, 14], 0x8a: [6, 5], 0x8b: [8, 6], 0x8c: [7, 3], 0x94: [6, 6], 0x96: [5, 5], 0xa2: [14, 4], 0xb8: [4, 4], 0xba: [5, 5], 0xbc: [13, 11],
+    0xbd: [5, 5], 0xbe: [5, 4], 0xc3: [5, 4], 0xc4: [2, 2], 0xc5: [3, 3], 0xc8: [2, 2], 0xd4: [3, 2], 0x122: [3, 3], 0x136: [6, 6], 0x138: [7, 7], 0x13a: [8, 8], 0x167: [8, 8], 0x171: [2, 2],
 };
 
 interface Live {
@@ -253,22 +272,27 @@ function liveObjects(view: DataView): Live[] {
     return out;
 }
 
+type Vec3 = [number, number, number];
+const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = (a: Vec3): Vec3 => {
+    const length = Math.hypot(...a);
+    return [a[0] / length, a[1] / length, a[2] / length];
+};
+const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
 /* where a point lies from the camera: x right and y up over the distance along its axis, or null behind it */
-function fromCamera(view: DataView, [x, y, z]: [number, number, number]): [number, number] | null {
+function fromCamera(view: DataView, [x, y, z]: Vec3): [number, number] | null {
     const f = (address: number) => view.getFloat32(address & RDRAM_MASK);
-    const eye = [f(CAMERA.eye), f(CAMERA.eye + 4), f(CAMERA.eye + 8)] as const;
-    const to = [f(CAMERA.lookAt) - eye[0], f(CAMERA.lookAt + 4) - eye[1], f(CAMERA.lookAt + 8) - eye[2]] as const;
-    const length = Math.hypot(...to);
-    const forward = to.map(v => v / length);
-    /* the right is forward × up (0, 1, 0); up is right × forward */
-    const r = [-(forward[2] ?? NaN), 0, forward[0] ?? NaN];
-    const rl = Math.hypot(...r);
-    const right = r.map(v => v / rl);
-    const up = [(right[1] ?? NaN) * (forward[2] ?? NaN) - (right[2] ?? NaN) * (forward[1] ?? NaN), (right[2] ?? NaN) * (forward[0] ?? NaN) - (right[0] ?? NaN) * (forward[2] ?? NaN), (right[0] ?? NaN) * (forward[1] ?? NaN) - (right[1] ?? NaN) * (forward[0] ?? NaN)];
-    const v = [x - eye[0], y - eye[1], z - eye[2]];
-    const dot = (a: number[]) => a.reduce((sum, k, i) => sum + k * (v[i] ?? NaN), 0);
-    const depth = dot(forward);
-    return depth > 0 ? [dot(right) / depth, dot(up) / depth] : null;
+    const triple = (address: number): Vec3 => [f(address), f(address + 4), f(address + 8)];
+    const eye = triple(CAMERA.eye);
+    const lookAt = triple(CAMERA.lookAt);
+    const forward = unit([lookAt[0] - eye[0], lookAt[1] - eye[1], lookAt[2] - eye[2]]);
+    /* as guLookAt builds it: the right is forward × the camera's up; up is right × forward */
+    const right = unit(cross(forward, triple(CAMERA.up)));
+    const up = cross(right, forward);
+    const v: Vec3 = [x - eye[0], y - eye[1], z - eye[2]];
+    const depth = dot(v, forward);
+    return depth > 0 ? [dot(v, right) / depth, dot(v, up) / depth] : null;
 }
 
 describe.runIf(ROM_PATH && SNAPSHOTS)('the enemy types in the replay', () => {

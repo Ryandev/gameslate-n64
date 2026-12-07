@@ -186,9 +186,14 @@ describe('Bomberman Hero', () => {
         });
     });
 
-    it("refuses a score past the HUD's five digits", () => {
+    it("refuses a score past the game's cap (Score_Update holds the tenths to 9999)", () => {
         expect(bhState({ ...RAW, scoreTenths: 9999 }, 0).counters?.score).toBe(99990);
-        expect(() => bhState({ ...RAW, scoreTenths: 10000 }, 0)).toThrow(/five digits/);
+        expect(() => bhState({ ...RAW, scoreTenths: 10000 }, 0)).toThrow(/past the game's 99990/);
+    });
+
+    it('refuses gems past 199: the pickup code takes 200 off once they reach 200', () => {
+        expect(bhState({ ...RAW, gems: 199 }, 0).counters?.gems).toBe(199);
+        expect(() => bhState({ ...RAW, gems: 200 }, 0)).toThrow(/gems 200 are past 199/);
     });
 
     /* TAS 8700S, frame 15000: 4 of 4, bombs 4 and fire 3 on the HUD, 57 gems, score 01350, on map
