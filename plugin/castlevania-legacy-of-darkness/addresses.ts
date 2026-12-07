@@ -220,6 +220,93 @@ export const GAME_STATE_MANAGER = {
     state: 0x24,
 } as const;
 
+/*
+ * The game's list of the enemies spawned in the room (`enemy_list` in the sister game's decomp,
+ * k64ret/cv64 `enemy_list.h`, facts only: an s32 count, then entries of a state and an actor
+ * pointer, compacted on removal). LoD's is laid out differently, so the sister game's shape scan
+ * found nothing (README); it was found from the code:
+ * - fliperama86/cvlod_recomp's symbol list (GPL-3.0, facts only) names `EnemyList_init` at
+ *   0x80045640. In the TAS's RAM it zeroes 0x308 bytes from 0x800F9120 (`lui`/`addiu` to that
+ *   address, `addiu` 0x308, then a call to the zeroing routine at 0x80000F30).
+ * - The next routine (0x80045668, the sister game's `EnemyList_addOrModifyEntry`) reads the s32 at
+ *   0x800F9120, refuses to add at 24 or more (`slti` 24), walks entries from 0x800F9124 in steps of
+ *   0x1C comparing its actor argument with the word at +0x18, keeps the state word's high 24 bits
+ *   and ors the new state into its low byte, stores the actor at +0x18 and counts one up. The one
+ *   after (0x80045740) walks the same entries for an actor and returns its entry.
+ * - The recomp's notes on the Art Tower knight (actor 0x20DD) say it sets "enemy-list state 0x03
+ *   when far and 0x23 when near": the knights' entries read 0x23 at TAS frame 46094.
+ * The states read across the TAS follow the sister game's flags (ALIVE 0x01, ACTIVE 0x02,
+ * ATTACKING 0x04, DYING 0x10): 0 for a skeleton still under Castle Wall's floor, invisible at its
+ * mark (23450 to 24150, frames where the screen shows the floor there), 3 for an enemy on screen,
+ * 7 for a bat diving at the player (24450 to 24750), 0x12 for the Forest's giant skeleton as it
+ * collapsed (19578, 19579) and 2 for a skeleton burning away (3285) and for Foggy Lake's boss after
+ * its fall (6565 to 6985). Only the alive bit (0x01) is shown.
+ */
+export const ENEMY_LIST = {
+    address: 0x800f9120,
+    /* s32, the entries in use, compacted at the front */
+    count: 0,
+    entries: 4,
+    entryBytes: 0x1c,
+    slots: 24,
+    /* the entry's u32 state, its low byte the flags above */
+    state: 0,
+    /* the entry's u32 actor pointer */
+    actor: 0x18,
+    alive: 0x01,
+} as const;
+
+/*
+ * Fields of an enemy's actor (the game's 0x74-byte object): its s16 object id at +0 (the
+ * recomp's `OBJ_ID`) and at +0x24 the pointer to the model it is drawn from (the sister game's
+ * `Actor.model`), whose position is at `PLAYER_MODEL.position` as the player's is. That position
+ * marked on BizHawk's screenshot lands at the enemy's feet or base (ENEMY_TYPES' frames).
+ */
+export const ENEMY_ACTOR = {
+    id: 0,
+    model: 0x24,
+    readBytes: 0x28,
+} as const;
+
+/*
+ * The enemy types shown, by the actor's object id, each one's alive entries projected onto
+ * BizHawk's screenshot in at least three frames and seen on the creature (its feet or base). The
+ * camera: the view matrix the game builds at 0x801CAE38 (the recomp's `gfx_build_cull_list`
+ * projects through it), a 52° vertical field of view (the f32 52 before the 4/3 aspect in each of
+ * the game's 11 perspective rows at 0x800AE568), 320 × 240. Frames from the TAS's enemy windows
+ * (README, Verification), the folder `CVLOD_ENEMY_SNAPSHOTS` names (`enemies.test.ts` pins them):
+ * - 0x20F0, Forest of Silence's hunched green creatures: 7590, 7650, 7710, 7770.
+ * - 0x20CE, the Villa's hounds: 31980 (state 0x0B, hit), 32040, 32100. Their three dormant entries
+ *   (state 0) sit by the gate with nothing there (31920); each turns 0x12 as its body falls.
+ * - 0x20E7, the figure on a cart in the Villa's maze: 35840, 35900, 36140 (it runs behind the
+ *   hedges in the rest).
+ * - 0x252, the Tower of Science's red laser boxes: 71400 (its beam on screen), 71520 and 71580
+ *   (the lock-on reticle on it).
+ * - 0x20E8, Tower of Execution's axe-carrying creatures: 86820, 86880, 86940 (hit at the mark).
+ * - 0x20DF, the Tower of Sorcery's green statues (state 0x103): 92520, 92580, 92820, the reticle on
+ *   them.
+ * - 0x20CC, Castle Wall's two dragons, whose necks come out of the tower: 22908 to 23450 (TAS
+ *   10360S, state 3), the mark where both necks join it; 0 from 23550, after they fell.
+ * - 0x20DD, Art Tower's two knights beside the statues: 45840 (state 3), 45870 and 45900 (0x23,
+ *   striking), both marks at their feet; 2 while they stand as statues (45780).
+ * The other ids the list held weren't seen alive on screen in three frames, so they aren't shown
+ * (README, Limitations): 0x20E4 (skeletons; the only alive entry in the TAS is off screen),
+ * 0x20AA (bats or flying heads: the marks float beside small flyers or 30 px off the creature at
+ * 20820, 24425 to 24545 and 83630 to 84050),
+ * 0x20EA, 0x20DE, Foggy Lake's boss 0x20D8 (alive only at its first frame, 2 through the fight),
+ * the giant skeleton 0x20E9 (one alive frame on screen, 18000), and 0x8000, 0x23A to 0x23E.
+ */
+export const ENEMY_TYPES: ReadonlyMap<number, string> = new Map([
+    [0x20f0, 'Enemy'],
+    [0x20ce, 'Hound'],
+    [0x20e7, 'Enemy'],
+    [0x252, 'Laser turret'],
+    [0x20e8, 'Enemy'],
+    [0x20df, 'Statue'],
+    [0x20cc, 'Dragon'],
+    [0x20dd, 'Knight'],
+]);
+
 /* Fields of the model `playerModel` points to (TAS 10360S). */
 export const PLAYER_MODEL = {
     /* f32 x, y, z (y up); the evidence is under `playerModel` */

@@ -1,6 +1,7 @@
 import type { GamePhase, GameState, Position3D } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { ADDRESSES as A, GAME_STATE_MANAGER as GSM, PLAYER_MODEL as PM } from './addresses.js';
+import { type CvlodEnemy, enemyDots, readEnemies } from './enemies.js';
 import { countId, ITEM_READ_BYTES, ITEM_READ_START, ITEMS } from './items.js';
 import { EVENT_FLAGS_SET, SAVE_FLAGS_SET } from './pins.js';
 import { locationOf, MAP_MAX } from './places.js';
@@ -116,6 +117,8 @@ export interface CvlodRaw {
     saveFlags: number;
     /* null while the game has no player model (the pointer is 0) */
     player: CvlodPlayer | null;
+    /* the game's enemy list (enemies.ts), read in play only */
+    enemies: readonly CvlodEnemy[];
 }
 
 const hex = (n: number) => `0x${n.toString(16)}`;
@@ -213,11 +216,14 @@ export function cvlodState(raw: CvlodRaw, asOf: number): GameState {
     const character = characterOf(raw);
     /* a scene sends no vitals, so the bytes it doesn't use aren't checked */
     if (!scene) checkVitals(raw);
+    const position = scene ? null : positionOf(raw);
     return {
         phase: scene ? 'cutscene' : 'in_stage',
         provenance: { source: 'ram', asOf },
         locationId,
-        position: scene ? null : positionOf(raw),
+        position,
+        /* only with the room in: while the next one loads the list may still hold the old room's */
+        ...(position?.roomId === undefined ? {} : { enemies: enemyDots(raw.enemies, position.roomId) }),
         objectives: {},
         flags: {},
         counters: scene ? { character } : { character, ...vitalsOf(raw) },
@@ -268,6 +274,8 @@ function readRaw(memory: GameMemory): CvlodRaw | null {
     if (gameState === undefined) return null;
     /* only play has a player: the opening and the demo move models of their own */
     const player = gameState === GAMEPLAY ? readPlayer(memory) : null;
+    const enemies = gameState === GAMEPLAY ? readEnemies(memory) : [];
+    if (enemies === undefined) return null;
     if (!map || !currentMap || !health || !jewels || !gold || !subWeapon || !powerUp || !clock || !character || !items || !eventFlags || !saveFlags || player === undefined) return null;
     return {
         gameState,
@@ -285,6 +293,7 @@ function readRaw(memory: GameMemory): CvlodRaw | null {
         eventFlags: [...eventFlags.data],
         saveFlags: saveFlags.readUInt8(0),
         player,
+        enemies,
     };
 }
 

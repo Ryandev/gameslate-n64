@@ -40,6 +40,7 @@ const raw = (over: Partial<CvlodRaw>): CvlodRaw => ({
     eventFlags: NO_EVENT_FLAGS,
     saveFlags: NORMAL,
     player: null,
+    enemies: [],
     ...over,
 });
 
