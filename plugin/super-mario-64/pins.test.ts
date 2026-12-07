@@ -1,4 +1,4 @@
-import { evaluate } from '@gameslate/sdk';
+import { evaluate, type Condition } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C, SYMBOLS as S } from './addresses.js';
 import type { Placement } from './level-script.js';
@@ -25,6 +25,7 @@ const placed = (behaviour: number, over: Partial<Placement> = {}): Placement => 
     acts: 0x3f,
     ...over,
 });
+const flagOf = (c: Condition | undefined) => (c && 'flag' in c ? c.flag : undefined);
 const only = (source: keyof AreaPlacements, ...p: Placement[]): AreaPlacements => ({ specials: [], macros: [], objects: [], [source]: p });
 
 describe('Super Mario 64 pins (pins.ts)', () => {
@@ -226,35 +227,39 @@ describe('Super Mario 64 pins (pins.ts)', () => {
 
     /* each giver's star where its code flies it (star-givers.ts), indexed by the giver's top byte */
     it.each([
-        ['King Bob-omb', S.bhvKingBobomb, {}, [2000, 4500, -4500]],
-        ["Koopa the Quick's Bob-omb Battlefield race", S.bhvKoopa, { param2: C.KOOPA_BP_KOOPA_THE_QUICK_BOB }, [3030, 4500, -4600]],
-        ["Koopa the Quick's Tiny-Huge Island race", S.bhvKoopa, { param2: C.KOOPA_BP_KOOPA_THE_QUICK_THI }, [7100, -1300, -6000]],
-        ['the Whomp King', S.bhvWhompKingBoss, {}, [180, 3880, 340]],
-        ["the eel that carries it (2nd byte 1)", S.bhvUnagi, { param2: 1 }, [6833, -3654, 2230]],
-        ["Jolly Roger Bay's chests", S.bhvTreasureChestsJRB, {}, [-1800, -2500, -1700]],
-        ["Dire, Dire Docks' chests", S.bhvTreasureChestsDDD, {}, [-1900, -4000, -1400]],
-        ["the penguin's mother", S.bhvTuxiesMother, {}, [3167, -4300, 5108]],
-        ['the racing penguin', S.bhvRacingPenguin, {}, [-7339, -5700, -6774]],
-        ["the snowman's head", S.bhvSnowmansHead, {}, [-4700, -1024, 1890]],
-        ["the cabin slide's exit", S.bhvCCMTouchedStarSpawn, {}, [2500, -4350, 5750]],
-        ['the ghost hunt Big Boo', S.bhvGhostHuntBigBoo, {}, [980, 1100, 250]],
-        ["the merry-go-round's Boo manager", S.bhvMerryGoRoundBooManager, {}, [-1600, -2100, 205]],
-        ['the balcony Big Boo', S.bhvBalconyBigBoo, {}, [700, 3200, 1900]],
-        ['the big Mr. I (2nd byte set)', S.bhvMrI, { param2: 1 }, [1370, 2000, -320]],
-        ['the Big Bully', S.bhvBigBully, {}, [0, 950, -6800]],
-        ['the Big Bully with minions', S.bhvBigBullyWithMinions, {}, [3700, 600, -5500]],
-        ['the Chill Bully', S.bhvBigChillBully, {}, [130, 1600, -4335]],
-        ['the Klepto holding a star (2nd byte set)', S.bhvKlepto, { param2: 1 }, [-5550, 300, -930]],
-        ['Eyerok', S.bhvEyerokBoss, {}, [0, -900, -3700]],
-        ['the jet stream rings', S.bhvJetStreamRingSpawner, {}, [3400, -3200, -500]],
-        ["the manta ray's rings", S.bhvMantaRay, {}, [-3180, -3600, 120]],
-        ["the monkey's cage", S.bhvUkikiCage, {}, [2500, -1200, 1300]],
-        ['a giant fire piranha plant (index 0, 2nd byte set)', S.bhvFirePiranhaPlant, { param1: 0, param2: 1 }, [-6300, -1850, -6300]],
-        ['Wiggler', S.bhvWigglerHead, {}, [0, 2048, 0]],
-    ] as const)('pins the star %s gives where it appears, collected by its save bit', (_, behaviour, over, world) => {
+        ['King Bob-omb', S.bhvKingBobomb, {}, [2000, 4500, -4500], 'King Bob-omb'],
+        ["Koopa the Quick's Bob-omb Battlefield race", S.bhvKoopa, { param2: C.KOOPA_BP_KOOPA_THE_QUICK_BOB }, [3030, 4500, -4600], 'Koopa the Quick'],
+        ["Koopa the Quick's Tiny-Huge Island race", S.bhvKoopa, { param2: C.KOOPA_BP_KOOPA_THE_QUICK_THI }, [7100, -1300, -6000], 'Koopa the Quick'],
+        ['the Whomp King', S.bhvWhompKingBoss, {}, [180, 3880, 340], 'Whomp King'],
+        ["the eel that carries it (2nd byte 1)", S.bhvUnagi, { param2: 1 }, [6833, -3654, 2230], "eel's tail"],
+        ["Jolly Roger Bay's chests", S.bhvTreasureChestsJRB, {}, [-1800, -2500, -1700], 'four chests'],
+        ["Dire, Dire Docks' chests", S.bhvTreasureChestsDDD, {}, [-1900, -4000, -1400], 'four chests'],
+        ["the penguin's mother", S.bhvTuxiesMother, {}, [3167, -4300, 5108], 'lost baby'],
+        ['the racing penguin', S.bhvRacingPenguin, {}, [-7339, -5700, -6774], 'big penguin'],
+        ["the snowman's head", S.bhvSnowmansHead, {}, [-4700, -1024, 1890], "snowman's head"],
+        ["the cabin slide's exit", S.bhvCCMTouchedStarSpawn, {}, [2500, -4350, 5750], 'slide in the cabin'],
+        ['the ghost hunt Big Boo', S.bhvGhostHuntBigBoo, {}, [980, 1100, 250], 'after his small Boos'],
+        ["the merry-go-round's Boo manager", S.bhvMerryGoRoundBooManager, {}, [-1600, -2100, 205], 'merry-go-round'],
+        ['the balcony Big Boo', S.bhvBalconyBigBoo, {}, [700, 3200, 1900], 'balcony'],
+        ['the big Mr. I (2nd byte set)', S.bhvMrI, { param2: 1 }, [1370, 2000, -320], 'big Mr. I'],
+        ['the Big Bully', S.bhvBigBully, {}, [0, 950, -6800], 'Big Bully gives it once Mario pushes him into the lava'],
+        ['the Big Bully with minions', S.bhvBigBullyWithMinions, {}, [3700, 600, -5500], 'small bullies'],
+        ['the Chill Bully', S.bhvBigChillBully, {}, [130, 1600, -4335], 'Chill Bully'],
+        ['the Klepto holding a star (2nd byte set)', S.bhvKlepto, { param2: 1 }, [-5550, 300, -930], 'Klepto'],
+        ['Eyerok', S.bhvEyerokBoss, {}, [0, -900, -3700], 'Eyerok'],
+        ['the jet stream rings', S.bhvJetStreamRingSpawner, {}, [3400, -3200, -500], 'jet stream'],
+        ["the manta ray's rings", S.bhvMantaRay, {}, [-3180, -3600, 120], 'manta ray'],
+        ["the monkey's cage", S.bhvUkikiCage, {}, [2500, -1200, 1300], 'cage'],
+        ['a giant fire piranha plant (index 0, 2nd byte set)', S.bhvFirePiranhaPlant, { param1: 0, param2: 1 }, [-6300, -1850, -6300], 'five giant fire piranha'],
+        /* (u16)(oBhvParams >> 16) != 0: the top byte alone gives too */
+        ['a giant fire piranha plant (index 3, 2nd byte 0)', S.bhvFirePiranhaPlant, { param1: 3, param2: 0 }, [-6300, -1850, -6300], 'five giant fire piranha'],
+        ['Wiggler', S.bhvWigglerHead, {}, [0, 2048, 0], 'Wiggler'],
+    ] as const)('pins the star %s gives where it appears, collected by its save bit', (_, behaviour, over, world, how) => {
         const pins = areaPins(only('objects', placed(behaviour, { param1: 2, ...over })), BOB);
         const index = 'param1' in over ? over.param1 : 2;
-        expect(pins.map(p => [p.id, p.label, p.world, p.collectedBy])).toEqual([['stars-1', `Star ${index + 1}: ${ACT_NAMES[index]}`, world, { flag: `star_bob_${index + 1}` }]]);
+        expect(pins.map(p => [p.id, p.label, p.world, p.collectedBy, p.context])).toEqual([
+            ['stars-1', `Star ${index + 1}: ${ACT_NAMES[index]}`, world, { flag: `star_bob_${index + 1}` }, expect.stringContaining(how)],
+        ]);
     });
 
     /* the same behaviours with the parameters the code reads as "no star" */
@@ -299,6 +304,33 @@ describe('Super Mario 64 pins (pins.ts)', () => {
     it('pins one star for the five fire piranha plants that share it', () => {
         const plants = [1, 2, 3, 4, 5].map(i => placed(S.bhvFirePiranhaPlant, { param2: 1, position: [i * 100, 0, 0] }));
         expect(areaPins(only('objects', ...plants), BOB).map(p => [p.id, p.world])).toEqual([['stars-1', [-6300, -1850, -6300]]]);
+    });
+
+    it('pins two stars for two givers of different stars at one spot', () => {
+        const pins = areaPins(only('objects', placed(S.bhvKingBobomb, { param1: 0 }), placed(S.bhvKingBobomb, { param1: 1 })), BOB);
+        expect(pins.map(p => [p.id, p.world, p.collectedBy])).toEqual([
+            ['stars-1', [2000, 4500, -4500], { flag: 'star_bob_1' }],
+            ['stars-2', [2000, 4500, -4500], { flag: 'star_bob_2' }],
+        ]);
+    });
+
+    /* one pin can't be hidden in act 3 and shown in it: the merge is for givers placed alike only */
+    it('refuses one star given at one spot by givers placed in different acts', () => {
+        expect(() => areaPins(only('objects', placed(S.bhvKingBobomb, { acts: 0b1 }), placed(S.bhvKingBobomb, { acts: 0b100 })), BOB)).toThrow(/star_bob_1 given twice at one spot in different acts/);
+    });
+
+    /* given stars are numbered after the placed ones, so the placed stars keep the ids they had before givers were pinned */
+    it("numbers given stars after the placed ones, whatever the load order, so the placed stars' ids don't move", () => {
+        const pins = areaPins(
+            { specials: [], macros: [placed(S.bhvKingBobomb, { param1: 0 }), placed(S.bhvStar, { param1: 2 })], objects: [placed(S.bhvToadMessage, { param1: 0 }), placed(S.bhvHiddenStar, { param1: 4 }), placed(S.bhvKoopa, { param1: 1, param2: C.KOOPA_BP_KOOPA_THE_QUICK_BOB })] },
+            BOB,
+        );
+        expect(pins.map(p => [p.id, flagOf(p.collectedBy)])).toEqual([
+            ['stars-1', 'star_bob_3'],
+            ['stars-2', 'star_bob_5'],
+            ['stars-3', 'star_bob_1'],
+            ['stars-4', 'star_bob_2'],
+        ]);
     });
 
     it("hides a giver's star in the acts its giver isn't placed in", () => {

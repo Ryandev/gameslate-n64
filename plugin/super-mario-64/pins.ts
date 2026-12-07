@@ -71,6 +71,8 @@ interface PinKind {
     castle?: true;
     /** where it appears, when that isn't where the object stands (a star its giver flies there) */
     at?: readonly [number, number, number];
+    /** a star a giver gives (star-givers.ts): numbered after the placed stars, so their ids stay put */
+    given?: true;
 }
 
 const RED_COINS_PER_STAR = 8;
@@ -88,6 +90,7 @@ const star = (index: number, what: string): PinKind => ({
 
 const givenKind = (given: GivenStar): PinKind => ({
     ...star(given.index, given.context),
+    given: true,
     ...(given.castle ? { castle: true } : {}),
     ...(given.at ? { at: given.at } : {}),
 });
@@ -264,24 +267,38 @@ function castleStarDetails(index: number, kind: PinKind, place: PinPlace): Pick<
 
 type Point = readonly [number, number, number];
 type Pin = MapLandmark & { category: Sm64PinCategory };
+interface PendingPin {
+    kind: PinKind;
+    world: Point;
+    collectedBy: Condition | undefined;
+    hiddenWhen: Condition | undefined;
+}
 
 const flagOf = (c: Condition | undefined) => (c && 'flag' in c ? c.flag : undefined);
 
-/* the five fire piranha plants give one star between them: one pin for a star already pinned there */
-const pinnedAlready = (pins: readonly Pin[], category: string, flag: string | undefined, [x, y, z]: Point) =>
-    flag !== undefined && pins.some(q => q.category === category && flagOf(q.collectedBy) === flag && q.world[0] === x && q.world[1] === y && q.world[2] === z);
+/*
+ * The five fire piranha plants give one star between them, placed alike: one pin for a star
+ * already pinned at the same spot in the same acts. The same star there in other acts would need
+ * a pin shown in both, which no giver in the US ROM asks for, so it is refused.
+ */
+function pinnedAlready(pins: readonly Pin[], category: string, flag: string | undefined, [x, y, z]: Point, hiddenWhen: Condition | undefined): boolean {
+    const same = flag !== undefined && pins.find(q => q.category === category && flagOf(q.collectedBy) === flag && q.world[0] === x && q.world[1] === y && q.world[2] === z);
+    if (!same) return false;
+    if (JSON.stringify(same.hiddenWhen) !== JSON.stringify(hiddenWhen)) throw new Error(`the star ${flag} given twice at one spot in different acts`);
+    return true;
+}
 
 /** The pins of one area, from the objects it places and the stars its own code gives. */
 export function areaPins(placements: AreaPlacements, place: PinPlace): MapLandmark[] {
     const counts = new Map<string, number>();
     const pins: Pin[] = [];
-    const push = (kind: PinKind, world: Point, collectedBy: Condition | undefined, hiddenWhen: Condition | undefined) => {
+    const push = ({ kind, world, collectedBy, hiddenWhen }: PendingPin) => {
         const details = starDetails(kind, place);
-        if (kind.at && pinnedAlready(pins, kind.category, flagOf(details.collectedBy), world)) return;
+        if (kind.given && pinnedAlready(pins, kind.category, flagOf(details.collectedBy), world, hiddenWhen)) return;
         const n = (counts.get(kind.category) ?? 0) + 1;
         counts.set(kind.category, n);
         /* the category and kind as the kind table writes them */
-        const { star: _star, needs: _needs, cannon: _cannon, castle: _castle, at: _at, label: _label, context: _context, ...shown } = kind;
+        const { star: _star, needs: _needs, cannon: _cannon, castle: _castle, at: _at, given: _given, label: _label, context: _context, ...shown } = kind;
         pins.push({
             id: `${kind.category}-${n}`,
             world: [...world],
@@ -291,6 +308,7 @@ export function areaPins(placements: AreaPlacements, place: PinPlace): MapLandma
             ...(hiddenWhen ? { hiddenWhen } : {}),
         });
     };
+    const given: PendingPin[] = [];
     for (const source of ['specials', 'macros', 'objects'] as const satisfies readonly Source[]) {
         for (const p of placements[source]) {
             for (const kind of kindsOf(p)) {
@@ -301,10 +319,13 @@ export function areaPins(placements: AreaPlacements, place: PinPlace): MapLandma
                     continue;
                 }
                 const hiddenWhen = anyOf(notInActs(p.acts), kind.needs && { not: kind.needs });
-                push(kind, [x, y, z], takenBy(kind, p, source, place.room) ?? cannonOpenedBy(kind, place), hiddenWhen);
+                const pin: PendingPin = { kind, world: [x, y, z], collectedBy: takenBy(kind, p, source, place.room) ?? cannonOpenedBy(kind, place), hiddenWhen };
+                if (kind.given) given.push(pin);
+                else push(pin);
             }
         }
     }
-    for (const given of areaStars(place.room)) push(givenKind(given), given.at, undefined, undefined);
+    for (const pin of given) push(pin);
+    for (const star of areaStars(place.room)) push({ kind: givenKind(star), world: star.at, collectedBy: undefined, hiddenWhen: undefined });
     return pins;
 }

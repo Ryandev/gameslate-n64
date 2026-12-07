@@ -47,8 +47,10 @@ const KOOPA_THE_QUICK_FINISH: ReadonlyMap<number, Point> = new Map([
     [C.KOOPA_BP_KOOPA_THE_QUICK_THI, [7100, -1300, -6000]],
 ]);
 
-/* mario_misc.c: TOAD_STAR_N_DIALOG (a Toad's dialog is its top byte) gives castle star N, once
- * the file has TOAD_STAR_N_REQUIREMENT stars (bhv_toad_message_init) */
+/* mario_misc.c:28-38: TOAD_STAR_N_DIALOG (a Toad's dialog is its top byte) gives castle star N,
+ * once the file has TOAD_STAR_N_REQUIREMENT stars (bhv_toad_message_init). Both are #defines in
+ * that .c file, which the header probe (tools/sm64-addresses.json) can't reach, so the dialog ids
+ * come from the probe (dialog_ids.h) and the star counts are copied here by hand. */
 const TOAD_STARS: ReadonlyMap<number, { index: number; stars: number }> = new Map([
     [C.DIALOG_082, { index: C.STAR_INDEX_ACT_1, stars: 12 }],
     [C.DIALOG_076, { index: C.STAR_INDEX_ACT_2, stars: 25 }],
