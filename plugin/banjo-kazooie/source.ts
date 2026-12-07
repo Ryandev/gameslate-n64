@@ -2,7 +2,7 @@ import type { GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { bkActors, readActorSlots, type BkActorSlot } from './actors.js';
 import { CONSTANTS as C, SYMBOLS as S } from './addresses.js';
-import { HONEYCOMBS, JIGGIES } from './collectibles.js';
+import { HONEYCOMBS, honeycombFlag, JIGGIES, jiggyFlag, MUMBO_TOKEN_SET, scoreBitAt } from './collectibles.js';
 import { NOTE_LEVELS, placeByMapId, type BkPlace } from './maps.js';
 import {
     capacityCounter,
@@ -94,8 +94,7 @@ export const MOVES: ReadonlyArray<{ id: string; label: string; ability: number }
     { id: 'move-wonderwing', label: 'Wonderwing', ability: C.ABILITY_12_WONDERWING },
 ];
 
-export const jiggyFlag = (slug: string) => `jiggy_${slug}`;
-export const honeycombFlag = (slug: string) => `honeycomb_${slug}`;
+export { honeycombFlag, jiggyFlag };
 export const notesCounter = (levelSlug: string) => `notes_${levelSlug}`;
 
 /** What one poll reads. */
@@ -123,9 +122,10 @@ export interface BkRaw {
 
 /** The game's score bit for an id: byte (id - 1) / 8, bit id & 7 (jiggyscore_isCollected). */
 export function scoreBit(bytes: Uint8Array, id: number): boolean {
-    const byte = bytes[Math.floor((id - 1) / 8)];
+    const at = scoreBitAt(id);
+    const byte = bytes[at.index];
     if (byte === undefined) throw new Error(`Banjo-Kazooie score id ${id} is past ${bytes.length} bytes`);
-    return ((byte >>> (id & 7)) & 1) === 1;
+    return (byte & at.mask) !== 0;
 }
 
 function itemCount(raw: BkRaw, item: number): number {
@@ -278,6 +278,8 @@ export function bkState(raw: BkRaw, asOf: number): GameState {
         /* the moves are the file's: none chosen, they're left out (not tracked), not "none learned" */
         ...(fileChosen ? { inventory: MOVES.filter(m => ((raw.learnedAbilities >>> m.ability) & 1) === 1).map(m => m.id) } : {}),
         objectives: {},
+        /* the Mumbo tokens' save bits, which the map's token pins read one by one */
+        ...(fileChosen ? { flagSets: { [MUMBO_TOKEN_SET]: Array.from(raw.mumboTokens) } } : {}),
         flags: {
             ...(fileChosen ? saveFlags(raw) : {}),
             ...(playing ? formFlags(raw) : {}),

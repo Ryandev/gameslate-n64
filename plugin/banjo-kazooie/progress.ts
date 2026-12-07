@@ -227,14 +227,15 @@ export const ALL_JINJOS_MASK = 0x1f;
  * (itemscore_levelReset), so it holds this visit's Jinjos only.
  */
 const SLLV_MASK = 31;
-const jinjo = (slug: string, label: string, marker: number) => ({ slug, label, bit: (marker + 6) & SLLV_MASK });
+const jinjo = (slug: string, label: string, marker: number, actor: number) => ({ slug, label, bit: (marker + 6) & SLLV_MASK, actor });
 
-export const JINJO_COLOURS: ReadonlyArray<{ slug: string; label: string; bit: number }> = [
-    jinjo('blue', 'Blue Jinjo', C.MARKER_5A_JINJO_BLUE),
-    jinjo('green', 'Green Jinjo', C.MARKER_5B_JINJO_GREEN),
-    jinjo('orange', 'Orange Jinjo', C.MARKER_5C_JINJO_ORANGE),
-    jinjo('pink', 'Pink Jinjo', C.MARKER_5D_JINJO_PINK),
-    jinjo('yellow', 'Yellow Jinjo', C.MARKER_5E_JINJO_YELLOW),
+/* each colour's actor is the one its ActorInfo pairs with its marker (chJinjoBlue and the rest, jinjo.c) */
+export const JINJO_COLOURS: ReadonlyArray<{ slug: string; label: string; bit: number; actor: number }> = [
+    jinjo('blue', 'Blue Jinjo', C.MARKER_5A_JINJO_BLUE, C.ACTOR_60_JINJO_BLUE),
+    jinjo('green', 'Green Jinjo', C.MARKER_5B_JINJO_GREEN, C.ACTOR_62_JINJO_GREEN),
+    jinjo('orange', 'Orange Jinjo', C.MARKER_5C_JINJO_ORANGE, C.ACTOR_5F_JINJO_ORANGE),
+    jinjo('pink', 'Pink Jinjo', C.MARKER_5D_JINJO_PINK, C.ACTOR_61_JINJO_PINK),
+    jinjo('yellow', 'Yellow Jinjo', C.MARKER_5E_JINJO_YELLOW, C.ACTOR_5E_JINJO_YELLOW),
 ];
 
 /** Banjo's form (transformation_e): Banjo himself, Mumbo's five, and the washing machine. */

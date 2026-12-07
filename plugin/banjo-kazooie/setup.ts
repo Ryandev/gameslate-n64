@@ -72,14 +72,42 @@ export interface BkWarpNode {
 }
 
 /**
- * What a setup file places: its category-6 actor nodes (read by the ROM test's census, not drawn),
- * the exits among them, the warp nodes Banjo sets off, and the model props.
+ * A node prop of category PROP_1_CATEGORY_A_FLAG (10): a circle (position, radius) that names the
+ * collectible standing in it. func_803303B8 (code_A5BC0.c) files every one by its actor id field
+ * (func_80306AA8, gccube.c), and a jiggy, empty honeycomb piece or Mumbo token placed by the setup
+ * file takes its id from the first such circle it stands in (func_80307164; flags.ts, pins.ts).
+ */
+export interface BkFlagNode {
+    /** the node's actor id field: an id a collectible turns into its own (jiggy = flag + 1, ...) */
+    flag: number;
+    x: number;
+    y: number;
+    z: number;
+    radius: number;
+    /** the cube cell the file lists it in (x, y, z) */
+    cell: readonly [number, number, number];
+}
+
+/** A sprite prop (prop.h's SpriteProp): a note, egg or feather, drawn as a sprite and never an actor. */
+export interface BkSpriteProp {
+    /** the sprite, asset SPRITE_ASSET_OFFSET + spriteId */
+    spriteId: number;
+    position: readonly [number, number, number];
+}
+
+/**
+ * What a setup file places: its category-6 actor nodes, the exits among them, the warp nodes
+ * Banjo sets off, the flag nodes, the model props and the sprite props.
  */
 export interface BkSetup {
     actors: BkPlacedActor[];
     warps: BkWarpNode[];
     exits: BkExit[];
+    flags: BkFlagNode[];
+    /** the cells of the node props of category PROP_1_CATEGORY_7_ENEMY_BOUNDARY it places (see flags.ts) */
+    boundaries: BkFlagNode['cell'][];
     modelProps: BkModelProp[];
+    sprites: BkSpriteProp[];
 }
 
 /** Asset id of map 0's setup file (file_openMap). */
@@ -101,9 +129,12 @@ const PROPS = 0x08;
 const PROPS_START = 0x09;
 const PROP_1_CATEGORY_3_WARP = 3;
 const PROP_1_CATEGORY_6_ACTOR = 6;
+const PROP_1_CATEGORY_7_ENEMY_BOUNDARY = 7;
+const PROP_1_CATEGORY_A_FLAG = 0xa;
 const PROP_FLAGS_AT = 8;
 const IS_ACTOR_PROP = 0x1;
 const IS_MODEL_PROP = 0x2;
+/* a model prop's model and a sprite prop's sprite are both the top 12 bits of the first word */
 const MODEL_ID_SHIFT = 4;
 const WORD = 4;
 /* a cell's counts are 6-bit fields (Cube.prop1Cnt, prop2Cnt): a larger byte would be cut short */
@@ -224,8 +255,17 @@ const SELECTOR_SHIFT = 7;
  */
 const CATEGORY_AT = O['NodeProp.actorId'] - 2;
 
+/*
+ * code7AF80_initCubeFromFile clears OtherNode's unk4_17 for a record of the 0x06 list whose
+ * unk4_0 is set and unkC_0 clear (prop.h): read as a NodeProp, those are the low 2 bits of z, the
+ * node's bit0 and the low bit of the word at +0xC (yaw and scale), past the marker byte and its pad.
+ */
+const Z_CLEARED_BITS = 0x3;
+const SCALE_WORD_AT = O['NodeProp.markerId'] + 2;
+
 /* both lists are read as NodeProps (cube_findNodePropByActorId), each at its own record size */
-function readNodes(s: Stream, start: number, size: number, out: BkSetup): void {
+function readNodes(s: Stream, list: 'nodes' | 'other-nodes', cell: BkFlagNode['cell'], out: BkSetup): void {
+    const [start, size] = list === 'nodes' ? [NODES_START, SIZES.NodeProp] : [OTHER_NODES_START, SIZES.OtherNode];
     const n = cellCount(s, 'node props');
     if (!s.next(start)) {
         /* the game reads no list then, and leaves the byte for the next test */
@@ -236,11 +276,19 @@ function readNodes(s: Stream, start: number, size: number, out: BkSetup): void {
     for (let i = 0; i < n; i++) {
         const node = at + i * size;
         const category = (s.view.getUint16(node + CATEGORY_AT) >>> 1) & 0x3f;
-        if (category !== PROP_1_CATEGORY_6_ACTOR && category !== PROP_1_CATEGORY_3_WARP) continue;
+        if (category === PROP_1_CATEGORY_7_ENEMY_BOUNDARY) out.boundaries.push(cell);
+        if (category !== PROP_1_CATEGORY_6_ACTOR && category !== PROP_1_CATEGORY_3_WARP && category !== PROP_1_CATEGORY_A_FLAG) continue;
         const actorId = s.view.getUint16(node + O['NodeProp.actorId']);
         const p = node + O['NodeProp.position'];
-        const where = { x: s.view.getInt16(p), y: s.view.getInt16(p + 2), z: s.view.getInt16(p + 4) };
         const word = s.view.getUint16(node + CATEGORY_AT);
+        const clearsZ = list === 'other-nodes' && (word & BIT0) !== 0 && (s.view.getUint32(node + SCALE_WORD_AT) & BIT0) === 0;
+        const z = s.view.getInt16(p + 4);
+        const where = { x: s.view.getInt16(p), y: s.view.getInt16(p + 2), z: clearsZ ? z & ~Z_CLEARED_BITS : z };
+        /* func_803303B8 files every flag node, whatever its bit0 and marker */
+        if (category === PROP_1_CATEGORY_A_FLAG) {
+            out.flags.push({ flag: actorId, ...where, radius: word >>> SELECTOR_SHIFT, cell });
+            continue;
+        }
         if (category === PROP_1_CATEGORY_3_WARP) {
             const parked = (word & BIT0) !== 0;
             if (!parked && s.view.getUint8(node + O['NodeProp.markerId']) === PLAYER_MARKER_BIT) out.warps.push({ warp: actorId, ...where, radius: word >>> SELECTOR_SHIFT });
@@ -258,7 +306,11 @@ function readProps(s: Stream, n: number, out: BkSetup): void {
         const prop = at + i * SIZES.Prop;
         const flags = s.view.getUint32(prop + PROP_FLAGS_AT);
         if ((flags & IS_ACTOR_PROP) !== 0) throw new Error(`setup file: the prop at byte ${prop} is an actor prop, which only the running game makes`);
-        if ((flags & IS_MODEL_PROP) === 0) continue;
+        if ((flags & IS_MODEL_PROP) === 0) {
+            const at = prop + O['SpriteProp.position'];
+            out.sprites.push({ spriteId: s.view.getUint16(prop) >>> MODEL_ID_SHIFT, position: [s.view.getInt16(at), s.view.getInt16(at + 2), s.view.getInt16(at + 4)] });
+            continue;
+        }
         const p = prop + O['ModelProp.position'];
         out.modelProps.push({
             modelId: s.view.getUint16(prop) >>> MODEL_ID_SHIFT,
@@ -271,9 +323,9 @@ function readProps(s: Stream, n: number, out: BkSetup): void {
 }
 
 /* code7AF80_initCubeFromFile */
-function readCellProps(s: Stream, out: BkSetup): void {
-    if (s.next(NODES)) readNodes(s, NODES_START, SIZES.NodeProp, out);
-    else if (s.next(OTHER_NODES)) readNodes(s, OTHER_NODES_START, SIZES.OtherNode, out);
+function readCellProps(s: Stream, cell: BkFlagNode['cell'], out: BkSetup): void {
+    if (s.next(NODES)) readNodes(s, 'nodes', cell, out);
+    else if (s.next(OTHER_NODES)) readNodes(s, 'other-nodes', cell, out);
     if (s.next(PROPS)) {
         const n = cellCount(s, 'props');
         if (s.next(PROPS_START)) readProps(s, n, out);
@@ -282,11 +334,11 @@ function readCellProps(s: Stream, out: BkSetup): void {
 }
 
 /* __code7AF80_initCubeFromFile */
-function readCell(s: Stream, out: BkSetup): void {
+function readCell(s: Stream, cell: BkFlagNode['cell'], out: BkSetup): void {
     while (!s.next(CUBE_SEPARATOR)) {
         if (s.next(CUBE_SKIP_6)) s.words(6);
         else if (s.next(CUBE_SKIP_3)) s.words(3);
-        else if (s.next(CUBE_START)) readCellProps(s, out);
+        else if (s.next(CUBE_START)) readCellProps(s, cell, out);
         else throw new Error(`setup file: a cell record starts with ${s.unread()}`);
     }
 }
@@ -302,15 +354,22 @@ function readCubes(s: Stream, out: BkSetup): void {
         return t - f + 1;
     });
     if (spans.some(n => n < 1)) throw new Error(`setup file: cubes from ${from.join(',')} to ${to.join(',')}`);
-    const cells = spans.reduce((a, b) => a * b, 1);
-    for (let c = 0; c < cells; c++) readCell(s, out);
+    const axis = (v: readonly number[], i: number) => {
+        const n = v[i];
+        if (n === undefined) throw new Error(`setup file: the cubes' bounds have no axis ${i}`);
+        return n;
+    };
+    /* cubeList_fromFile: x outermost, z innermost */
+    for (let x = 0; x < axis(spans, 0); x++)
+        for (let y = 0; y < axis(spans, 1); y++)
+            for (let z = 0; z < axis(spans, 2); z++) readCell(s, [axis(from, 0) + x, axis(from, 1) + y, axis(from, 2) + z], out);
     if (!s.next(SECTION_END)) throw new Error(`setup file: the cubes don't end where they should (${s.unread()})`);
 }
 
-/** Every exit, warp node and model prop a map's setup file places, each in the order the file lists them. */
+/** Every actor, exit, warp and flag node, model prop and sprite prop a map's setup file places, each in the order the file lists them. */
 export function readSetup(bytes: Uint8Array): BkSetup {
     const s = new Stream(bytes);
-    const out: BkSetup = { actors: [], warps: [], exits: [], modelProps: [] };
+    const out: BkSetup = { actors: [], warps: [], exits: [], flags: [], boundaries: [], modelProps: [], sprites: [] };
     for (;;) {
         if (s.next(SECTION_END)) throw new Error('setup file: no cubes section');
         if (s.next(SECTION_UNUSED)) continue;

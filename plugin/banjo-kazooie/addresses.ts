@@ -11,6 +11,9 @@ export const SYMBOLS = {
     sGameState: 0x8037e8e0,
     sGsWorldData: 0x803835d0,
     D_80385F30: 0x80385f30,
+    sCubeList: 0x80381fa0,
+    D_8036A9D4: 0x8036a9d4,
+    D_8036A9D0: 0x8036a9d0,
     sItemscoreNoteScores: 0x80385ff0,
     jiggyscore: 0x803832c0,
     sHoneycombScore: 0x803832e0,
@@ -29,6 +32,8 @@ export const OFFSETS = {
     "AssetFileMeta.compFlag": 0x4,
     "BKModelBin.vtx_list_offset": 0x10,
     "BKModelBin.collision_list_offset": 0x1c,
+    "BKVertexList.minCoord": 0x0,
+    "BKVertexList.maxCoord": 0x6,
     "BKVertexList.count": 0x14,
     "BKVertexList.vertices": 0x18,
     "Vtx_t.ob": 0x0,
@@ -51,6 +56,7 @@ export const OFFSETS = {
     "ActorArray.data": 0x8,
     "Actor.position": 0x4,
     "Actor.marker": 0x0,
+    "SpriteProp.position": 0x4,
 } as const;
 
 export const SIZES = {
@@ -1000,4 +1006,11 @@ export const CONSTANTS = {
     MARKER_5C_JINJO_ORANGE: 92,
     MARKER_5D_JINJO_PINK: 93,
     MARKER_5E_JINJO_YELLOW: 94,
+    ACTOR_2D_MUMBO_TOKEN: 45,
+    ACTOR_47_EMPTY_HONEYCOMB: 71,
+    ASSET_6D6_SPRITE_MUSIC_NOTE: 1750,
+    SPRITE_ASSET_OFFSET: 1394,
+    MUMBOTOKEN_3D_MMM_INSIDE_LOGGO_AND_INSIDE_BARREL_IN_CELLAR: 61,
+    MUMBOTOKEN_5D_CCW_SPRING_FRONT_OF_EYRIE: 93,
+    MUMBOTOKEN_5E_CCW_SPRING_THORN_FIELD_FRONT_OF_MUMBOS_SKULL: 94,
 } as const;

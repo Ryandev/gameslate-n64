@@ -6,6 +6,20 @@ import { CONSTANTS as C } from './addresses.ts';
  * it. Titles are written from the enum names for players.
  */
 
+export const jiggyFlag = (slug: string) => `jiggy_${slug}`;
+export const honeycombFlag = (slug: string) => `honeycomb_${slug}`;
+/* the save's Mumbo token bits (sMumboTokenScore), streamed as a flag set: the pins read them by id */
+export const MUMBO_TOKEN_SET = 'mumbo-tokens';
+
+/**
+ * Where a score id's bit sits: byte (id - 1) / 8, bit id & 7, so id 8 is byte 0's bit 0. The
+ * game's own indexing, the same for jiggies, honeycomb pieces and Mumbo tokens (jiggyscore.c,
+ * honeycombscore.c, mumboscore.c).
+ */
+export function scoreBitAt(id: number): { index: number; mask: number } {
+    return { index: Math.floor((id - 1) / 8), mask: 1 << (id & 7) };
+}
+
 export interface BkCollectible {
     id: number;
     slug: string;

@@ -1,7 +1,7 @@
 import { checkCatalogue, evaluate } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C, SYMBOLS as S } from './addresses.js';
-import { HONEYCOMBS, JIGGIES } from './collectibles.js';
+import { HONEYCOMBS, JIGGIES, MUMBO_TOKEN_SET, scoreBitAt } from './collectibles.js';
 import { BK_PLACES, NOTE_LEVELS } from './maps.js';
 import { bkPack, placeName } from './pack.js';
 import { bkSource, bkState, saveCounters, saveFlags, scoreBit, type BkRaw } from './source.js';
@@ -450,6 +450,23 @@ describe('Banjo-Kazooie state', () => {
             expect(state.counters).toEqual({});
             /* the moves too: left out (not tracked), not none learned */
             expect(state).not.toHaveProperty('inventory');
+            /* and the Mumbo tokens' bits, so their pins read not tracked */
+            expect(state).not.toHaveProperty('flagSets');
+        }
+    });
+
+    /* the map's token pins read the save's bits by id (pins.ts), with the game's indexing */
+    it.each([
+        [1, true],
+        [8, true],
+        [9, false],
+        [C.MUMBOTOKEN_LAST, true],
+    ])("streams the Mumbo tokens' bits: token %i found is %s", (id, found) => {
+        const raw = { ...RAW, mumboTokens: withBits(16, [1, 8, C.MUMBOTOKEN_LAST]) };
+        for (const state of [bkState(raw, 0), bkState({ ...raw, gameMode: C.GAME_MODE_2_UNKNOWN }, 0)]) {
+            expect(state.flagSets?.[MUMBO_TOKEN_SET]).toEqual(Array.from(raw.mumboTokens));
+            const at = scoreBitAt(id);
+            expect(evaluate({ bit: { set: MUMBO_TOKEN_SET, index: at.index, mask: at.mask } }, state)).toBe(found ? 'met' : 'unmet');
         }
     });
 

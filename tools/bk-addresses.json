@@ -36,6 +36,9 @@
     "sGameState",
     "sGsWorldData",
     "D_80385F30",
+    "sCubeList",
+    "D_8036A9D4",
+    "D_8036A9D0",
     "sItemscoreNoteScores",
     "jiggyscore",
     "sHoneycombScore",
@@ -70,6 +73,8 @@
     "AssetFileMeta.compFlag",
     "BKModelBin.vtx_list_offset",
     "BKModelBin.collision_list_offset",
+    "BKVertexList.minCoord",
+    "BKVertexList.maxCoord",
     "BKVertexList.count",
     "BKVertexList.vertices",
     "Vtx_t.ob",
@@ -91,7 +96,8 @@
     "ActorArray.max_cnt",
     "ActorArray.data",
     "Actor.position",
-    "Actor.marker"
+    "Actor.marker",
+    "SpriteProp.position"
   ],
   "sizes": [
     "AssetROMHead",
@@ -1051,6 +1057,13 @@
     "MARKER_5B_JINJO_GREEN": "MARKER_5B_JINJO_GREEN",
     "MARKER_5C_JINJO_ORANGE": "MARKER_5C_JINJO_ORANGE",
     "MARKER_5D_JINJO_PINK": "MARKER_5D_JINJO_PINK",
-    "MARKER_5E_JINJO_YELLOW": "MARKER_5E_JINJO_YELLOW"
+    "MARKER_5E_JINJO_YELLOW": "MARKER_5E_JINJO_YELLOW",
+    "ACTOR_2D_MUMBO_TOKEN": "ACTOR_2D_MUMBO_TOKEN",
+    "ACTOR_47_EMPTY_HONEYCOMB": "ACTOR_47_EMPTY_HONEYCOMB",
+    "ASSET_6D6_SPRITE_MUSIC_NOTE": "ASSET_6D6_SPRITE_MUSIC_NOTE",
+    "SPRITE_ASSET_OFFSET": "SPRITE_ASSET_OFFSET",
+    "MUMBOTOKEN_3D_MMM_INSIDE_LOGGO_AND_INSIDE_BARREL_IN_CELLAR": "MUMBOTOKEN_3D_MMM_INSIDE_LOGGO_AND_INSIDE_BARREL_IN_CELLAR",
+    "MUMBOTOKEN_5D_CCW_SPRING_FRONT_OF_EYRIE": "MUMBOTOKEN_5D_CCW_SPRING_FRONT_OF_EYRIE",
+    "MUMBOTOKEN_5E_CCW_SPRING_THORN_FIELD_FRONT_OF_MUMBOS_SKULL": "MUMBOTOKEN_5E_CCW_SPRING_THORN_FIELD_FRONT_OF_MUMBOS_SKULL"
   }
 }

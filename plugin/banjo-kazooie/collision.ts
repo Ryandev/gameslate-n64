@@ -61,6 +61,15 @@ function inModel(bytes: Uint8Array, offset: number, length: number, what: string
     return offset;
 }
 
+/** The corners of the box round a model's vertices, as its vertex list records them (vtxList_getBounds_s32, code_654C0.c). */
+export function readModelBounds(bytes: Uint8Array): { min: Vec3; max: Vec3 } {
+    const view = viewOf(bytes);
+    inModel(bytes, 0, SIZES.BKModelBin, 'header');
+    const vtx = inModel(bytes, view.getInt32(O['BKModelBin.vtx_list_offset']), SIZES.BKVertexList, 'vertex list');
+    const corner = (at: number): Vec3 => [view.getInt16(at), view.getInt16(at + 2), view.getInt16(at + 4)];
+    return { min: corner(vtx + O['BKVertexList.minCoord']), max: corner(vtx + O['BKVertexList.maxCoord']) };
+}
+
 /** A collision triangle in the model's own space, with its flags. */
 export interface BkTriangle {
     corners: readonly [Vec3, Vec3, Vec3];

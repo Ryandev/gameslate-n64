@@ -151,7 +151,7 @@ export function mapToLocation(place: { id: string; name: string }, map: BkMap): 
                         affine: affineOf(p),
                         headingOffsetDeg: HEADING_OFFSET_DEG,
                         headingSign: HEADING_SIGN,
-                        landmarks: padWithCalibration(p, [...exitLandmarks(map), ...warps]),
+                        landmarks: padWithCalibration(p, [...exitLandmarks(map), ...warps, ...map.collectibles]),
                     },
                 ],
             },

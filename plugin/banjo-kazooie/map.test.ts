@@ -1,16 +1,16 @@
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { AssetOutputSchema, LocationMetaSchema, selectMapLayer, worldToMapPoint, type AssetOutput } from '@gameslate/sdk';
+import { AssetOutputSchema, LocationMetaSchema, selectMapLayer, worldToMapPoint, type AssetOutput, type MapLandmark } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readRom } from '../rom.js';
 import { projectionFor, svgAt } from '../topdown.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
 import { assetReader, unzipAsset, US_ASSETS, type AssetSegment } from './asset-table.js';
 import { bkExtractor } from './assets.js';
-import { readModelCollision, surfaceKind, type BkSurface, type Vec3 } from './collision.js';
+import { readModelBounds, readModelCollision, surfaceKind, type BkSurface, type Vec3 } from './collision.js';
 import { mapReader, type BkMap } from './map-reader.js';
 import { mapToLocation } from './map.js';
-import { MAP_MODELS } from './map-models.js';
+import { cubeGrid, inCubeGrid, MAP_MODELS } from './map-models.js';
 import { BK_LOCATIONS, NOTE_LEVELS } from './maps.js';
 import { BK_WARPS } from './warps.js';
 import { placeVertex, propSurfaces } from './props.js';
@@ -307,6 +307,40 @@ describe('map models (mapModel.c collision)', () => {
         expect(() => readModelCollision(cut.subarray(0, cut.length - 1))).toThrow(/triangles \(12 bytes at \d+\) runs past the model/);
         expect(() => readModelCollision(new Uint8Array(8))).toThrow(/header/);
     });
+
+    it("reads a model's bounds from its vertex list's corners", () => {
+        const model = modelBytes(VERTICES, [[{ v: UP_A }]]);
+        const v = new DataView(model.buffer);
+        const vtx = v.getInt32(O['BKModelBin.vtx_list_offset']);
+        [-1500, 20, 3, 4000, -5, 600].forEach((c, i) => v.setInt16(vtx + (i < 3 ? O['BKVertexList.minCoord'] : O['BKVertexList.maxCoord']) + (i % 3) * 2, c));
+        expect(readModelBounds(model)).toEqual({ min: [-1500, 20, 3], max: [4000, -5, 600] });
+        expect(() => readModelBounds(model.subarray(0, vtx + 4))).toThrow(/vertex list/);
+    });
+});
+
+/* mapModel_getCubeBounds: coords_scale's C division, a negative coordinate one cube further down, then the map's offsets */
+describe('the cube grid', () => {
+    const models = { opa: 0, xlu: null, cubeMinOffset: [1, -2, 0], cubeMaxOffset: [-1, 0, 3] } as const;
+    it.each([
+        [[0, 999, 1000], [1999, -1, -1000], [1, -2, 1], [0, -1, 1]],
+        [[-1, -999, -1001], [0, 2000, 1], [0, -3, -2], [-1, 2, 3]],
+    ])('turns model bounds %j..%j into cells %j..%j', (min, max, cellMin, cellMax) => {
+        const corner = (c: number[]): Vec3 => [c[0] ?? NaN, c[1] ?? NaN, c[2] ?? NaN];
+        expect(cubeGrid(models, { min: corner(min), max: corner(max) })).toEqual({ min: cellMin, max: cellMax });
+    });
+
+    it.each([
+        [[0, 0, 0], true],
+        [[2, 3, 4], true],
+        [[-1, 0, 0], false],
+        [[0, -1, 0], false],
+        [[0, 0, -1], false],
+        [[3, 0, 0], false],
+        [[0, 4, 0], false],
+        [[0, 0, 5], false],
+    ] as const)('has cell %j in the grid 0,0,0..2,3,4: %s', (cell, inside) => {
+        expect(inCubeGrid({ min: [0, 0, 0], max: [2, 3, 4] }, cell)).toBe(inside);
+    });
 });
 
 describe('setup files (gsworld_load, the cube code)', () => {
@@ -342,14 +376,15 @@ describe('setup files (gsworld_load, the cube code)', () => {
             1,
             0,
         );
+        /* the other-node list's exit at z -7 is read at -8: bit0 set and an even scale clear z's low 2 bits (below) */
         expect(readSetup(setup).exits).toEqual([
-            { exit: 3, x: -5, y: 6, z: -7 },
+            { exit: 3, x: -5, y: 6, z: -8 },
             { exit: 1, x: 8, y: 9, z: 10 },
         ]);
         /* every category-6 node in file order, exits or not; the other category's node is left out */
         expect(readSetup(setup).actors).toEqual([
-            { actorId: C.ACTOR_15_UNKNOWN, selector: 0x1ff, x: -5, y: 6, z: -7 },
-            { actorId: C.ACTOR_2_UNKNOWN + 0x40, selector: 0x1ff, x: 2, y: 2, z: 2 },
+            { actorId: C.ACTOR_15_UNKNOWN, selector: 0x1ff, x: -5, y: 6, z: -8 },
+            { actorId: C.ACTOR_2_UNKNOWN + 0x40, selector: 0x1ff, x: 2, y: 2, z: 0 },
             { actorId: C.ACTOR_1_UNKNOWN, selector: 0x1ff, x: 8, y: 9, z: 10 },
         ]);
         /* cell 0's two zeroed props are sprites */
@@ -395,6 +430,64 @@ describe('setup files (gsworld_load, the cube code)', () => {
         ]);
         /* and the actor node beside them is no warp */
         expect(readSetup(setup).actors).toEqual([{ actorId: 0x16, selector: 0x1ff, x: 7, y: 8, z: 9 }]);
+    });
+
+    /*
+     * func_803303B8 files every category-10 node, whatever its bit0 and marker, with its radius; the
+     * order of cubes is the file's x, y, z loops (cubeList_fromFile), z innermost
+     */
+    it('reads the flag nodes with their radius and cell, and the boundary nodes\' cells', () => {
+        const flag = (id: number, x: number, radius: number) => nodeBytes(0xa, id, [x, 1, -x], radius);
+        const setup = bytes(
+            1,
+            1,
+            /* x 2..3, y 0, z -1..0: cells (2,0,-1), (2,0,0), (3,0,-1), (3,0,0) */
+            s32s(2, 0, -1, 3, 0, 0),
+            props(flag(10, 1, 40), nodeBytes(7, 0, [0, 0, 0]), nodeBytes(EXIT_CATEGORY, C.ACTOR_1_UNKNOWN, [5, 5, 5])),
+            1,
+            props(flag(11, 2, 50)),
+            1,
+            bytes(3, 0x06, 2, 0x07, flag(12, 3, 60), warpBytes(0x16, [0, 0, 0], 40)),
+            1,
+            props(flag(13, 4, 70), nodeBytes(7, 0, [0, 0, 0])),
+            1,
+            0,
+        );
+        /* nodeBytes sets bit0; one with it clear is filed too */
+        const bit0Clear = nodeBytes(0xa, 0, [9, 9, 9], 30);
+        bit0Clear[7] = (bit0Clear[7] ?? 0) & ~1;
+        const clear = oneCell(props(bit0Clear));
+        expect(readSetup(setup).flags).toEqual([
+            { flag: 10, x: 1, y: 1, z: -1, radius: 40, cell: [2, 0, -1] },
+            { flag: 11, x: 2, y: 1, z: -2, radius: 50, cell: [2, 0, 0] },
+            { flag: 12, x: 3, y: 1, z: -4, radius: 60, cell: [3, 0, -1] },
+            { flag: 13, x: 4, y: 1, z: -4, radius: 70, cell: [3, 0, 0] },
+        ]);
+        expect(readSetup(setup).boundaries).toEqual([
+            [2, 0, -1],
+            [3, 0, 0],
+        ]);
+        expect(readSetup(setup).exits).toHaveLength(1);
+        expect(readSetup(setup).warps).toHaveLength(1);
+        expect(readSetup(clear).flags).toEqual([{ flag: 0, x: 9, y: 9, z: 9, radius: 30, cell: [0, 0, 0] }]);
+    });
+
+    /* code7AF80_initCubeFromFile clears OtherNode.unk4_17 (z's low 2 bits) when unk4_0 (bit0) is set and unkC_0 (scale's low bit) clear */
+    it.each([
+        ['the other-node list, bit0 set, even scale', 0x06, true, 0, 4],
+        ['the other-node list, bit0 set, odd scale', 0x06, true, 1, 7],
+        ['the other-node list, bit0 clear', 0x06, false, 0, 7],
+        ['the node list', 0x0a, true, 0, 7],
+    ])("reads z from %s as the game leaves it", (_, list, bit0, scale, z) => {
+        const flag = nodeBytes(0xa, 1, [0, 0, 7], 30);
+        const v = new DataView(flag.buffer);
+        v.setUint16(6, (30 << 7) | (0xa << 1) | (bit0 ? 1 : 0));
+        v.setUint32(O['NodeProp.markerId'] + 2, scale);
+        const negative = nodeBytes(0xa, 2, [0, 0, -7], 30);
+        new DataView(negative.buffer).setUint32(O['NodeProp.markerId'] + 2, scale);
+        new DataView(negative.buffer).setUint16(6, (30 << 7) | (0xa << 1) | (bit0 ? 1 : 0));
+        const setup = oneCell(bytes(3, list, 2, list + 1, flag, negative, 0x08, 0, 0x09));
+        expect(readSetup(setup).flags.map(f => f.z)).toEqual([z, z === 7 ? -7 : -8]);
     });
 
     /* the other-node list (0x06, 0x07) holds NodeProp-sized records too (the probe's sizeof) */
@@ -467,7 +560,7 @@ describe('maps from the ROM (mapModel_init, gsworld_load)', () => {
 
     it('reads a map with no translucent model from its opaque one', () => {
         const { rom, segment } = syntheticRom();
-        expect(mapReader(rom, segment)(C.MAP_8F_TTC_SHARKFOOD_ISLAND)).toEqual({ surfaces: [{ kind: 'floor', corners: UP_A.map(i => VERTICES[i]) }], props: [], exits: [], warps: [] });
+        expect(mapReader(rom, segment)(C.MAP_8F_TTC_SHARKFOOD_ISLAND)).toEqual({ surfaces: [{ kind: 'floor', corners: UP_A.map(i => VERTICES[i]) }], props: [], exits: [], warps: [], collectibles: [] });
     });
 
     it('has the models of every place the extractor lists', () => {
@@ -487,6 +580,7 @@ const MAP: BkMap = {
         { exit: 0x5b, x: 900, y: 0, z: 100 },
     ],
     warps: [],
+    collectibles: [],
 };
 
 /* the direction a projected heading points, clockwise from up, as the drawing shows it */
@@ -580,6 +674,15 @@ describe('model props in the setup file (code7AF80_initCubeFromFile)', () => {
         expect(readSetup(setup).modelProps).toEqual([
             { modelId: 0x2a1, yaw: 200, roll: 7, position: [-300, 40, 5000], scale: 255 },
             { modelId: 5, yaw: 0, roll: 0, position: [0, 0, 0], scale: 100 },
+        ]);
+    });
+
+    /* SpriteProp: the sprite is the top 12 bits of the first word, as a model prop's model is */
+    it("reads a sprite prop's sprite and place", () => {
+        const setup = propCell(propBytes({ modelId: 0x164, position: [-7, 8, 900], flags: 0 }), propBytes({ modelId: 0x2a1 }), propBytes({ modelId: 0xfff, position: [1, 2, 3], flags: 0xfc }));
+        expect(readSetup(setup).sprites).toEqual([
+            { spriteId: 0x164, position: [-7, 8, 900] },
+            { spriteId: 0xfff, position: [1, 2, 3] },
         ]);
     });
 
@@ -706,6 +809,13 @@ describe('the Banjo-Kazooie map (map.ts)', () => {
         expect(a.screenHeadingDeg).toBeCloseTo(drawnAngle(b.u - a.u, b.v - a.v) % 360, 6);
     });
 
+    it("pins the setup file's collectibles after the exits and the warps, as pins.ts builds them", () => {
+        const jiggy: MapLandmark = { id: 'jiggy-mm-hill', label: 'Jiggy: Hill', world: [300, 0, 300], kind: 'poi', collectedBy: { flag: 'jiggy_mm-hill' } };
+        const pinned = mapToLocation({ id: 'x', name: 'X' }, { ...MAP, collectibles: [jiggy] }).location.map?.layers[0]?.landmarks ?? [];
+        expect(pinned.filter(l => l.kind === 'poi')).toEqual([jiggy]);
+        expect(pinned.at(-1)).toEqual(jiggy);
+    });
+
     it('pins every exit node by exit, a repeated exit included, on the drawing', () => {
         expect(layer.landmarks.map(l => [l.id, l.label, l.world])).toEqual([
             ['exit-1', 'Entrance 1', [500, 20, 400]],
@@ -801,13 +911,13 @@ describe('the Banjo-Kazooie map (map.ts)', () => {
     });
 
     it('draws water in its own colour among the floors by height, under ground at the same height', () => {
-        const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces: [flat('floor', 200, 300), flat('water', 200), flat('floor', 0)], props: [], exits: [], warps: [] });
+        const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces: [flat('floor', 200, 300), flat('water', 200), flat('floor', 0)], props: [], exits: [], warps: [], collectibles: [] });
         expect(d.layers.map(l => l.fill)).toEqual([BANDS[0], WATER, BANDS[2]]);
     });
 
     it('draws a run of one colour as one layer', () => {
         const surfaces = [flat('floor', 0), flat('water', 100), flat('water', 150, 300), flat('floor', 200)];
-        const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces, props: [], exits: [], warps: [] });
+        const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces, props: [], exits: [], warps: [], collectibles: [] });
         expect(d.layers.map(l => [l.fill, l.paths.length])).toEqual([
             [BANDS[0], 1],
             [WATER, 2],
@@ -818,15 +928,15 @@ describe('the Banjo-Kazooie map (map.ts)', () => {
     it('draws as many colour runs as a drawing holds, with the walls', () => {
         const striped = Array.from({ length: 99 }, (_, i) => flat(i % 2 === 0 ? 'water' : 'floor', i));
         const wall: BkSurface = { kind: 'wall', corners: [[0, 0, 0], [100, 0, 0], [0, 100, 0]] };
-        const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces: [...striped, wall], props: [], exits: [], warps: [] });
+        const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces: [...striped, wall], props: [], exits: [], warps: [], collectibles: [] });
         expect(AssetOutputSchema.safeParse({ kind: 'floorplan', id: 'x', drawing: d }).success).toBe(true);
         expect(d.layers).toHaveLength(100);
     });
 
     it('refuses more colour runs than a drawing holds, and a map with nothing but ceilings', () => {
         const striped = Array.from({ length: 100 }, (_, i) => flat(i % 2 === 0 ? 'water' : 'floor', i));
-        expect(() => mapToLocation({ id: 'x', name: 'X' }, { surfaces: striped, props: [], exits: [], warps: [] })).toThrow(/100 floor layers: more than the drawing holds/);
-        expect(() => mapToLocation({ id: 'x', name: 'X' }, { surfaces: [{ ...flat('ceiling', 0) }], props: [], exits: [], warps: [] })).toThrow(/x: nothing to draw/);
+        expect(() => mapToLocation({ id: 'x', name: 'X' }, { surfaces: striped, props: [], exits: [], warps: [], collectibles: [] })).toThrow(/100 floor layers: more than the drawing holds/);
+        expect(() => mapToLocation({ id: 'x', name: 'X' }, { surfaces: [{ ...flat('ceiling', 0) }], props: [], exits: [], warps: [], collectibles: [] })).toThrow(/x: nothing to draw/);
     });
 });
 

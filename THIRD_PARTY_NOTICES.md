@@ -177,13 +177,15 @@ where the code came from. Derived from it:
   `rarezip_get_uncompressed_size` (`src/core1/code_660.c`).
 - `plugin/banjo-kazooie/collision.ts`: the model's collision list as `src/core2/mapModel.c` and
   `src/core2/code_C4B0.c` read it (`include/core2/model.h`), with the flags the player's queries
-  test (`src/core2/ba/marker.c`) and the floor normal of `func_8029350C`.
+  test (`src/core2/ba/marker.c`) and the floor normal of `func_8029350C`; a model's bounds as
+  `vtxList_getBounds_s32` reads them (`src/core2/code_654C0.c`).
 - `plugin/banjo-kazooie/setup.ts`: the setup file as `gsworld_load` (`src/core2/gsworld.c`) and
   the cube code (`src/core2/gccube.c`, `src/core2/code_A5BC0.c`) read it, with `include/prop.h`,
   and the exit actors of `nodeprop_getExitActorId`; model props as `code7AF80_initCubeFromFile`
   loads them and `func_803311D4` tests them (`src/core2/code_A5BC0.c`); the warp nodes Banjo
   sets off, as `func_80307CA0` (`src/core2/gccube.c`) and `__codeA5BC0_initPropPointerForCube`
-  (`src/core2/code_A5BC0.c`) choose them.
+  (`src/core2/code_A5BC0.c`) choose them; the z bits `code7AF80_initCubeFromFile` clears in the
+  other-node list.
 - `plugin/banjo-kazooie/warps.ts`: where each warp leads, `sWarpFunctions`
   (`src/core2/code_AD110.c`) entry by entry, from its functions (`src/core2/code_956B0.c`,
   `src/CC/ma/clanker.c` and the others the table names).
@@ -194,8 +196,10 @@ where the code came from. Derived from it:
   `src/core2/propModelList.c`) and where their models are placed (`collisionList_intersectLineGlobal`
   in `src/core2/code_5FD90.c`, `func_80252C08` and the rotations in `src/core1/mlmtx.c`), with the
   props handed to moving objects by `func_803515EC` (`src/core2/code_C9F00.c`).
-- `plugin/banjo-kazooie/map-models.ts`: each map's models, from `sMapModelDescriptions`
-  (`src/core2/mapModel.c`).
+- `plugin/banjo-kazooie/map-models.ts`: each map's models and cube offsets, from
+  `sMapModelDescriptions` (`src/core2/mapModel.c`), and the cube grid as
+  `mapModel_getCubeBounds`, `coords_scale` (`src/core2/coords.c`) and
+  `__code7AF80_getCubeAtPosition` (`src/core2/gccube.c`) make and test it.
 - `plugin/banjo-kazooie/actors.ts`: the live actor array as `actor_new`, `__actor_free` and
   `actorArray_findActorFromActorId` keep and read it (`src/core2/code_9E370.c`, `include/prop.h`),
   bounded by the marker pool of `func_803329AC` (`src/core2/code_A5BC0.c`).
@@ -208,6 +212,15 @@ where the code came from. Derived from it:
   cauldrons' bits and pairing (`src/lair/ch/cauldron.c`, `src/core2/ba/marker.c`), the switches'
   and breakables' bits (`src/core2/ba/marker.c`, `src/core2/code_4C020.c`), the codes entered at
   the sandcastle (`src/TTC/ma/castle.c`) and the capacities they double (`src/core2/code_BEF20.c`).
+- `plugin/banjo-kazooie/flags.ts`: the flag nodes as a map's load files them (`func_803062D0`,
+  `func_80306AA8`, `__code7AF80_concatElementsAndRemoveEmpty` and `func_80307164` in
+  `src/core2/gccube.c`; `func_803303B8` and `__codeA5BC0_initPropPointerForCube` in
+  `src/core2/code_A5BC0.c`), and `setup.ts` reads them and the sprite props (`include/prop.h`).
+- `plugin/banjo-kazooie/pins.ts`: the id a placed jiggy, empty honeycomb piece or Mumbo token
+  takes (`getJiggyId`, `src/core2/ch/jiggy.c`; `func_802C9C40`, `src/core2/code_42CB0.c`;
+  `func_802E0A90`, `src/core2/ch/mumbotoken.c`), the save bit it despawns on (`mumboscore.c`
+  and the others), each Jinjo colour's actor (`src/core2/ch/jinjo.c`) and the note sprite
+  (`src/core2/code_A5BC0.c`).
 
 ## Unstripped/decomp_dk64
 

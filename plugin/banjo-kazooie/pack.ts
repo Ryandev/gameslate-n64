@@ -1,6 +1,7 @@
 import type { CatalogueMission, GamePack } from '@gameslate/sdk';
 import { CONSTANTS as C } from './addresses.js';
-import { HONEYCOMBS, JIGGIES } from './collectibles.js';
+import { HONEYCOMBS, JIGGIES, MUMBO_TOKEN_SET } from './collectibles.js';
+import { PIN_CATEGORIES } from './pin-categories.js';
 import { BK_PLACES, getLevel, NOTE_LEVELS } from './maps.js';
 import {
     capacityCounter,
@@ -192,7 +193,7 @@ export const bkPack: GamePack = {
             { id: 'air', label: 'Air' },
             { id: 'mumboTokens', label: 'Mumbo tokens held' },
         ],
-        flagSets: [],
+        flagSets: [MUMBO_TOKEN_SET],
         inventoryLayouts: [
             { kind: 'counters', id: 'banjo', title: 'Banjo', counters: ['health', 'lives', 'eggs', 'redFeathers', 'goldFeathers', 'mumboTokens'] },
             { kind: 'counters', id: 'world', title: 'This world', counters: ['levelNotes', 'jinjos'] },
@@ -239,6 +240,15 @@ export const bkPack: GamePack = {
             },
         ],
         pinRules: [],
+        /* the jiggies, honeycomb pieces and tokens are what the worlds hide, and the notes are a
+         * hundred a world: shown when the player asks. Jinjos call out to be found. */
+        pinCategories: [
+            { id: PIN_CATEGORIES.jinjos, label: 'Jinjos', shownByDefault: true, icon: 'npc' },
+            { id: PIN_CATEGORIES.jiggies, label: 'Jiggies', shownByDefault: false, icon: 'item' },
+            { id: PIN_CATEGORIES.honeycombs, label: 'Empty honeycomb pieces', shownByDefault: false, icon: 'health' },
+            { id: PIN_CATEGORIES.mumboTokens, label: 'Mumbo tokens', shownByDefault: false, icon: 'bonus' },
+            { id: PIN_CATEGORIES.notes, label: 'Notes', shownByDefault: false, icon: 'bonus' },
+        ],
     },
     describeState: state => {
         const c = state.counters ?? {};
