@@ -240,7 +240,7 @@ const SPECS = [
     {
         id: 'castlevania-legacy-of-darkness',
         title: 'Castlevania: Legacy of Darkness',
-        capabilities: CAPABILITIES,
+        capabilities: [...CAPABILITIES, 'inventory'],
         locations: named(CVLOD_PLACES),
     },
     {

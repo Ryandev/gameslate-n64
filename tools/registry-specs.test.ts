@@ -20,6 +20,7 @@ import { pplState, type PplRaw } from '../plugin/pokemon-puzzle-league/source.js
 import { CONSTANTS as PPL } from '../plugin/pokemon-puzzle-league/addresses.js';
 import { cvlodSource, cvlodState } from '../plugin/castlevania-legacy-of-darkness/source.js';
 import { MAP_MAX as CVLOD_MAP_MAX } from '../plugin/castlevania-legacy-of-darkness/places.js';
+import { ITEMS as CVLOD_ITEMS } from '../plugin/castlevania-legacy-of-darkness/items.js';
 import { bhSource, bhState } from '../plugin/bomberman-hero/source.js';
 import { d64Source, d64State, type D64Raw } from '../plugin/doom-64/source.js';
 import { MAPS as D64_MAPS } from '../plugin/doom-64/places.js';
@@ -233,9 +234,10 @@ describe('tools/registry-specs.ts', () => {
     it('lists every place the later packs report, with the capabilities their sources declare', () => {
         const out = writeSpecs();
         const cvlodMaps = Array.from({ length: CVLOD_MAP_MAX + 1 }, (_, map) => map);
+        const cvlodRaw = { health: 0, jewels: 0, subWeapon: 0, powerUp: 0, hour: 0, minute: 0, items: Object.fromEntries(CVLOD_ITEMS.map(item => [item.id, 0])), player: null };
         expectCovers(out, cvlodSource, [
-            cvlodState({ titleScene: 0x2c, map: 0, currentMap: 0, health: 0, jewels: 0, player: null }, 0).locationId,
-            ...cvlodMaps.map(map => cvlodState({ titleScene: 0, map, currentMap: map, health: 0, jewels: 0, player: null }, 0).locationId),
+            cvlodState({ ...cvlodRaw, titleScene: 0x2c, map: 0, currentMap: 0 }, 0).locationId,
+            ...cvlodMaps.map(map => cvlodState({ ...cvlodRaw, titleScene: 0, map, currentMap: map }, 0).locationId),
         ]);
         const bhMap = { planet: 1, area: 1, stage: 1, kind: 0 };
         const bhRaw = { health: 4, healthMax: 4, bombs: 0, fire: 0, gems: 0, scoreTenths: 0, fade: 0, player: { x: 0, y: 0, z: 0, yaw: 0 } };

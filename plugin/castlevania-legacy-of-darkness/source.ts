@@ -1,6 +1,7 @@
 import type { GameState, Position3D } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { ADDRESSES as A, PLAYER_MODEL as PM } from './addresses.js';
+import { countId, ITEM_READ_BYTES, ITEM_READ_START, ITEMS } from './items.js';
 import { locationOf, MAP_MAX } from './places.js';
 
 /*
@@ -18,6 +19,16 @@ export const HEALTH_MAX = 10000;
 
 /* addresses.ts `titleScene` holds this from the logo to the player select */
 const TITLE_SCENE = 0x2c;
+
+/* the HUD's sub-weapon box holds one of four sub-weapons, or none (0) */
+export const SUB_WEAPON_MAX = 4;
+
+/* the box's corner digit runs 1 to 3; memory holds it less one (addresses.ts `powerUp`) */
+export const POWER_UP_MAX = 3;
+
+/* the game's clock: hours 0-23, minutes 0-59 */
+const HOURS_PER_DAY = 24;
+const MINUTES_PER_HOUR = 60;
 
 /* a full turn of the model's u16 yaw */
 const YAW_TURN = 65536;
@@ -46,6 +57,14 @@ export interface CvlodRaw {
     currentMap: number;
     health: number;
     jewels: number;
+    /* addresses.ts `subWeapon`: 0 for none */
+    subWeapon: number;
+    /* addresses.ts `powerUp`: the HUD's digit less one */
+    powerUp: number;
+    hour: number;
+    minute: number;
+    /* items.ts's rows: how many of each are carried, by item id */
+    items: Readonly<Record<string, number>>;
     /* null while the game has no player model (the pointer is 0) */
     player: CvlodPlayer | null;
 }
@@ -66,6 +85,22 @@ function positionOf(raw: CvlodRaw): Position3D | null {
     return { x, y, z, headingDeg: (yaw / YAW_TURN) * 360, roomId: raw.currentMap };
 }
 
+/* the HUD's: the corner digit is drawn only with a sub-weapon in the box */
+function vitalsOf(raw: CvlodRaw): Record<string, number> {
+    const vitals = { health: raw.health, jewels: raw.jewels, subWeapon: raw.subWeapon, hour: raw.hour, minute: raw.minute };
+    const counts = Object.fromEntries(ITEMS.map(item => [countId(item), itemCount(raw, item.id)]));
+    return raw.subWeapon === 0 ? { ...vitals, ...counts } : { ...vitals, ...counts, powerUp: raw.powerUp + 1 };
+}
+
+function itemCount(raw: CvlodRaw, id: string): number {
+    const count = raw.items[id];
+    if (count === undefined) throw new Error(`no count read for ${id}`);
+    return count;
+}
+
+/* the items carried: every named row with a count above 0 */
+const carried = (raw: CvlodRaw) => ITEMS.filter(item => itemCount(raw, item.id) > 0).map(item => item.id);
+
 /** Raw values in, a GameState out (pure: the tests drive it). */
 export function cvlodState(raw: CvlodRaw, asOf: number): GameState {
     if (raw.titleScene === TITLE_SCENE)
@@ -79,6 +114,9 @@ export function cvlodState(raw: CvlodRaw, asOf: number): GameState {
             counters: {},
         };
     if (raw.health > HEALTH_MAX) throw new Error(`health ${raw.health} is over ${HEALTH_MAX}`);
+    if (raw.subWeapon > SUB_WEAPON_MAX) throw new Error(`sub-weapon ${raw.subWeapon} is past the last (${SUB_WEAPON_MAX})`);
+    if (raw.powerUp >= POWER_UP_MAX) throw new Error(`power-up ${raw.powerUp} is past the box's 3`);
+    if (raw.hour >= HOURS_PER_DAY || raw.minute >= MINUTES_PER_HOUR) throw new Error(`clock ${raw.hour}:${raw.minute} is no time of day`);
     const locationId = locationOf(raw.map);
     const scene = locationId === 'scene';
     return {
@@ -88,7 +126,8 @@ export function cvlodState(raw: CvlodRaw, asOf: number): GameState {
         position: scene ? null : positionOf(raw),
         objectives: {},
         flags: {},
-        counters: scene ? {} : { health: raw.health, jewels: raw.jewels },
+        counters: scene ? {} : vitalsOf(raw),
+        ...(scene ? {} : { inventory: carried(raw) }),
     };
 }
 
@@ -113,17 +152,26 @@ function readRaw(memory: GameMemory): CvlodRaw | null {
     const currentMap = memory.read(BigInt(A.currentMap), 1);
     const health = memory.read(BigInt(A.health), 2);
     const jewels = memory.read(BigInt(A.jewels), 1);
+    const subWeapon = memory.read(BigInt(A.subWeapon), 2);
+    const powerUp = memory.read(BigInt(A.powerUp), 1);
+    const clock = memory.read(BigInt(A.hour), 4);
+    const items = memory.read(BigInt(ITEM_READ_START), ITEM_READ_BYTES);
     const title = memory.read(BigInt(A.titleScene), 1)?.readUInt8(0);
     if (title === undefined) return null;
     /* the title sends no position, so its model (a title prop, or none) isn't read or checked */
     const player = title === TITLE_SCENE ? null : readPlayer(memory);
-    if (!map || !currentMap || !health || !jewels || player === undefined) return null;
+    if (!map || !currentMap || !health || !jewels || !subWeapon || !powerUp || !clock || !items || player === undefined) return null;
     return {
         titleScene: title,
         map: map.readUInt8(0),
         currentMap: currentMap.readUInt8(0),
         health: health.readUInt16BE(0),
         jewels: jewels.readUInt8(0),
+        subWeapon: subWeapon.readUInt16BE(0),
+        powerUp: powerUp.readUInt8(0),
+        hour: clock.readUInt16BE(0),
+        minute: clock.readUInt16BE(A.minute - A.hour),
+        items: Object.fromEntries(ITEMS.map(item => [item.id, items.readUInt8(item.address - ITEM_READ_START)])),
         player,
     };
 }
@@ -131,7 +179,7 @@ function readRaw(memory: GameMemory): CvlodRaw | null {
 export const cvlodSource: GamePlugin = {
     gameId: GAME_ID,
     stateSchemaVersion: 2,
-    capabilities: ['location', 'stats', 'chat_chips'],
+    capabilities: ['location', 'stats', 'chat_chips', 'inventory'],
     /* found by its ROM on an emulator's command line */
     supportedBuildIds: new Map([['ND4E.0', { region: 'cvlod-us (TAS-found addresses, 10360S)' }]]),
     executableHints: [],

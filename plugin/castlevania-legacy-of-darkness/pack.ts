@@ -1,10 +1,11 @@
 import type { GamePack, GameState } from '@gameslate/sdk';
+import { CATALOGUE_ITEMS, countId, ITEMS } from './items.js';
 import { PLACES, STAGES } from './places.js';
-import { GAME_ID, HEALTH_MAX } from './source.js';
+import { GAME_ID, HEALTH_MAX, POWER_UP_MAX } from './source.js';
 
 /*
- * What Castlevania: Legacy of Darkness means to GameSlate in its first cut: the stage, health and
- * red jewels (source.ts). Every condition names an id this file declares.
+ * What Castlevania: Legacy of Darkness means to GameSlate: the stage, health, red jewels, the
+ * sub-weapon and its power-up, the clock and the items a TAS named (source.ts, items.ts). Every condition names an id this file declares.
  */
 
 export function placeName(id: string): string {
@@ -12,6 +13,9 @@ export function placeName(id: string): string {
     if (name === undefined) throw new Error(`${id} is not a Legacy of Darkness place`);
     return name;
 }
+
+/* sub-weapon ids the HUD's box showed in the TAS (addresses.ts `subWeapon`) */
+export const SUB_WEAPON_NAMES: Readonly<Record<string, string>> = { '0': 'None', '4': 'Axe' };
 
 /* the chip's threshold: a third of the bar */
 const LOW_HEALTH = Math.floor(HEALTH_MAX / 3);
@@ -22,18 +26,54 @@ function describeVitals(state: GameState): string {
     return `health ${Math.round((health / HEALTH_MAX) * 100)}%, ${jewels} red jewels`;
 }
 
+function describeClock(state: GameState): string {
+    const { hour, minute } = state.counters ?? {};
+    if (hour === undefined || minute === undefined) throw new Error("a stage has the game's clock");
+    return `time of day ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+/* the items carried with their counts; the inventory is read in every stage */
+function describeItems(state: GameState): string {
+    if (state.inventory === undefined) throw new Error('a stage has its items read');
+    const held = ITEMS.filter(item => state.inventory?.includes(item.id)).map(item => {
+        const count = state.counters?.[countId(item)];
+        if (count === undefined) throw new Error(`${item.label} is carried without a count`);
+        return `${item.label} ×${count}`;
+    });
+    return held.length === 0 ? 'carrying none of the items GameSlate reads' : `carrying ${held.join(', ')}`;
+}
+
+function describeSubWeapon(state: GameState): string {
+    const { subWeapon, powerUp } = state.counters ?? {};
+    if (subWeapon === undefined) throw new Error('a stage has a sub-weapon box');
+    if (subWeapon === 0) return 'no sub-weapon';
+    if (powerUp === undefined) throw new Error('a sub-weapon has a power-up digit');
+    const name = SUB_WEAPON_NAMES[String(subWeapon)] ?? `sub-weapon ${subWeapon} (not named yet)`;
+    return `sub-weapon: ${name}, power-up ${powerUp} of ${POWER_UP_MAX}`;
+}
+
 export const cvlodPack: GamePack = {
     id: GAME_ID,
     title: 'Castlevania: Legacy of Darkness',
     world: { unitsPerMeter: 1 },
     catalogue: {
-        items: [],
+        items: CATALOGUE_ITEMS,
         counters: [
             { id: 'health', label: 'Health', role: 'health', max: HEALTH_MAX, format: 'percent' },
             { id: 'jewels', label: 'Red jewels' },
+            /* the run held only the axe; another sub-weapon shows its id until a run shows it */
+            { id: 'subWeapon', label: 'Sub-weapon', display: SUB_WEAPON_NAMES },
+            { id: 'powerUp', label: 'Power-up', max: POWER_UP_MAX },
+            { id: 'hour', label: 'Hour' },
+            { id: 'minute', label: 'Minute' },
+            ...ITEMS.map(item => ({ id: countId(item), label: item.label })),
         ],
         flagSets: [],
-        inventoryLayouts: [{ kind: 'counters', id: 'vitals', title: 'Vitals', counters: ['health', 'jewels'] }],
+        inventoryLayouts: [
+            { kind: 'counters', id: 'vitals', title: 'Vitals', counters: ['health', 'jewels', 'subWeapon', 'powerUp'], hideMissing: true },
+            { kind: 'counters', id: 'clock', title: 'Clock', counters: ['hour', 'minute'], hideMissing: true },
+            { kind: 'slotGrid', id: 'items', title: 'Items', columns: 4, slots: ITEMS.map(item => item.id) },
+        ],
         missions: [],
         collectibles: [],
         reference: [
@@ -61,6 +101,6 @@ export const cvlodPack: GamePack = {
     },
     describeState: state => {
         if (state.phase !== 'in_stage') return [placeName(state.locationId)];
-        return [placeName(state.locationId), describeVitals(state)];
+        return [placeName(state.locationId), describeVitals(state), describeSubWeapon(state), describeClock(state), describeItems(state)];
     },
 };

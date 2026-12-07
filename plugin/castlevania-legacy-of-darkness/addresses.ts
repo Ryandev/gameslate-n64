@@ -63,6 +63,55 @@ export const ADDRESSES = {
      */
     playerModel: 0x801cac20,
     /*
+     * u16, the sub-weapon in the HUD's box. 0 while the box was empty (every play snapshot from
+     * 1064 to 6000), 4 with the axe's icon in it from frame 6114 (a `--watch` caught the change)
+     * through 147000 (90 snapshots), back to 0 as the ending's credits clear the game (149089).
+     * The run never holds another sub-weapon, so only 0 and 4 are named (`SUB_WEAPONS`).
+     */
+    subWeapon: 0x801cab3e,
+    /*
+     * u8, the digit in the sub-weapon box's corner, less one (GameShark "Weapon power-up level
+     * (0-2)" 801CAE27). The HUD read 1 while it held 0 (7277, 9000, 12000), 2 while it held 1
+     * (15000, 24000, 33000) and 3 while it held 2 (34796, 42000, 90000, 114000). A search of all
+     * 8 MB for 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 2 at those frames found this byte alone.
+     */
+    powerUp: 0x801cae27,
+    /*
+     * The pause menu's item counts, a u8 per item (GameShark "Item counts start here" 801CAB47).
+     * Replayed with `--watch` on the table (2026-12-06), each row named from the screen:
+     * - +0x10, Sun card: 1 at 23638 as Castle Wall's boss fell, its "Sun card" text box at 23691;
+     *   2 at 24081. Used at 46094 (the pause menu showed the red card, the clock 01:26) and 49308:
+     *   both times the clock went to 6:00 (47274 read 06:20, 50894 6:30).
+     * - +0x11, Moon card: 1 at 23691, 2 at 23963. Used at 28012 (the menu showed the blue card,
+     *   the clock 11:08) and 47274 (blue card, 06:20): both times the clock went to 18:00 (28518
+     *   18:04, 48000 18:07).
+     * - +0x12, Winch lever: 1 at 24467 in the sack room, its "Winch Lever" text box at 24550; 0 at
+     *   27226, when the winch asked "Do you wish to operate the device?".
+     * - +0x04, Roast beef: 1 at 33928 in the Villa's garden, "Roast beef" on screen at 33988 and
+     *   34048; held 1 in every play snapshot to 147000, 0 as the credits clear the game (149089).
+     * Keys, each picked up and then spent at a door (the frames of the rise and the fall), named by
+     * the text box 60-120 frames after the rise:
+     * - +0x24, Art Tower Key 2: 48034 to 50764, "Art Tower Key 2" at 48094 and 48154.
+     * - +0x25, Control Room Key: 74635 to 75921, "Control Room Key" at 74695 and 74755.
+     * - +0x29, Clocktower Key B: 101324 to 101451, "Clocktower Key B" at 101451.
+     * - +0x22, Clocktower Key D: 105493 to 105921, "Clocktower Key D" at 105553 and 105613.
+     * - +0x27, Clocktower Key E: 107145 to 107826, "Clocktower Key E" at 107205 and 107265.
+     * +0x28 held 1 from 99631 to 100379 (a key spent at a door), but its text box was queued
+     * behind "Red jewel(L)" (99691, 99751) and the replay never named it; it isn't read. Watched
+     * from frame 6000 to the movie's end, no other byte of +0x00 to +0x0C and +0x15 to +0x2C ever
+     * changed; +0x0D to +0x14, watched from 22908 to 59100 and read at every snapshot elsewhere,
+     * changed only as above.
+     */
+    items: 0x801cab47,
+    /*
+     * u16 hour and u16 minute of the game's clock (GameShark "Hour of day" 801CAB21, "timer"
+     * 811CAB22). The pause menu's clock read 11:08 (frame 28012), 01:26 (46094) and 06:20
+     * (47274), each matching; the hour moved to 18 after both Moon cards and to 6 after both Sun
+     * cards (`items`), and ran 8 to 11 through Castle Wall (20080-28012).
+     */
+    hour: 0x801cab20,
+    minute: 0x801cab22,
+    /*
      * u8, 0x2C from the Konami logo through the title and player select, 0 once a game starts.
      * Found by a search of the series for a byte constant on the title (frames 157-1035) and
      * different through play, then watched through the whole movie (`--watch 0x800C616B:1`): it

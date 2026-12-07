@@ -31,10 +31,10 @@ map:
     wayfinding: false
     pointsOfInterest: false
 panels:
-  vitals: [health, jewels]
+  vitals: [health, jewels, subWeapon, powerUp]
   inventory:
-    items: none
-    equipment: false
+    items: partial
+    equipment: true
     counters: true
     icons: none
   missions:
@@ -53,8 +53,9 @@ panels:
 # Castlevania: Legacy of Darkness
 
 Built from GameShark leads and a search of a TAS replay's memory, each value checked across the
-replay: the stage, health, red jewels, and the player's position and facing in his room. No map is
-drawn yet: the room formats are written up below as far as they are known.
+replay: the stage, health, red jewels, the sub-weapon and its power-up, the game's clock, the items
+and keys the replay named, and the player's position and facing in his
+room. No map is drawn yet: the room formats are written up below as far as they are known.
 
 ## Builds & Asset Extraction
 
@@ -81,26 +82,33 @@ drawn yet: the room formats are written up below as far as they are known.
 - **Place**: the stage, from the map id, named where the replay showed the stage's title card or walked into the id from a named stage (`places.ts`). An id the replay never visited (another character's stage) reads as "an area not named yet", with its id, never as a guessed name. The opening and ending scenes (ids 0x2C, 0x2D) read as a cutscene.
 - **Health**: the health bar's value, full at 10000, shown as a percentage.
 - **Red jewels**: the HUD's count.
+- **Sub-weapon** and **Power-up**: the HUD's box, as "None" or "Axe" (the only one the replay held; another shows its id), and the digit in its corner (1 to 3), shown only with a sub-weapon in the box, as the HUD does.
+- **Clock**: the game's own clock, **Hour** and **Minute**, as the pause menu shows it (11:08).
+- **Items**: Roast beef, Sun card, Moon card, Winch lever, and the keys Art Tower Key 2, Control Room Key, Clocktower Key B, D and E, each with its count (×2), from the pause menu's item table. The rest of the table isn't read: the replay never showed those items' names.
 - **Reference**: the stages GameSlate names.
-- **AI**: the stage and vitals as facts, and a chip asking where to heal when health is under a third.
+- **AI**: the stage, vitals, sub-weapon, time of day and the items carried as facts, and a chip asking where to heal when health is under a third.
 
 ## Limitations
 
 - **Not shown:** no map is drawn: the room formats are only partly known (`## Map`), so the map panel shows no room yet, only the position read. The main repo's `docs/maps-backlog.md` entry stays open.
-- **Not shown:** enemies aren't read: no actor list was confirmed against the screen. The game keeps models like the player's (position at +0x50, yaw at +0x5E) for everything it draws, but which are enemies, and when one is alive, isn't known.
-- **Not shown:** gold, items and keys (the run never changed them), the time of day (it reads 0-23 and 0-59 at 0x801CAB21 and 0x801CAB22, but the HUD's clock face is too small to read in a snapshot), the status (poison, vampirism) and the sub-weapon aren't read yet.
-- **Not shown:** which character is playing isn't read: the GameShark list's character byte (0x8031B22B) moved with the heap.
+- **Not shown:** enemies aren't read. The game keeps a 0xB8-byte model node for everything it draws (the player's is one: position +0x50, yaw +0x5E), and a skinned character's root node starts `0x1010B000`, so the other roots are the candidates. But their position isn't where the screen draws them: at frame 24000 the one other root read y 90 while the enemy stood on the player's floor (y 319) beside him, so a root's position is in a frame placed at run time, the same blocker as the rooms (`## Map`). Until that placement is found, an enemy can't be put on a map, and which roots are enemies (not NPCs or props), and when one is alive, isn't known either.
+- **Not shown:** gold and the status (poison, vampirism): the HUD read "GOLD 00000" and "STATUS GOOD" in every play snapshot, so neither ever changed on screen. Watched from frame 6000 to the end, the GameShark gold word (0x801CAB40) never changed; its status byte (0x801CAB84) read 0x10 from 14926 to 19624 while the HUD said GOOD (15000, 18000), so it isn't the HUD's status as the list says.
+- **Not shown:** the other items and keys (healing items, the other stages' keys). A key is read only once the replay showed its name in a pickup's text box; one more key (0x801CAB6F, held from frame 99631 to 100379 in the Clock Tower) had its text box queued behind a red jewel's, so it stays unread. The rest of the table never changed in the replay, so nothing ties those bytes to names; the GameShark list's order is a lead, not a source.
+- **Not shown:** which character is playing isn't read, nor the other characters' stages. The replay plays Cornell alone (the pause menu names him), so a character byte would hold one value from boot to the end, like thousands of other bytes, and nothing tells them apart; the GameShark list's character byte (0x8031B22B) moved with the heap. A run with another character (Reinhardt, Carrie or Henry) is needed, and the same for their stages' ids.
 - **Not shown:** the stages have no missions or collectibles: the pack lists the stages it names as reference only.
 - **Not shown:** the player's position between rooms, in story scenes and on the title: the stage byte (`0x801CAE79`) moves to the next room as a transition starts, while the old room is still drawn, so none is sent until the room byte follows.
 - **Not shown:** no hints of our own or wayfinding: the chat answers from the live state and the chips.
 - **Can be wrong:** a room's first frame can read the new model at the origin before the game places it (frame 1064 read (0, 0, 0) on Foggy Lake's black first frame).
 - **Can be wrong:** the heading on a map is unchecked: the convention comes from the replay's movement, not from a drawn room.
 - **Can be wrong:** the title after a game over isn't confirmed: the replay reaches the title once, at boot. The first frames of boot (before frame 26) read as play at Forest of Silence with health 0.
+- **Can be wrong:** the time of day is the game's clock as the pause menu shows it; the HUD's clock face wasn't checked against it.
 - **Can be wrong:** not confirmed live: checked against a TAS replay only (`tas_verified`). A live run on the PC makes it `live_route`.
 - **Not supported:** one character. The replay plays Cornell, so only his stages are named; another character's stage reads as "an area not named yet", with its id.
 - **Not supported:** any build but the US ROM (`ND4E.0`).
 
 ## Verification
+
+- **Sub-weapon, power-up, clock, items and keys, 2026-12-06**: the same movie replayed in BizHawk 2.9.1 from its frame-6000, 22908 and 33000 states with `--watch` on the HUD bytes and the item table to the movie's end, then each change set against BizHawk's screenshot 60-240 frames later. The sub-weapon went from none to the axe at 6114 (an empty box to 6000, the axe from 7277); the power-up digit read 1, 2 and 3 at 12 snapshots. The Sun card counted 1 at 23638 ("Sun card" on screen at 23691) and 2 at 24081; the Moon card 1 at 23691 and 2 at 23963; the Winch lever 1 at 24467 ("Winch Lever" at 24550) and 0 at 27226, at the winch. Each card's use showed in the pause menu (the blue card at 28012 and 47274, the red at 46094), with the clock 11:08, 06:20 and 01:26 matching the clock bytes, and the hour moved to 18:00 after each Moon card and to 6:00 after each Sun card. Roast beef rose at 33928 ("Roast beef" on screen at 33988). Each key rose at a pickup, showed its name 60-120 frames later, and fell to 0 at a door: Art Tower Key 2 (48034-50764), Control Room Key (74635-75921), Clocktower Key B (101324-101451), D (105493-105921) and E (107145-107826). The gold word never changed in the whole movie.
 
 - `source.test.ts` drives the decoder with synthetic memory at `addresses.ts`, including the player model through its pointer, the room-change gate, and the heading against the replay's trail at frame 33000.
 - **Position, 2026-12-05**: in the 87 play snapshots with a room in, the model's position equalled the game's own trail of positions in 78, its matrix's translation in 71, and a floor triangle of the room's display lists in 18 (`addresses.ts`). Its yaw matched the matrix's rotation in 85, and the direction of travel in 36 of the 48 snapshots where he was walking.

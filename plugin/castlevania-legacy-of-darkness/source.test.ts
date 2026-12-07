@@ -1,9 +1,15 @@
 import { evaluate } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { ADDRESSES as A, PLAYER_MODEL as PM } from './addresses.js';
+import { ITEM_READ_BYTES, ITEM_READ_START, ITEMS } from './items.js';
 import { cvlodPack, placeName } from './pack.js';
 import { type CvlodRaw, cvlodSource, cvlodState, locationOf } from './source.js';
 import { console64 } from '../fake-console.js';
+
+const NO_ITEMS: Record<string, number> = Object.fromEntries(ITEMS.map(item => [item.id, 0]));
+const NO_ITEM_COUNTS = Object.fromEntries(ITEMS.map(item => [`${item.id}-count`, 0]));
+/* the counters every stage sends besides health and jewels, at raw()'s defaults */
+const BASE = { subWeapon: 0, hour: 8, minute: 0, ...NO_ITEM_COUNTS };
 
 /* a poll's raw values in a room, with no player model unless given */
 const raw = (over: Partial<CvlodRaw>): CvlodRaw => ({
@@ -12,6 +18,11 @@ const raw = (over: Partial<CvlodRaw>): CvlodRaw => ({
     currentMap: over.map ?? 0x00,
     health: 10000,
     jewels: 0,
+    subWeapon: 0,
+    powerUp: 0,
+    hour: 8,
+    minute: 0,
+    items: NO_ITEMS,
     player: null,
     ...over,
 });
@@ -29,8 +40,99 @@ describe('Castlevania: Legacy of Darkness', () => {
             position: null,
             objectives: {},
             flags: {},
-            counters: { health: 4445, jewels: 53 },
+            counters: { health: 4445, jewels: 53, ...BASE },
+            inventory: [],
         });
+    });
+
+    /* TAS 10360S: the counts the watch caught on Castle Wall and after (addresses.ts `items`) */
+    it.each([
+        /* 23638: the first Sun card */
+        [{ 'sun-card': 1 }, ['sun-card'], 'carrying Sun card ×1'],
+        /* 24467: both cards twice, and the Winch lever */
+        [{ 'sun-card': 2, 'moon-card': 2, 'winch-lever': 1 }, ['sun-card', 'moon-card', 'winch-lever'], 'carrying Sun card ×2, Moon card ×2, Winch lever ×1'],
+        /* 48034: a Sun card left, the Roast beef, and Art Tower Key 2 */
+        [{ 'roast-beef': 1, 'sun-card': 1, 'art-tower-key-2': 1 }, ['roast-beef', 'sun-card', 'art-tower-key-2'], 'carrying Roast beef ×1, Sun card ×1, Art Tower Key 2 ×1'],
+        [{}, [], 'carrying none of the items GameSlate reads'],
+    ])('reads the items %o as carried %o', (held, inventory, fact) => {
+        const items: Record<string, number> = { ...NO_ITEMS, ...held };
+        const state = cvlodState(raw({ map: 0x02, items }), 0);
+        expect(state.inventory).toEqual(inventory);
+        expect(state.counters).toMatchObject(Object.fromEntries(ITEMS.map(item => [`${item.id}-count`, items[item.id]])));
+        expect(cvlodPack.describeState?.(state)?.[4]).toBe(fact);
+    });
+
+    it('refuses an item row with no count read', () => {
+        const { 'clocktower-key-b': _, ...missing } = NO_ITEMS;
+        expect(() => cvlodState(raw({ items: missing }), 0)).toThrow(/no count read for clocktower-key-b/);
+    });
+
+    it('files the keys apart from the items', () => {
+        expect(cvlodPack.catalogue.items.filter(item => item.category === 'key').map(item => item.label)).toEqual([
+            'Clocktower Key D',
+            'Art Tower Key 2',
+            'Control Room Key',
+            'Clocktower Key E',
+            'Clocktower Key B',
+        ]);
+    });
+
+    /* the pause menu's clock: 11:08 at 28012, 01:26 at 46094, 06:20 at 47274 */
+    it.each([
+        [11, 8, 'time of day 11:08'],
+        [1, 26, 'time of day 01:26'],
+        [6, 20, 'time of day 06:20'],
+    ])('reads the clock %s:%s', (hour, minute, fact) => {
+        const state = cvlodState(raw({ map: 0x02, hour, minute }), 0);
+        expect(state.counters).toMatchObject({ hour, minute });
+        expect(cvlodPack.describeState?.(state)?.[3]).toBe(fact);
+    });
+
+    it('refuses a clock past 23:59', () => {
+        expect(() => cvlodState(raw({ hour: 24 }), 0)).toThrow(/no time of day/);
+        expect(() => cvlodState(raw({ minute: 60 }), 0)).toThrow(/no time of day/);
+    });
+
+    it('reads the item table from its first named byte to its last in one read', () => {
+        expect([ITEM_READ_START.toString(16), ITEM_READ_BYTES]).toEqual(['801cab4b', 0x26]);
+    });
+
+    it('reads every named item from its own byte of the table', () => {
+        expect(ITEMS.map(item => [item.id, item.address.toString(16)])).toEqual([
+            ['roast-beef', '801cab4b'],
+            ['sun-card', '801cab57'],
+            ['moon-card', '801cab58'],
+            ['winch-lever', '801cab59'],
+            ['clocktower-key-d', '801cab69'],
+            ['art-tower-key-2', '801cab6b'],
+            ['control-room-key', '801cab6c'],
+            ['clocktower-key-e', '801cab6e'],
+            ['clocktower-key-b', '801cab70'],
+        ]);
+    });
+
+    /* TAS 10360S: an empty box to 6000; the axe with 1 (7277), 2 (15000), 3 (34796) in its corner */
+    it.each([
+        [0, 0, { subWeapon: 0 }, 'no sub-weapon'],
+        [4, 0, { subWeapon: 4, powerUp: 1 }, 'sub-weapon: Axe, power-up 1 of 3'],
+        [4, 1, { subWeapon: 4, powerUp: 2 }, 'sub-weapon: Axe, power-up 2 of 3'],
+        [4, 2, { subWeapon: 4, powerUp: 3 }, 'sub-weapon: Axe, power-up 3 of 3'],
+        /* one the run never held: its id, not a guessed name */
+        [2, 0, { subWeapon: 2, powerUp: 1 }, 'sub-weapon: sub-weapon 2 (not named yet), power-up 1 of 3'],
+    ])('reads sub-weapon %s at power-up %s as the HUD shows it', (subWeapon, powerUp, counters, fact) => {
+        const state = cvlodState(raw({ map: 0x02, subWeapon, powerUp }), 0);
+        expect(state.counters).toEqual({ health: 10000, jewels: 0, ...BASE, ...counters });
+        expect(cvlodPack.describeState?.(state)?.[2]).toBe(fact);
+    });
+
+    it('names only the sub-weapons the run showed', () => {
+        const counter = cvlodPack.catalogue.counters.find(c => c.id === 'subWeapon');
+        expect(counter?.display).toEqual({ '0': 'None', '4': 'Axe' });
+    });
+
+    it('refuses a sub-weapon past the fourth and a power-up past the box\'s 3', () => {
+        expect(() => cvlodState(raw({ subWeapon: 5 }), 0)).toThrow(/past the last/);
+        expect(() => cvlodState(raw({ subWeapon: 4, powerUp: 3 }), 0)).toThrow(/past the box/);
     });
 
     it.each([
@@ -63,6 +165,7 @@ describe('Castlevania: Legacy of Darkness', () => {
         const state = cvlodState(raw({ titleScene: 0, map: 0x2d, health: 10000, jewels: 0 }), 0);
         expect(state).toMatchObject({ phase: 'cutscene', locationId: 'scene' });
         expect(state.counters).toEqual({});
+        expect(state).not.toHaveProperty('inventory');
         expect(cvlodPack.describeState?.(state)).toEqual(['A story scene']);
     });
 
@@ -78,10 +181,18 @@ describe('Castlevania: Legacy of Darkness', () => {
         c.write(A.health, 2, 6667);
         c.write(A.jewels, 1, 59);
         c.write(A.currentMap, 1, 0x23);
+        c.write(A.subWeapon, 2, 4);
+        c.write(A.powerUp, 1, 2);
+        c.write(A.hour, 2, 11);
+        c.write(A.minute, 2, 8);
+        c.write(A.items + 0x10, 1, 2);
+        c.write(A.items + 0x11, 1, 1);
+        c.write(A.items + 0x29, 1, 1);
         expect(cvlodSource.createSession(c.memory)?.poll()).toMatchObject({
             locationId: 'tower-of-ruins',
             position: null,
-            counters: { health: 6667, jewels: 59 },
+            counters: { health: 6667, jewels: 59, subWeapon: 4, powerUp: 3, hour: 11, minute: 8, 'sun-card-count': 2, 'moon-card-count': 1, 'clocktower-key-b-count': 1 },
+            inventory: ['sun-card', 'moon-card', 'clocktower-key-b'],
         });
     });
 
@@ -181,6 +292,12 @@ describe('Castlevania: Legacy of Darkness', () => {
 
     it('describes a stage for the AI', () => {
         const state = cvlodState(raw({ titleScene: 0, map: 0x03, health: 6667, jewels: 77 }), 0);
-        expect(cvlodPack.describeState?.(state)).toEqual(['Villa', 'health 67%, 77 red jewels']);
+        expect(cvlodPack.describeState?.(state)).toEqual([
+            'Villa',
+            'health 67%, 77 red jewels',
+            'no sub-weapon',
+            'time of day 08:00',
+            'carrying none of the items GameSlate reads',
+        ]);
     });
 });

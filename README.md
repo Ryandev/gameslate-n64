@@ -45,7 +45,7 @@ are built from the player's own ROM.
 | [Conker's Bad Fur Day](plugin/conkers-bad-fur-day/README.md) | `NFUE.0` (live route) | 2D surfaces · single | pan/zoom, 2D rotate | player (heading), enemies (dots), NPCs (dots) | exits, items, objectives, POIs | counters; missions (main) | ref (1), chips |
 | [Donkey Kong 64](plugin/donkey-kong-64/README.md) | `NDOE.0` (live route) | 2D surfaces · single | pan/zoom, 2D rotate | player (heading), enemies (dots), NPCs (dots) | exits, items, auto-hide | items (partial); missions (main) | ref (1), chips |
 | [Pokémon Puzzle League](plugin/pokemon-puzzle-league/README.md) | `NPNE.0` (live route) | puzzle (n/a) | — | — | — | counters; no missions | ref (1), chips |
-| [Castlevania: Legacy of Darkness](plugin/castlevania-legacy-of-darkness/README.md) | `ND4E.0` (TAS) | _open_ | — | player (heading+room) | — | counters; no missions | ref (1), chips |
+| [Castlevania: Legacy of Darkness](plugin/castlevania-legacy-of-darkness/README.md) | `ND4E.0` (TAS) | _open_ | — | player (heading+room) | — | items (partial)+gear; no missions | ref (1), chips |
 | [Bomberman Hero](plugin/bomberman-hero/README.md) | `NBDE.0` (TAS) | 2D surfaces · single | pan/zoom | player (heading) | — | counters; no missions | chips |
 | [Doom 64](plugin/doom-64/README.md) | `NDME.0` (TAS) | 2D surfaces · single | pan/zoom, 2D rotate | player (heading), enemies (dots) | exits, items, auto-hide, notes | items (full); no missions | ref (1), chips |
 | [Space Station Silicon Valley](plugin/space-station-silicon-valley/README.md) | `NSVE.0` (TAS) | 2D surfaces · single | pan/zoom | player (heading), NPCs (dots) | exits, items, auto-hide | counters; missions (main+side) | ref (1), chips |

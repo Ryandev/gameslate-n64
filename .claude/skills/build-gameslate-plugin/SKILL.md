@@ -332,6 +332,28 @@ frames and what the screen showed.
   `bizhawk.png` and say so in the README.
 - `--watch` also snapshots the movie's end, so a watched run plays the whole movie. Snapshot
   folders are zero-padded (`024000/`).
+- **Read the HUD before trusting a Limitations line.** LoD's README said the run "never changed"
+  items or the sub-weapon; a contact sheet of every snapshot's HUD corner (crop with PIL, tile
+  45 to a page) showed the sub-weapon box filling and its digit climbing 1, 2, 3, and a diff of
+  the GameShark item table showed three counts moving (2026-12-06).
+- **Name an item from its own text box a little after the count moves, and from its use.** Pickup
+  messages queue: at the frame a count rises the box may still show the previous pickup (LoD's
+  Moon card rose at 23691 under "Sun card"). Snapshot 50-100 frames after each rise. A use is
+  better evidence still: the frame a count falls is often the pause menu with the item's picture
+  selected and the clock printed, and the effect settles which item is which (each Moon card put
+  the clock at 18:00, each Sun card at 6:00).
+- **Watch only the bytes you mean.** A `--watch` word that also holds a busy byte (LoD's jewel
+  count beside the item table) snapshots every pickup, writing 10 MB a time through `/mnt/c`.
+  Choose words that hold only the bytes under test.
+- **A watched run outlives its CLI.** Under load the CLI can die (`EIO` on `/mnt/c`, or WSL
+  interop's `UtilAcceptVsock: accept4 failed 110`) while BizHawk keeps playing and writing
+  `<frame>.png/.rdram/.state` into `%LOCALAPPDATA%\GameSlate\runs\<id>\`. The snapshots and
+  `log.txt` there are good: copy what you need, then stop that BizHawk by the PID the CLI printed.
+- **A cheat list's meaning needs the screen too.** LoD's "status bits" byte read 0x10 for a
+  stretch while the HUD said STATUS GOOD; don't ship a value as the list names it.
+- **One character played means no character byte.** A value constant from boot to the end can't
+  be told from thousands of other constant bytes; leave the character unread until a run plays
+  another one.
 
 **Naming a struct the decomp leaves `unkNN`:** when the address is known but the fields aren't
 (Mario Party 3's `GwStory`), print the struct's bytes at every snapshot of a TAS that plays that
