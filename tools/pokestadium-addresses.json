@@ -99,5 +99,13 @@
     "unk_D_800AE540_0004": "0x21C",
     "unk_D_800AE540_1194": "0x28",
     "unk_func_80026268_arg0": "0x54"
+  },
+  "statics": {
+    "D_8438E7A0": {
+      "object": "build/src/fragments/62/fragment62_2EA8E0.o",
+      "section": ".bss",
+      "offset": "0x360",
+      "evidence": "func_84301430 (fragment62's battle setup) ends with `addiu $14, $zero, 1; lui $1, %hi(.bss); sw $14, 0x360($1)` (llvm-objdump -dr at .text 0x19e8-0x19f0), the decomp's `D_8438E7A0 = 1`"
+    }
   }
 }

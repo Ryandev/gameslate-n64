@@ -1,6 +1,6 @@
 import type { GamePack, GameState } from '@gameslate/sdk';
 import { PLACES, type PlaceId } from './places.js';
-import { GAME_ID, SIDE_PREFIXES } from './source.js';
+import { GAME_ID, SIDE_PREFIXES, type SidePrefix } from './source.js';
 import { SPECIES_DISPLAY } from './species.js';
 
 /*
@@ -26,11 +26,17 @@ export function speciesName(dex: number): string {
 }
 
 /** A side's Pokémon for the AI: "Player 1: Magnemite, level 30, 76/76 HP". */
-function describeSide(state: GameState, prefix: (typeof SIDE_PREFIXES)[number]): string[] {
+function describeSide(state: GameState, prefix: SidePrefix): string[] {
     const c = state.counters ?? {};
     const species = c[`${prefix}Species`];
     if (species === undefined) return [];
-    return [`${SIDE_TITLES[prefix]}: ${speciesName(species)}, level ${c[`${prefix}Level`]}, ${c[`${prefix}Hp`]}/${c[`${prefix}MaxHp`]} HP`];
+    /* the source sends a side's four counters together, or none */
+    const get = (id: string) => {
+        const value = c[`${prefix}${id}`];
+        if (value === undefined) throw new Error(`Pokémon Stadium: ${prefix}Species without ${prefix}${id}`);
+        return value;
+    };
+    return [`${SIDE_TITLES[prefix]}: ${speciesName(species)}, level ${get('Level')}, ${get('Hp')}/${get('MaxHp')} HP`];
 }
 
 export const stadiumPack: GamePack = {

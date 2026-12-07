@@ -3,15 +3,17 @@ import path from 'node:path';
 import { Bytes, evaluate } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C, OFFSETS as O, SIZES as Z, SYMBOLS } from './addresses.js';
-import { BATTLE_FRAGMENT_ID, partyMemberAt, pokemonFromBytes, readBattle } from './battle.js';
+import { BATTLE_FRAGMENT_ID, partyMemberAt, pokemonFromBytes, readBattle, setupDone } from './battle.js';
 import { speciesName, stadiumPack } from './pack.js';
 import { SPECIES_NAMES } from './species.js';
-import { stadiumSource, stadiumState } from './source.js';
+import { MODES, stadiumSource, stadiumState } from './source.js';
 import { console64 } from '../fake-console.js';
 import { rdramMemory } from '../rdram-memory.js';
 
 const FRAGMENT_SLOT = SYMBOLS.gFragments + BATTLE_FRAGMENT_ID * Z['struct MemoryMap'];
 const LOADED_AT = 0x80123360;
+/* fragment62's setup flag in the loaded overlay */
+const SETUP_FLAG = LOADED_AT + (SYMBOLS.D_8438E7A0 - 0x84300000);
 const PARTY = SYMBOLS.D_800AE540 + O['unk_D_800AE540.unk_0004'] + O['unk_D_800AE540_0004.unk_01C'];
 const member = (trainer: number, slot: number) => PARTY + trainer * Z.unk_D_800AE540_0004 + slot * Z.unk_func_80026268_arg0;
 const sidePointer = (side: number) =>
@@ -21,11 +23,13 @@ type Mon = { species: number; hp: number; maxHp: number; level: number };
 const MAGNEMITE: Mon = { species: 81, hp: 76, maxHp: 76, level: 30 };
 const CATERPIE: Mon = { species: 10, hp: 88, maxHp: 88, level: 30 };
 
-/* a console in a battle: the overlay loaded, side 0 on trainer 0's first Pokémon, side 1 on trainer 1's */
-function inBattle(gameState: number, sides: [Mon | null, Mon | null]) {
+/* a console in a battle: the overlay loaded and set up (flag 1), side 0 on trainer 0's first
+ * Pokémon, side 1 on trainer 1's */
+function inBattle(gameState: number, sides: [Mon | null, Mon | null], setupFlag = 1) {
     const c = console64('NPOE.0');
     c.write(SYMBOLS.gCurrentGameState, 4, gameState);
     c.write(FRAGMENT_SLOT, 4, LOADED_AT);
+    c.write(SETUP_FLAG, 4, setupFlag);
     [...'FRAGMENT'].forEach((ch, i) => c.write(LOADED_AT + O['Fragment.magic'] + i, 1, ch.charCodeAt(0)));
     sides.forEach((mon, side) => {
         if (!mon) return;
@@ -77,10 +81,62 @@ describe("Pokémon Stadium's battles", () => {
     it("reads the title screen's demo battle as the title, with its Pokémon", () => {
         const state = poll(inBattle(C.STATE_TITLE_SCREEN, [MAGNEMITE, CATERPIE]));
         expect([state?.phase, state?.locationId, state?.counters?.['p1Species']]).toEqual(['title', 'title', 81]);
+        expect(state?.flags).toEqual({ inBattle: true });
+        if (!state) throw new Error('the demo polls a state');
+        expect(stadiumPack.describeState?.(state)).toEqual([
+            'The title screen, in a battle',
+            'Player 1: Magnemite, level 30, 76/76 HP',
+            'Opponent: Caterpie, level 30, 88/88 HP',
+        ]);
+    });
+
+    it.each([
+        ['cleared after relocation', 0],
+        ['still a relocation entry (R_MIPS_26), as the demo read at frame 3585', 0x84000000 | 0x1234],
+    ])("leaves both sides out until fragment62 has set the battle up: flag %s", (_, flag) => {
+        /* from a mode's second battle on, the side pointers still name the last battle's Pokémon */
+        const state = poll(inBattle(C.STATE_GYM_LEADER_CASTLE, [MAGNEMITE, CATERPIE], flag));
+        expect([state?.phase, state?.flags, state?.counters]).toEqual(['in_stage', { inBattle: true }, {}]);
+    });
+
+    it('reads the sides once set up, and through every round of faints the flag can count', () => {
+        expect(setupDone(1)).toBe(true);
+        expect(setupDone(25)).toBe(true);
+        expect(poll(inBattle(C.STATE_GYM_LEADER_CASTLE, [MAGNEMITE, CATERPIE], 4))?.counters?.['p2Species']).toBe(10);
+    });
+
+    it.each([26, 0x100, -1, 0x7f000000])('refuses a setup flag fragment62 never writes: %d', flag => {
+        expect(() => poll(inBattle(C.STATE_GYM_LEADER_CASTLE, [MAGNEMITE, CATERPIE], flag))).toThrow(/setup flag reads/);
+    });
+
+    it.each([...MODES.keys()].map(s => [s]))('reads a battle in state %d only if its handler loads the overlay', gameState => {
+        const battleStates: readonly number[] = [
+            C.STATE_TITLE_SCREEN,
+            C.STATE_BATTLE_FROM_EVENT,
+            C.STATE_STADIUM_MENU,
+            C.STATE_FREE_BATTLE,
+            C.STATE_VS_MEWTWO,
+            C.STATE_GYM_LEADER_CASTLE,
+            C.STATE_BATTLE_NOW_1P,
+            C.STATE_BATTLE_NOW_2P,
+        ];
+        const read = () => poll(inBattle(gameState, [MAGNEMITE, CATERPIE]));
+        if (battleStates.includes(gameState)) expect(read()?.flags).toEqual({ inBattle: true });
+        else expect(read).toThrow(/never battles/);
+    });
+
+    it("throws when gCurrentGameState reads but the battle's memory doesn't (unlike an unreadable state, which polls nothing)", () => {
+        const c = inBattle(C.STATE_GYM_LEADER_CASTLE, [MAGNEMITE, CATERPIE]);
+        const unreadable = (address: number) => ({
+            ...c.memory,
+            read: (at: bigint, n: number) => (at === BigInt(address) ? null : c.memory.read(at, n)),
+        });
+        for (const address of [FRAGMENT_SLOT, SETUP_FLAG, sidePointer(0)]) {
+            expect(() => stadiumSource.createSession(unreadable(address))?.poll()).toThrow(/can't read/);
+        }
     });
 
     it('leaves a side out before it has sent a Pokémon (a null pointer)', () => {
-        /* the demo's frame 3585: the overlay loaded, neither side out yet */
         expect(poll(inBattle(C.STATE_TITLE_SCREEN, [null, null]))?.counters).toEqual({});
         expect(Object.keys(poll(inBattle(C.STATE_STADIUM_MENU, [MAGNEMITE, null]))?.counters ?? {})).toEqual([
             'p1Species',
@@ -183,7 +239,7 @@ describe("Pokémon Stadium's battles in snapshots", () => {
         const dir = ATTRACT ?? '';
         /* 3300: the title screen, no battle loaded */
         expect(readBattle(snapshot(dir, 3300))).toBeNull();
-        /* 3585: the overlay just loaded, neither side out */
+        /* 3585: the overlay's slot set while it is still being relocated (its setup flag reads a relocation entry) */
         expect(readBattle(snapshot(dir, 3585))).toEqual([null, null]);
         /* 3600 on: Magnemite on screen (frames 4200, 6600, 9000) */
         for (const frame of [3600, 4200, 6600, 9000]) {

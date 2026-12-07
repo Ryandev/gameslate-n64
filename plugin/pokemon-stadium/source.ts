@@ -56,8 +56,9 @@ const BATTLE_STATES: readonly number[] = [
 
 /** The counter prefix of each side: player 1, then the opponent (player 2 or the COM). */
 export const SIDE_PREFIXES = ['p1', 'p2'] as const;
+export type SidePrefix = (typeof SIDE_PREFIXES)[number];
 
-function sideCounters(prefix: string, pokemon: BattlePokemon | null): Record<string, number> {
+function sideCounters(prefix: SidePrefix, pokemon: BattlePokemon | null): Record<string, number> {
     if (!pokemon) return {};
     return {
         [`${prefix}Species`]: pokemon.species,
@@ -88,17 +89,14 @@ export function stadiumState(gameState: number, asOf: number, battle: Battle | n
     const base = { provenance: { source: 'ram' as const, asOf }, position: null, objectives: {}, locationId: mode.place };
     if (!battle) return { ...base, flags: { inBattle: false }, phase: mode.phase };
     if (!BATTLE_STATES.includes(gameState)) {
-        throw new Error(`Pokémon Stadium: a battle is loaded in state 0x${gameState.toString(16)}, which never battles`);
+        throw new Error(`Pokémon Stadium: a battle is loaded in state 0x${(gameState >>> 0).toString(16)}, which never battles`);
     }
     return {
         ...base,
         flags: { inBattle: true },
         /* the title screen's battle is its attract demo: still the title */
         phase: gameState === C.STATE_TITLE_SCREEN ? mode.phase : 'in_stage',
-        counters: SIDE_PREFIXES.reduce<Record<string, number>>(
-            (all, prefix, side) => ({ ...all, ...sideCounters(prefix, battle[side] ?? null) }),
-            {},
-        ),
+        counters: { ...sideCounters(SIDE_PREFIXES[0], battle[0]), ...sideCounters(SIDE_PREFIXES[1], battle[1]) },
     };
 }
 

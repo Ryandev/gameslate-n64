@@ -12,6 +12,7 @@ export const SYMBOLS = {
     gCurrentGameState: 0x80075668,
     gFragments: 0x800a58f0,
     D_800AE540: 0x800ae540,
+    D_8438E7A0: 0x8438e7a0,
 } as const;
 
 export const OFFSETS = {
