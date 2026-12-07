@@ -72,7 +72,7 @@ panels:
 
 ## Limitations
 
-- **Not shown:** 36 of the 80 badges and the Star Pieces beyond the 59 pinned (of 160) have no pin: those given (shops, trades, Chuck Quizmo, Koopa Koot's favors, NPCs' rewards), those in trees and bushes (next line), and those a script places from a variable, whose item or position is only known at run time (203 such item calls are left unread).
+- **Not shown:** 36 of the 80 badges and the Star Pieces beyond the 59 pinned (of 160) have no pin: those given (shops, trades, Chuck Quizmo, Koopa Koot's favors, NPCs' rewards), those in trees and bushes (next line), and those a script places from a variable, whose item or position is only known at run time. The census counts 207 unread: those calls, plus 4 crates and chests holding an item with no flag call after them, so nothing says what records them (the Toad Town test room's two hammer chests and Boo's Mansion's two apple crates in `obk_05`).
 - **Not shown:** items dropped from trees and bushes (`ShakeTree` and `SearchBush` configs: 4 Star Pieces, plus berries, coconuts and other items) have no pin: their drop lists are data a trigger script points at, which the extractor doesn't follow yet.
 - **Not shown:** coins and hearts aren't pinned, though most placed coins have a flag (105: 57 loose, 48 in blocks). Items with no flag aren't pinned either: the game keeps no record of them (a block with no `AssignBlockFlag` refills on every visit; props and cutscene items).
 - **Not shown:** Star Pieces have a counter and pins but no checklist: the only collectibles list is the 80 badges.
@@ -84,4 +84,4 @@ panels:
 ## Verification
 
 - Verified live in Gopher64 via `verify/pm64-peachs-castle.json` and against all 25 playable areas / 403 rooms in the US ROM (`map.test.ts`).
-- Item pins: a census over the US ROM (`map.test.ts`, with `PM64_ROM`) counts each category by flag and checks every pin lies within its room's drawn bounds; its 22 loose Star Pieces and 36 hidden panels match the decomp's `src/world` placements room for room (its test map and `dead/` copies aside).
+- Item pins: a census over the US ROM (`map.test.ts`, with `PM64_ROM`) counts each category by flag and checks every pin lies within its room's drawn bounds; its 22 loose Star Pieces and 36 hidden panels match the decomp's `src/world` placements room for room (its test map and `dead/` copies aside). `hit.test.ts` checks how a room's overlay is read into placements, and the refusal of an overlay outside the ROM, on a hand-made ROM, without `PM64_ROM`.

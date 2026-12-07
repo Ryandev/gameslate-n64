@@ -40,6 +40,7 @@ export const SYMBOLS = {
     AddItem: 0x802d6a98,
     AddKeyItem: 0x802d68c8,
     AddBadge: 0x802d6ff8,
+    entity_Shadow_init: 0x802e0d90,
 } as const;
 
 export const OFFSETS = {

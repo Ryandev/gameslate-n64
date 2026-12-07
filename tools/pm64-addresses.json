@@ -63,7 +63,8 @@
     "AssignCrateFlag",
     "AddItem",
     "AddKeyItem",
-    "AddBadge"
+    "AddBadge",
+    "entity_Shadow_init"
   ],
   "offsets": [
     "GameStatus.context",

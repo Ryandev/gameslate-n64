@@ -58,6 +58,12 @@ describe('Paper Mario item pins', () => {
         expect(itemPins([at(item('FlowerSaverB'), 1392, 'field', -35), at(item('FlowerSaverB'), 1392, 'field', -83)]).map(p => p.world)).toEqual([[-35, 0, 0]]);
     });
 
+    it('refuses two different items on one flag, since the pin could name only one', () => {
+        expect(() => itemPins([at(item('Mushroom'), 53), at(item('SuperShroom'), 53)])).toThrow(/game flag 53 records both/);
+        /* a coin and a badge too, though the coin gets no pin */
+        expect(() => itemPins([at(item('Coin'), 54), at(item('PowerBounce'), 54)])).toThrow(/game flag 54 records both/);
+    });
+
     it('refuses an item id the table lacks', () => {
         expect(() => itemPins([at(0x7fff, 1)])).toThrow(/not in the item table/);
     });

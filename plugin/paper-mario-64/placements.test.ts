@@ -171,6 +171,57 @@ describe('Paper Mario item placements', () => {
         expect(placed([call(0x80241234, MUSHROOM, 0, 0, 0, C.ITEM_SPAWN_MODE_FIXED, gf(5))]).placements).toEqual([]);
     });
 
+    /* a chest at the origin whose AssignScript points at the commands given, after its flag call */
+    const chestWith = (...script: number[][]) => {
+        const commands = [entity(BLUEPRINT.chest, 0, 0, 0, 0), call(S.AssignChestFlag, gf(900)), call(S.AssignScript, 0), END, ...script];
+        commands[2] = call(S.AssignScript, vramOf(commands, 4));
+        return commands;
+    };
+
+    it.each([
+        ['AddItem', S.AddItem, SUPER_SHROOM],
+        ['AddBadge', S.AddBadge, POWER_BOUNCE],
+    ])("reads a chest script that gives its item by %s", (_, fn, item) => {
+        expect(one(chestWith(call(fn, item, lvar(0)), END)).item).toBe(item);
+    });
+
+    it.each([
+        ['Set(LVarA) to a variable', [[C.EVT_OP_SET, 2, lvar(10), lvar(3)], END]],
+        ['a give call with a variable item', [call(S.AddKeyItem, lvar(3)), END]],
+        ['a give placed past the commands looked at', [...Array.from({ length: 8 }, () => [C.EVT_OP_SET, 2, lvar(1), 0]), call(S.AddKeyItem, MYSTICAL_KEY), END]],
+        ['a command whose argc runs out of the overlay', [[C.EVT_OP_SET, 99, lvar(10)]]],
+        ['a negative argc', [[C.EVT_OP_SET, -1, lvar(10), POWER_BOUNCE], END]],
+    ])('counts a chest as unread when its script has %s', (_, script) => {
+        expect(placed(chestWith(...script))).toEqual({ placements: [], unread: 1 });
+    });
+
+    it('counts a block or panel whose position or item is a variable as unread', () => {
+        expect(placed([entity(BLUEPRINT.block, lvar(1), 0, 0, MUSHROOM), call(S.AssignBlockFlag, gf(81))])).toEqual({ placements: [], unread: 1 });
+        expect(placed([entity(BLUEPRINT.panel, 0, 0, 0, 0x55, lvar(2)), call(S.AssignPanelFlag, gf(40))])).toEqual({ placements: [], unread: 1 });
+    });
+
+    it.each([
+        ['a panel', [entity(BLUEPRINT.panel, 0, 0, 0, 0x55)]],
+        ['a giant chest', [entity(BLUEPRINT.chest, 0, 0, 0, MYSTICAL_KEY)]],
+        ['a crate', [entity(BLUEPRINT.crate, 0, 0, 0, SUPER_SHROOM)]],
+        ['a panel followed by a block flag', [entity(BLUEPRINT.panel, 0, 0, 0, 0x55), call(S.AssignBlockFlag, gf(40))]],
+    ])('counts %s holding an item with no flag call after it as unread, not as a pin without a record', (_, commands) => {
+        expect(placed(commands)).toEqual({ placements: [], unread: 1 });
+    });
+
+    it('reads a chest with an AssignScript but no AssignChestFlag from its script, and counts it unread', () => {
+        const commands = [entity(BLUEPRINT.chest, 0, 0, 0, 0), call(S.AssignScript, 0), END, [C.EVT_OP_SET, 2, lvar(10), POWER_BOUNCE], END];
+        commands[1] = call(S.AssignScript, vramOf(commands, 3));
+        expect(placed(commands)).toEqual({ placements: [], unread: 1 });
+        /* the same script, with nothing to give: no placement at all */
+        commands[3] = [C.EVT_OP_SET, 2, lvar(1), 0];
+        expect(placed(commands)).toEqual({ placements: [], unread: 0 });
+    });
+
+    it('refuses a MakeItemEntity call with fewer than 6 arguments', () => {
+        expect(() => placed([call(S.MakeItemEntity, MUSHROOM, 0, 0, 0, C.ITEM_SPAWN_MODE_FIXED)])).toThrow(/fewer than 6/);
+    });
+
     it('refuses an item whose flag is not a game flag', () => {
         expect(() => placed([call(S.MakeItemEntity, MUSHROOM, 0, 0, 0, C.ITEM_SPAWN_MODE_FIXED, 5 - 110000000)])).toThrow(/not a game flag/);
     });
@@ -184,6 +235,9 @@ describe('Paper Mario entity blueprints', () => {
         const typeOfRom = blueprintTypeReader(view);
         expect(typeOfRom(blueprint)).toBe(C.ENTITY_TYPE_YELLOW_BLOCK);
         expect(typeOfRom(ENTITY_SEGMENT.vram - 4)).toBeNull();
+        const last = ENTITY_SEGMENT.vramEnd - SIZES.EntityBlueprint;
+        view.setUint8(last - ENTITY_SEGMENT.vram + ENTITY_SEGMENT.rom + O['EntityBlueprint.entityType'], C.ENTITY_TYPE_CHEST);
+        expect(typeOfRom(last)).toBe(C.ENTITY_TYPE_CHEST);
         expect(typeOfRom(ENTITY_SEGMENT.vramEnd - SIZES.EntityBlueprint + 4)).toBeNull();
     });
 });

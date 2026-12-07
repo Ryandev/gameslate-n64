@@ -179,8 +179,12 @@ describe.runIf(ROM_PATH)('Paper Mario US ROM', () => {
             [PIN_CATEGORIES.keyItems]: 55,
         });
         expect(Object.fromEntries([...starPieces].map(([h, flags]) => [h, flags.size]))).toEqual({ field: 22, panel: 36, crate: 1 });
-        /* item calls with a variable item or position: shops, Koopa Koot, falling chests, battle drops */
-        expect(unread).toBe(203);
+        /*
+         * item calls with a variable item or position (the Oink lottery, letter deliveries, a Bandit's
+         * coins, Jade Jungle's flying chests), and 4 panels, chests and crates holding an item with no
+         * flag call after them (machi's two hammer chests, obk_05's two apple crates)
+         */
+        expect(unread).toBe(207);
     });
 
     it('places Toad Town (mac_00..mac_06) and Peach Castle (kkj_00..kkj_26) doorway entries within their room bounds', () => {

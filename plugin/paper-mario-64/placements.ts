@@ -44,9 +44,13 @@ type ApiCall = (typeof API_CALLS)[number][0];
 const API_BY_ADDRESS = new Map<number, ApiCall>(API_CALLS.map(([name, address]) => [address, name]));
 const GIVE_CALLS: ReadonlySet<ApiCall> = new Set(['addItem', 'addKeyItem', 'addBadge']);
 
-/* the entity code segment (ver/us/splat.yaml `entity`; symbol_addrs.txt: entity_Shadow_init, its
- * first function, = 0x802E0D90, rom 0x102610), where the blueprints live; font_width follows it */
-export const ENTITY_SEGMENT = { vram: 0x802e0d90, rom: 0x102610, vramEnd: 0x802eb3d0 } as const;
+/*
+ * The entity code segment, where the blueprints live: it starts with entity_Shadow_init, whose ROM
+ * offset is symbol_addrs.txt's `rom:0x102610` (and ver/us/splat.yaml's `entity` start). It ends where
+ * font_width begins, VRAM 0x802EB3D0 in splat.yaml's vram classes: font_width is a segment, not a
+ * symbol, so the map has no address for it.
+ */
+export const ENTITY_SEGMENT = { vram: S.entity_Shadow_init, rom: 0x102610, vramEnd: 0x802eb3d0 } as const;
 
 /* an EVT call has at least the function; no item call here takes more than this many words */
 const MAX_CALL_ARGS = 16;
@@ -102,6 +106,15 @@ const FLAG_CALL_BY_HOLDER: Readonly<Record<Exclude<Pm64ItemHolder, 'field'>, Api
     chest: 'chestFlag',
     crate: 'crateFlag',
 };
+
+/*
+ * Holders that may go without a flag: an item block with none refills on every visit
+ * (entity_ItemBlock_check_if_inactive checks no flag). A panel, chest or crate holding an item with
+ * no flag call right after it is counted unread, not pinned: nothing tells what records it (the
+ * ROM census finds four: Toad Town's machi test room's two hammer chests and two apple crates in
+ * Boo's Mansion's obk_05).
+ */
+const REFILLS: ReadonlySet<Pm64ItemHolder> = new Set(['block', 'hidden-block']);
 
 /** One item a room's scripts place. `flag` is the game flag that records it, null when none does. */
 export interface Pm64Placement {
@@ -179,19 +192,24 @@ function callAt(o: Pm64Overlay, off: number): Call | null {
 /* how many commands of a chest's script to look through for the item it gives */
 const CHEST_SCRIPT_COMMANDS = 8;
 
-/* a small chest's item, from its script: Set(LVarA, item), or a call giving one */
-function chestScriptItem(o: Pm64Overlay, scriptVram: number): number {
+/*
+ * A small chest's item, from its script: Set(LVarA, item), or a call giving one. 0 when the script
+ * ends (END or RETURN) having given nothing (Boo's Mansion's trap chest); 'unread' when the item is
+ * a variable, or the script runs past the commands looked at or out of the overlay before it ends.
+ */
+function chestScriptItem(o: Pm64Overlay, scriptVram: number): number | 'unread' {
     const end = o.start + o.size;
     let off = o.start + (scriptVram - o.dmaDest);
     for (let n = 0; n < CHEST_SCRIPT_COMMANDS && off >= o.start && off + 8 <= end; n++) {
         const [op, argc] = [o.view.getInt32(off), o.view.getInt32(off + 4)];
-        if (op === C.EVT_OP_END || op === C.EVT_OP_RETURN || argc < 0 || off + 8 + argc * 4 > end) break;
-        if (op === C.EVT_OP_SET && argc === 2 && o.view.getInt32(off + 8) === LVAR_A) return evtConstant(o.view.getInt32(off + 12)) ?? 0;
+        if (op === C.EVT_OP_END || op === C.EVT_OP_RETURN) return 0;
+        if (argc < 0 || off + 8 + argc * 4 > end) return 'unread';
+        if (op === C.EVT_OP_SET && argc === 2 && o.view.getInt32(off + 8) === LVAR_A) return evtConstant(o.view.getInt32(off + 12)) ?? 'unread';
         const call = callAt(o, off);
-        if (call && GIVE_CALLS.has(call.fn)) return evtConstant(call.args[0] ?? 0) ?? 0;
+        if (call && GIVE_CALLS.has(call.fn)) return evtConstant(call.args[0] ?? 0) ?? 'unread';
         off += 8 + argc * 4;
     }
-    return 0;
+    return 'unread';
 }
 
 /* the constant values of EVT arguments; null when one is a variable or missing */
@@ -230,17 +248,20 @@ function entityItem(
     const values = constantsOf([...rest.slice(0, 3), (holder === 'panel' ? varargs[1] : varargs[0]) ?? 0]);
     if (!values) return 'unread';
     const [x = 0, y = 0, z = 0, given = 0] = values;
-    const assign = calls.get(call.next);
-    const flag = assign?.fn === FLAG_CALL_BY_HOLDER[holder] ? (assign.args[0] ?? 0) : 0;
-    const script = assign ? calls.get(assign.next) : undefined;
+    const next = calls.get(call.next);
+    const flagCall = next?.fn === FLAG_CALL_BY_HOLDER[holder] ? next : undefined;
+    /* the chest's AssignScript follows its flag call, or the MakeEntity itself when it has none */
+    const script = flagCall ? calls.get(flagCall.next) : next;
     const item =
         given !== 0 ? given
         : holder === 'panel' ? STAR_PIECE
         : holder === 'chest' && script?.fn === 'assignScript' ? chestScriptItem(o, (script.args[0] ?? 0) >>> 0)
         : 0;
+    if (item === 'unread') return 'unread';
     /* 0 holds nothing; a crate's -1 is empty (WoodenCrate.c) */
     if (item <= 0) return null;
-    return { holder, item: item & ITEM_ID_MASK, x, y, z, flag: evtGameFlag(flag) };
+    if (!flagCall && !REFILLS.has(holder)) return 'unread';
+    return { holder, item: item & ITEM_ID_MASK, x, y, z, flag: flagCall ? evtGameFlag(flagCall.args[0] ?? 0) : null };
 }
 
 /** Every item a room's overlay places with constant arguments, in script order. */

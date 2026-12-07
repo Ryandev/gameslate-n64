@@ -239,10 +239,10 @@ export function readAreaRooms(
         const hitName = assets.has(defaultHit) ? defaultHit : (findHitOverride(rom, dmaStart, dmaEnd) ?? defaultHit);
         const hitRom = assets.get(hitName);
         if (hitRom === undefined) throw new Error(`${code}: missing hit asset ${hitName}`);
+        if (dmaEnd <= dmaStart || dmaEnd > rom.bytes.length) throw new Error(`${code}: overlay outside the ROM`);
         const { floors, walls } = parseHitBytes(yay0Decode(rom.bytes, hitRom));
         const entries = readEntries(rom, settingsVram, dmaStart, dmaEnd, dmaDest);
         if (floors.length === 0 && walls.length === 0 && entries.length === 0) continue;
-        if (dmaEnd <= dmaStart || dmaEnd > rom.bytes.length) throw new Error(`${code}: overlay outside the ROM`);
         const { placements, unread } = readPlacements(
             { view: rom.view, start: dmaStart, size: dmaEnd - dmaStart, dmaDest },
             entityTypeOf,

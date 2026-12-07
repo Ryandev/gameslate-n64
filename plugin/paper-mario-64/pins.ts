@@ -38,21 +38,31 @@ const WHERE: Readonly<Record<Pm64ItemHolder, string>> = {
     crate: ' (in a crate)',
 };
 
-function kindOf(item: number): Kind | null {
-    if (item === STAR_PIECE) return KINDS.starPiece;
+function getItem(item: number): (typeof PM64_ITEMS)[number] {
     const entry = PM64_ITEMS[item];
     if (!entry) throw new Error(`item ${item} is not in the item table`);
-    return KIND_BY_ITEM_CATEGORY[entry[2]] ?? null;
+    return entry;
 }
 
-/** The pins for a room's placements, in script order. */
+function kindOf(item: number): Kind | null {
+    const [, , category] = getItem(item);
+    return item === STAR_PIECE ? KINDS.starPiece : (KIND_BY_ITEM_CATEGORY[category] ?? null);
+}
+
+/**
+ * The pins for a room's placements, in script order. Two placements of one item on one flag are one
+ * pin; two different items on one flag are refused, since the pin couldn't say which one it is.
+ */
 export function itemPins(placements: readonly Pm64Placement[]): MapLandmark[] {
-    const seen = new Set<number>();
+    const itemByFlag = new Map<number, number>();
     return placements.flatMap((p): MapLandmark[] => {
         const kind = kindOf(p.item);
-        if (p.flag === null || kind === null || seen.has(p.flag)) return [];
-        seen.add(p.flag);
-        const [, name = '', , bp = 0] = PM64_ITEMS[p.item] ?? [];
+        if (p.flag === null) return [];
+        const earlier = itemByFlag.get(p.flag);
+        if (earlier !== undefined && earlier !== p.item) throw new Error(`game flag ${p.flag} records both item ${earlier} and item ${p.item}`);
+        itemByFlag.set(p.flag, p.item);
+        if (kind === null || earlier !== undefined) return [];
+        const [, name, , bp] = getItem(p.item);
         const bit = gameFlagBit(p.flag);
         const { idPrefix, ...category } = kind;
         return [
