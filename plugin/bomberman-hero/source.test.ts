@@ -145,8 +145,14 @@ describe('Bomberman Hero', () => {
         it.each([
             ['under a fade', { fade: 3 }],
             ['in a scene', { map: { ...RAW.map, kind: MAP_KIND.event } }],
+            ['on a boss map', { map: { ...RAW.map, kind: MAP_KIND.boss } }],
         ])('sends no enemies %s', (_, change) => {
             expect(bhState({ ...RAW, objects: OBJECTS, ...change }, 0).enemies).toBeUndefined();
+        });
+
+        it('shares no type with the pickups, treasures or gold bombs', () => {
+            const others = new Set<number>([...Object.values(OBJECT_TYPE.pickups), ...OBJECT_TYPE.treasures, OBJECT_TYPE.goldBomb]);
+            expect(OBJECT_TYPE.enemies.filter(t => others.has(t))).toEqual([]);
         });
 
         it('refuses an enemy off every map, and reads the others whatever their place', () => {

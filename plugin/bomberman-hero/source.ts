@@ -174,8 +174,11 @@ export function bhState(raw: BhRaw, asOf: number): GameState {
         provenance: { source: 'ram', asOf },
         locationId: mapLocationId(raw.map.index),
         position: phase === 'in_stage' ? positionOf(raw.player) : null,
-        /* only in play: under a fade or in a scene the slots aren't the stage's to show */
-        ...(phase === 'in_stage' ? { enemies: enemiesOf(raw.objects) } : {}),
+        /*
+         * only in play: under a fade or in a scene the slots aren't the stage's to show; on a boss
+         * map the boss isn't an enemy type, so a list there would say "none" in a fight
+         */
+        ...(phase === 'in_stage' && raw.map.kind !== MAP_KIND.boss ? { enemies: enemiesOf(raw.objects) } : {}),
         objectives: {},
         flags: saved.flags,
         flagSets: { [STAGES_CLEARED]: progress.cleared, ...saved.flagSets },

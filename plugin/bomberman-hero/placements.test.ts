@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { AssetOutputSchema, evaluate, type GameState } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { ADDRESSES as A, CAMERA, CODE_RAM_TO_ROM, DATA_RAM_TO_ROM, MAP_KIND, OBJECT, OBJECT_TYPE, PICKUP_SWITCH, PLACEMENT } from './addresses.js';
+import { ADDRESSES as A, CAMERA, CODE_RAM_TO_ROM, DATA_RAM_TO_ROM, MAP_KIND, MAP_RECORD, OBJECT, OBJECT_TYPE, PICKUP_SWITCH, PLACEMENT } from './addresses.js';
 import { bmhExtractor } from './assets.js';
 import { codeEffects } from '../mips.js';
 import { GOLD_BOMBS_SET, TREASURES_PLACED, TREASURES_SET } from './collectibles.js';
@@ -202,31 +202,36 @@ describe.runIf(ROM_PATH)("the player's ROM", () => {
  * player's ROM: each live object of those types in play, off or on its map's placement record,
  * and the frames whose screen showed it, where the camera puts it in view. BMH_ENEMY_RUNS: folders
  * of runs with snapshots a few frames apart, split by path.delimiter, each known by its folder's
- * name (RUNS): the replay resumed at 22500 with a snapshot every 15 frames to 22920, and the save
- * run into planet 1's first stage (`verify/bomberman-hero-enemies.steps`, every 30 frames).
+ * name (RUNS): today only the replay resumed at 22500, 28 snapshots 15 frames apart from 22515 to
+ * 22920 (405 frames). Runs from a save stop at the loaded save (unattended-work rule, 2026-12-07),
+ * so none walks into a stage.
  */
 const RUN_FOLDERS = process.env.BMH_ENEMY_RUNS?.split(path.delimiter).filter(Boolean);
-/* per run: its snapshots, the slots of each type whose object travels past MOVED, and the frames whose screen showed the type */
-const RUNS: Readonly<Record<string, { snapshots: number; moving: Record<number, number[]>; seen: ReadonlyArray<[string, number]> }>> = {
-    '8c63ef7ff745-window-022500': { snapshots: 28, moving: { 0x7f: [17, 18] }, seen: [] },
-    '2cf5ed981059-bizhawk-2.9.1': {
-        snapshots: 355,
-        moving: { 0x7f: [32], 0x138: [23, 37, 42] },
-        seen: [['008400', 0x138], ['008580', 0x7f], ['008760', 0x7f], ['008940', 0x138], ['008940', 0x7f], ['009120', 0x138], ['009120', 0x7f], ['009480', 0x138]],
-    },
+/* per run: its snapshots, and the slots of each type whose object travels more than MOVED while live */
+const RUNS: Readonly<Record<string, { snapshots: number; moving: Record<number, number[]> }>> = {
+    '8c63ef7ff745-window-022500': { snapshots: 28, moving: { 0x7f: [17, 18] } },
 };
-/* world units: the 0x7Fs hop 800 and more in the window's 405 frames, the robots walk 1300 and more */
+/* world units: each 0x7F travels over 800 in the window's 405 frames; the test pins only that it passes this */
 const MOVED = 500;
 /* the frames whose screen showed a creature of the type where the camera puts its object */
 const SEEN: ReadonlyArray<[string, number]> = [
+    ['010000', 0x138],
     ['022500', 0x7f], ['027500', 0x8c], ['057500', 0x136], ['060000', 0x136], ['080000', 0xbd], ['092500', 0x136], ['095000', 0xa2],
     ['105000', 0xa2], ['132500', 0x8b], ['135000', 0x8b], ['137500', 0x8b], ['142500', 0x13a], ['160000', 0xba], ['162500', 0x88],
     ['165000', 0x6f], ['182500', 0x89], ['185000', 0x89], ['190000', 0x89], ['195000', 0xbc], ['200000', 0xbc],
 ];
 /* world units: some types spawn a few units off their record (0xA2 5 above it), so nearer than this is still where it was placed */
 const OFF_RECORD = 10;
-/* the camera's view: a point in front of the eye no further off its axis than this, either way (wider than the screen) */
-const IN_VIEW = 1;
+/*
+ * The screen's edges, as right and up over depth from the camera, with a quarter more for a body
+ * that reaches past its object's point (0x138's base sits just below the frame at 10000, its dome
+ * on the screen). 45° is assumed for the vertical field of view, at 4:3: the projection matrix
+ * wasn't found (0x8016E158 follows the camera's pitch, not a field of view), and markers drawn at
+ * 45° land on the player's feet and on the creatures in the screens of SEEN.
+ */
+const HALF_HEIGHT = Math.tan((22.5 * Math.PI) / 180);
+const IN_VIEW = { right: HALF_HEIGHT * (4 / 3) * 1.25, up: HALF_HEIGHT * 1.25 };
+const inView = ([right, up]: [number, number]) => Math.abs(right) <= IN_VIEW.right && Math.abs(up) <= IN_VIEW.up;
 /* sightings in play and those off every placement record of their type, by type, across the replay's snapshots */
 const SIGHTINGS: Readonly<Record<number, [number, number]>> = {
     0x6f: [3, 3], 0x7f: [8, 8], 0x88: [3, 3], 0x89: [14, 14], 0x8b: [8, 6], 0x8c: [7, 3], 0xa2: [14, 4], 0xba: [5, 5], 0xbc: [13, 11], 0xbd: [5, 5], 0x136: [6, 6], 0x138: [7, 7], 0x13a: [8, 8],
@@ -272,8 +277,9 @@ describe.runIf(ROM_PATH && SNAPSHOTS)('the enemy types in the replay', () => {
         const enemies = new Set<number>(OBJECT_TYPE.enemies);
         const frames = fs.readdirSync(SNAPSHOTS ?? '').filter(f => fs.existsSync(path.join(SNAPSHOTS ?? '', f, 'rdram.bin')));
         const counts: Record<number, [number, number]> = {};
-        const inView: string[] = [];
+        const shown: string[] = [];
         let inPlay = 0;
+        let bossFrames = 0;
         for (const frame of frames) {
             const ram = new Uint8Array(fs.readFileSync(path.join(SNAPSHOTS ?? '', frame, 'rdram.bin')));
             const view = new DataView(ram.buffer);
@@ -282,43 +288,42 @@ describe.runIf(ROM_PATH && SNAPSHOTS)('the enemy types in the replay', () => {
             inPlay++;
             const placed = readPlacements(r, view.getUint32(A.mapIndex & RDRAM_MASK));
             const live = liveObjects(view).filter(o => enemies.has(o.type));
-            /* the source sends exactly these */
-            expect(state.enemies?.map(e => e.id), frame).toEqual(live.map(o => `object-${o.slot}`));
+            const mapIndex = view.getUint32(A.mapIndex & RDRAM_MASK);
+            const kind = view.getUint8((view.getUint32((A.mapRecords & RDRAM_MASK) + 4 * mapIndex) & RDRAM_MASK) + MAP_RECORD.kind);
+            if (kind === MAP_KIND.boss) bossFrames++;
+            /* the source sends exactly these, and none on a boss map: this checks its wiring (types, slots, phase), not the offsets, which the counts and SEEN check */
+            expect(state.enemies?.map(e => e.id), frame).toEqual(kind === MAP_KIND.boss ? undefined : live.map(o => `object-${o.slot}`));
             for (const o of live) {
                 const off = !placed.some(p => p.type === o.type && Math.hypot(p.x - o.at[0], p.y - o.at[1], p.z - o.at[2]) <= OFF_RECORD);
                 const [seen, moved] = counts[o.type] ?? [0, 0];
                 counts[o.type] = [seen + 1, moved + (off ? 1 : 0)];
                 const c = fromCamera(view, o.at);
-                if (c && Math.abs(c[0]) <= IN_VIEW && Math.abs(c[1]) <= IN_VIEW) inView.push(`${frame} 0x${o.type.toString(16)}`);
+                if (c && inView(c)) shown.push(`${frame} 0x${o.type.toString(16)}`);
             }
         }
-        expect(inPlay).toBe(87);
+        expect([inPlay, bossFrames]).toEqual([87, 3]);
         expect(counts).toEqual(SIGHTINGS);
-        for (const [frame, type] of SEEN) expect(inView, `${frame} 0x${type.toString(16)}`).toContain(`${frame} 0x${type.toString(16)}`);
+        for (const [frame, type] of SEEN) expect(shown, `${frame} 0x${type.toString(16)}`).toContain(`${frame} 0x${type.toString(16)}`);
     });
 });
 
 describe.runIf(RUN_FOLDERS)('the enemy types in runs with close snapshots', () => {
-    it.each(RUN_FOLDERS ?? [])('sees them move on their own and in view where the screen showed them, in %s', folder => {
+    it.each(RUN_FOLDERS ?? [])('sees them move on their own in %s', folder => {
         const run = RUNS[path.basename(folder)];
         if (!run) throw new Error(`${folder} isn't a run this test knows`);
         const frames = fs.readdirSync(folder).filter(d => fs.existsSync(path.join(folder, d, 'rdram.bin'))).sort();
         expect(frames.length).toBe(run.snapshots);
         const enemies = new Set<number>(OBJECT_TYPE.enemies);
         const paths = new Map<string, { last: [number, number, number]; travelled: number }>();
-        const inView: string[] = [];
         for (const frame of frames) {
             const view = new DataView(new Uint8Array(fs.readFileSync(path.join(folder, frame, 'rdram.bin'))).buffer);
             for (const o of liveObjects(view).filter(l => enemies.has(l.type))) {
                 const key = `0x${o.type.toString(16)} ${o.slot}`;
                 const p = paths.get(key);
                 paths.set(key, { last: o.at, travelled: (p?.travelled ?? 0) + (p ? Math.hypot(o.at[0] - p.last[0], o.at[1] - p.last[1], o.at[2] - p.last[2]) : 0) });
-                const c = fromCamera(view, o.at);
-                if (c && Math.abs(c[0]) <= IN_VIEW && Math.abs(c[1]) <= IN_VIEW) inView.push(`${frame} 0x${o.type.toString(16)}`);
             }
         }
         const moving = [...paths].filter(([, p]) => p.travelled > MOVED).map(([key]) => key).sort();
         expect(moving).toEqual(Object.entries(run.moving).flatMap(([type, slots]) => slots.map(s => `0x${Number(type).toString(16)} ${s}`)).sort());
-        for (const [frame, type] of run.seen) expect(inView).toContain(`${frame} 0x${type.toString(16)}`);
     });
 });
