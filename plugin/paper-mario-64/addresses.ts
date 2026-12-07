@@ -43,6 +43,7 @@ export const SYMBOLS = {
     AddBadge: 0x802d6ff8,
     entity_Shadow_init: 0x802e0d90,
     DropItemEntity: 0x802d6dc0,
+    GetPlayerPos: 0x802d1dfc,
 } as const;
 
 export const OFFSETS = {

@@ -10,16 +10,19 @@ import { evtGameFlag, FLAG_CHECKED_MODES, type Pm64Overlay, type Pm64Placement, 
  * LVar0 along (evt_handle_bind copies varTable[0]). A room choosing between two configs sets LVar0
  * in both arms of an If, then binds once after EndIf.
  *
- * The scripts are told apart by how they unpack the config (common/foliage.inc.c): UseBuf(LVar0)
- * then BufRead4, plus a BufRead1 for a tree (ShakeTreeConfig has five pointers, SearchBushConfig
- * four), optionally after a SetTimescale; each calls DropItemEntity for every entry of the config's
- * FoliageDropList. DropItemEntity passes the entry's pickupFlag to make_item_entity, which, like
- * MakeItemEntity, skips the spawn once that game flag is set in the spawn modes FLAG_CHECKED_MODES
- * lists, and the pickup sets it. pickupFlag 0 keeps no record (berries and coconuts drop again on
- * every visit), so those get no flag.
+ * The scripts are told apart by how they unpack the config (common/foliage.inc.c): optionally a
+ * SetTimescale, UseBuf(LVar0), BufRead4, then a tree's BufRead1 (ShakeTreeConfig has five
+ * pointers, SearchBushConfig four), then GetPlayerPos; each calls DropItemEntity for every entry of
+ * the config's FoliageDropList. DropItemEntity passes the entry's pickupFlag to make_item_entity,
+ * which, like MakeItemEntity, skips the spawn once that game flag is set in the spawn modes
+ * FLAG_CHECKED_MODES lists, and the pickup sets it. A drop with pickupFlag 0 (berries, coconuts)
+ * isn't recorded in the save, so it gets no flag: at most its spawnFlag, an area or map flag the
+ * script checks first, stops it dropping again until that flag resets.
  */
 
 export type Pm64Foliage = 'tree' | 'bush';
+/** What a bound script is: a tree's or bush's, 'unreadable' when it unpacks a config like one but can't be read to the end, null for any other script. */
+export type Pm64ScriptKind = Pm64Foliage | 'unreadable' | null;
 
 const DROPS_FIELD: Readonly<Record<Pm64Foliage, number>> = { tree: O['ShakeTreeConfig.drops'], bush: O['SearchBushConfig.drops'] };
 const CONFIG_SIZE: Readonly<Record<Pm64Foliage, number>> = { tree: SIZES.ShakeTreeConfig, bush: SIZES.SearchBushConfig };
@@ -67,25 +70,38 @@ function boundScript(cmd: Command): number | null {
     return bind || exec ? (cmd.args[0] ?? 0) >>> 0 : null;
 }
 
-function callsDropItemEntity(o: Pm64Overlay, from: number): boolean {
+const isCallTo = (cmd: Command | null, fn: number) => cmd?.op === C.EVT_OP_CALL && (cmd.args[0] ?? 0) >>> 0 === fn;
+
+/* whether the script calls DropItemEntity before its END; 'unreadable' when it leaves the overlay or runs past MAX_SCRIPT_COMMANDS first */
+function callsDropItemEntity(o: Pm64Overlay, from: number): boolean | 'unreadable' {
     let cmd = commandAt(o, from);
-    for (let n = 0; cmd && cmd.op !== C.EVT_OP_END && n < MAX_SCRIPT_COMMANDS; n++) {
-        if (cmd.op === C.EVT_OP_CALL && (cmd.args[0] ?? 0) >>> 0 === S.DropItemEntity) return true;
+    for (let n = 0; n < MAX_SCRIPT_COMMANDS; n++) {
+        if (!cmd) return 'unreadable';
+        if (cmd.op === C.EVT_OP_END) return false;
+        if (isCallTo(cmd, S.DropItemEntity)) return true;
         cmd = commandAt(o, cmd.next);
     }
-    return false;
+    return 'unreadable';
 }
 
-/** Whether the script at `vram` shakes a tree or searches a bush (and drops items); null for any other script. */
-export function foliageScriptKind(o: Pm64Overlay, vram: number): Pm64Foliage | null {
+/* after BufRead4: a tree's BufRead1 then GetPlayerPos, or a bush's GetPlayerPos; null for anything else */
+function kindAfterRead4(o: Pm64Overlay, next: Command | null): Pm64Foliage | null {
+    if (next?.op === C.EVT_OP_BUF_READ1) return isCallTo(commandAt(o, next.next), S.GetPlayerPos) ? 'tree' : null;
+    return isCallTo(next, S.GetPlayerPos) ? 'bush' : null;
+}
+
+/** Whether the script at `vram` shakes a tree or searches a bush (and drops items). */
+export function foliageScriptKind(o: Pm64Overlay, vram: number): Pm64ScriptKind {
     const start = offsetOf(o, vram, 8);
     let cmd = start === null ? null : commandAt(o, start);
     if (cmd?.op === C.EVT_OP_SET_TIMESCALE) cmd = commandAt(o, cmd.next);
     if (!cmd || cmd.op !== C.EVT_OP_USE_BUF || cmd.args[0] !== LVAR_0) return null;
     const read4 = commandAt(o, cmd.next);
     if (read4?.op !== C.EVT_OP_BUF_READ4) return null;
-    const kind = commandAt(o, read4.next)?.op === C.EVT_OP_BUF_READ1 ? 'tree' : 'bush';
-    return callsDropItemEntity(o, read4.next) ? kind : null;
+    const drops = callsDropItemEntity(o, read4.next);
+    if (drops !== true) return drops === false ? null : 'unreadable';
+    /* it unpacks a config and drops items, so it is foliage: one shaped like neither is a misread */
+    return kindAfterRead4(o, commandAt(o, read4.next)) ?? 'unreadable';
 }
 
 /*
@@ -111,7 +127,7 @@ function bindsReached(o: Pm64Overlay, from: number, binds: ReadonlyMap<number, P
     return [];
 }
 
-/** The items a config's drop list names; 'unread' when the config or its list isn't in the overlay. */
+/** The items a config's drop list names; 'unread' when the config or its list isn't in the overlay, or names a negative item. */
 export function readDrops(o: Pm64Overlay, config: number, kind: Pm64Foliage): Pm64Placement[] | 'unread' {
     const cfg = offsetOf(o, config, CONFIG_SIZE[kind]);
     if (cfg === null) return 'unread';
@@ -120,9 +136,12 @@ export function readDrops(o: Pm64Overlay, config: number, kind: Pm64Foliage): Pm
     const head = offsetOf(o, list, DROP.first);
     const count = head === null ? -1 : o.view.getInt32(head + O['FoliageDropList.count']);
     if (head === null || count < 0 || offsetOf(o, list, DROP.first + count * DROP.stride) === null) return 'unread';
-    return Array.from({ length: count }, (_, i) => head + DROP.first + i * DROP.stride).flatMap((at): Pm64Placement[] => {
+    const entries = Array.from({ length: count }, (_, i) => head + DROP.first + i * DROP.stride);
+    /* item 0 is an empty slot; a negative id is no item, so the list is misread */
+    if (entries.some(at => o.view.getInt32(at + DROP.item) < 0)) return 'unread';
+    return entries.flatMap((at): Pm64Placement[] => {
         const item = o.view.getInt32(at + DROP.item);
-        if (item <= 0) return [];
+        if (item === 0) return [];
         const [x, y, z] = [o.view.getInt32(at + DROP.pos), o.view.getInt32(at + DROP.pos + 4), o.view.getInt32(at + DROP.pos + 8)];
         const flag = FLAG_CHECKED_MODES.has(o.view.getInt32(at + DROP.mode)) ? evtGameFlag(o.view.getInt32(at + DROP.flag)) : null;
         return [{ holder: kind, item, x, y, z, flag }];
@@ -131,23 +150,26 @@ export function readDrops(o: Pm64Overlay, config: number, kind: Pm64Foliage): Pm
 
 /**
  * Every item a room's trees and bushes drop, one config at a time however often it's bound. A
- * foliage bind no Set(LVar0, config) reaches, and a config or drop list outside the overlay, count
- * as unread.
+ * foliage bind no Set(LVar0, config) reaches, a bind of a script that can't be read as foliage
+ * though it unpacks a config and drops items, and a config or drop list outside the overlay or
+ * naming a negative item, count as unread.
  */
 export function readFoliageDrops(o: Pm64Overlay): Pm64RoomPlacements {
-    const kinds = new Map<number, Pm64Foliage | null>();
+    const kinds = new Map<number, Pm64ScriptKind>();
     const kindOf = (vram: number) => {
         if (!kinds.has(vram)) kinds.set(vram, foliageScriptKind(o, vram));
         return kinds.get(vram) ?? null;
     };
     const binds = new Map<number, Pm64Foliage>();
+    let unreadableBinds = 0;
     const sets: Array<{ config: number; next: number }> = [];
     for (let off = o.start; off + 8 <= o.start + o.size; off += 4) {
         const cmd = commandAt(o, off);
         if (!cmd) continue;
         const script = boundScript(cmd);
         const kind = script === null ? null : kindOf(script);
-        if (kind) binds.set(off, kind);
+        if (kind === 'unreadable') unreadableBinds++;
+        else if (kind) binds.set(off, kind);
         if (cmd.op === C.EVT_OP_SET && cmd.args.length === 2 && cmd.args[0] === LVAR_0) sets.push({ config: (cmd.args[1] ?? 0) >>> 0, next: cmd.next });
     }
     const reached = new Set<number>();
@@ -161,7 +183,7 @@ export function readFoliageDrops(o: Pm64Overlay): Pm64RoomPlacements {
         configs.set(config, kind);
         for (const b of found) reached.add(b);
     }
-    let unread = [...binds.keys()].filter(b => !reached.has(b)).length;
+    let unread = unreadableBinds + [...binds.keys()].filter(b => !reached.has(b)).length;
     const placements: Pm64Placement[] = [];
     for (const [config, kind] of configs) {
         const drops = readDrops(o, config, kind);

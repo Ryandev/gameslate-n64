@@ -22,16 +22,14 @@ const exec = (script: number) => [C.EVT_OP_EXEC, 1, script];
 const op = (code: number) => [code, 0];
 const END = [C.EVT_OP_RETURN, 0, C.EVT_OP_END, 0];
 const DROP_THREAD = [call(S.DropItemEntity, lvar(5), lvar(6), lvar(7), lvar(8), lvar(9), lvar(10)), END];
-const TREE_SCRIPT = [
-    [C.EVT_OP_SET_TIMESCALE, 1, 0x40000000],
-    [C.EVT_OP_USE_BUF, 1, lvar(0)],
-    [C.EVT_OP_BUF_READ4, 4, lvar(1), lvar(2), lvar(3), lvar(4)],
-    [C.EVT_OP_BUF_READ1, 1, lvar(5)],
-    ...DROP_THREAD,
-];
-const BUSH_SCRIPT = [[C.EVT_OP_USE_BUF, 1, lvar(0)], [C.EVT_OP_BUF_READ4, 4, lvar(1), lvar(2), lvar(3), lvar(4)], ...DROP_THREAD];
+const USE_BUF = [C.EVT_OP_USE_BUF, 1, lvar(0)];
+const READ4 = [C.EVT_OP_BUF_READ4, 4, lvar(1), lvar(2), lvar(3), lvar(4)];
+const READ1 = [C.EVT_OP_BUF_READ1, 1, lvar(5)];
+const PLAYER_POS = call(S.GetPlayerPos, lvar(6), lvar(15), lvar(8));
+const TREE_SCRIPT = [[C.EVT_OP_SET_TIMESCALE, 1, 0x40000000], USE_BUF, READ4, READ1, PLAYER_POS, ...DROP_THREAD];
+const BUSH_SCRIPT = [USE_BUF, READ4, PLAYER_POS, ...DROP_THREAD];
 /* reads its buffer like a bush but drops nothing */
-const PLAIN_SCRIPT = [[C.EVT_OP_USE_BUF, 1, lvar(0)], [C.EVT_OP_BUF_READ4, 4, lvar(1), lvar(2), lvar(3), lvar(4)], END];
+const PLAIN_SCRIPT = [USE_BUF, READ4, PLAYER_POS, END];
 
 const DROP_FIELDS = {
     item: O['FoliageDropList.drops[0].itemID'] - O['FoliageDropList.drops'],
@@ -80,7 +78,7 @@ const BUSH = vram(AT.bush);
 
 const GOOMNUT = pm64ItemIndex('Goomnut');
 const COCONUT = pm64ItemIndex('Coconut');
-const starPiece = (flag: number, mode: number = C.ITEM_SPAWN_MODE_FALL_NEVER_VANISH): Drop => ({ item: STAR_PIECE, pos: [-480, 120, -174], mode, flag });
+const starPiece = (flag: number, mode: number = C.ITEM_SPAWN_MODE_FALL_NEVER_VANISH): Drop => ({ item: STAR_PIECE, pos: [11, 22, -33], mode, flag });
 
 describe('Paper Mario tree and bush scripts', () => {
     const o = overlay([]);
@@ -101,20 +99,37 @@ describe('Paper Mario tree and bush scripts', () => {
         expect(foliageScriptKind({ view, start: 0, size: SIZE, dmaDest: DEST }, DEST)).toBe('tree');
     });
 
+    const script = (commands: number[][], size = SIZE) => {
+        const view = new DataView(new ArrayBuffer(size));
+        words(view, 0, commands);
+        return foliageScriptKind({ view, start: 0, size, dmaDest: DEST }, DEST);
+    };
+
     it('needs the buffer to be LVar0, the variable the config is handed in', () => {
-        const view = new DataView(new ArrayBuffer(SIZE));
-        words(view, 0, [[C.EVT_OP_USE_BUF, 1, lvar(1)], ...BUSH_SCRIPT.slice(1)]);
-        expect(foliageScriptKind({ view, start: 0, size: SIZE, dmaDest: DEST }, DEST)).toBeNull();
+        expect(script([[C.EVT_OP_USE_BUF, 1, lvar(1)], ...BUSH_SCRIPT.slice(1)])).toBeNull();
+    });
+
+    it.each([
+        ['neither BufRead1 nor GetPlayerPos after BufRead4', [USE_BUF, READ4, [C.EVT_OP_SET, 2, lvar(6), 0], ...DROP_THREAD]],
+        ['BufRead1 not followed by GetPlayerPos', [USE_BUF, READ4, READ1, [C.EVT_OP_SET, 2, lvar(6), 0], ...DROP_THREAD]],
+        ['a run out of the overlay before END', [USE_BUF, READ4, PLAYER_POS]],
+    ])('reads a script that unpacks a config and drops items but has %s as unreadable, not as no foliage', (_, commands) => {
+        expect(script(commands, commands.flat().length * 4)).toBe('unreadable');
+    });
+
+    it('reads a script that runs past the commands looked at (400) without END as unreadable', () => {
+        const nops = Array.from({ length: 400 }, () => [C.EVT_OP_SET, 2, lvar(6), 0]);
+        expect(script([USE_BUF, READ4, PLAYER_POS, ...nops, ...DROP_THREAD], 0x4000)).toBe('unreadable');
     });
 });
 
 describe('Paper Mario tree and bush drops', () => {
     it("reads a tree's drops once, though its hammer and bomb triggers both bind it, each with the game flag the game checks", () => {
-        const o = overlay([set0(config(0)), bind(TREE), bind(TREE), END], [{ kind: 'tree', drops: [starPiece(gf(302)), { item: GOOMNUT, pos: [309, 145, 66], mode: C.ITEM_SPAWN_MODE_FALL, flag: gf(48) }] }]);
+        const o = overlay([set0(config(0)), bind(TREE), bind(TREE), END], [{ kind: 'tree', drops: [starPiece(gf(302)), { item: GOOMNUT, pos: [41, 52, -63], mode: C.ITEM_SPAWN_MODE_FALL, flag: gf(48) }] }]);
         expect(readFoliageDrops(o)).toEqual({
             placements: [
-                { holder: 'tree', item: STAR_PIECE, x: -480, y: 120, z: -174, flag: 302 },
-                { holder: 'tree', item: GOOMNUT, x: 309, y: 145, z: 66, flag: 48 },
+                { holder: 'tree', item: STAR_PIECE, x: 11, y: 22, z: -33, flag: 302 },
+                { holder: 'tree', item: GOOMNUT, x: 41, y: 52, z: -63, flag: 48 },
             ],
             unread: 0,
         });
@@ -122,7 +137,36 @@ describe('Paper Mario tree and bush drops', () => {
 
     it("reads a bush an Exec starts (a cutscene's search), at the bush config's drops field", () => {
         const o = overlay([set0(config(0)), exec(BUSH), END], [{ kind: 'bush', drops: [starPiece(gf(611), C.ITEM_SPAWN_MODE_TOSS_NEVER_VANISH)] }]);
-        expect(readFoliageDrops(o)).toEqual({ placements: [{ holder: 'bush', item: STAR_PIECE, x: -480, y: 120, z: -174, flag: 611 }], unread: 0 });
+        expect(readFoliageDrops(o)).toEqual({ placements: [{ holder: 'bush', item: STAR_PIECE, x: 11, y: 22, z: -33, flag: 611 }], unread: 0 });
+    });
+
+    it.each([
+        ['ExecWait', [C.EVT_OP_EXEC_WAIT, 1, BUSH], 0],
+        ['a BindTrigger with the wrong argument count (not a bind)', [C.EVT_OP_BIND_TRIGGER, 4, BUSH, 0x1000, 3, 1], -1],
+    ])('reads a Set(LVar0, config) before %s', (_, start, flag) => {
+        const o = overlay([set0(config(0)), start, END], [{ kind: 'bush', drops: [starPiece(gf(12))] }]);
+        expect(readFoliageDrops(o)).toEqual(flag === 0 ? { placements: [expect.objectContaining({ flag: 12 })], unread: 0 } : { placements: [], unread: 0 });
+    });
+
+    it('counts a bind as unread when more than an Else, a Set and an EndIf come between it and the Set', () => {
+        const endIf = op(C.EVT_OP_END_IF);
+        expect(readFoliageDrops(overlay([set0(config(0)), endIf, endIf, endIf, endIf, endIf, bind(TREE), END], [{ kind: 'tree', drops: [starPiece(gf(13))] }]))).toEqual({
+            placements: [],
+            unread: 1,
+        });
+    });
+
+    it('counts a bind of a script that drops items but reads as neither tree nor bush as unread', () => {
+        const o = overlay([set0(config(0)), bind(vram(AT.plain)), END], [{ kind: 'bush', drops: [starPiece(gf(14))] }]);
+        words(o.view, AT.plain, [USE_BUF, READ4, [C.EVT_OP_SET, 2, lvar(6), 0], ...DROP_THREAD]);
+        expect(readFoliageDrops(o)).toEqual({ placements: [], unread: 1 });
+    });
+
+    it('counts a drop list naming a negative item as unread (a misread), and item 0 as an empty slot', () => {
+        expect(readFoliageDrops(overlay([set0(config(0)), bind(TREE), END], [{ kind: 'tree', drops: [starPiece(gf(15)), { ...starPiece(gf(16)), item: -2 }] }]))).toEqual({
+            placements: [],
+            unread: 1,
+        });
     });
 
     it.each([

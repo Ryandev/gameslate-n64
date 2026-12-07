@@ -77,7 +77,8 @@
     "AddKeyItem",
     "AddBadge",
     "entity_Shadow_init",
-    "DropItemEntity"
+    "DropItemEntity",
+    "GetPlayerPos"
   ],
   "offsets": [
     "GameStatus.context",

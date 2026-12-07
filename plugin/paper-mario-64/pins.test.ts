@@ -57,7 +57,7 @@ describe('Paper Mario item pins', () => {
     });
 
     it('pins one item per flag, where the scripts first place it', () => {
-        expect(itemPins([at(item('FlowerSaverB'), 1392, 'field', -35), at(item('FlowerSaverB'), 1392, 'field', -83)]).map(p => p.world)).toEqual([[-35, 0, 0]]);
+        expect(itemPins([at(item('FlowerSaverB'), 1392, 'field', -12), at(item('FlowerSaverB'), 1392, 'field', -47)]).map(p => p.world)).toEqual([[-12, 0, 0]]);
     });
 
     it('refuses two different items on one flag, since the pin could name only one', () => {
