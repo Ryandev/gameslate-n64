@@ -129,7 +129,7 @@ export const ADDRESSES = {
  * `gamestate.h` (MIT), each one seen below checked against BizHawk's screenshot:
  * - 1, Konami logo: the KCEK and Konami logos (attract 1200, 29100);
  * - 3, gameplay: every TAS snapshot from Foggy Lake's start (1064) to the end but the credits;
- * - 4, "Controller Pak not inserted" (attract 300 to 900);
+ * - 4, the Controller Pak warning (attract 300 to 900);
  * - 5, the opening: the forest chase, the castle, the skeletons on map 0x2B, the story text, the
  *   other characters' stages (maps 0x09 to 0x0C, 0x14, 0x15), and the title art at its end
  *   (attract 2138 to 26100, and from 29400 to the run's end at 40000);
@@ -138,7 +138,7 @@ export const ADDRESSES = {
  * - 10, the ending's credits (TAS 141000 to 147000);
  * - 12, the Expansion Pak screen (attract 1352 to 2100).
  * Pending (negative) ids showed black or fading frames between those: TAS 157, 309, 434, 788 to
- * 1035 and 149089 ("Fin"); the attract run at each map change inside the opening (5016, 6055,
+ * 1035 and 149089 (the end card); the attract run at each map change inside the opening (5016, 6055,
  * 6991 ...), 26390 and 29383. 6 (the title screen) was seen only pending (TAS 309); 2, 9 (options)
  * and 11 (game over) were never seen.
  */

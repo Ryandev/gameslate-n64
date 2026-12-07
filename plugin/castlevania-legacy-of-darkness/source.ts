@@ -26,7 +26,7 @@ const GAMEPLAY = 3;
  */
 const SCREENS: ReadonlyMap<number, Extract<GamePhase, 'title' | 'menu' | 'cutscene'>> = new Map([
     [1, 'title'] /* the Konami logos */,
-    [4, 'title'] /* "Controller Pak not inserted" */,
+    [4, 'title'] /* the Controller Pak warning */,
     [5, 'cutscene'] /* the opening, the title art at its end included */,
     [6, 'title'] /* the title screen */,
     [7, 'title'] /* the attract demo: the game plays itself */,
@@ -152,11 +152,19 @@ function screenOf(gameState: number | null): GamePhase {
     return screen;
 }
 
+/*
+ * Where a screen is: a cutscene's (or a pending change to one, so the opening doesn't flick to
+ * the menus at each of its map changes) is the story scene, the rest the menus.
+ */
+function placeOf(gameState: number | null): string {
+    return gameState !== null && SCREENS.get(Math.abs(gameState)) === 'cutscene' ? 'scene' : 'menus';
+}
+
 /** Raw values in, a GameState out (pure: the tests drive it). */
 export function cvlodState(raw: CvlodRaw, asOf: number): GameState {
     if (raw.gameState !== GAMEPLAY) {
         const phase = screenOf(raw.gameState);
-        return offStage(phase, phase === 'cutscene' ? 'scene' : 'menus', asOf);
+        return offStage(phase, placeOf(raw.gameState), asOf);
     }
     const locationId = locationOf(raw.map);
     const scene = locationId === 'scene';

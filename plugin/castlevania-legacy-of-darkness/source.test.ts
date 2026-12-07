@@ -142,14 +142,21 @@ describe('Castlevania: Legacy of Darkness', () => {
         expect(cvlodState(raw({ gameState: DEMO, map: 0x12, player: OUTER_WALL }), 0)).toMatchObject({ phase: 'title', position: null });
     });
 
-    /* attract 26390 and each map change inside the opening; TAS 149089 ("Fin") */
-    it.each([-DEMO, -OPENING, -GAMEPLAY])('reads a pending change to state %s as loading', pending => {
-        expect(cvlodState(raw({ gameState: pending, map: 0x00, player: OUTER_WALL }), 0)).toMatchObject({ phase: 'loading', locationId: 'menus', position: null, counters: {} });
+    /* attract 26390 and each map change inside the opening; TAS 149089 (the end card) */
+    it.each([
+        [-DEMO, 'menus'],
+        [-GAMEPLAY, 'menus'],
+        /* the opening's map changes stay in the story scene rather than flick to the menus */
+        [-OPENING, 'scene'],
+        [-CREDITS, 'scene'],
+    ])('reads a pending change to state %s as loading at %s', (pending, locationId) => {
+        expect(cvlodState(raw({ gameState: pending, map: 0x00, player: OUTER_WALL }), 0)).toMatchObject({ phase: 'loading', locationId, position: null, counters: {} });
     });
 
     it.each([
         [1, 'title'],
         [4, 'title'],
+        [6, 'title'],
         [PLAYER_SELECT, 'title'],
         [9, 'menu'],
         [CREDITS, 'cutscene'],
@@ -346,6 +353,15 @@ describe('Castlevania: Legacy of Darkness', () => {
         const c = console64('ND4E.0');
         c.write(A.gameStateManager, 4, 0x00123456);
         expect(() => cvlodSource.createSession(c.memory)?.poll()).toThrow(/manager 0x123456 is outside RAM/);
+        /* its state field past RAM's end */
+        c.write(A.gameStateManager, 4, 0x807ffffc);
+        expect(() => cvlodSource.createSession(c.memory)?.poll()).toThrow(/manager 0x807ffffc is outside RAM/);
+    });
+
+    it("polls nothing while the state manager's pointer can't be read", () => {
+        const c = consoleIn(GAMEPLAY);
+        const memory = { ...c.memory, read: (address: bigint, n: number) => (address === BigInt(A.gameStateManager) ? null : c.memory.read(address, n)) };
+        expect(cvlodSource.createSession(memory)?.poll()).toBeNull();
     });
 
     it("reads the player's position and facing in the room he is in", () => {
@@ -448,20 +464,36 @@ function expectManagers(all: [string, Uint8Array][]): void {
     }
 }
 
+/* the folders' sizes (2026-12-07): an empty or partial folder fails rather than passes on nothing */
+const TAS_SNAPSHOTS = 229;
+/* of them, the frames the title byte and the stage read as play */
+const TAS_OLD_PLAY = 211;
+const ATTRACT_SNAPSHOTS = 175;
+
+/* the state id a snapshot's manager holds, or null at boot */
+function stateIn(ram: Uint8Array): number | null {
+    const v = new DataView(ram.buffer);
+    const pointer = v.getUint32(A.gameStateManager & 0x1fffffff);
+    return pointer === 0 ? null : v.getInt32((pointer & 0x1fffffff) + GSM.state);
+}
+
 const phases = (all: [string, Uint8Array][]) => all.map(([frame, ram]) => [frame, cvlodSource.createSession(rdramMemory(ram))?.poll()?.phase] as const);
 
 describe.runIf(TAS)('TAS 10360S, against its snapshots', () => {
-    /* boot, before the manager (23), and the "Fin" card, a change pending (149089): play only by the old bytes */
+    /* boot, before the manager (23), and the end card, a change pending (149089): play only by the old bytes */
     const NOT_PLAY = new Map([
         ['000023', 'loading'],
         ['149089', 'loading'],
     ]);
 
-    it('reads every frame the title byte and the stage read as play as play still, bar boot and "Fin"', () => {
+    it('reads every frame the title byte and the stage read as play as play still, bar boot and the end card', () => {
         const all = snapshots(TAS ?? '');
+        expect(all).toHaveLength(TAS_SNAPSHOTS);
         expectManagers(all);
         const read = new Map(phases(all));
         const oldPlay = all.filter(([, ram]) => ram[OLD_TITLE_BYTE & 0x1fffffff] !== OLD_TITLE && !SCENES.has(ram[A.map & 0x1fffffff] ?? 0)).map(([frame]) => frame);
+        expect(oldPlay).toHaveLength(TAS_OLD_PLAY);
+        expect(oldPlay).toEqual(expect.arrayContaining([...NOT_PLAY.keys()]));
         for (const frame of oldPlay) expect(read.get(frame), frame).toBe(NOT_PLAY.get(frame) ?? 'in_stage');
         expect([...read].filter(([, phase]) => phase === 'in_stage').map(([frame]) => frame)).toEqual(oldPlay.filter(frame => !NOT_PLAY.has(frame)));
     });
@@ -470,10 +502,25 @@ describe.runIf(TAS)('TAS 10360S, against its snapshots', () => {
 describe.runIf(ATTRACT)('the attract run, against its snapshots', () => {
     it('reads no frame of the boot, the opening or the demo as play', () => {
         const all = snapshots(ATTRACT ?? '');
+        expect(all).toHaveLength(ATTRACT_SNAPSHOTS);
         expectManagers(all);
         const read = phases(all);
+        expect(read.filter(([, phase]) => phase === undefined)).toEqual([]);
         expect(read.filter(([, phase]) => phase === 'in_stage')).toEqual([]);
+        /* one frame of each state the run showed, from its screenshot */
+        const ram = new Map(all);
         const at = new Map(read);
+        const STATES_SEEN: [frame: string, state: number | null, phase: string][] = [
+            ['000023', null, 'loading'] /* boot: no manager */,
+            ['000300', 4, 'title'] /* the Controller Pak warning */,
+            ['001200', 1, 'title'] /* the KCEK logo */,
+            ['001500', 12, 'title'] /* the Expansion Pak screen */,
+            ['002400', OPENING, 'cutscene'] /* the forest chase */,
+            ['005016', -OPENING, 'loading'] /* a map change inside the opening */,
+            ['027600', DEMO, 'title'] /* the demo: Cornell on Foggy Lake, the HUD up */,
+            ['029100', 1, 'title'] /* the Konami logo */,
+        ];
+        expect(STATES_SEEN.map(([frame]) => [frame, stateIn(ram.get(frame) ?? new Uint8Array()), at.get(frame)])).toEqual(STATES_SEEN);
         /* the misreads the title byte gave, each from the screen */
         expect(
             [
