@@ -6,6 +6,9 @@ import { pm64Pack } from './pack.js';
 import { PM64_ITEMS } from './items.js';
 import { PM64_STORY } from './story.js';
 import { console64 } from '../fake-console.js';
+import { GAME_FLAGS_SET } from './pin-categories.js';
+import { itemPins } from './pins.js';
+import { STAR_PIECE } from './placements.js';
 
 const PLAYER: Pm64Player = {
     hp: 7,
@@ -38,6 +41,7 @@ const RAW: Pm64Raw = {
     player: PLAYER,
     pos: [10, 0, -20],
     yawDeg: 90,
+    gameFlags: new Array<number>(0x100).fill(0),
 };
 
 describe('Paper Mario', () => {
@@ -131,6 +135,27 @@ describe('Paper Mario', () => {
             inventory: ['partner_kooper'],
             counters: { hp: 9, coins: 123, story: C.STORY_CH1_STAR_SPIRIT_RESCUED },
         });
+    });
+
+    it("streams the save's game flags as set_global_flag writes them, so an item pin reads collected", () => {
+        const c = console64('NMQE.0');
+        c.write(S.gMainGameMode + O['GameMode.step'], 4, S.state_step_world);
+        /* set_global_flag(598): globalFlags[598 / 32] |= 1 << (598 % 32) */
+        c.write(S.gCurrentSaveFile + O['SaveData.globalFlags'] + Math.floor(598 / 32) * 4, 4, 1 << 598 % 32);
+        const state = pm64Source.createSession(c.memory)?.poll();
+        if (!state) throw new Error('no state');
+        const [pin] = itemPins([{ holder: 'panel', item: STAR_PIECE, x: 0, y: 0, z: 0, flag: 598 }]);
+        const [other] = itemPins([{ holder: 'panel', item: STAR_PIECE, x: 0, y: 0, z: 0, flag: 599 }]);
+        if (!pin?.collectedBy || !other?.collectedBy) throw new Error('no condition');
+        expect(state.flagSets?.[GAME_FLAGS_SET]).toHaveLength(0x100);
+        expect(evaluate(pin.collectedBy, state)).toBe('met');
+        expect(evaluate(other.collectedBy, state)).toBe('unmet');
+    });
+
+    it("leaves the game flags out at the menus and in the attract demo, so item pins read unknown there", () => {
+        expect(pm64State({ ...RAW, step: S.state_step_file_select }, 0)).not.toHaveProperty('flagSets');
+        expect(pm64State({ ...RAW, demoState: 1 }, 0)).not.toHaveProperty('flagSets');
+        expect(pm64State(RAW, 0)?.flagSets?.[GAME_FLAGS_SET]).toEqual(RAW.gameFlags);
     });
 
     it('treats kmr_21..kmr_24, kmr_30, end and gv overlays as cutscene/menu (even when paused), and nulls battle position', () => {

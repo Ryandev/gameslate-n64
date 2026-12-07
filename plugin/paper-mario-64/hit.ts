@@ -1,6 +1,7 @@
 import type { Rom } from '../rom.js';
 import { yay0Decode } from '../yay0.js';
 import { AREAS } from './data.js';
+import { blueprintTypeReader, readPlacements, type Pm64Placement } from './placements.js';
 
 /*
  * Paper Mario's room collision meshes, read as src/world/world.c and src/collision.c read them:
@@ -51,6 +52,10 @@ export interface Pm64Room {
     floors: FloorTri[];
     walls: Array<[Point2, Point2]>;
     entries: Pm64Entry[];
+    /** the items its scripts place (placements.ts) */
+    placements: Pm64Placement[];
+    /** item calls whose item or position is only known at run time */
+    unreadPlacements: number;
 }
 
 const romOf = (vram: number): number => vram - MAIN_VRAM_TO_ROM;
@@ -220,6 +225,7 @@ export function readAreaRooms(
         throw new Error(`gAreas[${areaIndex}] is "${areaIdStr}", expected "area_${expectedAreaCode}"`);
     }
     const mapsRom = romOf(mapsVram);
+    const entityTypeOf = blueprintTypeReader(rom.view);
     const rooms: Pm64Room[] = [];
     for (let m = 0; m < mapCount; m++) {
         const mo = mapsRom + m * 0x20;
@@ -236,7 +242,12 @@ export function readAreaRooms(
         const { floors, walls } = parseHitBytes(yay0Decode(rom.bytes, hitRom));
         const entries = readEntries(rom, settingsVram, dmaStart, dmaEnd, dmaDest);
         if (floors.length === 0 && walls.length === 0 && entries.length === 0) continue;
-        rooms.push({ mapIndex: m, code, floors, walls, entries });
+        if (dmaEnd <= dmaStart || dmaEnd > rom.bytes.length) throw new Error(`${code}: overlay outside the ROM`);
+        const { placements, unread } = readPlacements(
+            { view: rom.view, start: dmaStart, size: dmaEnd - dmaStart, dmaDest },
+            entityTypeOf,
+        );
+        rooms.push({ mapIndex: m, code, floors, walls, entries, placements, unreadPlacements: unread });
     }
     return rooms;
 }

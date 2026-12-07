@@ -24,7 +24,7 @@ map:
     rivalsOrPlayers: none
   pins:
     exits: true
-    collectiblesOrItems: false
+    collectiblesOrItems: true
     objectives: false
     autoHideCollected: false
     customNotes: true
@@ -61,7 +61,7 @@ panels:
 
 - **Geometry & Layers**: Per-room collision floorplans (`per_room`, keyed by `gGameStatus.mapID`): walkable triangles shaded in three elevation bands, wall spans, pan/zoom, and 2D rotation.
 - **Live Entities**: Mario's live field position (`gPlayerStatus.pos`), world yaw (`curYaw`, `add_vec2D_polar`), and `mapID` room, plus live field NPCs and overworld enemy encounters from `gWorldNpcList` + `gCurrentEncounter` (`ENEMY_FLAG_PASSIVE` separates friendly NPCs from battle-triggering enemies, named by sprite from `npc_sprite_names.yaml`, excluding partners, invisible/hidden helpers, and `NPC_DISPOSE_LOCATION` `y = -1000`, and suppressed during battles and non-playable cards).
-- **Pins**: Room doorway/pipe entrances (`MapSettings.entryList`) and custom player map notes.
+- **Pins**: Room doorway/pipe entrances (`MapSettings.entryList`), custom player map notes, and the items each room's scripts place, in four categories (`pin-categories.ts`, declared in the pack): badges (44) and Star Pieces (59: 22 in the open, 36 under hidden panels, 1 in a crate), hidden by default as spoilers, and items (109) and key items and gear (55), shown. The extractor reads them from the EVT bytecode in each room's overlay (`placements.ts`): `MakeItemEntity` calls, and `MakeEntity` calls for item blocks (yellow, red and hidden), hidden panels, chests and wooden crates (told apart by the blueprint's `entityType`, read from the ROM's entity segment), each with the `Assign*Flag` call right after it; a small chest's item comes from the script `AssignScript` gives it. Item ids and positions come from the player's ROM; names come from the item table. Each pin is collected by the game flag the game itself checks before spawning the item (or turns its block inert, or its chest open): the save's `SaveData.globalFlags` (offset `0xFB0` by the probe), streamed as the `game-flags` flag set while a file is in play. A room that places one item in two spots (for two story states) gets one pin, at the first.
 
 ## Vitals, Inventory, Missions & Reference
 
@@ -72,11 +72,16 @@ panels:
 
 ## Limitations
 
-- **Not shown:** nothing to collect is pinned on the map (items, badges, Star Pieces): its pins are room entrances and your own notes.
-- **Not shown:** Star Pieces have a counter but no checklist: the only collectibles list is the 80 badges.
+- **Not shown:** 36 of the 80 badges and the Star Pieces beyond the 59 pinned (of 160) have no pin: those given (shops, trades, Chuck Quizmo, Koopa Koot's favors, NPCs' rewards), those in trees and bushes (next line), and those a script places from a variable, whose item or position is only known at run time (203 such item calls are left unread).
+- **Not shown:** items dropped from trees and bushes (`ShakeTree` and `SearchBush` configs: 4 Star Pieces, plus berries, coconuts and other items) have no pin: their drop lists are data a trigger script points at, which the extractor doesn't follow yet.
+- **Not shown:** coins and hearts aren't pinned, though most placed coins have a flag (105: 57 loose, 48 in blocks). Items with no flag aren't pinned either: the game keeps no record of them (a block with no `AssignBlockFlag` refills on every visit; props and cutscene items).
+- **Not shown:** Star Pieces have a counter and pins but no checklist: the only collectibles list is the 80 badges.
+- **Can be wrong:** the item pins haven't been seen live. The game-flag offset is from the probe, the bit order from `get_global_flag` (unit-tested), and the ROM census matches the decomp's placements (`map.test.ts`); a pin turning collected hasn't been watched in a running game.
+    - Live check: in Map, turn on "Star Pieces", go to the Toad Town room whose layer is "Toad Town (mac_00)", find the pin "Star Piece (under a hidden panel)", flip the panel and pick up the Star Piece, and see the pin turn collected.
 - **Can be wrong:** water, lava and spikes that a room's scripts switch on at runtime (`ModifyColliderFlags` in Evt scripts) are shaded as regular floor height bands.
 - **Not supported:** builds other than the US ROM (`NMQE.0`).
 
 ## Verification
 
 - Verified live in Gopher64 via `verify/pm64-peachs-castle.json` and against all 25 playable areas / 403 rooms in the US ROM (`map.test.ts`).
+- Item pins: a census over the US ROM (`map.test.ts`, with `PM64_ROM`) counts each category by flag and checks every pin lies within its room's drawn bounds; its 22 loose Star Pieces and 36 hidden panels match the decomp's `src/world` placements room for room (its test map and `dead/` copies aside).

@@ -2,7 +2,7 @@
  * Addresses from the papermario decompilation (commit 222af07), by
  * gameslate-plugin addresses pm64-addresses.json:
  * - symbols from ver/us/symbol_addrs.txt;
- * - offsets, sizes and constants from a probe of common.h, game_modes.h, npc.h,
+ * - offsets, sizes and constants from a probe of common.h, game_modes.h, npc.h, entity.h,
  *   compiled by clang-18 --target=mips-unknown-linux-gnu -mabi=32 -fno-pic -D_LANGUAGE_C -DF3DEX_GBI_2 -D_MIPS_SZLONG=32 -DVERSION_US -DM2CTX -ffreestanding -nostdinc -isystem /usr/lib/llvm-18/lib/clang/18/include -Wno-everything.
  * Generated: rerun `gameslate-plugin addresses` rather than editing.
  */
@@ -30,6 +30,16 @@ export const SYMBOLS = {
     state_step_pause: 0x8003497c,
     state_step_unpause: 0x80034c3c,
     state_step_game_over: 0x8003646c,
+    MakeItemEntity: 0x802d6cc0,
+    MakeEntity: 0x80111d38,
+    AssignScript: 0x80111fb0,
+    AssignBlockFlag: 0x8011206c,
+    AssignChestFlag: 0x801120b8,
+    AssignPanelFlag: 0x80112114,
+    AssignCrateFlag: 0x80112170,
+    AddItem: 0x802d6a98,
+    AddKeyItem: 0x802d68c8,
+    AddBadge: 0x802d6ff8,
 } as const;
 
 export const OFFSETS = {
@@ -75,6 +85,8 @@ export const OFFSETS = {
     "Encounter.enemy": 0x4,
     "Enemy.flags": 0x0,
     "Enemy.npcID": 0x8,
+    "SaveData.globalFlags": 0xfb0,
+    "EntityBlueprint.entityType": 0x20,
 } as const;
 
 export const SIZES = {
@@ -88,6 +100,7 @@ export const SIZES = {
     EncounterStatus: 0xbf4,
     Encounter: 0x4c,
     Enemy: 0xe8,
+    EntityBlueprint: 0x24,
 } as const;
 
 export const CONSTANTS = {
@@ -122,4 +135,38 @@ export const CONSTANTS = {
     NPC_FLAG_SUSPENDED: -2147483648,
     ENEMY_FLAG_PASSIVE: 1,
     ENEMY_FLAG_SKIP_BATTLE: 1048576,
+    EVT_OP_CALL: 67,
+    EVT_OP_SET: 36,
+    EVT_GAME_FLAG_CUTOFF: -120000000,
+    EVT_GAME_FLAG_OFFSET: 130000000,
+    EVT_LOCAL_VAR_OFFSET: 30000000,
+    MAKE_ENTITY_END: -2147483648,
+    ENTITY_TYPE_YELLOW_BLOCK: 15,
+    ENTITY_TYPE_HIDDEN_YELLOW_BLOCK: 17,
+    ENTITY_TYPE_RED_BLOCK: 20,
+    ENTITY_TYPE_HIDDEN_RED_BLOCK: 18,
+    ENTITY_TYPE_HIDDEN_PANEL: 48,
+    ENTITY_TYPE_CHEST: 50,
+    ENTITY_TYPE_WOODEN_CRATE: 36,
+    ITEM_SPAWN_MODE_KEY: 0,
+    ITEM_SPAWN_MODE_TOSS_NEVER_VANISH: 5,
+    ITEM_SPAWN_MODE_TOSS: 6,
+    ITEM_SPAWN_MODE_TOSS_SPAWN_ONCE: 7,
+    ITEM_SPAWN_MODE_TOSS_SPAWN_ONCE_NEVER_VANISH: 8,
+    ITEM_SPAWN_MODE_ITEM_BLOCK_ITEM: 10,
+    ITEM_SPAWN_MODE_ITEM_BLOCK_BADGE: 11,
+    ITEM_SPAWN_MODE_FALL_NEVER_VANISH: 13,
+    ITEM_SPAWN_MODE_FALL: 14,
+    ITEM_SPAWN_MODE_FALL_SPAWN_ONCE: 15,
+    ITEM_SPAWN_MODE_FIXED_NEVER_VANISH: 17,
+    ITEM_SPAWN_MODE_FIXED: 18,
+    ITEM_SPAWN_MODE_ITEM_BLOCK_COIN: 21,
+    ITEM_SPAWN_MODE_TOSS_HIGHER_NEVER_VANISH: 22,
+    EVT_LOCAL_VAR_CUTOFF: -20000000,
+    EVT_AREA_BYTE_CUTOFF: -140000000,
+    EVT_FIXED_CUTOFF: -220000000,
+    EVT_FIXED_OFFSET: 230000000,
+    EVT_IGNORE_ARG: -250000000,
+    EVT_OP_END: 1,
+    EVT_OP_RETURN: 2,
 } as const;

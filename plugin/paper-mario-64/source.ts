@@ -5,6 +5,7 @@ import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.j
 import { AREAS, PARTNERS } from './data.js';
 import { PM64_ITEMS } from './items.js';
 import { PM64_STORY } from './story.js';
+import { GAME_FLAGS_SET } from './pin-categories.js';
 
 /*
  * Paper Mario, US (ROM header NMQE, version 0). The pmret/papermario decomp builds this ROM
@@ -40,6 +41,8 @@ const KEY_ITEMS = 32;
 const BADGES = 128;
 const ITEMS = 10;
 const EQUIPPED_BADGES = 64;
+/* SaveData.globalFlags: s32[64], up to globalBytes */
+const GAME_FLAG_BYTES = O['SaveData.globalBytes'] - O['SaveData.globalFlags'];
 /* PlayerData.starPower: a segment is 0x20 (SP_PER_SEG), a whole star 0x100 (SP_PER_BAR) */
 const STAR_POWER_PER_STAR = 0x100;
 
@@ -79,6 +82,8 @@ export interface Pm64Raw {
     map: number;
     /** the save's GB_StoryProgress (game byte 0), signed */
     story: number;
+    /** the save's game flags (SaveData.globalFlags) as bytes, in the console's order */
+    gameFlags: number[];
     player: Pm64Player;
     pos: [number, number, number] | null;
     yawDeg: number | null;
@@ -177,6 +182,8 @@ export function pm64State(raw: Pm64Raw, asOf: number): GameState | null {
         ...(playing ? { inventory: inventoryOf(raw.player) } : {}),
         ...(playing && partner ? { equipped: `partner_${partner.id}` } : {}),
         objectives: {},
+        /* the file's game flags, in play only: the item pins read them, and read unknown at the menus */
+        ...(playing ? { flagSets: { [GAME_FLAGS_SET]: raw.gameFlags } } : {}),
         flags: !playing
             ? {}
             : Object.fromEntries(
@@ -231,7 +238,8 @@ function readRaw(memory: GameMemory): Pm64Raw | null {
     const player = memory.read(at(S.gPlayerData), SIZES.PlayerData);
     /* GB_StoryProgress is game byte 0: SaveData.globalBytes[0] */
     const story = memory.read(at(S.gCurrentSaveFile + O['SaveData.globalBytes']), 1);
-    if (!mode || !status || !player || !story) return null;
+    const flags = memory.read(at(S.gCurrentSaveFile + O['SaveData.globalFlags']), GAME_FLAG_BYTES);
+    if (!mode || !status || !player || !story || !flags) return null;
     const ps = memory.read(at(S.gPlayerStatus), SIZES.PlayerStatus);
     const pos = O['PlayerStatus.pos'];
     const context = status.readInt8(O['GameStatus.context']);
@@ -251,6 +259,7 @@ function readRaw(memory: GameMemory): Pm64Raw | null {
         area,
         map,
         story: story.readInt8(0),
+        gameFlags: Array.from({ length: GAME_FLAG_BYTES }, (_, i) => flags.readUInt8(i)),
         player: playerFrom(player),
         pos: ps ? [ps.readFloatBE(pos), ps.readFloatBE(pos + 4), ps.readFloatBE(pos + 8)] : null,
         yawDeg: ps ? ps.readFloatBE(O['PlayerStatus.curYaw']) : null,

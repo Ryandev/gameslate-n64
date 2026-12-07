@@ -28,7 +28,7 @@ are built from the player's own ROM.
 |---|---|---|---|---|---|---|---|
 | [Mario Kart 64](plugin/mario-kart-64/README.md) | `NKTE.0` (live route) | 2D surfaces · single | pan/zoom, 2D rotate | player (heading), rivals/players | items, POIs, notes | items (full)+gear; missions (main) | ref (3), chips |
 | [Star Fox 64](plugin/star-fox-64/README.md) | `NFXE.0` (live route), `NFXE.1` (unit) | 2D surfaces · per-mode | pan/zoom, 2D rotate | player (heading+room), enemies (dots), NPCs (dots) | items, objectives, POIs, auto-hide, notes | counters; missions (main+side) | ref (2), chips |
-| [Paper Mario](plugin/paper-mario-64/README.md) | `NMQE.0` (live route) | 2D surfaces · per-room | pan/zoom, 2D rotate | player (heading+room), enemies (dots), NPCs (dots) | exits, notes | items (full)+gear; missions (main+side+collectibles) | ref (2), chips |
+| [Paper Mario](plugin/paper-mario-64/README.md) | `NMQE.0` (live route) | 2D surfaces · per-room | pan/zoom, 2D rotate | player (heading+room), enemies (dots), NPCs (dots) | exits, items, notes | items (full)+gear; missions (main+side+collectibles) | ref (2), chips |
 | [Dr. Mario 64](plugin/dr-mario-64/README.md) | `NN6E.0` (live route) | puzzle (n/a) | — | — | — | counters; no missions | ref (1), chips |
 | [Super Smash Bros.](plugin/smash-bros-64/README.md) | `NALE.0` (live route) | 2D surfaces · per-room | pan/zoom | player (heading+room), enemies (dots), NPCs (dots) | POIs | counters; missions (main+side) | ref (1), chips |
 | [Harvest Moon 64](plugin/harvest-moon-64/README.md) | `NYWE.0` (live route) | 2D surfaces · single | pan/zoom, 2D rotate | player (heading), NPCs (dots) | exits, POIs, notes | items (full); missions (main+side) | ref (1), chips |

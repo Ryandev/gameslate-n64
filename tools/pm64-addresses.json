@@ -6,7 +6,8 @@
   "includes": [
     "common.h",
     "game_modes.h",
-    "npc.h"
+    "npc.h",
+    "entity.h"
   ],
   "clang": {
     "args": [
@@ -52,7 +53,17 @@
     "state_step_end_battle",
     "state_step_pause",
     "state_step_unpause",
-    "state_step_game_over"
+    "state_step_game_over",
+    "MakeItemEntity",
+    "MakeEntity",
+    "AssignScript",
+    "AssignBlockFlag",
+    "AssignChestFlag",
+    "AssignPanelFlag",
+    "AssignCrateFlag",
+    "AddItem",
+    "AddKeyItem",
+    "AddBadge"
   ],
   "offsets": [
     "GameStatus.context",
@@ -96,7 +107,9 @@
     "Encounter.count",
     "Encounter.enemy",
     "Enemy.flags",
-    "Enemy.npcID"
+    "Enemy.npcID",
+    "SaveData.globalFlags",
+    "EntityBlueprint.entityType"
   ],
   "sizes": [
     "PlayerData",
@@ -108,7 +121,8 @@
     "Npc",
     "EncounterStatus",
     "Encounter",
-    "Enemy"
+    "Enemy",
+    "EntityBlueprint"
   ],
   "constants": {
     "STORY_CH0_RETURNED_TO_TOAD_TOWN": "STORY_CH0_RETURNED_TO_TOAD_TOWN",
@@ -141,7 +155,41 @@
     "NPC_FLAG_PARTNER": "NPC_FLAG_PARTNER",
     "NPC_FLAG_SUSPENDED": "NPC_FLAG_SUSPENDED",
     "ENEMY_FLAG_PASSIVE": "ENEMY_FLAG_PASSIVE",
-    "ENEMY_FLAG_SKIP_BATTLE": "ENEMY_FLAG_SKIP_BATTLE"
+    "ENEMY_FLAG_SKIP_BATTLE": "ENEMY_FLAG_SKIP_BATTLE",
+    "EVT_OP_CALL": "EVT_OP_CALL",
+    "EVT_OP_SET": "EVT_OP_SET",
+    "EVT_GAME_FLAG_CUTOFF": "EVT_GAME_FLAG_CUTOFF",
+    "EVT_GAME_FLAG_OFFSET": "EVT_GAME_FLAG_OFFSET",
+    "EVT_LOCAL_VAR_OFFSET": "EVT_LOCAL_VAR_OFFSET",
+    "MAKE_ENTITY_END": "MAKE_ENTITY_END",
+    "ENTITY_TYPE_YELLOW_BLOCK": "ENTITY_TYPE_YELLOW_BLOCK",
+    "ENTITY_TYPE_HIDDEN_YELLOW_BLOCK": "ENTITY_TYPE_HIDDEN_YELLOW_BLOCK",
+    "ENTITY_TYPE_RED_BLOCK": "ENTITY_TYPE_RED_BLOCK",
+    "ENTITY_TYPE_HIDDEN_RED_BLOCK": "ENTITY_TYPE_HIDDEN_RED_BLOCK",
+    "ENTITY_TYPE_HIDDEN_PANEL": "ENTITY_TYPE_HIDDEN_PANEL",
+    "ENTITY_TYPE_CHEST": "ENTITY_TYPE_CHEST",
+    "ENTITY_TYPE_WOODEN_CRATE": "ENTITY_TYPE_WOODEN_CRATE",
+    "ITEM_SPAWN_MODE_KEY": "ITEM_SPAWN_MODE_KEY",
+    "ITEM_SPAWN_MODE_TOSS_NEVER_VANISH": "ITEM_SPAWN_MODE_TOSS_NEVER_VANISH",
+    "ITEM_SPAWN_MODE_TOSS": "ITEM_SPAWN_MODE_TOSS",
+    "ITEM_SPAWN_MODE_TOSS_SPAWN_ONCE": "ITEM_SPAWN_MODE_TOSS_SPAWN_ONCE",
+    "ITEM_SPAWN_MODE_TOSS_SPAWN_ONCE_NEVER_VANISH": "ITEM_SPAWN_MODE_TOSS_SPAWN_ONCE_NEVER_VANISH",
+    "ITEM_SPAWN_MODE_ITEM_BLOCK_ITEM": "ITEM_SPAWN_MODE_ITEM_BLOCK_ITEM",
+    "ITEM_SPAWN_MODE_ITEM_BLOCK_BADGE": "ITEM_SPAWN_MODE_ITEM_BLOCK_BADGE",
+    "ITEM_SPAWN_MODE_FALL_NEVER_VANISH": "ITEM_SPAWN_MODE_FALL_NEVER_VANISH",
+    "ITEM_SPAWN_MODE_FALL": "ITEM_SPAWN_MODE_FALL",
+    "ITEM_SPAWN_MODE_FALL_SPAWN_ONCE": "ITEM_SPAWN_MODE_FALL_SPAWN_ONCE",
+    "ITEM_SPAWN_MODE_FIXED_NEVER_VANISH": "ITEM_SPAWN_MODE_FIXED_NEVER_VANISH",
+    "ITEM_SPAWN_MODE_FIXED": "ITEM_SPAWN_MODE_FIXED",
+    "ITEM_SPAWN_MODE_ITEM_BLOCK_COIN": "ITEM_SPAWN_MODE_ITEM_BLOCK_COIN",
+    "ITEM_SPAWN_MODE_TOSS_HIGHER_NEVER_VANISH": "ITEM_SPAWN_MODE_TOSS_HIGHER_NEVER_VANISH",
+    "EVT_LOCAL_VAR_CUTOFF": "EVT_LOCAL_VAR_CUTOFF",
+    "EVT_AREA_BYTE_CUTOFF": "EVT_AREA_BYTE_CUTOFF",
+    "EVT_FIXED_CUTOFF": "EVT_FIXED_CUTOFF",
+    "EVT_FIXED_OFFSET": "EVT_FIXED_OFFSET",
+    "EVT_IGNORE_ARG": "EVT_IGNORE_ARG",
+    "EVT_OP_END": "EVT_OP_END",
+    "EVT_OP_RETURN": "EVT_OP_RETURN"
   },
   "stubHeaders": [
     "item_enum.h",
@@ -159,6 +207,7 @@
     "Npc": "0x340",
     "EncounterStatus": "0xBF4",
     "Encounter": "0x4C",
-    "Enemy": "0xE8"
+    "Enemy": "0xE8",
+    "EntityBlueprint": "0x24"
   }
 }

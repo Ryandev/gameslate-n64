@@ -1,6 +1,7 @@
 import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import type { FloorTri, Pm64Room, Point2 } from './hit.js';
 import { extent } from '@gameslate/sdk';
+import { itemPins } from './pins.js';
 
 /*
  * A Paper Mario area's floorplans: one layer per unique room (`gGameStatus.mapID`, reported as
@@ -175,7 +176,7 @@ export function areaToLocation(
                     affine: [fit.scale, 0, fit.dx, 0, fit.scale, fit.dz],
                     headingOffsetDeg: HEADING_OFFSET_DEG,
                     headingSign: HEADING_SIGN,
-                    landmarks: padded(fit, entryPins(fit, room)),
+                    landmarks: [...padded(fit, entryPins(fit, room)), ...itemPins(room.placements)],
                 })),
             },
         },

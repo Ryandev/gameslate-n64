@@ -3,6 +3,7 @@ import { chapterCounter, GAME_ID, itemId } from './source.js';
 import { AREAS, CHAPTERS, GEAR, PARTNERS } from './data.js';
 import { PM64_ITEMS, PM64_OBTAINABLE_BADGES } from './items.js';
 import { PM64_STORY } from './story.js';
+import { GAME_FLAGS_SET, PIN_CATEGORIES } from './pin-categories.js';
 
 /*
  * What Paper Mario means to GameSlate: Mario's stats and gear, partners, the items, key items
@@ -154,7 +155,7 @@ export const pm64Pack: GamePack = {
                 max: PM64_STORY[i]?.length ?? 1,
             })),
         ],
-        flagSets: [],
+        flagSets: [GAME_FLAGS_SET],
         inventoryLayouts: [
             { kind: 'counters', id: 'mario', title: 'Mario', counters: ['hp', 'fp', 'bp', 'bpUsed', 'level', 'starPoints', 'coins'] },
             { kind: 'counters', id: 'gear', title: 'Gear', counters: ['boots', 'hammer'] },
@@ -217,6 +218,12 @@ export const pm64Pack: GamePack = {
             },
         ],
         pinRules: [],
+        pinCategories: [
+            { id: PIN_CATEGORIES.badges, label: 'Badges', shownByDefault: false, icon: 'item' },
+            { id: PIN_CATEGORIES.starPieces, label: 'Star Pieces', shownByDefault: false, icon: 'bonus' },
+            { id: PIN_CATEGORIES.items, label: 'Items', shownByDefault: true, icon: 'powerup' },
+            { id: PIN_CATEGORIES.keyItems, label: 'Key items and gear', shownByDefault: true, icon: 'key' },
+        ],
         variants: [
             { id: 'field', label: 'Field' },
             { id: 'battle', label: 'Battle' },
