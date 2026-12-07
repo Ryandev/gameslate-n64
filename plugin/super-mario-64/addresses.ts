@@ -2,7 +2,7 @@
  * Addresses from the sm64 decompilation (commit 9921382), by
  * gameslate-plugin addresses sm64-addresses.json:
  * - symbols from build/us/sm64.us.map, build/us/bin/segment2.elf.map;
- * - offsets, sizes and constants from a probe of ultra64.h, types.h, sm64.h, course_table.h, game/area.h, game/level_update.h, game/save_file.h, game/camera.h, level_table.h, object_fields.h, object_constants.h, game/object_list_processor.h, game/memory.h, macro_presets.h,
+ * - offsets, sizes and constants from a probe of ultra64.h, types.h, sm64.h, course_table.h, game/area.h, game/level_update.h, game/save_file.h, game/camera.h, level_table.h, object_fields.h, object_constants.h, game/object_list_processor.h, game/memory.h, macro_presets.h, dialog_ids.h,
  *   compiled by clang-18 --target=mips-unknown-linux-gnu -mabi=32 -fno-pic -std=gnu89 -D_LANGUAGE_C -D_MIPS_SZLONG=32 -DVERSION_US=1 -DF3D_OLD=1 -D_FINALROM=1 -DTARGET_N64=1 -DNON_MATCHING=1 -DAVOID_UB=1 -ffreestanding -nostdinc -isystem /usr/lib/llvm-18/lib/clang/18/include -Wno-everything.
  * Generated: rerun `gameslate-plugin addresses` rather than editing.
  */
@@ -131,6 +131,14 @@ export const SYMBOLS = {
     bhvWarpPipe: 0x130007a0,
     bhvStarDoor: 0x13000000,
     bhvDoor: 0x13000b0c,
+    bhvTreasureChestsJRB: 0x13004470,
+    bhvTreasureChestsDDD: 0x13004494,
+    bhvSnowmansHead: 0x13003d0c,
+    bhvCCMTouchedStarSpawn: 0x130015c0,
+    bhvMerryGoRoundBooManager: 0x13002684,
+    bhvEyerokBoss: 0x130052b4,
+    bhvJetStreamRingSpawner: 0x13003738,
+    bhvUkikiCage: 0x13000f48,
     seg2_act_name_table: 0x201192c,
 } as const;
 
@@ -260,4 +268,10 @@ export const CONSTANTS = {
     macro_box_1up_running_away: 79,
     ONE_UP_BP_BEAT_BITDW_BOWSER: 1,
     ONE_UP_BP_BEAT_BITFS_BOWSER: 2,
+    LEVEL_PSS: 27,
+    MIPS_BP_15_STARS: 0,
+    MIPS_BP_50_STARS: 1,
+    DIALOG_076: 76,
+    DIALOG_082: 82,
+    DIALOG_083: 83,
 } as const;

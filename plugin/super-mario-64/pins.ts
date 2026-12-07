@@ -5,7 +5,8 @@ import { ACT_BITS, type Placement } from './level-script.js';
 import { recordsTaken, takenFlag } from './levels.js';
 import { PIN_CATEGORIES, type Sm64PinCategory } from './pin-categories.js';
 import type { Sm64SaveFlag } from './source.js';
-import { actStarTitle, cannonFlag, starFlag, type Sm64Course } from './stars.js';
+import { areaStars, givenStars, type GivenStar } from './star-givers.js';
+import { actStarTitle, cannonFlag, CASTLE_STARS, castleStarFlag, starFlag, type Sm64Course } from './stars.js';
 
 /*
  * The pins of an area: the things a player hunts on a course, where the game places them as the
@@ -22,8 +23,9 @@ import { actStarTitle, cannonFlag, starFlag, type Sm64Course } from './stars.js'
  * - 1-ups, the other ! boxes, the cannons (bhvCannonClosed), warp pipes and the castle's star
  *   doors (bhvStarDoor, and bhvDoor with a star count in its top byte: interact_door).
  *
- * Stars won from bosses, races and NPCs are spawned by their C code where the fight or race
- * ends, so they have no placement and no pin.
+ * - Stars a boss, a race, an NPC or a puzzle gives (star-givers.ts): pinned where the giver's
+ *   code makes them appear, or on the NPC that gives them; the slide's timed star by its area. The
+ *   100-coin star appears wherever Mario is, so it has no pin.
  *
  * Collected: a star by its save bit, a cannon (opened) by its course's cannon bit, which the
  * course's Bob-omb Buddy sets (save_file_set_cannon_unlocked) and bhv_cannon_closed_init reads to
@@ -65,6 +67,10 @@ interface PinKind {
     needs?: Condition;
     /** a closed cannon, opened by its course's save bit */
     cannon?: true;
+    /** a castle secret star, collected by the save's flags rather than a course's byte */
+    castle?: true;
+    /** where it appears, when that isn't where the object stands (a star its giver flies there) */
+    at?: readonly [number, number, number];
 }
 
 const RED_COINS_PER_STAR = 8;
@@ -79,6 +85,20 @@ const star = (index: number, what: string): PinKind => ({
     kind: 'objective',
     star: index & STAR_INDEX_MASK,
 });
+
+const givenKind = (given: GivenStar): PinKind => ({
+    ...star(given.index, given.context),
+    ...(given.castle ? { castle: true } : {}),
+    ...(given.at ? { at: given.at } : {}),
+});
+
+/** What a placed object is as pins: one, none, or the stars it gives. */
+function kindsOf(p: Placement): readonly PinKind[] {
+    const given = givenStars(p);
+    if (given) return given.map(givenKind);
+    const kind = kindOf(p);
+    return kind ? [kind] : [];
+}
 
 /* each star act's box contents, and its star index (sExclamationBoxContents) */
 const STAR_BOXES: ReadonlyMap<number, number> = new Map([
@@ -223,6 +243,7 @@ const DOOR_PAIR_DISTANCE = 300;
 function starDetails(kind: PinKind, place: PinPlace): Pick<MapLandmark, 'label' | 'context' | 'collectedBy'> {
     const index = kind.star;
     if (index === undefined) return { label: kind.label, context: kind.context };
+    if (kind.castle) return castleStarDetails(index, kind, place);
     const course = place.course;
     if (!course || index >= course.stars.length) throw new Error(`a star with index ${index} in ${course ? course.name : 'the castle'}, which has no such star`);
     /* the 100-coin star and the bonus courses' stars have no act name */
@@ -234,35 +255,56 @@ function starDetails(kind: PinKind, place: PinPlace): Pick<MapLandmark, 'label' 
     };
 }
 
-/** The pins of one area, from the objects it places. */
+/* save_file_collect_star_or_key files a star won in the castle (COURSE_NONE) in the save's flags */
+function castleStarDetails(index: number, kind: PinKind, place: PinPlace): Pick<MapLandmark, 'label' | 'context' | 'collectedBy'> {
+    const label = CASTLE_STARS[index];
+    if (place.course || label === undefined) throw new Error(`a castle star with index ${index} in ${place.course ? place.course.name : 'the castle'}, which the castle's five don't hold`);
+    return { label, context: `${label} of the castle. ${kind.context}`, collectedBy: { flag: castleStarFlag(index) } };
+}
+
+type Point = readonly [number, number, number];
+type Pin = MapLandmark & { category: Sm64PinCategory };
+
+const flagOf = (c: Condition | undefined) => (c && 'flag' in c ? c.flag : undefined);
+
+/* the five fire piranha plants give one star between them: one pin for a star already pinned there */
+const pinnedAlready = (pins: readonly Pin[], category: string, flag: string | undefined, [x, y, z]: Point) =>
+    flag !== undefined && pins.some(q => q.category === category && flagOf(q.collectedBy) === flag && q.world[0] === x && q.world[1] === y && q.world[2] === z);
+
+/** The pins of one area, from the objects it places and the stars its own code gives. */
 export function areaPins(placements: AreaPlacements, place: PinPlace): MapLandmark[] {
     const counts = new Map<string, number>();
-    const pins: Array<MapLandmark & { category: Sm64PinCategory }> = [];
+    const pins: Pin[] = [];
+    const push = (kind: PinKind, world: Point, collectedBy: Condition | undefined, hiddenWhen: Condition | undefined) => {
+        const details = starDetails(kind, place);
+        if (kind.at && pinnedAlready(pins, kind.category, flagOf(details.collectedBy), world)) return;
+        const n = (counts.get(kind.category) ?? 0) + 1;
+        counts.set(kind.category, n);
+        /* the category and kind as the kind table writes them */
+        const { star: _star, needs: _needs, cannon: _cannon, castle: _castle, at: _at, label: _label, context: _context, ...shown } = kind;
+        pins.push({
+            id: `${kind.category}-${n}`,
+            world: [...world],
+            ...shown,
+            ...(collectedBy ? { collectedBy } : {}),
+            ...details,
+            ...(hiddenWhen ? { hiddenWhen } : {}),
+        });
+    };
     for (const source of ['specials', 'macros', 'objects'] as const satisfies readonly Source[]) {
         for (const p of placements[source]) {
-            const kind = kindOf(p);
-            if (!kind) continue;
-            const [x, y, z] = p.position;
-            const pair = kind.category === PIN_CATEGORIES.starDoors && pins.find(d => d.label === kind.label && Math.hypot(d.world[0] - x, d.world[2] - z) < DOOR_PAIR_DISTANCE);
-            if (pair) {
-                pair.world = [(pair.world[0] + x) / 2, (pair.world[1] + y) / 2, (pair.world[2] + z) / 2];
-                continue;
+            for (const kind of kindsOf(p)) {
+                const [x, y, z] = kind.at ?? p.position;
+                const pair = kind.category === PIN_CATEGORIES.starDoors && pins.find(d => d.label === kind.label && Math.hypot(d.world[0] - x, d.world[2] - z) < DOOR_PAIR_DISTANCE);
+                if (pair) {
+                    pair.world = [(pair.world[0] + x) / 2, (pair.world[1] + y) / 2, (pair.world[2] + z) / 2];
+                    continue;
+                }
+                const hiddenWhen = anyOf(notInActs(p.acts), kind.needs && { not: kind.needs });
+                push(kind, [x, y, z], takenBy(kind, p, source, place.room) ?? cannonOpenedBy(kind, place), hiddenWhen);
             }
-            const n = (counts.get(kind.category) ?? 0) + 1;
-            counts.set(kind.category, n);
-            const hiddenWhen = anyOf(notInActs(p.acts), kind.needs && { not: kind.needs });
-            const collectedBy = takenBy(kind, p, source, place.room) ?? cannonOpenedBy(kind, place);
-            /* the category and kind as the kind table writes them */
-            const { star: _star, needs: _needs, cannon: _cannon, label: _label, context: _context, ...shown } = kind;
-            pins.push({
-                id: `${kind.category}-${n}`,
-                world: [x, y, z],
-                ...shown,
-                ...(collectedBy ? { collectedBy } : {}),
-                ...starDetails(kind, place),
-                ...(hiddenWhen ? { hiddenWhen } : {}),
-            });
         }
     }
+    for (const given of areaStars(place.room)) push(givenKind(given), given.at, undefined, undefined);
     return pins;
 }

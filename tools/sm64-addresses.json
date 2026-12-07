@@ -18,7 +18,8 @@
     "object_constants.h",
     "game/object_list_processor.h",
     "game/memory.h",
-    "macro_presets.h"
+    "macro_presets.h",
+    "dialog_ids.h"
   ],
   "stubHeaders": [],
   "clang": {
@@ -172,6 +173,14 @@
     "bhvWarpPipe",
     "bhvStarDoor",
     "bhvDoor",
+    "bhvTreasureChestsJRB",
+    "bhvTreasureChestsDDD",
+    "bhvSnowmansHead",
+    "bhvCCMTouchedStarSpawn",
+    "bhvMerryGoRoundBooManager",
+    "bhvEyerokBoss",
+    "bhvJetStreamRingSpawner",
+    "bhvUkikiCage",
     "seg2_act_name_table"
   ],
   "offsets": [
@@ -297,7 +306,13 @@
     "macro_box_1up": "macro_box_1up",
     "macro_box_1up_running_away": "macro_box_1up_running_away",
     "ONE_UP_BP_BEAT_BITDW_BOWSER": "ONE_UP_BP_BEAT_BITDW_BOWSER",
-    "ONE_UP_BP_BEAT_BITFS_BOWSER": "ONE_UP_BP_BEAT_BITFS_BOWSER"
+    "ONE_UP_BP_BEAT_BITFS_BOWSER": "ONE_UP_BP_BEAT_BITFS_BOWSER",
+    "LEVEL_PSS": "LEVEL_PSS",
+    "MIPS_BP_15_STARS": "MIPS_BP_15_STARS",
+    "MIPS_BP_50_STARS": "MIPS_BP_50_STARS",
+    "DIALOG_076": "DIALOG_076",
+    "DIALOG_082": "DIALOG_082",
+    "DIALOG_083": "DIALOG_083"
   },
   "expectSizes": {
     "struct HudDisplay": "0xE",

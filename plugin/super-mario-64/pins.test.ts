@@ -224,11 +224,105 @@ describe('Super Mario 64 pins (pins.ts)', () => {
         expect(areaPins(only('objects', placed(S.bhvStar)), BOB)[0]).not.toHaveProperty('hiddenWhen');
     });
 
+    /* each giver's star where its code flies it (star-givers.ts), indexed by the giver's top byte */
+    it.each([
+        ['King Bob-omb', S.bhvKingBobomb, {}, [2000, 4500, -4500]],
+        ["Koopa the Quick's Bob-omb Battlefield race", S.bhvKoopa, { param2: C.KOOPA_BP_KOOPA_THE_QUICK_BOB }, [3030, 4500, -4600]],
+        ["Koopa the Quick's Tiny-Huge Island race", S.bhvKoopa, { param2: C.KOOPA_BP_KOOPA_THE_QUICK_THI }, [7100, -1300, -6000]],
+        ['the Whomp King', S.bhvWhompKingBoss, {}, [180, 3880, 340]],
+        ["the eel that carries it (2nd byte 1)", S.bhvUnagi, { param2: 1 }, [6833, -3654, 2230]],
+        ["Jolly Roger Bay's chests", S.bhvTreasureChestsJRB, {}, [-1800, -2500, -1700]],
+        ["Dire, Dire Docks' chests", S.bhvTreasureChestsDDD, {}, [-1900, -4000, -1400]],
+        ["the penguin's mother", S.bhvTuxiesMother, {}, [3167, -4300, 5108]],
+        ['the racing penguin', S.bhvRacingPenguin, {}, [-7339, -5700, -6774]],
+        ["the snowman's head", S.bhvSnowmansHead, {}, [-4700, -1024, 1890]],
+        ["the cabin slide's exit", S.bhvCCMTouchedStarSpawn, {}, [2500, -4350, 5750]],
+        ['the ghost hunt Big Boo', S.bhvGhostHuntBigBoo, {}, [980, 1100, 250]],
+        ["the merry-go-round's Boo manager", S.bhvMerryGoRoundBooManager, {}, [-1600, -2100, 205]],
+        ['the balcony Big Boo', S.bhvBalconyBigBoo, {}, [700, 3200, 1900]],
+        ['the big Mr. I (2nd byte set)', S.bhvMrI, { param2: 1 }, [1370, 2000, -320]],
+        ['the Big Bully', S.bhvBigBully, {}, [0, 950, -6800]],
+        ['the Big Bully with minions', S.bhvBigBullyWithMinions, {}, [3700, 600, -5500]],
+        ['the Chill Bully', S.bhvBigChillBully, {}, [130, 1600, -4335]],
+        ['the Klepto holding a star (2nd byte set)', S.bhvKlepto, { param2: 1 }, [-5550, 300, -930]],
+        ['Eyerok', S.bhvEyerokBoss, {}, [0, -900, -3700]],
+        ['the jet stream rings', S.bhvJetStreamRingSpawner, {}, [3400, -3200, -500]],
+        ["the manta ray's rings", S.bhvMantaRay, {}, [-3180, -3600, 120]],
+        ["the monkey's cage", S.bhvUkikiCage, {}, [2500, -1200, 1300]],
+        ['a giant fire piranha plant (index 0, 2nd byte set)', S.bhvFirePiranhaPlant, { param1: 0, param2: 1 }, [-6300, -1850, -6300]],
+        ['Wiggler', S.bhvWigglerHead, {}, [0, 2048, 0]],
+    ] as const)('pins the star %s gives where it appears, collected by its save bit', (_, behaviour, over, world) => {
+        const pins = areaPins(only('objects', placed(behaviour, { param1: 2, ...over })), BOB);
+        const index = 'param1' in over ? over.param1 : 2;
+        expect(pins.map(p => [p.id, p.label, p.world, p.collectedBy])).toEqual([['stars-1', `Star ${index + 1}: ${ACT_NAMES[index]}`, world, { flag: `star_bob_${index + 1}` }]]);
+    });
+
+    /* the same behaviours with the parameters the code reads as "no star" */
+    it.each([
+        ['a plain Koopa (KOOPA_BP_NORMAL)', S.bhvKoopa, { param1: 1, param2: 1 }],
+        ['a tiny Koopa (KOOPA_BP_TINY)', S.bhvKoopa, { param1: 1, param2: 4 }],
+        ['an unshelled Koopa (KOOPA_BP_UNSHELLED)', S.bhvKoopa, { param1: 1, param2: 0 }],
+        ['an eel without the star (2nd byte 0)', S.bhvUnagi, { param2: 0 }],
+        ['an eel without the star (2nd byte 2)', S.bhvUnagi, { param1: 2, param2: 2 }],
+        ['a small Mr. I', S.bhvMrI, { param1: 5 }],
+        ['a Klepto with no star', S.bhvKlepto, { param1: 0 }],
+        ['a fire piranha plant with no parameters', S.bhvFirePiranhaPlant, {}],
+        ['a Toad with another dialog', S.bhvToadMessage, { param1: 133 }],
+    ] as const)('pins no star for %s', (_, behaviour, over) => {
+        expect(areaPins(only('objects', placed(behaviour, over)), behaviour === S.bhvToadMessage ? CASTLE : BOB)).toEqual([]);
+    });
+
+    it.each([
+        ['the first', C.DIALOG_082, 1],
+        ['the second', C.DIALOG_076, 2],
+        ['the third', C.DIALOG_083, 3],
+    ])("pins %s Toad's castle star on him, by his dialog", (_, dialog, n) => {
+        const pins = areaPins(only('objects', placed(S.bhvToadMessage, { param1: dialog })), CASTLE);
+        expect(pins.map(p => [p.label, p.world, p.collectedBy])).toEqual([[`Castle secret star ${n}`, [100, 200, 300], { flag: `star_castle_${n}` }]]);
+    });
+
+    it("pins MIPS's two castle stars where he starts, each by its own flag", () => {
+        const pins = areaPins(only('objects', placed(S.bhvMips, { param2: C.MIPS_BP_15_STARS })), CASTLE);
+        expect(pins.map(p => [p.id, p.label, p.world, p.collectedBy])).toEqual([
+            ['stars-1', 'Castle secret star 4', [100, 200, 300], { flag: 'star_castle_4' }],
+            ['stars-2', 'Castle secret star 5', [100, 200, 300], { flag: 'star_castle_5' }],
+        ]);
+    });
+
+    it("collects a castle star by the save flags' star bits, as the reader sends them", () => {
+        const [pin] = areaPins(only('objects', placed(S.bhvToadMessage, { param1: C.DIALOG_082 })), CASTLE);
+        const inCastle = (flags: number) => sm64State({ ...RAW, courseNum: C.COURSE_NONE, levelNum: C.LEVEL_CASTLE, save: { ...RAW.save, flags } }, 0);
+        const cond = pin?.collectedBy ?? { flag: 'none' };
+        expect([evaluate(cond, inCastle(C.SAVE_FLAG_COLLECTED_TOAD_STAR_1)), evaluate(cond, inCastle(C.SAVE_FLAG_COLLECTED_TOAD_STAR_1 << 1))]).toEqual(['met', 'unmet']);
+    });
+
+    it('pins one star for the five fire piranha plants that share it', () => {
+        const plants = [1, 2, 3, 4, 5].map(i => placed(S.bhvFirePiranhaPlant, { param2: 1, position: [i * 100, 0, 0] }));
+        expect(areaPins(only('objects', ...plants), BOB).map(p => [p.id, p.world])).toEqual([['stars-1', [-6300, -1850, -6300]]]);
+    });
+
+    it("hides a giver's star in the acts its giver isn't placed in", () => {
+        const [pin] = areaPins(only('objects', placed(S.bhvKingBobomb, { acts: 0b000001 })), BOB);
+        expect([1, 2].map(actNum => evaluate(pin?.hiddenWhen ?? { flag: 'none' }, sm64State({ ...RAW, actNum }, 0)))).toEqual(['unmet', 'met']);
+    });
+
+    /* pss_end_slide spawns it from Mario: no object places it */
+    it("pins the Princess's Secret Slide's timed star at the slide's end, in its one area only", () => {
+        const pss = courseByNum(19);
+        const none = only('objects');
+        expect(areaPins(none, { course: pss, room: roomOf(C.LEVEL_PSS, 1), actNames: [] }).map(p => [p.label, p.world, p.collectedBy])).toEqual([
+            ['Star 2', [-6358, -4300, 4700], { flag: 'star_pss_2' }],
+        ]);
+        expect([areaPins(none, { course: pss, room: roomOf(C.LEVEL_PSS, 2), actNames: [] }), areaPins(none, BOB)]).toEqual([[], []]);
+    });
+
     it.each([
         ['a star its course lacks', placed(S.bhvStar, { param1: 7 }), BOB, /star with index 7 in Bob-omb Battlefield/],
         ['a star in the castle', placed(S.bhvStar), CASTLE, /star with index 0 in the castle/],
         ['a ! box with contents the table lacks', placed(S.bhvExclamationBox, { param2: 99 }), BOB, /contents 99/],
         ['a closed cannon in the castle', placed(S.bhvCannonClosed), CASTLE, /closed cannon outside a course/],
+        ["a Toad's castle star in a course", placed(S.bhvToadMessage, { param1: C.DIALOG_082 }), BOB, /castle star with index 0 in Bob-omb Battlefield/],
+        ["a boss's star in the castle", placed(S.bhvKingBobomb), CASTLE, /star with index 0 in the castle/],
     ])('refuses %s', (_, p, place, error) => {
         expect(() => areaPins(only('objects', p), place)).toThrow(error);
     });

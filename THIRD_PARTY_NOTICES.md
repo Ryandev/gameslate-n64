@@ -331,6 +331,11 @@ where the code came from. Derived from it:
   star index as `interact_star_or_key` and `exclamation_box_spawn_contents` give it
   (`sExclamationBoxContents`), the star doors' star counts (`interact_door`), and the act masks
   `level_cmd_place_object` tests.
+- `plugin/super-mario-64/star-givers.ts`: the stars a boss, a race, an NPC or a puzzle gives:
+  each giver's star home (its `spawn_default_star` arguments in `src/game/behaviors/*.inc.c` and
+  `sKoopaTheQuickProperties`), the parameters each giver's code reads before giving one, the
+  Toads' and MIPS's castle stars (`src/game/mario_misc.c`, `mips.inc.c`) and the slide's timed
+  star (`pss_end_slide`, `src/game/interaction.c`).
 - `plugin/super-mario-64/display-lists.ts`: written from the decomp's code, not copied from it.
   The geo layout's commands and their lengths and nesting (`src/engine/geo_layout.c`,
   `GEO_BILLBOARD`, `GEO_RENDER_RANGE` and `GEO_SWITCH_CASE` among them, from

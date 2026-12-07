@@ -12,9 +12,10 @@ import { placeToLocation } from './map.js';
 import { lookOf, objectsLook, staticObjects } from './display-lists.js';
 import { areaPlacements, macroPlacements, solidObjectOf, solidObjects, solidObjectSurfaces, specialPlacements, SINE_TABLE } from './objects.js';
 import { areaPins } from './pins.js';
+import { areaStars, givenStars } from './star-givers.js';
 import { TAKEN_PRESETS } from './source.js';
 import { findMacroPresets, findSpecialPresets } from './special-presets.js';
-import { cannonFlag, courseByNum, SM64_COURSES } from './stars.js';
+import { cannonFlag, CASTLE_STARS, courseByNum, SM64_COURSES } from './stars.js';
 
 const file = (name: string, bytes: Uint8Array) => ({
     name,
@@ -1235,7 +1236,7 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         }
         expect(Object.fromEntries(byCategory)).toEqual({
             'red-coins': 184,
-            stars: 74,
+            stars: 105,
             secrets: 20,
             'one-ups': 111,
             boxes: 65,
@@ -1294,7 +1295,7 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
                 }
             }
         }
-        expect(pins).toBe(489);
+        expect(pins).toBe(520);
         /* 278: every taken flag but Whomp's Fortress's OBJECT 1-up */
         expect([takenEntries.length, presetsMissed]).toEqual([278, []]);
         expect(overNothing).toEqual([
@@ -1309,8 +1310,9 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         ]);
     });
 
-    /* each course's placed stars, by the save bit each collects: one pin per star, on its own bit */
-    it("pins each course's placed stars once each, on the bits the save gives them", () => {
+    /* every star by the save bit it collects: one pin per star, on its own bit, but the 100-coin
+     * stars (bit 7 of a main course), which appear wherever Mario takes the 100th coin */
+    it("pins each star but the 100-coin stars once each, on the bits the save gives them", () => {
         const byCourse: Record<string, string[]> = {};
         const contexts = new Map<string, string>();
         const labels: Array<[string, string]> = [];
@@ -1323,24 +1325,72 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
                         contexts.set(pin.collectedBy.flag, pin.context ?? '');
                         labels.push([slug, pin.label]);
                     }
-        /* a main course's stars carry the act name the ROM gives (not checked here: not committed), the bonus stars none */
+        /* a main course's stars carry the act name the ROM gives (not checked here: not committed),
+         * the bonus stars none, the castle's their numbered titles */
         for (const [slug, label] of labels) {
             const main = (courseBySlug(slug)?.num ?? 99) <= C.COURSE_STAGES_MAX;
-            expect(label, slug).toMatch(main ? /^Star [1-6]: \S/ : /^Star [12]$/);
+            expect(label, slug).toMatch(slug === 'castle' ? /^Castle secret star [1-5]$/ : main ? /^Star [1-6]: \S/ : /^Star [12]$/);
         }
         /* no star twice in a course */
         for (const [slug, ns] of Object.entries(byCourse)) expect(new Set(ns).size, slug).toBe(ns.length);
         const bits = Object.fromEntries(Object.entries(byCourse).map(([slug, ns]) => [slug, ns.sort().join('')]));
+        const acts = '123456';
         expect(bits).toEqual({
-            bob: '3456', wf: '23456', jrb: '1456', ccm: '46', bbh: '34', hmc: '123456', lll: '3456', ssl: '2356',
-            ddd: '136', sl: '13456', wdw: '123456', ttm: '13456', thi: '245', ttc: '123456', rr: '123456',
-            bitdw: '1', bitfs: '1', bits: '1', pss: '1', cotmc: '1', totwc: '1', vcutm: '1', wmotr: '1', sa: '1',
+            bob: acts, wf: acts, jrb: acts, ccm: acts, bbh: acts, hmc: acts, lll: acts, ssl: acts,
+            ddd: acts, sl: acts, wdw: acts, ttm: acts, thi: acts, ttc: acts, rr: acts,
+            bitdw: '1', bitfs: '1', bits: '1', pss: '12', cotmc: '1', totwc: '1', vcutm: '1', wmotr: '1', sa: '1',
+            castle: '12345',
         });
+        expect(Object.values(byCourse).flat()).toHaveLength(SM64_COURSES.reduce((n, c) => n + c.stars.length, 0) - C.COURSE_STAGES_MAX + CASTLE_STARS.length);
         /* Bob-omb Battlefield's red-coin star is its fourth, the secrets star its fifth */
         expect([contexts.get('star_bob_4'), contexts.get('star_bob_5')]).toEqual([
             expect.stringContaining('all 8 red coins'),
             expect.stringContaining('all 5 secrets'),
         ]);
+    });
+
+    /*
+     * The stars givers give (star-givers.ts): the bits they cover in each course, which the placed
+     * stars leave (above), and where each appears, from the givers the ROM's level scripts place:
+     * every one over a floor of its giver's area at most GIVEN_STAR_ABOVE_FLOOR below it (find_floor
+     * from 200 above, the solid objects' floors included), or under water there (the eel's star, and
+     * Dire, Dire Docks' chests and manta ray). The five fire piranha plants give one star.
+     */
+    it('pins each given star, over a floor of its own area or under water there, on the bits the placed stars leave', () => {
+        const rom = readRom(file('sm64', bytes));
+        const presets = findSpecialPresets(rom);
+        const macros = findMacroPresets(rom, presets);
+        const scripts = levelScripts(rom, WANTED);
+        const byCourse: Record<string, Set<number>> = {};
+        const misplaced: string[] = [];
+        let piranhas = 0;
+        for (const l of SM64_LEVELS) {
+            const script = scripts.get(l.num);
+            if (!script) throw new Error(`no level ${l.num}`);
+            const data = readLevel(rom, script);
+            for (const a of data.areas) {
+                const collision = readCollision(a.collision, presets.types);
+                const placements = areaPlacements(a, collision.specials, presets, macros);
+                const surfaces = [...collision.surfaces, ...solidObjectSurfaces(solidObjects(placements, data.segments, staticFloorFinder(collision.surfaces)), data.segments)];
+                const floorAt = staticFloorFinder(surfaces);
+                const given = [
+                    ...placements.flatMap(p => (givenStars(p) ?? []).map(g => ({ ...g, at: g.at ?? p.position, fromPiranha: p.behaviour === S.bhvFirePiranhaPlant }))),
+                    ...areaStars(roomOf(l.num, a.index)).map(g => ({ ...g, fromPiranha: false })),
+                ];
+                for (const g of given) {
+                    const slug = g.castle ? 'castle' : (courseByNum(l.course)?.slug ?? `level ${l.num}`);
+                    (byCourse[slug] ??= new Set()).add(g.index + 1);
+                    if (g.fromPiranha) piranhas++;
+                    const [x, y, z] = g.at;
+                    const above = y - floorAt(x, y + 200, z);
+                    const water = waterLevelAt(collision.regions, x, z);
+                    if (!(above >= 0 && above <= GIVEN_STAR_ABOVE_FLOOR) && !(water !== null && y < water)) misplaced.push(`${l.key} ${a.index} ${slug} ${g.index + 1}`);
+                }
+            }
+        }
+        const bits = Object.fromEntries(Object.entries(byCourse).map(([slug, ns]) => [slug, [...ns].sort().join('')]));
+        expect(bits).toEqual({ bob: '12', wf: '1', jrb: '23', ccm: '1235', bbh: '1256', lll: '12', ssl: '14', ddd: '245', sl: '2', ttm: '2', thi: '136', pss: '2', castle: '12345' });
+        expect([misplaced, piranhas]).toEqual([[], 5]);
     });
 
     /* save_file_is_cannon_unlocked reads the bit of the course being played: each closed cannon's
@@ -1369,6 +1419,8 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
     });
 });
 
+/* a given star hovers over its floor: the highest in the US ROM, Cool, Cool Mountain's snowman's, is 415 above */
+const GIVEN_STAR_ABOVE_FLOOR = 450;
 /* the surface types map.ts leaves out: the death plane, intangible and camera-boundary surfaces */
 const UNDRAWN_TYPES: ReadonlySet<number> = new Set([0x0a, 0x12, 0x72]);
 const FLOOR_BELOW = 100;
