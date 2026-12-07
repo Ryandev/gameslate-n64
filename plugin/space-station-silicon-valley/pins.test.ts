@@ -66,6 +66,20 @@ describe('Space Station Silicon Valley pins', () => {
         expect(evaluate(cell.collectedBy, state(cells))).toBe(expected);
     });
 
+    it("tests each cell with one byte condition on its level's set, at its placement, equal to its fingerprint", () => {
+        const placed: Placement[] = [CELL, { ...CELL, index: 40, x: -700, z: 25 }];
+        expect(placementsToPins(5, placed, 'level-05').map(p => p.collectedBy)).toEqual([
+            { not: { byte: { set: 'cells-level-05', index: 3, eq: cellFingerprint(1200, 3400) } } },
+            { not: { byte: { set: 'cells-level-05', index: 40, eq: cellFingerprint(-700, 25) } } },
+        ]);
+    });
+
+    it('reads a cell unknown while its byte lies past the streamed set', () => {
+        const cell = pins.find(p => p.category === 'power-cells');
+        if (!cell?.collectedBy) throw new Error('the cell pin has a condition');
+        expect(evaluate(cell.collectedBy, state(cellsWith(0).slice(0, CELL.index)))).toBe('unknown');
+    });
+
     it('matches every fingerprint value exactly', () => {
         const cell: Placement = { ...CELL, index: 0 };
         for (let x = 0; x < 255; x++) {

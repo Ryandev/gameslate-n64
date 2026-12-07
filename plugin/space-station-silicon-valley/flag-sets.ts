@@ -38,16 +38,9 @@ export function placementSlot(index: number): number {
 
 const bit = (set: string, index: number, mask: number): Condition => ({ bit: { set, index, mask } });
 
-/** True while byte `index` of `set` is exactly `value` (unknown while the set isn't streamed). */
-function byteIs(set: string, index: number, value: number): Condition {
-    const ones = [0, 1, 2, 3, 4, 5, 6, 7].map(b => 1 << b).filter(m => value & m);
-    const zeros = ~value & BYTE_MASK;
-    return { all: [...ones.map(m => bit(set, index, m)), ...(zeros ? [{ not: bit(set, index, zeros) }] : [])] };
-}
-
 /** A placed power cell is taken once its slot no longer holds it. */
 export const cellTaken = (level: number, placement: { index: number; x: number; z: number }): Condition => ({
-    not: byteIs(cellsSet(level), placement.index, cellFingerprint(placement.x, placement.z)),
+    not: { byte: { set: cellsSet(level), index: placement.index, eq: cellFingerprint(placement.x, placement.z) } },
 });
 
 /** Bit `mask` of level `level`'s Progress byte. */
