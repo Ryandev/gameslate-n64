@@ -1,10 +1,15 @@
 import type { GamePack, GameState } from '@gameslate/sdk';
+import { GOLD_BOMB_COUNT, GOLD_BOMB_SET, GOLD_BOMBS_SET, TREASURE_COUNT, TREASURE_SET, TREASURES_SET } from './collectibles.js';
+import { PIN_CATEGORIES } from './pin-categories.js';
+import { REFERENCE } from './reference.js';
 import { GAME_ID } from './source.js';
 import { STAGE_MISSIONS, STAGE_STATE, STAGES, STAGES_CLEARED } from './stages.js';
 
 /*
  * What Bomberman Hero means to GameSlate: the HUD's health bar, bombs, fire, gems and score, and
- * the planet, area and stage the map belongs to, and each stage's clear (source.ts, stages.ts).
+ * the planet, area and stage the map belongs to, and each stage's clear (source.ts, stages.ts); the
+ * planets, clear points and pickups for the Ref panel (reference.ts); the save slot's gold bombs and
+ * treasures, with their pins (collectibles.ts, placements.ts).
  * Every condition names an id this file declares.
  */
 
@@ -26,9 +31,9 @@ function describeHud(state: GameState): string {
 }
 
 function describeProgress(state: GameState): string {
-    const { stagesCleared, clearPoints } = state.counters ?? {};
-    if (stagesCleared === undefined || clearPoints === undefined) throw new Error('Bomberman Hero always reads its stage table');
-    return `${stagesCleared} of ${STAGES.length} stages cleared, ${clearPoints} clear points of ${STAGES.length * STAGE_STATE.maxPoints}`;
+    const { stagesCleared, clearPoints, goldBombs } = state.counters ?? {};
+    if (stagesCleared === undefined || clearPoints === undefined || goldBombs === undefined) throw new Error('Bomberman Hero always reads its stage table and save slot');
+    return `${stagesCleared} of ${STAGES.length} stages cleared, ${clearPoints} clear points of ${STAGES.length * STAGE_STATE.maxPoints}, ${goldBombs} of ${GOLD_BOMB_COUNT} gold bombs`;
 }
 
 export const bhPack: GamePack = {
@@ -49,18 +54,20 @@ export const bhPack: GamePack = {
             { id: 'stage', label: 'Stage' },
             { id: 'stagesCleared', label: 'Stages cleared', max: STAGES.length },
             { id: 'clearPoints', label: 'Clear points', max: STAGES.length * STAGE_STATE.maxPoints },
+            { id: 'goldBombs', label: 'Gold bombs', max: GOLD_BOMB_COUNT },
+            { id: 'treasures', label: 'Treasures', max: TREASURE_COUNT },
         ],
-        /* the stage table, as cleared or not (source.ts) */
-        flagSets: [STAGES_CLEARED],
+        /* the stage table, as cleared or not, and the save slot's gold bomb and treasure bytes (source.ts) */
+        flagSets: [STAGES_CLEARED, GOLD_BOMBS_SET, TREASURES_SET],
         inventoryLayouts: [
             { kind: 'counters', id: 'hud', title: 'HUD', counters: ['health', 'bombs', 'fire', 'gems', 'score'] },
             { kind: 'counters', id: 'place', title: 'Where', counters: ['planet', 'area', 'stage'] },
-            { kind: 'counters', id: 'progress', title: 'Progress', counters: ['stagesCleared', 'clearPoints'] },
+            { kind: 'counters', id: 'progress', title: 'Progress', counters: ['stagesCleared', 'clearPoints', 'goldBombs', 'treasures'] },
         ],
         /* one a stage, done once the game's stage table counts it cleared (stages.ts) */
         missions: STAGE_MISSIONS,
-        collectibles: [],
-        reference: [],
+        collectibles: [GOLD_BOMB_SET, TREASURE_SET],
+        reference: REFERENCE,
         chips: [
             {
                 id: 'last-segment',
@@ -70,6 +77,13 @@ export const bhPack: GamePack = {
             },
         ],
         pinRules: [],
+        pinCategories: [
+            { id: PIN_CATEGORIES.goldBombs, label: 'Gold bombs', shownByDefault: true, icon: 'item' },
+            { id: PIN_CATEGORIES.treasures, label: 'Treasures', shownByDefault: true, icon: 'item' },
+            { id: PIN_CATEGORIES.powerUps, label: 'Power-ups and hearts', shownByDefault: true, icon: 'powerup' },
+            /* a stage holds many: off until asked for */
+            { id: PIN_CATEGORIES.gems, label: 'Gems', shownByDefault: false, icon: 'bonus' },
+        ],
     },
     describeState: state => (state.phase === 'title' ? [describePlace(state)] : [describePlace(state), describeHud(state), describeProgress(state)]),
 };

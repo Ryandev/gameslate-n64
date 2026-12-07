@@ -1,6 +1,7 @@
 import type { GamePhase, GameState, Position3D } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
-import { ADDRESSES as A, DATA_RAM_END, DATA_RAM_START, MAP_COUNT, MAP_KIND, MAP_RECORD, type MapRecord } from './addresses.js';
+import { ADDRESSES as A, DATA_RAM_END, DATA_RAM_START, MAP_COUNT, MAP_KIND, MAP_RECORD, SAVE_SLOT, SAVE_SLOTS_WRITTEN, TREASURE_MODE_MAX, type MapRecord } from './addresses.js';
+import { countBits, GOLD_BOMBS_SET, TREASURES_PLACED, TREASURES_SET } from './collectibles.js';
 import { mapLocationId, TITLE_LOCATION } from './places.js';
 import { CLEARED, STAGE_NIBBLE, STAGE_TABLE_BYTES, STAGES, STAGES_CLEARED, stageIndex, stageResult } from './stages.js';
 
@@ -8,8 +9,8 @@ import { CLEARED, STAGE_NIBBLE, STAGE_TABLE_BYTES, STAGES, STAGES_CLEARED, stage
  * Bomberman Hero, US (ROM header NBDE, version 0). Addresses from a TAS replay and the game's own
  * debug display, each with its evidence (addresses.ts): the map the game is on and its record
  * (planet, area, stage, kind), the screen's fade, the player's position and facing, the HUD
- * (health, bombs, fire, gems, score) and the stage table (which stages are cleared, and their clear
- * points). Before a game is set up (the boot and licence screens) it reports the title phase and
+ * (health, bombs, fire, gems, score), the stage table (which stages are cleared, and their clear
+ * points), and the save slot's gold bombs and treasures (collectibles.ts). Before a game is set up (the boot and licence screens) it reports the title phase and
  * nothing else; the title menu itself wasn't seen (README).
  */
 
@@ -54,6 +55,28 @@ export interface BhRaw extends BhHud {
     player: { x: number; y: number; z: number; yaw: number };
     /** the stage table's low nibbles (stages.ts), STAGE_TABLE_BYTES of them */
     stages: readonly number[];
+    /** saveSlot, and that slot's gold bomb and treasure bytes (SAVE_SLOT.setBytes each) */
+    slot: number;
+    goldBombs: readonly number[];
+    treasures: readonly number[];
+    /** treasureMode: treasures are placed only while it isn't 0 */
+    treasureMode: number;
+}
+
+/* the save slot's sets, as the game keeps them, their counts, and whether treasures are placed */
+function saveProgress(raw: BhRaw): { flagSets: Record<string, number[]>; counters: Record<string, number>; flags: Record<string, boolean> } {
+    if (!SAVE_SLOTS_WRITTEN.includes(raw.slot)) throw new Error(`the save slot reads ${raw.slot}; the code only stores ${SAVE_SLOTS_WRITTEN.join(' or ')}`);
+    if (raw.treasureMode < 0 || raw.treasureMode > TREASURE_MODE_MAX) throw new Error(`the treasure byte reads ${raw.treasureMode}; the code stores 0 to ${TREASURE_MODE_MAX}`);
+    const placed = raw.treasureMode !== 0;
+    /* no treasure is placed while the byte is 0, so their checklist and count read not tracked, as their pins do */
+    const treasures: { sets: Record<string, number[]>; counters: Record<string, number> } = placed
+        ? { sets: { [TREASURES_SET]: [...raw.treasures] }, counters: { treasures: countBits(raw.treasures) } }
+        : { sets: {}, counters: {} };
+    return {
+        flagSets: { [GOLD_BOMBS_SET]: [...raw.goldBombs], ...treasures.sets },
+        counters: { goldBombs: countBits(raw.goldBombs), ...treasures.counters },
+        flags: { [TREASURES_PLACED]: placed },
+    };
 }
 
 /* the stages cleared (a flag set the missions read), how many, and their clear points */
@@ -120,15 +143,16 @@ export function bhState(raw: BhRaw, asOf: number): GameState {
     if (raw.healthMax === NO_BAR) return startUpState(raw, asOf);
     const phase = phaseOf(raw);
     const progress = stageProgress(raw.stages);
+    const saved = saveProgress(raw);
     return {
         phase,
         provenance: { source: 'ram', asOf },
         locationId: mapLocationId(raw.map.index),
         position: phase === 'in_stage' ? positionOf(raw.player) : null,
         objectives: {},
-        flags: {},
-        flagSets: { [STAGES_CLEARED]: progress.cleared },
-        counters: { ...hudCounters(raw), planet: raw.map.planet, area: raw.map.area, stage: raw.map.stage, ...progress.counters },
+        flags: saved.flags,
+        flagSets: { [STAGES_CLEARED]: progress.cleared, ...saved.flagSets },
+        counters: { ...hudCounters(raw), planet: raw.map.planet, area: raw.map.area, stage: raw.map.stage, ...progress.counters, ...saved.counters },
     };
 }
 
@@ -168,12 +192,27 @@ function readHud(memory: GameMemory): BhHud | null {
     };
 }
 
+/* the save slot's gold bomb and treasure bytes, adjacent in the slot */
+function readSaveSets(memory: GameMemory): Pick<BhRaw, 'slot' | 'goldBombs' | 'treasures'> | null {
+    const slotByte = memory.read(BigInt(A.saveSlot), 1);
+    if (!slotByte) return null;
+    const slot = slotByte.readInt8(0);
+    /* refused before it indexes the save area */
+    if (!SAVE_SLOTS_WRITTEN.includes(slot)) throw new Error(`the save slot reads ${slot}; the code only stores ${SAVE_SLOTS_WRITTEN.join(' or ')}`);
+    const sets = memory.read(BigInt(A.saveArea + slot * SAVE_SLOT.stride + SAVE_SLOT.goldBombs), SAVE_SLOT.treasures + SAVE_SLOT.setBytes - SAVE_SLOT.goldBombs);
+    if (!sets) return null;
+    const bytes = (from: number) => Array.from({ length: SAVE_SLOT.setBytes }, (_, i) => sets.readUInt8(from - SAVE_SLOT.goldBombs + i));
+    return { slot, goldBombs: bytes(SAVE_SLOT.goldBombs), treasures: bytes(SAVE_SLOT.treasures) };
+}
+
 function readRaw(memory: GameMemory, hud: BhHud): BhRaw | null {
     const fade = memory.read(BigInt(A.fade), 1);
+    const mode = memory.read(BigInt(A.treasureMode), 1);
+    const saved = readSaveSets(memory);
     const player = memory.read(BigInt(A.playerPosition), PLAYER_BYTES);
     const stages = memory.read(BigInt(A.stageTable), STAGE_TABLE_BYTES);
     const map = readMap(memory);
-    if (!fade || !player || !stages || !map) return null;
+    if (!fade || !player || !stages || !map || !mode || !saved) return null;
     const float = (address: number) => player.readFloatBE(address - A.playerPosition);
     return {
         ...hud,
@@ -182,6 +221,8 @@ function readRaw(memory: GameMemory, hud: BhHud): BhRaw | null {
         player: { x: float(A.playerPosition), y: float(A.playerPosition + 4), z: float(A.playerPosition + 8), yaw: float(A.playerYaw) },
         /* the game masks the byte to its low nibble wherever it reads one (0x8005FF54) */
         stages: Array.from({ length: STAGE_TABLE_BYTES }, (_, i) => stages.readUInt8(i) & STAGE_NIBBLE),
+        ...saved,
+        treasureMode: mode.readInt8(0),
     };
 }
 

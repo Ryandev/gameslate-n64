@@ -1,6 +1,7 @@
 import { evaluate } from '@gameslate/sdk';
 import { describe, expect, it, vi } from 'vitest';
-import { ADDRESSES as A, MAP_KIND, MAP_RECORD } from './addresses.js';
+import { ADDRESSES as A, MAP_KIND, MAP_RECORD, SAVE_SLOT } from './addresses.js';
+import { GOLD_BOMB_SET, GOLD_BOMBS_SET, TREASURE_SET, TREASURES_PLACED, TREASURES_SET } from './collectibles.js';
 import { bhPack } from './pack.js';
 import { PLACES } from './places.js';
 import { bhSource, bhState, type BhRaw } from './source.js';
@@ -25,6 +26,10 @@ const RAW: BhRaw = {
     fade: 0,
     player: { x: 5054, y: 360, z: -82, yaw: 229.1 },
     stages: stageTable({ 0: 6 }),
+    slot: 0,
+    goldBombs: [0, 0, 0],
+    treasures: [0, 0, 0],
+    treasureMode: 0,
 };
 
 /* a record's place in the synthetic console's static data */
@@ -38,9 +43,9 @@ describe('Bomberman Hero', () => {
             locationId: 'map-02',
             position: { x: 5054, y: 360, z: -82, headingDeg: 229.1 },
             objectives: {},
-            flags: {},
-            flagSets: { [STAGES_CLEARED]: stageTable() },
-            counters: { health: 4, healthMax: 4, bombs: 3, fire: 2, gems: 26, score: 3500, planet: 1, area: 1, stage: 1, stagesCleared: 0, clearPoints: 0 },
+            flags: { [TREASURES_PLACED]: false },
+            flagSets: { [STAGES_CLEARED]: stageTable(), [GOLD_BOMBS_SET]: [0, 0, 0] },
+            counters: { health: 4, healthMax: 4, bombs: 3, fire: 2, gems: 26, score: 3500, planet: 1, area: 1, stage: 1, stagesCleared: 0, clearPoints: 0, goldBombs: 0 },
         });
     });
 
@@ -146,12 +151,18 @@ describe('Bomberman Hero', () => {
         /* 1/1/1 and 1/1/2 cleared at 5 points, 1/1/3 and 1/1/4 open; the high nibble the game masks off */
         [0x5, 0x5, 0x6, 0x6].forEach((v, i) => c.write(A.stageTable + i, 1, v));
         c.write(A.stageTable + 1, 1, 0x35);
+        /* made-up save bits: gold bombs 0, 1 and 9, treasure set 2's bit 0 */
+        c.write(A.saveArea + SAVE_SLOT.goldBombs, 1, 0x03);
+        c.write(A.saveArea + SAVE_SLOT.goldBombs + 1, 1, 0x02);
+        c.write(A.saveArea + SAVE_SLOT.treasures + 2, 1, 0x01);
         return c;
     }
 
     it('polls NBDE.0 memory at the TAS-found addresses', () => {
         const state = bhSource.createSession(frame15000().memory)?.poll();
-        expect(state?.counters).toEqual({ health: 4, healthMax: 4, bombs: 4, fire: 3, gems: 57, score: 1350, planet: 1, area: 1, stage: 3, stagesCleared: 2, clearPoints: 10 });
+        expect(state?.counters).toEqual({ health: 4, healthMax: 4, bombs: 4, fire: 3, gems: 57, score: 1350, planet: 1, area: 1, stage: 3, stagesCleared: 2, clearPoints: 10, goldBombs: 3 });
+        /* treasures aren't placed (the byte is 0): their set and count aren't streamed, though the slot holds a bit */
+        expect([state?.flagSets?.[GOLD_BOMBS_SET], state?.flagSets?.[TREASURES_SET], state?.flags]).toEqual([[3, 2, 0], undefined, { [TREASURES_PLACED]: false }]);
         expect(state?.flagSets?.[STAGES_CLEARED]).toEqual(stageTable({ 0: 1, 1: 1 }));
         expect([state?.phase, state?.locationId, state?.position]).toEqual(['in_stage', 'map-06', { x: 390, y: 240, z: -2406, headingDeg: 340 }]);
         const fading = frame15000();
@@ -184,11 +195,89 @@ describe('Bomberman Hero', () => {
         ["the map's record pointer", A.mapRecords + 4 * 6],
         ['the record', RECORD_AT],
         ['the stage table', A.stageTable],
+        ['the save slot', A.saveSlot],
+        ["the slot's gold bombs and treasures", A.saveArea + SAVE_SLOT.goldBombs],
+        ['the treasure byte', A.treasureMode],
     ])("polls nothing while %s can't be read", (_, address) => {
         const { memory } = frame15000();
         const partial = { ...memory, read: (at: bigint, n: number) => (at === BigInt(address) ? null : memory.read(at, n)) };
         expect(bhSource.createSession(memory)?.poll()).not.toBeNull();
         expect(bhSource.createSession(partial)?.poll()).toBeNull();
+    });
+
+    describe('the gold bombs and treasures', () => {
+        it('reads slot 3 at its own place in the save area', () => {
+            const c = frame15000();
+            c.write(A.saveSlot, 1, 3);
+            c.write(A.saveArea + 3 * SAVE_SLOT.stride + SAVE_SLOT.goldBombs + 2, 1, 0x80);
+            const state = bhSource.createSession(c.memory)?.poll();
+            expect([state?.flagSets?.[GOLD_BOMBS_SET], state?.counters?.goldBombs]).toEqual([[0, 0, 0x80], 1]);
+        });
+
+        it('polls the treasures while the treasure byte is set', () => {
+            const c = frame15000();
+            c.write(A.treasureMode, 1, 2);
+            const state = bhSource.createSession(c.memory)?.poll();
+            expect([state?.flags?.[TREASURES_PLACED], state?.flagSets?.[TREASURES_SET], state?.counters?.treasures]).toEqual([true, [0, 0, 1], 1]);
+        });
+
+        it.each([1, 2, 4, -1])('refuses save slot %s, which the code never stores', slot => {
+            const c = frame15000();
+            c.write(A.saveSlot, 1, slot & 0xff);
+            expect(() => bhSource.createSession(c.memory)?.poll()).toThrow(/the save slot reads/);
+            expect(() => bhState({ ...RAW, slot }, 0)).toThrow(/the save slot reads/);
+        });
+
+        it.each<[number, boolean]>([
+            [0, false],
+            [1, true],
+            [4, true],
+        ])('reads the treasure byte %s as treasures placed: %s, and refuses past 4', (mode, placed) => {
+            const state = bhState({ ...RAW, treasureMode: mode, treasures: [0, 4, 0] }, 0);
+            expect(state.flags[TREASURES_PLACED]).toBe(placed);
+            /* not placed: the set and the count are absent, so the checklist and Progress read not tracked */
+            expect([state.flagSets?.[TREASURES_SET], state.counters?.treasures]).toEqual(placed ? [[0, 4, 0], 1] : [undefined, undefined]);
+            expect(() => bhState({ ...RAW, treasureMode: 5 }, 0)).toThrow(/the treasure byte reads 5/);
+            expect(() => bhState({ ...RAW, treasureMode: -1 }, 0)).toThrow(/the treasure byte reads -1/);
+        });
+
+        it.each<[string, number[], number]>([
+            ['none', [0, 0, 0], 0],
+            ['bit 0', [1, 0, 0], 1],
+            ['bit 23', [0, 0, 0x80], 1],
+            ['all 24', [0xff, 0xff, 0xff], 24],
+            /* the replay at 242500: 21 bits, 0 to 20 */
+            ['bits 0 to 20', [0xff, 0xff, 0x1f], 21],
+        ])('counts %s set as %s', (_, goldBombs, count) => {
+            expect(bhState({ ...RAW, goldBombs }, 0).counters?.goldBombs).toBe(count);
+            expect(bhState({ ...RAW, treasures: goldBombs, treasureMode: 1 }, 0).counters?.treasures).toBe(count);
+        });
+
+        it('refuses a save set of the wrong length', () => {
+            expect(() => bhState({ ...RAW, goldBombs: [0, 0] }, 0)).toThrow(/2 bytes, not 3/);
+        });
+
+        it.each<[string, number[], string, string]>([
+            ['gold bomb 1 (bit 0)', [1, 0, 0], 'gold-bomb-01', 'gold-bomb-02'],
+            ['gold bomb 10 (bit 9)', [0, 2, 0], 'gold-bomb-10', 'gold-bomb-09'],
+            ['gold bomb 24 (bit 23)', [0, 0, 0x80], 'gold-bomb-24', 'gold-bomb-23'],
+        ])('marks %s collected and its neighbour not', (_, goldBombs, taken, other) => {
+            const state = bhState({ ...RAW, goldBombs }, 0);
+            const entry = (id: string) => GOLD_BOMB_SET.entries?.find(e => e.id === id)?.collectedBy;
+            const [a, b] = [entry(taken), entry(other)];
+            if (!a || !b) throw new Error('both entries have a condition');
+            expect([evaluate(a, state), evaluate(b, state)]).toEqual(['met', 'unmet']);
+        });
+
+        it.each<[string, number[], string]>([
+            ['set 1, bit 0', [1, 0, 0], 'treasure-1-1'],
+            ['set 2, bit 7', [0, 0x80, 0], 'treasure-2-8'],
+            ['set 3, bit 3', [0, 0, 8], 'treasure-3-4'],
+        ])('marks treasure %s collected, and only it', (_, treasures, id) => {
+            const state = bhState({ ...RAW, treasures, treasureMode: 1 }, 0);
+            const met = (TREASURE_SET.entries ?? []).filter(e => e.collectedBy && evaluate(e.collectedBy, state) === 'met').map(e => e.id);
+            expect(met).toEqual([id]);
+        });
     });
 
     it('names a location for every map index the source reports', () => {
@@ -277,7 +366,7 @@ describe('Bomberman Hero', () => {
         expect(bhPack.describeState?.(bhState(RAW, 0))).toEqual([
             'on planet 1, area 1, stage 1',
             'health 4/4, 3 bombs, fire 2, 26 gems, score 3500',
-            '0 of 72 stages cleared, 0 clear points of 360',
+            '0 of 72 stages cleared, 0 clear points of 360, 0 of 24 gold bombs',
         ]);
         expect(bhPack.describeState?.(bhState({ ...RAW, map: { ...RAW.map, kind: MAP_KIND.event } }, 0))[0]).toBe('watching a scene (planet 1, area 1, stage 1)');
         expect(bhPack.describeState?.(bhState({ ...RAW, fade: 2 }, 0))[0]).toBe('between screens (planet 1, area 1, stage 1)');

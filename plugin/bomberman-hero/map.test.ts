@@ -51,7 +51,7 @@ describe('a Bomberman Hero map drawing', () => {
             [200, 500, 100],
             [300, 500, 100],
         ];
-        const { drawing, location } = mapToLocation([upper, FLOOR], { id: 'map-02', name: 'Planet 1, area 1, stage 1' });
+        const { drawing, location } = mapToLocation([upper, FLOOR], { id: 'map-02', name: 'Planet 1, area 1, stage 1', pins: [] });
         const affine = location.map?.layers[0]?.affine ?? [];
         const pathOf = (t: Triangle) => `M${t.map(v => project(affine, v[0], v[2]).map(n => Math.round(n * 10) / 10).join(' ')).join('L')}Z`;
         expect(drawing.layers).toHaveLength(2);
@@ -62,7 +62,7 @@ describe('a Bomberman Hero map drawing', () => {
     });
 
     it('draws each floor where the affine puts its corners', () => {
-        const { drawing, location } = mapToLocation([FLOOR], { id: 'map-02', name: 'Planet 1, area 1, stage 1' });
+        const { drawing, location } = mapToLocation([FLOOR], { id: 'map-02', name: 'Planet 1, area 1, stage 1', pins: [] });
         const affine = location.map?.layers[0]?.affine ?? [];
         const corners = FLOOR.map(v => project(affine, v[0], v[2]).map(n => Math.round(n * 10) / 10).join(' '));
         expect(drawing.layers[0]?.paths[0]).toBe(`M${corners.join('L')}Z`);
@@ -70,7 +70,7 @@ describe('a Bomberman Hero map drawing', () => {
 
     it.each([0, 45, 90, 180, 271.1, 340])('points the arrow the way a facing of %s° looks', degrees => {
         /* a facing θ looks along (sin θ, cos θ) in x/z (addresses.ts, playerYaw) */
-        const { location } = mapToLocation([FLOOR], { id: 'map-02', name: 'x' });
+        const { location } = mapToLocation([FLOOR], { id: 'map-02', name: 'x', pins: [] });
         const affine = location.map?.layers[0]?.affine ?? [];
         const theta = (degrees * Math.PI) / 180;
         const [u0, v0] = project(affine, 0, 0);
@@ -83,7 +83,7 @@ describe('a Bomberman Hero map drawing', () => {
     });
 
     it('makes one schema-valid layer with calibration corners, and refuses a map with no floor', () => {
-        const { location } = mapToLocation([FLOOR], { id: 'map-02', name: 'Planet 1, area 1, stage 1' });
+        const { location } = mapToLocation([FLOOR], { id: 'map-02', name: 'Planet 1, area 1, stage 1', pins: [] });
         expect(LocationMetaSchema.safeParse(location).success).toBe(true);
         const layer = location.map?.layers[0];
         expect([layer?.id, layer?.svg, location.map?.layers.length, layer?.landmarks.map(l => l.id)]).toEqual([
@@ -92,7 +92,7 @@ describe('a Bomberman Hero map drawing', () => {
             1,
             ['map-02.corner-0', 'map-02.corner-1', 'map-02.corner-2'],
         ]);
-        expect(() => mapToLocation([reversed(FLOOR)], { id: 'map-02', name: 'Up high' })).toThrow(/Up high: the model has no floors/);
+        expect(() => mapToLocation([reversed(FLOOR)], { id: 'map-02', name: 'Up high', pins: [] })).toThrow(/Up high: the model has no floors/);
     });
 });
 
@@ -259,6 +259,30 @@ describe.runIf(ROM_PATH)('a Bomberman Hero US ROM', () => {
         const listed = extractor.listAssets([romFile(bytes)], 'files').assets;
         expect(listed.length).toBe(95);
         for (const { id } of listed) for (const output of extractor.buildAsset(id, [romFile(bytes)])) expect(AssetOutputSchema.safeParse(output).success, id).toBe(true);
+    });
+
+    it("puts every gold bomb, treasure and pickup pin on its map's drawing, 24 bomb placements and 24 treasures in all", () => {
+        const extractor = bmhExtractor();
+        const counts = { bombs: 0, treasures: 0, pickups: 0 };
+        const off: string[] = [];
+        for (const { id } of extractor.listAssets([romFile(bytes)], 'files').assets) {
+            const outputs = extractor.buildAsset(id, [romFile(bytes)]);
+            const location = outputs.find(o => o.kind === 'location');
+            const drawing = outputs.find(o => o.kind === 'floorplan');
+            if (location?.kind !== 'location' || drawing?.kind !== 'floorplan') throw new Error(`${id}: no map built`);
+            const layer = location.location.map?.layers[0];
+            for (const pin of layer?.landmarks.filter(l => l.kind === 'poi') ?? []) {
+                if (pin.id.includes('.gold-bomb-')) counts.bombs++;
+                if (pin.id.includes('.treasure-')) counts.treasures++;
+                if (pin.id.includes('.pickup-')) counts.pickups++;
+                const [u, v] = project(layer?.affine ?? [], pin.world[0], pin.world[2]);
+                if (!(u >= 0 && u <= drawing.drawing.width && v >= 0 && v <= drawing.drawing.height)) off.push(`${pin.id} at ${u}, ${v}`);
+            }
+        }
+        expect(off).toEqual([]);
+        expect(counts).toMatchObject({ bombs: 24, treasures: 24 });
+        /* left unpinned on purpose: a ROM's count of placed pickups is level data, never committed (data-licensing.md) */
+        expect(counts.pickups).toBeGreaterThan(0);
     });
 
     it("names a model at every play map's layer words, bar the one stray word listed", () => {

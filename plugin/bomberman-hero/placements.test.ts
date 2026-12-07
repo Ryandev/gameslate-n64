@@ -1,0 +1,198 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { AssetOutputSchema, evaluate, type GameState } from '@gameslate/sdk';
+import { describe, expect, it } from 'vitest';
+import { ADDRESSES as A, CODE_RAM_TO_ROM, DATA_RAM_TO_ROM, MAP_KIND, OBJECT, OBJECT_TYPE, PICKUP_SWITCH, PLACEMENT } from './addresses.js';
+import { bmhExtractor } from './assets.js';
+import { codeEffects } from './mips.js';
+import { GOLD_BOMBS_SET, TREASURES_PLACED, TREASURES_SET } from './collectibles.js';
+import { PIN_CATEGORIES } from './pin-categories.js';
+import { placementsToPins, readPlacements, type Placement } from './placements.js';
+import { bhSource } from './source.js';
+import { floorAndWall, rdramMemory, romFile, syntheticRom, type SyntheticMap } from './synthetic-rom.js';
+import { readRom } from '../rom.js';
+
+/* made-up placements: a gem, a gold bomb (bit 9) and a treasure (set 3, bit 3) */
+const GEM = OBJECT_TYPE.pickups.gem;
+const PLACED: Placement[] = [
+    { type: GEM, x: 50, y: 120, z: 50, param: 0 },
+    { type: OBJECT_TYPE.goldBomb, x: 100, y: 120, z: -200, param: 9 },
+    { type: 0x38, x: 300, y: 120, z: 400, param: 3 },
+];
+const WITH_PLACEMENTS: SyntheticMap = { planet: 2, area: 2, stage: 6, kind: MAP_KIND.stage, model: floorAndWall(120, 900).bytes, placements: PLACED };
+const MAPS: SyntheticMap[] = [
+    /* a record at 30000, which the spawner skips (maps 29 and 2F hold a gold bomb so), then a list of one at 30000 in y alone */
+    { planet: 1, area: 1, stage: 1, kind: MAP_KIND.stage, model: floorAndWall(0, 500).bytes, placements: [{ type: OBJECT_TYPE.goldBomb, x: PLACEMENT.unplaced, y: PLACEMENT.unplaced, z: PLACEMENT.unplaced, param: 0 }] },
+    WITH_PLACEMENTS,
+];
+
+/* a state with these save bytes and the treasure flag */
+const stateWith = (goldBombs: number[], treasures: number[], placed: boolean): GameState => ({
+    phase: 'in_stage',
+    provenance: { source: 'ram', asOf: 0 },
+    locationId: 'map-01',
+    position: null,
+    objectives: {},
+    flags: { [TREASURES_PLACED]: placed },
+    flagSets: { [GOLD_BOMBS_SET]: goldBombs, [TREASURES_SET]: treasures },
+});
+
+describe("Bomberman Hero's placement lists", () => {
+    const bytes = syntheticRom(MAPS);
+
+    it("reads a map's records up to the end record, leaving out those the spawner skips", () => {
+        const rom = readRom(romFile(bytes));
+        expect(readPlacements(rom, 1)).toEqual(PLACED);
+        expect(readPlacements(rom, 0)).toEqual([]);
+        expect(readPlacements(readRom(romFile(syntheticRom([{ ...WITH_PLACEMENTS, placements: [{ type: GEM, x: 1, y: PLACEMENT.unplaced, z: 3, param: 0 }, ...PLACED] }]))), 0)).toEqual(PLACED);
+        expect(() => readPlacements(rom, 0xc0)).toThrow(/no map 192/);
+    });
+
+    it('refuses a pointer outside the lists, and a list with no end', () => {
+        const wild = bytes.slice();
+        new DataView(wild.buffer).setUint32(A.placements - DATA_RAM_TO_ROM + 4, 0x80100000);
+        expect(() => readPlacements(readRom(romFile(wild)), 1)).toThrow(/map 1's placement pointer 0x80100000 is outside/);
+        /* past the end: a list whose 128 records would run off the ROM */
+        const past = bytes.slice();
+        const pastPointer = PLACEMENT.ramBase + (past.length - PLACEMENT.romBase);
+        new DataView(past.buffer).setUint32(A.placements - DATA_RAM_TO_ROM + 4, pastPointer);
+        expect(() => readPlacements(readRom(romFile(past)), 1)).toThrow(new RegExp(`map 1's placement pointer 0x${pastPointer.toString(16)} is outside`));
+        const endless = bytes.slice();
+        const view = new DataView(endless.buffer);
+        const list = view.getUint32(A.placements - DATA_RAM_TO_ROM) - PLACEMENT.ramBase + PLACEMENT.romBase;
+        for (let i = 0; i < PLACEMENT.max; i++) view.setUint16(list + i * PLACEMENT.size, GEM);
+        expect(() => readPlacements(readRom(romFile(endless)), 0)).toThrow(/map 0's placement list has no end within 128 records/);
+    });
+
+    it('pins the gem, the gold bomb and the treasure where they are placed', () => {
+        const pins = placementsToPins(1, PLACED, 'map-01');
+        expect(pins.map(p => [p.id, p.label, p.world, p.category])).toEqual([
+            ['map-01.pickup-0', 'Gem', [50, 120, 50], PIN_CATEGORIES.gems],
+            ['map-01.gold-bomb-1', 'Gold bomb 10', [100, 120, -200], PIN_CATEGORIES.goldBombs],
+            ['map-01.treasure-2', 'Treasure 3-4', [300, 120, 400], PIN_CATEGORIES.treasures],
+        ]);
+        /* nothing saves a pickup: its pin has no collected state */
+        expect(pins[0]?.collectedBy).toBeUndefined();
+    });
+
+    it.each<[number, string | null, string | null]>([
+        [0x20, 'Extra bomb', PIN_CATEGORIES.powerUps],
+        [0x21, 'Fire', PIN_CATEGORIES.powerUps],
+        [0x23, 'Heart', PIN_CATEGORIES.powerUps],
+        [0x24, 'Full heart', PIN_CATEGORIES.powerUps],
+        [0x26, 'Extra life', PIN_CATEGORIES.powerUps],
+        [0x25, 'Gem', PIN_CATEGORIES.gems],
+        [0x31, 'Gem (5)', PIN_CATEGORIES.gems],
+        /* a case of the switch whose effect isn't read, and types past it: no pin */
+        [0x22, null, null],
+        [0x2c, null, null],
+        [0x40, null, null],
+        [0x126, null, null],
+    ])('pins a type-0x%s record as %s', (type, label, category) => {
+        const pins = placementsToPins(1, [{ type, x: 1, y: 2, z: 3, param: 0 }], 'map-01');
+        expect(pins.map(p => [p.label, p.category])).toEqual(label ? [[label, category]] : []);
+    });
+
+    it.each<[string, number[], number[], boolean, string, string, string]>([
+        ['nothing taken, no treasures out', [0, 0, 0], [0, 0, 0], false, 'unmet', 'unmet', 'met'],
+        ['bit 9 and set 3 bit 3 taken, treasures out', [0, 2, 0], [0, 0, 8], true, 'met', 'met', 'unmet'],
+        /* a neighbouring bit is another bomb */
+        ['bit 8 and set 2 bit 3 taken', [0, 1, 0], [0, 8, 0], true, 'unmet', 'unmet', 'unmet'],
+    ])('reads the pins with %s', (_, gold, treasures, placed, bomb, treasure, hidden) => {
+        const [, bombPin, treasurePin] = placementsToPins(1, PLACED, 'map-01');
+        if (!bombPin?.collectedBy || !treasurePin?.collectedBy || !treasurePin.hiddenWhen) throw new Error('both pins have conditions');
+        const state = stateWith(gold, treasures, placed);
+        expect([evaluate(bombPin.collectedBy, state), evaluate(treasurePin.collectedBy, state), evaluate(treasurePin.hiddenWhen, state)]).toEqual([bomb, treasure, hidden]);
+    });
+
+    it.each<[string, Placement, RegExp]>([
+        ['a gold bomb past bit 23', { type: OBJECT_TYPE.goldBomb, x: 1, y: 2, z: 3, param: 24 }, /gold bomb at 1, 2, 3 has bit 24, not 0 to 23/],
+        ['a negative gold bomb bit', { type: OBJECT_TYPE.goldBomb, x: 1, y: 2, z: 3, param: -1 }, /has bit -1/],
+        ['a treasure past bit 7', { type: 0x36, x: 1, y: 2, z: 3, param: 8 }, /treasure at 1, 2, 3 has bit 8, not 0 to 7/],
+    ])('refuses %s', (_, placement, error) => {
+        expect(() => placementsToPins(1, [placement], 'map-01')).toThrow(error);
+    });
+
+    it("puts the pins on the map's location, schema-valid", () => {
+        const outputs = bmhExtractor().buildAsset('map-01', [romFile(bytes)]);
+        for (const output of outputs) expect(AssetOutputSchema.safeParse(output).success).toBe(true);
+        const location = outputs.find(o => o.kind === 'location');
+        if (location?.kind !== 'location') throw new Error('a location is built');
+        const ids = location.location.map?.layers[0]?.landmarks.map(l => l.id);
+        expect(ids).toContain('map-01.gold-bomb-1');
+        expect(ids).toContain('map-01.treasure-2');
+    });
+});
+
+/*
+ * Against the player's ROM and the TAS replay's snapshots, when given (BMH_ROM, BMH_SNAPSHOTS:
+ * map.test.ts): the switch has the cases the pickup pins rest on, and the replay's live pickups
+ * stand on placement records of their type.
+ */
+const ROM_PATH = process.env.BMH_ROM;
+const SNAPSHOTS = process.env.BMH_SNAPSHOTS;
+const RDRAM_MASK = 0x1fffffff;
+/* within a unit: the spawner copies the record's s16s into the object's floats */
+const SAME_PLACE = 1;
+/* a case is a few dozen instructions; the gem case's walk passes its first three branches (the +1/+5 split, the under-200 and the bar's arms) */
+const CASE_LIMIT = 120;
+const GEM_CASE_BRANCHES = 3;
+
+describe.runIf(ROM_PATH)("the player's ROM", () => {
+    const rom = () => readRom(romFile(new Uint8Array(fs.readFileSync(ROM_PATH ?? ''))));
+
+    it("sends each pinned pickup type to a case that does what its pin says", () => {
+        const { view } = rom();
+        const word = (address: number) => view.getUint32(address - CODE_RAM_TO_ROM);
+        const P = OBJECT_TYPE.pickups;
+        const caseOf = (type: number) => word(PICKUP_SWITCH.table + 4 * (type - PICKUP_SWITCH.first));
+        const effects = (type: number, skipBranches = 0) => codeEffects(word, caseOf(type), CASE_LIMIT, skipBranches);
+        /* one more bomb, a longer blast: each loads its own HUD byte, adds 1 below 3, stores it back */
+        for (const [type, at] of [[P.extraBomb, A.bombs], [P.fire, A.fire]] as const) {
+            const e = effects(type);
+            expect([e.loads[0], e.stores[0], e.adds, e.sltis], `0x${type.toString(16)}`).toEqual([at, at, [1], [3]]);
+        }
+        /* a heart adds one segment below the bar's length; a full heart stores the length */
+        const heart = effects(P.heart);
+        const full = effects(P.fullHeart);
+        expect([heart.loads[0], heart.stores[0], heart.adds]).toEqual([A.healthMax, A.health, [1]]);
+        expect([full.loads, full.stores, full.adds]).toEqual([[A.healthMax], [A.health], []]);
+        /* the gem case takes both gem types: 1 for 0x25, else 5, into the gems; past its bar's longest it calls the routine a life does */
+        expect(caseOf(P.fiveGems)).toBe(caseOf(P.gem));
+        const gem = effects(P.gem, GEM_CASE_BRANCHES);
+        expect([gem.lis.slice(0, 3), gem.stores[0], gem.sltis]).toEqual([[P.gem, 1, 5], A.gems, [200, 99]]);
+        /* a life: loads the lives byte the gem case loads, below 99, and calls that routine with 1 */
+        const life = effects(P.extraLife);
+        expect([gem.loads.includes(life.loads[0] ?? NaN), life.sltis, gem.calls.includes(life.calls[0] ?? NaN), life.lis[0]]).toEqual([true, [99], true, 1]);
+        /* each other pinned type has a case of its own */
+        const others = [P.extraBomb, P.fire, P.heart, P.fullHeart, P.gem, P.extraLife].map(caseOf);
+        expect(new Set(others).size).toBe(others.length);
+    });
+
+    it.runIf(SNAPSHOTS)('finds each live pickup of the replay on a placement record of its type, bar the two listed', () => {
+        const r = rom();
+        const types = new Set<number>(Object.values(OBJECT_TYPE.pickups));
+        const frames = fs.readdirSync(SNAPSHOTS ?? '').filter(f => fs.existsSync(path.join(SNAPSHOTS ?? '', f, 'rdram.bin')));
+        let onRecord = 0;
+        const elsewhere: string[] = [];
+        for (const frame of frames) {
+            const ram = new Uint8Array(fs.readFileSync(path.join(SNAPSHOTS ?? '', frame, 'rdram.bin')));
+            const view = new DataView(ram.buffer);
+            /* in play, as the source reads it (map.test.ts): the title and the loads between maps hold other objects */
+            if (!bhSource.createSession(rdramMemory(ram))?.poll()?.position) continue;
+            const map = view.getUint32(A.mapIndex & RDRAM_MASK);
+            const placed = readPlacements(r, map);
+            for (let slot = OBJECT.firstPlaced; slot < OBJECT.slots; slot++) {
+                const at = (A.playerPosition & RDRAM_MASK) + slot * OBJECT.stride;
+                const type = view.getInt16(at + OBJECT.type);
+                if (view.getInt16(at + OBJECT.live) === 0 || !types.has(type)) continue;
+                const [x, y, z] = [0, 4, 8].map(k => view.getFloat32(at + k));
+                if (placed.some(p => p.type === type && Math.hypot(p.x - (x ?? NaN), p.y - (y ?? NaN), p.z - (z ?? NaN)) < SAME_PLACE)) onRecord++;
+                else elsewhere.push(`${frame}: 0x${type.toString(16)}`);
+            }
+        }
+        expect(onRecord).toBe(285);
+        /* a drop, or one moved since it was placed */
+        expect(elsewhere).toEqual(['002000: 0x20', '075000: 0x20']);
+    });
+});

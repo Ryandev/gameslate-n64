@@ -1,11 +1,12 @@
-import { ADDRESSES as A, DATA_RAM_TO_ROM, MAP_COUNT, MAP_FILES, MAP_RECORD, NO_LAYER } from './addresses.js';
+import { ADDRESSES as A, DATA_RAM_TO_ROM, MAP_COUNT, MAP_FILES, MAP_RECORD, NO_LAYER, PLACEMENT } from './addresses.js';
+import type { Placement } from './placements.js';
 import { Bytes } from '@gameslate/sdk';
 import type { GameMemory } from '@gameslate/sdk/plugin';
 import type { Vec3 } from '../topdown.js';
 
 /*
  * Test builders: an LZSS stream of literals, a map model in the game's layout, a US ROM holding
- * the two map tables, and a replay snapshot's RAM as memory. Synthetic, not the game's data.
+ * the map tables and placement lists, and a replay snapshot's RAM as memory. Synthetic, not the game's data.
  */
 
 const LITERALS_PER_FLAG = 8;
@@ -93,6 +94,8 @@ export interface SyntheticMap {
     model: Uint8Array;
     /** the file entry's three layer words: each model's offset in the file, or NO_LAYER; one model at 0 when absent */
     layers?: readonly [number, number, number];
+    /** its placement list (made-up positions); none when absent */
+    placements?: readonly Placement[];
 }
 
 /** Models laid end to end in one file, and the offset of each. */
@@ -113,7 +116,9 @@ export function modelFile(models: readonly Uint8Array[]): { bytes: Uint8Array; o
 const RECORDS_RAM = 0x80120000;
 const ENTRIES_RAM = 0x80121000;
 const MODELS_ROM = 0x130000;
-const ROM_BYTES = 0x200000;
+/* the placement lists: each map's list, PLACEMENT.max records apart, from the ROM's own base */
+const PLACEMENTS_ROM = PLACEMENT.romBase;
+const ROM_BYTES = PLACEMENTS_ROM + (MAP_COUNT + 1) * PLACEMENT.max * PLACEMENT.size;
 
 /** A US ROM whose map tables give these maps at indices 0, 1, …; every other index is unused. */
 export function syntheticRom(maps: readonly SyntheticMap[]): Uint8Array {
@@ -129,6 +134,18 @@ export function syntheticRom(maps: readonly SyntheticMap[]): Uint8Array {
         const entry = ENTRIES_RAM + index * 0x20;
         view.setUint32(romOf(A.mapRecords) + index * 4, record);
         view.setUint32(romOf(A.mapFiles) + index * 4, entry);
+        const list = PLACEMENTS_ROM + index * PLACEMENT.max * PLACEMENT.size;
+        view.setUint32(romOf(A.placements) + index * 4, list - PLACEMENT.romBase + PLACEMENT.ramBase);
+        const placements = map?.placements ?? [];
+        placements.forEach((p, i) => {
+            const at = list + i * PLACEMENT.size;
+            view.setUint16(at + PLACEMENT.type, p.type);
+            view.setInt16(at + PLACEMENT.x, p.x);
+            view.setInt16(at + PLACEMENT.y, p.y);
+            view.setInt16(at + PLACEMENT.z, p.z);
+            view.setInt16(at + PLACEMENT.param, p.param);
+        });
+        view.setUint16(list + placements.length * PLACEMENT.size + PLACEMENT.type, PLACEMENT.end);
         if (!map) continue;
         rom[romOf(record) + MAP_RECORD.planet] = map.planet;
         rom[romOf(record) + MAP_RECORD.area] = map.area;

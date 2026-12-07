@@ -4,11 +4,13 @@ import { mapToLocation } from './map.js';
 import type { MapRecord } from './addresses.js';
 import { isPlayMap, readMapRecords, readMapTriangles } from './maps.js';
 import { mapLocationId } from './places.js';
+import { placementsToPins, readPlacements } from './placements.js';
 import { peekBuildId, readRom, type Rom } from '../rom.js';
 
 /*
  * Bomberman Hero's stage maps, built from the player's own US ROM on their PC: one floorplan and
- * one location a map the game plays on, named by the planet, area and stage its record gives.
+ * one location a map the game plays on, named by the planet, area and stage its record gives, with
+ * pins for its gold bombs and treasures (placements.ts).
  * Only the US ROM: the tables' offsets are its code's.
  */
 
@@ -56,7 +58,8 @@ export function bmhExtractor(): AssetExtractor {
             const { rom, records } = romOf(inputs);
             const record = records.find(r => mapLocationId(r.index) === id);
             if (!record || !isPlayMap(record)) throw new Error(`Bomberman Hero has no stage map ${id}`);
-            const { drawing, location } = mapToLocation(readMapTriangles(rom, record.index), { id, name: mapName(record, records) });
+            const pins = placementsToPins(record.index, readPlacements(rom, record.index), id);
+            const { drawing, location } = mapToLocation(readMapTriangles(rom, record.index), { id, name: mapName(record, records), pins });
             return [
                 { kind: 'floorplan', id, drawing },
                 { kind: 'location', id, location },

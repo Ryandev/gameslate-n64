@@ -117,7 +117,103 @@ export const ADDRESSES = {
      * stages.ts is its copy (stages.test.ts checks it against the ROM).
      */
     areaStages: 0x80103b3c,
+    /*
+     * 6 planets × 4 s16, static data: the clear-point totals the planet medal check (0x800697F0)
+     * compares a planet's sum with, best medal first. The first of each is the planet's stage count
+     * times 5 (reference.test.ts, against the ROM): the top medal needs every stage at 5. Only that
+     * rule is used; the lower thresholds are gameplay values and aren't copied (README, Reference).
+     */
+    medalThresholds: 0x8010bc00,
+    /*
+     * s8, the save slot the game plays in: the pickup code (0x80022EB8) and the spawner (0x8002638C)
+     * index the save area with it. Only two stores write it: 0 (0x800832D8, before a game starts)
+     * and 3 (0x80082E64, a start-up menu path); 0 in all 109 snapshots. Any other value throws.
+     */
+    saveSlot: 0x8013488c,
+    /*
+     * The save area: SAVE_SLOT.stride bytes a slot. In each, 3 bytes of gold (Adok) bombs at +0x45
+     * and 3 of treasures at +0x48 (SAVE_SLOT). The pickup code sets them: touching an object of type
+     * 0x27 calls 0x80025568, which ORs 1 << (n & 7) into byte n >> 3 of the gold bombs, n the
+     * object's s16 at +0xA6; types 0x36, 0x37 and 0x38 call 0x80025810, which ORs 1 << (n & 7)
+     * into treasure byte 0, 1 or 2. The test at 0x800254E8 counts all 24 gold bits. In the replay
+     * the gold bits rise one at a time, bit 0 first, 21 set by 242500, each while the game is on the
+     * stage whose placement holds that bit (collectibles.test.ts); the treasures read 0 throughout.
+     */
+    saveArea: 0x80057450,
+    /*
+     * The byte the spawner (0x800263CC) tests before placing a treasure: none is placed while it is
+     * 0, as in all 109 snapshots. Stores write 0 (0x800831D0, 0x800833A4) and 1 to 4 (0x8008343C to
+     * 0x8008355C, on start-up menu paths that also pick a map); the gold bombs' grid screen
+     * (0x80070014) branches on it too. Past 4 it throws.
+     */
+    treasureMode: 0x80177630,
+    /*
+     * MAP_COUNT pointers, one a map, each to its placement list (PLACEMENT), static data. The
+     * loader at 0x80000FF4 copies the list from ROM (pointer less PLACEMENT.ramBase, plus
+     * PLACEMENT.romBase) to 0x8016E450, and the spawner (0x800262D0) places one object a record,
+     * up to 128: at 22500 the RAM list of map 05 holds a type-0x27 record with parameter 1, and the
+     * object array holds a type-0x27 object at exactly that record's position, with 1 at +0xA6. A gold bomb or treasure whose save bit is set isn't placed again.
+     */
+    placements: 0x8010bc30,
 } as const;
+
+/** A save slot in saveArea, and its gold bomb and treasure sets. */
+export const SAVE_SLOT = { stride: 0x78, goldBombs: 0x45, treasures: 0x48, setBytes: 3 } as const;
+/* the only values the code stores in saveSlot */
+export const SAVE_SLOTS_WRITTEN: readonly number[] = [0, 3];
+/* treasureMode's stores: 0 to 4 */
+export const TREASURE_MODE_MAX = 4;
+
+/**
+ * A placement record: 16 bytes, an s16 type, x, y, z (world units, the player's frame) and the
+ * parameter at +10 (a gold bomb's or treasure's bit). A list ends at a record of type END. Its ROM
+ * offset is the pointer less ramBase plus romBase (0x80000FF4). The spawner skips a record with any
+ * coordinate at `unplaced` (0x80026310 to 0x80026338): maps 29 and 2F hold a gold bomb so, bit 0's
+ * duplicate, which is never placed.
+ */
+export const PLACEMENT = { size: 16, type: 0, x: 2, y: 4, z: 6, param: 10, end: 0xffff, max: 128, ramBase: 0x80300000, romBase: 0x2193a0, unplaced: 30000 } as const;
+/*
+ * The object array (the player is its first object, playerPosition): OBJECT.stride bytes an object,
+ * x, y, z floats at 0, 4, 8, the s16 type at +0xE4 (the pickup code's switch, 0x80022BA4) and the
+ * s16 parameter at +0xA6 (its gold bomb and treasure cases pass it as the bit, 0x80022EE0). The
+ * placed objects' update and draw loops (0x80026580, 0x8001C46C) and the find-by-type search
+ * (0x80026DBC) run from slot 14 to 77 (`slti at, t, 78`) and pass over a slot whose s16 at +0xA4 is 0.
+ */
+export const OBJECT = { stride: 0x150, type: 0xe4, param: 0xa6, live: 0xa4, firstPlaced: 14, slots: 78 } as const;
+/*
+ * Object types, from the pickup code's switch (0x80022B54): its gold bomb case, its three treasure
+ * cases, and the cases whose effect the Ref panel gives (reference.ts): one more bomb, a longer
+ * blast, a heart, a full heart, a life, and the gem case, which adds 1 for type 0x25 and 5 for any
+ * other (0x80022D58), 0x31 the other type it takes.
+ */
+export const OBJECT_TYPE = {
+    goldBomb: 0x27,
+    treasures: [0x36, 0x37, 0x38],
+    pickups: { extraBomb: 0x20, fire: 0x21, heart: 0x23, fullHeart: 0x24, gem: 0x25, extraLife: 0x26, fiveGems: 0x31 },
+} as const;
+/*
+ * The switch subtracts 0x20 from the type and jumps through PICKUP_SWITCH.table (code,
+ * CODE_RAM_TO_ROM). placements.test.ts checks, in the player's ROM, that each pinned type's case
+ * does what its pin says: which globals it loads and stores, what it adds, what it calls. In the
+ * replay's frames in play, 287 live objects of these types were seen in slots 14 on (sightings,
+ * not distinct objects): 285 sat within a unit of a placement record of their type on the map
+ * being played, and 2 (an extra bomb at 2000 and at 75000) on none: drops, or moved since placed.
+ */
+export const PICKUP_SWITCH = { first: 0x20, table: 0x8004bd40 } as const;
+
+/*
+ * The game's code (0x80000400 on) is loaded linearly from ROM 0x1000. Instructions the Ref panel
+ * relies on, decoded in the player's ROM by reference.test.ts (the instruction and its immediate,
+ * never the word): the pickup code's gem limit (`slti` 200 at 0x80022DA4), its bar limit (`li` 8 at
+ * 0x80022DD8), and the bomb and fire limits (`slti` 3 at 0x80022BE4 and 0x80022C40: stored 3, the HUD's 4).
+ */
+export const CODE_RAM_TO_ROM = 0x7ffff400;
+export const PICKUP_CODE: ReadonlyArray<{ address: number; instruction: 'slti' | 'li'; imm: number; what: string }> = [
+    { address: 0x80022da4, instruction: 'slti', imm: 200, what: 'gems' },
+    { address: 0x80022dd8, instruction: 'li', imm: 8, what: 'bar' },
+    { address: 0x80022be4, instruction: 'slti', imm: 3, what: 'bombs' },
+    { address: 0x80022c40, instruction: 'slti', imm: 3, what: 'fire' },
+];
 
 /** An area's entry in areaStages. */
 export const AREA_STAGES = { count: 0, list: 4, size: 8 } as const;
