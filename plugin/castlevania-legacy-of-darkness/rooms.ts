@@ -1,5 +1,5 @@
 import { append } from '@gameslate/sdk';
-import { IDENTITY, listTriangles, multiply, type Matrix, type Triangle } from './dlist.js';
+import { listTriangles, multiply, type Matrix, type Triangle } from './dlist.js';
 import { inflateRaw } from '../inflate.js';
 import type { Rom } from '../rom.js';
 
@@ -68,6 +68,8 @@ const hex = (n: number) => `0x${n.toString(16)}`;
 
 /** One of a map's spawn entries. */
 export interface SpawnEntry {
+    /* the entry's first u16, its flags (0x8000 ends a list) */
+    flags: number;
     position: [number, number, number];
     actor: number;
     /* the u16 variables after the actor */
@@ -151,8 +153,10 @@ function spawnList(overlay: Uint8Array, pointer: number): SpawnEntry[] {
     const out: SpawnEntry[] = [];
     for (let i = 0; i < SPAWN_MAX_ENTRIES; i++) {
         const at = overlayOffset(overlay, pointer + i * SPAWN_ENTRY_BYTES, SPAWN_ENTRY_BYTES, 'a spawn entry');
-        if (view.getUint16(at) & SPAWN_END) return out;
+        const flags = view.getUint16(at);
+        if (flags & SPAWN_END) return out;
         out.push({
+            flags,
             position: [view.getFloat32(at + 4), view.getFloat32(at + 8), view.getFloat32(at + 12)],
             actor: view.getUint16(at + 16),
             variables: [18, 20, 22, 24, 26, 28, 30].map(k => view.getUint16(at + k)),
@@ -227,9 +231,20 @@ export function pieceMatrix(entry: SpawnEntry): Matrix {
     ]);
 }
 
+/*
+ * The piece table has no length the overlay gives (it is the last of the map's structures), so an
+ * index is bounded by the overlay; the ROM test pins the largest any map uses. The fourth
+ * variable's high byte isn't known (the ROM test pins the values it takes).
+ */
+export const pieceIndex = (entry: SpawnEntry): number => (entry.variables[3] ?? 0) & 0xff;
+
+/* every piece entry in the US ROM has flags 0; another value may gate it (a character, an event) */
+const PIECE_FLAGS = 0;
+
 /** The piece table entry's display list a piece actor draws. */
 function pieceList(overlay: Uint8Array, pieces: number, entry: SpawnEntry): number {
-    const index = (entry.variables[3] ?? 0) & 0xff;
+    if (entry.flags !== PIECE_FLAGS) throw new Error(`piece actor ${hex(entry.actor)} at ${entry.position.join(', ')} has flags ${hex(entry.flags)}, not the ${PIECE_FLAGS} every US piece has`);
+    const index = pieceIndex(entry);
     return viewOf(overlay).getUint32(overlayOffset(overlay, pieces + index * PIECE_ENTRY_BYTES, PIECE_ENTRY_BYTES, `piece ${index}`));
 }
 
@@ -239,7 +254,7 @@ export function readRoomTriangles(rom: Rom, map: number): Triangle[] {
     const file = readRoomFile(rom, map);
     const data = readMapData(rom, overlay, map);
     const out: Triangle[] = [];
-    for (const list of gridLists(overlay)) append(out, listTriangles(file, list, IDENTITY));
+    for (const list of gridLists(overlay)) append(out, listTriangles(file, list));
     for (const entry of data.lists.flatMap(p => spawnList(overlay, p)))
         if (PIECE_ACTORS.has(entry.actor)) append(out, listTriangles(file, pieceList(overlay, data.pieces, entry), pieceMatrix(entry)));
     return out;

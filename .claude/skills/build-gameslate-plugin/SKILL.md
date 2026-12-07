@@ -672,9 +672,14 @@ bundles; a package without a licence file fails the build) and copies the repo's
    matrix pointer), group them by what put them there (a culling grid's lists drawn at the
    origin; pieces placed by spawn entries), then rebuild each placement from the ROM and assert
    it equals the matrix in RAM. Display lists can carry their own G_MTX loads: walk them with a
-   matrix stack rather than assuming identity. The check then counts every play snapshot: on a
-   floor, over one, or over none with a named reason per frame (a boat, a lift), never a
-   percentage.
+   matrix stack rather than assuming identity. Name the opcodes a walker may skip: log every
+   opcode over every list the maps build, allow by name only the render state found there
+   (texture, combine, other modes, syncs, tiles, loads, colours), and throw on anything else with
+   its opcode and offset, so a G_QUAD, G_BRANCH_Z or G_MOVEWORD in another build stops the build
+   instead of dropping triangles. Read the microcode's own text in the ROM ("RSP Gfx ucode
+   F3DEX fifo 2.06" is F3DEX2, 32 vertex slots) before sizing the slots. The check then counts every play snapshot: on a
+   floor, above one, below every one, or over none, with a named reason per frame (a boat, a
+   lift), never a percentage: the "below" list catches a piece put at the wrong height.
 
 ## 6. Tests
 

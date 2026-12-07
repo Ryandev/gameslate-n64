@@ -1,17 +1,20 @@
 import type { Vec3 } from '../topdown.js';
 
 /*
- * F3DEX2 display lists as Legacy of Darkness stores its rooms: G_VTX loads s16 x, y, z vertices
- * (16 bytes each) from segment 6, transformed by the modelview at load time as the RSP does;
- * G_TRI1 and G_TRI2 draw from the slots; G_DL calls another list; G_MTX loads a modelview from
- * segment 6 (an N64 Mtx: s15.16, sixteen integer halves then sixteen fractions, row vectors) and
- * G_POPMTX pops it. Every list the maps draw uses only these (the player's ROM, 2026-12-07: G_MTX
- * only ever loads, and only in the static room lists, never in a placed piece's list).
+ * F3DEX2 display lists as Legacy of Darkness stores its rooms (the ROM's microcode is "F3DEX fifo
+ * 2.06", F3DEX2, 32 vertex slots): G_VTX loads s16 x, y, z vertices (16 bytes each) from segment
+ * 6, transformed by the modelview at load time as the RSP does; G_TRI1 and G_TRI2 draw from the
+ * slots; G_DL calls another list; G_MTX loads a modelview from segment 6 (an N64 Mtx: s15.16,
+ * sixteen integer halves then sixteen fractions, row vectors) and G_POPMTX pops it. The rest of
+ * what the maps' lists hold is render state, skipped by name (IGNORED). Anything else throws.
+ * The player's ROM, 2026-12-07, over every map's grid lists and pieces: no G_DL jumps, and G_MTX
+ * only ever loads, in the grid's lists, never in a placed piece's list.
  */
 
 export type Triangle = [Vec3, Vec3, Vec3];
+export type Row = [number, number, number, number];
 /** A 4x4 row-vector matrix: a point is [x, y, z, 1] times it. */
-export type Matrix = number[][];
+export type Matrix = [Row, Row, Row, Row];
 
 export const IDENTITY: Matrix = [
     [1, 0, 0, 0],
@@ -31,11 +34,32 @@ const G_ENDDL = 0xdf;
 const G_MTX_PUSH = 0x01;
 const G_MTX_LOAD = 0x02;
 const G_MTX_PROJECTION = 0x04;
+const G_DL_CALL = 0;
 const G_DL_JUMP = 1;
+/*
+ * Render state the maps' lists set, which doesn't move a vertex: every other opcode found in
+ * them (the player's ROM, 2026-12-07). G_GEOMETRYMODE sets culling and shading, not positions.
+ */
+const IGNORED: ReadonlyMap<number, string> = new Map([
+    [0xd7, 'G_TEXTURE'],
+    [0xd9, 'G_GEOMETRYMODE'],
+    [0xe2, 'G_SETOTHERMODE_L'],
+    [0xe3, 'G_SETOTHERMODE_H'],
+    [0xe6, 'G_RDPLOADSYNC'],
+    [0xe7, 'G_RDPPIPESYNC'],
+    [0xe8, 'G_RDPTILESYNC'],
+    [0xf0, 'G_LOADTLUT'],
+    [0xf2, 'G_SETTILESIZE'],
+    [0xf3, 'G_LOADBLOCK'],
+    [0xf5, 'G_SETTILE'],
+    [0xfa, 'G_SETPRIMCOLOR'],
+    [0xfc, 'G_SETCOMBINE'],
+    [0xfd, 'G_SETTIMG'],
+]);
 const COMMAND_BYTES = 8;
 const VERTEX_BYTES = 16;
 const MTX_BYTES = 64;
-const VERTEX_SLOTS = 64;
+const VERTEX_SLOTS = 32;
 /* F3DEX2 packs a vertex slot as twice its index */
 const SLOT_SCALE = 2;
 const SEGMENT = 6;
@@ -44,12 +68,16 @@ const FIXED_ONE = 65536;
 const MAX_COMMANDS = 100_000;
 const MAX_DEPTH = 16;
 
+type Index = 0 | 1 | 2 | 3;
+const rowOf = (f: (j: Index) => number): Row => [f(0), f(1), f(2), f(3)];
+const matrixOf = (f: (i: Index, j: Index) => number): Matrix => [rowOf(j => f(0, j)), rowOf(j => f(1, j)), rowOf(j => f(2, j)), rowOf(j => f(3, j))];
+
 export function multiply(a: Matrix, b: Matrix): Matrix {
-    return [0, 1, 2, 3].map(i => [0, 1, 2, 3].map(j => [0, 1, 2, 3].reduce((sum, k) => sum + (a[i]?.[k] ?? 0) * (b[k]?.[j] ?? 0), 0)));
+    return matrixOf((i, j) => a[i][0] * b[0][j] + a[i][1] * b[1][j] + a[i][2] * b[2][j] + a[i][3] * b[3][j]);
 }
 
 export function transform(m: Matrix, [x, y, z]: Vec3): Vec3 {
-    const col = (j: number) => x * (m[0]?.[j] ?? 0) + y * (m[1]?.[j] ?? 0) + z * (m[2]?.[j] ?? 0) + (m[3]?.[j] ?? 0);
+    const col = (j: Index) => x * m[0][j] + y * m[1][j] + z * m[2][j] + m[3][j];
     return [col(0), col(1), col(2)];
 }
 
@@ -62,12 +90,14 @@ function segmentOffset(view: DataView, w1: number, bytes: number, what: string):
 
 function readMtx(view: DataView, at: number): Matrix {
     const fraction = MTX_BYTES / 2;
-    return [0, 1, 2, 3].map(i => [0, 1, 2, 3].map(j => view.getInt16(at + (i * 4 + j) * 2) + view.getUint16(at + fraction + (i * 4 + j) * 2) / FIXED_ONE));
+    return matrixOf((i, j) => view.getInt16(at + (i * 4 + j) * 2) + view.getUint16(at + fraction + (i * 4 + j) * 2) / FIXED_ONE);
 }
 
 interface Walk {
     view: DataView;
     modelview: Matrix;
+    /* a placed piece's list, drawn under its piece's matrix: it never loads one of its own */
+    placed: boolean;
     stack: Matrix[];
     slots: Array<Vec3 | undefined>;
     out: Triangle[];
@@ -96,6 +126,7 @@ function loadVertices(walk: Walk, w0: number, w1: number): void {
 
 function loadMatrix(walk: Walk, w0: number, w1: number): void {
     const flags = (w0 & 0xff) ^ G_MTX_PUSH;
+    if (walk.placed) throw new Error("G_MTX in a placed piece's list, which none of the game's has");
     if (flags & G_MTX_PROJECTION) throw new Error('G_MTX loads a projection, which no room list does');
     if (!(flags & G_MTX_LOAD)) throw new Error('G_MTX multiplies, which no room list does');
     if (flags & G_MTX_PUSH) walk.stack.push(walk.modelview);
@@ -125,17 +156,22 @@ function walkList(walk: Walk, start: number, depth: number): void {
         else if (op === G_MTX) loadMatrix(walk, w0, w1);
         else if (op === G_POPMTX) popMatrices(walk, w1);
         else if (op === G_DL) {
+            const kind = (w0 >>> 16) & 0xff;
+            if (kind !== G_DL_CALL && kind !== G_DL_JUMP) throw new Error(`G_DL at 0x${at.toString(16)} has parameter ${kind}, neither a call nor a jump`);
             walkList(walk, segmentOffset(walk.view, w1, COMMAND_BYTES, 'G_DL'), depth + 1);
-            if (((w0 >>> 16) & 0xff) === G_DL_JUMP) return;
-        }
+            if (kind === G_DL_JUMP) return;
+        } else if (!IGNORED.has(op)) throw new Error(`opcode 0x${op.toString(16)} at 0x${at.toString(16)} isn't one the maps' lists use`);
     }
     throw new Error(`display list at 0x${start.toString(16)} runs past ${MAX_COMMANDS} commands`);
 }
 
-/** The triangles a segment-6 display list draws, in world space under `modelview`. */
-export function listTriangles(file: Uint8Array, list: number, modelview: Matrix = IDENTITY): Triangle[] {
+/**
+ * The triangles a segment-6 display list draws in world space: a static list at the origin, or a
+ * placed piece's under its matrix (`placement`).
+ */
+export function listTriangles(file: Uint8Array, list: number, placement?: Matrix): Triangle[] {
     const view = new DataView(file.buffer, file.byteOffset, file.byteLength);
-    const walk: Walk = { view, modelview, stack: [], slots: new Array<Vec3 | undefined>(VERTEX_SLOTS), out: [] };
+    const walk: Walk = { view, modelview: placement ?? IDENTITY, placed: placement !== undefined, stack: [], slots: new Array<Vec3 | undefined>(VERTEX_SLOTS), out: [] };
     walkList(walk, segmentOffset(view, list, COMMAND_BYTES, 'display list'), 0);
     return walk.out;
 }

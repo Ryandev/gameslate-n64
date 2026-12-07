@@ -81,9 +81,9 @@ function floorLayers(floors: readonly Triangle[], a: Affine): FloorplanLayer[] {
     const { min: lowest, max: highest } = extent(floors.map(meanY), 'floor heights');
     const bands: string[][] = BANDS.map(() => []);
     for (const t of floors) bands[bandOf(meanY(t), lowest, highest)]?.push(`M${t.map(v => project(a, v[0], v[2]).map(fmt).join(' ')).join('L')}Z`);
-    return BANDS.flatMap((fill, i) => {
+    return BANDS.flatMap((fill, i): FloorplanLayer[] => {
         const paths = bands[i] ?? [];
-        return paths.length ? [{ fill, fillRule: 'nonzero' as const, paths: [paths.join('')] }] : [];
+        return paths.length ? [{ fill, fillRule: 'nonzero', paths: [paths.join('')] }] : [];
     });
 }
 
