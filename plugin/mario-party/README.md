@@ -72,7 +72,7 @@ panels:
 - **Phase & location**: Phase and location come from the overlay id (`src/overlays/ovl_<id>_<Name>`).
   - **The eight boards, Mini-Game Stadium and the tutorial board**: `in_stage`, placed by `GwSystem.curBoardIndex`.
   - **Their calls** (Chance Time, `ovl_35`'s hand-back after a mini-game, Bowser's and each board's visits, the last five turns, results, the board intro): `cutscene`, on the board.
-  - **Which call it is**: a `boardEvent` counter, shown as "Now" in the Turn panel and told to the AI, names the calls the decomp names by their overlay (`ovl_5F_KoopaVisitEternalStar` "Koopa's visit", `ovl_65_UnknownBooStealScene` "Boo's steal", Chance Time, the Bowser visits, Thwomp's toll and so on: `BOARD_EVENT_NAMES` in `data.ts`). Whose turn it is (`curPlayerIndex`, which both Koopa's and Boo's overlays copy for the player they serve) was already read.
+  - **Which call it is**: a `boardEvent` counter, shown in a "Board event" panel (left out when no named call runs) and told to the AI, names the calls the decomp names by their overlay (`ovl_5F_KoopaVisitEternalStar` "Koopa's visit", `ovl_65_UnknownBooStealScene` "Boo's steal", Chance Time, the Bowser visits, Thwomp's toll and so on: `BOARD_EVENT_NAMES` in `data.ts`). Whose turn it is (`curPlayerIndex`, which both Koopa's and Boo's overlays copy for the player they serve) was already read.
   - **The mini-games**: `in_stage`, by name. The two unused overlays and 0x2A, which the decomp hasn't named yet, are placed by id.
   - **The logos and Press Start**: `title`.
   - **The opening and the credits**: `cutscene`.
@@ -89,12 +89,12 @@ panels:
 
 ## Limitations
 
-- **Not tracked:** in a board's calls (and the first frames after a mini-game, before the board loads its spaces) the space types aren't streamed, so every star pin shows until the board is back.
+- **Not tracked:** in a board's calls (and the first frames after a mini-game, before the board loads its spaces) the space types aren't streamed, so every star pin shows until the board is back. And between `LoadBoardSpaces` setting its loaded flag and the board's star routine rewriting the types (the rest of the board's init), the types streamed are the file's: DK's board then pins its five file Star spaces, Yoshi's none. Nothing named marks the routine as done.
 - **Not shown:** where the star is on Mario's Rainbow Castle: no space there is ever a Star space (the file has none and the board's code sets none); Toad and Bowser swap at the castle top (`ovl_56`, `GwCommon.boardWork[0]`), which isn't read.
 - **Not shown:** where a ringed chain end leads (the map's pink rings, see Map): reading it means following each board's event functions, which the decomp still leaves as asm.
 - **Not shown:** changes board events make during play aren't drawn (the tokens keep the file's kinds; only the star pins follow the live types). The space record's first word (0x8000 on some of Luigi's Engine Room's spaces) isn't read by anything the decomp names, and isn't used.
 - **Not shown:** the hidden blocks aren't read: nothing in the decomp names them (searched 2026-12-07).
-- **Not shown:** what Koopa gives and what Boo steals: only the call is named. Koopa's overlay on Eternal Star picks 10..50 coins from `GwCommon.boardWork[31]`, which only a decomp comment calls the times past Start, and Boo's steal is asm. Other boards' Koopa (if `ovl_60`, which gives 20 coins) has no name. (Players hold no items in this game, so there is nothing to read there.)
+- **Not shown:** what Koopa gives and what Boo steals: only the call is named. Koopa's overlay on Eternal Star picks its gift from `GwCommon.boardWork[31]`, which only a decomp comment explains, and Boo's steal is asm. `ovl_60`, a coin gift, has no name. (Players hold no items in this game, so there is nothing to read there.)
 - **Not shown:** Mini-Game Island's place on the island and which stages are cleared: `GwQuest.mapNo`, `mgFlag[8]`, `masuPathNo` and `masuNo` are named, but nothing named says what their values mean (`mapNo` read 0 on World 1-1's CLEAR screen; `masuNo` read 0 at all three island frames).
 - **Not shown:** one mini-game, overlay 0x2A, has no name and is placed by its id: the decomp leaves it as assembly (still so at its latest commit, 26dca4f, checked 2026-12-07), and the replay showed only a dungeon room with a Bob-omb, a 60-second countdown and a cord across the floor.
 - **Not shown:** the coming mini-game on the instructions screen (`ovl_6F`), which reads `menu`: the same overlay serves the Mini-Game House outside a party, and the mini-game's id isn't read yet: the overlay's C names no global for it (26dca4f, 2026-12-07).
@@ -113,6 +113,7 @@ panels:
   - a census over all ten boards: the spare chain table is always empty, the flags word only ever holds 0 or 0x8000, every visible space lies on a walked chain, each board's `listChains` are exactly the chains the step rule drops, and each board's count of chain ends on another chain and of ringed ends is pinned;
   - all ten boards build schema-valid maps, each with its Start (the tutorial board and Mini-Game Stadium have none);
   - **star spaces**: each board's `starSpaces` are the seven-entry table its code sets to Star (DK's `D_800F9900` and Eternal Star's `D_800F8BD0`, named; Wario's 0x800F9820, Luigi's 0x800F9540 and Bowser's 0x800F8878, read by the same asm routine), Yoshi's the two constants its code passes to `BoardSpaceTypeSet` with 0 or 5, and the rest the file's own Star spaces, where the overlay never calls `BoardSpaceTypeSet` (on 2026-12-07);
+  - **board spaces**: `LoadBoardSpaces` stores the count to `spaceCnt`, then the records' pointer to 0x800D8108, and stores 0x800F3290 last; `FreeBoardSpaces` clears 0x800F3290 before it loads that pointer to free it (the addresses the source reads, by the two functions' own `lui`-based accesses, on 2026-12-07);
   - **projection**: every stance `func_8004CB70` can give a player, on every space, with the ROM's own `D_800C51C0` offsets for the players waiting, lands on the drawing.
 - **Not yet checked live**: a board run on the PC or in RetroArch, to see P1's arrow and the dots on their tokens.
 - **Run on 2026-12-03** (RetroArch 1.22.2 + mupen64plus-next on the dev machine, the US ROM, driven over the network RetroPad, RAM read with `READ_CORE_MEMORY`):

@@ -50,8 +50,10 @@ export const mp1Pack: GamePack = {
         ],
         flagSets: [LIVE_SPACE_TYPES],
         inventoryLayouts: [
-            { kind: 'counters', id: 'turn', title: 'Turn', counters: ['turn', 'currentPlayer', 'boardEvent'] },
-            { kind: 'counters', id: 'island', title: 'Mini-Game Island', counters: ['islandLives', 'islandCoins'] },
+            { kind: 'counters', id: 'turn', title: 'Turn', counters: ['turn', 'currentPlayer'] },
+            /* only during a call the decomp names, and only on the island: hidden elsewhere */
+            { kind: 'counters', id: 'event', title: 'Board event', counters: ['boardEvent'], hideMissing: true },
+            { kind: 'counters', id: 'island', title: 'Mini-Game Island', counters: ['islandLives', 'islandCoins'], hideMissing: true },
             {
                 kind: 'counters',
                 id: 'bonus',

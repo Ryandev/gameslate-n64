@@ -8,6 +8,8 @@ import { encodeBoardSpaces, type TestSpace } from './spaces.encode.js';
 import { LIVE_SPACE_TYPES, MP1_MAINFS, parseBoardSpaces, readBoardSpaces, SPACE_TYPE, type Mp1BoardSpaces } from './spaces.js';
 import { readMainfsFile } from '../hudson-mainfs.js';
 import { readRom, type Rom } from '../rom.js';
+import { SYMBOLS as S } from './addresses.js';
+import { BOARD_SPACES_LOADED, BOARD_SPACES_PTR } from './source.js';
 import type { Vec3 } from '../topdown.js';
 
 const file = (name: string, bytes: Uint8Array) => ({
@@ -286,6 +288,15 @@ const BOARD_OVERLAY_ROM: Record<number, [number, number]> = {
  */
 const STAR_TABLES: Record<number, number> = { 0x36: 0x800f9900, 0x39: 0x800f9820, 0x3a: 0x800f9540, 0x3c: 0x800f8878, 0x3d: 0x800f8bd0 };
 const STAR_SLOTS = 7;
+/* board overlays the star scan doesn't cover: ovl_7F, Mini-Game Stadium */
+const UNSCANNED_OVERLAYS: readonly number[] = [0x7f];
+/* the main segment's functions around the board's spaces: [start, end) (symbol_addrs.txt) */
+const LOAD_BOARD_SPACES: [number, number] = [0x8004bdfc, 0x8004c100];
+const FREE_BOARD_SPACES: [number, number] = [0x8004c100, 0x8004c1ec]; /* BoardSpaceGet follows */
+const OP_LUI = 0x0f;
+const OP_LW = 0x23;
+const OP_SW = 0x2b;
+const OP_SH = 0x29;
 const JAL_SPACE_TYPE_SET = 0x0c013123; /* jal BoardSpaceTypeSet (0x8004C48C) */
 const ADDIU_A0_ZERO = 0x2404;
 const ADDU_A1_ZERO_ZERO = 0x00002821; /* a1 = 0 */
@@ -358,14 +369,49 @@ describe.skipIf(!romPath)('Mario Party US ROM boards', () => {
         expect(ends).toEqual(ENDS);
     });
 
+    /* each lui-based access in [start, end): its opcode and the address it reaches, in order */
+    const globalAccesses = ([start, end]: [number, number]) => {
+        const hi = new Map<number, number>();
+        const out: Array<{ op: number; address: number }> = [];
+        for (let a = start; a < end; a += 4) {
+            const w = rom.view.getUint32(ramToRom(a));
+            const [op, rs, rt] = [w >>> 26, (w >>> 21) & 31, (w >>> 16) & 31];
+            const base = hi.get(rs);
+            if (op === OP_LUI) hi.set(rt, (w & 0xffff) << 16);
+            else if (base !== undefined && [OP_LW, OP_SW, OP_SH].includes(op)) out.push({ op, address: (base + ((w << 16) >> 16)) >>> 0 });
+        }
+        return out;
+    };
+
+    it('finds the board spaces where LoadBoardSpaces and FreeBoardSpaces keep them', () => {
+        const load = globalAccesses(LOAD_BOARD_SPACES);
+        /* it stores the count, then the records it allocates for that count (the chain tables follow) */
+        const counted = load.findIndex(x => x.op === OP_SH && x.address === S.spaceCnt);
+        expect(counted).toBeGreaterThanOrEqual(0);
+        expect(load.slice(counted).find(x => x.op === OP_SW)).toEqual({ op: OP_SW, address: BOARD_SPACES_PTR });
+        /* the loaded flag is the last thing it stores */
+        expect(load.filter(x => x.op === OP_SW || x.op === OP_SH).at(-1)).toEqual({ op: OP_SH, address: BOARD_SPACES_LOADED });
+        /* FreeBoardSpaces clears the flag, then frees the records first */
+        const free = globalAccesses(FREE_BOARD_SPACES);
+        const cleared = free.findIndex(x => x.op === OP_SH && x.address === BOARD_SPACES_LOADED);
+        expect(cleared).toBeGreaterThanOrEqual(0);
+        expect(free.slice(cleared).find(x => x.op === OP_LW)).toEqual({ op: OP_LW, address: BOARD_SPACES_PTR });
+    });
+
     it("takes each board's star spaces from its code: the spaces it sets to Star, or the file's own where it sets none", () => {
         for (const spec of BOARDS) {
             const b = boards.get(spec.slug);
             if (!b) throw new Error(spec.slug);
             const fileStars = b.spaces.flatMap((s, i) => (s.type === SPACE_TYPE.star ? [i] : []));
             const range = BOARD_OVERLAY_ROM[spec.overlay];
+            if (!range) {
+                /* Mini-Game Stadium's overlay isn't a party board's: it has no star, by its file */
+                expect(UNSCANNED_OVERLAYS, spec.slug).toContain(spec.overlay);
+                expect(spec.starSpaces, spec.slug).toEqual(fileStars);
+                continue;
+            }
             const calls: Array<{ a0: number[]; a1: number[] }> = [];
-            for (let at = range?.[0] ?? 0; range && at < range[1]; at += 4) {
+            for (let at = range[0]; at < range[1]; at += 4) {
                 if (rom.view.getUint32(at) !== JAL_SPACE_TYPE_SET) continue;
                 const near = [at - 12, at - 8, at - 4, at + 4].map(o => rom.view.getUint32(o));
                 calls.push({
@@ -374,7 +420,7 @@ describe.skipIf(!romPath)('Mario Party US ROM boards', () => {
                 });
             }
             const table = STAR_TABLES[spec.overlay];
-            if (table !== undefined && range) {
+            if (table !== undefined) {
                 const slots = Array.from({ length: STAR_SLOTS }, (_, k) => rom.view.getInt16(range[0] + table - OVERLAY_VRAM + 2 * k));
                 expect([...slots].sort((x, y) => x - y), spec.slug).toEqual(spec.starSpaces);
                 expect(calls.some(c => c.a1.includes(SPACE_TYPE.star)), spec.slug).toBe(true);

@@ -1,4 +1,4 @@
-import type { GameState } from '@gameslate/sdk';
+import type { Bytes, GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { BOARD_EVENT_NAMES, BOARDS, CHARACTERS, getBoard, ISLAND_SCREENS, MINIGAMES, minigameSlug, OTHER_MINIGAMES } from './data.js';
@@ -31,7 +31,8 @@ const PLAYER_IS_CPU = 1; /* PlayerIsCPU: flags & 1 */
  * The board's spaces as the game holds them (`src/engine/spaces.c`; spaces.h names these by
  * address only): LoadBoardSpaces allocates `spaceCnt` BoardSpace records at D_800D8108 and sets
  * D_800F3290 to 1 last; FreeBoardSpaces sets it to 0 first, when a board's exit
- * (func_80056AF4) frees them.
+ * (func_80056AF4) frees them. symbol_addrs.txt doesn't list D_ names, so the addresses tool can't
+ * take these: the ROM-gated map.test.ts checks both functions' own stores and loads instead.
  */
 export const BOARD_SPACES_PTR = 0x800d8108;
 export const BOARD_SPACES_LOADED = 0x800f3290;
@@ -224,19 +225,30 @@ function readPlace(memory: GameMemory, objPtr: number): Mp1Player['place'] {
     return { x, y, z, facing: [fx, fz] };
 }
 
-/* Before LoadBoardSpaces finishes and after FreeBoardSpaces starts, the flag reads 0: not loaded
- * yet. Loaded, the pointer and count must be sane, or the read is wrong. */
+/* a static word of the main segment, which the same poll has already read around: unreadable is a broken read */
+function readStatic(memory: GameMemory, address: number, size: number): Bytes {
+    const bytes = memory.read(at(address), size);
+    if (!bytes) throw new Error(`Mario Party RAM at 0x${address.toString(16)} is unreadable`);
+    return bytes;
+}
+
+const spacesLoaded = (memory: GameMemory) => readStatic(memory, BOARD_SPACES_LOADED, 2).readUInt16BE(0) === 1;
+
+/*
+ * Before LoadBoardSpaces finishes and after FreeBoardSpaces starts, the flag reads 0: not loaded.
+ * Loaded, the pointer, the count and the records must read, or the read is wrong. FreeBoardSpaces
+ * clears the flag before it frees the records, so the flag is read again after them: a poll that
+ * straddled the free drops the types rather than send freed memory.
+ */
 function readSpaceTypes(memory: GameMemory): number[] | null {
-    const loaded = memory.read(at(BOARD_SPACES_LOADED), 2);
-    const ptrBytes = memory.read(at(BOARD_SPACES_PTR), 4);
-    const countBytes = memory.read(at(S.spaceCnt), 2);
-    if (!loaded || !ptrBytes || !countBytes || loaded.readUInt16BE(0) !== 1) return null;
-    const ptr = ptrBytes.readUInt32BE(0);
-    const count = countBytes.readUInt16BE(0);
+    if (!spacesLoaded(memory)) return null;
+    const ptr = readStatic(memory, BOARD_SPACES_PTR, 4).readUInt32BE(0);
+    const count = readStatic(memory, S.spaceCnt, 2).readUInt16BE(0);
     if (!isRamPtr(ptr) || count === 0 || count > MAX_SPACES)
         throw new Error(`Mario Party board spaces are loaded but read ${count} at 0x${ptr.toString(16)}`);
     const records = memory.read(at(ptr), count * SIZES.BoardSpace);
-    if (!records) return null;
+    if (!records) throw new Error(`Mario Party board spaces are loaded but ${count} records at 0x${ptr.toString(16)} are unreadable`);
+    if (!spacesLoaded(memory)) return null;
     return Array.from({ length: count }, (_, i) => records.readUInt8(i * SIZES.BoardSpace + O['BoardSpace.spaceType']) & SPACE_TYPE_MASK);
 }
 

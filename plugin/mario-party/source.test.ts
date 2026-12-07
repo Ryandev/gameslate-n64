@@ -1,9 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { Bytes } from '@gameslate/sdk';
+import type { GameMemory } from '@gameslate/sdk/plugin';
 import { describe, expect, it } from 'vitest';
 import { BOARD_OVERLAY_TABLE, BOARD_SPACES_LOADED, BOARD_SPACES_PTR, CURRENT_OVERLAY, mp1Source, mp1State, overlayKind, type Mp1Player, type Mp1Raw } from './source.js';
 import { OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
-import { ALL_MINIGAMES, BOARDS, getBoard, minigameSlug } from './data.js';
+import { ALL_MINIGAMES, BOARD_EVENT_NAMES, BOARDS, getBoard, minigameSlug } from './data.js';
 import { mp1Pack, placeName } from './pack.js';
 import { LIVE_SPACE_TYPES, SPACE_TYPE } from './spaces.js';
 import { console64 } from '../fake-console.js';
@@ -269,6 +271,42 @@ describe('Mario Party', () => {
         expect(mp1Source.createSession(withSpaces(0x5f, [SPACE_TYPE.star]).memory)?.poll()).not.toHaveProperty('flagSets');
     });
 
+    it('sends no space types from a raw read off a board', () => {
+        expect(mp1State({ ...RAW, overlay: 0x5f, spaceTypes: [SPACE_TYPE.star] }, 0)).not.toHaveProperty('flagSets');
+        expect(mp1State({ ...RAW, spaceTypes: [SPACE_TYPE.star] }, 0).flagSets).toEqual({ [LIVE_SPACE_TYPES]: [SPACE_TYPE.star] });
+    });
+
+    it('names only calls: every named overlay is a board event', () => {
+        for (const overlay of BOARD_EVENT_NAMES.keys()) expect(overlayKind(overlay), `overlay ${overlay}`).toBe('board-event');
+    });
+
+    /* a console whose reads at `address` go through `hook`, given how many times it was read */
+    const hooked = (c: ReturnType<typeof withSpaces>, address: number, hook: (reads: number, real: Bytes | null) => Bytes | null): GameMemory => {
+        let reads = 0;
+        return {
+            ...c.memory,
+            read: (a, n) => {
+                const real = c.memory.read(a, n);
+                return Number(a) === address ? hook(++reads, real) : real;
+            },
+        };
+    };
+
+    it('drops the types when FreeBoardSpaces clears the flag while the records are read', () => {
+        const c = withSpaces(ETERNAL_STAR, [SPACE_TYPE.star]);
+        const freed = hooked(c, BOARD_SPACES_LOADED, (reads, real) => (reads === 1 ? real : new Bytes(new Uint8Array(2))));
+        const state = mp1Source.createSession(freed)?.poll();
+        expect(state).toMatchObject({ phase: 'in_stage' });
+        expect(state).not.toHaveProperty('flagSets');
+    });
+
+    it('refuses loaded spaces whose records or static words do not read', () => {
+        const c = withSpaces(ETERNAL_STAR, [SPACE_TYPE.star]);
+        expect(() => mp1Source.createSession(hooked(c, 0x80300000, () => null))?.poll()).toThrow(/1 records at 0x80300000 are unreadable/);
+        expect(() => mp1Source.createSession(hooked(c, BOARD_SPACES_PTR, () => null))?.poll()).toThrow(/RAM at 0x800d8108 is unreadable/);
+        expect(() => mp1Source.createSession(hooked(c, BOARD_SPACES_LOADED, () => null))?.poll()).toThrow(/RAM at 0x800f3290 is unreadable/);
+    });
+
     it('refuses loaded spaces with no records, as the read is wrong', () => {
         const c = withSpaces(ETERNAL_STAR, [SPACE_TYPE.star]);
         c.write(S.spaceCnt, 2, 0);
@@ -327,7 +365,9 @@ describe.runIf(SNAPSHOTS)('TAS 6114S, against its snapshots', () => {
 
     it('reads every kept frame without throwing, and no island counters in a mini-game', () => {
         expect(poll('000023')).toBeNull();
-        expect(poll('010500')).toMatchObject({ locationId: 'paddle-battle', counters: {} });
-        expect(poll('063348')).toMatchObject({ locationId: 'minigame-2a', counters: {} });
+        expect(poll('010500')).toMatchObject({ locationId: 'paddle-battle' });
+        expect(poll('010500')?.counters).toEqual({});
+        expect(poll('063348')).toMatchObject({ locationId: 'minigame-2a' });
+        expect(poll('063348')?.counters).toEqual({});
     });
 });
