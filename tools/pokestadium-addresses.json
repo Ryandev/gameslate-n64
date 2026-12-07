@@ -4,7 +4,9 @@
     "build/pokestadium-us.map"
   ],
   "includes": [
-    "variables.h"
+    "variables.h",
+    "src/memmap.h",
+    "src/29BA0.h"
   ],
   "clang": {
     "args": [
@@ -34,7 +36,9 @@
     ]
   },
   "symbols": [
-    "gCurrentGameState"
+    "gCurrentGameState",
+    "gFragments",
+    "D_800AE540"
   ],
   "constants": {
     "STATE_N64_LOGO_INTRO": "STATE_N64_LOGO_INTRO",
@@ -60,5 +64,40 @@
     "STATE_STUBBED_DEBUG": "STATE_STUBBED_DEBUG",
     "STATE_FAST_BATTLE": "STATE_FAST_BATTLE",
     "STATE_KIDS_CLUB_TITLE": "STATE_KIDS_CLUB_TITLE"
+  },
+  "sourceTypes": [
+    {
+      "file": "src/memmap.c",
+      "types": [
+        "struct MemoryMap"
+      ]
+    }
+  ],
+  "offsets": [
+    "struct MemoryMap.vaddr",
+    "Fragment.magic",
+    "unk_D_800AE540.unk_0004",
+    "unk_D_800AE540.unk_1194",
+    "unk_D_800AE540_0004.unk_002",
+    "unk_D_800AE540_0004.unk_01C",
+    "unk_D_800AE540_1194.unk_04",
+    "unk_D_800AE540_1194.unk_08",
+    "unk_func_80026268_arg0.unk_00.unk_00",
+    "unk_func_80026268_arg0.unk_02",
+    "unk_func_80026268_arg0.unk_24",
+    "unk_func_80026268_arg0.unk_26"
+  ],
+  "sizes": [
+    "struct MemoryMap",
+    "unk_D_800AE540",
+    "unk_D_800AE540_0004",
+    "unk_D_800AE540_1194",
+    "unk_func_80026268_arg0"
+  ],
+  "expectSizes": {
+    "unk_D_800AE540": "0x11F8",
+    "unk_D_800AE540_0004": "0x21C",
+    "unk_D_800AE540_1194": "0x28",
+    "unk_func_80026268_arg0": "0x54"
   }
 }

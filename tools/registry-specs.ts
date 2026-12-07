@@ -278,7 +278,7 @@ const SPECS = [
     {
         id: 'pokemon-stadium',
         title: 'Pokémon Stadium',
-        capabilities: ['location', 'chat_chips'],
+        capabilities: CAPABILITIES,
         locations: named(STADIUM_PLACES),
     },
     {

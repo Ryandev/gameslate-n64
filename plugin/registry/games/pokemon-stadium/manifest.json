@@ -5,6 +5,7 @@
   "title": "Pokémon Stadium",
   "capabilities": [
     "location",
+    "stats",
     "chat_chips"
   ],
   "locations": {

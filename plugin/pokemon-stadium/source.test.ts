@@ -11,13 +11,14 @@ const at = (gameState: number) => {
 };
 
 describe('Pokémon Stadium', () => {
-    it("follows the 5014S replay's states: the title, the main menu, area select, Gym Leader Castle", () => {
+    it("follows the 5014S replay's states: the title, the main menu, area select, Gym Leader Castle's menus", () => {
         /* the watch on gCurrentGameState changed at frames 254, 416, 569 and 768 */
         expect([2, 4, 0x10, 0x27].map(at)).toEqual([
             ['title', 'title'],
             ['menu', 'menu-select'],
             ['menu', 'area-select'],
-            ['in_stage', 'gym-leader-castle'],
+            /* the castle's own menus until a battle loads (battle.test.ts) */
+            ['menu', 'gym-leader-castle'],
         ]);
     });
 
@@ -26,17 +27,17 @@ describe('Pokémon Stadium', () => {
         [C.STATE_FAST_N64_LOGO, 'title', 'intro'],
         [C.STATE_OPTIONS, 'menu', 'options'],
         [C.STATE_GALLERY, 'in_stage', 'gallery'],
-        [C.STATE_EVENT_BATTLE, 'in_stage', 'event-battle'],
-        [C.STATE_BATTLE_FROM_EVENT, 'in_stage', 'event-battle'],
-        [C.STATE_STADIUM_MENU, 'in_stage', 'stadium'],
-        [C.STATE_FREE_BATTLE, 'in_stage', 'free-battle'],
-        [C.STATE_VS_MEWTWO, 'in_stage', 'vs-mewtwo'],
+        [C.STATE_EVENT_BATTLE, 'menu', 'event-battle'],
+        [C.STATE_BATTLE_FROM_EVENT, 'menu', 'event-battle'],
+        [C.STATE_STADIUM_MENU, 'menu', 'stadium'],
+        [C.STATE_FREE_BATTLE, 'menu', 'free-battle'],
+        [C.STATE_VS_MEWTWO, 'menu', 'vs-mewtwo'],
         [C.STATE_KIDS_CLUB, 'in_stage', 'kids-club'],
         [C.STATE_VICTORY_PALACE, 'in_stage', 'victory-palace'],
         [C.STATE_POKEMON_LAB, 'in_stage', 'pokemon-lab'],
         [C.STATE_GB_TOWER, 'in_stage', 'gb-tower'],
-        [C.STATE_BATTLE_NOW_1P, 'in_stage', 'battle-now'],
-        [C.STATE_BATTLE_NOW_2P, 'in_stage', 'battle-now'],
+        [C.STATE_BATTLE_NOW_1P, 'menu', 'battle-now'],
+        [C.STATE_BATTLE_NOW_2P, 'menu', 'battle-now'],
     ])('reads state %s as %s at %s', (gameState, phase, place) => {
         expect(at(gameState)).toEqual([phase, place]);
         /* the pack reads no item list anywhere: inventory is left out (not tracked), not "holds nothing" */

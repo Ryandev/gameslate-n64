@@ -1,12 +1,14 @@
 import type { GamePhase, GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, SYMBOLS } from './addresses.js';
+import { readBattle, type Battle, type BattlePokemon } from './battle.js';
 import type { PlaceId } from './places.js';
 
 /*
- * Pokémon Stadium, US (ROM header NPOE, version 0). A first cut: the mode the player is in, from
- * gCurrentGameState (the triage-pokestadium decomp, addresses.ts), which main's loop switches on.
- * A mode's own menus and its battles share one state, so in_stage here means "in that mode".
+ * Pokémon Stadium, US (ROM header NPOE, version 0): the mode the player is in, from
+ * gCurrentGameState (the triage-pokestadium decomp, addresses.ts), which main's loop switches on,
+ * and whether a battle is on (battle.ts). A battle mode's state covers its menus, team picking and
+ * results as well as its battles, so the battle itself is told apart by the battle overlay.
  */
 
 export const GAME_ID = 'pokemon-stadium';
@@ -24,19 +26,46 @@ export const MODES: ReadonlyMap<number, { phase: GamePhase; place: PlaceId }> = 
     [C.STATE_AREA_SELECT, { phase: 'menu', place: 'area-select' }],
     [C.STATE_OPTIONS, { phase: 'menu', place: 'options' }],
     [C.STATE_GALLERY, { phase: 'in_stage', place: 'gallery' }],
-    [C.STATE_EVENT_BATTLE, { phase: 'in_stage', place: 'event-battle' }],
-    [C.STATE_BATTLE_FROM_EVENT, { phase: 'in_stage', place: 'event-battle' }],
-    [C.STATE_STADIUM_MENU, { phase: 'in_stage', place: 'stadium' }],
-    [C.STATE_FREE_BATTLE, { phase: 'in_stage', place: 'free-battle' }],
-    [C.STATE_VS_MEWTWO, { phase: 'in_stage', place: 'vs-mewtwo' }],
+    /* a battle mode reads as its menus until its battle loads (battleState) */
+    [C.STATE_EVENT_BATTLE, { phase: 'menu', place: 'event-battle' }],
+    [C.STATE_BATTLE_FROM_EVENT, { phase: 'menu', place: 'event-battle' }],
+    [C.STATE_STADIUM_MENU, { phase: 'menu', place: 'stadium' }],
+    [C.STATE_FREE_BATTLE, { phase: 'menu', place: 'free-battle' }],
+    [C.STATE_VS_MEWTWO, { phase: 'menu', place: 'vs-mewtwo' }],
     [C.STATE_KIDS_CLUB, { phase: 'in_stage', place: 'kids-club' }],
     [C.STATE_VICTORY_PALACE, { phase: 'in_stage', place: 'victory-palace' }],
     [C.STATE_POKEMON_LAB, { phase: 'in_stage', place: 'pokemon-lab' }],
     [C.STATE_GB_TOWER, { phase: 'in_stage', place: 'gb-tower' }],
-    [C.STATE_GYM_LEADER_CASTLE, { phase: 'in_stage', place: 'gym-leader-castle' }],
-    [C.STATE_BATTLE_NOW_1P, { phase: 'in_stage', place: 'battle-now' }],
-    [C.STATE_BATTLE_NOW_2P, { phase: 'in_stage', place: 'battle-now' }],
+    [C.STATE_GYM_LEADER_CASTLE, { phase: 'menu', place: 'gym-leader-castle' }],
+    [C.STATE_BATTLE_NOW_1P, { phase: 'menu', place: 'battle-now' }],
+    [C.STATE_BATTLE_NOW_2P, { phase: 'menu', place: 'battle-now' }],
 ]);
+
+/* the states whose handlers (29BA0.c) load the battle overlay: each battle mode, and the title
+ * screen's demo battle (func_800293CC). A battle read in any other state means the read is wrong */
+const BATTLE_STATES: readonly number[] = [
+    C.STATE_TITLE_SCREEN,
+    C.STATE_BATTLE_FROM_EVENT,
+    C.STATE_STADIUM_MENU,
+    C.STATE_FREE_BATTLE,
+    C.STATE_VS_MEWTWO,
+    C.STATE_GYM_LEADER_CASTLE,
+    C.STATE_BATTLE_NOW_1P,
+    C.STATE_BATTLE_NOW_2P,
+];
+
+/** The counter prefix of each side: player 1, then the opponent (player 2 or the COM). */
+export const SIDE_PREFIXES = ['p1', 'p2'] as const;
+
+function sideCounters(prefix: string, pokemon: BattlePokemon | null): Record<string, number> {
+    if (!pokemon) return {};
+    return {
+        [`${prefix}Species`]: pokemon.species,
+        [`${prefix}Hp`]: pokemon.hp,
+        [`${prefix}MaxHp`]: pokemon.maxHp,
+        [`${prefix}Level`]: pokemon.level,
+    };
+}
 
 /* states the decomp names that a retail cart never reaches (an N64DD boot, a stubbed debug menu,
  * kiosk modes): reading one means the read is wrong. Checked in the decomp: 0x80-0x82 come only
@@ -49,20 +78,27 @@ export const UNREACHED: readonly number[] = [
     C.STATE_KIDS_CLUB_TITLE,
 ];
 
-/** gCurrentGameState in, a GameState out (pure: the tests drive it). */
-export function stadiumState(gameState: number, asOf: number): GameState {
+/** gCurrentGameState and the battle on now (or null) in, a GameState out (pure: the tests drive it). */
+export function stadiumState(gameState: number, asOf: number, battle: Battle | null = null): GameState {
     const mode = MODES.get(gameState);
     if (!mode) {
         const why = UNREACHED.includes(gameState) ? 'a state the retail game never enters' : 'not a state the decomp names';
         throw new Error(`Pokémon Stadium's gCurrentGameState is 0x${(gameState >>> 0).toString(16)}: ${why}`);
     }
+    const base = { provenance: { source: 'ram' as const, asOf }, position: null, objectives: {}, locationId: mode.place };
+    if (!battle) return { ...base, flags: { inBattle: false }, phase: mode.phase };
+    if (!BATTLE_STATES.includes(gameState)) {
+        throw new Error(`Pokémon Stadium: a battle is loaded in state 0x${gameState.toString(16)}, which never battles`);
+    }
     return {
-        provenance: { source: 'ram', asOf },
-        position: null,
-        objectives: {},
-        flags: {},
-        phase: mode.phase,
-        locationId: mode.place,
+        ...base,
+        flags: { inBattle: true },
+        /* the title screen's battle is its attract demo: still the title */
+        phase: gameState === C.STATE_TITLE_SCREEN ? mode.phase : 'in_stage',
+        counters: SIDE_PREFIXES.reduce<Record<string, number>>(
+            (all, prefix, side) => ({ ...all, ...sideCounters(prefix, battle[side] ?? null) }),
+            {},
+        ),
     };
 }
 
@@ -74,14 +110,15 @@ function readGameState(memory: GameMemory): number | null {
 export const stadiumSource: GamePlugin = {
     gameId: GAME_ID,
     stateSchemaVersion: 2,
-    capabilities: ['location', 'chat_chips'],
+    capabilities: ['location', 'stats', 'chat_chips'],
     /* found by its ROM on an emulator's command line */
     supportedBuildIds: new Map([['NPOE.0', { region: 'pokemon-stadium-us (triage-pokestadium decomp)' }]]),
     executableHints: [],
     createSession: memory => ({
         poll: () => {
             const gameState = readGameState(memory);
-            return gameState === null || gameState === BEFORE_BOOT ? null : stadiumState(gameState, Date.now());
+            if (gameState === null || gameState === BEFORE_BOOT) return null;
+            return stadiumState(gameState, Date.now(), readBattle(memory));
         },
         close: () => undefined,
     }),
