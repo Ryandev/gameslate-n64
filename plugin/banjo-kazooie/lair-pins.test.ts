@@ -5,7 +5,7 @@ import { readRom } from '../rom.js';
 import { CONSTANTS as C } from './addresses.js';
 import { US_ASSETS } from './asset-table.js';
 import { CAULDRON_MISSIONS, getRouteMission, LAIR_ROUTE_MISSIONS } from './lair-missions.js';
-import { lairPin } from './lair-pins.js';
+import { LAIR_ROUTE_ACTORS, lairPin } from './lair-pins.js';
 import { mapReader } from './map-reader.js';
 import type { CubeGrid } from './map-models.js';
 import { BK_LOCATIONS } from './maps.js';
@@ -79,6 +79,10 @@ describe('Banjo-Kazooie lair pins', () => {
             expect(pin.collectedBy).toEqual({ all: [missionDone('lair_cc-pipe-1'), missionDone('lair_cc-pipe-2')] });
             expect(pin.key).toBe('switch-cc-pipes');
         });
+        it("names both pipes' missions on its card", () => {
+            expect(pin.context).toContain(getRouteMission('cc-pipe-1').title);
+            expect(pin.context).toContain(getRouteMission('cc-pipe-2').title);
+        });
         it.each([
             [['lair_cc-pipe-1', 'lair_cc-pipe-2'], 'met'],
             [['lair_cc-pipe-1'], 'unmet'],
@@ -111,7 +115,7 @@ describe('Banjo-Kazooie lair pins', () => {
         [6, 'pair-3', 1, 3],
         [9, 'pair-4', 0, 4],
         [10, 'pair-4', 1, 4],
-    ])('pins the warp cauldron with selector %i as %s\'s cauldron %i, by its step', (selector, pair, which, number) => {
+    ])("pins the warp cauldron with selector %i as %s's step at index %i, by that step", (selector, pair, which, number) => {
         const pin = pinOf(actor(C.ACTOR_23B_WARP_CAULDRON, selector));
         const mission = CAULDRON_MISSIONS.find(m => m.id === `cauldrons_${pair}`);
         expect(pin).toMatchObject({ key: `cauldron-${selector}`, label: `Warp cauldron (pair ${number})`, category: PIN_CATEGORIES.warpCauldrons });
@@ -133,6 +137,13 @@ describe('Banjo-Kazooie lair pins', () => {
         expect(pin.collectedBy).toBeUndefined();
         expect(pin.context).toMatch(/^Not tracked: /);
         expect(pin.context).toMatch(why);
+    });
+
+    /* without the ROM: every route mission is some actor's pin, the brick wall and the floor cobweb at both selectors */
+    it('gives every lair route mission a pin from the actor table', () => {
+        const conditions = LAIR_ROUTE_ACTORS.flatMap(id => [1, 2].flatMap(selector => pinOf(actor(id, selector)).collectedBy ?? []));
+        const reached = (done: Condition) => conditions.some(c => c === done || ('all' in c && c.all.includes(done)));
+        expect(LAIR_ROUTE_MISSIONS.filter(m => !reached(m.done)).map(m => m.id)).toEqual([]);
     });
 
     it('refuses a lair actor outside the lair, and passes over any other actor', () => {

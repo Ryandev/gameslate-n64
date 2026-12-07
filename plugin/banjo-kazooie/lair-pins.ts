@@ -82,6 +82,9 @@ const SPECS: ReadonlyMap<number, (selector: number) => Spec> = new Map([
     [C.ACTOR_23E_GL_WOODEN_COFFIN_NO_LID, () => barrier('crypt-coffin', 'Crypt coffin lid', 'crypt-coffin')],
 ]);
 
+/** the lair actors pinned as switches, grates and barriers */
+export const LAIR_ROUTE_ACTORS: readonly number[] = [...SPECS.keys()];
+
 /* cauldron.c, chWarpCauldron_getFileProgressFlagIndex */
 const CAULDRON_FIRST_BIT = C.FILEPROG_49_PINK_CAULDRON_1_ACTIVE;
 
