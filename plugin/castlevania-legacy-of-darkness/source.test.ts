@@ -7,7 +7,7 @@ import { ITEM_READ_BYTES, ITEM_READ_START, ITEMS } from './items.js';
 import { cvlodPack, placeName } from './pack.js';
 import { SCENES } from './places.js';
 import { rdramMemory } from './rdram-memory.js';
-import { type CvlodRaw, cvlodSource, cvlodState, GOLD_SANITY_MAX, locationOf } from './source.js';
+import { type CvlodRaw, cvlodSource, cvlodState, GOLD_MAX, locationOf } from './source.js';
 import { console64 } from '../fake-console.js';
 
 const NO_ITEMS: Record<string, number> = Object.fromEntries(ITEMS.map(item => [item.id, 0]));
@@ -278,9 +278,9 @@ describe('Castlevania: Legacy of Darkness', () => {
         expect(cvlodPack.describeState?.(state)?.[2]).toBe(`health 90%, 21 red jewels, ${gold} gold`);
     });
 
-    it('refuses gold past the sanity bound, but not in a story scene, which sends none', () => {
-        expect(() => cvlodState(raw({ gold: GOLD_SANITY_MAX + 1 }), 0)).toThrow(/gold 1000001 is past the sanity bound/);
-        expect(cvlodState(raw({ gold: GOLD_SANITY_MAX }), 0).counters).toMatchObject({ gold: GOLD_SANITY_MAX });
+    it("refuses gold past the HUD's five digits, but not in a story scene, which sends none", () => {
+        expect(() => cvlodState(raw({ gold: GOLD_MAX + 1 }), 0)).toThrow(/gold 100000 is past the HUD's five digits/);
+        expect(cvlodState(raw({ gold: GOLD_MAX }), 0).counters).toMatchObject({ gold: GOLD_MAX });
         expect(cvlodState(raw({ map: 0x2d, gold: 0xffffffff }), 0).counters).toEqual({ character: CORNELL });
     });
 

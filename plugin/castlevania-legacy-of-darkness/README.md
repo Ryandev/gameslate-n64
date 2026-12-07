@@ -89,7 +89,7 @@ Gold, the knife and the Deck Key, which the replay never showed, were checked in
 - **Character**: Reinhardt, Carrie, Cornell or Henry, the first counter in Vitals, from the save's character byte (`0x801CAB34`), read in play only, its story scenes included (each character's intro is on the scene map 0x2C): outside play the byte holds the loaded file's character until the pick, and 0 in the attract demo. An id past the four throws. The AI gets "playing as <name>".
 - **Health**: the health bar's value, full at 10000, shown as a percentage.
 - **Red jewels**: the HUD's count.
-- **Gold**: the HUD's count (the live run).
+- **Gold**: the HUD's count (the live run); a read past 99999, the most its five digits show, throws (the game's own cap wasn't found).
 - **Sub-weapon** and **Power-up**: the HUD's box, as "None", "Knife" (the live run) or "Axe" (the replay); holy water and the cross, which no run held, show their id, and the digit in its corner (1 to 3), shown only with a sub-weapon in the box, as the HUD does.
 - **Clock**: two counters, **Hour** (0-23) and **Minute** (0-59), from the game's own clock: at 11:08 in the pause menu's header they read 11 and 8.
 - **Items**: Roast beef, Sun card, Moon card, Winch lever, and the keys Deck Key (the live run), Art Tower Key 2, Control Room Key, Clocktower Key B, D and E, each with its count (×2), from the pause menu's item table. The rest of the table isn't read: no run showed those items' names.

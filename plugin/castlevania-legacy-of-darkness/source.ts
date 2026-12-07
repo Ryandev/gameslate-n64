@@ -50,12 +50,12 @@ export const SUB_WEAPON_MAX = 4;
 export const CHARACTERS: Readonly<Record<string, string>> = { '0': 'Reinhardt', '1': 'Carrie', '2': 'Cornell', '3': 'Henry' };
 
 /*
- * A sanity bound, not the game's cap: no evidence gives one. The sister game's decomp
- * (k64ret/cv64) leaves its gold routine undecompiled, and no run has filled the HUD's count. A run
- * gathers a few thousand gold (the live run 1000 in its first 15 minutes, TAS 10360S none), so a
- * read past this is taken as a wrong address, not as gold.
+ * The most the HUD can show: it draws gold in five digits ("00000" in TAS 10360S's play frames,
+ * BizHawk's screenshots at 12000 and 15000). The game's own cap wasn't found (the
+ * sister game's decomp, k64ret/cv64, leaves its gold routine undecompiled, and no run has filled
+ * the count), so this is the HUD's bound: a read past it is a wrong address.
  */
-export const GOLD_SANITY_MAX = 1_000_000;
+export const GOLD_MAX = 99999;
 
 /* the box's corner digit runs 1 to 3; memory holds it less one (addresses.ts `powerUp`) */
 export const POWER_UP_MAX = 3;
@@ -147,7 +147,7 @@ const carried = (raw: CvlodRaw) => ITEMS.filter(item => itemCount(raw, item.id) 
 /* bound each value a stage sends by what the game can hold, so a wrong address throws */
 function checkVitals(raw: CvlodRaw): void {
     if (raw.health > HEALTH_MAX) throw new Error(`health ${raw.health} is over ${HEALTH_MAX}`);
-    if (raw.gold > GOLD_SANITY_MAX) throw new Error(`gold ${raw.gold} is past the sanity bound (${GOLD_SANITY_MAX})`);
+    if (raw.gold > GOLD_MAX) throw new Error(`gold ${raw.gold} is past the HUD's five digits (${GOLD_MAX})`);
     if (raw.subWeapon > SUB_WEAPON_MAX) throw new Error(`sub-weapon ${raw.subWeapon} is past the last (${SUB_WEAPON_MAX})`);
     /* the digit is drawn, and sent, only with a sub-weapon in the box (vitalsOf) */
     if (raw.subWeapon !== 0 && raw.powerUp >= POWER_UP_MAX) throw new Error(`power-up ${raw.powerUp} is past the box's 3`);
