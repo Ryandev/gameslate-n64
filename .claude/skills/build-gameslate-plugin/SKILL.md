@@ -799,6 +799,15 @@ the plugin repos) in the same change as the fix. The next game should not have t
   game's own steps, so a poll can land in the middle of a loop like F-Zero X's `Save_Load`. If
   the copy runs in order, read "copied, then not yet" as still loading. Throw only on a shape no
   copy leaves, such as a loaded entry after an unloaded one (2026-12-04 review).
+- **A test that fails only under load: keep its numbers, and ask what wrong input gives exactly
+  them.** Save the failing log (`> log 2>&1`), not a grep of it. Make the assertion print the
+  values it compared (the frame, the affine), not just `false`. Then work out which single slip
+  would produce those exact numbers. Conker's spawn test failed twice in full runs and once in
+  about 140 runs of its file, never on a rerun of its seed. All three were square frames, the x
+  range taken from the z range: that pinned the fault to the frame's x extent, where reruns had
+  found nothing, and the test now prints what tells the framing from its input. To repeat a run
+  "under load" on the shared machine, use `--sequence.shuffle` and loops of the one file, not busy
+  loops. Other agents wait for the load to drop before they commit (2026-12-07).
 - **Read a round's fields only once the round is up.** Mario Golf's course select runs
   `holeIndex--` and wraps the hole only at the end of the function, so a poll in the menus can see
   hole -1. Its first cut range-checked the hole on every poll, so it could throw in a menu that

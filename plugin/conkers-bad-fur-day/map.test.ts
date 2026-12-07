@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { AssetOutputSchema, LocationMetaSchema, selectMapLayer, worldToMapPoint, type AssetOutput } from '@gameslate/sdk';
+import { AssetOutputSchema, extent, LocationMetaSchema, selectMapLayer, worldToMapPoint, type AssetOutput } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readRom } from '../rom.js';
+import { PADDING } from '../topdown.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
 import { conkerExtractor, fileRead, mappedLevels } from './assets.js';
 import { displayListTriangles, modelTriangles, type ConkerTriangle, type Vec3 } from './collision.js';
@@ -914,12 +915,24 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
              * nor in shuffled test orders, under V8 tiering flags or beside 12 busy cores
              * (2026-12-06): no reader keeps state between levels, reads the clock or catches.
              * The frame also comes from the floors, walls and water, so check it against a drawing
-             * of this test's own read too.
+             * of this test's own read too. It caught a third (2026-12-07, poo-cabin, once in about
+             * 140 shuffled runs of this file; its seed passed on two reruns): the entrances matched,
+             * and the drawing's frame was square, its x range the level's z range (the affine's x
+             * and z offsets equal). The first two fit the same pattern: a square frame puts
+             * mp-heist:0 at the u 1078.5 it failed at. The cause is not found. Nothing in the plugin
+             * is known to be wrong; a JIT miscompile is one hypothesis, unproven. So the frame check
+             * prints both frames' world extents and the extent of what the drawing drew: drawn x
+             * spanning the level's x range says the points arrived right and the framing went wrong;
+             * drawn x spanning the z range says the points arrived with x already replaced by z.
              */
             const entrances = only.landmarks.filter(l => l.kind === 'entry').map(l => l.world);
             expect(entrances, `${place.slug}: the drawing's entrances against this test's read`).toEqual(lvl.spawns.map(s => [s.x, s.y, s.z]));
             const own = levelToLocation({ id: place.slug, name: place.name, level: place.id }, lvl).location.map;
-            expect([map.viewBox, only.affine], `${place.slug}: the drawing's frame against this test's read`).toEqual([own?.viewBox, own?.layers[0]?.affine]);
+            const frames = [map.viewBox, only.affine];
+            const ownFrames = [own?.viewBox, own?.layers[0]?.affine];
+            const what = `${place.slug}: the drawing's frame against this test's read`;
+            const report = () => JSON.stringify({ built: frameExtents(map.viewBox, only.affine), own: own && frameExtents(own.viewBox, own.layers[0]?.affine), drawn: drawnExtents(built.get(place.slug) ?? [], only.affine) });
+            expect(frames, JSON.stringify(frames) === JSON.stringify(ownFrames) ? what : `${what}: ${report()}`).toEqual(ownFrames);
             const floors = levelSurfaces(lvl.triangles, lvl.water, lvl.objects).filter(s => s.kind === 'floor' || s.kind === 'hazard' || s.kind === 'water');
             for (const s of lvl.spawns) {
                 const p = worldToMapPoint(only, { ...s, headingDeg: 0 });
@@ -990,6 +1003,34 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         expect(paths(floorplan.drawing)).toBeGreaterThan(paths(levelToLocation({ id: barn.slug, name: barn.name, level: barn.id }, { ...lvl, objects: [] }).drawing));
     });
 });
+
+/** The world x and z a frame spans: its viewBox inside the padding, back through its affine. */
+function frameExtents(viewBox: readonly number[], affine: readonly number[] | undefined) {
+    const [w = 0, h = 0] = viewBox;
+    const [sx = 0, , tx = 0, , sz = 0, tz = 0] = affine ?? [];
+    return { viewBox, affine, x: [(PADDING - tx) / sx, (w - PADDING - tx) / sx], z: [(PADDING - tz) / sz, (h - PADDING - tz) / sz] };
+}
+
+/** The world x and z the floorplan's paths reach, read back through the layer's affine. */
+function drawnExtents(outputs: readonly AssetOutput[], affine: readonly number[]) {
+    const floorplan = outputs.find(o => o.kind === 'floorplan');
+    if (floorplan?.kind !== 'floorplan') return null;
+    const [sx = 0, , tx = 0, , sz = 0, tz = 0] = affine;
+    const us: number[] = [];
+    const vs: number[] = [];
+    for (const path of floorplan.drawing.layers.flatMap(l => l.paths)) {
+        const numbers = (path.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+        for (let i = 0; i + 1 < numbers.length; i += 2) {
+            us.push(numbers[i] ?? 0);
+            vs.push(numbers[i + 1] ?? 0);
+        }
+    }
+    const span = (xs: number[], t: number, k: number) => {
+        const { min, max } = extent(xs, 'drawn coordinates');
+        return [(min - t) / k, (max - t) / k];
+    };
+    return us.length > 0 ? { x: span(us, tx, sx), z: span(vs, tz, sz) } : null;
+}
 
 /** How far a point is above each floor triangle under it. */
 function groundDrops(floors: readonly ConkerSurface[], s: Pick<SpawnPoint, 'x' | 'y' | 'z'>): number[] {
