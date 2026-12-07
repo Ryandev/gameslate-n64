@@ -2232,3 +2232,15 @@ the plugin repos) in the same change as the fix. The next game should not have t
   minute, and wrote stale screenshots; its snapshots landed in the movie's folder and would have
   changed counts a gated test pins. Snapshot every 30+ frames, about 20 at a time, and move a
   window's snapshots to their own folder.
+- **A level file's kinds aren't the level's.** Mario Party's boards rewrite their spaces' types
+  at runtime (`BoardSpaceTypeSet`): pins taken from the file's Star spaces missed four places the
+  star can stand (DK's board has two the file calls something else; Yoshi's two are invisible in
+  the file). Take candidates from the code that sets the state, and read the live value to show
+  the current one (gameslate-n64, 2026-12-07).
+- **One routine in C names its asm copies.** When one overlay's function is decompiled and its
+  siblings are asm, scan their ROM ranges for the same `jal` word and the immediates loaded beside
+  it (`addiu a1,zero,5`): four of Mario Party's boards share DK's star routine, which gave their
+  star tables without a disassembler. Pin the scan in a ROM-gated test (gameslate-n64, 2026-12-07).
+- **Kept snapshots can prove a new read.** Before an emulator run, read the new address in the
+  snapshots already kept and compare with their `screen.png`: Mario Party's island lives and coins
+  matched a CLEAR screen's HUD in a TAS frame kept from an earlier run (gameslate-n64, 2026-12-07).
