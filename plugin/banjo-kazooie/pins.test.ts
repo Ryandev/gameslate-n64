@@ -3,7 +3,7 @@ import { evaluate, worldToMapPoint, type GameState, type MapLandmark } from '@ga
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readRom } from '../rom.js';
 import { CONSTANTS as C } from './addresses.js';
-import { assetReader, US_ASSETS } from './asset-table.js';
+import { US_ASSETS } from './asset-table.js';
 import { bkExtractor } from './assets.js';
 import { HONEYCOMBS, JIGGIES, jiggyFlag, MUMBO_TOKEN_SET } from './collectibles.js';
 import type { BkLocation } from './map.js';
@@ -12,7 +12,7 @@ import type { CubeGrid } from './map-models.js';
 import { BK_LOCATIONS } from './maps.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { collectiblePins } from './pins.js';
-import { readSetup, SETUP_ASSET_BASE, type BkFlagNode, type BkPlacedActor, type BkSetup } from './setup.js';
+import type { BkFlagNode, BkPlacedActor, BkSetup } from './setup.js';
 
 const actor = (actorId: number, x: number, y: number, z: number): BkPlacedActor => ({ actorId, selector: 0, x, y, z });
 const flag = (n: number, x: number, z: number, radius: number): BkFlagNode => ({ flag: n, x, y: 0, z, radius, cell: [0, 0, 0] });
