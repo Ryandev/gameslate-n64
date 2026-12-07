@@ -7,7 +7,7 @@ import { ITEM_READ_BYTES, ITEM_READ_START, ITEMS } from './items.js';
 import { cvlodPack, placeName } from './pack.js';
 import { SCENES } from './places.js';
 import { rdramMemory } from './rdram-memory.js';
-import { type CvlodRaw, cvlodSource, cvlodState, locationOf } from './source.js';
+import { type CvlodRaw, cvlodSource, cvlodState, GOLD_SANITY_MAX, locationOf } from './source.js';
 import { console64 } from '../fake-console.js';
 
 const NO_ITEMS: Record<string, number> = Object.fromEntries(ITEMS.map(item => [item.id, 0]));
@@ -15,7 +15,7 @@ const NO_ITEM_COUNTS = Object.fromEntries(ITEMS.map(item => [`${item.id}-count`,
 /* the save's id for Cornell, whom TAS 10360S plays (addresses.ts `character`) */
 const CORNELL = 2;
 /* the counters every stage sends besides health and jewels, at raw()'s defaults */
-const BASE = { character: CORNELL, subWeapon: 0, hour: 8, minute: 0, ...NO_ITEM_COUNTS };
+const BASE = { character: CORNELL, gold: 0, subWeapon: 0, hour: 8, minute: 0, ...NO_ITEM_COUNTS };
 
 /* the save's event flags, none set, and its flags' low byte on Normal (addresses.ts `saveFlags`) */
 const NO_EVENT_FLAGS: readonly number[] = new Array<number>(A.eventFlagBytes).fill(0);
@@ -30,6 +30,7 @@ const raw = (over: Partial<CvlodRaw>): CvlodRaw => ({
     currentMap: over.map ?? 0x00,
     health: 10000,
     jewels: 0,
+    gold: 0,
     subWeapon: 0,
     powerUp: 0,
     hour: 8,
@@ -103,6 +104,7 @@ describe('Castlevania: Legacy of Darkness', () => {
 
     it('files the keys apart from the items', () => {
         expect(cvlodPack.catalogue.items.filter(item => item.category === 'key').map(item => item.label)).toEqual([
+            'Deck Key',
             'Clocktower Key D',
             'Art Tower Key 2',
             'Control Room Key',
@@ -188,6 +190,7 @@ describe('Castlevania: Legacy of Darkness', () => {
         ['the power-up digit', 'powerUp', /a sub-weapon has a power-up digit/],
         ['the sub-weapon', 'subWeapon', /a stage has a sub-weapon box/],
         ['the character', 'character', /a stage has its character read/],
+        ['the gold', 'gold', /a stage has health, jewels and gold/],
     ])('refuses to describe a stage without %s', (_what, drop, error) => {
         const state = cvlodState(raw({ map: 0x02, subWeapon: 4, items: { ...NO_ITEMS, 'sun-card': 1 } }), 0);
         const counters = Object.fromEntries(Object.entries(state.counters ?? {}).filter(([id]) => id !== drop));
@@ -238,6 +241,7 @@ describe('Castlevania: Legacy of Darkness', () => {
             ['sun-card', '801cab57'],
             ['moon-card', '801cab58'],
             ['winch-lever', '801cab59'],
+            ['deck-key', '801cab65'],
             ['clocktower-key-d', '801cab69'],
             ['art-tower-key-2', '801cab6b'],
             ['control-room-key', '801cab6c'],
@@ -249,6 +253,8 @@ describe('Castlevania: Legacy of Darkness', () => {
     /* TAS 10360S: an empty box to 6000; the axe with 1 (7277), 2 (15000), 3 (34796) in its corner */
     it.each([
         [0, 0, { subWeapon: 0 }, 'no sub-weapon'],
+        /* the live run (2026-12-07): the knife from 20:52:48, the power-up byte 0 */
+        [1, 0, { subWeapon: 1, powerUp: 1 }, 'sub-weapon: Knife, power-up 1 of 3'],
         [4, 0, { subWeapon: 4, powerUp: 1 }, 'sub-weapon: Axe, power-up 1 of 3'],
         [4, 1, { subWeapon: 4, powerUp: 2 }, 'sub-weapon: Axe, power-up 2 of 3'],
         [4, 2, { subWeapon: 4, powerUp: 3 }, 'sub-weapon: Axe, power-up 3 of 3'],
@@ -260,9 +266,30 @@ describe('Castlevania: Legacy of Darkness', () => {
         expect(cvlodPack.describeState?.(state)?.[3]).toBe(fact);
     });
 
-    it('names only the sub-weapons the run showed', () => {
+    it('names only the sub-weapons the runs showed', () => {
         const counter = cvlodPack.catalogue.counters.find(c => c.id === 'subWeapon');
-        expect(counter?.display).toEqual({ '0': 'None', '4': 'Axe' });
+        expect(counter?.display).toEqual({ '0': 'None', '1': 'Knife', '4': 'Axe' });
+    });
+
+    /* the live run (2026-12-07): the HUD's 0 at the start, 500 at 20:51:07, 1000 at the end */
+    it.each([0, 500, 1000])('reads %s gold as the HUD showed it, and tells the AI', gold => {
+        const state = cvlodState(raw({ map: 0x10, health: 9000, jewels: 21, gold }), 0);
+        expect(state.counters).toMatchObject({ gold });
+        expect(cvlodPack.describeState?.(state)?.[2]).toBe(`health 90%, 21 red jewels, ${gold} gold`);
+    });
+
+    it('refuses gold past the sanity bound, but not in a story scene, which sends none', () => {
+        expect(() => cvlodState(raw({ gold: GOLD_SANITY_MAX + 1 }), 0)).toThrow(/gold 1000001 is past the sanity bound/);
+        expect(cvlodState(raw({ gold: GOLD_SANITY_MAX }), 0).counters).toMatchObject({ gold: GOLD_SANITY_MAX });
+        expect(cvlodState(raw({ map: 0x2d, gold: 0xffffffff }), 0).counters).toEqual({ character: CORNELL });
+    });
+
+    /* the live run (2026-12-07): the Deck Key from 20:57:43 to the door at 21:01:37 */
+    it('reads the Deck Key as a key carried', () => {
+        const state = cvlodState(raw({ map: 0x10, items: { ...NO_ITEMS, 'deck-key': 1 } }), 0);
+        expect(state.inventory).toEqual(['deck-key']);
+        expect(state.counters).toMatchObject({ 'deck-key-count': 1 });
+        expect(cvlodPack.describeState?.(state)?.[5]).toBe('carrying Deck Key ×1');
     });
 
     it('refuses a sub-weapon past the fourth and a power-up past the box\'s 3', () => {
@@ -315,6 +342,8 @@ describe('Castlevania: Legacy of Darkness', () => {
         c.write(A.map, 1, 0x23);
         c.write(A.health, 2, 6667);
         c.write(A.jewels, 1, 59);
+        c.write(A.gold, 4, 1000);
+        c.write(A.items + 0x1e, 1, 1);
         c.write(A.currentMap, 1, 0x23);
         c.write(A.subWeapon, 2, 4);
         c.write(A.powerUp, 1, 2);
@@ -327,8 +356,8 @@ describe('Castlevania: Legacy of Darkness', () => {
         expect(cvlodSource.createSession(c.memory)?.poll()).toMatchObject({
             locationId: 'tower-of-ruins',
             position: null,
-            counters: { character: 1, health: 6667, jewels: 59, subWeapon: 4, powerUp: 3, hour: 11, minute: 8, 'sun-card-count': 2, 'moon-card-count': 1, 'clocktower-key-b-count': 1 },
-            inventory: ['sun-card', 'moon-card', 'clocktower-key-b'],
+            counters: { character: 1, health: 6667, jewels: 59, gold: 1000, subWeapon: 4, powerUp: 3, hour: 11, minute: 8, 'sun-card-count': 2, 'moon-card-count': 1, 'deck-key-count': 1, 'clocktower-key-b-count': 1 },
+            inventory: ['sun-card', 'moon-card', 'deck-key', 'clocktower-key-b'],
         });
     });
 
@@ -491,7 +520,7 @@ describe('Castlevania: Legacy of Darkness', () => {
 
     it('names each character the runs showed in the Vitals panel', () => {
         expect(cvlodPack.catalogue.counters.find(c => c.id === 'character')?.display).toEqual({ '0': 'Reinhardt', '1': 'Carrie', '2': 'Cornell', '3': 'Henry' });
-        expect(cvlodPack.catalogue.inventoryLayouts.find(l => l.id === 'vitals')).toMatchObject({ counters: ['character', 'health', 'jewels', 'subWeapon', 'powerUp'] });
+        expect(cvlodPack.catalogue.inventoryLayouts.find(l => l.id === 'vitals')).toMatchObject({ counters: ['character', 'health', 'jewels', 'gold', 'subWeapon', 'powerUp'] });
     });
 
     it('describes a stage for the AI', () => {
@@ -499,7 +528,7 @@ describe('Castlevania: Legacy of Darkness', () => {
         expect(cvlodPack.describeState?.(state)).toEqual([
             'Villa',
             'playing as Cornell',
-            'health 67%, 77 red jewels',
+            'health 67%, 77 red jewels, 0 gold',
             'no sub-weapon',
             'time of day 08:00',
             'carrying none of the items GameSlate reads',
@@ -575,6 +604,8 @@ describe.runIf(TAS)('TAS 10360S, against its snapshots', () => {
         const played = all.map(([frame, ram]) => [frame, cvlodSource.createSession(rdramMemory(ram))?.poll()] as const).filter(([, s]) => s?.phase === 'in_stage');
         expect(played.length).toBeGreaterThan(0);
         for (const [frame, state] of played) expect(state?.counters?.character, frame).toBe(CORNELL);
+        /* the run never picks gold up: the HUD showed 0 in every play frame (addresses.ts `gold`) */
+        for (const [frame, state] of played) expect(state?.counters?.gold, frame).toBe(0);
         expect([...read].filter(([, phase]) => phase === 'in_stage').map(([frame]) => frame)).toEqual(oldPlay.filter(frame => !NOT_PLAY.has(frame)));
     });
 });

@@ -44,6 +44,9 @@ const HARD = 0x40;
 /* whether the pin is hidden: the gate refuses the entry (undefined: no gate, never hidden) */
 const hidden = (gate: Condition | undefined, state: GameState) => (gate ? evaluate(gate, state) : 'unmet');
 
+/* the flag set as the live run's Deck Key was taken (addresses.ts `eventFlags`: byte 79, 0x08) */
+const DECK_KEY_FLAG = 0x27c;
+
 describe("Legacy of Darkness's spawn gate as pins", () => {
     it.each([
         { what: 'no gate bits', flags: 0x0080, character: REINHARDT, save: HARD, hidden: 'unmet' },
@@ -152,6 +155,26 @@ describe("Legacy of Darkness's reader for the pins", () => {
         c.write(A.currentMap, 1, 0x2c);
         expect(cvlodSource.createSession(c.memory)?.poll()?.flagSets).toBeUndefined();
     });
+
+    /* the live run (2026-12-07, addresses.ts `eventFlags`): the bytes it logged, as flags */
+    it.each([
+        ['a mast switch', 39, 0x0a, 0x13c, 0x13d],
+        ['the second mast switch', 39, 0x0e, 0x13d, 0x13f],
+        ['the Deck Key taken', 79, 0x08, DECK_KEY_FLAG, DECK_KEY_FLAG + 1],
+        ['the Deck Key spent at the door', 81, 0x02, 0x28e, 0x28f],
+    ])('reads %s (byte %s at %s) as flag %s set, not %s', (_what, byte, value, set, unset) => {
+        const c = console64('ND4E.0');
+        c.write(A.gameStateManager, 4, MANAGER);
+        c.write(MANAGER + GSM.state, 4, GAMEPLAY);
+        c.write(A.character, 2, CORNELL);
+        c.write(A.saveFlags, 1, NORMAL);
+        c.write(A.map, 1, 0x10);
+        c.write(A.currentMap, 1, 0x10);
+        c.write(A.eventFlags + byte, 1, value);
+        const state = cvlodSource.createSession(c.memory)?.poll();
+        expect(state && evaluate(eventFlagBit(set), state)).toBe('met');
+        expect(state && evaluate(eventFlagBit(unset), state)).toBe('unmet');
+    });
 });
 
 /* ---- against the player's own ROM and the TAS replay's snapshots, when given (map.test.ts) ---- */
@@ -210,6 +233,8 @@ describe.runIf(ROM_PATH)('the item pins on a Legacy of Darkness US ROM', () => {
         const entries = Array.from({ length: MAP_COUNT }, (_, map) => readSpawns(rom, map)).flat();
         expect(entries.filter(e => e.flags & GONE_ONCE_FLAGGED && e.variables[0] === 0)).toHaveLength(FLAGGED_WITHOUT_FLAG);
         expect(entries.filter(e => isItem(e) && e.flags & 0x20)).toHaveLength(ITEMS_AFTER_FLAG);
+        /* the live run's Deck Key came from no spawn entry: none names its flag, so no pin is it */
+        expect(entries.filter(e => e.variables.includes(DECK_KEY_FLAG))).toEqual([]);
     });
 
     it.runIf(SNAPSHOTS)("finds each pickup on its entry, the flag set after it, and the gate's refusals never spawned", () => {

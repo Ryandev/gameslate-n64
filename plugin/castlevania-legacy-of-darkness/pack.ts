@@ -6,8 +6,8 @@ import { PLACES, STAGES } from './places.js';
 import { CHARACTERS, characterName, GAME_ID, HEALTH_MAX, POWER_UP_MAX } from './source.js';
 
 /*
- * What Castlevania: Legacy of Darkness means to GameSlate: the stage, the character, health, red jewels, the
- * sub-weapon and its power-up, the clock and the items a TAS named (source.ts, items.ts). Every condition names an id this file declares.
+ * What Castlevania: Legacy of Darkness means to GameSlate: the stage, the character, health, red jewels, gold, the
+ * sub-weapon and its power-up, the clock and the items the runs named (source.ts, items.ts). Every condition names an id this file declares.
  */
 
 export function placeName(id: string): string {
@@ -16,8 +16,8 @@ export function placeName(id: string): string {
     return name;
 }
 
-/* sub-weapon ids the HUD's box showed in the TAS (addresses.ts `subWeapon`) */
-export const SUB_WEAPON_NAMES: Readonly<Record<string, string>> = { '0': 'None', '4': 'Axe' };
+/* sub-weapon ids the HUD's box showed: the axe in the TAS, the knife live (addresses.ts `subWeapon`) */
+export const SUB_WEAPON_NAMES: Readonly<Record<string, string>> = { '0': 'None', '1': 'Knife', '4': 'Axe' };
 
 /* the chip's threshold: a third of the bar */
 const LOW_HEALTH = Math.floor(HEALTH_MAX / 3);
@@ -30,9 +30,9 @@ function describeCharacter(state: GameState): string[] {
 }
 
 function describeVitals(state: GameState): string {
-    const { health, jewels } = state.counters ?? {};
-    if (health === undefined || jewels === undefined) throw new Error('a stage has health and jewels');
-    return `health ${Math.round((health / HEALTH_MAX) * 100)}%, ${jewels} red jewels`;
+    const { health, jewels, gold } = state.counters ?? {};
+    if (health === undefined || jewels === undefined || gold === undefined) throw new Error('a stage has health, jewels and gold');
+    return `health ${Math.round((health / HEALTH_MAX) * 100)}%, ${jewels} red jewels, ${gold} gold`;
 }
 
 function describeClock(state: GameState): string {
@@ -72,7 +72,8 @@ export const cvlodPack: GamePack = {
             { id: 'character', label: 'Character', display: CHARACTERS },
             { id: 'health', label: 'Health', role: 'health', max: HEALTH_MAX, format: 'percent' },
             { id: 'jewels', label: 'Red jewels' },
-            /* the run held only the axe; another sub-weapon shows its id until a run shows it */
+            { id: 'gold', label: 'Gold' },
+            /* the runs held the knife and the axe; another sub-weapon shows its id until a run shows it */
             { id: 'subWeapon', label: 'Sub-weapon', display: SUB_WEAPON_NAMES },
             { id: 'powerUp', label: 'Power-up', max: POWER_UP_MAX },
             { id: 'hour', label: 'Hour' },
@@ -81,7 +82,7 @@ export const cvlodPack: GamePack = {
         ],
         flagSets: [EVENT_FLAGS_SET, SAVE_FLAGS_SET],
         inventoryLayouts: [
-            { kind: 'counters', id: 'vitals', title: 'Vitals', counters: ['character', 'health', 'jewels', 'subWeapon', 'powerUp'], hideMissing: true },
+            { kind: 'counters', id: 'vitals', title: 'Vitals', counters: ['character', 'health', 'jewels', 'gold', 'subWeapon', 'powerUp'], hideMissing: true },
             { kind: 'counters', id: 'clock', title: 'Clock', counters: ['hour', 'minute'], hideMissing: true },
             { kind: 'slotGrid', id: 'items', title: 'Items', columns: 4, slots: ITEMS.map(item => item.id) },
         ],

@@ -8,6 +8,11 @@
  * https://almarsguides.com/retro/walkthroughs/N64/Games/CastlevaniaLegacyOfDarkness/Gameshark/
  * (read with `gameslate drive codes`); each value below was then checked against BizHawk's
  * screenshot of the frame. Hand-written: each address carries its evidence.
+ *
+ * The live run (2026-12-07): the maintainer played the US ROM on the gaming PC in RetroArch
+ * (mupen64plus-next) as Cornell, on Foggy Lake, while a debug build of the reader logged the words
+ * 0x801CAB00-0x801CABFF, the pack's counters and its event flags whenever one changed, with the
+ * time; he noted what the HUD showed against the log's times. The logs stay off the repo.
  */
 
 export const ADDRESSES = {
@@ -21,6 +26,9 @@ export const ADDRESSES = {
      * u8. The HUD's jewel count matched it at 5 (3000), 0 (9000), 50 (24000), 53 (28518), 59
      * (42000), 77 (33000) and 48 (57000); it changed in 22 of the series' steps. GameShark "Red
      * jewels" 801CAB45.
+     * Live (the PC, 2026-12-07): 0 to 5 (20:51:36) and 5 to 10 (20:52:41) at red jewel
+     * pickups, +10 at 20:53:45, 20:54:33 and 20:58:35 (to 21), and down 1 at each knife throw
+     * (`subWeapon`); the HUD read 21 while it did (20:58:35 to 20:59:24).
      */
     jewels: 0x801cab45,
     /*
@@ -66,9 +74,23 @@ export const ADDRESSES = {
      * u16, the sub-weapon in the HUD's box. 0 while the box was empty (every play snapshot from
      * 1064 to 6000), 4 with the axe's icon in it from frame 6114 (a `--watch` caught the change)
      * through 147000 (90 snapshots), back to 0 as the ending's credits clear the game (149089).
-     * The run never holds another sub-weapon, so only 0 and 4 are named (`SUB_WEAPONS`).
+     * Live (the PC, 2026-12-07): 0 to 1 at 20:52:48 as the player picked up a throwing
+     * dagger (the knife), and from then `jewels` fell by 1 at each throw (20:53:44, 20:54:18 ...
+     * 20:56:26 ...), the knife's cost. The ids match the Castlevania 64 decomp's `SubweaponID`
+     * (k64ret/cv64 `save.h`, no licence, facts only: knife 1, holy water 2, cross 3, axe 4), a
+     * lead only for 2 and 3: only 0, 1 and 4 are named (pack.ts `SUB_WEAPON_NAMES`).
      */
     subWeapon: 0x801cab3e,
+    /*
+     * u32, the gold the HUD shows (GameShark "Gold" 811CAB42 writes its low half).
+     * Live (the PC, 2026-12-07): the HUD showed 0 at the start and 500 at 20:51:07, as the word
+     * read (0x1F4, from 0); the word then read 600 (21:00:17), 900 (21:02:28) and 1000 (21:02:40),
+     * and the HUD showed 1000 at the end. In TAS 10360S it never changed (watched from frame 6000 to the end):
+     * the run never picks gold up, and the HUD read 0 in every play snapshot. The sister game's
+     * save puts a u32 `gold` right after the s16 sub-weapon (k64ret/cv64 `SaveData`, facts only),
+     * as here.
+     */
+    gold: 0x801cab40,
     /*
      * u8, the digit in the sub-weapon box's corner, less one (GameShark "Weapon power-up level
      * (0-2)" 801CAE27). The HUD read 1 while it held 0 (7277, 9000, 12000), 2 while it held 1
@@ -89,6 +111,10 @@ export const ADDRESSES = {
      *   27226, when the player used the winch.
      * - +0x04, Roast beef: 1 at 33928 in the Villa's garden, "Roast beef" on screen at 33988 and
      *   34048; held 1 in every play snapshot to 147000, 0 as the credits clear the game (149089).
+     * - +0x1E, Deck Key: live (the PC, 2026-12-07), 0 to 1 at 20:57:43 as the
+     *   maintainer picked up the Deck Key on Foggy Lake (map 0x10), its event flag 0x27C set at
+     *   20:57:44 (`eventFlags`); 0 again at 21:01:37 at a door, flag 0x28E set with it, and the
+     *   room changed to map 0x11 at 21:01:40.
      * Keys, each picked up and then spent at a door (the frames of the rise and the fall), named by
      * the text box 60-120 frames after the rise:
      * - +0x24, Art Tower Key 2: 48034 to 50764, "Art Tower Key 2" at 48094 and 48154.
@@ -145,6 +171,12 @@ export const ADDRESSES = {
      * Room Key, 74635 to 74695), 0x28A (Clocktower Key B, 101324 to 101451). Read as one u32 or
      * as bytes, only the high-bit-first order gives all five. The US ROM's spawn gate (code at
      * 0x801420A8) tests these flags for its 0x20 and 0x80 entries.
+     * Live (the PC, 2026-12-07, on Foggy Lake): byte 39 went 0x02 to 0x0A (20:55:38) and
+     * 0x0A to 0x0E (20:57:13), once at each of two mast switches (flags 0x13C, 0x13D); 0x27C (byte
+     * 79, 0x08) was set a second after the Deck Key's count rose (20:57:44), and 0x28E (byte 81,
+     * 0x02) as the key was spent at a door (21:01:37). No variable of any spawn entry in the US ROM
+     * holds 0x27C (nor 0x28E or the switches' flags), so no item pin is the Deck Key: whatever
+     * placed it isn't a spawn entry the pins read.
      */
     eventFlags: 0x801caa60,
     eventFlagBytes: 184,

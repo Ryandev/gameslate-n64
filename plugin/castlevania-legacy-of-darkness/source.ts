@@ -8,7 +8,7 @@ import { locationOf, MAP_MAX } from './places.js';
 /*
  * Castlevania: Legacy of Darkness, US (ROM header ND4E, version 0). Addresses from a TAS replay,
  * each with its evidence (addresses.ts): the game's state (play, the opening, the menus), the
- * stage, the character, health, red jewels, the player's position and facing in the room he is in,
+ * stage, the character, health, red jewels, gold, the player's position and facing in the room he is in,
  * and the save's event flags and difficulty bits the item pins read.
  */
 
@@ -40,14 +40,22 @@ const SCREENS: ReadonlyMap<number, Extract<GamePhase, 'title' | 'menu' | 'cutsce
 ]);
 
 /*
- * A sanity bound, not a known id range: the replay showed only 0 (none) and 4 (the axe). The
- * game has four sub-weapons (knife, holy water, cross, axe), so ids past 4 are taken as a wrong
- * read; which of 1-3 is which isn't known.
+ * The last sub-weapon id: the runs showed 0 (none), 1 (the knife, live) and 4 (the axe, the TAS),
+ * and the game has four sub-weapons (knife, holy water, cross, axe; the sister game's decomp
+ * numbers them 1 to 4), so an id past 4 is a wrong read. Which of 2 and 3 is which no run showed.
  */
 export const SUB_WEAPON_MAX = 4;
 
 /** The character in play, by the save's id (addresses.ts `character`); each one checked on screen. */
 export const CHARACTERS: Readonly<Record<string, string>> = { '0': 'Reinhardt', '1': 'Carrie', '2': 'Cornell', '3': 'Henry' };
+
+/*
+ * A sanity bound, not the game's cap: no evidence gives one. The sister game's decomp
+ * (k64ret/cv64) leaves its gold routine undecompiled, and no run has filled the HUD's count. A run
+ * gathers a few thousand gold (the live run 1000 in its first 15 minutes, TAS 10360S none), so a
+ * read past this is taken as a wrong address, not as gold.
+ */
+export const GOLD_SANITY_MAX = 1_000_000;
 
 /* the box's corner digit runs 1 to 3; memory holds it less one (addresses.ts `powerUp`) */
 export const POWER_UP_MAX = 3;
@@ -84,6 +92,8 @@ export interface CvlodRaw {
     currentMap: number;
     health: number;
     jewels: number;
+    /* addresses.ts `gold` */
+    gold: number;
     /* addresses.ts `subWeapon`: 0 for none */
     subWeapon: number;
     /* addresses.ts `powerUp`: the HUD's digit less one */
@@ -120,7 +130,7 @@ function positionOf(raw: CvlodRaw): Position3D | null {
 
 /* the HUD's: the corner digit is drawn only with a sub-weapon in the box */
 function vitalsOf(raw: CvlodRaw): Record<string, number> {
-    const vitals = { health: raw.health, jewels: raw.jewels, subWeapon: raw.subWeapon, hour: raw.hour, minute: raw.minute };
+    const vitals = { health: raw.health, jewels: raw.jewels, gold: raw.gold, subWeapon: raw.subWeapon, hour: raw.hour, minute: raw.minute };
     const counts = Object.fromEntries(ITEMS.map(item => [countId(item), itemCount(raw, item.id)]));
     return raw.subWeapon === 0 ? { ...vitals, ...counts } : { ...vitals, ...counts, powerUp: raw.powerUp + 1 };
 }
@@ -137,6 +147,7 @@ const carried = (raw: CvlodRaw) => ITEMS.filter(item => itemCount(raw, item.id) 
 /* bound each value a stage sends by what the game can hold, so a wrong address throws */
 function checkVitals(raw: CvlodRaw): void {
     if (raw.health > HEALTH_MAX) throw new Error(`health ${raw.health} is over ${HEALTH_MAX}`);
+    if (raw.gold > GOLD_SANITY_MAX) throw new Error(`gold ${raw.gold} is past the sanity bound (${GOLD_SANITY_MAX})`);
     if (raw.subWeapon > SUB_WEAPON_MAX) throw new Error(`sub-weapon ${raw.subWeapon} is past the last (${SUB_WEAPON_MAX})`);
     /* the digit is drawn, and sent, only with a sub-weapon in the box (vitalsOf) */
     if (raw.subWeapon !== 0 && raw.powerUp >= POWER_UP_MAX) throw new Error(`power-up ${raw.powerUp} is past the box's 3`);
@@ -239,6 +250,7 @@ function readRaw(memory: GameMemory): CvlodRaw | null {
     const currentMap = memory.read(BigInt(A.currentMap), 1);
     const health = memory.read(BigInt(A.health), 2);
     const jewels = memory.read(BigInt(A.jewels), 1);
+    const gold = memory.read(BigInt(A.gold), 4);
     const subWeapon = memory.read(BigInt(A.subWeapon), 2);
     const powerUp = memory.read(BigInt(A.powerUp), 1);
     const clock = memory.read(BigInt(A.hour), 4);
@@ -250,13 +262,14 @@ function readRaw(memory: GameMemory): CvlodRaw | null {
     if (gameState === undefined) return null;
     /* only play has a player: the opening and the demo move models of their own */
     const player = gameState === GAMEPLAY ? readPlayer(memory) : null;
-    if (!map || !currentMap || !health || !jewels || !subWeapon || !powerUp || !clock || !character || !items || !eventFlags || !saveFlags || player === undefined) return null;
+    if (!map || !currentMap || !health || !jewels || !gold || !subWeapon || !powerUp || !clock || !character || !items || !eventFlags || !saveFlags || player === undefined) return null;
     return {
         gameState,
         map: map.readUInt8(0),
         currentMap: currentMap.readUInt8(0),
         health: health.readUInt16BE(0),
         jewels: jewels.readUInt8(0),
+        gold: gold.readUInt32BE(0),
         subWeapon: subWeapon.readUInt16BE(0),
         powerUp: powerUp.readUInt8(0),
         hour: clock.readUInt16BE(0),
