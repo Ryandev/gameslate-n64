@@ -1,13 +1,13 @@
-import type { GameState, Position3D } from '@gameslate/sdk';
+import type { GamePhase, GameState, Position3D } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
-import { ADDRESSES as A, PLAYER_MODEL as PM } from './addresses.js';
+import { ADDRESSES as A, GAME_STATE_MANAGER as GSM, PLAYER_MODEL as PM } from './addresses.js';
 import { countId, ITEM_READ_BYTES, ITEM_READ_START, ITEMS } from './items.js';
 import { locationOf, MAP_MAX } from './places.js';
 
 /*
  * Castlevania: Legacy of Darkness, US (ROM header ND4E, version 0). Addresses from a TAS replay,
- * each with its evidence (addresses.ts): the title and menus, the stage, health, red jewels, and
- * the player's position and facing in the room he is in.
+ * each with its evidence (addresses.ts): the game's state (play, the opening, the menus), the
+ * stage, health, red jewels, and the player's position and facing in the room he is in.
  */
 
 export const GAME_ID = 'castlevania-legacy-of-darkness';
@@ -17,8 +17,25 @@ export { locationOf } from './places.js';
 /* the health bar is full at 10000 (addresses.ts) */
 export const HEALTH_MAX = 10000;
 
-/* addresses.ts `titleScene` holds this from the logo to the player select */
-const TITLE_SCENE = 0x2c;
+/* addresses.ts `GAME_STATE_MANAGER`: the game's state id while the player plays */
+const GAMEPLAY = 3;
+
+/*
+ * What each other state id shows (addresses.ts `GAME_STATE_MANAGER`). 6, 9 and 11 are named by
+ * the header alone; 2 has no name, so it throws like any id past these.
+ */
+const SCREENS: ReadonlyMap<number, Extract<GamePhase, 'title' | 'menu' | 'cutscene'>> = new Map([
+    [1, 'title'] /* the Konami logos */,
+    [4, 'title'] /* "Controller Pak not inserted" */,
+    [5, 'cutscene'] /* the opening, the title art at its end included */,
+    [6, 'title'] /* the title screen */,
+    [7, 'title'] /* the attract demo: the game plays itself */,
+    [8, 'title'] /* the player select */,
+    [9, 'menu'] /* options */,
+    [10, 'cutscene'] /* the ending's credits */,
+    [11, 'menu'] /* game over */,
+    [12, 'title'] /* the Expansion Pak screen */,
+]);
 
 /*
  * A sanity bound, not a known id range: the replay showed only 0 (none) and 4 (the axe). The
@@ -54,7 +71,8 @@ export interface CvlodPlayer {
 
 /** What one poll reads. */
 export interface CvlodRaw {
-    titleScene: number;
+    /* the game's state id, negated while a change to it is pending; null at boot, before the manager exists */
+    gameState: number | null;
     /* the map the game is going to (addresses.ts `map`) */
     map: number;
     /* the map the player is in */
@@ -114,18 +132,32 @@ function checkVitals(raw: CvlodRaw): void {
     if (raw.hour >= HOURS_PER_DAY || raw.minute >= MINUTES_PER_HOUR) throw new Error(`clock ${raw.hour}:${raw.minute} is no time of day`);
 }
 
+/* a screen with no stage: no vitals, no position */
+function offStage(phase: GamePhase, locationId: string, asOf: number): GameState {
+    return { phase, provenance: { source: 'ram', asOf }, locationId, position: null, objectives: {}, flags: {}, counters: {} };
+}
+
+/*
+ * The phase of a state other than play: boot (no manager yet) and a pending change load. The
+ * stage bytes move through maps in the opening and the demo too (the attract run), so they can't
+ * tell play from these.
+ */
+function screenOf(gameState: number | null): GamePhase {
+    if (gameState === null) return 'loading';
+    const id = Math.abs(gameState);
+    if (id !== GAMEPLAY && !SCREENS.has(id)) throw new Error(`game state ${gameState} is not one the game names`);
+    if (gameState < 0) return 'loading';
+    const screen = SCREENS.get(id);
+    if (screen === undefined) throw new Error(`game state ${gameState} is play, not a screen`);
+    return screen;
+}
+
 /** Raw values in, a GameState out (pure: the tests drive it). */
 export function cvlodState(raw: CvlodRaw, asOf: number): GameState {
-    if (raw.titleScene === TITLE_SCENE)
-        return {
-            phase: 'title',
-            provenance: { source: 'ram', asOf },
-            locationId: 'menus',
-            position: null,
-            objectives: {},
-            flags: {},
-            counters: {},
-        };
+    if (raw.gameState !== GAMEPLAY) {
+        const phase = screenOf(raw.gameState);
+        return offStage(phase, phase === 'cutscene' ? 'scene' : 'menus', asOf);
+    }
     const locationId = locationOf(raw.map);
     const scene = locationId === 'scene';
     /* a scene sends no vitals, so the bytes it doesn't use aren't checked */
@@ -158,6 +190,15 @@ function readPlayer(memory: GameMemory): CvlodPlayer | null | undefined {
     };
 }
 
+/* the state id, or null before the manager exists; undefined when a read fails */
+function readGameState(memory: GameMemory): number | null | undefined {
+    const pointer = memory.read(BigInt(A.gameStateManager), 4)?.readUInt32BE(0);
+    if (pointer === undefined) return undefined;
+    if (pointer === 0) return null;
+    if (pointer < RAM_START || pointer + GSM.state + 4 > RAM_END) throw new Error(`game state manager ${hex(pointer)} is outside RAM`);
+    return memory.read(BigInt(pointer + GSM.state), 4)?.readInt32BE(0);
+}
+
 function readRaw(memory: GameMemory): CvlodRaw | null {
     const map = memory.read(BigInt(A.map), 1);
     const currentMap = memory.read(BigInt(A.currentMap), 1);
@@ -167,13 +208,13 @@ function readRaw(memory: GameMemory): CvlodRaw | null {
     const powerUp = memory.read(BigInt(A.powerUp), 1);
     const clock = memory.read(BigInt(A.hour), 4);
     const items = memory.read(BigInt(ITEM_READ_START), ITEM_READ_BYTES);
-    const title = memory.read(BigInt(A.titleScene), 1)?.readUInt8(0);
-    if (title === undefined) return null;
-    /* the title sends no position, so its model (a title prop, or none) isn't read or checked */
-    const player = title === TITLE_SCENE ? null : readPlayer(memory);
+    const gameState = readGameState(memory);
+    if (gameState === undefined) return null;
+    /* only play has a player: the opening and the demo move models of their own */
+    const player = gameState === GAMEPLAY ? readPlayer(memory) : null;
     if (!map || !currentMap || !health || !jewels || !subWeapon || !powerUp || !clock || !items || player === undefined) return null;
     return {
-        titleScene: title,
+        gameState,
         map: map.readUInt8(0),
         currentMap: currentMap.readUInt8(0),
         health: health.readUInt16BE(0),

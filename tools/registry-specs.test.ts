@@ -237,8 +237,8 @@ describe('tools/registry-specs.ts', () => {
         const cvlodMaps = Array.from({ length: CVLOD_MAP_MAX + 1 }, (_, map) => map);
         const cvlodRaw = { health: 0, jewels: 0, subWeapon: 0, powerUp: 0, hour: 0, minute: 0, items: Object.fromEntries(CVLOD_ITEMS.map(item => [item.id, 0])), player: null };
         expectCovers(out, cvlodSource, [
-            cvlodState({ ...cvlodRaw, titleScene: 0x2c, map: 0, currentMap: 0 }, 0).locationId,
-            ...cvlodMaps.map(map => cvlodState({ ...cvlodRaw, titleScene: 0, map, currentMap: map }, 0).locationId),
+            cvlodState({ ...cvlodRaw, gameState: 8, map: 0, currentMap: 0 }, 0).locationId,
+            ...cvlodMaps.map(map => cvlodState({ ...cvlodRaw, gameState: 3, map, currentMap: map }, 0).locationId),
         ]);
         const bhMap = { planet: 1, area: 1, stage: 1, kind: 0 };
         const bhRaw = { health: 4, healthMax: 4, bombs: 0, fire: 0, gems: 0, scoreTenths: 0, fade: 0, player: { x: 0, y: 0, z: 0, yaw: 0 }, stages: Array.from({ length: BMH_STAGE_TABLE_BYTES }, () => 0), slot: 0, goldBombs: [0, 0, 0], treasures: [0, 0, 0], treasureMode: 0 };

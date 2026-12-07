@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { AssetOutputSchema, Bytes } from '@gameslate/sdk';
-import type { GameMemory } from '@gameslate/sdk/plugin';
+import { AssetOutputSchema } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { cvlodExtractor, MAPS_WITHOUT_FLOORS, stagesWithMaps } from './assets.js';
 import { IDENTITY, listTriangles, transform, type Triangle } from './dlist.js';
 import { bandOf, floorsOf, HEADING_OFFSET_DEG, HEADING_SIGN, layerId, normalY, project, stageToLocation, VIEW } from './map.js';
+import { rdramMemory } from './rdram-memory.js';
 import { gridLists, MAP_COUNT, OVERLAY_VRAM, PIECE_ACTORS, pieceIndex, pieceMatrix, readMapOverlay, readRoomTriangles, readSpawns, type SpawnEntry } from './rooms.js';
 import { cvlodSource } from './source.js';
 import { readRom } from '../rom.js';
@@ -372,22 +372,6 @@ describe("Legacy of Darkness's asset extractor", () => {
 
 /* ---- against the player's own ROM and the TAS replay's snapshots, when given ---- */
 
-function rdramMemory(bytes: Uint8Array): GameMemory {
-    const at = (guest: number) => guest & 0x1fffffff;
-    return {
-        buildId: 'ND4E.0',
-        commandLine: [],
-        moduleBase: 0n,
-        read: (address, n) => {
-            const i = at(Number(address));
-            return i + n <= bytes.length ? new Bytes(bytes.slice(i, i + n)) : null;
-        },
-        isValidRange: (address, n) => at(Number(address)) + n <= bytes.length,
-        resolveSymbol: () => null,
-        refreshMappings: () => {},
-    };
-}
-
 /* the height of a triangle's plane over x, z, or null when x, z is outside it */
 function heightOver([a, b, c]: Triangle, x: number, z: number): number | null {
     const d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
@@ -564,7 +548,7 @@ describe.runIf(ROM_PATH)('a Legacy of Darkness US ROM', () => {
         /* the final battle's arena (MAPS_WITHOUT_FLOORS) */
         expect(undrawn).toEqual(['118025', '120000', '123000', '126000']);
         /* in a stage with no position: a room change, the next map's id set while the old room is drawn (source.ts) */
-        expect(changingRoom).toHaveLength(43);
+        expect(changingRoom).toHaveLength(41);
         expect([standing.length, above.length]).toEqual([82, 55]);
         expect(standing.length + above.length + below.length + notOver.length + undrawn.length).toBe(168);
 

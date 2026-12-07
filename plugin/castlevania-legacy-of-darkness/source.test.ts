@@ -1,8 +1,12 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { evaluate } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { ADDRESSES as A, PLAYER_MODEL as PM } from './addresses.js';
+import { ADDRESSES as A, GAME_STATE_MANAGER as GSM, PLAYER_MODEL as PM } from './addresses.js';
 import { ITEM_READ_BYTES, ITEM_READ_START, ITEMS } from './items.js';
 import { cvlodPack, placeName } from './pack.js';
+import { SCENES } from './places.js';
+import { rdramMemory } from './rdram-memory.js';
 import { type CvlodRaw, cvlodSource, cvlodState, locationOf } from './source.js';
 import { console64 } from '../fake-console.js';
 
@@ -13,7 +17,7 @@ const BASE = { subWeapon: 0, hour: 8, minute: 0, ...NO_ITEM_COUNTS };
 
 /* a poll's raw values in a room, with no player model unless given */
 const raw = (over: Partial<CvlodRaw>): CvlodRaw => ({
-    titleScene: 0,
+    gameState: GAMEPLAY,
     map: 0x00,
     currentMap: over.map ?? 0x00,
     health: 10000,
@@ -27,13 +31,31 @@ const raw = (over: Partial<CvlodRaw>): CvlodRaw => ({
     ...over,
 });
 
+/* the game's state ids (addresses.ts `GAME_STATE_MANAGER`) */
+const GAMEPLAY = 3;
+const OPENING = 5;
+const DEMO = 7;
+const PLAYER_SELECT = 8;
+const CREDITS = 10;
+
+/* a made-up place for the state manager in the fake console */
+const MANAGER = 0x80300000;
+
+/* a fake console whose state manager holds `state` */
+function consoleIn(state: number) {
+    const c = console64('ND4E.0');
+    c.write(A.gameStateManager, 4, MANAGER);
+    c.write(MANAGER + GSM.state, 4, state);
+    return c;
+}
+
 /* TAS 10360S, frame 42000: The Outer Wall, the player model's position and yaw */
 const OUTER_WALL = { x: 1133.4423828125, y: 359.1529541015625, z: 810.96435546875, yaw: 0xb873 };
 
 describe('Castlevania: Legacy of Darkness', () => {
     /* TAS 10360S, frame 28518: Castle Wall's left tower, the bar at 44%, 53 jewels on the HUD */
     it('reads the stage, health and jewels', () => {
-        expect(cvlodState(raw({ titleScene: 0, map: 0x01, health: 4445, jewels: 53 }), 0)).toEqual({
+        expect(cvlodState(raw({ map: 0x01, health: 4445, jewels: 53 }), 0)).toEqual({
             phase: 'in_stage',
             provenance: { source: 'ram', asOf: 0 },
             locationId: 'castle-wall',
@@ -96,10 +118,49 @@ describe('Castlevania: Legacy of Darkness', () => {
         expect(cvlodState(raw({ subWeapon: 0, powerUp: 3 }), 0).counters).not.toHaveProperty('powerUp');
     });
 
-    /* TAS 10360S, frame 23 (before the title byte is set at 26): every byte reads 0 */
-    it('reads the boot frames before the title as play with nothing held', () => {
-        const boot = raw({ map: 0, health: 0, hour: 0, minute: 0 });
-        expect(cvlodState(boot, 0)).toMatchObject({ phase: 'in_stage', locationId: 'forest-of-silence', inventory: [], counters: { health: 0, subWeapon: 0, hour: 0, minute: 0 } });
+    /* frame 23 of both runs: no state manager yet, and every stage byte 0 (Forest of Silence) */
+    it('reads boot, before the game has a state, as loading, not play', () => {
+        const boot = cvlodState(raw({ gameState: null, map: 0, health: 0, hour: 0, minute: 0 }), 0);
+        expect(boot).toMatchObject({ phase: 'loading', locationId: 'menus', position: null, counters: {} });
+        expect(boot).not.toHaveProperty('inventory');
+    });
+
+    /*
+     * The attract run's opening (state 5): the skeletons on map 0x2B with a model walking (made-up
+     * positions here), and the other characters' stages and Castle Keep with frozen models, one
+     * of them below the floor. The stage bytes and the title byte say play there.
+     */
+    it.each([0x2b, 0x09, 0x0c, 0x14, 0x15])('reads the opening on map %s as a cutscene, with no position or vitals', map => {
+        const state = cvlodState(raw({ gameState: OPENING, map, player: { x: 12, y: -3, z: 40, yaw: 0x1000 } }), 0);
+        expect(state).toMatchObject({ phase: 'cutscene', locationId: 'scene', position: null, counters: {} });
+        expect(cvlodPack.describeState?.(state)).toEqual(['A story scene']);
+    });
+
+    /* attract 26400: the demo's state is set while map 0 (Forest of Silence) loads into Foggy Lake */
+    it('reads the attract demo as the title, not play, even as its map loads', () => {
+        expect(cvlodState(raw({ gameState: DEMO, map: 0x00, currentMap: 0x2c }), 0)).toMatchObject({ phase: 'title', locationId: 'menus', position: null, counters: {} });
+        expect(cvlodState(raw({ gameState: DEMO, map: 0x12, player: OUTER_WALL }), 0)).toMatchObject({ phase: 'title', position: null });
+    });
+
+    /* attract 26390 and each map change inside the opening; TAS 149089 ("Fin") */
+    it.each([-DEMO, -OPENING, -GAMEPLAY])('reads a pending change to state %s as loading', pending => {
+        expect(cvlodState(raw({ gameState: pending, map: 0x00, player: OUTER_WALL }), 0)).toMatchObject({ phase: 'loading', locationId: 'menus', position: null, counters: {} });
+    });
+
+    it.each([
+        [1, 'title'],
+        [4, 'title'],
+        [PLAYER_SELECT, 'title'],
+        [9, 'menu'],
+        [CREDITS, 'cutscene'],
+        [11, 'menu'],
+        [12, 'title'],
+    ])('reads state %s as %s', (gameState, phase) => {
+        expect(cvlodState(raw({ gameState, map: 0x02 }), 0).phase).toBe(phase);
+    });
+
+    it.each([0, 2, 13, -2, -13])('refuses state %s, which the game does not name', gameState => {
+        expect(() => cvlodState(raw({ gameState }), 0)).toThrow(/not one the game names/);
     });
 
     /* hand-made stage states missing what the source always sends: describeState refuses them */
@@ -182,9 +243,9 @@ describe('Castlevania: Legacy of Darkness', () => {
         expect(placeName(id)).toBe(name);
     });
 
-    /* TAS 10360S: 0x2C from frame 26 (boot) to 1035 (player select), 0 from 1064 (Foggy Lake) on */
-    it('reads the logo, title and player select as the title, without vitals', () => {
-        const state = cvlodState(raw({ titleScene: 0x2c, map: 0x00, health: 10000, jewels: 0 }), 0);
+    /* TAS 10360S, frame 674: the player select */
+    it('reads the player select as the title, without vitals', () => {
+        const state = cvlodState(raw({ gameState: PLAYER_SELECT, map: 0x00, health: 10000, jewels: 0 }), 0);
         expect(state).toMatchObject({ phase: 'title', locationId: 'menus' });
         expect(state.counters).toEqual({});
         /* no item list is read: left out (not tracked), not "holds nothing" */
@@ -193,7 +254,7 @@ describe('Castlevania: Legacy of Darkness', () => {
     });
 
     it('reads the opening and ending scenes as cutscenes, without vitals', () => {
-        const state = cvlodState(raw({ titleScene: 0, map: 0x2d, health: 10000, jewels: 0 }), 0);
+        const state = cvlodState(raw({ map: 0x2d, health: 10000, jewels: 0 }), 0);
         expect(state).toMatchObject({ phase: 'cutscene', locationId: 'scene' });
         expect(state.counters).toEqual({});
         expect(state).not.toHaveProperty('inventory');
@@ -202,12 +263,12 @@ describe('Castlevania: Legacy of Darkness', () => {
 
     it('refuses a map id past the last stage, and health over a full bar', () => {
         expect(() => locationOf(0x2f)).toThrow(/past the last stage/);
-        expect(() => cvlodState(raw({ titleScene: 0, map: 0x00, health: 10001, jewels: 0 }), 0)).toThrow(/over 10000/);
+        expect(() => cvlodState(raw({ map: 0x00, health: 10001, jewels: 0 }), 0)).toThrow(/over 10000/);
         expect(() => placeName('dracula-castle')).toThrow(/not a Legacy of Darkness place/);
     });
 
     it('polls ND4E.0 memory at the TAS-found addresses', () => {
-        const c = console64('ND4E.0');
+        const c = consoleIn(GAMEPLAY);
         c.write(A.map, 1, 0x23);
         c.write(A.health, 2, 6667);
         c.write(A.jewels, 1, 59);
@@ -229,7 +290,7 @@ describe('Castlevania: Legacy of Darkness', () => {
 
     /* TAS 10360S, frame 33000: Villa (0x03), the model at 0x802F0A38 */
     it("polls the player's model through its pointer", () => {
-        const c = console64('ND4E.0');
+        const c = consoleIn(GAMEPLAY);
         const model = 0x802f0a38;
         c.write(A.map, 1, 0x03);
         c.write(A.currentMap, 1, 0x03);
@@ -244,7 +305,7 @@ describe('Castlevania: Legacy of Darkness', () => {
     });
 
     it('refuses a player model pointer outside RAM, below it or with the model past its end', () => {
-        const c = console64('ND4E.0');
+        const c = consoleIn(GAMEPLAY);
         c.write(A.playerModel, 4, 0x00123456);
         expect(() => cvlodSource.createSession(c.memory)?.poll()).toThrow(/outside RAM/);
         c.write(A.playerModel, 4, 0x807ffff0);
@@ -252,19 +313,39 @@ describe('Castlevania: Legacy of Darkness', () => {
     });
 
     it("polls nothing while the player's model can't be read", () => {
-        const c = console64('ND4E.0');
+        const c = consoleIn(GAMEPLAY);
         const model = 0x802f0a38;
         c.write(A.playerModel, 4, model);
         const memory = { ...c.memory, read: (address: bigint, n: number) => (address === BigInt(model) ? null : c.memory.read(address, n)) };
         expect(cvlodSource.createSession(memory)?.poll()).toBeNull();
     });
 
-    /* TAS 10360S: the title (0x2C) holds 0, then heap pointers (0x802EEA08 at frame 309), with no player */
-    it("reads the title without the player's model", () => {
+    /* TAS 10360S: the title holds 0, then heap pointers (0x802EEA08 at frame 309), with no player */
+    it("reads the title and the opening without the player's model", () => {
+        for (const state of [PLAYER_SELECT, OPENING, -GAMEPLAY]) {
+            const c = consoleIn(state);
+            c.write(A.playerModel, 4, 0x00123456);
+            expect(cvlodSource.createSession(c.memory)?.poll()?.position).toBeNull();
+        }
+    });
+
+    it('polls the state through the manager: boot without one, the opening, the demo', () => {
+        expect(cvlodSource.createSession(console64('ND4E.0').memory)?.poll()).toMatchObject({ phase: 'loading' });
+        expect(cvlodSource.createSession(consoleIn(OPENING).memory)?.poll()).toMatchObject({ phase: 'cutscene' });
+        expect(cvlodSource.createSession(consoleIn(DEMO).memory)?.poll()).toMatchObject({ phase: 'title' });
+        expect(cvlodSource.createSession(consoleIn(-OPENING).memory)?.poll()).toMatchObject({ phase: 'loading' });
+    });
+
+    it("polls nothing while the game's state can't be read", () => {
+        const c = consoleIn(GAMEPLAY);
+        const memory = { ...c.memory, read: (address: bigint, n: number) => (address === BigInt(MANAGER + GSM.state) ? null : c.memory.read(address, n)) };
+        expect(cvlodSource.createSession(memory)?.poll()).toBeNull();
+    });
+
+    it('refuses a state manager pointer outside RAM', () => {
         const c = console64('ND4E.0');
-        c.write(A.titleScene, 1, 0x2c);
-        c.write(A.playerModel, 4, 0x00123456);
-        expect(cvlodSource.createSession(c.memory)?.poll()).toMatchObject({ phase: 'title', position: null });
+        c.write(A.gameStateManager, 4, 0x00123456);
+        expect(() => cvlodSource.createSession(c.memory)?.poll()).toThrow(/manager 0x123456 is outside RAM/);
     });
 
     it("reads the player's position and facing in the room he is in", () => {
@@ -299,10 +380,11 @@ describe('Castlevania: Legacy of Darkness', () => {
         expect(cvlodState(raw({ map: 0x10, currentMap: 0x10, jewels: 5, player }), 0).position).toMatchObject({ x: -267.4999084472656, roomId: 0x10 });
     });
 
-    it('has no position without a player model, in a story scene or on the title', () => {
+    it('has no position without a player model, in a story scene, on the title or in the opening', () => {
         expect(cvlodState(raw({ map: 0x2a }), 0).position).toBeNull();
         expect(cvlodState(raw({ map: 0x2d, player: OUTER_WALL }), 0).position).toBeNull();
-        expect(cvlodState(raw({ titleScene: 0x2c, map: 0x2a, player: OUTER_WALL }), 0).position).toBeNull();
+        expect(cvlodState(raw({ gameState: PLAYER_SELECT, map: 0x2a, player: OUTER_WALL }), 0).position).toBeNull();
+        expect(cvlodState(raw({ gameState: OPENING, map: 0x2a, player: OUTER_WALL }), 0).position).toBeNull();
     });
 
     it('refuses a coordinate outside any room, and a current map past the last stage', () => {
@@ -318,17 +400,109 @@ describe('Castlevania: Legacy of Darkness', () => {
     ])('offers the healing chip at health %s: %s', (health, shown) => {
         const chip = cvlodPack.catalogue.chips.find(c => c.id === 'low-health');
         if (!chip?.when) throw new Error('the pack has a low-health chip');
-        expect(evaluate(chip.when, cvlodState(raw({ titleScene: 0, map: 0x03, health, jewels: 0 }), 0))).toBe(shown ? 'met' : 'unmet');
+        expect(evaluate(chip.when, cvlodState(raw({ map: 0x03, health, jewels: 0 }), 0))).toBe(shown ? 'met' : 'unmet');
     });
 
     it('describes a stage for the AI', () => {
-        const state = cvlodState(raw({ titleScene: 0, map: 0x03, health: 6667, jewels: 77 }), 0);
+        const state = cvlodState(raw({ map: 0x03, health: 6667, jewels: 77 }), 0);
         expect(cvlodPack.describeState?.(state)).toEqual([
             'Villa',
             'health 67%, 77 red jewels',
             'no sub-weapon',
             'time of day 08:00',
             'carrying none of the items GameSlate reads',
+        ]);
+    });
+});
+
+/*
+ * Against the snapshots, when given (nothing from them is committed): CVLOD_SNAPSHOTS=<the
+ * `gameslate drive tas` folder of TASVideos 10360S>, CVLOD_ATTRACT_SNAPSHOTS=<the folder of the
+ * attract run: the ROM left at its title with no input, 2026-12-07, frames 23 to 40000>.
+ */
+const TAS = process.env.CVLOD_SNAPSHOTS;
+const ATTRACT = process.env.CVLOD_ATTRACT_SNAPSHOTS;
+
+/* the title byte the reader read until 2026-12-07 (0x2C on the title), kept to pin the TAS's old play frames */
+const OLD_TITLE_BYTE = 0x800c616b;
+const OLD_TITLE = 0x2c;
+/* the manager's object id and its parent pointer (the recomp's object header, a lead) */
+const MANAGER_ID = 1;
+const OBJECT_PARENT = 0x14;
+
+function snapshots(dir: string): [frame: string, ram: Uint8Array][] {
+    return fs
+        .readdirSync(dir)
+        .filter(f => fs.existsSync(path.join(dir, f, 'rdram.bin')))
+        .sort()
+        .map(f => [f, new Uint8Array(fs.readFileSync(path.join(dir, f, 'rdram.bin')))]);
+}
+
+/* every snapshot's state manager is the game's: object id 1 with no parent, or none at boot */
+function expectManagers(all: [string, Uint8Array][]): void {
+    for (const [frame, ram] of all) {
+        const v = new DataView(ram.buffer);
+        const pointer = v.getUint32(A.gameStateManager & 0x1fffffff);
+        if (pointer === 0) continue;
+        expect([v.getInt16(pointer & 0x1fffffff), v.getUint32((pointer & 0x1fffffff) + OBJECT_PARENT)], frame).toEqual([MANAGER_ID, 0]);
+    }
+}
+
+const phases = (all: [string, Uint8Array][]) => all.map(([frame, ram]) => [frame, cvlodSource.createSession(rdramMemory(ram))?.poll()?.phase] as const);
+
+describe.runIf(TAS)('TAS 10360S, against its snapshots', () => {
+    /* boot, before the manager (23), and the "Fin" card, a change pending (149089): play only by the old bytes */
+    const NOT_PLAY = new Map([
+        ['000023', 'loading'],
+        ['149089', 'loading'],
+    ]);
+
+    it('reads every frame the title byte and the stage read as play as play still, bar boot and "Fin"', () => {
+        const all = snapshots(TAS ?? '');
+        expectManagers(all);
+        const read = new Map(phases(all));
+        const oldPlay = all.filter(([, ram]) => ram[OLD_TITLE_BYTE & 0x1fffffff] !== OLD_TITLE && !SCENES.has(ram[A.map & 0x1fffffff] ?? 0)).map(([frame]) => frame);
+        for (const frame of oldPlay) expect(read.get(frame), frame).toBe(NOT_PLAY.get(frame) ?? 'in_stage');
+        expect([...read].filter(([, phase]) => phase === 'in_stage').map(([frame]) => frame)).toEqual(oldPlay.filter(frame => !NOT_PLAY.has(frame)));
+    });
+});
+
+describe.runIf(ATTRACT)('the attract run, against its snapshots', () => {
+    it('reads no frame of the boot, the opening or the demo as play', () => {
+        const all = snapshots(ATTRACT ?? '');
+        expectManagers(all);
+        const read = phases(all);
+        expect(read.filter(([, phase]) => phase === 'in_stage')).toEqual([]);
+        const at = new Map(read);
+        /* the misreads the title byte gave, each from the screen */
+        expect(
+            [
+                '000023' /* boot: no manager */,
+                '013471' /* the skeletons on map 0x2B */,
+                '015000',
+                '017400',
+                '026390' /* the demo pending */,
+                '026400' /* map 0 loading into Foggy Lake */,
+                '027600' /* the demo: Cornell on Foggy Lake, the HUD up */,
+                '032400' /* the opening on map 0x09 */,
+                '033373' /* 0x0A */,
+                '036300' /* Castle Keep 0x14 */,
+                '037800' /* Castle Keep 0x15, below the floor */,
+                '040000',
+            ].map(frame => [frame, at.get(frame)]),
+        ).toEqual([
+            ['000023', 'loading'],
+            ['013471', 'cutscene'],
+            ['015000', 'cutscene'],
+            ['017400', 'cutscene'],
+            ['026390', 'loading'],
+            ['026400', 'title'],
+            ['027600', 'title'],
+            ['032400', 'cutscene'],
+            ['033373', 'cutscene'],
+            ['036300', 'cutscene'],
+            ['037800', 'cutscene'],
+            ['040000', 'cutscene'],
         ]);
     });
 });

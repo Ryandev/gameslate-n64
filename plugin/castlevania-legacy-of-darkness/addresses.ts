@@ -46,7 +46,7 @@ export const ADDRESSES = {
     currentMap: 0x801cab91,
     /*
      * u32, a pointer to the player's model (the struct the game draws him from). In the 87 play
-     * snapshots with a room in (title byte 0, `map` = `currentMap`, not a story scene) it pointed
+     * snapshots with a room in (in play, `map` = `currentMap`, not a story scene) it pointed
      * into RAM, and the model's position at `PLAYER_MODEL.position` equalled:
      * - the newest entry of the game's own 30-entry trail of the player's positions (f32 x, y, z
      *   from 0x801CAC34, next-slot index s16 at 0x801CAC32) in 78 of them. The rest are the first
@@ -112,14 +112,38 @@ export const ADDRESSES = {
     hour: 0x801cab20,
     minute: 0x801cab22,
     /*
-     * u8, 0x2C from the Konami logo through the title and player select, 0 once a game starts.
-     * Found by a search of the series for a byte constant on the title (frames 157-1035) and
-     * different through play, then watched through the whole movie (`--watch 0x800C616B:1`): it
-     * changed twice, 0 to 0x2C at frame 26 (boot) and 0x2C to 0 at 1064 (Foggy Lake's start), and
-     * held 0 through all 116 play snapshots, the ending and its scenes to frame 155092. The run
-     * never returns to the title, so a return (after a game over) isn't confirmed.
+     * u32, a pointer to the game's state manager: the object (id 1, no parent) whose s32 at
+     * `GAME_STATE_MANAGER.state` holds which of the game's states runs. A lead from the LoD
+     * recomp's symbol list (fliperama86/cvlod_recomp, GPL-3.0, facts only): its `gamestate_change`
+     * (0x8000053C) loads this pointer and stores the next state's id, negated, at +0x24, and
+     * `GameStateMgr_execute` (0x80000578) builds the state when it reads a negative id there.
+     * In every snapshot of both sets (TAS 10360S and the attract run, 400 of them) it pointed to
+     * an object with id 1 and no parent; it is 0 only at boot (frames 23 and 26 of both).
      */
-    titleScene: 0x800c616b,
+    gameStateManager: 0x800c1520,
+} as const;
+
+/*
+ * The state manager's fields. `state` is the game's state id (s32); while a change is pending it
+ * holds the next id negated. The ids are named by moisesPC/cvlod_extendedStageSelect's
+ * `gamestate.h` (MIT), each one seen below checked against BizHawk's screenshot:
+ * - 1, Konami logo: the KCEK and Konami logos (attract 1200, 29100);
+ * - 3, gameplay: every TAS snapshot from Foggy Lake's start (1064) to the end but the credits;
+ * - 4, "Controller Pak not inserted" (attract 300 to 900);
+ * - 5, the opening: the forest chase, the castle, the skeletons on map 0x2B, the story text, the
+ *   other characters' stages (maps 0x09 to 0x0C, 0x14, 0x15), and the title art at its end
+ *   (attract 2138 to 26100, and from 29400 to the run's end at 40000);
+ * - 7, the attract demo: Cornell on Foggy Lake with the HUD up (attract 26400 to 28800);
+ * - 8, the player select (TAS 674);
+ * - 10, the ending's credits (TAS 141000 to 147000);
+ * - 12, the Expansion Pak screen (attract 1352 to 2100).
+ * Pending (negative) ids showed black or fading frames between those: TAS 157, 309, 434, 788 to
+ * 1035 and 149089 ("Fin"); the attract run at each map change inside the opening (5016, 6055,
+ * 6991 ...), 26390 and 29383. 6 (the title screen) was seen only pending (TAS 309); 2, 9 (options)
+ * and 11 (game over) were never seen.
+ */
+export const GAME_STATE_MANAGER = {
+    state: 0x24,
 } as const;
 
 /* Fields of the model `playerModel` points to (TAS 10360S). */
