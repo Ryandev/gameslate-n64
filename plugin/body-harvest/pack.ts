@@ -3,6 +3,7 @@ import { CARRIED_GRID_SLOTS, CARRIED_ITEMS, carriedItemId, FUEL_REFILL, LEVEL_WE
 import { LEVEL_MISSIONS, MISSION_COUNTS, missionId } from './level-missions.js';
 import { MISSION_SETS, missionsSet, type MissionSet } from './mission-sets.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
+import { REFERENCE } from './reference.js';
 import { isLevelId, PLACES, type PlaceId } from './places.js';
 import { FUEL_GAUGE_FULL, GAME_ID, LOW_FUEL } from './source.js';
 
@@ -108,7 +109,8 @@ export const bodyHarvestPack: GamePack = {
         /* each level's, once started there (level-missions.ts) */
         missions: LEVEL_MISSIONS,
         collectibles: [],
-        reference: [],
+        /* levels, vehicles and fuel, and fighting the harvest (reference.ts) */
+        reference: REFERENCE,
         chips: [
             {
                 id: 'where-next',
