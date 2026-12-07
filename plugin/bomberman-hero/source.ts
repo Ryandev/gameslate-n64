@@ -113,7 +113,6 @@ function stageProgress(nibbles: readonly number[]): { cleared: number[]; counter
 function hudCounters(raw: BhRaw): Record<string, number> {
     if (raw.healthMax < BAR_START || raw.healthMax > BAR_LONGEST || raw.health > raw.healthMax) throw new Error(`health ${raw.health} of ${raw.healthMax} isn't a health bar`);
     if (raw.bombs + HUD_BASE > LEVEL_MAX || raw.fire + HUD_BASE > LEVEL_MAX) throw new Error(`bombs ${raw.bombs} and fire ${raw.fire} are past the HUD's ${LEVEL_MAX}`);
-    if (raw.scoreTenths > SCORE_TENTHS_MAX) throw new Error(`score ${raw.scoreTenths * SCORE_UNIT} is past the game's ${SCORE_TENTHS_MAX * SCORE_UNIT}`);
     if (raw.gems > GEMS_MAX) throw new Error(`gems ${raw.gems} are past ${GEMS_MAX}: the game takes 200 off at 200`);
     return {
         health: raw.health,
@@ -121,8 +120,15 @@ function hudCounters(raw: BhRaw): Record<string, number> {
         bombs: raw.bombs + HUD_BASE,
         fire: raw.fire + HUD_BASE,
         gems: raw.gems,
-        score: raw.scoreTenths * SCORE_UNIT,
+        ...scoreCounter(raw),
     };
+}
+
+/* the score on a stage map; on the other kinds the HUD's number is a timer (addresses.ts), left out */
+function scoreCounter(raw: BhRaw): Record<string, number> {
+    if (raw.map.kind !== MAP_KIND.stage) return {};
+    if (raw.scoreTenths < 0 || raw.scoreTenths > SCORE_TENTHS_MAX) throw new Error(`score ${raw.scoreTenths * SCORE_UNIT} is outside the game's 0 to ${SCORE_TENTHS_MAX * SCORE_UNIT}`);
+    return { score: raw.scoreTenths * SCORE_UNIT };
 }
 
 /* a fade is up over loading, the results and the planet screens; an event map runs a scene */
@@ -217,7 +223,7 @@ function readHud(memory: GameMemory): BhHud | null {
         bombs: byte(A.bombs),
         fire: byte(A.fire),
         gems: byte(A.gems),
-        scoreTenths: score.readUInt16BE(0),
+        scoreTenths: score.readInt16BE(0),
     };
 }
 

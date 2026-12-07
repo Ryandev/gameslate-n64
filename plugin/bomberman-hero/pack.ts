@@ -25,9 +25,10 @@ function describePlace(state: GameState): string {
 
 function describeHud(state: GameState): string {
     const { health, healthMax, bombs, fire, gems, score } = state.counters ?? {};
-    if ([health, healthMax, bombs, fire, gems, score].some(v => v === undefined))
+    if ([health, healthMax, bombs, fire, gems].some(v => v === undefined))
         throw new Error('Bomberman Hero in play has a full HUD');
-    return `health ${health}/${healthMax}, ${bombs} bombs, fire ${fire}, ${gems} gems, score ${score}`;
+    /* the score is left out on boss and bonus maps, where the HUD's number is a timer (source.ts) */
+    return `health ${health}/${healthMax}, ${bombs} bombs, fire ${fire}, ${gems} gems${score === undefined ? '' : `, score ${score}`}`;
 }
 
 function describeProgress(state: GameState): string {

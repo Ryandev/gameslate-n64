@@ -139,6 +139,8 @@ const CASE_LIMIT = 120;
 const GEM_CASE_BRANCHES = 3;
 /* the robot dispenser on planet 1's first stage (OBJ_E_ROBO): placed, never moving, not an enemy */
 const ROBOT_DISPENSER = 0x187;
+/* the decomp's D_801779E0 (u8): the map set-up's copy of the record's kind, which Score_Update and the timer read (addresses.ts, scoreTenths) */
+const SCORE_KIND_COPY = 0x801779e0;
 
 describe.runIf(ROM_PATH)("the player's ROM", () => {
     const rom = () => readRom(romFile(new Uint8Array(fs.readFileSync(ROM_PATH ?? ''))));
@@ -304,6 +306,7 @@ describe.runIf(ROM_PATH && SNAPSHOTS)('the enemy types in the replay', () => {
         const shown: string[] = [];
         let inPlay = 0;
         let bossFrames = 0;
+        const timerFrames: string[] = [];
         for (const frame of frames) {
             const ram = new Uint8Array(fs.readFileSync(path.join(SNAPSHOTS ?? '', frame, 'rdram.bin')));
             const view = new DataView(ram.buffer);
@@ -315,6 +318,12 @@ describe.runIf(ROM_PATH && SNAPSHOTS)('the enemy types in the replay', () => {
             const mapIndex = view.getUint32(A.mapIndex & RDRAM_MASK);
             const kind = view.getUint8((view.getUint32((A.mapRecords & RDRAM_MASK) + 4 * mapIndex) & RDRAM_MASK) + MAP_RECORD.kind);
             if (kind === MAP_KIND.boss) bossFrames++;
+            /* the camera's up is the world's in play (addresses.ts, CAMERA) */
+            expect([0, 4, 8].map(k => view.getFloat32((CAMERA.up + k) & RDRAM_MASK)), frame).toEqual([0, 1, 0]);
+            /* the game's copy of the kind (D_801779E0) reads the record's; off a stage map gScore is a timer, and no score is sent */
+            expect(view.getUint8(SCORE_KIND_COPY & RDRAM_MASK), frame).toBe(kind);
+            expect(state.counters?.score === undefined, frame).toBe(kind !== MAP_KIND.stage);
+            if (kind !== MAP_KIND.stage) timerFrames.push(frame);
             /* the source sends exactly these, and none on a boss map: this checks its wiring (types, slots, phase), not the offsets, which the counts and SEEN check */
             expect(state.enemies?.map(e => e.id), frame).toEqual(kind === MAP_KIND.boss ? undefined : live.map(o => `object-${o.slot}`));
             for (const o of live) {
@@ -326,6 +335,7 @@ describe.runIf(ROM_PATH && SNAPSHOTS)('the enemy types in the replay', () => {
             }
         }
         expect([inPlay, bossFrames]).toEqual([87, 3]);
+        expect(timerFrames).toEqual(['050000', '062500', '125000', '175000', '210000']);
         expect(counts).toEqual(SIGHTINGS);
         for (const [frame, type] of SEEN) expect(shown, `${frame} 0x${type.toString(16)}`).toContain(`${frame} 0x${type.toString(16)}`);
     });

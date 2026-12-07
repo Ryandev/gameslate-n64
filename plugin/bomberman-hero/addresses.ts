@@ -51,10 +51,16 @@ export const ADDRESSES = {
      */
     gems: 0x80165241,
     /*
-     * u16, a tenth of the HUD's score: 350 read 03500 (5000), 135 read 01350 (15000), 859 read
-     * 08590 (62500), 985 read 09850 (175000). It changed in 61 of the series' steps. Action Replay
-     * "Score" 81177608. Decomp: gScore (s16), which Score_Update (0x8006AF18) holds to 0 to
-     * SCORE_TENTHS_MAX (the HUD's 99990).
+     * s16, a tenth of the number the HUD's top right shows: 350 read 03500 (5000), 135 read 01350
+     * (15000), 859 read 08590 (62500), 985 read 09850 (175000). It changed in 61 of the series' steps.
+     * Action Replay "Score" 81177608. Decomp: gScore (s16). It is the score on stage maps (kind 0)
+     * only; elsewhere gScore is a timer (func_8006AD28): the map set-up copies the record's kind
+     * (LevelInfo.unk6, MAP_RECORD.kind) to D_801779E0, Score_Update (0x8006AF18) returns at once while
+     * that isn't 0, and kinds 1 to 3 count gScore down from 1000 (kind 5 up to 18000). 62500 and
+     * 175000 above are such frames (a boss and a bonus map). In the replay D_801779E0 (u8) read its
+     * map's kind in every frame in play (0 in 82, 1 at 50000 and 175000, 2 at 62500, 125000 and
+     * 210000), so the pack reads the kind and not the copy. On a stage map Score_Update holds it to 0
+     * to SCORE_TENTHS_MAX (the HUD's 99990).
      */
     scoreTenths: 0x80177608,
     /*
@@ -190,7 +196,7 @@ export const ADDRESSES = {
 
 /** A save slot in saveArea, and its gold bomb and treasure sets. */
 export const SAVE_SLOT = { stride: 0x78, goldBombs: 0x45, treasures: 0x48, setBytes: 3 } as const;
-/* the gems between pickups (gems) and the score's tenths (scoreTenths) */
+/* the gems between pickups (gems), and the score's tenths on a stage map (Score_Update's cap; elsewhere it is a timer) */
 export const GEMS_MAX = 199;
 export const SCORE_TENTHS_MAX = 9999;
 /* the only values the code stores in saveSlot */
@@ -253,8 +259,9 @@ export const OBJECT_TYPE = {
      * robot at the foot of the screen (10000); 0x13A WARU_R3 robots on hover boards (142500); 0x167
      * ICE_2 floating ice crystals (225000); 0x171 WDSM a blue fish in the water (115000). Left out
      * (README, Limitations): the decomp's other scoring targets, which no snapshot confirms; bosses;
-     * hazards and platforms, which aren't targets; and the robot dispenser the 0x138s come from
-     * (0x187 OBJ_E_ROBO, not a target).
+     * hazards, which don't move or weren't confirmed (0x15F OBJ_D_BOM, the skull bombs, carries the
+     * enemy marks but never left its place); platforms, which aren't targets; and the robot
+     * dispenser the 0x138s come from (0x187 OBJ_E_ROBO, not a target).
      */
     enemies: [0x6f, 0x7f, 0x88, 0x89, 0x8a, 0x8b, 0x8c, 0x94, 0x96, 0xa2, 0xb8, 0xba, 0xbc, 0xbd, 0xbe, 0xc3, 0xc4, 0xc5, 0xc8, 0xd4, 0x122, 0x136, 0x138, 0x13a, 0x167, 0x171],
 } as const;

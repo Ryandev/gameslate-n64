@@ -186,9 +186,21 @@ describe('Bomberman Hero', () => {
         });
     });
 
-    it("refuses a score past the game's cap (Score_Update holds the tenths to 9999)", () => {
+    it("refuses a score on a stage map outside the game's 0 to 9999 tenths (Score_Update's cap there)", () => {
         expect(bhState({ ...RAW, scoreTenths: 9999 }, 0).counters?.score).toBe(99990);
-        expect(() => bhState({ ...RAW, scoreTenths: 10000 }, 0)).toThrow(/past the game's 99990/);
+        expect(() => bhState({ ...RAW, scoreTenths: 10000 }, 0)).toThrow(/outside the game's 0 to 99990/);
+        expect(() => bhState({ ...RAW, scoreTenths: -1 }, 0)).toThrow(/outside the game's 0 to 99990/);
+    });
+
+    /* frames 62500 (a boss map, the HUD at 08590) and 175000 (a bonus map, 09850): gScore is a timer counting down from 1000 there */
+    it.each([
+        ['a boss map', MAP_KIND.boss],
+        ['a bonus map', MAP_KIND.bonus],
+    ])('sends no score on %s, where the number is a timer, whatever it reads', (_, kind) => {
+        const state = bhState({ ...RAW, map: { ...RAW.map, kind }, scoreTenths: 18000 }, 0);
+        expect(state.counters).not.toHaveProperty('score');
+        expect(state.counters).toMatchObject({ health: 4, gems: 26 });
+        expect(bhPack.describeState?.(state)?.[1]).toBe('health 4/4, 3 bombs, fire 2, 26 gems');
     });
 
     it('refuses gems past 199: the pickup code takes 200 off once they reach 200', () => {
@@ -236,6 +248,12 @@ describe('Bomberman Hero', () => {
         const fading = frame15000();
         fading.write(A.fade, 1, 3);
         expect(bhSource.createSession(fading.memory)?.poll()?.phase).toBe('loading');
+    });
+
+    it('reads the score signed, as the game keeps it (s16), so a negative one is refused', () => {
+        const c = frame15000();
+        c.write(A.scoreTenths, 2, 0xffff);
+        expect(() => bhSource.createSession(c.memory)?.poll()).toThrow(/score -10 is outside/);
     });
 
     it("refuses a map index past the tables and a record pointer outside the game's data", () => {
