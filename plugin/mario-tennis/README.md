@@ -59,13 +59,13 @@ loading.
 ## Builds & Asset Extraction
 
 - **Supported Build (`NM8E.0`)**: the US N64 ROM (`sha1 999047f0…`), the one TASVideos user file 20199781441325454 was made on.
-  - **No decompilation** covers this game, so the addresses were found from TAS replays (the main repo's `.claude/rules/memory-offsets.md`, "addresses found from TAS runs"). `addresses.ts` gives each one's evidence: the frames checked and what the screen showed.
+  - Decomp search (2026-12-07): DellM-79/MarioTennisN64 (no licence, last push 2024) calls itself a decompilation but holds 14 Ghidra exports of the boot chain only: the PIF and IPL3 code and the game's own decompressor at 0x80300080, which unpacks the main code to 0x80031000. It names no game symbol, has no build and names no ROM. Ieatzcrayonz/MarioTennisRecomp (a static recompilation, GPL-3.0: facts only) is made for this ROM (its README gives the same sha1); its symbol map names libultra and numbers the game's functions, and its notes name the camera block, the unlock and save bytes, but no player, ball or score field. The two agree with the RAM anchor (`addresses.ts`): the decompressor is the boot code the game draws over, and the anchor at 0x80042F50 lies inside libultra's `osInvalICache` (0x80042F20) in the recomp's map; the other addresses are data neither names, so they stand on the replays alone. Neither names a player's position, so the addresses below were found from TAS replays (the main repo's `.claude/rules/memory-offsets.md`, "addresses found from TAS runs"). `addresses.ts` gives each one's evidence: the frames checked and what the screen showed.
   - **Leads**: the GameShark codes at almarsguides.com (URL in `addresses.ts`), read across the replays' snapshots with `gameslate drive codes`. The two phase bytes had no lead: a search of the snapshots found them.
 - **Asset Extraction**: none yet.
 
 ## Map
 
-- **Not drawn yet (`open`)**: no player or ball position is read, and no court is extracted (the main repo's `docs/maps-backlog.md`).
+- **Not drawn yet (`open`)**: no player or ball position is read, and no court is extracted (the main repo's `docs/maps-backlog.md`). Neither the decomp nor the recomp (Builds) names a position, so finding one needs a new TAS replay with snapshots at every frame of a rally.
 
 ## Vitals, Inventory, Missions & Reference
 

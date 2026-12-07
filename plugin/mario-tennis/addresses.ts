@@ -1,9 +1,9 @@
 /*
- * Mario Tennis, US (ROM header NM8E, version 0; sha1 999047f0…). No decompilation covers this game,
- * so every address was found from TAS replays (`memory-offsets.md`, "addresses found from TAS
- * runs"), on 2026-12-05 with `gameslate drive tas --emulator bizhawk` on BizHawk 2.9.1 (the
- * interpreter core and the Angrylion renderer, a copy of the movie's sync settings: its dynarec and
- * Jabo aren't in 2.x):
+ * Mario Tennis, US (ROM header NM8E, version 0; sha1 999047f0…). No decomp names these fields (the
+ * README's decomp search), so every address was found from TAS replays (`memory-offsets.md`,
+ * "addresses found from TAS runs"), on 2026-12-05 with `gameslate drive tas --emulator bizhawk` on
+ * BizHawk 2.9.1 (the interpreter core and the Angrylion renderer, a copy of the movie's sync
+ * settings: its dynarec and Jabo aren't in 2.x):
  * - TASVideos user file 20199781441325454 (BizHawk 1.9.1, the same ROM): an exhibition, Mario
  *   against Luigi, one set on frames 1500–6200, the results screen, then the title and menus.
  *   Snapshots every 100 frames from 1500 to 8300. Mario loses every point, so the replay has
@@ -19,9 +19,11 @@
 /*
  * Where the core finds the console's RAM. Mario Tennis boots a decompressor at its entry point
  * (0x80300000) and then draws over it, and over the code 4 KB in, so neither boot anchor is in RAM
- * once it runs (it never attached on the PC, 2026-12-05). The 64 bytes at ROM 0x1300 (libultra's
- * cache code) sit at 0x80042F50, exactly once, in all 171 rdram.bin snapshots of the three replays
- * above (frames 65 to 36000).
+ * once it runs (it never attached on the PC, 2026-12-05). DellM-79/MarioTennisN64's export of that
+ * decompressor (0x80300080) unpacks the main code to 0x80031000. The 64 bytes at ROM 0x1300
+ * (libultra's cache code) sit at 0x80042F50, exactly once, in all 171 rdram.bin snapshots of the
+ * three replays above (frames 65 to 36000); MarioTennisRecomp's symbol map puts them inside
+ * libultra's osInvalICache (0x80042F20, 0x74 bytes).
  */
 export const RAM_ANCHOR = { romOffset: 0x1300, ramAddress: 0x80042f50 };
 
