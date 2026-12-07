@@ -2027,4 +2027,9 @@ the plugin repos) in the same change as the fix. The next game should not have t
   with a negative `%lo`), and take the census before and after in the scratchpad (every pin's
   position from main's extractor against the new one's on the ROM), so the old numbers never
   enter a test. Read lazily, the first time a placed giver asks, so a synthetic ROM with no code
-  still builds (gameslate-n64, 2026-12-07).
+  still builds. Where one function holds several such calls (Big Boo's Haunt's three Big Boos),
+  an offset alone can slide onto a sibling and read another giver's home without any check
+  failing: commit each call's order among the function's jals to that callee, count them in the
+  ROM, and test that the order follows the cited source lines. Walk back no further than the
+  segment's start, never into a branch-likely's delay slot (it runs only when taken), and start
+  the run at any earlier branch's target inside it (gameslate-n64, 2026-12-07).

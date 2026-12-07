@@ -49,7 +49,7 @@ export const SM64_COURSES: readonly Sm64Course[] = [
     bonus(16, 'bitdw', 'Bowser in the Dark World', 1),
     bonus(17, 'bitfs', 'Bowser in the Fire Sea', 1),
     bonus(18, 'bits', 'Bowser in the Sky', 1),
-    /* bit 0 is the star in the box at the bottom, bit 1 the one for finishing in under 21 s */
+    /* bit 0 is the star in the box at the bottom, bit 1 the one for sliding down fast enough */
     bonus(19, 'pss', "The Princess's Secret Slide", 2),
     bonus(20, 'cotmc', 'Cavern of the Metal Cap', 1),
     bonus(21, 'totwc', 'Tower of the Wing Cap', 1),

@@ -41,57 +41,66 @@ export interface GivenStar {
  * cur_obj_spawn_star_at_y_offset (whose fourth argument lifts the giver, not the star's home, so
  * it isn't read). The offsets are the decomp's build's (objdump -dr of the object, the call's
  * offset less the function's); a function named here is the global the call follows when the
- * giver's own function is static (IDO's map lists globals only).
+ * giver's own function is static (IDO's map lists globals only). Where one function holds several
+ * calls, each says which it is among them (`order`, checked in the ROM) and its source line, which
+ * a test ties to that order.
  */
-const call = (name: keyof typeof S, at: number, callee: number = S.spawn_default_star): StarCall => ({ name, fn: S[name], at, callee });
+const call = (name: keyof typeof S, at: number, line: number, { callee, order = 0 }: { callee?: number; order?: number } = {}): StarCall => ({
+    name,
+    fn: S[name],
+    at,
+    callee: callee ?? S.spawn_default_star,
+    order,
+    line,
+});
 const LIFTED = S.cur_obj_spawn_star_at_y_offset;
 
 export const STAR_CALLS: ReadonlyMap<number, StarCall> = new Map([
     /* king_bobomb.inc.c:215 */
-    [S.bhvKingBobomb, call('king_bobomb_act_7', 0x8c, LIFTED)],
+    [S.bhvKingBobomb, call('king_bobomb_act_7', 0x8c, 215, { callee: LIFTED })],
     /* whomp.inc.c:249 */
-    [S.bhvWhompKingBoss, call('whomp_die', 0xb8)],
+    [S.bhvWhompKingBoss, call('whomp_die', 0xb8, 249)],
     /* unagi.inc.c:189, in the tail's loop */
-    [S.bhvUnagi, call('bhv_unagi_subobject_loop', 0x1cc)],
+    [S.bhvUnagi, call('bhv_unagi_subobject_loop', 0x1cc, 189)],
     /* treasure_chest.inc.c:169, :201 */
-    [S.bhvTreasureChestsJRB, call('bhv_treasure_chest_jrb_loop', 0xac)],
-    [S.bhvTreasureChestsDDD, call('bhv_treasure_chest_ddd_loop', 0xa8)],
+    [S.bhvTreasureChestsJRB, call('bhv_treasure_chest_jrb_loop', 0xac, 169)],
+    [S.bhvTreasureChestsDDD, call('bhv_treasure_chest_ddd_loop', 0xa8, 201)],
     /* tuxie.inc.c:89 */
-    [S.bhvTuxiesMother, call('tuxies_mother_act_1', 0x1a0, LIFTED)],
+    [S.bhvTuxiesMother, call('tuxies_mother_act_1', 0x1a0, 89, { callee: LIFTED })],
     /* racing_penguin.inc.c:153, in a static function after bhv_racing_penguin_init */
-    [S.bhvRacingPenguin, call('bhv_racing_penguin_init', 0x760, LIFTED)],
+    [S.bhvRacingPenguin, call('bhv_racing_penguin_init', 0x760, 153, { callee: LIFTED })],
     /* snowman.inc.c:221 */
-    [S.bhvSnowmansHead, call('bhv_snowmans_head_loop', 0x15c)],
+    [S.bhvSnowmansHead, call('bhv_snowmans_head_loop', 0x15c, 221)],
     /* spawn_star_exit.inc.c:8 */
-    [S.bhvCCMTouchedStarSpawn, call('bhv_ccm_touched_star_spawn_loop', 0x74)],
+    [S.bhvCCMTouchedStarSpawn, call('bhv_ccm_touched_star_spawn_loop', 0x74, 8)],
     /* boo.inc.c:575, :585, :579: three static functions after bhv_boo_loop */
-    [S.bhvGhostHuntBigBoo, call('bhv_boo_loop', 0x390)],
-    [S.bhvMerryGoRoundBooManager, call('bhv_boo_loop', 0x404)],
-    [S.bhvBalconyBigBoo, call('bhv_boo_loop', 0x3cc)],
+    [S.bhvGhostHuntBigBoo, call('bhv_boo_loop', 0x390, 575, { order: 0 })],
+    [S.bhvMerryGoRoundBooManager, call('bhv_boo_loop', 0x404, 585, { order: 2 })],
+    [S.bhvBalconyBigBoo, call('bhv_boo_loop', 0x3cc, 579, { order: 1 })],
     /* mr_i.inc.c:137 */
-    [S.bhvMrI, call('mr_i_act_3', 0x708)],
+    [S.bhvMrI, call('mr_i_act_3', 0x708, 137)],
     /* bully.inc.c:214, :212 (BULLY_STYPE_CHILL), :294 */
-    [S.bhvBigBully, call('bully_act_level_death', 0xc4)],
-    [S.bhvBigChillBully, call('bully_act_level_death', 0xa4)],
-    [S.bhvBigBullyWithMinions, call('big_bully_spawn_star', 0x38)],
+    [S.bhvBigBully, call('bully_act_level_death', 0xc4, 214, { order: 1 })],
+    [S.bhvBigChillBully, call('bully_act_level_death', 0xa4, 212, { order: 0 })],
+    [S.bhvBigBullyWithMinions, call('big_bully_spawn_star', 0x38, 294)],
     /* klepto.inc.c:367 */
-    [S.bhvKlepto, call('bhv_klepto_update', 0x1e4)],
+    [S.bhvKlepto, call('bhv_klepto_update', 0x1e4, 367)],
     /* eyerok.inc.c:122, in a static function after bhv_horizontal_grindel_update */
-    [S.bhvEyerokBoss, call('bhv_horizontal_grindel_update', 0x8c0)],
+    [S.bhvEyerokBoss, call('bhv_horizontal_grindel_update', 0x8c0, 122)],
     /* water_ring.inc.c:185 */
-    [S.bhvJetStreamRingSpawner, call('bhv_jet_stream_ring_spawner_loop', 0x6c)],
+    [S.bhvJetStreamRingSpawner, call('bhv_jet_stream_ring_spawner_loop', 0x6c, 185)],
     /* manta_ray.inc.c:117 */
-    [S.bhvMantaRay, call('bhv_manta_ray_loop', 0x74)],
+    [S.bhvMantaRay, call('bhv_manta_ray_loop', 0x74, 117)],
     /* ukiki_cage.inc.c:40 */
-    [S.bhvUkikiCage, call('bhv_ukiki_cage_star_loop', 0x124)],
+    [S.bhvUkikiCage, call('bhv_ukiki_cage_star_loop', 0x124, 40)],
     /* fire_piranha_plant.inc.c:72 */
-    [S.bhvFirePiranhaPlant, call('bhv_fire_piranha_plant_init', 0x254)],
+    [S.bhvFirePiranhaPlant, call('bhv_fire_piranha_plant_init', 0x254, 72)],
     /* wiggler.inc.c:358, in a static function after wiggler_update_segments */
-    [S.bhvWigglerHead, call('wiggler_update_segments', 0x904)],
+    [S.bhvWigglerHead, call('wiggler_update_segments', 0x904, 358)],
 ]);
 
 /* interaction.c:1852 pss_end_slide: Mario gives it himself (it sets his own oBhvParams first) */
-export const PSS_TIMED_STAR_CALL = call('pss_end_slide', 0x5c);
+export const PSS_TIMED_STAR_CALL = call('pss_end_slide', 0x5c, 1852);
 
 /* koopa.inc.c sKoopaTheQuickProperties[].starPos, a Vec3s, by race: the 2nd byte picks it
  * (bhv_koopa_init: oKoopaTheQuickRaceIndex = 2nd byte - KOOPA_BP_KOOPA_THE_QUICK_BASE) */
@@ -108,8 +117,9 @@ export interface StarHomes {
     pssTimed(): Point;
 }
 
-/** Each giver's star home, read from its code or Koopa the Quick's table in the player's ROM
- * the first time a placed giver asks (a ROM without a giver's code builds the areas without it). */
+/** Each giver's star home, read from its code or Koopa the Quick's table in the player's ROM.
+ * The read is lazy: a home is read the first time an area places its giver, so an area with no
+ * giver reads none, and a home that can't be read throws, failing that area's build. */
 export function readStarHomes(rom: Rom): StarHomes {
     const read = new Map<StarCall, Point>();
     const homeAt = (c: StarCall): Point => {

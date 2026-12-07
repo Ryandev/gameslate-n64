@@ -5,14 +5,14 @@ import { readRom } from '../rom.js';
 import { CONSTANTS as C, SYMBOLS as S } from './addresses.js';
 import { sm64Extractor } from './assets.js';
 import { gasLevelAt, readCollision, staticFloorFinder, surfaceKind, waterLevelAt, type EnvironmentRegion, type Surface, type Vec3 } from './collision.js';
-import { ACT_BITS, levelScripts, readLevel, type LevelScript } from './level-script.js';
+import { ACT_BITS, levelScripts, readLevel, type LevelScript, type Placement } from './level-script.js';
 import { MAPPED_LOCATIONS, recordsTaken, roomOf, SM64_LEVELS, takenFlag } from './levels.js';
 import { FALLBACK, HAZARD_COLOURS, shade, styleOf } from './floors.js';
 import { placeToLocation } from './map.js';
 import { lookOf, objectsLook, staticObjects } from './display-lists.js';
 import { areaPlacements, macroPlacements, solidObjectOf, solidObjects, solidObjectSurfaces, specialPlacements, SINE_TABLE } from './objects.js';
 import { areaPins } from './pins.js';
-import { areaStars, givenStars, readStarHomes } from './star-givers.js';
+import { areaStars, givenStars, readStarHomes, type StarHomes } from './star-givers.js';
 import { TAKEN_PRESETS } from './source.js';
 import { findMacroPresets, findSpecialPresets } from './special-presets.js';
 import { cannonFlag, CASTLE_STARS, courseByNum, SM64_COURSES } from './stars.js';
@@ -319,7 +319,7 @@ const BEHAVIOUR_SEGMENT = new Uint8Array(0x4000);
     const v = new DataView(BEHAVIOUR_SEGMENT.buffer);
     for (let at = 0; at < 0x300; at += 0x40) v.setUint32(at + 4, 0x08000000);
     /* bhvRedCoin's and bhvWarpPipe's scripts, which do nothing here */
-    for (const bhv of [S.bhvRedCoin, S.bhvWarpPipe]) v.setUint32((bhv & 0xffffff) + 4, 0x08000000);
+    for (const bhv of [S.bhvRedCoin, S.bhvWarpPipe, S.bhvKingBobomb]) v.setUint32((bhv & 0xffffff) + 4, 0x08000000);
     /* bhvStaticObject's: BEGIN, BREAK */
     v.setUint32((S.bhvStaticObject & 0xffffff) + 4, 0x0a000000);
     for (const at of [0x140, 0x300]) [0x00000000, 0x2a000000, 0x08000100, 0x08000000].forEach((w, i) => v.setUint32(at + i * 4, w));
@@ -401,7 +401,8 @@ type RomOptions = Partial<
         | 'loadAfterTable'
         | 'modelAfterTable'
         | 'globalScriptLoadsSegment'
-        | 'noSpecialObject',
+        | 'noSpecialObject'
+        | 'starGiver',
         boolean
     >
 >;
@@ -505,6 +506,7 @@ function syntheticRom(opts: RomOptions = {}) {
             : [
                   ...SOLID_OBJECT,
                   ...PIPE,
+                  ...(opts.starGiver ? object(0x1f, [0, 0, 0], [0, 0, 0], 0, S.bhvKingBobomb) : []),
                   /* placed in no act (no mask bit, or only bits 6 and 7, which no act tests), and one
                    * already killed: none spawns */
                   ...object(0x00, [0, 0, 0], [0, 0, 0], 0, SOLID_BEHAVIOUR),
@@ -756,6 +758,11 @@ describe('the Super Mario 64 extractor', () => {
             expect(drawn.some(([u = NaN, v = NaN]) => Math.abs(u - p.u) < 0.1 && Math.abs(v - p.v) < 0.1)).toBe(true);
         }
         expect(greens(syntheticRom({ noObjects: true }))).toEqual([]);
+    });
+
+    /* the ROM holds no code where King Bob-omb's call is: his home can't be read */
+    it("fails the area's build when a giver's star home can't be read", () => {
+        expect(() => outputsOf(syntheticRom({ starGiver: true }), 'castle-grounds')).toThrow(/king_bobomb_act_7\+0x8c/);
     });
 
     it('refuses a place whose level the ROM has no script for', () => {
@@ -1377,6 +1384,7 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         const homes = readStarHomes(rom);
         const byCourse: Record<string, Set<number>> = {};
         const misplaced: string[] = [];
+        const farFromGiver: string[] = [];
         let piranhas = 0;
         for (const l of SM64_LEVELS) {
             const script = scripts.get(l.num);
@@ -1391,6 +1399,7 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
                     ...placements.flatMap(p => (givenStars(p, homes) ?? []).map(g => ({ ...g, at: g.at ?? p.position, fromPiranha: p.behaviour === S.bhvFirePiranhaPlant }))),
                     ...areaStars(roomOf(l.num, a.index), homes).map(g => ({ ...g, fromPiranha: false })),
                 ];
+                farFromGiver.push(...homesNearerAnotherGiver(placements, homes).map(name => `${l.key} ${a.index} ${name}`));
                 for (const g of given) {
                     const slug = g.castle ? 'castle' : (courseByNum(l.course)?.slug ?? `level ${l.num}`);
                     (byCourse[slug] ??= new Set()).add(g.index + 1);
@@ -1405,6 +1414,11 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         const bits = Object.fromEntries(Object.entries(byCourse).map(([slug, ns]) => [slug, [...ns].sort().join('')]));
         expect(bits).toEqual({ bob: '12', wf: '1', jrb: '23', ccm: '1235', bbh: '1256', lll: '12', ssl: '14', ddd: '245', sl: '2', ttm: '2', thi: '136', pss: '2', castle: '12345' });
         expect([misplaced, piranhas]).toEqual([[], 5]);
+        /* three givers fly their star far from where they are placed, nearer another giver: Koopa
+         * the Quick to the race's end on the summit, by King Bob-omb; the courtyard's Big Boo and the
+         * manta ray to stars beside other givers of their areas. Every other homed giver's star is
+         * nearer its own placement than any other giver's. */
+        expect(farFromGiver).toEqual(['bbh 1 bhvGhostHuntBigBoo', 'bob 1 bhvKoopa', 'ddd 1 bhvMantaRay']);
     });
 
     /* save_file_is_cannon_unlocked reads the bit of the course being played: each closed cannon's
@@ -1432,6 +1446,20 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         expect(Buffer.from(bytes).indexOf(Buffer.from(table))).toBeGreaterThan(0);
     });
 });
+
+/**
+ * The homed givers whose star's home is no nearer one of their own placements than another homed
+ * giver's, in an area with two or more kinds of them: a call read for the wrong giver would put
+ * its star by the other. Named by behaviour.
+ */
+function homesNearerAnotherGiver(placements: readonly Placement[], homes: StarHomes): string[] {
+    const homed = placements.flatMap(p => (givenStars(p, homes) ?? []).flatMap(g => (g.at ? [{ p, at: g.at }] : [])));
+    if (new Set(homed.map(h => h.p.behaviour)).size < 2) return [];
+    const nearest = (at: readonly [number, number, number], keep: (q: Placement) => boolean) =>
+        Math.min(...homed.filter(h => keep(h.p)).map(h => Math.hypot(h.p.position[0] - at[0], h.p.position[1] - at[1], h.p.position[2] - at[2])));
+    const nameOf = (behaviour: number) => Object.entries(S).find(([, v]) => v === behaviour)?.[0] ?? behaviour.toString(16);
+    return homed.filter(({ p, at }) => nearest(at, q => q.behaviour === p.behaviour) >= nearest(at, q => q.behaviour !== p.behaviour)).map(({ p }) => nameOf(p.behaviour));
+}
 
 /* a given star hovers over its floor: the highest in the US ROM, Cool, Cool Mountain's snowman's, is 415 above */
 const GIVEN_STAR_ABOVE_FLOOR = 450;
