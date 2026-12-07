@@ -3,7 +3,7 @@ import type { AssetExtractor } from '@gameslate/sdk/plugin';
 import { STAGES } from './data.js';
 import { stageToLocation } from './map.js';
 import { geText } from './lang.js';
-import { objectiveMeta } from './objectives.js';
+import { stageObjectives } from './objectives.js';
 import { readStageSetup } from './setup.js';
 import { geFiles, readGeData, readStageTiles, type GeData } from './stan.js';
 import { peekBuildId, readRom, type Rom } from '../rom.js';
@@ -60,7 +60,7 @@ export function geExtractor(): AssetExtractor {
             const { rom, data, files, text } = load(inputs);
             const tiles = readStageTiles(rom, data, files, stage.level);
             const setup = readStageSetup(rom, data, files, stage.level, tiles);
-            const objectives = setup.objectives.map(o => objectiveMeta(stage.level, o, text(o.text)));
+            const objectives = stageObjectives(stage.level, setup.objectives, text);
             const { drawings, location } = stageToLocation({ id, name: stage.name, act: stage.part, objectives }, tiles, setup.pins);
             return [
                 ...drawings.map(({ id: drawingId, drawing }): AssetOutput => ({ kind: 'floorplan', id: drawingId, drawing })),

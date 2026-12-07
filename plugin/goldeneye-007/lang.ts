@@ -32,8 +32,10 @@ export function geText(rom: Rom, data: GeData, files: ReadonlyMap<string, { star
     };
     return id => {
         const file = bankFile(id >> BANK_SHIFT);
+        const slotAt = (id & SLOT_MASK) * 4;
+        if (slotAt + 4 > file.length) throw new Error(`text 0x${id.toString(16)} is outside its bank`);
         const view = new DataView(file.buffer, file.byteOffset, file.byteLength);
-        const offset = view.getUint32((id & SLOT_MASK) * 4);
+        const offset = view.getUint32(slotAt);
         if (offset === 0 || offset >= file.length) throw new Error(`text 0x${id.toString(16)} has no string`);
         let out = '';
         for (let i = offset; i < file.length && file[i] !== 0; i++) out += String.fromCharCode(file[i] ?? 0);

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { evaluate } from '@gameslate/sdk';
+import type { GameMemory } from '@gameslate/sdk/plugin';
 import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { geExtractor } from './assets.js';
@@ -15,8 +16,10 @@ import {
     objectiveId,
     objectiveMeta,
     objectiveReport,
+    CRITERIA_TO_COMPLETE,
     RUNTIMEBITFLAG_TAGGED,
     TAG,
+    UNTRACKED_COUNTER,
     type CriterionRead,
 } from './objectives.js';
 import { OBJECT, PROPDEF_WORDS, walkPropDefs } from './pickups.js';
@@ -55,11 +58,19 @@ describe('GoldenEye 007 objectives', () => {
             { status: C.OBJECTIVESTATUS_INCOMPLETE, difficulty: C.DIFFICULTY_SECRET },
             { status: C.OBJECTIVESTATUS_FAILED, difficulty: C.DIFFICULTY_AGENT },
         ]);
-        expect(report).toEqual({ objectives, flags });
+        expect(report).toEqual({ objectives, flags, untracked: 0 });
     });
 
-    it('leaves an objective with a status outside the enum out of both', () => {
-        expect(objectiveReport(DAM, C.DIFFICULTY_007, [{ status: 7, difficulty: 0 }])).toEqual({ objectives: {}, flags: {} });
+    it.each([
+        ['a status outside the enum', { status: 7, difficulty: 0 }],
+        ['a slot no objective was filed under', undefined],
+    ])('leaves %s out of both and counts it untracked', (_, objective) => {
+        const report = objectiveReport(DAM, C.DIFFICULTY_AGENT, [objective, { status: C.OBJECTIVESTATUS_COMPLETE, difficulty: 0 }]);
+        expect(report).toEqual({ objectives: { objective_33_1: 'complete' }, flags: { objective_33_1_complete: true }, untracked: 1 });
+    });
+
+    it('leaves an untracked objective the difficulty does not list out of the count', () => {
+        expect(objectiveReport(DAM, C.DIFFICULTY_AGENT, [{ status: 7, difficulty: C.DIFFICULTY_SECRET }]).untracked).toBe(0);
     });
 
     it.each([
@@ -138,6 +149,8 @@ describe('GoldenEye 007 objectives for the AI', () => {
         [[C.OBJECTIVESTATUS_COMPLETE, C.OBJECTIVESTATUS_INCOMPLETE, C.OBJECTIVESTATUS_FAILED], 'objectives: 1 left, 1 failed of 3'],
         [[C.OBJECTIVESTATUS_INCOMPLETE, C.OBJECTIVESTATUS_INCOMPLETE], 'objectives: 2 left of 2'],
         [[C.OBJECTIVESTATUS_FAILED], 'objectives: 0 left, 1 failed of 1'],
+        [[C.OBJECTIVESTATUS_INCOMPLETE, 7], 'objectives: 1 left of 2 (1 not tracked)'],
+        [[C.OBJECTIVESTATUS_COMPLETE, 7], 'objectives: 0 left of 2 (1 not tracked)'],
     ])('counts the open objectives (%j)', (statuses, line) => {
         const raw: GeRaw = { ...PLAYING, difficulty: C.DIFFICULTY_007, objectives: statuses.map(status => ({ status, difficulty: 0 })) };
         expect(gePack.describeState?.(geState(raw, 0))).toContain(line);
@@ -257,6 +270,38 @@ describe('GoldenEye 007 objective criteria in RAM', () => {
         expect(targetsOf(geSource.createSession(c.memory)?.poll()?.flags)).toMatchObject({ target_33_4: true });
     });
 
+    /* the console with one read refused: the one at `address` (of `bytes`, when given: the
+     * alarm's record also starts the propdef list, which the visit reads in chunks) */
+    const refusing = (memory: GameMemory, [address, bytes]: [number, number?]): GameMemory => ({
+        ...memory,
+        read: (where, n) => (where === BigInt(address) && (bytes === undefined || n === bytes) ? null : memory.read(where, n)),
+    });
+
+    it.each([
+        ["a tag's id, as the visit walks the criteria", (): [number] => [tagAt + TAG.id]],
+        ["a destroy criterion's tag", (): [number] => [destroyAt + CRITERION_TAG]],
+        ["the tag's object pointer", (): [number] => [tagAt + TAG.taggedObject]],
+        /* readTarget's read: ObjectRecord up to maxdamage */
+        ['the tagged object', (): [number, number] => [alarm, OBJECT.maxdamage + 4]],
+        ["a criterion's flag", (): [number] => [photo + (CRITERION_FLAG[C.PROPDEF_OBJECTIVE_PHOTOGRAPH] ?? 0)]],
+    ])('refuses the poll when it fails to read %s', (_, read) => {
+        const c = inDam();
+        expect(geSource.createSession(c.memory)?.poll()).not.toBeNull();
+        expect(geSource.createSession(refusing(c.memory, read()))?.poll()).toBeNull();
+    });
+
+    it('reports a slot no objective was filed under as untracked, under no id', () => {
+        const c = inDam();
+        const entry = 0x80500000;
+        c.write(S.objective_count, 4, 1);
+        c.write(S.objective_ptrs + 4, 4, entry);
+        c.write(S.objectiveStatuses + 4, 4, C.OBJECTIVESTATUS_INCOMPLETE);
+        const state = geSource.createSession(c.memory)?.poll();
+        expect(state?.objectives).toEqual({ objective_33_1: 'incomplete' });
+        expect(state?.counters?.[UNTRACKED_COUNTER]).toBe(1);
+        expect(gePack.describeState?.(state ?? geState(PLAYING, 0))).toContain('objectives: 1 left of 2 (1 not tracked)');
+    });
+
     it("refuses the poll for a tagged object's pointer outside RAM", () => {
         const c = inDam();
         c.write(tagAt + TAG.taggedObject, 4, 0xa0310000);
@@ -281,6 +326,7 @@ describe.runIf(ROM_PATH)('the objective pins of a GoldenEye 007 US ROM', () => {
         const ex = geExtractor();
         const census: Record<string, number> = {};
         const count = (key: string) => (census[key] = (census[key] ?? 0) + 1);
+        const targetFlags: string[] = [];
         for (const stage of STAGES) {
             const level = levelFiles(data, stage.level);
             const span = files.get(level.setup);
@@ -315,27 +361,32 @@ describe.runIf(ROM_PATH)('the objective pins of a GoldenEye 007 US ROM', () => {
                 const menuIndex = objectives.indexOf(objective);
                 const flag = pin.collectedBy && 'flag' in pin.collectedBy ? pin.collectedBy.flag : '';
                 const [, lv, index] = /^target_(\d+)_(\d+)$/.exec(flag) ?? [];
+                const criteria = slots.filter(s => menuOf.get(s.index) === menuIndex && CRITERIA_TO_COMPLETE.has(s.type)).length;
+                const pinsOfObjective = targets.filter(p => p.requiresObjective === pin.requiresObjective).length;
+                const whole = criteria === 1 && pinsOfObjective === 1;
                 if (index === undefined) {
                     expect(pin.collectedBy, where).toBe(objectiveDone(stage.level, menuIndex));
-                    const shared = targets.filter(p => p.requiresObjective === pin.requiresObjective).length > 1;
-                    expect(pin.context !== undefined, where).toBe(shared);
-                    count(shared ? 'objective, shared' : 'objective, only pin');
+                    expect(pin.context !== undefined, where).toBe(!whole);
+                    count(whole ? 'objective, whole' : 'objective, shared');
                     continue;
                 }
+                expect(whole, where).toBe(false);
+                targetFlags.push(flag);
                 expect(Number(lv), where).toBe(stage.level);
                 const slot = slots[Number(index)];
                 expect(slot && CRITERIA_WITH_RECORD.has(slot.type), where).toBe(true);
                 expect(menuOf.get(Number(index)), where).toBe(menuIndex);
-                expect(targets.filter(p => p.requiresObjective === pin.requiresObjective).length, where).toBeGreaterThan(1);
                 expect(pin.context, where).toBeUndefined();
                 count(`criterion ${slot?.type}`);
             }
         }
+        /* two pins on one criterion's record would be one target drawn twice */
+        expect(new Set(targetFlags).size).toBe(targetFlags.length);
         expect(census).toEqual({
             [`criterion ${C.PROPDEF_OBJECTIVE_DESTROY_OBJECT}`]: 89,
             [`criterion ${C.PROPDEF_OBJECTIVE_DEPOSIT_OBJECT_IN_ROOM}`]: 4,
-            'objective, only pin': 27,
-            'objective, shared': 16,
+            'objective, whole': 26,
+            'objective, shared': 17,
         });
     });
 });

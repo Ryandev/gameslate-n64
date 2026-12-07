@@ -12,6 +12,7 @@ import {
     objectiveReport,
     RUNTIMEBITFLAG_TAGGED,
     TAG,
+    UNTRACKED_COUNTER,
     type CriterionRead,
     type GeObjective,
 } from './objectives.js';
@@ -52,8 +53,9 @@ export interface GeRaw {
     completed: number[] | undefined;
     /** *g_CurrentPlayer, while a solo stage runs */
     bond: GeBond | undefined;
-    /** the stage's objectives (objective_ptrs[0..objective_count]), by menu */
-    objectives: GeObjective[];
+    /** the stage's objectives (objective_ptrs[0..objective_count]), by menu; undefined for a slot
+     * no objective was filed under */
+    objectives: (GeObjective | undefined)[];
     /** the stage's characters in use (g_ChrSlots), while a solo stage runs; undefined until the
      * stage has set up its table */
     chrs: GeChr[] | undefined;
@@ -222,7 +224,10 @@ export function geState(raw: GeRaw, asOf: number): GameState {
             ...(leftHeld ? { dualWield: true } : {}),
             ...(mission ? { debrief: DEBRIEF_MENUS.has(raw.menu) } : {}),
         },
-        counters: bond ? bondCounters(bond) : {},
+        counters: {
+            ...(bond ? bondCounters(bond) : {}),
+            ...(report?.untracked ? { [UNTRACKED_COUNTER]: report.untracked } : {}),
+        },
         ...(raw.completed && !raw.demo ? { flagSets: { completed: raw.completed } } : {}),
     };
 }
@@ -336,18 +341,23 @@ function readBond(memory: GameMemory): GeBond | undefined | null {
     };
 }
 
-function readObjectives(memory: GameMemory): GeObjective[] | null {
+/* A slot no objective was filed under (a gap in the setup's menu numbers) still counts for the
+ * game (the watch lists it, the all-complete check waits on it) but names no row or pin: read as
+ * undefined, it is reported as not tracked rather than under an id nothing shows. */
+function readObjectives(memory: GameMemory): (GeObjective | undefined)[] | null {
     const count = word(memory, S.objective_count);
     const statuses = memory.read(at(S.objectiveStatuses), C.OBJECTIVES_MAX * 4);
     const pointers = memory.read(at(S.objective_ptrs), C.OBJECTIVES_MAX * 4);
     if (count === null || !statuses || !pointers) return null;
-    const out: GeObjective[] = [];
+    const out: (GeObjective | undefined)[] = [];
     for (let i = 0; i <= Math.min(count, C.OBJECTIVES_MAX - 1); i++) {
         const entry = pointers.readUInt32BE(i * 4);
-        /* get_difficulty_for_objective reads 0 for an empty slot */
-        const difficulty = inRam(entry)
-            ? memory.read(at(entry + O['struct objective_entry.difficulty']), 1)?.readInt8(0)
-            : 0;
+        if (entry === 0) {
+            out.push(undefined);
+            continue;
+        }
+        if (!inRam(entry)) return null;
+        const difficulty = memory.read(at(entry + O['struct objective_entry.difficulty']), 1)?.readInt8(0);
         if (difficulty === undefined) return null;
         out.push({ status: statuses.readInt32BE(i * 4), difficulty });
     }
@@ -483,7 +493,12 @@ function readPickup(memory: GameMemory, base: number, slot: PickupSlot): PickupR
 
 /* The pickups' records through g_CurrentSetup.propDefs (prop.c rebases it onto the loaded file),
  * and each held one's prop->parent; undefined (ending the visit) until the stage has its setup
- * and Bond his prop. */
+ * and Bond his prop.
+ * Waiting for Bond's prop also means the tags are set: a load runs reset_play_data_ptrs
+ * (g_CurrentPlayer NULL) and initBONDdataforPlayer (prop NULL) before lvlStageLoad, which runs
+ * proplvreset2 (the setup rebased, each tag's TaggedObject and RUNTIMEBITFLAG_TAGGED set) before
+ * bondviewLoadSetupIntroSection allocates the prop (boss.c, lv.c, bondview_r.c), so a destroy
+ * target isn't read as done from a tag not yet filled in. */
 function readPickups(
     memory: GameMemory,
     stageNum: number,

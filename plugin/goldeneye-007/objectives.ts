@@ -65,6 +65,16 @@ export function objectiveMeta(level: number, objective: { menu: number; minDiffi
     };
 }
 
+/** The stage's objectives as the Missions panel lists them, in the setup file's order, each under
+ * the watch's line for its text id (`text`, lang.ts on the player's ROM). */
+export function stageObjectives(
+    level: number,
+    objectives: readonly { menu: number; minDifficulty: number; text: number }[],
+    text: (id: number) => string,
+): ObjectiveMeta[] {
+    return objectives.map(o => objectiveMeta(level, o, text(o.text)));
+}
+
 const objectiveCompleteFlag = (level: number, menu: number) => `${objectiveId(level, menu)}_complete`;
 
 /* one object per objective, so a pin's collectedBy is the condition itself, not a copy */
@@ -80,6 +90,19 @@ export function objectiveDone(level: number, menu: number): Condition {
     }
     return done;
 }
+
+/** The criteria that hold an objective open until met (get_status_of_objective). Not
+ * FAIL_CONDITION, which can only fail it, nor the NULL placeholder. */
+export const CRITERIA_TO_COMPLETE: ReadonlySet<number> = new Set([
+    C.PROPDEF_OBJECTIVE_DESTROY_OBJECT,
+    C.PROPDEF_OBJECTIVE_COMPLETE_CONDITION,
+    C.PROPDEF_OBJECTIVE_COLLECT_OBJECT,
+    C.PROPDEF_OBJECTIVE_DEPOSIT_OBJECT,
+    C.PROPDEF_OBJECTIVE_PHOTOGRAPH,
+    C.PROPDEF_OBJECTIVE_ENTER_ROOM,
+    C.PROPDEF_OBJECTIVE_DEPOSIT_OBJECT_IN_ROOM,
+    C.PROPDEF_OBJECTIVE_COPY_ITEM,
+]);
 
 /** The criteria whose own record says whether their target is done. */
 export const CRITERIA_WITH_RECORD: ReadonlySet<number> = new Set([
@@ -108,23 +131,33 @@ const OBJECTIVE_STATUSES: Readonly<Record<number, GameState['objectives'][string
 };
 
 /** The objectives listed at this difficulty (`objectives` by menu), each under its id with its
- * complete flag beside it, both from the one status; one with a status outside the enum is
- * left out of both (untracked). */
+ * complete flag beside it, both from the one status. One the game counts but that can't be
+ * reported, a status outside the enum or a slot the setup names no objective for (undefined),
+ * is left out of both and counted `untracked`. */
 export function objectiveReport(
     level: number,
     difficulty: number,
-    objectives: readonly GeObjective[],
-): { objectives: GameState['objectives']; flags: Record<string, boolean> } {
+    objectives: readonly (GeObjective | undefined)[],
+): { objectives: GameState['objectives']; flags: Record<string, boolean>; untracked: number } {
     const out: GameState['objectives'] = {};
     const flags: Record<string, boolean> = {};
+    let untracked = 0;
     objectives.forEach((o, menu) => {
-        const status = OBJECTIVE_STATUSES[o.status];
-        if (o.difficulty > difficulty || !status) return;
+        /* get_difficulty_for_objective reads 0 for an empty slot: every difficulty lists it */
+        if ((o?.difficulty ?? 0) > difficulty) return;
+        const status = o && OBJECTIVE_STATUSES[o.status];
+        if (!status) {
+            untracked++;
+            return;
+        }
         out[objectiveId(level, menu)] = status;
         flags[objectiveCompleteFlag(level, menu)] = status === 'complete';
     });
-    return { objectives: out, flags };
+    return { objectives: out, flags, untracked };
 }
+
+/** The counter that says how many objectives the game counts but the report leaves out. */
+export const UNTRACKED_COUNTER = 'objectivesUntracked';
 
 /** A criterion's record as read: `flag` for one that keeps its own (photo, room, deposit), the
  * tagged object for DESTROY_OBJECT (undefined when objFindByTagId finds none). */

@@ -2,7 +2,15 @@ import type { Condition } from '@gameslate/sdk';
 import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
 import { scanSetupAiLists } from './ai.js';
 import { DIFFICULTIES, HELD_ITEMS } from './data.js';
-import { CRITERIA_WITH_RECORD, CRITERION_TAG, criterionDone, objectiveDone, objectiveId, TAG } from './objectives.js';
+import {
+    CRITERIA_TO_COMPLETE,
+    CRITERIA_WITH_RECORD,
+    CRITERION_TAG,
+    criterionDone,
+    objectiveDone,
+    objectiveId,
+    TAG,
+} from './objectives.js';
 import { OBJECT, pickupCollectedBy, PICKUP_TYPES, setUpAt, walkPropDefs } from './pickups.js';
 import { levelFiles, unpackRz, type GeData, type StanTile, type Vec3 } from './stan.js';
 import type { Rom } from '../rom.js';
@@ -277,20 +285,29 @@ interface ObjectiveTarget {
 const SHARED_STATE_CONTEXT =
     'Shows done when its whole objective is complete: the game keeps no record for this target on its own.';
 
-/* An objective's only target pin takes the objective's own condition; one of several takes its
- * criterion's record where the game keeps one, else the objective's, and says so (objectives.ts). */
-function giveTargetsDoneStates(level: number, targets: readonly ObjectiveTarget[]): void {
+/* A pin that is all its objective waits on (one criterion to complete, one pin) takes the
+ * objective's own condition. Any other takes its criterion's record where the game keeps one, else the
+ * objective's, and says so (objectives.ts). Counted by criteria, not pins: an exit, a pad that
+ * doesn't resolve or a stage flag with no hinted target emits no pin but still holds the
+ * objective open after this target is done. */
+function giveTargetsDoneStates(
+    level: number,
+    targets: readonly ObjectiveTarget[],
+    criteriaPerObjective: ReadonlyMap<number, number>,
+): void {
     const pinsPerObjective = new Map<number, number>();
     for (const t of targets) pinsPerObjective.set(t.menu, (pinsPerObjective.get(t.menu) ?? 0) + 1);
     for (const { pin, menu, criterion } of targets) {
         pin.requiresObjective = objectiveId(level, menu);
-        const several = (pinsPerObjective.get(menu) ?? 0) > 1;
-        if (several && CRITERIA_WITH_RECORD.has(criterion.type)) {
+        const whole = criteriaPerObjective.get(menu) === 1 && pinsPerObjective.get(menu) === 1;
+        if (whole) {
+            pin.collectedBy = objectiveDone(level, menu);
+        } else if (CRITERIA_WITH_RECORD.has(criterion.type)) {
             pin.collectedBy = criterionDone(level, criterion.index);
-            continue;
+        } else {
+            pin.collectedBy = objectiveDone(level, menu);
+            pin.context = SHARED_STATE_CONTEXT;
         }
-        pin.collectedBy = objectiveDone(level, menu);
-        if (several) pin.context = SHARED_STATE_CONTEXT;
     }
 }
 
@@ -360,6 +377,7 @@ export function parseSetupPins(
     let curObjMinDiff = 0;
     let objPinSeq = 0;
     const targets: ObjectiveTarget[] = [];
+    const criteriaPerObjective = new Map<number, number>();
     const emitTaggedObjective = (tagId: number, verb: string, objHidden: readonly GeDifficultyId[], criterion: Criterion) => {
         const targetIdx = objIndexByTag.get(tagId);
         const targetSlot = targetIdx !== undefined ? slots[targetIdx] : undefined;
@@ -399,6 +417,9 @@ export function parseSetupPins(
             continue;
         }
         if (curObjMenu === null) continue;
+        if (CRITERIA_TO_COMPLETE.has(slot.type)) {
+            criteriaPerObjective.set(curObjMenu, (criteriaPerObjective.get(curObjMenu) ?? 0) + 1);
+        }
         const objHidden = hiddenBelowDifficulty(curObjMinDiff);
         if (
             slot.type === C.PROPDEF_OBJECTIVE_DESTROY_OBJECT ||
@@ -457,7 +478,7 @@ export function parseSetupPins(
             if (!isExit) targets.push({ pin, menu: curObjMenu, criterion });
         }
     }
-    giveTargetsDoneStates(level, targets);
+    giveTargetsDoneStates(level, targets, criteriaPerObjective);
 
     if (!pins.some(p => p.kind === 'exit')) {
         const exitPad = aiHints.exitPads.map(id => lookupPad(id, pads, boundPads)).find(p => p !== undefined);

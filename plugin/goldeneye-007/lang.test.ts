@@ -3,12 +3,14 @@ import { SYMBOLS as S } from './addresses.js';
 import { geText } from './lang.js';
 import type { GeData } from './stan.js';
 
-/* A bank file made by hand: slot 0 empty, slot 1 a string, behind 0x1172 and one stored DEFLATE
- * block (BFINAL, BTYPE 00, LEN, NLEN) */
+/* A bank file made by hand: slot 0 empty, slot 1 a string, slot 2 an offset past the file's end,
+ * behind 0x1172 and one stored DEFLATE block (BFINAL, BTYPE 00, LEN, NLEN) */
+const SLOTS = 3;
 function bankFile(text: string): Uint8Array {
-    const body = new Uint8Array(8 + text.length + 1);
-    new DataView(body.buffer).setUint32(4, 8);
-    body.set([...text].map(ch => ch.charCodeAt(0)), 8);
+    const body = new Uint8Array(SLOTS * 4 + text.length + 1);
+    new DataView(body.buffer).setUint32(4, SLOTS * 4);
+    new DataView(body.buffer).setUint32(8, 0x10000);
+    body.set([...text].map(ch => ch.charCodeAt(0)), SLOTS * 4);
     const len = body.length;
     return new Uint8Array([0x11, 0x72, 0x01, len & 0xff, len >> 8, ~len & 0xff, (~len >> 8) & 0xff, ...body]);
 }
@@ -36,6 +38,8 @@ describe('GoldenEye 007 text', () => {
         ['an empty slot', (BANK << 10) | 0, /has no string/],
         ['bank 0, which has no file', 1, /outside LnameX_lookuptable/],
         ['a bank past the table', (45 << 10) | 1, /outside LnameX_lookuptable/],
+        ['an offset past the end of the file', (BANK << 10) | 2, /has no string/],
+        ['a slot past the offset table, and the file', (BANK << 10) | 0x3ff, /outside its bank/],
     ])('refuses %s', (_, id, message) => {
         expect(() => setup(new Map())(id)).toThrow(message);
     });

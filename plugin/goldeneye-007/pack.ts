@@ -1,6 +1,7 @@
 import type { GamePack } from '@gameslate/sdk';
 import { GAME_ID } from './source.js';
 import { DIFFICULTIES, HELD_ITEMS, STAGES } from './data.js';
+import { UNTRACKED_COUNTER } from './objectives.js';
 
 /*
  * What GoldenEye 007 means to GameSlate: Bond's health, body armour and weapon with its ammo, the
@@ -40,6 +41,7 @@ export const gePack: GamePack = {
             { id: 'armour', label: 'Body armour', role: 'armor', max: 100, format: 'percent' },
             { id: 'ammo', label: 'Magazine' },
             { id: 'ammoReserve', label: 'Ammo held' },
+            { id: UNTRACKED_COUNTER, label: 'Objectives not tracked' },
         ],
         flagSets: ['completed'],
         inventoryLayouts: [
@@ -97,6 +99,8 @@ export const gePack: GamePack = {
         const statuses = Object.values(state.objectives);
         const failed = statuses.filter(s => s === 'failed').length;
         const left = statuses.filter(s => s === 'incomplete').length;
+        const untracked = c[UNTRACKED_COUNTER] ?? 0;
+        const total = statuses.length + untracked;
         const rightName = state.equipped ? state.equipped.slice('item_'.length).replaceAll('_', ' ') : undefined;
         /* an unread inventory names no other hand */
         const otherHand = state.inventory
@@ -116,7 +120,9 @@ export const gePack: GamePack = {
             ...(heldLine ? [heldLine] : []),
             ...(c.ammo !== undefined ? [`${c.ammo} in the magazine, ${c.ammoReserve ?? '?'} held`] : []),
             ...(c.ammo === undefined && c.ammoReserve !== undefined ? [`${c.ammoReserve} held`] : []),
-            ...(left || failed ? [`objectives: ${left} left${failed ? `, ${failed} failed` : ''} of ${statuses.length}`] : []),
+            ...(left || failed || untracked
+                ? [`objectives: ${left} left${failed ? `, ${failed} failed` : ''} of ${total}${untracked ? ` (${untracked} not tracked)` : ''}`]
+                : []),
         ];
     },
 };
