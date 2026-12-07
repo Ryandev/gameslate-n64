@@ -3,7 +3,7 @@ import type { Condition, MapLandmark } from '@gameslate/sdk';
 import { CONSTANTS as C } from './addresses.js';
 import { HONEYCOMBS, honeycombFlag, JIGGIES, jiggyFlag, MUMBO_TOKEN_SET, scoreBitAt, type BkCollectible } from './collectibles.js';
 import { fileFlagNodes, flagAt, type FlagGroup } from './flags.js';
-import type { CubeGrid } from './map-models.js';
+import { inCubeGrid, type CubeGrid } from './map-models.js';
 import { BK_PLACES, getLevel, placeByMapId } from './maps.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { JINJO_COLOURS, jinjoCounter } from './progress.js';
@@ -24,8 +24,9 @@ import type { BkPlacedActor, BkSetup } from './setup.js';
  *   is refused: the ROM test's census finds none.
  * - Jinjos: one of each colour a world (the census), freed into the Jinjo item's colour bit
  *   (progress.ts). The item holds this visit to the world only (itemscore_levelReset on every level
- *   load) and the Jinjos are back each time, so a Jinjo counts as freed while Banjo is in its
- *   world and its colour's bit is set.
+ *   load) and the Jinjos are back each time, so a Jinjo counts as freed while its colour's bit is
+ *   set and Banjo isn't in another world's place. Off the places (menus, loading, cutscenes) the
+ *   counters aren't streamed, so the pin reads unknown there, never missing.
  * - Notes: sprite props of the note sprite (ASSET_6D6_SPRITE_MUSIC_NOTE). The game keeps no record
  *   of single notes, only each world's best count, so they have no collected state.
  */
@@ -104,7 +105,7 @@ function jinjoPin(mapId: number, a: BkPlacedActor): Pin | null {
     if (!colour) return null;
     const place = placeByMapId(mapId);
     if (!place) throw new Error(`map ${mapId} is not a place`);
-    const inWorld: Condition = { any: BK_PLACES.filter(p => p.level === place.level).map(p => ({ at: p.slug })) };
+    const elsewhere: Condition = { not: { any: BK_PLACES.filter(p => p.level !== place.level).map(p => ({ at: p.slug })) } };
     return {
         key: `jinjo-${colour.slug}`,
         label: colour.label,
@@ -112,7 +113,7 @@ function jinjoPin(mapId: number, a: BkPlacedActor): Pin | null {
         kind: 'poi',
         category: PIN_CATEGORIES.jinjos,
         context: `${colour.label}: freed Jinjos count for this visit to the world only, and are all back the next time.`,
-        collectedBy: { all: [{ counter: jinjoCounter(colour.slug), gte: 1 }, inWorld] },
+        collectedBy: { all: [{ counter: jinjoCounter(colour.slug), gte: 1 }, elsewhere] },
     };
 }
 
@@ -123,23 +124,40 @@ function actorPin(mapId: number, groups: readonly FlagGroup[], a: BkPlacedActor)
     return jinjoPin(mapId, a);
 }
 
-function notePins(setup: Pick<BkSetup, 'sprites'>): Pin[] {
+/*
+ * A cell outside the cube grid goes to the spare cube, which each such cell frees and refills
+ * (cubeList_fromFile, code7AF80_initCubeFromFile), so only the last one's props would be there. No
+ * setup file puts a collectible in one (the ROM census), so one is refused rather than guessed at.
+ */
+function refuseOutsideGrid(grid: CubeGrid, cell: readonly [number, number, number], what: string): void {
+    if (!inCubeGrid(grid, cell)) throw new Error(`${what} in cell ${cell.join(',')} is outside the cube grid`);
+}
+
+function notePins(setup: Pick<BkSetup, 'sprites'>, grid: CubeGrid): Pin[] {
     return setup.sprites
         .filter(s => s.spriteId + C.SPRITE_ASSET_OFFSET === C.ASSET_6D6_SPRITE_MUSIC_NOTE)
-        .map(s => ({
+        .map((s): Pin => {
+            refuseOutsideGrid(grid, s.cell, 'a note');
+            return {
             key: 'note',
             label: 'Note',
             world: [s.position[0], s.position[1], s.position[2]],
             kind: 'poi',
             category: PIN_CATEGORIES.notes,
             context: "A note. Notes aren't tracked one by one: the game keeps only each world's best count.",
-        }));
+            };
+        });
 }
 
 /** The pins for what a map's setup file places, in file order; a key placed twice gets -2, -3… */
 export function collectiblePins(mapId: number, setup: Pick<BkSetup, 'actors' | 'flags' | 'boundaries' | 'sprites'>, grid: CubeGrid): MapLandmark[] {
     const groups = fileFlagNodes(setup, grid);
-    const pins = [...setup.actors.flatMap(a => actorPin(mapId, groups, a) ?? []), ...notePins(setup)];
+    const actorPins = setup.actors.flatMap(a => {
+        const pin = actorPin(mapId, groups, a);
+        if (pin) refuseOutsideGrid(grid, a.cell, pin.label);
+        return pin ?? [];
+    });
+    const pins = [...actorPins, ...notePins(setup, grid)];
     const seen = new Map<string, number>();
     return pins.map(({ key, ...pin }) => {
         const n = (seen.get(key) ?? 0) + 1;

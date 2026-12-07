@@ -49,19 +49,19 @@ export function fileFlagNodes({ flags, boundaries }: Pick<BkSetup, 'flags' | 'bo
         else groups.push({ flag: node.flag, nodes: [node] });
     }
     if (!boundaries.some(cell => inCubeGrid(grid, cell))) return groups;
-    for (let a = 0; a < groups.length; a++) {
-        const first = groups[a];
-        if (!first) continue;
-        for (let b = a + 1; b < groups.length; b++) {
-            const later = groups[b];
-            if (!later || later.flag !== first.flag || !later.nodes.some(n => touches(first, n))) continue;
-            for (const n of later.nodes) first.nodes.push(n);
-            groups.splice(b, 1);
-            /* the game restarts its scan of later groups after a join */
-            b = a;
+    const joined: FlagGroup[] = [];
+    const rest = groups;
+    /* each group in order takes in every later group of its id that overlaps it (concatElementsAndRemoveEmpty) */
+    for (let first = rest.shift(); first; first = rest.shift()) {
+        const into = first;
+        const joins = (later: FlagGroup) => later.flag === into.flag && later.nodes.some(n => touches(into, n));
+        /* the game restarts its scan of the later groups after each join, so take the first that joins every time */
+        for (let i = rest.findIndex(joins); i >= 0; i = rest.findIndex(joins)) {
+            for (const later of rest.splice(i, 1)) for (const n of later.nodes) into.nodes.push(n);
         }
+        joined.push(into);
     }
-    return groups;
+    return joined;
 }
 
 /** The flag a position stands in (func_80307164 then func_80306DBC), or null for none. */

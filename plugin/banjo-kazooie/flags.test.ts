@@ -58,6 +58,31 @@ describe('Banjo-Kazooie flag nodes, as the game files them', () => {
         ]);
     });
 
+    it('keeps a group of another id apart however it overlaps', () => {
+        expect(flags(file([node(20, 150, 0, 100), node(10, 0, 0, 100)], [[0, 0, 0]]))).toEqual([
+            [10, [0]],
+            [20, [150]],
+        ]);
+    });
+
+    it('rescans the later groups after each join', () => {
+        /*
+         * filed 10@0 (G0), 10@700 (G1), 10@350 (G2), 10@160 (to G0, overlapping G2) and 10@540 (to
+         * G1, overlapping G2): G1 doesn't touch G0 until G2 joins it, so only a rescan joins all three
+         */
+        const placed = [node(10, 540, 0, 100), node(10, 160, 0, 100), node(10, 350, 0, 100), node(10, 700, 0, 100), node(10, 0, 0, 100)];
+        expect(flags(file(placed))).toEqual([
+            [10, [0, 160]],
+            [10, [700, 540]],
+            [10, [350]],
+        ]);
+        expect(flags(file(placed, [[0, 0, 0]]))).toEqual([[10, [0, 160, 350, 700, 540]]]);
+    });
+
+    it('groups nodes by x and z only, whatever their heights', () => {
+        expect(flags(file([{ ...node(10, 50, 0, 100), y: 5000 }, node(10, 0, 0, 100)]))).toEqual([[10, [0, 50]]]);
+    });
+
     it('files only the nodes in cells of the cube grid, corners included', () => {
         const placed = [node(1, 0, 0, 1, [0, 0, 0]), node(2, 0, 0, 1, [9, 9, 9]), node(3, 0, 0, 1, [-1, 0, 0]), node(4, 0, 0, 1, [0, 10, 0]), node(5, 0, 0, 1, [0, 0, -1]), node(6, 0, 0, 1, [10, 0, 0])];
         expect(file(placed).map(g => g.flag)).toEqual([1, 2]);

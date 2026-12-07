@@ -105,13 +105,14 @@ describe('Banjo-Kazooie lair tables', () => {
         expect(new Set(LAIR_ROUTES.map(r => r.slug)).size).toBe(LAIR_ROUTES.length);
     });
 
-    it("gives each Jinjo colour the bit the game's shift lands on", () => {
-        expect(JINJO_COLOURS.map(j => [j.slug, j.bit])).toEqual([
-            ['blue', 0],
-            ['green', 1],
-            ['orange', 2],
-            ['pink', 3],
-            ['yellow', 4],
+    /* the actors are jinjo.c's ActorInfo pairs (chJinjoBlue's ACTOR_60 with MARKER_5A, and the rest), as numbers */
+    it("gives each Jinjo colour the bit the game's shift lands on, and the actor its ActorInfo names", () => {
+        expect(JINJO_COLOURS.map(j => [j.slug, j.bit, j.actor])).toEqual([
+            ['blue', 0, 0x60],
+            ['green', 1, 0x62],
+            ['orange', 2, 0x5f],
+            ['pink', 3, 0x61],
+            ['yellow', 4, 0x5e],
         ]);
     });
 

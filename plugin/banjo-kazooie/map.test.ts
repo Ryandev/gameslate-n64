@@ -324,6 +324,8 @@ describe('the cube grid', () => {
     it.each([
         [[0, 999, 1000], [1999, -1, -1000], [1, -2, 1], [0, -1, 1]],
         [[-1, -999, -1001], [0, 2000, 1], [0, -3, -2], [-1, 2, 3]],
+        /* -1000 / 1000 is -1 in C, and coords_scale steps every negative one further: -2, as at -2000 */
+        [[-1000, -2000, -1999], [1000, 0, 999], [-1, -5, -2], [0, 0, 3]],
     ])('turns model bounds %j..%j into cells %j..%j', (min, max, cellMin, cellMax) => {
         const corner = (c: number[]): Vec3 => [c[0] ?? NaN, c[1] ?? NaN, c[2] ?? NaN];
         expect(cubeGrid(models, { min: corner(min), max: corner(max) })).toEqual({ min: cellMin, max: cellMax });
@@ -383,9 +385,9 @@ describe('setup files (gsworld_load, the cube code)', () => {
         ]);
         /* every category-6 node in file order, exits or not; the other category's node is left out */
         expect(readSetup(setup).actors).toEqual([
-            { actorId: C.ACTOR_15_UNKNOWN, selector: 0x1ff, x: -5, y: 6, z: -8 },
-            { actorId: C.ACTOR_2_UNKNOWN + 0x40, selector: 0x1ff, x: 2, y: 2, z: 0 },
-            { actorId: C.ACTOR_1_UNKNOWN, selector: 0x1ff, x: 8, y: 9, z: 10 },
+            { actorId: C.ACTOR_15_UNKNOWN, selector: 0x1ff, x: -5, y: 6, z: -8, cell: [0, 0, 1] },
+            { actorId: C.ACTOR_2_UNKNOWN + 0x40, selector: 0x1ff, x: 2, y: 2, z: 0, cell: [0, 0, 1] },
+            { actorId: C.ACTOR_1_UNKNOWN, selector: 0x1ff, x: 8, y: 9, z: 10, cell: [0, 1, 1] },
         ]);
         /* cell 0's two zeroed props are sprites */
         expect(readSetup(setup).modelProps).toEqual([]);
@@ -429,7 +431,7 @@ describe('setup files (gsworld_load, the cube code)', () => {
             { warp: 0x9f, x: -4, y: 0, z: 4, radius: 0x1ff },
         ]);
         /* and the actor node beside them is no warp */
-        expect(readSetup(setup).actors).toEqual([{ actorId: 0x16, selector: 0x1ff, x: 7, y: 8, z: 9 }]);
+        expect(readSetup(setup).actors).toEqual([{ actorId: 0x16, selector: 0x1ff, x: 7, y: 8, z: 9, cell: [0, 0, 0] }]);
     });
 
     /*
@@ -473,6 +475,8 @@ describe('setup files (gsworld_load, the cube code)', () => {
     });
 
     /* code7AF80_initCubeFromFile clears OtherNode.unk4_17 (z's low 2 bits) when unk4_0 (bit0) is set and unkC_0 (scale's low bit) clear */
+    /* prop.h: the yaw:9, scale:23 word after markerId and padB, the 20-byte record's fourth word */
+    const YAW_SCALE_AT = 0xc;
     it.each([
         ['the other-node list, bit0 set, even scale', 0x06, true, 0, 4],
         ['the other-node list, bit0 set, odd scale', 0x06, true, 1, 7],
@@ -482,9 +486,9 @@ describe('setup files (gsworld_load, the cube code)', () => {
         const flag = nodeBytes(0xa, 1, [0, 0, 7], 30);
         const v = new DataView(flag.buffer);
         v.setUint16(6, (30 << 7) | (0xa << 1) | (bit0 ? 1 : 0));
-        v.setUint32(O['NodeProp.markerId'] + 2, scale);
+        v.setUint32(YAW_SCALE_AT, scale);
         const negative = nodeBytes(0xa, 2, [0, 0, -7], 30);
-        new DataView(negative.buffer).setUint32(O['NodeProp.markerId'] + 2, scale);
+        new DataView(negative.buffer).setUint32(YAW_SCALE_AT, scale);
         new DataView(negative.buffer).setUint16(6, (30 << 7) | (0xa << 1) | (bit0 ? 1 : 0));
         const setup = oneCell(bytes(3, list, 2, list + 1, flag, negative, 0x08, 0, 0x09));
         expect(readSetup(setup).flags.map(f => f.z)).toEqual([z, z === 7 ? -7 : -8]);
@@ -519,6 +523,8 @@ describe('setup files (gsworld_load, the cube code)', () => {
         expect(() => readSetup(bytes(4))).toThrow(/a section before the cubes starts with byte 4/);
         expect(() => readSetup(bytes(1, 2))).toThrow(/the cubes have no bounds/);
         expect(() => readSetup(bytes(1, 1, s32s(0, 0, 0, 0, 0, 0), 9))).toThrow(/a cell record starts with byte 9/);
+        /* code7AF80_initCubeFromFile frees the cube first, so a second props record would replace the first */
+        expect(() => readSetup(bytes(1, 1, s32s(0, 0, 0, 0, 0, 0), 3, 0x08, 0, 0x09, 3, 0x08, 0, 0x09, 1, 0))).toThrow(/cell 0,0,0 has a second props record/);
         expect(() => readSetup(bytes(1, 1, s32s(0, 0, 0, -1, 0, 0)))).toThrow(/cubes from 0,0,0 to -1,0,0/);
         expect(() => readSetup(bytes(1, 1, s32s(0, 0, 0, 0, 0, 0), 1, 5))).toThrow(/the cubes don't end where they should/);
         expect(() => readSetup(SM_SETUP.subarray(0, 40))).toThrow(/run past its end|mid-record/);
@@ -681,8 +687,8 @@ describe('model props in the setup file (code7AF80_initCubeFromFile)', () => {
     it("reads a sprite prop's sprite and place", () => {
         const setup = propCell(propBytes({ modelId: 0x164, position: [-7, 8, 900], flags: 0 }), propBytes({ modelId: 0x2a1 }), propBytes({ modelId: 0xfff, position: [1, 2, 3], flags: 0xfc }));
         expect(readSetup(setup).sprites).toEqual([
-            { spriteId: 0x164, position: [-7, 8, 900] },
-            { spriteId: 0xfff, position: [1, 2, 3] },
+            { spriteId: 0x164, position: [-7, 8, 900], cell: [0, 0, 0] },
+            { spriteId: 0xfff, position: [1, 2, 3], cell: [0, 0, 0] },
         ]);
     });
 
@@ -695,8 +701,8 @@ describe('model props in the setup file (code7AF80_initCubeFromFile)', () => {
     it('reads the actor markers alongside the exits, with their selector', () => {
         const setup = oneCell(props(nodeBytes(EXIT_CATEGORY, C.ACTOR_1_UNKNOWN, [1, 2, 3], 1), nodeBytes(EXIT_CATEGORY, 0x46, [4, 5, 6], 0x108), nodeBytes(EXIT_CATEGORY + 1, 0x46, [7, 8, 9])));
         expect(readSetup(setup).actors).toEqual([
-            { actorId: C.ACTOR_1_UNKNOWN, selector: 1, x: 1, y: 2, z: 3 },
-            { actorId: 0x46, selector: 0x108, x: 4, y: 5, z: 6 },
+            { actorId: C.ACTOR_1_UNKNOWN, selector: 1, x: 1, y: 2, z: 3, cell: [0, 0, 0] },
+            { actorId: 0x46, selector: 0x108, x: 4, y: 5, z: 6, cell: [0, 0, 0] },
         ]);
     });
 });

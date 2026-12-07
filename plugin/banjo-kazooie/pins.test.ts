@@ -14,7 +14,7 @@ import { PIN_CATEGORIES } from './pin-categories.js';
 import { collectiblePins } from './pins.js';
 import type { BkFlagNode, BkPlacedActor, BkSetup } from './setup.js';
 
-const actor = (actorId: number, x: number, y: number, z: number): BkPlacedActor => ({ actorId, selector: 0, x, y, z });
+const actor = (actorId: number, x: number, y: number, z: number): BkPlacedActor => ({ actorId, selector: 0, x, y, z, cell: [0, 0, 0] });
 const flag = (n: number, x: number, z: number, radius: number): BkFlagNode => ({ flag: n, x, y: 0, z, radius, cell: [0, 0, 0] });
 const setup = (parts: Partial<Pick<BkSetup, 'actors' | 'flags' | 'boundaries' | 'sprites'>>) => ({ actors: [], flags: [], boundaries: [], sprites: [], ...parts });
 const GRID: CubeGrid = { min: [0, 0, 0], max: [0, 0, 0] };
@@ -108,18 +108,36 @@ describe('Banjo-Kazooie collectible pins', () => {
             ['not freed, in its world', 'mm-mumbos-mountain', { jinjo_blue: 0, jinjo_green: 1 }, 'unmet'],
             ["another world's blue Jinjo freed", 'ttc-treasure-trove-cove', { jinjo_blue: 1 }, 'unmet'],
             ['in its world, with the Jinjos unread', 'mm-mumbos-mountain', {}, 'unknown'],
+            ['in the lair, with a blue Jinjo counted', 'gl-mm-lobby', { jinjo_blue: 1 }, 'unmet'],
         ])('reads %s as %s', (_, locationId, counters, expected) => {
             expect(evaluate(collected, state({ locationId, counters }))).toBe(expected);
+        });
+
+        /* source.ts streams no Jinjo counters off the places, and names no place there */
+        it.each([
+            ['on the menus', 'menus', 'menu'],
+            ['in a cutscene', 'cutscene', 'cutscene'],
+            ['loading a map', 'menus', 'loading'],
+        ] as const)('reads %s as unknown, not missing', (_, locationId, phase) => {
+            expect(evaluate(collected, state({ locationId, phase }))).toBe('unknown');
         });
     });
 
     it('pins the note sprites, with no collected state, and no other sprite', () => {
         const note = C.ASSET_6D6_SPRITE_MUSIC_NOTE - C.SPRITE_ASSET_OFFSET;
-        const pins = pinsOf(C.MAP_2_MM_MUMBOS_MOUNTAIN, setup({ sprites: [{ spriteId: note, position: [1, 2, 3] }, { spriteId: note + 1, position: [4, 5, 6] }, { spriteId: note, position: [7, 8, 9] }] }));
+        const pins = pinsOf(C.MAP_2_MM_MUMBOS_MOUNTAIN, setup({ sprites: [{ spriteId: note, position: [1, 2, 3], cell: [0, 0, 0] }, { spriteId: note + 1, position: [4, 5, 6], cell: [0, 0, 0] }, { spriteId: note, position: [7, 8, 9], cell: [0, 0, 0] }] }));
         expect(pins.map(p => [p.id, p.world, p.category, p.collectedBy])).toEqual([
             ['note', [1, 2, 3], PIN_CATEGORIES.notes, undefined],
             ['note-2', [7, 8, 9], PIN_CATEGORIES.notes, undefined],
         ]);
+    });
+
+    it('refuses a collectible in a cell outside the cube grid, and passes over any other actor there', () => {
+        const outside = { ...actor(C.ACTOR_46_JIGGY, 0, 0, 0), cell: [1, 0, 0] as const };
+        expect(() => pinsOf(C.MAP_C_MM_TICKERS_TOWER, setup({ actors: [outside], flags: [flag(1, 0, 0, 50)] }))).toThrow(/Jiggy: .* in cell 1,0,0 is outside the cube grid/);
+        const note = C.ASSET_6D6_SPRITE_MUSIC_NOTE - C.SPRITE_ASSET_OFFSET;
+        expect(() => pinsOf(C.MAP_2_MM_MUMBOS_MOUNTAIN, setup({ sprites: [{ spriteId: note, position: [0, 0, 0], cell: [0, -1, 0] }] }))).toThrow(/a note in cell 0,-1,0/);
+        expect(pinsOf(C.MAP_2_MM_MUMBOS_MOUNTAIN, setup({ actors: [{ ...actor(C.ACTOR_6_GRUBLIN, 0, 0, 0), cell: [0, 0, 1] }] }))).toEqual([]);
     });
 
     it('passes over every other actor', () => {

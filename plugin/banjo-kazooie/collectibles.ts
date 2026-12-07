@@ -1,3 +1,4 @@
+/*! Derived from banjo.decomp/banjo-kazooie (CC0 1.0, its contributors); see THIRD_PARTY_NOTICES.md */
 import { CONSTANTS as C } from './addresses.ts';
 
 /*

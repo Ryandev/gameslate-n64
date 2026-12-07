@@ -56,6 +56,8 @@ export interface BkPlacedActor {
     x: number;
     y: number;
     z: number;
+    /** the cube cell the file lists it in (x, y, z) */
+    cell: readonly [number, number, number];
 }
 
 /**
@@ -93,6 +95,8 @@ export interface BkSpriteProp {
     /** the sprite, asset SPRITE_ASSET_OFFSET + spriteId */
     spriteId: number;
     position: readonly [number, number, number];
+    /** the cube cell the file lists it in (x, y, z) */
+    cell: readonly [number, number, number];
 }
 
 /**
@@ -258,10 +262,10 @@ const CATEGORY_AT = O['NodeProp.actorId'] - 2;
 /*
  * code7AF80_initCubeFromFile clears OtherNode's unk4_17 for a record of the 0x06 list whose
  * unk4_0 is set and unkC_0 clear (prop.h): read as a NodeProp, those are the low 2 bits of z, the
- * node's bit0 and the low bit of the word at +0xC (yaw and scale), past the marker byte and its pad.
+ * node's bit0 and the low bit of the word holding yaw and scale (bitfields, so the probe places it
+ * by the compiler: just past NodeProp.padB).
  */
 const Z_CLEARED_BITS = 0x3;
-const SCALE_WORD_AT = O['NodeProp.markerId'] + 2;
 
 /* both lists are read as NodeProps (cube_findNodePropByActorId), each at its own record size */
 function readNodes(s: Stream, list: 'nodes' | 'other-nodes', cell: BkFlagNode['cell'], out: BkSetup): void {
@@ -281,7 +285,7 @@ function readNodes(s: Stream, list: 'nodes' | 'other-nodes', cell: BkFlagNode['c
         const actorId = s.view.getUint16(node + O['NodeProp.actorId']);
         const p = node + O['NodeProp.position'];
         const word = s.view.getUint16(node + CATEGORY_AT);
-        const clearsZ = list === 'other-nodes' && (word & BIT0) !== 0 && (s.view.getUint32(node + SCALE_WORD_AT) & BIT0) === 0;
+        const clearsZ = list === 'other-nodes' && (word & BIT0) !== 0 && (s.view.getUint32(node + C.NODEPROP_YAW_SCALE_WORD) & BIT0) === 0;
         const z = s.view.getInt16(p + 4);
         const where = { x: s.view.getInt16(p), y: s.view.getInt16(p + 2), z: clearsZ ? z & ~Z_CLEARED_BITS : z };
         /* func_803303B8 files every flag node, whatever its bit0 and marker */
@@ -294,13 +298,13 @@ function readNodes(s: Stream, list: 'nodes' | 'other-nodes', cell: BkFlagNode['c
             if (!parked && s.view.getUint8(node + O['NodeProp.markerId']) === PLAYER_MARKER_BIT) out.warps.push({ warp: actorId, ...where, radius: word >>> SELECTOR_SHIFT });
             continue;
         }
-        out.actors.push({ actorId, selector: word >>> SELECTOR_SHIFT, ...where });
+        out.actors.push({ actorId, selector: word >>> SELECTOR_SHIFT, ...where, cell });
         const exit = EXIT_BY_ACTOR.get(actorId);
         if (exit !== undefined) out.exits.push({ exit, ...where });
     }
 }
 
-function readProps(s: Stream, n: number, out: BkSetup): void {
+function readProps(s: Stream, n: number, cell: BkFlagNode['cell'], out: BkSetup): void {
     const at = s.skip(n * SIZES.Prop);
     for (let i = 0; i < n; i++) {
         const prop = at + i * SIZES.Prop;
@@ -308,7 +312,7 @@ function readProps(s: Stream, n: number, out: BkSetup): void {
         if ((flags & IS_ACTOR_PROP) !== 0) throw new Error(`setup file: the prop at byte ${prop} is an actor prop, which only the running game makes`);
         if ((flags & IS_MODEL_PROP) === 0) {
             const at = prop + O['SpriteProp.position'];
-            out.sprites.push({ spriteId: s.view.getUint16(prop) >>> MODEL_ID_SHIFT, position: [s.view.getInt16(at), s.view.getInt16(at + 2), s.view.getInt16(at + 4)] });
+            out.sprites.push({ spriteId: s.view.getUint16(prop) >>> MODEL_ID_SHIFT, position: [s.view.getInt16(at), s.view.getInt16(at + 2), s.view.getInt16(at + 4)], cell });
             continue;
         }
         const p = prop + O['ModelProp.position'];
@@ -328,17 +332,26 @@ function readCellProps(s: Stream, cell: BkFlagNode['cell'], out: BkSetup): void 
     else if (s.next(OTHER_NODES)) readNodes(s, 'other-nodes', cell, out);
     if (s.next(PROPS)) {
         const n = cellCount(s, 'props');
-        if (s.next(PROPS_START)) readProps(s, n, out);
+        if (s.next(PROPS_START)) readProps(s, n, cell, out);
         else if (n !== 0) throw new Error(`setup file: ${n} props without their list (${s.unread()})`);
     }
 }
 
-/* __code7AF80_initCubeFromFile */
+/*
+ * __code7AF80_initCubeFromFile; code7AF80_initCubeFromFile frees the cube before it reads, so a
+ * second props record in a cell would replace the first: refused, as no setup file has one (the
+ * ROM tests read them all)
+ */
 function readCell(s: Stream, cell: BkFlagNode['cell'], out: BkSetup): void {
+    let read = false;
     while (!s.next(CUBE_SEPARATOR)) {
         if (s.next(CUBE_SKIP_6)) s.words(6);
         else if (s.next(CUBE_SKIP_3)) s.words(3);
-        else if (s.next(CUBE_START)) readCellProps(s, cell, out);
+        else if (s.next(CUBE_START)) {
+            if (read) throw new Error(`setup file: cell ${cell.join(',')} has a second props record, which the game reads over the first`);
+            read = true;
+            readCellProps(s, cell, out);
+        }
         else throw new Error(`setup file: a cell record starts with ${s.unread()}`);
     }
 }

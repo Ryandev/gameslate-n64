@@ -221,6 +221,9 @@ where the code came from. Derived from it:
   `func_802E0A90`, `src/core2/ch/mumbotoken.c`), the save bit it despawns on (`mumboscore.c`
   and the others), each Jinjo colour's actor (`src/core2/ch/jinjo.c`) and the note sprite
   (`src/core2/code_A5BC0.c`).
+- `plugin/banjo-kazooie/collectibles.ts`: where a score id's save bit sits, as `jiggyscore`,
+  `honeycombscore` and `mumboscore` index it (`src/core2/jiggyscore.c`,
+  `src/core2/honeycombscore.c`, `src/core2/mumboscore.c`).
 
 ## Unstripped/decomp_dk64
 

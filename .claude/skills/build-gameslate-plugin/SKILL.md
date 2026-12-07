@@ -1917,3 +1917,9 @@ the plugin repos) in the same change as the fix. The next game should not have t
   model and per-map offsets (not the file's own range), and clears z's low bits in one node list.
   Neither showed in the snapshots; a review against the decomp found both, so pin the grid against
   RAM too (gameslate-n64, 2026-12-07).
+- **An `at` in a collected condition is never unknown.** `at` compares the location, which is
+  always streamed, so `{ all: [counter, { any: [at …] }] }` reads unmet, "missing", on the menus,
+  while loading and in cutscenes, even though the counter isn't streamed there. Write the place
+  test as "not in another place" (`{ not: { any: [at the other places] } }`): off the places it is
+  met and the absent counter makes the pin unknown. Test the menus, loading and cutscene rows
+  with the counter absent (Banjo-Kazooie's Jinjo pins, gameslate-n64, 2026-12-07).
