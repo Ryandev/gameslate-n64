@@ -1,7 +1,7 @@
 /*! Derived from sholdee/conker-decomp (MIT, Copyright (c) 2026 sholdee); see THIRD_PARTY_NOTICES.md */
 import { CONSTANTS as C } from './addresses.js';
 import type { Vec3 } from './collision.js';
-import type { TargetCommand } from './task-scripts.js';
+import type { TargetCommand, TaskEntry } from './task-scripts.js';
 import { isWaterProp, isWaterZone, isZoneOff, propWater, zoneWater, type ObjectList, type ObjectSpawn, type TriggerZone, type WaterSurface } from './water.js';
 
 /*
@@ -15,7 +15,9 @@ import { isWaterProp, isWaterZone, isZoneOff, propWater, zoneWater, type ObjectL
  * place that entry gives it (OBJECT_CMD_SET_POSITION keeps a coordinate of 0x7FFFFFFF;
  * ZONE_CMD_SET_POSITION sets all three). Before that, the task's other entries may turn it on,
  * move it and turn it off again while it runs; that isn't drawn. Water no such entry turns on, a
- * prop with no id for a script to name, or a place the run can't read is refused, not guessed.
+ * prop with no id for a script to name, a place the run can't read, or a level with a DONE entry
+ * the run couldn't follow all of is refused, not guessed. The tasks are traced only for a level
+ * with water off at load.
  */
 
 /** What a task turns on for good once it's done, with the surfaces it then holds. */
@@ -29,6 +31,8 @@ export interface LaterWater {
 export interface LevelTask {
     id: number;
     commands: readonly TargetCommand[];
+    /** the entries a path of which the trace couldn't follow */
+    cut: ReadonlyMap<TaskEntry, string>;
 }
 
 /* OBJECT_CMD_SET_POSITION's "leave this coordinate" */
@@ -38,6 +42,8 @@ type Item = { what: string; target: 'object' | 'zone'; id: number };
 
 /** The one task whose load-time DONE entry surely turns `item` on, and the place it gives it, if any. */
 function turnedOnBy(item: Item, tasks: readonly LevelTask[]): { task: number; place: Vec3 | null } {
+    const unread = tasks.filter(t => t.cut.has('loadDone'));
+    if (unread.length > 0) throw new Error(`${item.what}: water off at load, and the run couldn't follow all of the DONE entry of task ${unread.map(t => `${t.id} (${t.cut.get('loadDone') ?? ''})`).join(', ')}`);
     const on = item.target === 'object' ? C.OBJECT_CMD_ACTIVATE : C.ZONE_CMD_ENABLE;
     const move = item.target === 'object' ? C.OBJECT_CMD_SET_POSITION : C.ZONE_CMD_SET_POSITION;
     const of = (c: TargetCommand) => c.entry === 'loadDone' && c.target === item.target && c.id === item.id;
@@ -58,7 +64,8 @@ const S16_SPAN = 0x10000;
 /* zone_setPosition takes s16s */
 const toS16 = (v: number) => ((((v + S16_SPAN / 2) % S16_SPAN) + S16_SPAN) % S16_SPAN) - S16_SPAN / 2;
 
-function pinOf(surfaces: readonly WaterSurface[]): Vec3 {
+function pinOf(task: number, surfaces: readonly WaterSurface[]): Vec3 {
+    if (surfaces.length === 0) throw new Error(`task ${task}: turns on water with no surface`);
     const points = surfaces.flatMap((w): Vec3[] => (w.source === 'prop' ? [...w.outline] : [[w.zone.pos[0], w.surface, w.zone.pos[2]]]));
     const low = (axis: 0 | 1 | 2) => points.reduce((m, p) => Math.min(m, p[axis]), Infinity);
     const high = (axis: 0 | 1 | 2) => points.reduce((m, p) => Math.max(m, p[axis]), -Infinity);
@@ -71,8 +78,10 @@ export function laterWater(
     lists: readonly { list: ObjectList; objects: readonly ObjectSpawn[] }[],
     zones: readonly TriggerZone[],
     levelModels: readonly (Uint8Array | null)[],
-    tasks: readonly LevelTask[],
+    levelTasks: () => readonly LevelTask[],
 ): LaterWater[] {
+    let read: readonly LevelTask[] | null = null;
+    const tasksOnce = () => (read ??= levelTasks());
     const byTask = new Map<number, WaterSurface[]>();
     const add = (task: number, surfaces: readonly WaterSurface[]) => byTask.set(task, [...(byTask.get(task) ?? []), ...surfaces]);
     for (const { list, objects } of lists)
@@ -80,15 +89,15 @@ export function laterWater(
             if (!isWaterProp(o, list) || o.inactive === 0) return;
             const what = `${list} object ${i}`;
             if (o.id === 0) throw new Error(`${what}: water off at load with no id a script could name`);
-            const { task, place } = turnedOnBy({ what, target: 'object', id: o.id }, tasks);
+            const { task, place } = turnedOnBy({ what, target: 'object', id: o.id }, tasksOnce());
             const keep = (axis: 0 | 1 | 2) => (place === null || place[axis] === ARG_KEEP ? o.pos[axis] : place[axis]);
             add(task, propWater([{ ...o, inactive: 0, pos: [keep(0), keep(1), keep(2)] }], list, levelModels));
         });
     zones.forEach((zone, i) => {
         if (!isWaterZone(zone) || !isZoneOff(zone)) return;
-        const { task, place } = turnedOnBy({ what: `zone ${i}`, target: 'zone', id: i }, tasks);
+        const { task, place } = turnedOnBy({ what: `zone ${i}`, target: 'zone', id: i }, tasksOnce());
         const pos: Vec3 = place ? [toS16(place[0]), toS16(place[1]), toS16(place[2])] : zone.pos;
         add(task, zoneWater([{ ...zone, inactive: 0, pos }]));
     });
-    return [...byTask].map(([task, surfaces]) => ({ task, surfaces, pin: pinOf(surfaces) }));
+    return [...byTask].map(([task, surfaces]) => ({ task, surfaces, pin: pinOf(task, surfaces) }));
 }

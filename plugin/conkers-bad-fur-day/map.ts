@@ -3,7 +3,7 @@ import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } fro
 import { affineOf, padWithCalibration, projectionFor, svgAt, type Projection, type Vec3 as PlanePoint } from '../topdown.js';
 import type { ConkerTriangle, Vec3 } from './collision.js';
 import type { CashRecord, ConkerLevelData, ContextPad, SpawnPoint } from './level-reader.js';
-import { cashTakenBy } from './cash.js';
+import { CASH_TASKS, cashTakenBy } from './cash.js';
 import { CHAPTERS, taskDone, type ConkerChapter } from './chapters.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { facesDown, waterHeightAt } from './under-water.js';
@@ -182,7 +182,7 @@ const entranceLandmarks = (spawns: readonly SpawnPoint[]): MapLandmark[] =>
  * taken once every task that brings its records out is done (cash.ts); a spot with a record no
  * task script brings out has no taken state.
  */
-function cashLandmarks(level: number, cash: readonly CashRecord[]): MapLandmark[] {
+export function cashLandmarks(level: number, cash: readonly CashRecord[], table: ReadonlyMap<number, ReadonlyMap<number, readonly number[]>> = CASH_TASKS): MapLandmark[] {
     const spots = new Map<string, CashRecord[]>();
     for (const c of cash) {
         const key = `${c.x},${c.y},${c.z},${c.removed}`;
@@ -194,6 +194,7 @@ function cashLandmarks(level: number, cash: readonly CashRecord[]): MapLandmark[
         const takenBy = cashTakenBy(
             level,
             records.map(r => r.index),
+            table,
         );
         const out = first.removed ? 'Not out when the level loads: a task brings it out.' : 'Out from the start.';
         return {
@@ -203,7 +204,7 @@ function cashLandmarks(level: number, cash: readonly CashRecord[]): MapLandmark[
             kind: 'poi',
             category: PIN_CATEGORIES.cash,
             ...(takenBy
-                ? { collectedBy: takenBy, context: `${out} Taken once the task that brings it out is done: the game never brings it out again.` }
+                ? { collectedBy: takenBy, context: `${out} Taken once ${'all' in takenBy ? 'every task that brings it out is' : 'the task that brings it out is'} done: the game never brings it out again.` }
                 : { context: `${out} No taken state: no task's script brings it out, so nothing in the save marks it.` }),
         };
     });
@@ -213,18 +214,19 @@ function cashLandmarks(level: number, cash: readonly CashRecord[]): MapLandmark[
  * A pin per spawn point a scene of the Chapters menu starts at (chapters.ts): save_startListSelection
  * puts Conker at the scene task's spawn point with no link followed. Reached once the menu lists the
  * scene (its task's bit); a point several scenes start at is reached once all are. These are where
- * scenes start, not where their goals are done: the goals are tested in the task scripts.
+ * scenes start, not where their goals are done: the goals are tested in the task scripts. The
+ * ROM-gated test checks every scene's point is in its level, so one that isn't is refused.
  */
-function sceneStartLandmarks(level: number, spawns: readonly SpawnPoint[]): MapLandmark[] {
-    const here = new Map<number, { chapter: ConkerChapter; number: number; task: number }[]>();
-    for (const chapter of CHAPTERS)
+export function sceneStartLandmarks(level: number, spawns: readonly SpawnPoint[], chapters: readonly ConkerChapter[] = CHAPTERS): MapLandmark[] {
+    const here = new Map<SpawnPoint, { chapter: ConkerChapter; number: number; task: number }[]>();
+    for (const chapter of chapters)
         chapter.scenes.forEach((s, i) => {
-            if (s.level === level) here.set(s.spawn, [...(here.get(s.spawn) ?? []), { chapter, number: i + 1, task: s.task }]);
+            if (s.level !== level) return;
+            const point = spawns[s.spawn];
+            if (!point) throw new Error(`level ${level}: a scene starts at spawn point ${s.spawn} of ${spawns.length}`);
+            here.set(point, [...(here.get(point) ?? []), { chapter, number: i + 1, task: s.task }]);
         });
-    return [...here].map(([spawn, scenes]) => {
-        /* player_getSpawnPoint takes an index past the level's points as 0 */
-        const point = spawns[spawn] ?? spawns[0];
-        if (!point) throw new Error(`level ${level}: a scene starts at spawn point ${spawn} of none`);
+    return [...here].map(([point, scenes]) => {
         const named = [...new Set(scenes.map(s => s.chapter))].map(ch => {
             const numbers = scenes.filter(s => s.chapter === ch).map(s => s.number);
             return `${ch.title}, scene${numbers.length > 1 ? 's' : ''} ${numbers.join(', ')}`;
@@ -233,7 +235,7 @@ function sceneStartLandmarks(level: number, spawns: readonly SpawnPoint[]): MapL
         const [only] = done;
         if (!only) throw new Error(`level ${level}: a scene start with no scenes`);
         return {
-            id: `scene-start-${spawn}`,
+            id: `scene-start-${point.index}`,
             label: `Scene start: ${named.join('; ')}`,
             world: [point.x, point.y, point.z],
             kind: 'objective',
@@ -281,6 +283,7 @@ export function levelToLocation(place: { id: string; name: string; level: number
         ...level.spawns.map((s): PlanePoint => [s.x, s.y, s.z]),
         ...level.cash.map((c): PlanePoint => [c.x, c.y, c.z]),
         ...level.contextPads.map((c): PlanePoint => [c.x, c.y, c.z]),
+        ...level.laterWater.map((w): PlanePoint => [w.pin[0], w.pin[1], w.pin[2]]),
     ]);
     return {
         drawing: levelToDrawing(p, shown, level.water, later),

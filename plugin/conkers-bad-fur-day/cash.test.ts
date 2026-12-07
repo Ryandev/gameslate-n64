@@ -13,13 +13,19 @@ describe('when a cash spot is taken (cash.ts)', () => {
     it.each([
         ['one record, one task', C.LEVEL_W1_TRAINING, [5], taskDone(0x09)],
         ['three records of one task', C.LEVEL_W1_DOG_FISH, [17, 18, 19], taskDone(0x4a)],
-        ['a record two tasks bring out: both done', C.LEVEL_W1_VOLCANO_RACE, [15], { all: [taskDone(0x82), taskDone(0x83)] }],
         ['a record no task brings out', C.LEVEL_W1_VOLCANO_RACE, [16], null],
+        ['a record tasks bring out that pay nothing: the barn', C.LEVEL_W1_BARN_INSIDE, [16], null],
+        ['the lava race, whose tasks pay nothing', C.LEVEL_W1_VOLCANO_RACE, [15], null],
         ['a spot where one record has no task', C.LEVEL_W1_INSIDE_SAFE, [2, 3], null],
         ['a level with no task-borne cash', C.LEVEL_W2_TANK_FACTORY, [12], null],
         ['the same task in another level: the record index is the level\'s own', C.LEVEL_W1_WINDMILL_EXPLODED, [4], taskDone(0x1e)],
     ])('%s', (_, level, records, expected) => {
         expect(cashTakenBy(level, records)).toEqual(expected);
+    });
+
+    it('takes a spot whose records several tasks bring out once all are done', () => {
+        const table = new Map([[1, new Map([[3, [0x20, 0x10]], [4, [0x10]]])]]);
+        expect(cashTakenBy(1, [3, 4], table)).toEqual({ all: [taskDone(0x10), taskDone(0x20)] });
     });
 
     it('refuses a spot with no records', () => {
@@ -34,10 +40,10 @@ describe('when a cash spot is taken (cash.ts)', () => {
  */
 const ROM_PATH = process.env.CONKER_ROM;
 const LEVEL_COUNT = C.LEVEL_COUNT;
-/* the cash records task scripts bring out, of the 56 in the ROM's spawn tables (55 in story levels and the cut nursery's one), on 2026-12-06 */
-const TRACKED_RECORDS = 36;
-/* the spots whose every record a task brings out */
-const TRACKED_SPOTS = 34;
+/* the cash records task scripts that pay and set their own bit bring out, of the 56 in the ROM's spawn tables (55 in story levels and the cut nursery's one), on 2026-12-06 */
+const TRACKED_RECORDS = 34;
+/* the spots whose every record such a task brings out */
+const TRACKED_SPOTS = 32;
 
 describe.runIf(ROM_PATH)('a US ROM', () => {
     let tree: AssetTree | null = null;
@@ -51,6 +57,7 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         if (!t) throw new Error('no ROM');
         const table = new Map<number, Map<number, number[]>>();
         const inDone: string[] = [];
+        const notPaying: string[] = [];
         let records = 0;
         let spots = 0;
         let takenSpots = 0;
@@ -67,11 +74,15 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
             takenSpots += [...atSpot.values()].filter(indexes => cashTakenBy(level, indexes) !== null).length;
             for (const c of cash) {
                 const by = tasks.filter(id => spawned.get(id)?.live.has(c.scriptId));
-                if (by.length > 0) table.set(level, (table.get(level) ?? new Map()).set(c.index, by));
+                /* only when every task that brings it out pays the score and sets its own bit: a done bit tied to the pickup */
+                if (by.length > 0 && by.every(id => spawned.get(id)?.paysAndSetsDone)) table.set(level, (table.get(level) ?? new Map()).set(c.index, by));
+                else if (by.length > 0) notPaying.push(`${level}:${c.index}`);
                 if (tasks.some(id => spawned.get(id)?.done.has(c.scriptId))) inDone.push(`${level}:${c.index}`);
             }
         }
         expect(inDone).toEqual([]);
+        /* the barn's wad (tasks 0x40-0x42) and the lava race's (0x82, 0x83): brought out by tasks that don't pay */
+        expect(notPaying).toEqual([`${C.LEVEL_W1_BARN_INSIDE}:16`, `${C.LEVEL_W1_VOLCANO_RACE}:15`]);
         expect(table).toEqual(CASH_TASKS);
         expect([records, [...table.values()].reduce((n, m) => n + m.size, 0)]).toEqual([56, TRACKED_RECORDS]);
         /* the pins: 49 spots in the story levels and the cut nursery's one */

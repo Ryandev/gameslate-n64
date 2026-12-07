@@ -126,8 +126,8 @@ export function readLevelTasks(tree: AssetTree, level: number): number[] {
     const entries = fileEntries(file);
     const header = entries[O['LevelSettingsAsset.header'] / SIZES.RomTableEntry];
     const ids = entries[O['LevelSettingsAsset.idList'] / SIZES.RomTableEntry];
-    if (!header) throw new Error(`level ${level}: settings with no header`);
-    const count = header[O['LevelHeader.taskCount']] ?? 0;
+    if (!header || header.length < SIZES.LevelHeader) throw new Error(`level ${level}: settings with a header of ${header?.length ?? 0} bytes, not ${SIZES.LevelHeader}`);
+    const count = new DataView(header.buffer, header.byteOffset, header.byteLength).getUint8(O['LevelHeader.taskCount']);
     if (count === 0) return [];
     if (!ids || ids.length < count * 2) throw new Error(`level ${level}: ${count} tasks and an id list of ${ids?.length ?? 0} bytes`);
     const v = new DataView(ids.buffer, ids.byteOffset, ids.byteLength);
@@ -170,11 +170,12 @@ export function levelReader(tree: AssetTree, groupedDefaults: GroupedDefaults): 
                 ],
                 zoneRecords,
                 entries,
-                readLevelTasks(tree, level).map(id => {
-                    const script = tree.file(C.ROM_BANK_14, id);
-                    if (!script) throw new Error(`level ${level}: task ${id} has no script`);
-                    return { id, commands: targetCommands(script, level) };
-                }),
+                () =>
+                    readLevelTasks(tree, level).map(id => {
+                        const script = tree.file(C.ROM_BANK_14, id);
+                        if (!script) throw new Error(`level ${level}: task ${id} has no script`);
+                        return { id, ...targetCommands(script, level) };
+                    }),
             ),
             cash: spawnTable ? readCashRecords(spawnTable) : [],
             contextPads: contextPads(zoneRecords),

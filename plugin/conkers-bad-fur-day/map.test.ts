@@ -4,10 +4,10 @@ import zlib from 'node:zlib';
 import { AssetOutputSchema, LocationMetaSchema, selectMapLayer, worldToMapPoint, type AssetOutput } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readRom } from '../rom.js';
-import { CONSTANTS as C, SIZES } from './addresses.js';
+import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
 import { conkerExtractor, fileRead, mappedLevels } from './assets.js';
 import { displayListTriangles, modelTriangles, type ConkerTriangle, type Vec3 } from './collision.js';
-import { levelReader, readSpawnPoints, type ConkerLevelData, type SpawnPoint } from './level-reader.js';
+import { levelReader, readLevelTasks, readSpawnPoints, type ConkerLevelData, type SpawnPoint } from './level-reader.js';
 import { LEVELS } from './levels.js';
 import { taskDone } from './chapters.js';
 import { levelSurfaces, levelToLocation, surfaceKind, type ConkerSurface } from './map.js';
@@ -16,6 +16,7 @@ import { assetTree, fileEntries, US_BANK_COUNT, US_ROOT_TABLE, type AssetTree, t
 import { readObjectSpawns, type WaterSurface } from './water.js';
 import { concat, ENDDL, modelBytes, objectModelBytes, OTHER, readOf, rzip, tri1, tri2, u32s, vtx } from './model-bytes.js';
 import { OBJECT, objectBytes, ZONE, zoneBytes } from './water-bytes.js';
+import { command, fn, task } from './script-bytes.js';
 
 const ZONE_BOX = (C.ZONE_TYPE_CHAR_FLAGS << 2) | C.ZONE_AREA_BOX;
 
@@ -233,10 +234,12 @@ interface LevelSpec {
     objects?: Uint8Array;
     grouped?: Uint8Array;
     zones?: Uint8Array;
+    /** bank 0x15's settings file: the LevelHeader, then the task ids */
+    settings?: Uint8Array;
 }
 
-/** The root table's banks for these levels: object models in bank 0x03, level models in 0x04, objects in 0x0B, placement in 0x0C (entries 2, 5 and 6). */
-function rootBanks(levels: ReadonlyMap<number, LevelSpec>, objectModels: readonly (Uint8Array | null)[]): Node[] {
+/** The root table's banks for these levels: object models in bank 0x03, level models in 0x04, objects in 0x0B, placement in 0x0C (entries 2, 5 and 6), task scripts by id in 0x14, settings in 0x15. */
+function rootBanks(levels: ReadonlyMap<number, LevelSpec>, objectModels: readonly (Uint8Array | null)[], scripts: readonly (Uint8Array | null)[] = [null]): Node[] {
     const count = C.LEVEL_COUNT;
     const models: Node[] = Array.from({ length: count }, (_, id) => {
         const m = levels.get(id)?.models;
@@ -249,14 +252,27 @@ function rootBanks(levels: ReadonlyMap<number, LevelSpec>, objectModels: readonl
         return Array.from({ length: 12 }, (_, entry): Node => entries[entry] ?? null);
     });
     const objects: Node[] = Array.from({ length: count }, (_, id) => levels.get(id)?.objects ?? null);
-    const banks: Readonly<Record<number, Node[]>> = { [C.ROM_BANK_03]: [...objectModels], [C.ROM_BANK_04]: models, [C.ROM_BANK_0B]: objects, [C.ROM_BANK_0C]: placement };
+    const settings: Node[] = Array.from({ length: count }, (_, id) => levels.get(id)?.settings ?? null);
+    const banks: Readonly<Record<number, Node[]>> = { [C.ROM_BANK_03]: [...objectModels], [C.ROM_BANK_04]: models, [C.ROM_BANK_0B]: objects, [C.ROM_BANK_0C]: placement, [C.ROM_BANK_14]: [...scripts], [C.ROM_BANK_15]: settings };
     return Array.from({ length: US_BANK_COUNT }, (_, bank): Node => banks[bank] ?? null);
 }
 
 /* grouped objects' defaults with status 0x20, which level_buildCollisionTris leaves out of map 2 */
 const NO_GROUPED: GroupedDefaults = () => 0x21;
 
-const treeOf = (levels: ReadonlyMap<number, LevelSpec>, objectModels: readonly (Uint8Array | null)[] = [null]) => assetTree(readOf(tableBytes(rootBanks(levels, objectModels))), 0);
+const treeOf = (levels: ReadonlyMap<number, LevelSpec>, objectModels: readonly (Uint8Array | null)[] = [null], scripts: readonly (Uint8Array | null)[] = [null]) =>
+    assetTree(readOf(tableBytes(rootBanks(levels, objectModels, scripts))), 0);
+
+/** A settings file: a LevelHeader with this taskCount (`headerBytes` long), then these u16 ids. */
+function settingsBytes(count: number, ids: readonly number[], headerBytes: number = SIZES.LevelHeader): Uint8Array {
+    const header = new Uint8Array(headerBytes);
+    if (headerBytes > O['LevelHeader.taskCount']) header[O['LevelHeader.taskCount']] = count;
+    /* the byte past a u8 count, which a wider read would take in */
+    if (headerBytes > O['LevelHeader.taskCount'] + 1) header[O['LevelHeader.taskCount'] + 1] = 0xff;
+    const list = new Uint8Array(ids.length * 2);
+    ids.forEach((id, k) => new DataView(list.buffer).setUint16(k * 2, id));
+    return fileTableBytes([header, list]);
+}
 
 describe('levels from the ROM (level_loadModels, player_loadSpawnPoints)', () => {
     const PADDOCK = C.LEVEL_W1_BULL_PADDOCK;
@@ -345,6 +361,56 @@ describe('levels from the ROM (level_loadModels, player_loadSpawnPoints)', () =>
         const level = read(PADDOCK);
         expect(level.objects.map(t => t.corners[0][1])).toEqual([15, 27, 35]);
         expect(level.triangles).toHaveLength(2);
+    });
+
+    it("reads the ids of the tasks a level loads, in order, none without a settings file or with a count of 0", () => {
+        const spawns = spawnBytes([[500, 0, 500]]);
+        const tree = treeOf(
+            new Map([
+                [PADDOCK, { models: [groundMesh()], spawns, settings: settingsBytes(2, [0x1c2, 7]) }],
+                [C.LEVEL_W1_BARN_INSIDE, { models: [groundMesh()], spawns, settings: settingsBytes(0, []) }],
+            ]),
+        );
+        expect(readLevelTasks(tree, PADDOCK)).toEqual([0x1c2, 7]);
+        expect(readLevelTasks(tree, C.LEVEL_W1_BARN_INSIDE)).toEqual([]);
+        expect(readLevelTasks(tree, C.LEVEL_W1_BULL_PADDOCK + 2)).toEqual([]);
+    });
+
+    it('refuses settings with a short header, and an id list shorter than its count', () => {
+        const spawns = spawnBytes([[500, 0, 500]]);
+        const tree = treeOf(
+            new Map([
+                [PADDOCK, { models: [groundMesh()], spawns, settings: settingsBytes(1, [], SIZES.LevelHeader - 1) }],
+                [C.LEVEL_W1_BARN_INSIDE, { models: [groundMesh()], spawns, settings: settingsBytes(3, [1, 2]) }],
+                [C.LEVEL_W1_BULL_PADDOCK + 2, { models: [groundMesh()], spawns, settings: settingsBytes(1, [1], 0) }],
+            ]),
+        );
+        expect(() => readLevelTasks(tree, C.LEVEL_W1_BULL_PADDOCK + 2)).toThrow(/level 2: settings with a header of 0 bytes, not 76/);
+        expect(() => readLevelTasks(tree, PADDOCK)).toThrow(/level 0: settings with a header of 75 bytes, not 76/);
+        expect(() => readLevelTasks(tree, C.LEVEL_W1_BARN_INSIDE)).toThrow(/level 1: 3 tasks and an id list of 4 bytes/);
+    });
+
+    it("reads the water a task's DONE entry turns on, tracing the tasks only for a level with water off at load", () => {
+        const off = { ...OBJECT, modelId: 1, pos: [0, 10, 0] as Vec3, inactive: 1, id: 5 };
+        const turnsOn = task({ start: fn([]), done: command(0x3005, C.OBJECT_CMD_ACTIVATE) });
+        const spawns = spawnBytes([[500, 0, 500]]);
+        const level = (objects: Uint8Array, ids: number[]): LevelSpec => ({ models: [groundMesh(), groundMesh()], spawns, objects, settings: settingsBytes(ids.length, ids) });
+        const read = levelReader(
+            treeOf(
+                new Map([
+                    [PADDOCK, level(objectBytes(off), [3, 1])],
+                    /* task 2 has no script: nothing reads it, as no water is off */
+                    [C.LEVEL_W1_BARN_INSIDE, level(objectBytes({ ...off, inactive: 0 }), [2])],
+                    [C.LEVEL_W1_BULL_PADDOCK + 2, level(objectBytes(off), [2])],
+                ]),
+                [null],
+                [null, turnsOn, null, task({ start: fn([]) })],
+            ),
+            NO_GROUPED,
+        );
+        expect(read(PADDOCK).laterWater.map(w => [w.task, w.surfaces.map(s => s.source)])).toEqual([[1, ['prop', 'prop']]]);
+        expect(read(C.LEVEL_W1_BARN_INSIDE).laterWater).toEqual([]);
+        expect(() => read(C.LEVEL_W1_BULL_PADDOCK + 2)).toThrow(/level 2: task 2 has no script/);
     });
 
     it('refuses a spawn file of part of a record', () => {
@@ -583,6 +649,17 @@ describe("a Conker level's map (map.ts)", () => {
         expect(levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, far).drawing.height).toBeGreaterThan(levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, level([flat(0)])).drawing.height);
     });
 
+    it("draws the pin of later water that has no outline (a zone's) inside the frame", () => {
+        const zone: WaterSurface = { source: 'zone', zone: { ...ZONE, pos: [0, -500, 8000] }, surface: 0 };
+        const { location } = levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, { ...level([flat(0)]), laterWater: [{ task: 1, surfaces: [zone], pin: [0, 0, 8000] }] });
+        const layer = location.map?.layers[0];
+        const pin = layer?.landmarks.find(l => l.category === 'later-water');
+        if (!location.map || !layer || !pin) throw new Error('no pin');
+        const p = worldToMapPoint(layer, { x: pin.world[0], y: pin.world[1], z: pin.world[2], headingDeg: 0 });
+        expect(p.v).toBeLessThanOrEqual(location.map.viewBox[1] + 1e-6);
+        expect(p.v).toBeGreaterThanOrEqual(0);
+    });
+
     it('refuses a level with no floor', () => {
         expect(() => levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, level([tri(DOWN), tri([[0, 0, 0], [100, 0, 0], [0, 100, 0]])]))).toThrow(/x: no floor to draw/);
     });
@@ -612,8 +689,10 @@ const v64 = (z64: Uint8Array) => {
     return out;
 };
 
+/* the Chapters menu starts training scenes at its points 0 and 6 (chapters.ts), so the level has seven */
+const TRAINING_SPAWNS: Vec3[] = Array.from({ length: 7 }, (_, i) => [500 + 10 * i, 0, 500]);
 const SYNTHETIC = new Map<number, LevelSpec>([
-    [C.LEVEL_W1_TRAINING, { models: [groundMesh(), null, null, hiddenStep()], spawns: spawnBytes([[500, 0, 500]]) }],
+    [C.LEVEL_W1_TRAINING, { models: [groundMesh(), null, null, hiddenStep()], spawns: spawnBytes(TRAINING_SPAWNS) }],
     [C.LEVEL_WMP_BEACH, { models: [groundMesh()] }],
     /* levels with models that are not places: the front end and a cutscene level */
     [C.LEVEL_FRONTEND, { models: [groundMesh()] }],
@@ -643,15 +722,15 @@ describe("the Conker's Bad Fur Day extractor", () => {
             ['floorplan', 'training'],
             ['location', 'training'],
         ]);
-        expect(locationOf(outputs).layers[0]?.landmarks.filter(l => l.kind === 'entry').map(l => l.world)).toEqual([[500, 0, 500]]);
+        expect(locationOf(outputs).layers[0]?.landmarks.filter(l => l.kind === 'entry').map(l => l.world)).toEqual(TRAINING_SPAWNS);
     });
 
     it('reads a second ROM given to the same extractor, not the first one again', () => {
         const extractor = conkerExtractor();
         const entrances = (outputs: AssetOutput[]) => locationOf(outputs).layers[0]?.landmarks.filter(l => l.kind === 'entry').length;
-        expect(entrances(extractor.buildAsset('training', [file('a', rom)]))).toBe(1);
-        const other = romWith(new Map([[C.LEVEL_W1_TRAINING, { models: [groundMesh()], spawns: spawnBytes([[1, 0, 1], [2, 0, 2], [3, 0, 3]]) }]]));
-        expect(entrances(extractor.buildAsset('training', [file('b', other)]))).toBe(3);
+        expect(entrances(extractor.buildAsset('training', [file('a', rom)]))).toBe(7);
+        const other = romWith(new Map([[C.LEVEL_W1_TRAINING, { models: [groundMesh()], spawns: spawnBytes(Array.from({ length: 8 }, (_, i): Vec3 => [i, 0, i])) }]]));
+        expect(entrances(extractor.buildAsset('training', [file('b', other)]))).toBe(8);
     });
 
     it('says why it has nothing to build without the US ROM, and refuses a place it does not map', () => {

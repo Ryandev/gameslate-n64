@@ -115,8 +115,8 @@ export const conkerPack: GamePack = {
             { id: PIN_CATEGORIES.cash, label: 'Cash', shownByDefault: true, icon: 'bonus' },
             { id: PIN_CATEGORIES.contextPads, label: 'Context pads', shownByDefault: true, icon: 'switch' },
             /* where later scenes of the story start: off until the player asks */
-            { id: PIN_CATEGORIES.sceneStarts, label: 'Scene starts', shownByDefault: false, icon: 'flag' },
-            { id: PIN_CATEGORIES.laterWater, label: 'Water, later', shownByDefault: true },
+            { id: PIN_CATEGORIES.sceneStarts, label: 'Scene starts', shownByDefault: false, icon: 'start' },
+            { id: PIN_CATEGORIES.laterWater, label: 'Water, later', shownByDefault: true, icon: 'switch' },
         ],
         variants: [{ id: 'multiplayer', label: 'Multiplayer' }],
     },

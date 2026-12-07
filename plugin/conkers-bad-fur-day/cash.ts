@@ -10,19 +10,20 @@ import { taskDone } from './chapters.js';
  * record's unique_id). A task runs its START, INIT and RUN entries only while its done bit is
  * clear (script_getTask, script_runTasks, taskset.c), and none of these tasks brings cash out in
  * its DONE entry, so once every task listed for a record is done the game never brings it out
- * again: the wad is taken. Most of these tasks pay the cash themselves (ACTOR_CMD_ADD_SCORE, or
- * the end arena's SET_SCORE) and then set their own bit (TASK_CMD_SET_DONE); the barn's three
- * pay nothing themselves. The bits are the save's (gTaskDoneBits), so a wad stays taken.
+ * again. A done bit says the wad was picked up only where the task pays the cash itself
+ * (ACTOR_CMD_ADD_SCORE, or the end arena's SET_SCORE) and sets its own bit (TASK_CMD_SET_DONE) in
+ * its running entries: a record any of whose tasks doesn't is left out (the barn's 0x40-0x42 and
+ * the lava race's 0x82/0x83 pay nothing, so their done bits don't prove the pickup). The bits are
+ * the save's (gTaskDoneBits), so a wad stays taken.
  *
  * Only ids: the levels (enum LevelId), record indexes and task ids (enum TaskId) are facts like an
  * offset, read from the player's ROM by the ROM-gated test (cash.test.ts) through the tasks each
  * level loads (its settings' gLevelTaskIds, bank 0x15) and their scripts (bank 0x14,
- * task-scripts.ts), which checks this copy. The 20 cash records no task script of their level
- * brings out (a cutscene or a character's animation does, timedevent.c's event_respawnObject and
- * the cutscene tracks) aren't here: they have no taken state.
+ * task-scripts.ts), which checks this copy. The cash records no task script of their level brings
+ * out (a cutscene or a character's animation does, timedevent.c's event_respawnObject and the
+ * cutscene tracks) aren't here either: they have no taken state.
  */
 export const CASH_TASKS: ReadonlyMap<number, ReadonlyMap<number, readonly number[]>> = new Map([
-    [C.LEVEL_W1_BARN_INSIDE, new Map([[16, [0x40, 0x41, 0x42]]])],
     [C.LEVEL_W1_BRONTO_CAVERN, new Map([[32, [0x5f]]])],
     [
         C.LEVEL_THE_WINDMILL,
@@ -53,7 +54,6 @@ export const CASH_TASKS: ReadonlyMap<number, ReadonlyMap<number, readonly number
     [C.LEVEL_W1_TRAINING, new Map([[5, [0x09]]])],
     [C.LEVEL_W1_POO_CABIN, new Map([[1, [0x79]]])],
     [C.LEVEL_W1_ROCK_SOLID, new Map([[14, [0x6e]]])],
-    [C.LEVEL_W1_VOLCANO_RACE, new Map([[15, [0x82, 0x83]]])],
     [C.LEVEL_W1_POO_BOSS, new Map([[9, [0x7d]]])],
     [C.LEVEL_W1_U_BEND, new Map([[13, [0x74]]])],
     [
@@ -68,10 +68,10 @@ export const CASH_TASKS: ReadonlyMap<number, ReadonlyMap<number, readonly number
 
 /**
  * When the wads at one spot are taken: every task bringing any of them out is done. Null when one
- * of them no task script brings out, so the spot has no taken state.
+ * of them has no task in the table, so the spot has no taken state.
  */
-export function cashTakenBy(level: number, recordIndexes: readonly number[]): Condition | null {
-    const byRecord = CASH_TASKS.get(level);
+export function cashTakenBy(level: number, recordIndexes: readonly number[], table: ReadonlyMap<number, ReadonlyMap<number, readonly number[]>> = CASH_TASKS): Condition | null {
+    const byRecord = table.get(level);
     const tasks = new Set<number>();
     for (const index of recordIndexes) {
         const by = byRecord?.get(index);

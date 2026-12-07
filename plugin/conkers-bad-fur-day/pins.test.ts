@@ -2,9 +2,9 @@ import { worldToMapPoint } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
 import type { ConkerTriangle } from './collision.js';
-import { taskDone } from './chapters.js';
+import { taskDone, type ConkerChapter } from './chapters.js';
 import { contextPads, readCashRecords, type ConkerLevelData } from './level-reader.js';
-import { levelToLocation } from './map.js';
+import { cashLandmarks, levelToLocation, sceneStartLandmarks } from './map.js';
 import { conkerPack } from './pack.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { ZONE } from './water-bytes.js';
@@ -143,13 +143,43 @@ describe('the cash and context pad pins (map.ts)', () => {
         ]);
     });
 
-    it('pins no scene start in a level no scene starts in, and takes a point past the level as its first, as the game does', () => {
+    it('pins no scene start in a level no scene starts in, and refuses a scene starting at a point the level lacks', () => {
         const none = levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, level).location.map?.layers[0]?.landmarks ?? [];
         expect(none.some(p => p.category === PIN_CATEGORIES.sceneStarts)).toBe(false);
-        const short = levelToLocation({ id: 'training', name: 'the training area', level: C.LEVEL_W1_TRAINING }, { ...level, spawns: level.spawns.slice(0, 2) }).location.map?.layers[0]?.landmarks ?? [];
-        expect(short.filter(p => p.category === PIN_CATEGORIES.sceneStarts).map(p => [p.id, p.world])).toEqual([
-            ['scene-start-0', [100, 0, 100]],
-            ['scene-start-6', [100, 0, 100]],
+        expect(() => levelToLocation({ id: 'training', name: 'the training area', level: C.LEVEL_W1_TRAINING }, { ...level, spawns: level.spawns.slice(0, 2) })).toThrow(
+            `level ${C.LEVEL_W1_TRAINING}: a scene starts at spawn point 6 of 2`,
+        );
+        expect(() => sceneStartLandmarks(C.LEVEL_W1_TRAINING, [])).toThrow(/a scene starts at spawn point 0 of 0/);
+    });
+
+    it('names each chapter starting at a point, its scenes after it', () => {
+        const scene = (task: number, spawn: number) => ({ task, level: 3, spawn });
+        const chapters: ConkerChapter[] = [
+            { slug: 'one', title: 'One', levels: [3], scenes: [scene(1, 0), scene(2, 1), scene(3, 0)] },
+            { slug: 'two', title: 'Two', levels: [3], scenes: [scene(4, 0)] },
+        ];
+        const pins = sceneStartLandmarks(3, level.spawns, chapters).map(p => [p.id, p.label, p.collectedBy]);
+        expect(pins).toEqual([
+            ['scene-start-0', 'Scene start: One, scenes 1, 3; Two, scene 1', { all: [taskDone(1), taskDone(3), taskDone(4)] }],
+            ['scene-start-1', 'Scene start: One, scene 2', taskDone(2)],
+        ]);
+    });
+
+    it('says a spot several tasks bring out is taken once every one is done', () => {
+        const table = new Map([[3, new Map([[1, [0x10, 0x20]]])]]);
+        const [pin] = cashLandmarks(3, [{ index: 1, x: 0, y: 0, z: 0, removed: true, scriptId: 1 }], table);
+        expect([pin?.collectedBy, pin?.context]).toEqual([
+            { all: [taskDone(0x10), taskDone(0x20)] },
+            'Not out when the level loads: a task brings it out. Taken once every task that brings it out is done: the game never brings it out again.',
+        ]);
+    });
+
+    it('draws scene starts with the start glyph and later water with the switch glyph, both glyphs the app has', () => {
+        expect(conkerPack.catalogue.pinCategories?.map(c => [c.id, c.icon])).toEqual([
+            [PIN_CATEGORIES.cash, 'bonus'],
+            [PIN_CATEGORIES.contextPads, 'switch'],
+            [PIN_CATEGORIES.sceneStarts, 'start'],
+            [PIN_CATEGORIES.laterWater, 'switch'],
         ]);
     });
 
