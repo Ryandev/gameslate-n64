@@ -242,7 +242,11 @@ describe('tools/registry-specs.ts', () => {
         ]);
         const bhMap = { planet: 1, area: 1, stage: 1, kind: 0 };
         const bhRaw = { health: 4, healthMax: 4, bombs: 0, fire: 0, gems: 0, scoreTenths: 0, fade: 0, player: { x: 0, y: 0, z: 0, yaw: 0 }, stages: Array.from({ length: BMH_STAGE_TABLE_BYTES }, () => 0) };
-        expectCovers(out, bhSource, Array.from({ length: 0xc0 }, (_, index) => bhState({ ...bhRaw, map: { ...bhMap, index } }, 0).locationId));
+        expectCovers(out, bhSource, [
+            ...Array.from({ length: 0xc0 }, (_, index) => bhState({ ...bhRaw, map: { ...bhMap, index } }, 0).locationId),
+            /* the start-up screens, before a game sets the bar */
+            bhState({ ...bhRaw, health: 0, healthMax: 0, map: { ...bhMap, index: 0 } }, 0).locationId,
+        ]);
         expectCovers(out, d64Source, [
             d64State({ ...D64_LEVEL, demoPlayback: 1 }, 0).locationId,
             ...[0, 2, 3].map(drawerStatus => d64State({ ...D64_LEVEL, drawerStatus }, 0).locationId),

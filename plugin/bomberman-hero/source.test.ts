@@ -1,5 +1,5 @@
 import { evaluate } from '@gameslate/sdk';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ADDRESSES as A, MAP_KIND, MAP_RECORD } from './addresses.js';
 import { bhPack } from './pack.js';
 import { PLACES } from './places.js';
@@ -93,7 +93,29 @@ describe('Bomberman Hero', () => {
         expect(bhState(startUp, 0)).toEqual({ phase: 'title', provenance: { source: 'ram', asOf: 0 }, locationId: 'title', position: null, objectives: {}, flags: {} });
         expect(bhPack.describeState?.(bhState(startUp, 0))).toEqual(['at the start-up screens, before a game is started']);
         expect(PLACES.title).toBe('Start-up screens');
-        expect(() => bhState({ ...startUp, health: 1 }, 0)).toThrow(/health 1 with no health bar/);
+    });
+
+    /* frames 200, 400 and 600 of the power-on replay read 0 in each of these; any other is not a start-up screen */
+    it.each([
+        ['health', { health: 1 }, /health 1 with no health bar/],
+        ['bombs', { bombs: 2 }, /bombs 2 with no health bar/],
+        ['fire', { fire: 1 }, /fire 1 with no health bar/],
+        ['gems', { gems: 26 }, /gems 26 with no health bar/],
+        ['the score', { scoreTenths: 350 }, /scoreTenths 350 with no health bar/],
+    ])('refuses %s set with a bar of 0', (_, hud, error) => {
+        const startUp = { ...RAW, health: 0, healthMax: 0, bombs: 0, fire: 0, gems: 0, scoreTenths: 0 };
+        expect(() => bhState({ ...startUp, ...hud }, 0)).toThrow(error);
+    });
+
+    it("polls a bar of 0 as the start-up screens without reading the map, whose index and pointer aren't set yet", () => {
+        /* cleared memory: bar, health, map index and record pointer all 0, as before any game is set up */
+        const c = console64('NBDE.0');
+        expect(bhSource.createSession(c.memory)?.poll()).toMatchObject({ phase: 'title', locationId: 'title', position: null });
+        c.write(A.mapIndex, 4, 0xffff);
+        const read = vi.fn(c.memory.read);
+        expect(bhSource.createSession({ ...c.memory, read })?.poll()).toMatchObject({ phase: 'title', locationId: 'title' });
+        expect(read.mock.calls.map(([at]) => at)).not.toContain(BigInt(A.mapIndex));
+        expect(read.mock.calls.map(([at]) => at)).not.toContain(BigInt(A.stageTable));
     });
 
     it("refuses a score past the HUD's five digits", () => {
@@ -146,8 +168,11 @@ describe('Bomberman Hero', () => {
         expect(() => bhSource.createSession(wild.memory)?.poll()).toThrow(/outside the game's data/);
     });
 
-    it('refuses cleared memory rather than reading it as play', () => {
-        expect(() => bhSource.createSession(console64('NBDE.0').memory)?.poll()).toThrow(/outside the game's data/);
+    it('refuses a set bar over cleared memory rather than reading it as play', () => {
+        const c = console64('NBDE.0');
+        c.write(A.health, 1, 4);
+        c.write(A.healthMax, 1, 4);
+        expect(() => bhSource.createSession(c.memory)?.poll()).toThrow(/outside the game's data/);
     });
 
     it('polls nothing while memory cannot be read', () => {
@@ -198,6 +223,12 @@ describe('Bomberman Hero', () => {
             expect(() => bhState({ ...RAW, stages: stageTable({ 5: nibble }) }, 0)).toThrow(/a stage reads/);
         });
 
+        it("refuses a table missing a listed stage's byte rather than counting it as 0 points", () => {
+            const holed = stageTable({ 0: 5 });
+            delete holed[0];
+            expect(() => bhState({ ...RAW, stages: holed }, 0)).toThrow(/the stage table has no byte 0/);
+        });
+
         it('places a stage at (planet - 1) × 21 + (area - 1) × 7 + (stage - 1), and refuses one past the table', () => {
             expect([stageIndex({ planet: 1, area: 1, stage: 1 }), stageIndex({ planet: 1, area: 2, stage: 7 }), stageIndex({ planet: 2, area: 1, stage: 5 }), stageIndex({ planet: 6, area: 3, stage: 7 })]).toEqual([
                 0, 13, 25, 125,
@@ -208,7 +239,7 @@ describe('Bomberman Hero', () => {
             expect(STAGES).toHaveLength(72);
         });
 
-        /* frame 127500: planet 2's 15 stages all at 5, the planet screen's "Clear Points 075" */
+        /* frame 127500: planet 2's 15 stages all at 5, the planet screen's clear-point total of 75 */
         const PLANET_2 = STAGES.filter(s => s.planet === 2);
         const planet2Cleared = stageTable(Object.fromEntries(PLANET_2.map(s => [stageIndex(s), 5])));
 

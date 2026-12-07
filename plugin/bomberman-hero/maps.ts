@@ -35,7 +35,13 @@ export function readMapRecords(rom: Rom): MapRecord[] {
 /** The maps play happens on: a planet's, and not an event's. */
 export const isPlayMap = (r: MapRecord) => r.planet > 0 && r.kind !== MAP_KIND.event;
 
-const isStray = (index: number, layer: number) => STRAY_LAYERS.some(s => s.map === index && s.layer === layer);
+/* a stray slot is skipped only while it holds the word it was checked with (addresses.ts) */
+function isStray(index: number, layer: number, offset: number): boolean {
+    const stray = STRAY_LAYERS.find(s => s.map === index && s.layer === layer);
+    if (!stray) return false;
+    if (offset !== stray.word) throw new Error(`map ${index}'s stray layer ${layer} holds 0x${offset.toString(16)}, not the 0x${stray.word.toString(16)} it was checked with`);
+    return true;
+}
 
 /** The triangles a map's models draw: each layer its file entry names, in order. */
 export function readMapTriangles(rom: Rom, index: number): Triangle[] {
@@ -49,7 +55,7 @@ export function readMapTriangles(rom: Rom, index: number): Triangle[] {
     const file = unpackLzss(rom.bytes, start, end);
     const out: Triangle[] = [];
     offsets.forEach((offset, layer) => {
-        if (offset === NO_LAYER || isStray(index, layer)) return;
+        if (offset === NO_LAYER || isStray(index, layer, offset)) return;
         if (offset >= file.length) throw new Error(`map ${index}'s layer ${layer} is at 0x${offset.toString(16)}, past its 0x${file.length.toString(16)}-byte file`);
         append(out, modelTriangles(file.subarray(offset)));
     });

@@ -118,9 +118,8 @@ Script the route per game as inputs plus checks, such as "Start until game state
   Prove sync as above before using a frame. Pick the movie in this order: glitchless/100%/standard
   categories that play the game as intended, the newest BizHawk, the default core and plugin;
   avoid ACE, wrong-warp and game-end-glitch runs, and read the submission (`tasvideos.org/<n>S`)
-  for sync steps. Fetch a submission's movie from `tasvideos.org/<n>S?handler=Download` with the
-  submission page as the Referer (`curl -e https://tasvideos.org/<n>S`): without it the site
-  answered 503 (2026-12-06). Its sha1's first 12 hex digits name the snapshot folder, so an
+  for sync steps. Download the movie by hand from its submission page and keep it in the
+  scratchpad. Its sha1's first 12 hex digits name the snapshot folder, so an
   earlier run's snapshots tell you which movie they came from. On Windows 11 24H2 old Mupen64Plus code fails (the dynarec,
   Glide64mk2): a movie that sits at frame 0 or crashes may run on `Core` 1 (interpreter):
   `drive tas … --cpu interpreter` replays such a copy, but it is a deviation: prove sync (menu

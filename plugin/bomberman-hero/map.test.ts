@@ -147,9 +147,17 @@ describe("Bomberman Hero's map tables and asset extractor", () => {
             const [stray] = STRAY_LAYERS;
             if (!stray) throw new Error('a stray layer is listed');
             const layers: [number, number, number] = [atLow, NO_LAYER, NO_LAYER];
-            layers[stray.layer] = atLow + 4;
+            layers[stray.layer] = stray.word;
             expect(trianglesOf(layers, stray.map)).toEqual(modelTriangles(low));
-            expect(() => trianglesOf(layers, stray.map - 1)).toThrow(/not a Bomberman Hero map model/);
+            expect(() => trianglesOf(layers, stray.map - 1)).toThrow(/map 10's layer 1 is at 0xaf8, past its/);
+        });
+
+        it("refuses map 0B's stray slot holding any word but the one it was checked with", () => {
+            const [stray] = STRAY_LAYERS;
+            if (!stray) throw new Error('a stray layer is listed');
+            const layers: [number, number, number] = [atLow, NO_LAYER, NO_LAYER];
+            layers[stray.layer] = atHigh;
+            expect(() => trianglesOf(layers, stray.map)).toThrow(/map 11's stray layer 1 holds 0x[0-9a-f]+, not the 0xaf8 it was checked with/);
         });
     });
 
@@ -237,6 +245,9 @@ const ON_A_FLOOR: ReadonlyArray<[string, string]> = [
 /* world units a standing player may be off the floor's plane (float position against s16 vertices) */
 const FLOOR_SLACK = 1;
 
+/* the power-on replay's boot and licence screens, before any game is set up */
+const START_UP_FRAMES = ['000200', '000400', '000600'];
+
 describe.runIf(ROM_PATH)('a Bomberman Hero US ROM', () => {
     let bytes = new Uint8Array();
     beforeAll(() => {
@@ -252,14 +263,14 @@ describe.runIf(ROM_PATH)('a Bomberman Hero US ROM', () => {
 
     it("names a model at every play map's layer words, bar the one stray word listed", () => {
         const rom = readRom(romFile(bytes));
-        const stray: Array<{ map: number; layer: number }> = [];
+        const stray: Array<{ map: number; layer: number; word: number }> = [];
         for (const record of readMapRecords(rom).filter(isPlayMap)) {
             const entry = rom.view.getUint32(A.mapFiles - DATA_RAM_TO_ROM + 4 * record.index) - DATA_RAM_TO_ROM;
             const file = unpackLzss(rom.bytes, rom.view.getUint32(entry + MAP_FILES.modelStart), rom.view.getUint32(entry + MAP_FILES.modelEnd));
             MAP_FILES.layers.forEach((word, layer) => {
                 const offset = rom.view.getUint32(entry + word);
                 if (offset === NO_LAYER) return;
-                if (offset + 2 > file.length || file[offset] !== 0x36 || file[offset + 1] !== 0x34) stray.push({ map: record.index, layer });
+                if (offset + 2 > file.length || file[offset] !== 0x36 || file[offset + 1] !== 0x34) stray.push({ map: record.index, layer, word: offset });
             });
         }
         expect(stray).toEqual(STRAY_LAYERS);
@@ -305,7 +316,10 @@ describe.runIf(ROM_PATH)('a Bomberman Hero US ROM', () => {
         expect(offDrawing).toEqual([]);
         /* the replay's every-2500-frames series; a run from power-on adds frames 200 to 2400 */
         expect(placed.filter(f => Number(f) % 2500 === 0)).toHaveLength(82);
-        for (const frame of ['000200', '000400', '000600'].filter(f => frames.includes(f)))
-            expect(notPlaced, `${frame}: the start-up screens read as the title`).toContain(`${frame} (title)`);
+        /* a power-on run (any frame before 2500) must hold the start-up frames, and the title ends by 800 */
+        if (frames.some(f => Number(f) < 2500)) {
+            for (const frame of START_UP_FRAMES) expect(notPlaced, `${frame}: the start-up screens read as the title`).toContain(`${frame} (title)`);
+            expect(notPlaced, '000800 is past the start-up screens').not.toContain('000800 (title)');
+        }
     });
 });

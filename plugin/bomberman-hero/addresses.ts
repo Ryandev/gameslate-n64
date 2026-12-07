@@ -90,7 +90,7 @@ export const ADDRESSES = {
     playerYaw: 0x8015416c,
     /*
      * u8, the screen's fade: 0 in all 83 snapshots in play, 3 on the stage results screens
-     * ("Clear Points": 17500, 35000, 47500, 85000, 90000, 217500) and the planet screens (127500,
+     * (with their clear-point medal: 17500, 35000, 47500, 85000, 90000, 217500) and the planet screens (127500,
      * 212500), 2 or 3 on the white loading screens (65000, 110000, 145000, 167500, 177500). The
      * player's position reads 0,0,0 or 0,30,0 under them.
      */
@@ -101,7 +101,7 @@ export const ADDRESSES = {
      * 0x8005FE88 counts every value but 0 and 6 as cleared, the save packs the nibbles two a byte
      * (0x800250A0) into the save slot at 0x80057450, and a new game (0x8005FBD0) zeroes it and opens
      * planet 1's first stage with 6. On screen: the planet screen at 127500 shows planet 2's 15
-     * stages (5, 6 and 4 by area) each with the clear-point medal 5 and "Clear Points 075", where
+     * stages (5, 6 and 4 by area) each with the clear-point medal 5 and a clear-point total of 75, where
      * the table reads 5 at all 15 (bytes 21 to 25, 28 to 33, 35 to 38); at 212500 planet 3's first
      * area shows five medals of 5, as bytes 42 to 46 read. The results screens agree as each stage
      * turns 5: 1/1/3 at 17500 (medal 5), 1/2/6 at 47500 (5), 2/1/5 at 90000 (5); at 35000 the
@@ -164,6 +164,7 @@ export const NO_LAYER = 0xffffffff;
 /*
  * Map 0B's second layer word is 0xAF8, map 0E's value, but its file holds texture data there, not a
  * model (no 0x3634 header): the one play map whose layer word names no model (map.test.ts, BMH_ROM).
- * Its stage is drawn from its first model alone.
+ * Its stage is drawn from its first model alone. Only that word is skipped: any other value in the
+ * slot is a ROM this was never checked against, and throws.
  */
-export const STRAY_LAYERS: ReadonlyArray<{ map: number; layer: number }> = [{ map: 0x0b, layer: 1 }];
+export const STRAY_LAYERS: ReadonlyArray<{ map: number; layer: number; word: number }> = [{ map: 0x0b, layer: 1, word: 0xaf8 }];

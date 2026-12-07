@@ -36,14 +36,18 @@ const PLAYER_BYTES = A.playerYaw - A.playerPosition + 4;
 /* the kinds the replay played on; map 0x6E's kind 5 it never showed, so it throws (addresses.ts) */
 const PLAY_KINDS: readonly number[] = [MAP_KIND.stage, MAP_KIND.bonus, MAP_KIND.boss];
 
-/** What one poll reads. */
-export interface BhRaw {
+/** The HUD's values: all a poll reads before a game is set up. */
+export interface BhHud {
     health: number;
     healthMax: number;
     bombs: number;
     fire: number;
     gems: number;
     scoreTenths: number;
+}
+
+/** What one poll reads in a game. */
+export interface BhRaw extends BhHud {
     /** mapIndex, and its record's bytes */
     map: MapRecord;
     fade: number;
@@ -56,14 +60,16 @@ export interface BhRaw {
 function stageProgress(nibbles: readonly number[]): { cleared: number[]; counters: Record<string, number> } {
     if (nibbles.length !== STAGE_TABLE_BYTES) throw new Error(`the stage table is ${nibbles.length} bytes, not ${STAGE_TABLE_BYTES}`);
     /* every slot is checked, listed stage or not: a value the game never writes is a wrong address */
-    const results = nibbles.map(stageResult);
+    nibbles.forEach(stageResult);
     const cleared = nibbles.map(() => 0);
     let points = 0;
     for (const s of STAGES) {
         const i = stageIndex(s);
-        if (results[i] !== 'cleared') continue;
+        const nibble = nibbles[i];
+        if (nibble === undefined) throw new Error(`the stage table has no byte ${i}`);
+        if (stageResult(nibble) !== 'cleared') continue;
         cleared[i] = CLEARED;
-        points += nibbles[i] ?? 0;
+        points += nibble;
     }
     return { cleared, counters: { stagesCleared: cleared.filter(c => c === CLEARED).length, clearPoints: points } };
 }
@@ -99,11 +105,13 @@ function positionOf({ x, y, z, yaw }: BhRaw['player']): Position3D {
 /*
  * Before a game is set up no code has written the bar's length (only a new game, a load and the
  * one increment write it: addresses.ts), so it reads as the boot cleared it: the replay's licence and white
- * screens (frames 400, 600). The map, the HUD and the stage table aren't the player's yet, so only
- * the phase is reported.
+ * screens (frames 200 to 600). The map and the stage table aren't the player's yet (the map index
+ * and its record pointer may not be set), so they aren't read, and only the phase is reported. The
+ * HUD's values read 0 at all three frames: any other is a wrong address, not a start-up screen.
  */
-function startUpState(raw: BhRaw, asOf: number): GameState {
-    if (raw.health !== 0) throw new Error(`health ${raw.health} with no health bar`);
+function startUpState(hud: BhHud, asOf: number): GameState {
+    const set = (['health', 'bombs', 'fire', 'gems', 'scoreTenths'] as const).filter(k => hud[k] !== 0);
+    if (set.length > 0) throw new Error(`${set.map(k => `${k} ${hud[k]}`).join(', ')} with no health bar`);
     return { phase: 'title', provenance: { source: 'ram', asOf }, locationId: TITLE_LOCATION, position: null, objectives: {}, flags: {} };
 }
 
@@ -145,16 +153,11 @@ function readMap(memory: GameMemory): MapRecord | null {
     };
 }
 
-function readRaw(memory: GameMemory): BhRaw | null {
+function readHud(memory: GameMemory): BhHud | null {
     const block = memory.read(BigInt(A.bombs), A.healthMax - A.bombs + 1);
     const score = memory.read(BigInt(A.scoreTenths), 2);
-    const fade = memory.read(BigInt(A.fade), 1);
-    const player = memory.read(BigInt(A.playerPosition), PLAYER_BYTES);
-    const stages = memory.read(BigInt(A.stageTable), STAGE_TABLE_BYTES);
-    const map = readMap(memory);
-    if (!block || !score || !fade || !player || !stages || !map) return null;
+    if (!block || !score) return null;
     const byte = (address: number) => block.readUInt8(address - A.bombs);
-    const float = (address: number) => player.readFloatBE(address - A.playerPosition);
     return {
         health: byte(A.health),
         healthMax: byte(A.healthMax),
@@ -162,6 +165,18 @@ function readRaw(memory: GameMemory): BhRaw | null {
         fire: byte(A.fire),
         gems: byte(A.gems),
         scoreTenths: score.readUInt16BE(0),
+    };
+}
+
+function readRaw(memory: GameMemory, hud: BhHud): BhRaw | null {
+    const fade = memory.read(BigInt(A.fade), 1);
+    const player = memory.read(BigInt(A.playerPosition), PLAYER_BYTES);
+    const stages = memory.read(BigInt(A.stageTable), STAGE_TABLE_BYTES);
+    const map = readMap(memory);
+    if (!fade || !player || !stages || !map) return null;
+    const float = (address: number) => player.readFloatBE(address - A.playerPosition);
+    return {
+        ...hud,
         map,
         fade: fade.readUInt8(0),
         player: { x: float(A.playerPosition), y: float(A.playerPosition + 4), z: float(A.playerPosition + 8), yaw: float(A.playerYaw) },
@@ -179,7 +194,11 @@ export const bhSource: GamePlugin = {
     executableHints: [],
     createSession: memory => ({
         poll: () => {
-            const raw = readRaw(memory);
+            const hud = readHud(memory);
+            if (!hud) return null;
+            /* before a game is set up the map's index and record pointer aren't the game's yet: don't read them */
+            if (hud.healthMax === NO_BAR) return startUpState(hud, Date.now());
+            const raw = readRaw(memory, hud);
             return raw ? bhState(raw, Date.now()) : null;
         },
         close: () => undefined,
