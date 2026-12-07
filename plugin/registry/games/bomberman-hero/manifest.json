@@ -6,6 +6,7 @@
   "capabilities": [
     "location",
     "map_2d",
+    "objectives",
     "stats",
     "chat_chips"
   ],
@@ -585,6 +586,9 @@
     },
     "map-bf": {
       "name": "Map BF"
+    },
+    "title": {
+      "name": "Start-up screens"
     },
     "menus": {
       "name": "Menus"

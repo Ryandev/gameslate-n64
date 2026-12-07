@@ -15,7 +15,11 @@ export function mapLocationId(index: number): string {
     return `map-${index.toString(HEX).padStart(2, '0')}`;
 }
 
-/** Every map's location id and its name by number. */
-export const PLACES: Readonly<Record<string, string>> = Object.fromEntries(
-    Array.from({ length: MAP_COUNT }, (_, index) => [mapLocationId(index), `Map ${index.toString(HEX).toUpperCase().padStart(2, '0')}`]),
-);
+/** Where the game is before any game is set up: the boot and licence screens (source.ts). */
+export const TITLE_LOCATION = 'title';
+
+/** Every map's location id and its name by number, and the start-up screens'. */
+export const PLACES: Readonly<Record<string, string>> = Object.fromEntries([
+    ...Array.from({ length: MAP_COUNT }, (_, index) => [mapLocationId(index), `Map ${index.toString(HEX).toUpperCase().padStart(2, '0')}`]),
+    [TITLE_LOCATION, 'Start-up screens'],
+]);

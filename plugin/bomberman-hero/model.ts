@@ -1,12 +1,13 @@
 import type { Vec3 } from '../topdown.js';
 
 /*
- * A map's model (the file the map loader unpacks into segment 27): a header, then 12-byte entries
- * (a float, a display list's offset, a word). The entries the map draws whole come first, each
- * with the float 1.0, and the last of them has the word 1; what follows (entries with a word of 7
- * and others) holds data in another form, not decoded (README, Known Gaps). Each display list is
- * F3DEX: G_VTX loads vertices (s16 x, y, z, in the frame the player's position uses) from
- * segment 2, the model itself; G_TRI1 and G_TRI2 draw from them; G_DL calls or jumps.
+ * One of a map's models (the file the map loader unpacks into segment 27 holds up to three, at the
+ * offsets its file entry gives: maps.ts): a header, then 12-byte entries (a float, a display list's
+ * offset, a word). The entries the map draws whole come first, each with the float 1.0, and the
+ * last of them has the word 1; what follows (entries with a word of 7 and others) holds data in
+ * another form, not decoded (README, Limitations). Each display list is F3DEX: G_VTX loads vertices
+ * (s16 x, y, z, in the frame the player's position uses) from segment 2, the model itself (its
+ * offsets count from the model's header); G_TRI1 and G_TRI2 draw from them; G_DL calls or jumps.
  */
 
 export type Triangle = [Vec3, Vec3, Vec3];

@@ -22,6 +22,7 @@ import { cvlodSource, cvlodState } from '../plugin/castlevania-legacy-of-darknes
 import { MAP_MAX as CVLOD_MAP_MAX } from '../plugin/castlevania-legacy-of-darkness/places.js';
 import { ITEMS as CVLOD_ITEMS } from '../plugin/castlevania-legacy-of-darkness/items.js';
 import { bhSource, bhState } from '../plugin/bomberman-hero/source.js';
+import { STAGE_TABLE_BYTES as BMH_STAGE_TABLE_BYTES } from '../plugin/bomberman-hero/stages.js';
 import { d64Source, d64State, type D64Raw } from '../plugin/doom-64/source.js';
 import { MAPS as D64_MAPS } from '../plugin/doom-64/places.js';
 import { ssvSource, ssvState } from '../plugin/space-station-silicon-valley/source.js';
@@ -240,7 +241,7 @@ describe('tools/registry-specs.ts', () => {
             ...cvlodMaps.map(map => cvlodState({ ...cvlodRaw, titleScene: 0, map, currentMap: map }, 0).locationId),
         ]);
         const bhMap = { planet: 1, area: 1, stage: 1, kind: 0 };
-        const bhRaw = { health: 4, healthMax: 4, bombs: 0, fire: 0, gems: 0, scoreTenths: 0, fade: 0, player: { x: 0, y: 0, z: 0, yaw: 0 } };
+        const bhRaw = { health: 4, healthMax: 4, bombs: 0, fire: 0, gems: 0, scoreTenths: 0, fade: 0, player: { x: 0, y: 0, z: 0, yaw: 0 }, stages: Array.from({ length: BMH_STAGE_TABLE_BYTES }, () => 0) };
         expectCovers(out, bhSource, Array.from({ length: 0xc0 }, (_, index) => bhState({ ...bhRaw, map: { ...bhMap, index } }, 0).locationId));
         expectCovers(out, d64Source, [
             d64State({ ...D64_LEVEL, demoPlayback: 1 }, 0).locationId,

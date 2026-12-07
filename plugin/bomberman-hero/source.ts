@@ -1,13 +1,16 @@
 import type { GamePhase, GameState, Position3D } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { ADDRESSES as A, DATA_RAM_END, DATA_RAM_START, MAP_COUNT, MAP_KIND, MAP_RECORD, type MapRecord } from './addresses.js';
-import { mapLocationId } from './places.js';
+import { mapLocationId, TITLE_LOCATION } from './places.js';
+import { CLEARED, STAGE_NIBBLE, STAGE_TABLE_BYTES, STAGES, STAGES_CLEARED, stageIndex, stageResult } from './stages.js';
 
 /*
  * Bomberman Hero, US (ROM header NBDE, version 0). Addresses from a TAS replay and the game's own
  * debug display, each with its evidence (addresses.ts): the map the game is on and its record
- * (planet, area, stage, kind), the screen's fade, the player's position and facing, and the HUD
- * (health, bombs, fire, gems, score). The title and menus aren't recognised yet (README).
+ * (planet, area, stage, kind), the screen's fade, the player's position and facing, the HUD
+ * (health, bombs, fire, gems, score) and the stage table (which stages are cleared, and their clear
+ * points). Before a game is set up (the boot and licence screens) it reports the title phase and
+ * nothing else; the title menu itself wasn't seen (README).
  */
 
 export const GAME_ID = 'bomberman-hero';
@@ -18,8 +21,11 @@ const HUD_BASE = 1;
 const SCORE_UNIT = 10;
 /* the HUD draws bombs and fire as one digit beside their icons */
 const LEVEL_MAX = 9;
-/* the bar starts at 4 segments and only grows (addresses.ts); its cap isn't known (README) */
+/* the bar starts at 4 segments and grows by one to 8 (addresses.ts, healthMax) */
 const BAR_START = 4;
+const BAR_LONGEST = 8;
+/* the bar's length before any game sets it: RAM as the boot clears it */
+const NO_BAR = 0;
 /* the HUD draws the score in five digits */
 const SCORE_MAX = 99999;
 /* the maps' vertices are s16: a position past them is off every map */
@@ -42,10 +48,28 @@ export interface BhRaw {
     map: MapRecord;
     fade: number;
     player: { x: number; y: number; z: number; yaw: number };
+    /** the stage table's low nibbles (stages.ts), STAGE_TABLE_BYTES of them */
+    stages: readonly number[];
+}
+
+/* the stages cleared (a flag set the missions read), how many, and their clear points */
+function stageProgress(nibbles: readonly number[]): { cleared: number[]; counters: Record<string, number> } {
+    if (nibbles.length !== STAGE_TABLE_BYTES) throw new Error(`the stage table is ${nibbles.length} bytes, not ${STAGE_TABLE_BYTES}`);
+    /* every slot is checked, listed stage or not: a value the game never writes is a wrong address */
+    const results = nibbles.map(stageResult);
+    const cleared = nibbles.map(() => 0);
+    let points = 0;
+    for (const s of STAGES) {
+        const i = stageIndex(s);
+        if (results[i] !== 'cleared') continue;
+        cleared[i] = CLEARED;
+        points += nibbles[i] ?? 0;
+    }
+    return { cleared, counters: { stagesCleared: cleared.filter(c => c === CLEARED).length, clearPoints: points } };
 }
 
 function hudCounters(raw: BhRaw): Record<string, number> {
-    if (raw.healthMax < BAR_START || raw.health > raw.healthMax) throw new Error(`health ${raw.health} of ${raw.healthMax} isn't a health bar`);
+    if (raw.healthMax < BAR_START || raw.healthMax > BAR_LONGEST || raw.health > raw.healthMax) throw new Error(`health ${raw.health} of ${raw.healthMax} isn't a health bar`);
     if (raw.bombs + HUD_BASE > LEVEL_MAX || raw.fire + HUD_BASE > LEVEL_MAX) throw new Error(`bombs ${raw.bombs} and fire ${raw.fire} are past the HUD's ${LEVEL_MAX}`);
     if (raw.scoreTenths * SCORE_UNIT > SCORE_MAX) throw new Error(`score ${raw.scoreTenths * SCORE_UNIT} is past the HUD's five digits`);
     return {
@@ -72,9 +96,22 @@ function positionOf({ x, y, z, yaw }: BhRaw['player']): Position3D {
     return { x, y, z, headingDeg: yaw % FULL_TURN_DEG };
 }
 
+/*
+ * Before a game is set up no code has written the bar's length (only a new game, a load and the
+ * one increment write it: addresses.ts), so it reads as the boot cleared it: the replay's licence and white
+ * screens (frames 400, 600). The map, the HUD and the stage table aren't the player's yet, so only
+ * the phase is reported.
+ */
+function startUpState(raw: BhRaw, asOf: number): GameState {
+    if (raw.health !== 0) throw new Error(`health ${raw.health} with no health bar`);
+    return { phase: 'title', provenance: { source: 'ram', asOf }, locationId: TITLE_LOCATION, position: null, objectives: {}, flags: {} };
+}
+
 /** Raw values in, a GameState out (pure: the tests drive it). */
 export function bhState(raw: BhRaw, asOf: number): GameState {
+    if (raw.healthMax === NO_BAR) return startUpState(raw, asOf);
     const phase = phaseOf(raw);
+    const progress = stageProgress(raw.stages);
     return {
         phase,
         provenance: { source: 'ram', asOf },
@@ -82,7 +119,8 @@ export function bhState(raw: BhRaw, asOf: number): GameState {
         position: phase === 'in_stage' ? positionOf(raw.player) : null,
         objectives: {},
         flags: {},
-        counters: { ...hudCounters(raw), planet: raw.map.planet, area: raw.map.area, stage: raw.map.stage },
+        flagSets: { [STAGES_CLEARED]: progress.cleared },
+        counters: { ...hudCounters(raw), planet: raw.map.planet, area: raw.map.area, stage: raw.map.stage, ...progress.counters },
     };
 }
 
@@ -112,8 +150,9 @@ function readRaw(memory: GameMemory): BhRaw | null {
     const score = memory.read(BigInt(A.scoreTenths), 2);
     const fade = memory.read(BigInt(A.fade), 1);
     const player = memory.read(BigInt(A.playerPosition), PLAYER_BYTES);
+    const stages = memory.read(BigInt(A.stageTable), STAGE_TABLE_BYTES);
     const map = readMap(memory);
-    if (!block || !score || !fade || !player || !map) return null;
+    if (!block || !score || !fade || !player || !stages || !map) return null;
     const byte = (address: number) => block.readUInt8(address - A.bombs);
     const float = (address: number) => player.readFloatBE(address - A.playerPosition);
     return {
@@ -126,13 +165,15 @@ function readRaw(memory: GameMemory): BhRaw | null {
         map,
         fade: fade.readUInt8(0),
         player: { x: float(A.playerPosition), y: float(A.playerPosition + 4), z: float(A.playerPosition + 8), yaw: float(A.playerYaw) },
+        /* the game masks the byte to its low nibble wherever it reads one (0x8005FF54) */
+        stages: Array.from({ length: STAGE_TABLE_BYTES }, (_, i) => stages.readUInt8(i) & STAGE_NIBBLE),
     };
 }
 
 export const bhSource: GamePlugin = {
     gameId: GAME_ID,
     stateSchemaVersion: 2,
-    capabilities: ['location', 'map_2d', 'stats', 'chat_chips'],
+    capabilities: ['location', 'map_2d', 'objectives', 'stats', 'chat_chips'],
     /* found by its ROM on an emulator's command line */
     supportedBuildIds: new Map([['NBDE.0', { region: 'bomberman-hero-us (TAS-found addresses, 8700S)' }]]),
     executableHints: [],

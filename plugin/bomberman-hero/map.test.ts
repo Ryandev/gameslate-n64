@@ -1,18 +1,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { AssetOutputSchema, Bytes, LocationMetaSchema } from '@gameslate/sdk';
-import type { GameMemory } from '@gameslate/sdk/plugin';
+import { AssetOutputSchema, LocationMetaSchema } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { DATA_RAM_TO_ROM, MAP_KIND } from './addresses.js';
+import { ADDRESSES as A, DATA_RAM_TO_ROM, MAP_FILES, MAP_KIND, NO_LAYER, STRAY_LAYERS } from './addresses.js';
 import { bmhExtractor } from './assets.js';
 import { bandOf, floorsOf, HEADING_OFFSET_DEG, HEADING_SIGN, mapToLocation, normalY } from './map.js';
 import { isPlayMap, readMapRecords, readMapTriangles } from './maps.js';
 import type { Triangle } from './model.js';
 import { mapLocationId } from './places.js';
 import { bhSource } from './source.js';
-import { floorAndWall, romFile, syntheticRom, type SyntheticMap } from './synthetic-rom.js';
+import { floorAndWall, modelFile, rdramMemory, romFile, syntheticRom, type SyntheticMap } from './synthetic-rom.js';
 import { modelTriangles } from './model.js';
 import { readRom } from '../rom.js';
+import { unpackLzss } from './lzss.js';
 
 function project(a: readonly number[], x: number, z: number): [number, number] {
     const [sa = 0, sb = 0, tx = 0, sc = 0, sd = 0, ty = 0] = a;
@@ -117,6 +117,42 @@ describe("Bomberman Hero's map tables and asset extractor", () => {
         expect(() => readMapTriangles(rom, 0xc0)).toThrow(/no map 192/);
     });
 
+    describe('the models a file entry names', () => {
+        const low = floorAndWall(0, 500).bytes;
+        const high = floorAndWall(700, 300).bytes;
+        const file = modelFile([low, high]);
+        const [atLow = 0, atHigh = 0] = file.offsets;
+        const trianglesOf = (layers: readonly [number, number, number], at = 0) => {
+            const maps: SyntheticMap[] = Array.from({ length: at + 1 }, () => ({ planet: 1, area: 1, stage: 1, kind: MAP_KIND.stage, model: file.bytes, layers }));
+            return readMapTriangles(readRom(romFile(syntheticRom(maps))), at);
+        };
+        const both = [...modelTriangles(low), ...modelTriangles(high)];
+
+        it.each<[string, readonly [number, number, number], Triangle[]]>([
+            ['the first and second words', [atLow, atHigh, NO_LAYER], both],
+            ['the second and third words', [NO_LAYER, atLow, atHigh], both],
+            ['one word, the second', [NO_LAYER, atHigh, NO_LAYER], modelTriangles(high)],
+            ['one word, the third', [NO_LAYER, NO_LAYER, atLow], modelTriangles(low)],
+        ])('draws each model named by %s, from its own offset', (_, layers, expected) => {
+            expect(trianglesOf(layers)).toEqual(expected);
+        });
+
+        it('refuses an entry naming no model, a layer past the file, and a layer word that names no model', () => {
+            expect(() => trianglesOf([NO_LAYER, NO_LAYER, NO_LAYER])).toThrow(/map 0's file entry names no model/);
+            expect(() => trianglesOf([atLow, file.bytes.length, NO_LAYER])).toThrow(/map 0's layer 1 is at 0x[0-9a-f]+, past its/);
+            expect(() => trianglesOf([atLow, atLow + 4, NO_LAYER])).toThrow(/not a Bomberman Hero map model/);
+        });
+
+        it("skips the stray layer word of map 0B alone, as the game's data needs", () => {
+            const [stray] = STRAY_LAYERS;
+            if (!stray) throw new Error('a stray layer is listed');
+            const layers: [number, number, number] = [atLow, NO_LAYER, NO_LAYER];
+            layers[stray.layer] = atLow + 4;
+            expect(trianglesOf(layers, stray.map)).toEqual(modelTriangles(low));
+            expect(() => trianglesOf(layers, stray.map - 1)).toThrow(/not a Bomberman Hero map model/);
+        });
+    });
+
     it('refuses a map record that runs past the ROM', () => {
         /* cut the ROM 3 bytes into map 0's record (the synthetic ROM keeps it at RAM 0x80120000) */
         const cut = bytes.slice(0, 0x80120000 - DATA_RAM_TO_ROM + 3);
@@ -153,22 +189,6 @@ describe("Bomberman Hero's map tables and asset extractor", () => {
     });
 });
 
-function rdramMemory(bytes: Uint8Array): GameMemory {
-    const at = (guest: number) => guest & 0x1fffffff;
-    return {
-        buildId: 'NBDE.0',
-        commandLine: [],
-        moduleBase: 0n,
-        read: (address, n) => {
-            const i = at(Number(address));
-            return i + n <= bytes.length ? new Bytes(bytes.slice(i, i + n)) : null;
-        },
-        isValidRange: (address, n) => at(Number(address)) + n <= bytes.length,
-        resolveSymbol: () => null,
-        refreshMappings: () => {},
-    };
-}
-
 /* the height of a triangle's plane over (x, z), or null when (x, z) is outside it */
 function heightOver([a, b, c]: Triangle, x: number, z: number): number | null {
     const d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
@@ -185,7 +205,7 @@ function heightOver([a, b, c]: Triangle, x: number, z: number): number | null {
  * Against the player's own ROM and a TAS replay's snapshots, when given: BMH_ROM=<US .z64>,
  * BMH_SNAPSHOTS=<a `gameslate drive tas` snapshot folder of TASVideos 8700S>. Nothing from either
  * is committed. Every play map builds; in every snapshot in play the plugin places the player on
- * that map's drawing (bar the TERRAIN_UNDRAWN maps); and in the snapshots below, where the player stood on the ground, a drawn
+ * that map's drawing; and in the snapshots below, where the player stood on the ground, a drawn
  * floor lies exactly under the position: the drawing's x and z are the game's, and so is y.
  */
 const ROM_PATH = process.env.BMH_ROM;
@@ -199,7 +219,9 @@ const ON_A_FLOOR: ReadonlyArray<[string, string]> = [
     ['020000', 'map-04'],
     ['025000', 'map-05'],
     ['042500', 'map-0c'],
+    ['045000', 'map-0e'],
     ['050000', 'map-0f'],
+    ['057500', 'map-12'],
     ['062500', 'map-13'],
     ['095000', 'map-1b'],
     ['107500', 'map-1d'],
@@ -212,9 +234,6 @@ const ON_A_FLOOR: ReadonlyArray<[string, string]> = [
     ['210000', 'map-39'],
     ['242500', 'map-41'],
 ];
-/* maps whose ground is mostly in the model's undrawn entries (README, Known Gaps): the replay stands
- * off their drawn floors at 45000 (0E), 57500 and 60000 (12) */
-const TERRAIN_UNDRAWN = ['map-0e', 'map-12'];
 /* world units a standing player may be off the floor's plane (float position against s16 vertices) */
 const FLOOR_SLACK = 1;
 
@@ -229,6 +248,21 @@ describe.runIf(ROM_PATH)('a Bomberman Hero US ROM', () => {
         const listed = extractor.listAssets([romFile(bytes)], 'files').assets;
         expect(listed.length).toBe(95);
         for (const { id } of listed) for (const output of extractor.buildAsset(id, [romFile(bytes)])) expect(AssetOutputSchema.safeParse(output).success, id).toBe(true);
+    });
+
+    it("names a model at every play map's layer words, bar the one stray word listed", () => {
+        const rom = readRom(romFile(bytes));
+        const stray: Array<{ map: number; layer: number }> = [];
+        for (const record of readMapRecords(rom).filter(isPlayMap)) {
+            const entry = rom.view.getUint32(A.mapFiles - DATA_RAM_TO_ROM + 4 * record.index) - DATA_RAM_TO_ROM;
+            const file = unpackLzss(rom.bytes, rom.view.getUint32(entry + MAP_FILES.modelStart), rom.view.getUint32(entry + MAP_FILES.modelEnd));
+            MAP_FILES.layers.forEach((word, layer) => {
+                const offset = rom.view.getUint32(entry + word);
+                if (offset === NO_LAYER) return;
+                if (offset + 2 > file.length || file[offset] !== 0x36 || file[offset + 1] !== 0x34) stray.push({ map: record.index, layer });
+            });
+        }
+        expect(stray).toEqual(STRAY_LAYERS);
     });
 
     it.runIf(SNAPSHOTS)('places the player on the map it is on, and on a drawn floor where it stands', () => {
@@ -253,10 +287,7 @@ describe.runIf(ROM_PATH)('a Bomberman Hero US ROM', () => {
             if (location?.kind !== 'location' || drawing?.kind !== 'floorplan') throw new Error(`${frame}: no map built`);
             const [u, v] = project(location.location.map?.layers[0]?.affine ?? [], state.position.x, state.position.z);
             if (u >= 0 && u <= drawing.drawing.width && v >= 0 && v <= drawing.drawing.height) placed.push(frame);
-            else {
-                expect(TERRAIN_UNDRAWN, `${frame}: ${state.locationId} has its floors drawn, but ${u}, ${v} is off them`).toContain(state.locationId);
-                offDrawing.push(`${frame} (${state.locationId})`);
-            }
+            else offDrawing.push(`${frame} (${state.locationId} at ${u}, ${v})`);
         }
         for (const [frame, id] of ON_A_FLOOR) {
             const ram = new Uint8Array(fs.readFileSync(path.join(SNAPSHOTS ?? '', frame, 'rdram.bin')));
@@ -271,6 +302,10 @@ describe.runIf(ROM_PATH)('a Bomberman Hero US ROM', () => {
             expect(heights.some(h => Math.abs(h - p.y) <= FLOOR_SLACK), `${frame}: a floor at ${p.y} under ${p.x}, ${p.z} (floors at ${heights.join(', ')})`).toBe(true);
         }
         console.log(`placed on their map: ${placed.length} (${placed.join(', ')}); off the drawing: ${offDrawing.join(', ')}; not in play: ${notPlaced.join(', ')}`);
-        expect(placed.length).toBeGreaterThanOrEqual(79);
+        expect(offDrawing).toEqual([]);
+        /* the replay's every-2500-frames series; a run from power-on adds frames 200 to 2400 */
+        expect(placed.filter(f => Number(f) % 2500 === 0)).toHaveLength(82);
+        for (const frame of ['000200', '000400', '000600'].filter(f => frames.includes(f)))
+            expect(notPlaced, `${frame}: the start-up screens read as the title`).toContain(`${frame} (title)`);
     });
 });

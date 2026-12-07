@@ -4,10 +4,16 @@ import { ADDRESSES as A, MAP_KIND, MAP_RECORD } from './addresses.js';
 import { bhPack } from './pack.js';
 import { PLACES } from './places.js';
 import { bhSource, bhState, type BhRaw } from './source.js';
+import { STAGE_MISSIONS, STAGE_TABLE_BYTES, STAGES, STAGES_CLEARED, stageIndex, stageResult } from './stages.js';
 import { console64 } from '../fake-console.js';
 
+/* a stage table with the given slots set */
+function stageTable(set: Record<number, number> = {}): number[] {
+    return Array.from({ length: STAGE_TABLE_BYTES }, (_, i) => set[i] ?? 0);
+}
+
 /* TAS 8700S, frame 5000: the bar at 4 of 4, the HUD's bombs 3, fire 2, 26 gems, score 03500, on
- * map 2 (planet 1, area 1, stage 1) at (5054, 360, -82) facing 229.1 */
+ * map 2 (planet 1, area 1, stage 1) at (5054, 360, -82) facing 229.1; the stage table opens 1/1/1 */
 const RAW: BhRaw = {
     health: 4,
     healthMax: 4,
@@ -18,6 +24,7 @@ const RAW: BhRaw = {
     map: { index: 2, planet: 1, area: 1, stage: 1, kind: MAP_KIND.stage },
     fade: 0,
     player: { x: 5054, y: 360, z: -82, yaw: 229.1 },
+    stages: stageTable({ 0: 6 }),
 };
 
 /* a record's place in the synthetic console's static data */
@@ -32,7 +39,8 @@ describe('Bomberman Hero', () => {
             position: { x: 5054, y: 360, z: -82, headingDeg: 229.1 },
             objectives: {},
             flags: {},
-            counters: { health: 4, healthMax: 4, bombs: 3, fire: 2, gems: 26, score: 3500, planet: 1, area: 1, stage: 1 },
+            flagSets: { [STAGES_CLEARED]: stageTable() },
+            counters: { health: 4, healthMax: 4, bombs: 3, fire: 2, gems: 26, score: 3500, planet: 1, area: 1, stage: 1, stagesCleared: 0, clearPoints: 0 },
         });
     });
 
@@ -70,12 +78,22 @@ describe('Bomberman Hero', () => {
 
     it('refuses health past the bar, and bombs or fire past one digit', () => {
         expect(() => bhState({ ...RAW, health: 5 }, 0)).toThrow(/isn't a health bar/);
-        /* the bar starts at 4 and only grows: 0 of 0 is cleared memory, not a HUD */
-        expect(() => bhState({ ...RAW, health: 0, healthMax: 0 }, 0)).toThrow(/isn't a health bar/);
+        /* the bar is 4 to 8 segments once a game sets it (0 is the start-up screens, below) */
         expect(() => bhState({ ...RAW, health: 3, healthMax: 3 }, 0)).toThrow(/isn't a health bar/);
+        expect(() => bhState({ ...RAW, health: 9, healthMax: 9 }, 0)).toThrow(/isn't a health bar/);
+        expect(bhState({ ...RAW, health: 8, healthMax: 8 }, 0).counters).toMatchObject({ health: 8, healthMax: 8 });
         expect(() => bhState({ ...RAW, bombs: 9 }, 0)).toThrow(/past the HUD's 9/);
         expect(() => bhState({ ...RAW, fire: 9 }, 0)).toThrow(/past the HUD's 9/);
         expect(bhState({ ...RAW, bombs: 8, fire: 8 }, 0).counters).toMatchObject({ bombs: 9, fire: 9 });
+    });
+
+    it('reads a bar of 0 as the start-up screens, with nothing but the phase', () => {
+        /* frame 400 of a replay from power-on: the licence screen on map 0, every HUD byte 0 */
+        const startUp = { ...RAW, health: 0, healthMax: 0, bombs: 0, fire: 0, gems: 0, scoreTenths: 0, map: { ...RAW.map, index: 0 }, player: { x: 0, y: 0, z: 0, yaw: 0 }, stages: stageTable() };
+        expect(bhState(startUp, 0)).toEqual({ phase: 'title', provenance: { source: 'ram', asOf: 0 }, locationId: 'title', position: null, objectives: {}, flags: {} });
+        expect(bhPack.describeState?.(bhState(startUp, 0))).toEqual(['at the start-up screens, before a game is started']);
+        expect(PLACES.title).toBe('Start-up screens');
+        expect(() => bhState({ ...startUp, health: 1 }, 0)).toThrow(/health 1 with no health bar/);
     });
 
     it("refuses a score past the HUD's five digits", () => {
@@ -103,12 +121,16 @@ describe('Bomberman Hero', () => {
         c.writeFloat(A.playerPosition + 4, 240);
         c.writeFloat(A.playerPosition + 8, -2406);
         c.writeFloat(A.playerYaw, 340);
+        /* 1/1/1 and 1/1/2 cleared at 5 points, 1/1/3 and 1/1/4 open; the high nibble the game masks off */
+        [0x5, 0x5, 0x6, 0x6].forEach((v, i) => c.write(A.stageTable + i, 1, v));
+        c.write(A.stageTable + 1, 1, 0x35);
         return c;
     }
 
     it('polls NBDE.0 memory at the TAS-found addresses', () => {
         const state = bhSource.createSession(frame15000().memory)?.poll();
-        expect(state?.counters).toEqual({ health: 4, healthMax: 4, bombs: 4, fire: 3, gems: 57, score: 1350, planet: 1, area: 1, stage: 3 });
+        expect(state?.counters).toEqual({ health: 4, healthMax: 4, bombs: 4, fire: 3, gems: 57, score: 1350, planet: 1, area: 1, stage: 3, stagesCleared: 2, clearPoints: 10 });
+        expect(state?.flagSets?.[STAGES_CLEARED]).toEqual(stageTable({ 0: 1, 1: 1 }));
         expect([state?.phase, state?.locationId, state?.position]).toEqual(['in_stage', 'map-06', { x: 390, y: 240, z: -2406, headingDeg: 340 }]);
         const fading = frame15000();
         fading.write(A.fade, 1, 3);
@@ -136,6 +158,7 @@ describe('Bomberman Hero', () => {
     it.each([
         ["the map's record pointer", A.mapRecords + 4 * 6],
         ['the record', RECORD_AT],
+        ['the stage table', A.stageTable],
     ])("polls nothing while %s can't be read", (_, address) => {
         const { memory } = frame15000();
         const partial = { ...memory, read: (at: bigint, n: number) => (at === BigInt(address) ? null : memory.read(at, n)) };
@@ -144,7 +167,7 @@ describe('Bomberman Hero', () => {
     });
 
     it('names a location for every map index the source reports', () => {
-        expect(Object.keys(PLACES)).toHaveLength(0xc0);
+        expect(Object.keys(PLACES)).toHaveLength(0xc0 + 1);
         expect(PLACES['map-6e']).toBe('Map 6E');
     });
 
@@ -158,8 +181,73 @@ describe('Bomberman Hero', () => {
         expect(evaluate(chip.when, bhState({ ...RAW, health }, 0))).toBe(expected);
     });
 
-    it('describes where the player is and the HUD for the AI', () => {
-        expect(bhPack.describeState?.(bhState(RAW, 0))).toEqual(['on planet 1, area 1, stage 1', 'health 4/4, 3 bombs, fire 2, 26 gems, score 3500']);
+    describe('the stage table', () => {
+        it.each<[number, string]>([
+            [0, 'locked'],
+            [6, 'open'],
+            [1, 'cleared'],
+            [3, 'cleared'],
+            [5, 'cleared'],
+        ])('reads %s as %s', (nibble, result) => {
+            expect(stageResult(nibble)).toBe(result);
+        });
+
+        it.each([7, 8, 15])('refuses %s, a value the game never writes', nibble => {
+            expect(() => stageResult(nibble)).toThrow(/not locked \(0\), open \(6\) or cleared/);
+            /* in any slot, a listed stage's or not (slot 5 is planet 1, area 1's sixth, which it doesn't have) */
+            expect(() => bhState({ ...RAW, stages: stageTable({ 5: nibble }) }, 0)).toThrow(/a stage reads/);
+        });
+
+        it('places a stage at (planet - 1) × 21 + (area - 1) × 7 + (stage - 1), and refuses one past the table', () => {
+            expect([stageIndex({ planet: 1, area: 1, stage: 1 }), stageIndex({ planet: 1, area: 2, stage: 7 }), stageIndex({ planet: 2, area: 1, stage: 5 }), stageIndex({ planet: 6, area: 3, stage: 7 })]).toEqual([
+                0, 13, 25, 125,
+            ]);
+            expect(() => stageIndex({ planet: 7, area: 1, stage: 1 })).toThrow(/no slot/);
+            expect(() => stageIndex({ planet: 1, area: 4, stage: 1 })).toThrow(/no slot/);
+            expect(() => stageIndex({ planet: 1, area: 1, stage: 0 })).toThrow(/no slot/);
+            expect(STAGES).toHaveLength(72);
+        });
+
+        /* frame 127500: planet 2's 15 stages all at 5, the planet screen's "Clear Points 075" */
+        const PLANET_2 = STAGES.filter(s => s.planet === 2);
+        const planet2Cleared = stageTable(Object.fromEntries(PLANET_2.map(s => [stageIndex(s), 5])));
+
+        it('counts the stages cleared and their clear points, and marks each cleared stage for its mission', () => {
+            const state = bhState({ ...RAW, stages: planet2Cleared }, 0);
+            expect(state.counters).toMatchObject({ stagesCleared: 15, clearPoints: 75 });
+            const done = STAGE_MISSIONS.filter(m => evaluate(m.done, state) === 'met').map(m => m.id);
+            expect(done).toEqual(PLANET_2.map(s => `stage-2-${s.area}-${s.stage}`));
+            expect(STAGE_MISSIONS.find(m => m.id === 'stage-2-2-6')).toMatchObject({ title: 'Stage 6', section: 'Planet 2, area 2' });
+        });
+
+        it.each<[string, number, string]>([
+            ['locked', 0, 'unmet'],
+            ['open', 6, 'unmet'],
+            /* the replay's 1/1/2 at 10000, before its results: the game counts it cleared */
+            ['cleared at 1 point', 1, 'met'],
+            ['cleared at 5 points', 5, 'met'],
+        ])('reads stage 1/1/2 %s as %s', (_, nibble, status) => {
+            const state = bhState({ ...RAW, stages: stageTable({ 0: 5, 1: nibble }) }, 0);
+            const mission = STAGE_MISSIONS.find(m => m.id === 'stage-1-1-2');
+            if (!mission) throw new Error('stage 1/1/2 has a mission');
+            expect(evaluate(mission.done, state)).toBe(status);
+            expect(state.counters?.clearPoints).toBe(5 + (status === 'met' ? nibble : 0));
+        });
+
+        it('leaves an unlisted slot out of the counts, and refuses a table of the wrong length', () => {
+            /* planet 5's area 2 is a placeholder in the game's area table (stages.ts) */
+            const state = bhState({ ...RAW, stages: stageTable({ [stageIndex({ planet: 5, area: 2, stage: 1 })]: 5 }) }, 0);
+            expect(state.counters).toMatchObject({ stagesCleared: 0, clearPoints: 0 });
+            expect(() => bhState({ ...RAW, stages: RAW.stages.slice(1) }, 0)).toThrow(/125 bytes, not 126/);
+        });
+    });
+
+    it('describes where the player is, the HUD and the stages cleared for the AI', () => {
+        expect(bhPack.describeState?.(bhState(RAW, 0))).toEqual([
+            'on planet 1, area 1, stage 1',
+            'health 4/4, 3 bombs, fire 2, 26 gems, score 3500',
+            '0 of 72 stages cleared, 0 clear points of 360',
+        ]);
         expect(bhPack.describeState?.(bhState({ ...RAW, map: { ...RAW.map, kind: MAP_KIND.event } }, 0))[0]).toBe('watching a scene (planet 1, area 1, stage 1)');
         expect(bhPack.describeState?.(bhState({ ...RAW, fade: 2 }, 0))[0]).toBe('between screens (planet 1, area 1, stage 1)');
     });

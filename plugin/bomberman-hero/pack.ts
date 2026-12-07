@@ -1,13 +1,15 @@
 import type { GamePack, GameState } from '@gameslate/sdk';
 import { GAME_ID } from './source.js';
+import { STAGE_MISSIONS, STAGE_STATE, STAGES, STAGES_CLEARED } from './stages.js';
 
 /*
  * What Bomberman Hero means to GameSlate: the HUD's health bar, bombs, fire, gems and score, and
- * the planet, area and stage the map belongs to (source.ts). Every condition names an id this
- * file declares.
+ * the planet, area and stage the map belongs to, and each stage's clear (source.ts, stages.ts).
+ * Every condition names an id this file declares.
  */
 
 function describePlace(state: GameState): string {
+    if (state.phase === 'title') return 'at the start-up screens, before a game is started';
     const { planet, area, stage } = state.counters ?? {};
     if (planet === undefined || area === undefined || stage === undefined) throw new Error('Bomberman Hero always reads its map record');
     const where = `planet ${planet}, area ${area}, stage ${stage}`;
@@ -21,6 +23,12 @@ function describeHud(state: GameState): string {
     if ([health, healthMax, bombs, fire, gems, score].some(v => v === undefined))
         throw new Error('Bomberman Hero in play has a full HUD');
     return `health ${health}/${healthMax}, ${bombs} bombs, fire ${fire}, ${gems} gems, score ${score}`;
+}
+
+function describeProgress(state: GameState): string {
+    const { stagesCleared, clearPoints } = state.counters ?? {};
+    if (stagesCleared === undefined || clearPoints === undefined) throw new Error('Bomberman Hero always reads its stage table');
+    return `${stagesCleared} of ${STAGES.length} stages cleared, ${clearPoints} clear points of ${STAGES.length * STAGE_STATE.maxPoints}`;
 }
 
 export const bhPack: GamePack = {
@@ -39,13 +47,18 @@ export const bhPack: GamePack = {
             { id: 'planet', label: 'Planet' },
             { id: 'area', label: 'Area' },
             { id: 'stage', label: 'Stage' },
+            { id: 'stagesCleared', label: 'Stages cleared', max: STAGES.length },
+            { id: 'clearPoints', label: 'Clear points', max: STAGES.length * STAGE_STATE.maxPoints },
         ],
-        flagSets: [],
+        /* the stage table, as cleared or not (source.ts) */
+        flagSets: [STAGES_CLEARED],
         inventoryLayouts: [
             { kind: 'counters', id: 'hud', title: 'HUD', counters: ['health', 'bombs', 'fire', 'gems', 'score'] },
             { kind: 'counters', id: 'place', title: 'Where', counters: ['planet', 'area', 'stage'] },
+            { kind: 'counters', id: 'progress', title: 'Progress', counters: ['stagesCleared', 'clearPoints'] },
         ],
-        missions: [],
+        /* one a stage, done once the game's stage table counts it cleared (stages.ts) */
+        missions: STAGE_MISSIONS,
         collectibles: [],
         reference: [],
         chips: [
@@ -58,5 +71,5 @@ export const bhPack: GamePack = {
         ],
         pinRules: [],
     },
-    describeState: state => [describePlace(state), describeHud(state)],
+    describeState: state => (state.phase === 'title' ? [describePlace(state)] : [describePlace(state), describeHud(state), describeProgress(state)]),
 };

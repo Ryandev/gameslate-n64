@@ -1,11 +1,12 @@
-import { ADDRESSES as A, DATA_RAM_END, DATA_RAM_START, DATA_RAM_TO_ROM, MAP_COUNT, MAP_FILES, MAP_KIND, MAP_RECORD, type MapRecord } from './addresses.js';
+import { append } from '@gameslate/sdk';
+import { ADDRESSES as A, DATA_RAM_END, DATA_RAM_START, DATA_RAM_TO_ROM, MAP_COUNT, MAP_FILES, MAP_KIND, MAP_RECORD, NO_LAYER, STRAY_LAYERS, type MapRecord } from './addresses.js';
 import { unpackLzss } from './lzss.js';
 import { modelTriangles, type Triangle } from './model.js';
 import type { Rom } from '../rom.js';
 
 /*
  * The maps in the player's ROM: each map index's record (planet, area, stage, kind) from
- * mapRecords, and its model's triangles through mapFiles, both static data the ROM holds at their
+ * mapRecords, and its models' triangles through mapFiles, both static data the ROM holds at their
  * RAM address less DATA_RAM_TO_ROM.
  */
 
@@ -34,12 +35,23 @@ export function readMapRecords(rom: Rom): MapRecord[] {
 /** The maps play happens on: a planet's, and not an event's. */
 export const isPlayMap = (r: MapRecord) => r.planet > 0 && r.kind !== MAP_KIND.event;
 
-/** The triangles a map's model draws. */
+const isStray = (index: number, layer: number) => STRAY_LAYERS.some(s => s.map === index && s.layer === layer);
+
+/** The triangles a map's models draw: each layer its file entry names, in order. */
 export function readMapTriangles(rom: Rom, index: number): Triangle[] {
     if (index < 0 || index >= MAP_COUNT) throw new Error(`Bomberman Hero has no map ${index}`);
     const entry = pointerAt(rom, A.mapFiles, index, 'map file entry');
     const start = rom.view.getUint32(entry + MAP_FILES.modelStart);
     const end = rom.view.getUint32(entry + MAP_FILES.modelEnd);
     if (start >= end || end > rom.bytes.length) throw new Error(`map ${index}'s model is 0x${start.toString(16)} to 0x${end.toString(16)}, not in the ROM`);
-    return modelTriangles(unpackLzss(rom.bytes, start, end));
+    const offsets = MAP_FILES.layers.map(word => rom.view.getUint32(entry + word));
+    if (offsets.every(offset => offset === NO_LAYER)) throw new Error(`map ${index}'s file entry names no model`);
+    const file = unpackLzss(rom.bytes, start, end);
+    const out: Triangle[] = [];
+    offsets.forEach((offset, layer) => {
+        if (offset === NO_LAYER || isStray(index, layer)) return;
+        if (offset >= file.length) throw new Error(`map ${index}'s layer ${layer} is at 0x${offset.toString(16)}, past its 0x${file.length.toString(16)}-byte file`);
+        append(out, modelTriangles(file.subarray(offset)));
+    });
+    return out;
 }

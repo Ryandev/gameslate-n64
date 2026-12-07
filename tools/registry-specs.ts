@@ -246,7 +246,7 @@ const SPECS = [
     {
         id: 'bomberman-hero',
         title: 'Bomberman Hero',
-        capabilities: ['location', 'map_2d', 'stats', 'chat_chips'],
+        capabilities: ['location', 'map_2d', 'objectives', 'stats', 'chat_chips'],
         /* one a map index; each map's planet, area and stage come from the player's ROM (plugin/bomberman-hero/places.ts) */
         locations: named(BMH_PLACES),
     },

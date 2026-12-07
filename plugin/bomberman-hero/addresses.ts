@@ -18,7 +18,11 @@ export const ADDRESSES = {
     health: 0x80165244,
     /*
      * u8, the bar's length (segments). 4 (5000), 5 (62500), 7 (150000), 8 (220000): it grew by one
-     * four times and never fell. GameShark "Life slots" 80165245.
+     * four times and never fell. GameShark "Life slots" 80165245. Its writers: a new game sets 4
+     * (0x800880A0 and the like), a load copies the saved length (0x80088364), and the one increment
+     * (0x80022DD4) adds one unless it is 8, the bar's longest. Nothing writes 0: it reads 0, as the
+     * boot cleared it, on the licence and white screens before the first game (frames 200 to 600 of
+     * a replay from power-on, 2026-12-06), and 4 from 800 on, the HUD showing four segments at 1200.
      */
     healthMax: 0x80165245,
     /*
@@ -91,7 +95,32 @@ export const ADDRESSES = {
      * player's position reads 0,0,0 or 0,30,0 under them.
      */
     fade: 0x8016e3cc,
+    /*
+     * u8 × 126, the stage table (stages.ts): one byte a stage, its low nibble 0 locked, 6 open, 1 to 5
+     * cleared with that many clear points. The game's code reads it so: the stage-select check at
+     * 0x8005FE88 counts every value but 0 and 6 as cleared, the save packs the nibbles two a byte
+     * (0x800250A0) into the save slot at 0x80057450, and a new game (0x8005FBD0) zeroes it and opens
+     * planet 1's first stage with 6. On screen: the planet screen at 127500 shows planet 2's 15
+     * stages (5, 6 and 4 by area) each with the clear-point medal 5 and "Clear Points 075", where
+     * the table reads 5 at all 15 (bytes 21 to 25, 28 to 33, 35 to 38); at 212500 planet 3's first
+     * area shows five medals of 5, as bytes 42 to 46 read. The results screens agree as each stage
+     * turns 5: 1/1/3 at 17500 (medal 5), 1/2/6 at 47500 (5), 2/1/5 at 90000 (5); at 35000 the
+     * medal is still counting up while 1/2/2's byte already reads 5. The run opens stages in
+     * order (each 0 to 6 as the one before clears) and opened 1/1/4 from 1/1/2, 1/2/5 from 1/2/3
+     * and 4/1/4 from 4/1/2, the stages where the byte read 1 before the stage's results (10000,
+     * 37500, 220000): the game counts a stage cleared at 1 there (README, Limitations).
+     */
+    stageTable: 0x80134808,
+    /*
+     * 6 planets × 3 areas × 8 bytes, static data: the stage count of each area (byte 0) and its
+     * stage list (a pointer at +4), read by the stage-select check (0x8005FE88). STAGE_COUNTS in
+     * stages.ts is its copy (stages.test.ts checks it against the ROM).
+     */
+    areaStages: 0x80103b3c,
 } as const;
+
+/** An area's entry in areaStages. */
+export const AREA_STAGES = { count: 0, list: 4, size: 8 } as const;
 
 /* the ROM's static data (0x4DFF0 to 0x126CB0) is loaded linearly at 0x8005BAD0 */
 export const DATA_RAM_TO_ROM = 0x8000dae0;
@@ -122,5 +151,19 @@ export interface MapRecord {
  */
 export const MAP_KIND = { stage: 0, bonus: 1, boss: 2, event: 4 } as const;
 
-/** A map's file entry (mapFiles): ROM start and end of its model, the only file the map draws. */
-export const MAP_FILES = { modelStart: 12, modelEnd: 16 } as const;
+/**
+ * A map's file entry (mapFiles): ROM start and end of its model file, then three words, each the
+ * offset in the unpacked file of one model (a `0x3634` header and its display lists, segment 2
+ * based at that offset), or NO_LAYER. The file entry of map 0E names 4 entries of floor at offset
+ * 0 and 30 at 0xAF8, and the replay stands on the second at 45000 (y 0), as on map 12's second
+ * at 57500 (y 1298) and map 08's (whose first word is NO_LAYER, its model at 0 named by the
+ * second) at 142500 (y 0): every play map's models were checked against the ROM (map.test.ts).
+ */
+export const MAP_FILES = { modelStart: 12, modelEnd: 16, layers: [0x14, 0x18, 0x1c] } as const;
+export const NO_LAYER = 0xffffffff;
+/*
+ * Map 0B's second layer word is 0xAF8, map 0E's value, but its file holds texture data there, not a
+ * model (no 0x3634 header): the one play map whose layer word names no model (map.test.ts, BMH_ROM).
+ * Its stage is drawn from its first model alone.
+ */
+export const STRAY_LAYERS: ReadonlyArray<{ map: number; layer: number }> = [{ map: 0x0b, layer: 1 }];

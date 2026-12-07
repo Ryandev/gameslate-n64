@@ -1,9 +1,11 @@
-import { ADDRESSES as A, DATA_RAM_TO_ROM, MAP_COUNT, MAP_FILES, MAP_RECORD } from './addresses.js';
+import { ADDRESSES as A, DATA_RAM_TO_ROM, MAP_COUNT, MAP_FILES, MAP_RECORD, NO_LAYER } from './addresses.js';
+import { Bytes } from '@gameslate/sdk';
+import type { GameMemory } from '@gameslate/sdk/plugin';
 import type { Vec3 } from '../topdown.js';
 
 /*
- * Test builders: an LZSS stream of literals, a map model in the game's layout, and a US ROM
- * holding the two map tables. Synthetic, not the game's data.
+ * Test builders: an LZSS stream of literals, a map model in the game's layout, a US ROM holding
+ * the two map tables, and a replay snapshot's RAM as memory. Synthetic, not the game's data.
  */
 
 const LITERALS_PER_FLAG = 8;
@@ -87,7 +89,24 @@ export interface SyntheticMap {
     area: number;
     stage: number;
     kind: number;
+    /** the unpacked model file */
     model: Uint8Array;
+    /** the file entry's three layer words: each model's offset in the file, or NO_LAYER; one model at 0 when absent */
+    layers?: readonly [number, number, number];
+}
+
+/** Models laid end to end in one file, and the offset of each. */
+export function modelFile(models: readonly Uint8Array[]): { bytes: Uint8Array; offsets: number[] } {
+    const offsets: number[] = [];
+    let at = 0;
+    for (const m of models) {
+        offsets.push(at);
+        /* each model starts on a word, as the game's do */
+        at += Math.ceil(m.length / 4) * 4;
+    }
+    const bytes = new Uint8Array(at);
+    models.forEach((m, i) => bytes.set(m, offsets[i] ?? 0));
+    return { bytes, offsets };
 }
 
 /* where the synthetic ROM keeps records, file entries and models (inside the static data) */
@@ -119,9 +138,28 @@ export function syntheticRom(maps: readonly SyntheticMap[]): Uint8Array {
         rom.set(packed, modelAt);
         view.setUint32(romOf(entry) + MAP_FILES.modelStart, modelAt);
         view.setUint32(romOf(entry) + MAP_FILES.modelEnd, modelAt + packed.length);
+        const layers = map.layers ?? [0, NO_LAYER, NO_LAYER];
+        MAP_FILES.layers.forEach((word, i) => view.setUint32(romOf(entry) + word, layers[i] ?? NO_LAYER));
         modelAt += packed.length;
     }
     return rom;
 }
 
 export const romFile = (bytes: Uint8Array, name = 'bomberman-hero.z64') => ({ name, size: bytes.length, read: (offset: number, length: number) => bytes.subarray(offset, offset + length) });
+
+/** A snapshot's RDRAM dump (big-endian, offset = guest address less 0x80000000) as US memory. */
+export function rdramMemory(bytes: Uint8Array): GameMemory {
+    const at = (guest: number) => guest & 0x1fffffff;
+    return {
+        buildId: 'NBDE.0',
+        commandLine: [],
+        moduleBase: 0n,
+        read: (address, n) => {
+            const i = at(Number(address));
+            return i + n <= bytes.length ? new Bytes(bytes.slice(i, i + n)) : null;
+        },
+        isValidRange: (address, n) => at(Number(address)) + n <= bytes.length,
+        resolveSymbol: () => null,
+        refreshMappings: () => {},
+    };
+}
