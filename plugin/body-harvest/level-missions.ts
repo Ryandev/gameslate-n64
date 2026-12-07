@@ -25,9 +25,10 @@ function levelMission(level: LevelId, mission: number): CatalogueMission {
         group: 'main',
         section: PLACES[level],
         done: missionBit(MISSION_SETS.completed, mission),
-        /* started: active, or completed (completion clears active). A failed one leaves the list:
-         * the panel has no failed state, and "Active" would be wrong */
-        availableWhen: { all: [{ at: level }, { any: [missionBit(MISSION_SETS.active, mission), missionBit(MISSION_SETS.completed, mission)] }] },
+        /* done wins (the sdk's rule): the game's end-of-level sets every completion bit */
+        failed: missionBit(MISSION_SETS.failed, mission),
+        /* started: active, completed or failed (finishing either way clears active) */
+        availableWhen: { all: [{ at: level }, { any: Object.values(MISSION_SETS).map(set => missionBit(set, mission)) }] },
     };
 }
 

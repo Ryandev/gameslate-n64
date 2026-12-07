@@ -52,8 +52,12 @@ describe("Body Harvest's Missions panel", () => {
         ['not started', 'greece.mission-1', state('greece', {}), 'hidden'],
         ['active', 'greece.mission-1', state('greece', { active: bit(0) }), 'active'],
         ['completed', 'greece.mission-1', state('greece', { completed: bit(0) }), 'done'],
-        /* the panel has no failed state, and the game clears active on failing */
-        ['failed', 'greece.mission-1', state('greece', { failed: bit(0) }), 'hidden'],
+        /* the game clears active on failing: the failed bit alone lists it, as Failed */
+        ['failed', 'greece.mission-1', state('greece', { failed: bit(0) }), 'failed'],
+        /* done wins: the game's end-of-level sets every completion bit, a failed one's too */
+        ['completed and failed both', 'greece.mission-1', state('greece', { completed: bit(0), failed: bit(0) }), 'done'],
+        ["active, another mission failed", 'greece.mission-2', state('greece', { active: bit(1), failed: bit(0) }), 'active'],
+        ['failed, in the second byte (mission 12, bit 11)', 'greece.mission-12', state('greece', { failed: bit(11) }), 'failed'],
         ["with another mission's bits beside it", 'greece.mission-2', state('greece', { active: bit(0) | bit(2), completed: bit(0) | bit(2) }), 'hidden'],
         ['in the second byte (mission 10, bit 9)', 'greece.mission-10', state('greece', { active: bit(9) }), 'active'],
         ['the last of 24 (bit 23)', 'java.mission-24', state('java', { completed: bit(23) }), 'done'],

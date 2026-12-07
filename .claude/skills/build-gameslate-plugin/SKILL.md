@@ -399,9 +399,20 @@ six-entry pointer table by ids 13 to 17, running into the French and German form
 string, so those ids have no name to take and stay numbered. A ROM-gated test must compare values
 the ROM decides (dereference the pointers and check the strings), not two expressions of the same
 address. An id whose name depends on the level (Body Harvest's 10: Tri-Spinner, Starburst,
-Lightning Gun, Disruptor, none on the Comet) keeps one item with a generic label ("Alien weapon"):
-one item per level would leave grid cells that never fill and a count over cells that can't be
-held. Give the AI the level's name in `describeState` (2026-12-06).
+Lightning Gun, Disruptor, none on the Comet) was one item with a generic label ("Alien weapon"),
+since one plain slot per level left grid cells that never fill and a count over cells that can't
+be held. Since sdk 0.3.37 give each name its own item and a per-level slot,
+`{ id, when: { at: level } }`: a slot whose `when` is unmet isn't drawn and isn't counted, an
+unknown one is drawn not tracked and left out of the count ("1/1 · 1 not tracked"), and a grid
+with no slot left (the Comet, when the weapon has a grid of its own) is left out. An item on
+several levels takes one slot, `when: { any: [{ at: a }, { at: b }] }`: the contract refuses an
+item twice in one grid. Such a plugin requires `@gameslate/sdk` ^0.3.37, since an older core
+rejects all its packs. Give the AI the level's name in `describeState` too (2026-12-06). The
+decoder then streams the per-level id (`carried_10_greece`), so the grid's cell fills. A level the
+name table has nothing for keeps the plain id with a cell of its own (`when: { at: 'comet' }`), not
+no cell: an inventory kept in save data (Body Harvest's `weaponSlots`) may carry the weapon into
+it. Test the grid per level with the sdk's `layoutSlotViews` (which cells each level draws), not
+just the slot list (gameslate-n64, 2026-12-07).
 
 **Reading:** read whole blocks (the save struct in one read) where the values sit together.
 Sample with `seqlockSample(readFrameCounter, readPayload)` (from `@gameslate/sdk/plugin`) so a
@@ -1719,11 +1730,14 @@ the plugin repos) in the same change as the fix. The next game should not have t
   their own ids (`greece.mission-4`), `section` the level's name, `done` the completion bit, and
   `availableWhen: { all: [{ at: level }, { any: [active bit, completed bit] }] }`: the words are the
   current level's alone, so `at` keeps other levels' missions off the list (their bits are another
-  level's missions), and a mission not yet started stays hidden instead of reading Active. The
-  panel has no failed state: a failed mission drops out (its active bit clears), so tell the AI
-  in `describeState`. Count each level's missions from the ROM's stream into one committed table
-  that a ROM-gated census checks, and bound the AI's bit reader by it: Body Harvest's level end sets
-  all 32 completion bits. Before planning a `labels` asset, check the game has titles at all: Body
+  level's missions), and a mission not yet started stays hidden instead of reading Active. A
+  mission the game failed gets `failed: <the condition the game records>` (sdk 0.3.37; the plugin
+  then requires `@gameslate/sdk` ^0.3.37, since an older core rejects all its packs): the panel
+  tags it Failed while `done` is unmet, and a done mission stays done. Before it, Body Harvest's
+  failed missions dropped out of the list (`availableWhen` needed the active bit), so key
+  `availableWhen` on started, completed or failed, and set `failed`. Count each level's missions
+  from the ROM's stream into one committed table that a ROM-gated census checks, and bound the
+  AI's bit reader by it: Body Harvest's level end sets all 32 completion bits. Before planning a `labels` asset, check the game has titles at all: Body
   Harvest's US mission streams hold no text but three slots of the game's empty-description
   placeholder (a slot starting 0x6E), so its
   missions stay "Mission N", with a gated test that finds no text (2026-12-06).

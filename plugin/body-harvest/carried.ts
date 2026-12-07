@@ -1,4 +1,4 @@
-import type { Bytes, CatalogueItem } from '@gameslate/sdk';
+import type { Bytes, CatalogueItem, CatalogueSlot } from '@gameslate/sdk';
 import type { LevelId } from './places.js';
 
 /*
@@ -17,8 +17,9 @@ import type { LevelId } from './places.js';
  *   while the list starts with it, and choosing it fills the tank and takes the 1 away);
  * - 2 to 9, entries 49 to 56 of the frontend's string table;
  * - 10, each level's own: entries 57 to 60 for Greece, Java, America and Siberia (none on the
- *   Comet). The grid can't name a cell per level, so its cell reads "Alien weapon" and the AI is
- *   told the level's name;
+ *   Comet). So id 10 streams as one item per level (carried_10_<level>), each with a grid cell
+ *   drawn in its level only; on the Comet it stays carried_10, "Alien weapon", as the page names
+ *   none there (the list is save data, so a weapon from Siberia may still be held);
  * - 11 and 12, the page's own two strings for a vehicle's first and second weapons.
  * 13 to 17 stay numbered: the page reads them from a six-entry pointer table, past its end, so 13
  * and 14 land on the French and German forms of "Vehicle Weapon 2" and the rest on whatever
@@ -31,7 +32,7 @@ const LAST_ID = 0x11;
 
 export const FUEL_REFILL = 1;
 
-/** The names the items page gives, by id; 10's is the level's (ALIEN_WEAPONS), so its cell gets a generic one. */
+/** The names the items page gives, by id; 10's is the level's (ALIEN_WEAPONS), so this one is the Comet's. */
 export const CARRIED_NAMES: ReadonlyMap<number, string> = new Map([
     [FUEL_REFILL, 'Fuel refill'],
     [2, 'Pistol'],
@@ -42,7 +43,7 @@ export const CARRIED_NAMES: ReadonlyMap<number, string> = new Map([
     [7, 'TNT'],
     [8, 'Sun Shield'],
     [9, 'Grenades'],
-    /* each level's own weapon (ALIEN_WEAPONS): one cell, as the grid can't name it per level */
+    /* on the Comet, where the items page names none: elsewhere the level's own (ALIEN_WEAPONS) */
     [10, 'Alien weapon'],
     [11, 'Vehicle Weapon 1'],
     [12, 'Vehicle Weapon 2'],
@@ -59,17 +60,43 @@ export const ALIEN_WEAPONS: Readonly<Record<AlienWeaponLevel, string>> = {
 };
 const isAlienWeaponLevel = (id: string): id is AlienWeaponLevel => Object.hasOwn(ALIEN_WEAPONS, id);
 
-/** The name of the level's own weapon (id 10), where the items page gives one. */
-export const alienWeaponIn = (place: string): string | undefined => (isAlienWeaponLevel(place) ? ALIEN_WEAPONS[place] : undefined);
-
 export const carriedItemId = (id: number) => `carried_${id}`;
+const alienWeaponItemId = (level: AlienWeaponLevel) => `${carriedItemId(ALIEN_WEAPON)}_${level}`;
+const ALIEN_WEAPON_LEVELS: readonly AlienWeaponLevel[] = ['greece', 'java', 'america', 'siberia'];
 
-/** One catalogue item per id the list can hold, in the list's own order (by id). */
-export const CARRIED_ITEMS: CatalogueItem[] = Array.from({ length: LAST_ID }, (_, i) => i + 1).map(id => ({
-    id: carriedItemId(id),
-    label: CARRIED_NAMES.get(id) ?? `Weapon ${id}`,
-    category: 'Weapons and items',
-}));
+/** The item an id in the list streams as in a place: id 10 is the level's own weapon where it has one. */
+export function carriedItemIn(id: number, place: string): string {
+    return id === ALIEN_WEAPON && isAlienWeaponLevel(place) ? alienWeaponItemId(place) : carriedItemId(id);
+}
+
+const category = 'Weapons and items';
+const plainItem = (id: number): CatalogueItem => ({ id: carriedItemId(id), label: CARRIED_NAMES.get(id) ?? `Weapon ${id}`, category });
+/* id 10's cells: the four levels' own, then the Comet's unnamed one; each drawn in its level only */
+const ALIEN_WEAPON_CELLS: { item: CatalogueItem; slot: CatalogueSlot }[] = [
+    ...ALIEN_WEAPON_LEVELS.map(level => ({
+        item: { id: alienWeaponItemId(level), label: ALIEN_WEAPONS[level], category },
+        slot: { id: alienWeaponItemId(level), when: { at: level } },
+    })),
+    {
+        item: plainItem(ALIEN_WEAPON),
+        slot: { id: carriedItemId(ALIEN_WEAPON), when: { at: 'comet' } },
+    },
+];
+
+/** The level's own weapon items (id 10 in a level that names it), which the AI is told are the level's. */
+export const LEVEL_WEAPON_ITEMS: ReadonlySet<string> = new Set(ALIEN_WEAPON_LEVELS.map(alienWeaponItemId));
+
+/* one cell per item, in the list's own order (by id), id 10's per level */
+const CARRIED_CELLS: { item: CatalogueItem; slot: CatalogueSlot }[] = Array.from({ length: LAST_ID }, (_, i) => i + 1).flatMap(id => {
+    if (id === ALIEN_WEAPON) return ALIEN_WEAPON_CELLS;
+    const item = plainItem(id);
+    return [{ item, slot: item.id }];
+});
+
+/** One catalogue item per item the list can stream, in the list's own order. */
+export const CARRIED_ITEMS: CatalogueItem[] = CARRIED_CELLS.map(cell => cell.item);
+/** The slot grid's cells: id 10's drawn only in the level each belongs to. */
+export const CARRIED_GRID_SLOTS: CatalogueSlot[] = CARRIED_CELLS.map(cell => cell.slot);
 
 /** The ids in weaponSlots' used slots, in its order. */
 export function readCarried(bytes: Bytes): number[] {

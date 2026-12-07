@@ -361,8 +361,10 @@ describe('Body Harvest', () => {
     it('streams what Adam carries as items, in the list\'s order', () => {
         expect(bodyHarvestState(raw({ carried: [2, 5, 9] }), 0).inventory).toEqual(['carried_2', 'carried_5', 'carried_9']);
         expect(bodyHarvestState(raw({ carried: [11, 12] }), 0).inventory).toEqual(['carried_11', 'carried_12']);
-        /* id 10 is one item in every level: the grid has one cell for it */
-        expect(bodyHarvestState(raw({ level: C.LEVEL_SIBERIA, carried: [2, 10] }), 0).inventory).toEqual(['carried_2', 'carried_10']);
+        /* id 10 is the level's own weapon: an item per level, the Comet's unnamed */
+        expect(bodyHarvestState(raw({ level: C.LEVEL_SIBERIA, carried: [2, 10] }), 0).inventory).toEqual(['carried_2', 'carried_10_siberia']);
+        expect(bodyHarvestState(raw({ level: C.LEVEL_JAVA, carried: [10] }), 0).inventory).toEqual(['carried_10_java']);
+        expect(bodyHarvestState(raw({ level: C.LEVEL_COMET, carried: [10] }), 0).inventory).toEqual(['carried_10']);
         expect(bodyHarvestState(raw({ carried: [] }), 0).inventory).toEqual([]);
         /* not read: left out (the grid shows "Not tracked"), not "carries nothing" */
         expect(bodyHarvestState(raw({ carried: null }), 0)).not.toHaveProperty('inventory');
@@ -378,7 +380,7 @@ describe('Body Harvest', () => {
         /* all seven slots used, the last one too, and the byte after them not an item */
         [3, 4, 6, 7, 8, 9, 10].forEach((id, slot) => c.write(SYMBOLS.weaponSlots + slot, 1, id));
         c.write(SYMBOLS.weaponSlots + 7, 1, 0x7f);
-        const all = ['carried_3', 'carried_4', 'carried_6', 'carried_7', 'carried_8', 'carried_9', 'carried_10'];
+        const all = ['carried_3', 'carried_4', 'carried_6', 'carried_7', 'carried_8', 'carried_9', 'carried_10_greece'];
         for (const mode of [...MODES.keys()].filter(m => m !== C.GAMEPLAY_MODE_FRONTEND)) {
             c.write(SYMBOLS.gameplayMode, 4, mode);
             expect(bodyHarvestSource.createSession(c.memory)?.poll()?.inventory, `mode ${mode}`).toEqual(all);

@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { Bytes, type GameState } from '@gameslate/sdk';
+import { Bytes, createEvaluationContext, layoutSlotViews, type GameState } from '@gameslate/sdk';
 import type { GameMemory } from '@gameslate/sdk/plugin';
 import { describe, expect, it } from 'vitest';
-import { ALIEN_WEAPONS, alienWeaponIn, CARRIED_ITEMS, CARRIED_NAMES, readCarried } from './carried.js';
+import { ALIEN_WEAPONS, CARRIED_GRID_SLOTS, CARRIED_ITEMS, CARRIED_NAMES, carriedItemIn, readCarried } from './carried.js';
 import { bodyHarvestPack } from './pack.js';
 import { readRom } from '../rom.js';
 import { bodyHarvestSource, FUEL_GAUGE_FULL } from './source.js';
@@ -38,7 +38,11 @@ describe("Body Harvest's carried list", () => {
         ['carried_7', 'TNT'],
         ['carried_8', 'Sun Shield'],
         ['carried_9', 'Grenades'],
-        /* the level's own: one generic cell (the AI gets the level's name) */
+        /* the level's own, by the level's name; the Comet's has none on the page */
+        ['carried_10_greece', 'Tri-Spinner'],
+        ['carried_10_java', 'Starburst'],
+        ['carried_10_america', 'Lightning Gun'],
+        ['carried_10_siberia', 'Disruptor'],
         ['carried_10', 'Alien weapon'],
         ['carried_11', 'Vehicle Weapon 1'],
         ['carried_12', 'Vehicle Weapon 2'],
@@ -49,25 +53,56 @@ describe("Body Harvest's carried list", () => {
         expect(CARRIED_ITEMS.find(i => i.id === id)?.label).toBe(label);
     });
 
-    it('lists every id once, in order: 17 cells', () => {
-        expect(CARRIED_ITEMS.map(i => i.id)).toEqual(Array.from({ length: 17 }, (_, i) => `carried_${i + 1}`));
+    it('lists every item once, in order: id 10 as each level\'s own, then the Comet\'s', () => {
+        const plain = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `carried_${from + i}`);
+        expect(CARRIED_ITEMS.map(i => i.id)).toEqual([
+            ...plain(1, 9),
+            'carried_10_greece',
+            'carried_10_java',
+            'carried_10_america',
+            'carried_10_siberia',
+            'carried_10',
+            ...plain(11, 17),
+        ]);
     });
 
     it.each([
-        ['greece', 'Tri-Spinner'],
-        ['java', 'Starburst'],
-        ['america', 'Lightning Gun'],
-        ['siberia', 'Disruptor'],
-        /* the items page names none on the Comet, nor anywhere off a level */
-        ['comet', undefined],
-        ['frontend', undefined],
-    ] as const)("names id 10 in %s as %s", (place, name) => {
-        expect(alienWeaponIn(place)).toBe(name);
+        [10, 'greece', 'carried_10_greece'],
+        [10, 'java', 'carried_10_java'],
+        [10, 'america', 'carried_10_america'],
+        [10, 'siberia', 'carried_10_siberia'],
+        /* the items page names none on the Comet */
+        [10, 'comet', 'carried_10'],
+        [2, 'greece', 'carried_2'],
+        [11, 'siberia', 'carried_11'],
+    ])('streams id %i in %s as %s', (id, place, item) => {
+        expect(carriedItemIn(id, place)).toBe(item);
     });
 
-    it('lays every item out in the slot grid', () => {
+    /* the cells the grid draws in a place, as the panel computes them */
+    const cellsIn = (locationId: string) => {
         const grid = bodyHarvestPack.catalogue.inventoryLayouts.find(l => l.kind === 'slotGrid');
-        expect(grid?.kind === 'slotGrid' ? grid.slots : []).toEqual(CARRIED_ITEMS.map(i => i.id));
+        if (grid?.kind !== 'slotGrid') throw new Error('no slot grid');
+        const state: GameState = { provenance: { source: 'ram', asOf: 0 }, position: null, objectives: {}, flags: {}, phase: 'in_stage', locationId };
+        return layoutSlotViews(grid, state, createEvaluationContext(bodyHarvestPack.catalogue, state));
+    };
+    const plainCells = [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17].map(id => `carried_${id}`);
+
+    it.each([
+        ['greece', 'carried_10_greece'],
+        ['java', 'carried_10_java'],
+        ['america', 'carried_10_america'],
+        ['siberia', 'carried_10_siberia'],
+        ['comet', 'carried_10'],
+    ])("draws id 10's cell in %s as %s, and no other level's", (level, item) => {
+        const cells = cellsIn(level);
+        expect(cells.map(c => c.id)).toEqual([...plainCells.slice(0, 9), item, ...plainCells.slice(9)]);
+        expect(cells.every(c => c.applies === 'yes')).toBe(true);
+    });
+
+    it('lays every item out in the slot grid, each once', () => {
+        expect(bodyHarvestPack.catalogue.inventoryLayouts.find(l => l.kind === 'slotGrid')).toMatchObject({ slots: CARRIED_GRID_SLOTS });
+        expect(CARRIED_GRID_SLOTS.map(slot => (typeof slot === 'string' ? slot : slot.id))).toEqual(CARRIED_ITEMS.map(i => i.id));
     });
 });
 

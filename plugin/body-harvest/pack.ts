@@ -1,5 +1,5 @@
 import { noLabelsContext, type GamePack, type GameState, type PackViewContext, type StatusStripView } from '@gameslate/sdk';
-import { ALIEN_WEAPON, alienWeaponIn, CARRIED_ITEMS, carriedItemId, FUEL_REFILL } from './carried.js';
+import { CARRIED_GRID_SLOTS, CARRIED_ITEMS, carriedItemId, FUEL_REFILL, LEVEL_WEAPON_ITEMS } from './carried.js';
 import { LEVEL_MISSIONS, MISSION_COUNTS, missionId } from './level-missions.js';
 import { MISSION_SETS, missionsSet, type MissionSet } from './mission-sets.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
@@ -19,18 +19,15 @@ const LOW_HIT_POINTS = ADAM_FULL_HIT_POINTS / 4;
 /* the fuel as the HUD's gauge shows it: a share of FUEL_GAUGE_FULL */
 const fuelPct = (fuel: number) => Math.round((fuel / FUEL_GAUGE_FULL) * 100);
 
-/* the carried items' names, in the list's order: id 10 by the level's own name where it has one */
-function carriedLabels(inventory: readonly string[], place: string): string[] {
-    const alienWeapon = alienWeaponIn(place);
-    return CARRIED_ITEMS.filter(item => inventory.includes(item.id)).map(item =>
-        item.id === carriedItemId(ALIEN_WEAPON) && alienWeapon !== undefined ? `${alienWeapon} (the level's alien weapon)` : item.label,
-    );
+/* the carried items' names, in the list's order: a level's own weapon said to be the level's */
+function carriedLabels(inventory: readonly string[]): string[] {
+    return CARRIED_ITEMS.filter(item => inventory.includes(item.id)).map(item => (LEVEL_WEAPON_ITEMS.has(item.id) ? `${item.label} (the level's alien weapon)` : item.label));
 }
 
 /* what Adam carries, for the AI: nothing said where the list isn't read (the frontend) */
-function carriedFacts(inventory: readonly string[] | undefined, place: string): string[] {
+function carriedFacts(inventory: readonly string[] | undefined): string[] {
     if (inventory === undefined) return [];
-    const carried = carriedLabels(inventory, place);
+    const carried = carriedLabels(inventory);
     return [
         ...(carried.length === 0 ? [] : [`Carrying: ${carried.join(', ')}`]),
         /* the game's own answer to low fuel, when he has it */
@@ -101,8 +98,9 @@ export const bodyHarvestPack: GamePack = {
         inventoryLayouts: [
             /* fuel only in a vehicle with a gauge: on foot it doesn't apply */
             { kind: 'counters', id: 'adam', title: 'Adam', counters: ['onFoot', 'hitPoints', 'fuel'], hideMissing: true },
-            /* the HUD picker's list: in a vehicle with weapons of its own, those replace Adam's (set aside) */
-            { kind: 'slotGrid', id: 'carried', title: 'Weapons ready', columns: 6, slots: CARRIED_ITEMS.map(item => item.id) },
+            /* the HUD picker's list: in a vehicle with weapons of its own, those replace Adam's (set aside);
+             * id 10's cell is the level's own weapon, drawn in that level only */
+            { kind: 'slotGrid', id: 'carried', title: 'Weapons ready', columns: 6, slots: CARRIED_GRID_SLOTS },
         ],
         /* each level's, once started there (level-missions.ts) */
         missions: LEVEL_MISSIONS,
@@ -147,7 +145,7 @@ export const bodyHarvestPack: GamePack = {
             place,
             ...(c.hitPoints === undefined ? [] : [`${c.onFoot === 1 ? 'Adam on foot' : 'In a vehicle'}: ${c.hitPoints} hit points`]),
             ...(c.fuel === undefined ? [] : [`Fuel: ${fuelPct(c.fuel)}% of the gauge`]),
-            ...carriedFacts(state.inventory, state.locationId),
+            ...carriedFacts(state.inventory),
             ...missionFacts(state, context),
         ];
     },
