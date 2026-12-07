@@ -90,22 +90,28 @@ export interface Mp1Board {
     spacesFile: number;
     /** the chains in that file that are lists of spaces, not paths players walk */
     listChains: readonly number[];
+    /**
+     * Every space the star can stand on: the spaces the board's code sets to Star
+     * (`BoardSpaceTypeSet(i, 5)`) and back, or, on a board whose code never sets a type, the
+     * file's own Star spaces. Ids, not values: the ROM-gated test checks them against the ROM.
+     */
+    starSpaces: readonly number[];
     /** what the map calls the place's mode */
     act: 'Party board' | 'Mini-Game Stadium';
 }
 
 export const BOARDS: readonly Mp1Board[] = [
-    { index: 0, overlay: 0x36, slug: 'dks-jungle-adventure', name: "DK's Jungle Adventure", spacesFile: 0x45, listChains: [12], act: 'Party board' },
-    { index: 1, overlay: 0x37, slug: 'peachs-birthday-cake', name: "Peach's Birthday Cake", spacesFile: 0x46, listChains: [], act: 'Party board' },
-    { index: 2, overlay: 0x38, slug: 'yoshis-tropical-island', name: "Yoshi's Tropical Island", spacesFile: 0x47, listChains: [], act: 'Party board' },
-    { index: 3, overlay: 0x39, slug: 'warios-battle-canyon', name: "Wario's Battle Canyon", spacesFile: 0x48, listChains: [], act: 'Party board' },
-    { index: 4, overlay: 0x3a, slug: 'luigis-engine-room', name: "Luigi's Engine Room", spacesFile: 0x49, listChains: [], act: 'Party board' },
-    { index: 5, overlay: 0x3b, slug: 'marios-rainbow-castle', name: "Mario's Rainbow Castle", spacesFile: 0x4a, listChains: [], act: 'Party board' },
-    { index: 6, overlay: 0x3c, slug: 'bowsers-magma-mountain', name: "Bowser's Magma Mountain", spacesFile: 0x4b, listChains: [9, 10], act: 'Party board' },
-    { index: 7, overlay: 0x3d, slug: 'eternal-star', name: 'Eternal Star', spacesFile: 0x4c, listChains: [], act: 'Party board' },
+    { index: 0, overlay: 0x36, slug: 'dks-jungle-adventure', name: "DK's Jungle Adventure", spacesFile: 0x45, listChains: [12], starSpaces: [117, 118, 119, 127, 128, 131, 132], act: 'Party board' },
+    { index: 1, overlay: 0x37, slug: 'peachs-birthday-cake', name: "Peach's Birthday Cake", spacesFile: 0x46, listChains: [], starSpaces: [80], act: 'Party board' },
+    { index: 2, overlay: 0x38, slug: 'yoshis-tropical-island', name: "Yoshi's Tropical Island", spacesFile: 0x47, listChains: [], starSpaces: [74, 76], act: 'Party board' },
+    { index: 3, overlay: 0x39, slug: 'warios-battle-canyon', name: "Wario's Battle Canyon", spacesFile: 0x48, listChains: [], starSpaces: [91, 92, 93, 99, 102, 104, 105], act: 'Party board' },
+    { index: 4, overlay: 0x3a, slug: 'luigis-engine-room', name: "Luigi's Engine Room", spacesFile: 0x49, listChains: [], starSpaces: [95, 97, 114, 115, 116, 117, 118], act: 'Party board' },
+    { index: 5, overlay: 0x3b, slug: 'marios-rainbow-castle', name: "Mario's Rainbow Castle", spacesFile: 0x4a, listChains: [], starSpaces: [], act: 'Party board' },
+    { index: 6, overlay: 0x3c, slug: 'bowsers-magma-mountain', name: "Bowser's Magma Mountain", spacesFile: 0x4b, listChains: [9, 10], starSpaces: [67, 69, 70, 74, 76, 78, 80], act: 'Party board' },
+    { index: 7, overlay: 0x3d, slug: 'eternal-star', name: 'Eternal Star', spacesFile: 0x4c, listChains: [], starSpaces: [79, 80, 81, 82, 83, 84, 85], act: 'Party board' },
     /* ovl_3E_FirstMap (index 8, by way of ovl_35): live, a new file's how-to-play, four CPUs */
-    { index: 8, overlay: 0x3e, slug: 'tutorial-board', name: 'the tutorial board', spacesFile: 0x4d, listChains: [], act: 'Party board' },
-    { index: 9, overlay: 0x7f, slug: 'mini-game-stadium', name: 'Mini-Game Stadium', spacesFile: 0x53, listChains: [], act: 'Mini-Game Stadium' },
+    { index: 8, overlay: 0x3e, slug: 'tutorial-board', name: 'the tutorial board', spacesFile: 0x4d, listChains: [], starSpaces: [34], act: 'Party board' },
+    { index: 9, overlay: 0x7f, slug: 'mini-game-stadium', name: 'Mini-Game Stadium', spacesFile: 0x53, listChains: [], starSpaces: [], act: 'Mini-Game Stadium' },
 ];
 
 /** the board whose index the game holds; throws on one the board table doesn't have */
@@ -117,3 +123,48 @@ export function getBoard(index: number): Mp1Board {
 
 /** the characters (enum ModelIDs, M_MARIO..M_DK) */
 export const CHARACTERS = ['Mario', 'Luigi', 'Peach', 'Yoshi', 'Wario', 'DK'] as const;
+
+const BOWSERS_VISIT = "Bowser's visit";
+/**
+ * The board's calls the decomp names (`src/overlays/ovl_<id>_<Name>`), by overlay id, in plain
+ * words. The rest (ovl_35's hand-back, ovl_42..ovl_45, ovl_47, ovl_60) have no name yet.
+ */
+export const BOARD_EVENT_NAMES: ReadonlyMap<number, string> = new Map([
+    [0x01, 'Chance Time'],
+    [0x3f, 'The last five turns'],
+    [0x40, 'Results'],
+    [0x41, "Yoshi's Tropical Island's ending"],
+    [0x46, 'Bowser space'],
+    [0x48, BOWSERS_VISIT],
+    [0x49, BOWSERS_VISIT],
+    [0x4a, "Goomba's coin steal"],
+    [0x4b, 'Flower lottery'],
+    [0x4c, "Piranha Plant's star steal"],
+    [0x4d, "Thwomp's toll"],
+    [0x4e, 'Bowser and Toad swap places'],
+    [0x4f, BOWSERS_VISIT],
+    [0x50, 'Loading the cannon'],
+    [0x51, "The cannon's target changes"],
+    [0x52, 'Fly Guy'],
+    [0x53, BOWSERS_VISIT],
+    [0x54, BOWSERS_VISIT],
+    [0x55, 'The doors move'],
+    [0x56, 'Bowser and Toad swap places'],
+    [0x57, BOWSERS_VISIT],
+    [0x59, BOWSERS_VISIT],
+    [0x5a, 'Shortcut roulette'],
+    [0x5b, BOWSERS_VISIT],
+    [0x5c, 'Happening space'],
+    [0x5d, BOWSERS_VISIT],
+    [0x5e, 'Star visit'],
+    [0x5f, "Koopa's visit"],
+    [0x62, 'Board intro'],
+    [0x64, 'Results'],
+    /* ovl_65_UnknownBooStealScene: "Unknown" is the decomp's doubt about the scene, not the steal */
+    [0x65, "Boo's steal"],
+    [0x7b, 'Mini-game results'],
+    [0x80, 'Results'],
+]);
+
+/** Mini-Game Island's own screens (ovl_71/72 the island, ovl_77 its finish, ovl_78 its start, ovl_7D a stage's result), where GwQuest is the island's state. */
+export const ISLAND_SCREENS: ReadonlySet<number> = new Set([0x71, 0x72, 0x77, 0x78, 0x7d]);

@@ -32,7 +32,9 @@
   "symbols": [
     "GwSystem",
     "GwPlayer",
-    "omovlhisidx"
+    "omovlhisidx",
+    "GwQuest",
+    "spaceCnt"
   ],
   "offsets": [
     "GW_SYSTEM.curBoardIndex",
@@ -56,15 +58,22 @@
     "GW_PLAYER.mushroom_count",
     "GW_PLAYER.bowser_count",
     "Object.coords",
-    "Object.unk_18"
+    "Object.unk_18",
+    "BoardSpace.spaceType",
+    "GWQUEST.lifeNum",
+    "GWQUEST.coinNum"
   ],
   "sizes": [
     "GW_PLAYER",
-    "GW_SYSTEM"
+    "GW_SYSTEM",
+    "BoardSpace",
+    "GWQUEST"
   ],
   "expectSizes": {
     "GW_PLAYER": "0x30",
-    "GW_SYSTEM": "0x26"
+    "GW_SYSTEM": "0x26",
+    "BoardSpace": "0x20",
+    "GWQUEST": "0xF"
   },
   "constants": {
     "M_MARIO": "M_MARIO",

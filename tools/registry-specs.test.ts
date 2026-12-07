@@ -189,7 +189,7 @@ describe('tools/registry-specs.ts', () => {
         }
         /* Mario Party reports a board or mini-game for every overlay the ROM has, `menus` otherwise */
         const mp1 = readSpec(out, 'mario-party');
-        const mp1Raw = { overlay: 0, board: 0, maxTurns: 20, turn: 1, currentPlayer: 0, players: [] };
+        const mp1Raw = { overlay: 0, board: 0, maxTurns: 20, turn: 1, currentPlayer: 0, players: [], spaceTypes: null, island: null };
         for (let overlay = 0; overlay <= 0x83; overlay++) {
             /* the ROM has no ovl_58 */
             if (overlay === 0x58) continue;

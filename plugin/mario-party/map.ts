@@ -1,6 +1,6 @@
-import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import type { Condition, FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import type { Mp1Board } from './data.js';
-import { SPACE_TYPE, type Mp1BoardSpaces, type Mp1Space } from './spaces.js';
+import { LIVE_SPACE_TYPES, SPACE_TYPE, type Mp1BoardSpaces, type Mp1Space } from './spaces.js';
 import { affineOf, padWithCalibration, projectionFor, pxAt, svgAt, type Projection, type Vec3 } from '../topdown.js';
 
 /*
@@ -135,8 +135,8 @@ function chevrons(p: Projection, spaces: readonly Mp1Space[], steps: ReadonlyArr
 const segment = (p: Projection, spaces: readonly Mp1Space[], [a, b]: [number, number]) =>
     `M${svgAt(p, spaceAt(spaces, a).pos)}L${svgAt(p, spaceAt(spaces, b).pos)}`;
 
-/** The board's drawing in the projection's frame. */
-export function boardToDrawing(board: Mp1BoardSpaces, chains: readonly number[][], p: Projection): FloorplanDrawing {
+/** The board's drawing in the projection's frame; each of `starSpaces` gets a ring. */
+export function boardToDrawing(board: Mp1BoardSpaces, chains: readonly number[][], starSpaces: readonly number[], p: Projection): FloorplanDrawing {
     const steps = chainSteps(chains);
     const stepPaths = steps.map(s => segment(p, board.spaces, s));
     const endRings = looseEnds(chains).map(i => {
@@ -145,7 +145,10 @@ export function boardToDrawing(board: Mp1BoardSpaces, chains: readonly number[][
     });
     const tokens = new Map<string, string[]>();
     const outlines: string[] = [];
-    const starRings: string[] = [];
+    const starRings = starSpaces.map(i => {
+        const [cx, cy] = pxAt(p, spaceAt(board.spaces, i).pos);
+        return discPath(cx, cy, STAR_RING_RADIUS_PX);
+    });
     for (const space of board.spaces) {
         const fill = SPACE_FILLS[space.type];
         if (fill === undefined) continue;
@@ -153,7 +156,6 @@ export function boardToDrawing(board: Mp1BoardSpaces, chains: readonly number[][
         const disc = discPath(cx, cy, SPACE_RADIUS_PX);
         tokens.set(fill, [...(tokens.get(fill) ?? []), disc]);
         outlines.push(disc);
-        if (space.type === SPACE_TYPE.star) starRings.push(discPath(cx, cy, STAR_RING_RADIUS_PX));
     }
     const ticks = chevrons(p, board.spaces, steps);
     const layers: FloorplanLayer[] = [
@@ -170,15 +172,27 @@ export function boardToDrawing(board: Mp1BoardSpaces, chains: readonly number[][
 
 const rounded = (v: Vec3): Vec3 => [Math.round(v[0]), Math.round(v[1]), Math.round(v[2])];
 
-/** Pins for the Start space and each Star space (where Toad can stand with the star). */
-export function boardLandmarks(board: Mp1BoardSpaces): MapLandmark[] {
-    let stars = 0;
-    return board.spaces.flatMap((space, i): MapLandmark[] => {
-        if (space.type === SPACE_TYPE.start) return [{ id: `start-${i}`, label: 'Start', world: rounded(space.pos), kind: 'entry', spoilerFree: true }];
-        if (space.type !== SPACE_TYPE.star) return [];
-        stars += 1;
-        return [{ id: `star-${i}`, label: `Star space ${stars}`, world: rounded(space.pos), kind: 'poi', spoilerFree: true }];
-    });
+/* A star space's pin shows only while the space is a Star space now: the board's code sets the
+ * others to Blue, or to type 6 where the star has already been, and back. Off a board the types
+ * aren't streamed, the condition is unknown and every pin shows. */
+const notStarNow = (i: number): Condition => ({ not: { byte: { set: LIVE_SPACE_TYPES, index: i, eq: SPACE_TYPE.star } } });
+
+/** Pins for the Start space and each space the star can stand on, shown while it is there. */
+export function boardLandmarks(board: Mp1BoardSpaces, starSpaces: readonly number[]): MapLandmark[] {
+    const starts = board.spaces.flatMap((space, i): MapLandmark[] =>
+        space.type === SPACE_TYPE.start ? [{ id: `start-${i}`, label: 'Start', world: rounded(space.pos), kind: 'entry', spoilerFree: true }] : [],
+    );
+    const stars = starSpaces.map(
+        (i, n): MapLandmark => ({
+            id: `star-${i}`,
+            label: `Star space ${n + 1}`,
+            world: rounded(spaceAt(board.spaces, i).pos),
+            kind: 'poi',
+            spoilerFree: true,
+            hiddenWhen: notStarNow(i),
+        }),
+    );
+    return [...starts, ...stars];
 }
 
 /** A board's drawing and its map location, under its location id. */
@@ -191,7 +205,7 @@ export function boardToLocation(spec: Mp1Board, board: Mp1BoardSpaces): { drawin
     ]);
     const p = projectionFor(standoffs);
     return {
-        drawing: boardToDrawing(board, walkedChains(board, spec.listChains), p),
+        drawing: boardToDrawing(board, walkedChains(board, spec.listChains), spec.starSpaces, p),
         location: {
             name: spec.name,
             act: spec.act,
@@ -208,7 +222,7 @@ export function boardToLocation(spec: Mp1Board, board: Mp1BoardSpaces): { drawin
                         affine: affineOf(p),
                         headingOffsetDeg: 0,
                         headingSign: 1,
-                        landmarks: padWithCalibration(p, boardLandmarks(board)),
+                        landmarks: padWithCalibration(p, boardLandmarks(board, spec.starSpaces)),
                     },
                 ],
             },

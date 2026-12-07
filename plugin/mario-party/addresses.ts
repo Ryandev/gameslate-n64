@@ -11,6 +11,8 @@ export const SYMBOLS = {
     GwSystem: 0x800ed5c0,
     GwPlayer: 0x800f32b0,
     omovlhisidx: 0x800c597e,
+    GwQuest: 0x800f37b8,
+    spaceCnt: 0x800d8100,
 } as const;
 
 export const OFFSETS = {
@@ -36,11 +38,16 @@ export const OFFSETS = {
     "GW_PLAYER.bowser_count": 0x2e,
     "Object.coords": 0xc,
     "Object.unk_18": 0x18,
+    "BoardSpace.spaceType": 0x1,
+    "GWQUEST.lifeNum": 0x3,
+    "GWQUEST.coinNum": 0xc,
 } as const;
 
 export const SIZES = {
     GW_PLAYER: 0x30,
     GW_SYSTEM: 0x26,
+    BoardSpace: 0x20,
+    GWQUEST: 0xf,
 } as const;
 
 export const CONSTANTS = {

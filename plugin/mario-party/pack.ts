@@ -1,6 +1,7 @@
 import type { GamePack } from '@gameslate/sdk';
-import { ALL_MINIGAMES, BOARDS, CHARACTERS } from './data.js';
+import { ALL_MINIGAMES, BOARD_EVENT_NAMES, BOARDS, CHARACTERS } from './data.js';
 import { GAME_ID } from './source.js';
+import { LIVE_SPACE_TYPES } from './spaces.js';
 
 /*
  * What Mario Party means to GameSlate: on a board, the turn, whose go it is, and each player's
@@ -10,6 +11,7 @@ import { GAME_ID } from './source.js';
 
 const PLAYERS = [1, 2, 3, 4] as const;
 const CHARACTER_NAMES: Readonly<Record<string, string>> = Object.fromEntries(CHARACTERS.map((name, id) => [String(id), name]));
+const EVENT_NAMES: Readonly<Record<string, string>> = Object.fromEntries([...BOARD_EVENT_NAMES].map(([overlay, name]) => [String(overlay), name]));
 
 const PLACES: Readonly<Record<string, string>> = {
     menus: 'the menus',
@@ -34,6 +36,9 @@ export const mp1Pack: GamePack = {
             { id: 'turn', label: 'Turn', max: 'maxTurns' },
             { id: 'maxTurns', label: 'Turns' },
             { id: 'currentPlayer', label: 'Whose turn (player)' },
+            { id: 'boardEvent', label: 'Now', display: EVENT_NAMES },
+            { id: 'islandLives', label: 'Mini-Game Island lives' },
+            { id: 'islandCoins', label: 'Mini-Game Island coins' },
             ...PLAYERS.flatMap(p => [
                 { id: `p${p}Character`, label: `P${p}`, display: CHARACTER_NAMES },
                 { id: `p${p}Coins`, label: `P${p} coins` },
@@ -43,9 +48,10 @@ export const mp1Pack: GamePack = {
                 { id: `p${p}Happening`, label: `P${p} Happening spaces` },
             ]),
         ],
-        flagSets: [],
+        flagSets: [LIVE_SPACE_TYPES],
         inventoryLayouts: [
-            { kind: 'counters', id: 'turn', title: 'Turn', counters: ['turn', 'currentPlayer'] },
+            { kind: 'counters', id: 'turn', title: 'Turn', counters: ['turn', 'currentPlayer', 'boardEvent'] },
+            { kind: 'counters', id: 'island', title: 'Mini-Game Island', counters: ['islandLives', 'islandCoins'] },
             {
                 kind: 'counters',
                 id: 'bonus',
@@ -100,7 +106,10 @@ export const mp1Pack: GamePack = {
         ],
     },
     describeState: state => {
-        if (state.locationId === 'menus') return [];
+        if (state.locationId === 'menus') {
+            const { islandLives: lives, islandCoins: coins } = state.counters ?? {};
+            return lives === undefined || coins === undefined ? [] : [`on Mini-Game Island with ${lives} lives and ${coins} coins`];
+        }
         const place = placeName(state.locationId);
         if (state.variant === 'minigame') return [`playing the mini-game ${place}`];
         /* on a board and in its calls the source sends every party counter */
@@ -115,6 +124,11 @@ export const mp1Pack: GamePack = {
             const cpu = state.flags[`p${p}Cpu`] ? ' (CPU)' : '';
             return `P${p} ${name}${cpu}: ${get(`p${p}Stars`)} stars, ${get(`p${p}Coins`)} coins`;
         });
-        return [`${place}, turn ${get('turn')} of ${get('maxTurns')}, player ${get('currentPlayer')} to go`, ...players];
+        /* the source sends boardEvent only for a named call */
+        const event = state.counters?.['boardEvent'];
+        const eventName = event === undefined ? undefined : EVENT_NAMES[String(event)];
+        if (event !== undefined && eventName === undefined) throw new Error(`Mario Party board event ${event} has no name`);
+        const now = eventName === undefined ? [] : [`now: ${eventName}`];
+        return [`${place}, turn ${get('turn')} of ${get('maxTurns')}, player ${get('currentPlayer')} to go`, ...now, ...players];
     },
 };

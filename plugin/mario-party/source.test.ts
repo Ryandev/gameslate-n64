@@ -1,9 +1,13 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BOARD_OVERLAY_TABLE, CURRENT_OVERLAY, mp1Source, mp1State, overlayKind, type Mp1Player, type Mp1Raw } from './source.js';
+import { BOARD_OVERLAY_TABLE, BOARD_SPACES_LOADED, BOARD_SPACES_PTR, CURRENT_OVERLAY, mp1Source, mp1State, overlayKind, type Mp1Player, type Mp1Raw } from './source.js';
 import { OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { ALL_MINIGAMES, BOARDS, getBoard, minigameSlug } from './data.js';
 import { mp1Pack, placeName } from './pack.js';
+import { LIVE_SPACE_TYPES, SPACE_TYPE } from './spaces.js';
 import { console64 } from '../fake-console.js';
+import { rdramMemory } from '../rdram-memory.js';
 
 const YOSHI_BOARD = 0x38;
 const BUMPER_BALLS = 0x1e;
@@ -33,6 +37,8 @@ const RAW: Mp1Raw = {
         player({ character: 5, flags: 1, place: { x: -40, y: 0, z: 0, facing: [0, -1] } }),
         player({ character: 4, flags: 1, place: null }),
     ],
+    spaceTypes: null,
+    island: null,
 };
 
 /* a console past boot's copy of the main segment: D_800C56D0 holds its first board */
@@ -234,5 +240,94 @@ describe('Mario Party', () => {
         c.write(CURRENT_OVERLAY, 4, 0x4d);
         c.write(S.GwPlayer + O['GW_PLAYER.player_obj'], 4, 0x80200000);
         expect(mp1Source.createSession(c.memory)?.poll()).toMatchObject({ phase: 'cutscene', position: null });
+    });
+
+    /* a board's spaces as LoadBoardSpaces leaves them: `count` records at 0x80300000, loaded */
+    const withSpaces = (overlay: number, types: number[], loaded = 1) => {
+        const c = booted();
+        c.write(S.omovlhisidx, 2, 1);
+        c.write(CURRENT_OVERLAY, 4, overlay);
+        c.write(S.GwSystem + O['GW_SYSTEM.curBoardIndex'], 2, getBoard(7).index);
+        const records = 0x80300000;
+        c.write(BOARD_SPACES_PTR, 4, records);
+        c.write(S.spaceCnt, 2, types.length);
+        c.write(BOARD_SPACES_LOADED, 2, loaded);
+        types.forEach((t, i) => c.write(records + i * SIZES.BoardSpace + O['BoardSpace.spaceType'], 1, t));
+        return c;
+    };
+    const ETERNAL_STAR = 0x3d;
+
+    it("streams each space's type now on a board, its flag bits masked off", () => {
+        const types = [SPACE_TYPE.start, SPACE_TYPE.star, SPACE_TYPE.chance, 0x10 | SPACE_TYPE.star, SPACE_TYPE.blue];
+        expect(mp1Source.createSession(withSpaces(ETERNAL_STAR, types).memory)?.poll()?.flagSets).toEqual({
+            [LIVE_SPACE_TYPES]: [SPACE_TYPE.start, SPACE_TYPE.star, SPACE_TYPE.chance, SPACE_TYPE.star, SPACE_TYPE.blue],
+        });
+    });
+
+    it('streams no space types before the spaces load, nor in a board call, where the board has freed them', () => {
+        expect(mp1Source.createSession(withSpaces(ETERNAL_STAR, [SPACE_TYPE.star], 0).memory)?.poll()).not.toHaveProperty('flagSets');
+        expect(mp1Source.createSession(withSpaces(0x5f, [SPACE_TYPE.star]).memory)?.poll()).not.toHaveProperty('flagSets');
+    });
+
+    it('refuses loaded spaces with no records, as the read is wrong', () => {
+        const c = withSpaces(ETERNAL_STAR, [SPACE_TYPE.star]);
+        c.write(S.spaceCnt, 2, 0);
+        expect(() => mp1Source.createSession(c.memory)?.poll()).toThrow(/loaded but read 0 at 0x80300000/);
+        c.write(S.spaceCnt, 2, 1);
+        c.write(BOARD_SPACES_PTR, 4, 0);
+        expect(() => mp1Source.createSession(c.memory)?.poll()).toThrow(/loaded but read 1 at 0x0/);
+    });
+
+    it.each([
+        [0x5f, "Koopa's visit"],
+        [0x65, "Boo's steal"],
+        [0x01, 'Chance Time'],
+    ])('names the board call %i (%s) the decomp names', (overlay, name) => {
+        const state = mp1State({ ...RAW, overlay }, 0);
+        expect(state.counters?.['boardEvent']).toBe(overlay);
+        expect(mp1Pack.catalogue.counters.find(c => c.id === 'boardEvent')?.display?.[String(overlay)]).toBe(name);
+        expect(mp1Pack.describeState?.(state)[1]).toBe(`now: ${name}`);
+    });
+
+    it('names no call the decomp leaves unnamed, nor the board itself', () => {
+        for (const overlay of [0x35, 0x42, 0x47, 0x60, YOSHI_BOARD]) expect(mp1State({ ...RAW, overlay }, 0).counters).not.toHaveProperty('boardEvent');
+        expect(() => mp1Pack.describeState?.({ ...mp1State(RAW, 0), counters: { ...mp1State(RAW, 0).counters, boardEvent: 0x60 } })).toThrow(/board event 96 has no name/);
+    });
+
+    it("reads Mini-Game Island's lives and coins (GwQuest) on the island's screens only", () => {
+        const c = booted();
+        c.write(S.omovlhisidx, 2, 1);
+        c.write(S.GwQuest + O['GWQUEST.lifeNum'], 1, 26);
+        c.write(S.GwQuest + O['GWQUEST.coinNum'], 1, 60);
+        c.write(CURRENT_OVERLAY, 4, 0x71);
+        const island = mp1Source.createSession(c.memory)?.poll();
+        expect(island).toMatchObject({ phase: 'menu', locationId: 'menus', counters: { islandLives: 26, islandCoins: 60 } });
+        expect(island && mp1Pack.describeState?.(island)).toEqual(['on Mini-Game Island with 26 lives and 60 coins']);
+        c.write(CURRENT_OVERLAY, 4, 0x69);
+        const village = mp1Source.createSession(c.memory)?.poll();
+        expect(village?.counters).toEqual({});
+        expect(village && mp1Pack.describeState?.(village)).toEqual([]);
+    });
+});
+
+/*
+ * Against the TAS's snapshots, when given (nothing from them is committed): MP1_SNAPSHOTS=<the
+ * `gameslate drive tas` folder of TASVideos 6114S, as kept on 2026-12-07: frames 23, 4600, 10500,
+ * 63348 and 63648>.
+ */
+const SNAPSHOTS = process.env['MP1_SNAPSHOTS'];
+
+describe.runIf(SNAPSHOTS)('TAS 6114S, against its snapshots', () => {
+    const poll = (frame: string) =>
+        mp1Source.createSession(rdramMemory(new Uint8Array(fs.readFileSync(path.join(SNAPSHOTS ?? '', frame, 'rdram.bin'))), 'CLBE.0'))?.poll();
+
+    it("reads the island's lives and coins as World 1-1's CLEAR screen shows them (x03, x00)", () => {
+        expect(poll('004600')).toMatchObject({ phase: 'menu', locationId: 'menus', counters: { islandLives: 3, islandCoins: 0 } });
+    });
+
+    it('reads every kept frame without throwing, and no island counters in a mini-game', () => {
+        expect(poll('000023')).toBeNull();
+        expect(poll('010500')).toMatchObject({ locationId: 'paddle-battle', counters: {} });
+        expect(poll('063348')).toMatchObject({ locationId: 'minigame-2a', counters: {} });
     });
 });

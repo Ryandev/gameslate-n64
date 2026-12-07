@@ -39,6 +39,9 @@ export const SPACE_TYPE = {
 } as const;
 const SPACE_TYPE_TOTAL = 10;
 
+/** The flag set the source streams on a board: each space's type now (`BoardSpace.spaceType & 0xF`), by space index. */
+export const LIVE_SPACE_TYPES = 'spaceTypes';
+
 export interface Mp1Space {
     /** the record's first u16 (`BoardSpace.unk2`); nothing the decomp names reads it */
     flags: number;

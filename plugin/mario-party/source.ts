@@ -1,7 +1,8 @@
 import type { GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
-import { BOARDS, CHARACTERS, getBoard, MINIGAMES, minigameSlug, OTHER_MINIGAMES } from './data.js';
+import { BOARD_EVENT_NAMES, BOARDS, CHARACTERS, getBoard, ISLAND_SCREENS, MINIGAMES, minigameSlug, OTHER_MINIGAMES } from './data.js';
+import { LIVE_SPACE_TYPES } from './spaces.js';
 
 /*
  * Mario Party, US (ROM header CLBE, version 0). The mariopartyrd/marioparty decompilation builds
@@ -26,6 +27,18 @@ const FIRST_BOARD_OVERLAY = 0x36;
 /* the last overlay the US ROM has: ovl_83_DebugMinigameMenu */
 const LAST_OVERLAY = 0x83;
 const PLAYER_IS_CPU = 1; /* PlayerIsCPU: flags & 1 */
+/*
+ * The board's spaces as the game holds them (`src/engine/spaces.c`; spaces.h names these by
+ * address only): LoadBoardSpaces allocates `spaceCnt` BoardSpace records at D_800D8108 and sets
+ * D_800F3290 to 1 last; FreeBoardSpaces sets it to 0 first, when a board's exit
+ * (func_80056AF4) frees them.
+ */
+export const BOARD_SPACES_PTR = 0x800d8108;
+export const BOARD_SPACES_LOADED = 0x800f3290;
+/* the boards hold 35..134 spaces (spaces.ts) */
+const MAX_SPACES = 512;
+/* the type lookups mask it: `D_800C51B0[space->spaceType & 0xf]` */
+const SPACE_TYPE_MASK = 0xf;
 const KSEG0_START = 0x80000000;
 const KSEG0_END = 0x80800000;
 
@@ -99,6 +112,10 @@ export interface Mp1Raw {
     turn: number;
     currentPlayer: number;
     players: Mp1Player[];
+    /** each space's type now, by index, read only on a board with its spaces loaded */
+    spaceTypes: number[] | null;
+    /** GwQuest's lives and coins, read only on Mini-Game Island's screens */
+    island: { lives: number; coins: number } | null;
 }
 
 function locationOf(kind: OverlayKind, raw: Mp1Raw): string {
@@ -155,6 +172,7 @@ function partyCounters(raw: Mp1Raw): Record<string, number> {
         turn: raw.turn,
         maxTurns: raw.maxTurns,
         currentPlayer: playerNumber(raw.currentPlayer),
+        ...(BOARD_EVENT_NAMES.has(raw.overlay) ? { boardEvent: raw.overlay } : {}),
     };
     raw.players.forEach((p, i) => {
         const n = i + 1;
@@ -182,7 +200,8 @@ export function mp1State(raw: Mp1Raw, asOf: number): GameState {
         flags: party
             ? Object.fromEntries(raw.players.map((p, i) => [`p${i + 1}Cpu`, (p.flags & PLAYER_IS_CPU) !== 0]))
             : {},
-        counters: party ? partyCounters(raw) : {},
+        counters: party ? partyCounters(raw) : raw.island ? { islandLives: raw.island.lives, islandCoins: raw.island.coins } : {},
+        ...(kind === 'board' && raw.spaceTypes ? { flagSets: { [LIVE_SPACE_TYPES]: raw.spaceTypes } } : {}),
     };
 }
 
@@ -203,6 +222,28 @@ function readPlace(memory: GameMemory, objPtr: number): Mp1Player['place'] {
     if (x === undefined || y === undefined || z === undefined) return null;
     if (![x, y, z, fx, fz].every(Number.isFinite)) return null;
     return { x, y, z, facing: [fx, fz] };
+}
+
+/* Before LoadBoardSpaces finishes and after FreeBoardSpaces starts, the flag reads 0: not loaded
+ * yet. Loaded, the pointer and count must be sane, or the read is wrong. */
+function readSpaceTypes(memory: GameMemory): number[] | null {
+    const loaded = memory.read(at(BOARD_SPACES_LOADED), 2);
+    const ptrBytes = memory.read(at(BOARD_SPACES_PTR), 4);
+    const countBytes = memory.read(at(S.spaceCnt), 2);
+    if (!loaded || !ptrBytes || !countBytes || loaded.readUInt16BE(0) !== 1) return null;
+    const ptr = ptrBytes.readUInt32BE(0);
+    const count = countBytes.readUInt16BE(0);
+    if (!isRamPtr(ptr) || count === 0 || count > MAX_SPACES)
+        throw new Error(`Mario Party board spaces are loaded but read ${count} at 0x${ptr.toString(16)}`);
+    const records = memory.read(at(ptr), count * SIZES.BoardSpace);
+    if (!records) return null;
+    return Array.from({ length: count }, (_, i) => records.readUInt8(i * SIZES.BoardSpace + O['BoardSpace.spaceType']) & SPACE_TYPE_MASK);
+}
+
+function readIsland(memory: GameMemory): Mp1Raw['island'] {
+    const quest = memory.read(at(S.GwQuest), SIZES.GWQUEST);
+    if (!quest) return null;
+    return { lives: quest.readInt8(O['GWQUEST.lifeNum']), coins: quest.readInt8(O['GWQUEST.coinNum']) };
 }
 
 function readRaw(memory: GameMemory): Mp1Raw | null {
@@ -237,6 +278,8 @@ function readRaw(memory: GameMemory): Mp1Raw | null {
                 place: onBoard ? readPlace(memory, players.readUInt32BE(base + O[`${PL}.player_obj`])) : null,
             };
         }),
+        spaceTypes: onBoard ? readSpaceTypes(memory) : null,
+        island: ISLAND_SCREENS.has(overlay) ? readIsland(memory) : null,
     };
 }
 

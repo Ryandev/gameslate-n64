@@ -1,11 +1,11 @@
 import fs from 'node:fs';
-import { AssetOutputSchema, LocationMetaSchema, worldToMapPoint, type LocationMapConfig, type MapLayer } from '@gameslate/sdk';
+import { AssetOutputSchema, isPinHidden, LocationMetaSchema, worldToMapPoint, type GameState, type LocationMapConfig, type MapLayer } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { mp1Extractor } from './assets.js';
 import { BOARDS, getBoard } from './data.js';
 import { boardLandmarks, boardToLocation, chainSteps, COLOURS, looseEnds, PLAYER_STANDOFF_WORLD, SPACE_FILLS, walkedChains } from './map.js';
 import { encodeBoardSpaces, type TestSpace } from './spaces.encode.js';
-import { MP1_MAINFS, parseBoardSpaces, readBoardSpaces, SPACE_TYPE, type Mp1BoardSpaces } from './spaces.js';
+import { LIVE_SPACE_TYPES, MP1_MAINFS, parseBoardSpaces, readBoardSpaces, SPACE_TYPE, type Mp1BoardSpaces } from './spaces.js';
 import { readMainfsFile } from '../hudson-mainfs.js';
 import { readRom, type Rom } from '../rom.js';
 import type { Vec3 } from '../topdown.js';
@@ -44,7 +44,7 @@ const CHAINS = [
     [3, 7, 1],
 ];
 
-const spec = { ...getBoard(0), listChains: [2] };
+const spec = { ...getBoard(0), listChains: [2], starSpaces: [3] };
 const walked = (b: Mp1BoardSpaces) => walkedChains(b, spec.listChains);
 
 /* A straight path of blue spaces `gap` raw units apart, as a board's only chain. */
@@ -131,19 +131,54 @@ describe('Mario Party board map', () => {
         expect(new Set(Object.values(SPACE_FILLS)).size).toBe(Object.keys(SPACE_FILLS).length);
     });
 
-    it('pins the Start and each Star space, numbered in order', () => {
+    it("pins the Start and each of the board's star spaces, numbered in order, whatever the file calls them", () => {
         expect(layerOf(location).landmarks.filter(l => l.kind !== 'calibration').map(l => [l.label, l.world])).toEqual([
             ['Start', [0, 0, 0]],
             ['Star space 1', [300, 0, 150]],
         ]);
+        /* Yoshi's Tropical Island's star spaces are invisible in the file: the board's code sets one to Star */
         const twoStars = board(
-            [SPACE_TYPE.star, SPACE_TYPE.blue, SPACE_TYPE.star].map((type, i): TestSpace => ({ type, raw: [i * 30, 0, 0] })),
+            [SPACE_TYPE.star, SPACE_TYPE.blue, SPACE_TYPE.invisible].map((type, i): TestSpace => ({ type, raw: [i * 30, 0, 0] })),
             [[0, 1, 2]],
         );
-        expect(boardLandmarks(twoStars).map(l => [l.id, l.label])).toEqual([
+        expect(boardLandmarks(twoStars, [0, 2]).map(l => [l.id, l.label])).toEqual([
             ['star-0', 'Star space 1'],
             ['star-2', 'Star space 2'],
         ]);
+        expect(() => boardLandmarks(twoStars, [3])).toThrow(/no space 3/);
+    });
+
+    it("rings each of the board's star spaces, an invisible one too", () => {
+        const twoStars = board(
+            [SPACE_TYPE.blue, SPACE_TYPE.star, SPACE_TYPE.invisible].map((type, i): TestSpace => ({ type, raw: [i * 30, 0, 0] })),
+            [[0, 1, 2]],
+        );
+        const { drawing: d, location: l } = boardToLocation({ ...spec, listChains: [], starSpaces: [2] }, twoStars);
+        const rings = d.layers.find(x => x.stroke === COLOURS.starRing)?.paths ?? [];
+        expect(rings).toHaveLength(1);
+        const at = worldToMapPoint(layerOf(l), { x: 300, y: 0, z: 0, headingDeg: 0 });
+        const [cx, cy] = centreOf(rings[0] ?? '', 11);
+        expect(cx).toBeCloseTo(at.u, 0);
+        expect(cy).toBeCloseTo(at.v, 0);
+    });
+
+    it('shows a star pin only while its space is a Star space now, and every pin when the types are not streamed', () => {
+        const pin = layerOf(location).landmarks.find(l => l.id === 'star-3');
+        if (!pin) throw new Error('no star pin');
+        const on = (types?: number[]): GameState => ({
+            phase: 'in_stage',
+            provenance: { source: 'ram', asOf: 0 },
+            locationId: spec.slug,
+            position: null,
+            objectives: {},
+            flags: {},
+            ...(types ? { flagSets: { [LIVE_SPACE_TYPES]: types } } : {}),
+        });
+        expect(isPinHidden(pin, [], on([7, 1, 2, SPACE_TYPE.star]))).toBe(false);
+        expect(isPinHidden(pin, [], on([7, 1, 2, SPACE_TYPE.blue]))).toBe(true);
+        expect(isPinHidden(pin, [], on([7, 1, 2, SPACE_TYPE.chance]))).toBe(true);
+        expect(isPinHidden(pin, [], on())).toBe(false);
+        expect(layerOf(location).landmarks.find(l => l.label === 'Start')?.hiddenWhen).toBeUndefined();
     });
 
     it('puts a player standing on a space on its token, and a waiting one on any space still on the drawing', () => {
@@ -229,6 +264,31 @@ const PLAYER_OFFSETS = 0x800c51c0;
 const JAL_BOARD_INIT = 0x0c015a82; /* jal func_80056A08 */
 const ADDIU_A1_ZERO = 0x2405;
 const MAX_LZ_BYTES = 65536;
+/* every board overlay runs at 0x800F65E0 (marioparty.yaml); [ROM start, ROM end] by overlay id */
+const OVERLAY_VRAM = 0x800f65e0;
+const BOARD_OVERLAY_ROM: Record<number, [number, number]> = {
+    0x36: [0x2418a0, 0x2455c0],
+    0x37: [0x2455c0, 0x246df0],
+    0x38: [0x246df0, 0x248f00],
+    0x39: [0x248f00, 0x24c390],
+    0x3a: [0x24c390, 0x24fa80],
+    0x3b: [0x24fa80, 0x2518d0],
+    0x3c: [0x2518d0, 0x254450],
+    0x3d: [0x254450, 0x256ff0],
+    0x3e: [0x256ff0, 0x2592a0],
+};
+/*
+ * The table of seven star spaces each rotating board's code sets to Star (5) and back: DK's
+ * D_800F9900 ("ov054_star_space_indices", dkJungleAdventure.h) and Eternal Star's D_800F8BD0
+ * (254480.c) are named; Wario's, Luigi's and Bowser's boards are asm, whose same routine
+ * (`jal BoardSpaceTypeSet` with a1 1, then 6, then 5 on `table[starSpaces[chosenStarSpaceIndex]]`)
+ * reads these.
+ */
+const STAR_TABLES: Record<number, number> = { 0x36: 0x800f9900, 0x39: 0x800f9820, 0x3a: 0x800f9540, 0x3c: 0x800f8878, 0x3d: 0x800f8bd0 };
+const STAR_SLOTS = 7;
+const JAL_SPACE_TYPE_SET = 0x0c013123; /* jal BoardSpaceTypeSet (0x8004C48C) */
+const ADDIU_A0_ZERO = 0x2404;
+const ADDU_A1_ZERO_ZERO = 0x00002821; /* a1 = 0 */
 /* [chain ends on another walked chain's space, loose ends] per board, from the census below */
 const ENDS: Record<string, [number, number]> = {
     'dks-jungle-adventure': [4, 13],
@@ -296,6 +356,37 @@ describe.skipIf(!romPath)('Mario Party US ROM boards', () => {
         expect([...flags].sort((a, b) => a - b)).toEqual([0, 0x8000]);
         /* [chain ends on a walked space, loose ends] per board */
         expect(ends).toEqual(ENDS);
+    });
+
+    it("takes each board's star spaces from its code: the spaces it sets to Star, or the file's own where it sets none", () => {
+        for (const spec of BOARDS) {
+            const b = boards.get(spec.slug);
+            if (!b) throw new Error(spec.slug);
+            const fileStars = b.spaces.flatMap((s, i) => (s.type === SPACE_TYPE.star ? [i] : []));
+            const range = BOARD_OVERLAY_ROM[spec.overlay];
+            const calls: Array<{ a0: number[]; a1: number[] }> = [];
+            for (let at = range?.[0] ?? 0; range && at < range[1]; at += 4) {
+                if (rom.view.getUint32(at) !== JAL_SPACE_TYPE_SET) continue;
+                const near = [at - 12, at - 8, at - 4, at + 4].map(o => rom.view.getUint32(o));
+                calls.push({
+                    a0: near.filter(w => w >>> 16 === ADDIU_A0_ZERO).map(w => w & 0xffff),
+                    a1: near.flatMap(w => (w >>> 16 === ADDIU_A1_ZERO ? [w & 0xffff] : w === ADDU_A1_ZERO_ZERO ? [0] : [])),
+                });
+            }
+            const table = STAR_TABLES[spec.overlay];
+            if (table !== undefined && range) {
+                const slots = Array.from({ length: STAR_SLOTS }, (_, k) => rom.view.getInt16(range[0] + table - OVERLAY_VRAM + 2 * k));
+                expect([...slots].sort((x, y) => x - y), spec.slug).toEqual(spec.starSpaces);
+                expect(calls.some(c => c.a1.includes(SPACE_TYPE.star)), spec.slug).toBe(true);
+            } else if (calls.length) {
+                /* Yoshi's Tropical Island: Star on one of two spaces given as constants, invisible on the other */
+                expect(spec.slug).toBe('yoshis-tropical-island');
+                expect([...new Set(calls.flatMap(c => c.a0))].sort((x, y) => x - y)).toEqual(spec.starSpaces);
+                expect(new Set(calls.flatMap(c => c.a1))).toEqual(new Set([SPACE_TYPE.invisible, SPACE_TYPE.star]));
+            } else {
+                expect(spec.starSpaces, spec.slug).toEqual(fileStars);
+            }
+        }
     });
 
     it('builds every board, each with its Start (the tutorial board and Mini-Game Stadium have none)', () => {
