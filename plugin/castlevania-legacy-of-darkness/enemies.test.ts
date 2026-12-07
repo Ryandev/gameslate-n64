@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ADDRESSES as A, ENEMY_ACTOR as EA, ENEMY_LIST as EL, GAME_STATE_MANAGER as GSM, PLAYER_MODEL as PM } from './addresses.js';
 import { enemyDots, readEnemies } from './enemies.js';
-import { rdramMemory } from './rdram-memory.js';
+import { rdramMemory } from '../rdram-memory.js';
 import { cvlodSource } from './source.js';
 import { console64 } from '../fake-console.js';
 import { decodeItype, opName } from '../mips.js';
@@ -246,7 +246,7 @@ describe.runIf(SNAPSHOTS)('the enemy list in TAS 10360S', () => {
         const last = ramIn(dir, frames[frames.length - 1] ?? '');
         for (const [address, op, imm, what] of ENEMY_LIST_CODE) expect([opName(word(last, address)), decodeItype(word(last, address)).imm], what).toEqual([op, imm]);
         const dots = frames
-            .map(frame => [frame, (cvlodSource.createSession(rdramMemory(ramIn(dir, frame)))?.poll()?.enemies ?? []).map(e => e.label)] as const)
+            .map(frame => [frame, (cvlodSource.createSession(rdramMemory(ramIn(dir, frame), 'ND4E.0'))?.poll()?.enemies ?? []).map(e => e.label)] as const)
             .filter(([, labels]) => labels.length > 0);
         expect(dots).toEqual(TAS_DOTS);
     });
@@ -256,7 +256,7 @@ describe.runIf(ENEMY_SNAPSHOTS)("the TAS's enemy windows", () => {
     it('puts each checked type where BizHawk showed the creature', () => {
         for (const [frame, label, [sx, sy]] of SEEN) {
             const ram = ramIn(ENEMY_SNAPSHOTS ?? '', frame);
-            const enemies = cvlodSource.createSession(rdramMemory(ram))?.poll()?.enemies ?? [];
+            const enemies = cvlodSource.createSession(rdramMemory(ram, 'ND4E.0'))?.poll()?.enemies ?? [];
             const marks = enemies.filter(e => e.label === label).map(e => project(ram, e.x, e.y, e.z));
             const near = marks.filter(m => m !== null && Math.hypot(m[0] - sx, m[1] - sy) <= MARK_SLACK);
             expect(near.length, `${frame} ${label}: ${JSON.stringify(marks)}`).toBe(1);

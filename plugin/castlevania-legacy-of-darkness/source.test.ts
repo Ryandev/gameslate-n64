@@ -6,7 +6,7 @@ import { ADDRESSES as A, GAME_STATE_MANAGER as GSM, PLAYER_MODEL as PM } from '.
 import { ITEM_READ_BYTES, ITEM_READ_START, ITEMS } from './items.js';
 import { cvlodPack, placeName } from './pack.js';
 import { SCENES } from './places.js';
-import { rdramMemory } from './rdram-memory.js';
+import { rdramMemory } from '../rdram-memory.js';
 import { type CvlodRaw, cvlodSource, cvlodState, GOLD_MAX, locationOf } from './source.js';
 import { console64 } from '../fake-console.js';
 
@@ -587,7 +587,7 @@ function stateIn(ram: Uint8Array): number | null {
     return pointer === 0 ? null : v.getInt32((pointer & 0x1fffffff) + GSM.state);
 }
 
-const phases = (all: [string, Uint8Array][]) => all.map(([frame, ram]) => [frame, cvlodSource.createSession(rdramMemory(ram))?.poll()?.phase] as const);
+const phases = (all: [string, Uint8Array][]) => all.map(([frame, ram]) => [frame, cvlodSource.createSession(rdramMemory(ram, 'ND4E.0'))?.poll()?.phase] as const);
 
 describe.runIf(TAS)('TAS 10360S, against its snapshots', () => {
     /* boot, before the manager (23), and the end card, a change pending (149089): play only by the old bytes */
@@ -606,7 +606,7 @@ describe.runIf(TAS)('TAS 10360S, against its snapshots', () => {
         expect(oldPlay).toEqual(expect.arrayContaining([...NOT_PLAY.keys()]));
         for (const frame of oldPlay) expect(read.get(frame), frame).toBe(NOT_PLAY.get(frame) ?? 'in_stage');
         /* Cornell (addresses.ts `character`) in every frame of play */
-        const played = all.map(([frame, ram]) => [frame, cvlodSource.createSession(rdramMemory(ram))?.poll()] as const).filter(([, s]) => s?.phase === 'in_stage');
+        const played = all.map(([frame, ram]) => [frame, cvlodSource.createSession(rdramMemory(ram, 'ND4E.0'))?.poll()] as const).filter(([, s]) => s?.phase === 'in_stage');
         expect(played.length).toBeGreaterThan(0);
         for (const [frame, state] of played) expect(state?.counters?.character, frame).toBe(CORNELL);
         /* the run never picks gold up: the HUD showed 0 in every play frame (addresses.ts `gold`) */
@@ -692,7 +692,7 @@ describe.runIf(PICKS)('the save runs, against their snapshots', () => {
             const all = snapshots(dir);
             expect(all, dir).toHaveLength(PICK_SNAPSHOTS);
             expectManagers(all);
-            const polled = all.map(([frame, ram]) => [frame, stateIn(ram), cvlodSource.createSession(rdramMemory(ram))?.poll()] as const);
+            const polled = all.map(([frame, ram]) => [frame, stateIn(ram), cvlodSource.createSession(rdramMemory(ram, 'ND4E.0'))?.poll()] as const);
             const inPlay = polled.filter(([, state]) => state === GAMEPLAY);
             expect(inPlay.length, dir).toBeGreaterThan(0);
             for (const [frame, , state] of inPlay) expect(state?.counters?.character, `${pick}: ${frame}`).toBe(PICKED[pick]);
@@ -702,7 +702,7 @@ describe.runIf(PICKS)('the save runs, against their snapshots', () => {
     });
 
     it('reads the title screen (6) and the menus before play (8) as the title, and the intros', () => {
-        const at = runs.map(dir => new Map(snapshots(dir).map(([frame, ram]) => [frame, [stateIn(ram), cvlodSource.createSession(rdramMemory(ram))?.poll()] as const])));
+        const at = runs.map(dir => new Map(snapshots(dir).map(([frame, ram]) => [frame, [stateIn(ram), cvlodSource.createSession(rdramMemory(ram, 'ND4E.0'))?.poll()] as const])));
         /* one frame of each, from BizHawk's screenshot (the same in every run up to the pick) */
         const SCREENS_SEEN: [frame: string, state: number][] = [
             ['002040', 6] /* the title screen and its menu */,

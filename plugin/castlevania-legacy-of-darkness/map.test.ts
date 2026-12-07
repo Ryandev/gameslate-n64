@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { cvlodExtractor, MAPS_WITHOUT_FLOORS, stagesWithMaps } from './assets.js';
 import { IDENTITY, listTriangles, transform, type Triangle } from './dlist.js';
 import { bandOf, floorsOf, HEADING_OFFSET_DEG, HEADING_SIGN, layerId, normalY, project, stageToLocation, VIEW } from './map.js';
-import { rdramMemory } from './rdram-memory.js';
+import { rdramMemory } from '../rdram-memory.js';
 import { gridLists, MAP_COUNT, OVERLAY_VRAM, PIECE_ACTORS, pieceIndex, pieceMatrix, readMapOverlay, readRoomTriangles, readSpawns, type SpawnEntry } from './rooms.js';
 import { cvlodSource } from './source.js';
 import { readRom } from '../rom.js';
@@ -518,7 +518,7 @@ describe.runIf(ROM_PATH)('a Legacy of Darkness US ROM', () => {
         const changingRoom: string[] = [];
         for (const frame of frames) {
             const ram = new Uint8Array(fs.readFileSync(path.join(SNAPSHOTS ?? '', frame, 'rdram.bin')));
-            const state = cvlodSource.createSession(rdramMemory(ram))?.poll();
+            const state = cvlodSource.createSession(rdramMemory(ram, 'ND4E.0'))?.poll();
             const p = state?.position;
             if (state?.phase !== 'in_stage') continue;
             if (!p) {

@@ -6,7 +6,7 @@ import { ADDRESSES as A, GAME_STATE_MANAGER as GSM } from './addresses.js';
 import { cvlodPack } from './pack.js';
 import { EVENT_FLAGS_SET, eventFlagBit, gateOf, GONE_ONCE_FLAGGED, isItem, ITEM_KINDS, itemPin, itemPins, SAVE_FLAGS_SET } from './pins.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
-import { rdramMemory } from './rdram-memory.js';
+import { rdramMemory } from '../rdram-memory.js';
 import { MAP_COUNT, readSpawns, type SpawnEntry, type SpawnVariables } from './rooms.js';
 import { cvlodSource } from './source.js';
 import { console64 } from '../fake-console.js';
@@ -243,7 +243,7 @@ describe.runIf(ROM_PATH)('the item pins on a Legacy of Darkness US ROM', () => {
         const word = (ram: Uint8Array, address: number) => new DataView(ram.buffer).getUint32(address & 0x7fffff);
         for (const pickup of PICKUPS) {
             const ram = ramAt(pickup.frame);
-            const state = cvlodSource.createSession(rdramMemory(ram))?.poll();
+            const state = cvlodSource.createSession(rdramMemory(ram, 'ND4E.0'))?.poll();
             const p = state?.position;
             if (!state || !p) throw new Error(`${pickup.frame}: no position`);
             expect(p.roomId, pickup.frame).toBe(pickup.map);
@@ -251,7 +251,7 @@ describe.runIf(ROM_PATH)('the item pins on a Legacy of Darkness US ROM', () => {
             const taken = near.filter(e => hidden(gateOf(e.flags), state) !== 'met');
             expect(taken.map(e => [e.variables[0], ITEM_KINDS.get(e.variables[3])]), pickup.frame).toEqual([[pickup.flag, pickup.item]]);
             expect(evaluate(eventFlagBit(pickup.flag), state), pickup.frame).toBe('unmet');
-            const after = cvlodSource.createSession(rdramMemory(ramAt(pickup.after)))?.poll();
+            const after = cvlodSource.createSession(rdramMemory(ramAt(pickup.after), 'ND4E.0'))?.poll();
             expect(after && evaluate(eventFlagBit(pickup.flag), after), pickup.after).toBe('met');
         }
         const frames = fs
@@ -264,7 +264,7 @@ describe.runIf(ROM_PATH)('the item pins on a Legacy of Darkness US ROM', () => {
         let refused = 0;
         for (const frame of frames) {
             const ram = ramAt(frame);
-            const state = cvlodSource.createSession(rdramMemory(ram))?.poll();
+            const state = cvlodSource.createSession(rdramMemory(ram, 'ND4E.0'))?.poll();
             const room = state?.position?.roomId;
             if (state?.phase !== 'in_stage' || room === undefined) continue;
             for (const e of readSpawns(rom, room)) {
