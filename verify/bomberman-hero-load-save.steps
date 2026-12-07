@@ -1,0 +1,24 @@
+# Bomberman Hero (U) (NBDE.0): power-on to the Score pages of save file 1: planet 1's, then
+# planet 2's. Proven 2026-12-07 on BizHawk 2.9.1 (run 5,
+# `gameslate drive attract <rom> 7800 --every 60 --save <file>.eep --steps-file <this>`).
+# The save: a 512-byte EEPROM shared on GameFAQs (1148), kept outside the repo.
+# The file screen reads only the stick: DPad D was ignored twice, Stick Down moved.
+wait 4560f
+Start         # title
+wait 9s
+Stick Down    # the file screen's second item, Score
+wait 2s
+A
+wait 4s
+A             # file 1: the planet chooser, the cursor on planet 1
+wait 4s
+A             # planet 1's page
+wait 5s
+Stick Down    # more of the page, if it scrolls
+wait 4s
+B             # back to the chooser
+wait 4s
+Stick Right   # planet 2
+wait 2s
+A             # planet 2's page
+wait 6s

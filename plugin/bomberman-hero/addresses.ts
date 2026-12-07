@@ -109,6 +109,9 @@ export const ADDRESSES = {
      * order (each 0 to 6 as the one before clears) and opened 1/1/4 from 1/1/2, 1/2/5 from 1/2/3
      * and 4/1/4 from 4/1/2, the stages where the byte read 1 before the stage's results (10000,
      * 37500, 220000): the game counts a stage cleared at 1 there (README, Limitations).
+     * Medals 1 to 4 (2026-12-07): a save shared on GameFAQs (1148), file 1, on its Score pages in
+     * BizHawk 2.9.1: planet 1's 4,3,5,4,4 / 4,3,4,2,3,3,2 / 4,3,2,4 (total 54, frame 6180) and
+     * planet 2's 2,1,2,3,2 / 2,2,1,4,1,1 / 4,3,5,1 (total 34, 7200), each as its byte reads.
      */
     stageTable: 0x80134808,
     /*

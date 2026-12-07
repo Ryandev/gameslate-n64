@@ -70,3 +70,25 @@ describe('Bomberman Hero stages', () => {
         expect(evaluate(mission.done, state)).toBe('met');
     });
 });
+
+/*
+ * The save run of 2026-12-07 (BMH_SAVE_SNAPSHOTS: the `gameslate drive attract` folder of run 5,
+ * verify/bomberman-hero-load-save.steps): file 1 of a save shared on GameFAQs (1148) on the Score
+ * pages, which show each stage's clear-point medal and the planet's total. The pack reads these
+ * screens as the title (no game set up), so the table is read here by its layout alone.
+ */
+const SAVE_SNAPSHOTS = process.env.BMH_SAVE_SNAPSHOTS;
+
+describe.runIf(SAVE_SNAPSHOTS)('the save run, against its Score pages', () => {
+    /* frame, planet, each area's medals as the page shows them, and its Clear Points total */
+    it.each<[string, number, number[][], number]>([
+        ['006180', 1, [[4, 3, 5, 4, 4], [4, 3, 4, 2, 3, 3, 2], [4, 3, 2, 4]], 54],
+        ['007200', 2, [[2, 1, 2, 3, 2], [2, 2, 1, 4, 1, 1], [4, 3, 5, 1]], 34],
+    ])('reads frame %s: planet %s medal by medal', (frame, planet, medals, total) => {
+        const ram = new Uint8Array(fs.readFileSync(path.join(SAVE_SNAPSHOTS ?? '', frame, 'rdram.bin')));
+        const nibble = (area: number, stage: number) => (ram[(A.stageTable & RDRAM_MASK) + stageIndex({ planet, area, stage })] ?? -1) & STAGE_NIBBLE;
+        const read = (STAGE_COUNTS[planet - 1] ?? []).map((count, a) => Array.from({ length: count }, (_, s) => nibble(a + 1, s + 1)));
+        expect(read).toEqual(medals);
+        expect(read.flat().reduce((a, b) => a + b, 0)).toBe(total);
+    });
+});
