@@ -1,6 +1,6 @@
 import { evaluate } from '@gameslate/sdk';
 import { describe, expect, it, vi } from 'vitest';
-import { ADDRESSES as A, MAP_KIND, MAP_RECORD, SAVE_SLOT } from './addresses.js';
+import { ADDRESSES as A, MAP_KIND, MAP_RECORD, OBJECT, OBJECT_TYPE, SAVE_SLOT } from './addresses.js';
 import { GOLD_BOMB_SET, GOLD_BOMBS_SET, TREASURE_SET, TREASURES_PLACED, TREASURES_SET } from './collectibles.js';
 import { bhPack } from './pack.js';
 import { PLACES } from './places.js';
@@ -30,6 +30,7 @@ const RAW: BhRaw = {
     goldBombs: [0, 0, 0],
     treasures: [0, 0, 0],
     treasureMode: 0,
+    objects: [],
 };
 
 /* a record's place in the synthetic console's static data */
@@ -42,6 +43,7 @@ describe('Bomberman Hero', () => {
             provenance: { source: 'ram', asOf: 0 },
             locationId: 'map-02',
             position: { x: 5054, y: 360, z: -82, headingDeg: 229.1 },
+            enemies: [],
             objectives: {},
             flags: { [TREASURES_PLACED]: false },
             flagSets: { [STAGES_CLEARED]: stageTable(), [GOLD_BOMBS_SET]: [0, 0, 0] },
@@ -123,6 +125,61 @@ describe('Bomberman Hero', () => {
         expect(read.mock.calls.map(([at]) => at)).not.toContain(BigInt(A.stageTable));
     });
 
+    describe('the enemies', () => {
+        /* made-up objects: two of enemy types, a gem, a gold bomb and a type the table leaves out (0x187) */
+        const OBJECTS: BhRaw['objects'] = [
+            { slot: 14, type: 0x7f, x: 5100, y: 300, z: -90 },
+            { slot: 20, type: 0x25, x: 5000, y: 360, z: -60 },
+            { slot: 31, type: 0x136, x: -200.5, y: 30, z: 1500.25 },
+            { slot: 40, type: OBJECT_TYPE.goldBomb, x: 0, y: 0, z: 0 },
+            { slot: 77, type: 0x187, x: 10, y: 20, z: 30 },
+        ];
+
+        it('sends the live objects of the enemy types, in the map frame, in play', () => {
+            expect(bhState({ ...RAW, objects: OBJECTS }, 0).enemies).toEqual([
+                { id: 'object-14', label: 'Enemy', x: 5100, y: 300, z: -90 },
+                { id: 'object-31', label: 'Enemy', x: -200.5, y: 30, z: 1500.25 },
+            ]);
+        });
+
+        it.each([
+            ['under a fade', { fade: 3 }],
+            ['in a scene', { map: { ...RAW.map, kind: MAP_KIND.event } }],
+        ])('sends no enemies %s', (_, change) => {
+            expect(bhState({ ...RAW, objects: OBJECTS, ...change }, 0).enemies).toBeUndefined();
+        });
+
+        it('refuses an enemy off every map, and reads the others whatever their place', () => {
+            expect(() => bhState({ ...RAW, objects: [{ slot: 15, type: 0x8b, x: Number.NaN, y: 0, z: 0 }] }, 0)).toThrow(/slot 15 .* off every map/);
+            expect(() => bhState({ ...RAW, objects: [{ slot: 15, type: 0x8b, x: 0, y: 40000, z: 0 }] }, 0)).toThrow(/off every map/);
+            expect(bhState({ ...RAW, objects: [{ slot: 15, type: 0x187, x: Number.NaN, y: 0, z: 0 }] }, 0).enemies).toEqual([]);
+        });
+
+        it('polls the placed slots, live ones only', () => {
+            const c = frame15000();
+            const slot = (n: number) => A.playerPosition + n * OBJECT.stride;
+            const place = (n: number, type: number, live: number, [x, y, z]: [number, number, number]) => {
+                c.write(slot(n) + OBJECT.type, 2, type);
+                c.write(slot(n) + OBJECT.live, 2, live);
+                c.writeFloat(slot(n), x);
+                c.writeFloat(slot(n) + 4, y);
+                c.writeFloat(slot(n) + 8, z);
+            };
+            place(OBJECT.firstPlaced, 0x89, 1, [400, 240, -2300]);
+            place(30, 0x13a, -1, [100, 0, 50]);
+            /* a dead slot keeps its last type and place */
+            place(31, 0x8c, 0, [1, 2, 3]);
+            place(OBJECT.slots - 1, 0xbc, 2, [-7, 8, -9]);
+            /* the slot before the placed ones is not read */
+            place(OBJECT.firstPlaced - 1, 0x8b, 1, [5, 5, 5]);
+            expect(bhSource.createSession(c.memory)?.poll()?.enemies).toEqual([
+                { id: 'object-14', label: 'Enemy', x: 400, y: 240, z: -2300 },
+                { id: 'object-30', label: 'Enemy', x: 100, y: 0, z: 50 },
+                { id: 'object-77', label: 'Enemy', x: -7, y: 8, z: -9 },
+            ]);
+        });
+    });
+
     it("refuses a score past the HUD's five digits", () => {
         expect(bhState({ ...RAW, scoreTenths: 9999 }, 0).counters?.score).toBe(99990);
         expect(() => bhState({ ...RAW, scoreTenths: 10000 }, 0)).toThrow(/five digits/);
@@ -198,6 +255,7 @@ describe('Bomberman Hero', () => {
         ['the save slot', A.saveSlot],
         ["the slot's gold bombs and treasures", A.saveArea + SAVE_SLOT.goldBombs],
         ['the treasure byte', A.treasureMode],
+        ['the placed objects', A.playerPosition + OBJECT.firstPlaced * OBJECT.stride],
     ])("polls nothing while %s can't be read", (_, address) => {
         const { memory } = frame15000();
         const partial = { ...memory, read: (at: bigint, n: number) => (at === BigInt(address) ? null : memory.read(at, n)) };

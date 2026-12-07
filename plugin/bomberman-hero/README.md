@@ -19,7 +19,7 @@ map:
     heading: true
     roomOrFloor: false
   actors:
-    enemies: none
+    enemies: dots
     npcs: none
     rivalsOrPlayers: none
   pins:
@@ -54,7 +54,7 @@ panels:
 
 Built from GameShark leads, the game's own debug display and its code, checked across a TAS replay:
 the map the game is on (its planet, area and stage), the player's position and facing on a
-top-down map of that stage built from the player's ROM, the HUD (health, bombs, fire, gems,
+top-down map of that stage built from the player's ROM, with the enemies of 13 types where they are, the HUD (health, bombs, fire, gems,
 score), which stages are cleared, with their clear points, and the save slot's gold (Adok) bombs and
 treasures, pinned on their stages' maps with the other pickups placed there; and a Ref panel on the planets, clear
 points and medals, and the pickups.
@@ -76,7 +76,8 @@ points and medals, and the pickups.
 - **Player**: the position (x, z on the map, y for height) and facing (an arrow; a facing θ looks along (sin θ, cos θ), so the arrow turns 180 − θ). Placed only in play: not under a fade (loading, the results and planet screens) nor on an event map (story scenes).
 - **Pins** (`placements.ts`): each map's gold bombs and treasures, where its placement list (the ROM's table at 0x8010BC30, the list the game's spawner places objects from) puts them, each shown collected once its save bit is set. Treasure pins are hidden unless the game places treasures (the byte at 0x80177630 isn't 0).
   - The pickups whose effect the pickup code shows, from the same lists: extra bombs, fire, hearts, full hearts and extra lives under `Power-ups and hearts`, and gems (1 and 5) under `Gems`, off until asked for. Nothing saves them, so they have no collected state: a pin stays when its pickup is taken.
-- **Not drawn**: enemies, and every other placed object (Limitations).
+- **Enemies** (`source.ts`, `OBJECT_TYPE.enemies` in `addresses.ts`): a dot for each live object of an enemy type in the placed slots (14 to 77 of the object array), where it is now, in the map's frame (the floats the player's own position is read from), only in play. 13 types: each was seen on the screen as a creature where the camera puts its object, and moving since it was placed (Verification); the id table holds the frames.
+- **Not drawn**: bosses, hazards, platforms and every other placed object (Limitations).
 
 ## Vitals, Inventory, Missions & Reference
 
@@ -93,12 +94,14 @@ points and medals, and the pickups.
 
 ## Limitations
 
-- **Not shown:** enemies aren't on the map, live or placed, nor any placed object but the gold bombs, treasures and pickups. What is known (`addresses.ts`, `OBJECT`): the placed objects are slots 14 to 77 of the object array at 0x80154150 (0x150 bytes each), a slot is live while its s16 at +0xA4 isn't 0, x, y and z are the floats at 0, 4 and 8, and the s16 at +0xE4 is the type, an index into the type table at 0x80124D80 (0x60 bytes a type). The live pickups of the replay stand on their placement records (Verification), so positions are in the map's frame. What blocks enemies is which types they are: the pickup code's switch names only 0x20 to 0x38; the type table's per-type tag at +0x58 names a family of objects, not a role; the touch-damage test (0x80023494, the touched object's byte +0x102, copied at spawn from byte 9 of a per-type descriptor, 0x800278A0) reads 1 for pickups as well, so it doesn't single them out; and the score a touched object gives (the type table's byte +0x16, 0x800233CC) is the pickup code's. Next: what a bomb's blast does to each type (its hit path), or that descriptor's other bytes.
+- **Not shown:** enemies of types outside the id table. The table holds only the 13 types the screens confirmed (Verification); the game has many more creature types, seen in no snapshot or in one only (0xA9, 0xAD, 0xB6, 0x160: seen once, or never away from where they were placed). No rule in the type table singles enemies out: types the screens show as creatures mostly have the bytes +0x10 = 0, +0x11 = 1 and +0x16 = 10, but that is a lead, not checked on enough types to use. Next: more runs on other stages, each type to its screen.
+- **Not shown:** bosses (their bodies sit still at a fixed place while their parts and attacks move), hazards (lava pillars, spikes, rolling snowballs, skull bombs), moving platforms, and spawners such as the robot dispenser on planet 1's first stage (0x187, which never leaves its place). None is a dot: a boss and its parts aren't told apart, and the rest don't act on their own.
 - **Not shown:** crystal keys, the card key and data disk and the bomb type (GameShark leads 0x80165242, 0x80165247, 0x80165248, 0x80165250): the HUD never showed them in the snapshots checked, and the key byte reads 9 at 242500, which isn't a key count.
 - **Not shown:** areas 2 and 3 of planets 5 and 6: the area table gives each one stage pointing at area 1's list, so they aren't listed as stages.
 - **Not shown:** the inner entries of each model after its display lists (a word of 7, then another) aren't decoded. With every model of a map's file drawn, all 82 snapshots in play land on their map's drawing.
 - **Not shown:** walls and ceilings aren't drawn, only floors; the map is flat, seen from above, and can't be turned or tilted; there are no exit pins.
 - **Not shown:** no hints of our own or wayfinding: the chat answers from the live state and the chips.
+- **Can be wrong:** an enemy shows where its object is, which for a creature the game draws from several parts may be its base rather than its middle (0x7F's marker sits where its spring meets the floor).
 - **Can be wrong:** with the treasure byte at 1 to 4, or in save slot 3 (both set only on start-up menu paths the replay never took), the other reads (the map, the stage table, the phase) are unchecked: they were verified only in slot 0 with the byte at 0. Slot 3's save bytes are read where the code's own indexing puts them.
 - **Can be wrong:** a pickup pin stays on the map after the pickup is taken (no save bit marks it), and a pickup not placed from the list (a drop: two extra bombs in the replay) has no pin.
 - **Can be wrong:** the gold bombs and treasures are read from the game's code and data, not from a screen: no snapshot shows a pickup or the 24-cell gold bomb screen (code at 0x80070030). The save run (2026-12-07) read all 24 gold bits set in slot 0, but never reached a screen that shows them. The 21 gold bits the replay sets rise one at a time, each while the game is on the stage the table names (or leaving it), and the 17 gold bomb objects the snapshots hold (24 sightings, bits 1 to 6, 8 and 10 to 18 and 20) each sit on the map their bit's placement names (bit 1's at 22500 exactly at its placed position).
@@ -113,6 +116,10 @@ points and medals, and the pickups.
 - **Not supported:** any build but the US ROM (`NBDE.0`).
 
 ## Verification
+
+- **Enemies, 2026-12-07** (`placements.test.ts`, with `BMH_ROM`, `BMH_SNAPSHOTS` and `BMH_ENEMY_RUNS`): the camera found in RAM (`CAMERA`: the look-at and the eye) puts each object on the screen, and a creature stood at that place in these snapshots of TAS 8700S: 0x7F a red hopping creature beside the player (22500), 0x8C walking bombs (27500), 0x136 armoured robots (57500, 60000, 92500), 0xBD blue rays (80000), 0xA2 a red blob (95000, 105000), 0x8B red spiked creatures (132500, 135000, 137500), 0x13A robots on hover boards (142500), 0xBA a round yellow creature (160000), 0x88 and 0x89 yellow ball creatures with arms (162500; 182500, 185000, 190000), 0x6F a cone-headed creature (165000), 0xBC pink squid-like creatures (195000, 200000). Across the replay's 87 snapshots in play, every type is off its map's placement record (more than 10 units: moved since placed) in two sightings or more; the test pins each type's count and checks the source sends exactly the live objects of these types.
+  - **Replay window**: the replay resumed at 22500 with a snapshot every 15 frames to 22920 (BizHawk 2.8; stopped there, its memory had grown past 6 GB): both 0x7F objects hop more than 800 units in 400 frames. Its screens came out stale, so the screen check is the replay's own 22500.
+  - **Save run**: the 1148 save on BizHawk 2.9.1 (`gameslate drive attract`, 10650 frames, a snapshot every 30), following `verify/bomberman-hero-enemies.steps` blind into planet 1's first stage, out of the door and right, then pressing nothing: from 8250 three 0x138 domed robots come out of the dispenser and walk at the player (1390 to 2090 units each), and a 0x7F creature hops on its spring (2640 units), each seen on the screen at its object's place (8400 to 9480) as the health bar falls from 4 to 2. Seven earlier runs found the menu path: the planet screen opens on the save's last planet with the cursor on its last stage (the first run walked into a boss), B twice reaches the planet chooser, and a stick press held 4 frames walks only a few units, so a walk is a press every 5 frames.
 
 - **Save run, 2026-12-07** (`stages.test.ts`, with `BMH_SAVE_SNAPSHOTS` set): the US ROM in BizHawk 2.9.1 (`gameslate drive attract`, 7800 frames, a snapshot every 60), from a 512-byte EEPROM save shared on GameFAQs (1148; the file screen shows four files), following `verify/bomberman-hero-load-save.steps` blind to file 1's Score pages, each judged by BizHawk's screenshot afterwards. Planet 1's page (6180) shows the medals 4,3,5,4,4 / 4,3,4,2,3,3,2 / 4,3,2,4 by area with a clear-point total of 54, and planet 2's (7200) 2,1,2,3,2 / 2,2,1,4,1,1 / 4,3,5,1, total 34: the stage table read each medal, so the values 1 to 4 are checked as well as 5. An earlier run's page for planet 5's area 1 showed 4,4,2,5,5,3,1, as the same save's bytes read. The save slot byte read 0. The gold bomb bits read all 24 set, but no screen showing them was reached, so they stay unchecked. Every frame read as `Start-up screens` (no game set up), without a throw.
 - `collectibles.test.ts` and `placements.test.ts`: the bit tables against the ROM's placement lists (with `BMH_ROM`); the placement reader (the end record, a record the spawner skips at 30000, a pointer outside the lists) and the pins and their conditions on a synthetic ROM; with `BMH_SNAPSHOTS`, every gold bomb object in the replay's object arrays lies on its bit's map, and bits 0 to 20 rise one at a time, each on or leaving its stage. `source.test.ts` reads the slot's sets (slot 0 and 3, refusing others), counts them and marks each entry, and leaves the treasures' set and count out while the treasure byte is 0; `map.test.ts` puts all 24 gold bomb and 24 treasure pins, and every pickup pin, on their maps' drawings.

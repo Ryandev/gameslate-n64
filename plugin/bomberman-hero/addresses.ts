@@ -193,6 +193,25 @@ export const OBJECT_TYPE = {
     goldBomb: 0x27,
     treasures: [0x36, 0x37, 0x38],
     pickups: { extraBomb: 0x20, fire: 0x21, heart: 0x23, fullHeart: 0x24, gem: 0x25, extraLife: 0x26, fiveGems: 0x31 },
+    /*
+     * Enemies: the types seen as a creature on the screen, at the place the camera (0x8016E140
+     * look-at, 0x8016E14C eye) puts the object, and off their map's placement record (moved since
+     * placed) in at least two of TAS 8700S's snapshots in play; 0x7F also hopping over 800 units in
+     * 300 frames of a window from 22515, and 0x7F and 0x138 seen moving on planet 1's first stage in
+     * a run from a save (2026-12-07: README, Verification). placements.test.ts holds every frame
+     * named here. By type:
+     * 0x6F a cone-headed creature (165000); 0x7F a red hopping creature beside the player (22500);
+     * 0x88 and 0x89 yellow ball creatures with arms (162500; 182500, 185000, 190000); 0x8B red spiked
+     * creatures (132500, 135000, 137500); 0x8C walking bombs (27500); 0xA2 a red blob (95000,
+     * 105000); 0xBA a round yellow creature (160000); 0xBC pink squid-like creatures (195000,
+     * 200000); 0xBD blue rays (80000); 0x136 armoured robots (57500, 60000, 92500); 0x13A robots on
+     * hover boards (142500); 0x138 domed robots walking at the player (the save run's 8400 to
+     * 9480). Left out (README, Limitations): bosses; hazards (lava pillars,
+     * spikes, snowballs, bombs); moving platforms; the robot dispenser the 0x138s come from (0x187,
+     * never off its record); and creatures seen once or never off their record (0xA9, 0xAD, 0xB6,
+     * 0x160).
+     */
+    enemies: [0x6f, 0x7f, 0x88, 0x89, 0x8b, 0x8c, 0xa2, 0xba, 0xbc, 0xbd, 0x136, 0x138, 0x13a],
 } as const;
 /*
  * The switch subtracts 0x20 from the type and jumps through PICKUP_SWITCH.table (code,
@@ -203,6 +222,14 @@ export const OBJECT_TYPE = {
  * being played, and 2 (an extra bomb at 2000 and at 75000) on none: drops, or moved since placed.
  */
 export const PICKUP_SWITCH = { first: 0x20, table: 0x8004bd40 } as const;
+/*
+ * The camera, three floats each: the point it looks at and its eye. Tests only (the enemy checks
+ * in placements.test.ts). In TAS 8700S's snapshots 2200, 2400, 22500, 25000, 80000 and 95000 it is
+ * the only float triple 200 to 4000 units from the player and above it; the eye's x is the
+ * look-at's, and its z is larger: the game looks along -z, x to the right, as the screens show.
+ * Points projected through it land on the player and on the creatures OBJECT_TYPE.enemies names.
+ */
+export const CAMERA = { lookAt: 0x8016e140, eye: 0x8016e14c } as const;
 
 /*
  * The game's code (0x80000400 on) is loaded linearly from ROM 0x1000. Instructions the Ref panel

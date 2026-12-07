@@ -1,6 +1,6 @@
-import type { GamePhase, GameState, Position3D } from '@gameslate/sdk';
+import type { EnemyActor, GamePhase, GameState, Position3D } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
-import { ADDRESSES as A, DATA_RAM_END, DATA_RAM_START, MAP_COUNT, MAP_KIND, MAP_RECORD, SAVE_SLOT, SAVE_SLOTS_WRITTEN, TREASURE_MODE_MAX, type MapRecord } from './addresses.js';
+import { ADDRESSES as A, DATA_RAM_END, DATA_RAM_START, MAP_COUNT, MAP_KIND, MAP_RECORD, OBJECT, OBJECT_TYPE, SAVE_SLOT, SAVE_SLOTS_WRITTEN, TREASURE_MODE_MAX, type MapRecord } from './addresses.js';
 import { countBits, GOLD_BOMBS_SET, TREASURES_PLACED, TREASURES_SET } from './collectibles.js';
 import { mapLocationId, TITLE_LOCATION } from './places.js';
 import { CLEARED, STAGE_NIBBLE, STAGE_TABLE_BYTES, STAGES, STAGES_CLEARED, stageIndex, stageResult } from './stages.js';
@@ -10,7 +10,8 @@ import { CLEARED, STAGE_NIBBLE, STAGE_TABLE_BYTES, STAGES, STAGES_CLEARED, stage
  * debug display, each with its evidence (addresses.ts): the map the game is on and its record
  * (planet, area, stage, kind), the screen's fade, the player's position and facing, the HUD
  * (health, bombs, fire, gems, score), the stage table (which stages are cleared, and their clear
- * points), and the save slot's gold bombs and treasures (collectibles.ts). Before a game is set up (the boot and licence screens) it reports the title phase and
+ * points), the save slot's gold bombs and treasures (collectibles.ts), and in play the live objects
+ * of the enemy types (OBJECT_TYPE.enemies) as `enemies`. Before a game is set up (the boot and licence screens) it reports the title phase and
  * nothing else; the title menu itself wasn't seen (README).
  */
 
@@ -36,6 +37,9 @@ const FULL_TURN_DEG = 360;
 const PLAYER_BYTES = A.playerYaw - A.playerPosition + 4;
 /* the kinds the replay played on; map 0x6E's kind 5 it never showed, so it throws (addresses.ts) */
 const PLAY_KINDS: readonly number[] = [MAP_KIND.stage, MAP_KIND.bonus, MAP_KIND.boss];
+const ENEMY_TYPES: ReadonlySet<number> = new Set(OBJECT_TYPE.enemies);
+/* the placed slots, read in one block */
+const PLACED_SLOTS = OBJECT.slots - OBJECT.firstPlaced;
 
 /** The HUD's values: all a poll reads before a game is set up. */
 export interface BhHud {
@@ -45,6 +49,15 @@ export interface BhHud {
     fire: number;
     gems: number;
     scoreTenths: number;
+}
+
+/** A live object in the placed slots (OBJECT.firstPlaced on): its slot, type and position. */
+export interface BhObject {
+    slot: number;
+    type: number;
+    x: number;
+    y: number;
+    z: number;
 }
 
 /** What one poll reads in a game. */
@@ -61,6 +74,8 @@ export interface BhRaw extends BhHud {
     treasures: readonly number[];
     /** treasureMode: treasures are placed only while it isn't 0 */
     treasureMode: number;
+    /** the live objects in the placed slots */
+    objects: readonly BhObject[];
 }
 
 /* the save slot's sets, as the game keeps them, their counts, and whether treasures are placed */
@@ -125,6 +140,16 @@ function positionOf({ x, y, z, yaw }: BhRaw['player']): Position3D {
     return { x, y, z, headingDeg: yaw % FULL_TURN_DEG };
 }
 
+/* the live objects of the enemy types (addresses.ts, OBJECT_TYPE.enemies), in the map's frame as the player is */
+function enemiesOf(objects: readonly BhObject[]): EnemyActor[] {
+    return objects
+        .filter(o => ENEMY_TYPES.has(o.type))
+        .map(({ slot, x, y, z }) => {
+            if (![x, y, z].every(v => Number.isFinite(v) && Math.abs(v) <= WORLD_LIMIT)) throw new Error(`the enemy in slot ${slot} at ${x}, ${y}, ${z} is off every map`);
+            return { id: `object-${slot}`, label: 'Enemy', x, y, z };
+        });
+}
+
 /*
  * Before a game is set up no code has written the bar's length (only a new game, a load and the
  * one increment write it: addresses.ts), so it reads as the boot cleared it: the replay's licence and white
@@ -149,6 +174,8 @@ export function bhState(raw: BhRaw, asOf: number): GameState {
         provenance: { source: 'ram', asOf },
         locationId: mapLocationId(raw.map.index),
         position: phase === 'in_stage' ? positionOf(raw.player) : null,
+        /* only in play: under a fade or in a scene the slots aren't the stage's to show */
+        ...(phase === 'in_stage' ? { enemies: enemiesOf(raw.objects) } : {}),
         objectives: {},
         flags: saved.flags,
         flagSets: { [STAGES_CLEARED]: progress.cleared, ...saved.flagSets },
@@ -205,6 +232,20 @@ function readSaveSets(memory: GameMemory): Pick<BhRaw, 'slot' | 'goldBombs' | 't
     return { slot, goldBombs: bytes(SAVE_SLOT.goldBombs), treasures: bytes(SAVE_SLOT.treasures) };
 }
 
+/* the placed slots' live objects: a slot is live while its s16 at OBJECT.live isn't 0 */
+function readObjects(memory: GameMemory): BhObject[] | null {
+    const first = A.playerPosition + OBJECT.firstPlaced * OBJECT.stride;
+    const block = memory.read(BigInt(first), PLACED_SLOTS * OBJECT.stride);
+    if (!block) return null;
+    const objects: BhObject[] = [];
+    for (let i = 0; i < PLACED_SLOTS; i++) {
+        const at = i * OBJECT.stride;
+        if (block.readInt16BE(at + OBJECT.live) === 0) continue;
+        objects.push({ slot: OBJECT.firstPlaced + i, type: block.readInt16BE(at + OBJECT.type), x: block.readFloatBE(at), y: block.readFloatBE(at + 4), z: block.readFloatBE(at + 8) });
+    }
+    return objects;
+}
+
 function readRaw(memory: GameMemory, hud: BhHud): BhRaw | null {
     const fade = memory.read(BigInt(A.fade), 1);
     const mode = memory.read(BigInt(A.treasureMode), 1);
@@ -212,7 +253,8 @@ function readRaw(memory: GameMemory, hud: BhHud): BhRaw | null {
     const player = memory.read(BigInt(A.playerPosition), PLAYER_BYTES);
     const stages = memory.read(BigInt(A.stageTable), STAGE_TABLE_BYTES);
     const map = readMap(memory);
-    if (!fade || !player || !stages || !map || !mode || !saved) return null;
+    const objects = readObjects(memory);
+    if (!fade || !player || !stages || !map || !mode || !saved || !objects) return null;
     const float = (address: number) => player.readFloatBE(address - A.playerPosition);
     return {
         ...hud,
@@ -223,6 +265,7 @@ function readRaw(memory: GameMemory, hud: BhHud): BhRaw | null {
         stages: Array.from({ length: STAGE_TABLE_BYTES }, (_, i) => stages.readUInt8(i) & STAGE_NIBBLE),
         ...saved,
         treasureMode: mode.readInt8(0),
+        objects,
     };
 }
 

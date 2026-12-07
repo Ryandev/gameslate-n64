@@ -1,0 +1,62 @@
+# Bomberman Hero (U) (NBDE.0): power-on to planet 1's first stage from save file 1, out of the
+# start door and right, then idle while the stage's robots and hopping creatures come at the
+# player. Proven 2026-12-07 on BizHawk 2.9.1 (run 8,
+# `gameslate drive attract <rom> 10650 --every 30 --save <file>.eep --steps-file <this>`).
+# The save: a 512-byte EEPROM shared on GameFAQs (1148), kept outside the repo; its file 1 was
+# last on planet 5, so the planet screen opens there with the cursor on that planet's last stage.
+# The menus read only the stick; a stick press is held 4 frames, so a walk is a press every 5.
+wait 4560f
+Start         # title
+wait 9s
+A             # the file screen's first item
+wait 4s
+A             # file 1: planet 5's stage list
+wait 4s
+B             # back to planet 5's areas
+wait 3s
+B             # the planet chooser
+wait 3s
+Stick Left    # planet 4
+wait 3s
+Stick Left    # planet 3
+wait 3s
+Stick Left    # planet 2
+wait 3s
+Stick Left    # planet 1
+wait 3s
+A             # planet 1's areas
+wait 3s
+A             # area 1
+wait 3s
+A             # area 1's stage list, the cursor on its first stage
+wait 3s
+A             # the first stage
+wait 5s
+# 10 s down, out of the start door (the camera looks along -z: down is toward it)
+Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f
+Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f
+Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f
+Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f
+Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f
+Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f
+Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f
+Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f
+Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f
+Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f
+Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f
+Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f, Stick Down, wait 1f
+wait 1s
+# 10 s right, toward the robot dispenser
+Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f
+Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f
+Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f
+Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f
+Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f
+Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f
+Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f
+Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f
+Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f
+Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f
+Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f
+Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f, Stick Right, wait 1f
+wait 30s      # nothing pressed: the robots walk at the player and the hopping creature comes (8400 to 9480)
