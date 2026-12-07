@@ -39,8 +39,11 @@ function carriedFacts(inventory: readonly string[] | undefined): string[] {
 function missionFacts(state: GameState, context: PackViewContext): string[] {
     const level = state.locationId;
     if (!isLevelId(level)) return [];
+    const completed = missionsSet(state.flagSets, MISSION_SETS.completed, MISSION_COUNTS[level]) ?? [];
+    /* done wins, as on the panel: the level's end sets every completion bit, a failed one's too */
+    const shown = (set: MissionSet, m: number) => set !== MISSION_SETS.failed || !completed.includes(m);
     const line = (what: string, set: MissionSet): string[] => {
-        const missions = missionsSet(state.flagSets, set, MISSION_COUNTS[level]);
+        const missions = missionsSet(state.flagSets, set, MISSION_COUNTS[level])?.filter(m => shown(set, m));
         if (missions === undefined || missions.length === 0) return [];
         return [`${what}: ${missions.map(m => context.missionTitle(missionId(level, m))).join(', ')}`];
     };

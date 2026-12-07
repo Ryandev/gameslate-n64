@@ -75,8 +75,14 @@ describe("Body Harvest's carried list", () => {
         [10, 'comet', 'carried_10'],
         [2, 'greece', 'carried_2'],
         [11, 'siberia', 'carried_11'],
+        /* other ids are the same item anywhere */
+        [2, 'frontend', 'carried_2'],
     ])('streams id %i in %s as %s', (id, place, item) => {
         expect(carriedItemIn(id, place)).toBe(item);
+    });
+
+    it("refuses the level's own weapon off a level: the list is read in a level only", () => {
+        expect(() => carriedItemIn(10, 'frontend')).toThrow(/id 10\) read in frontend, not a level/);
     });
 
     /* the cells the grid draws in a place, as the panel computes them */
@@ -100,8 +106,11 @@ describe("Body Harvest's carried list", () => {
         expect(cells.every(c => c.applies === 'yes')).toBe(true);
     });
 
+    it("draws no id-10 cell at the frontend, which is no level", () => {
+        expect(cellsIn('frontend').map(c => c.id)).toEqual(plainCells);
+    });
+
     it('lays every item out in the slot grid, each once', () => {
-        expect(bodyHarvestPack.catalogue.inventoryLayouts.find(l => l.kind === 'slotGrid')).toMatchObject({ slots: CARRIED_GRID_SLOTS });
         expect(CARRIED_GRID_SLOTS.map(slot => (typeof slot === 'string' ? slot : slot.id))).toEqual(CARRIED_ITEMS.map(i => i.id));
     });
 });

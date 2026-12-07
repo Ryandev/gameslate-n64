@@ -62,11 +62,17 @@ const isAlienWeaponLevel = (id: string): id is AlienWeaponLevel => Object.hasOwn
 
 export const carriedItemId = (id: number) => `carried_${id}`;
 const alienWeaponItemId = (level: AlienWeaponLevel) => `${carriedItemId(ALIEN_WEAPON)}_${level}`;
-const ALIEN_WEAPON_LEVELS: readonly AlienWeaponLevel[] = ['greece', 'java', 'america', 'siberia'];
+const ALIEN_WEAPON_LEVELS: readonly AlienWeaponLevel[] = Object.keys(ALIEN_WEAPONS).filter(isAlienWeaponLevel);
+/* the one level whose weapon the items page doesn't name */
+const UNNAMED_WEAPON_LEVEL: Exclude<LevelId, AlienWeaponLevel> = 'comet';
 
 /** The item an id in the list streams as in a place: id 10 is the level's own weapon where it has one. */
 export function carriedItemIn(id: number, place: string): string {
-    return id === ALIEN_WEAPON && isAlienWeaponLevel(place) ? alienWeaponItemId(place) : carriedItemId(id);
+    if (id !== ALIEN_WEAPON) return carriedItemId(id);
+    if (isAlienWeaponLevel(place)) return alienWeaponItemId(place);
+    if (place === UNNAMED_WEAPON_LEVEL) return carriedItemId(id);
+    /* the list is read in a level only: a level's weapon elsewhere is a wrong read */
+    throw new Error(`Body Harvest: the level's own weapon (id ${ALIEN_WEAPON}) read in ${place}, not a level`);
 }
 
 const category = 'Weapons and items';
@@ -79,7 +85,7 @@ const ALIEN_WEAPON_CELLS: { item: CatalogueItem; slot: CatalogueSlot }[] = [
     })),
     {
         item: plainItem(ALIEN_WEAPON),
-        slot: { id: carriedItemId(ALIEN_WEAPON), when: { at: 'comet' } },
+        slot: { id: carriedItemId(ALIEN_WEAPON), when: { at: UNNAMED_WEAPON_LEVEL } },
     },
 ];
 

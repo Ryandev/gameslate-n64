@@ -105,6 +105,9 @@ describe("Body Harvest's mission words for the AI", () => {
             'Missions completed: Mission 1, Mission 4',
             'Missions failed: Mission 8',
         ]);
+        /* done wins, as on the panel: a mission with both bits is told as completed only */
+        expect(facts(state('greece', { completed: bit(3), failed: bit(3) | bit(7) }))).toEqual(['Missions completed: Mission 4', 'Missions failed: Mission 8']);
+        expect(facts(state('greece', { completed: bit(3), failed: bit(3) }))).toEqual(['Missions completed: Mission 4']);
         expect(facts(state('frontend', { active: bit(0) }))).toEqual([]);
         /* each level's own count: Siberia's end-of-level sets all 32 bits, and it has 22 missions */
         const upTo = (n: number) => Array.from({ length: n }, (_, m) => `Mission ${m + 1}`).join(', ');
