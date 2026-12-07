@@ -35,7 +35,8 @@ function describeClock(state: GameState): string {
 /* the items carried with their counts; the inventory is read in every stage */
 function describeItems(state: GameState): string {
     if (state.inventory === undefined) throw new Error('a stage has its items read');
-    const held = ITEMS.filter(item => state.inventory?.includes(item.id)).map(item => {
+    const inventory = state.inventory;
+    const held = ITEMS.filter(item => inventory.includes(item.id)).map(item => {
         const count = state.counters?.[countId(item)];
         if (count === undefined) throw new Error(`${item.label} is carried without a count`);
         return `${item.label} ×${count}`;

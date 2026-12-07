@@ -86,7 +86,7 @@ export const ADDRESSES = {
      *   the clock 11:08) and 47274 (blue card, 06:20): both times the clock went to 18:00 (28518
      *   18:04, 48000 18:07).
      * - +0x12, Winch lever: 1 at 24467 in the sack room, its "Winch Lever" text box at 24550; 0 at
-     *   27226, when the winch asked "Do you wish to operate the device?".
+     *   27226, when the player used the winch.
      * - +0x04, Roast beef: 1 at 33928 in the Villa's garden, "Roast beef" on screen at 33988 and
      *   34048; held 1 in every play snapshot to 147000, 0 as the credits clear the game (149089).
      * Keys, each picked up and then spent at a door (the frames of the rise and the fall), named by

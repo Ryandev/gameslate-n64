@@ -88,16 +88,47 @@ describe('Castlevania: Legacy of Darkness', () => {
         expect(cvlodPack.describeState?.(state)?.[3]).toBe(fact);
     });
 
+    it("skips a story scene's unused bytes, and the power-up digit with no sub-weapon", () => {
+        expect(cvlodState(raw({ map: 0x2d, hour: 0xffff, minute: 0xffff, subWeapon: 0xffff, powerUp: 0xff, health: 0xffff }), 0)).toMatchObject({
+            phase: 'cutscene',
+            counters: {},
+        });
+        expect(cvlodState(raw({ subWeapon: 0, powerUp: 3 }), 0).counters).not.toHaveProperty('powerUp');
+    });
+
+    /* TAS 10360S, frame 23 (before the title byte is set at 26): every byte reads 0 */
+    it('reads the boot frames before the title as play with nothing held', () => {
+        const boot = raw({ map: 0, health: 0, hour: 0, minute: 0 });
+        expect(cvlodState(boot, 0)).toMatchObject({ phase: 'in_stage', locationId: 'forest-of-silence', inventory: [], counters: { health: 0, subWeapon: 0, hour: 0, minute: 0 } });
+    });
+
+    /* hand-made stage states missing what the source always sends: describeState refuses them */
+    it.each([
+        ['the clock', 'hour', /the game's clock/],
+        ['a held item\'s count', 'sun-card-count', /Sun card is carried without a count/],
+        ['the power-up digit', 'powerUp', /a sub-weapon has a power-up digit/],
+        ['the sub-weapon', 'subWeapon', /a stage has a sub-weapon box/],
+    ])('refuses to describe a stage without %s', (_what, drop, error) => {
+        const state = cvlodState(raw({ map: 0x02, subWeapon: 4, items: { ...NO_ITEMS, 'sun-card': 1 } }), 0);
+        const counters = Object.fromEntries(Object.entries(state.counters ?? {}).filter(([id]) => id !== drop));
+        expect(() => cvlodPack.describeState?.({ ...state, counters })).toThrow(error);
+    });
+
+    it('refuses to describe a stage whose items were not read', () => {
+        const { inventory: _, ...state } = cvlodState(raw({ map: 0x02 }), 0);
+        expect(() => cvlodPack.describeState?.(state)).toThrow(/items read/);
+    });
+
     it('refuses a clock past 23:59', () => {
         expect(() => cvlodState(raw({ hour: 24 }), 0)).toThrow(/no time of day/);
         expect(() => cvlodState(raw({ minute: 60 }), 0)).toThrow(/no time of day/);
     });
 
-    it('reads the item table from its first named byte to its last in one read', () => {
+    it('pins the item read to the TAS-named rows: first to last, in one read', () => {
         expect([ITEM_READ_START.toString(16), ITEM_READ_BYTES]).toEqual(['801cab4b', 0x26]);
     });
 
-    it('reads every named item from its own byte of the table', () => {
+    it('pins each item to the byte the TAS named it from', () => {
         expect(ITEMS.map(item => [item.id, item.address.toString(16)])).toEqual([
             ['roast-beef', '801cab4b'],
             ['sun-card', '801cab57'],

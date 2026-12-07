@@ -350,7 +350,7 @@ frames and what the screen showed.
   `<frame>.png/.rdram/.state` into `%LOCALAPPDATA%\GameSlate\runs\<id>\`. The snapshots and
   `log.txt` there are good: copy what you need, then stop that BizHawk by the PID the CLI printed.
 - **A cheat list's meaning needs the screen too.** LoD's "status bits" byte read 0x10 for a
-  stretch while the HUD said STATUS GOOD; don't ship a value as the list names it.
+  stretch while the HUD showed a normal status; don't ship a value as the list names it.
 - **One character played means no character byte.** A value constant from boot to the end can't
   be told from thousands of other constant bytes; leave the character unread until a run plays
   another one.

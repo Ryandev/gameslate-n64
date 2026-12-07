@@ -20,7 +20,11 @@ export const HEALTH_MAX = 10000;
 /* addresses.ts `titleScene` holds this from the logo to the player select */
 const TITLE_SCENE = 0x2c;
 
-/* the HUD's sub-weapon box holds one of four sub-weapons, or none (0) */
+/*
+ * A sanity bound, not a known id range: the replay showed only 0 (none) and 4 (the axe). The
+ * game has four sub-weapons (knife, holy water, cross, axe), so ids past 4 are taken as a wrong
+ * read; which of 1-3 is which isn't known.
+ */
 export const SUB_WEAPON_MAX = 4;
 
 /* the box's corner digit runs 1 to 3; memory holds it less one (addresses.ts `powerUp`) */
@@ -101,6 +105,15 @@ function itemCount(raw: CvlodRaw, id: string): number {
 /* the items carried: every named row with a count above 0 */
 const carried = (raw: CvlodRaw) => ITEMS.filter(item => itemCount(raw, item.id) > 0).map(item => item.id);
 
+/* bound each value a stage sends by what the game can hold, so a wrong address throws */
+function checkVitals(raw: CvlodRaw): void {
+    if (raw.health > HEALTH_MAX) throw new Error(`health ${raw.health} is over ${HEALTH_MAX}`);
+    if (raw.subWeapon > SUB_WEAPON_MAX) throw new Error(`sub-weapon ${raw.subWeapon} is past the last (${SUB_WEAPON_MAX})`);
+    /* the digit is drawn, and sent, only with a sub-weapon in the box (vitalsOf) */
+    if (raw.subWeapon !== 0 && raw.powerUp >= POWER_UP_MAX) throw new Error(`power-up ${raw.powerUp} is past the box's 3`);
+    if (raw.hour >= HOURS_PER_DAY || raw.minute >= MINUTES_PER_HOUR) throw new Error(`clock ${raw.hour}:${raw.minute} is no time of day`);
+}
+
 /** Raw values in, a GameState out (pure: the tests drive it). */
 export function cvlodState(raw: CvlodRaw, asOf: number): GameState {
     if (raw.titleScene === TITLE_SCENE)
@@ -113,12 +126,10 @@ export function cvlodState(raw: CvlodRaw, asOf: number): GameState {
             flags: {},
             counters: {},
         };
-    if (raw.health > HEALTH_MAX) throw new Error(`health ${raw.health} is over ${HEALTH_MAX}`);
-    if (raw.subWeapon > SUB_WEAPON_MAX) throw new Error(`sub-weapon ${raw.subWeapon} is past the last (${SUB_WEAPON_MAX})`);
-    if (raw.powerUp >= POWER_UP_MAX) throw new Error(`power-up ${raw.powerUp} is past the box's 3`);
-    if (raw.hour >= HOURS_PER_DAY || raw.minute >= MINUTES_PER_HOUR) throw new Error(`clock ${raw.hour}:${raw.minute} is no time of day`);
     const locationId = locationOf(raw.map);
     const scene = locationId === 'scene';
+    /* a scene sends no vitals, so the bytes it doesn't use aren't checked */
+    if (!scene) checkVitals(raw);
     return {
         phase: scene ? 'cutscene' : 'in_stage',
         provenance: { source: 'ram', asOf },
