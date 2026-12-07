@@ -616,6 +616,8 @@ describe('Super Mario 64 objects taken this visit (red coins, secrets, 1-ups, an
             ...entry(C.macro_box_one_coin, [7, 0, 0], 0),
             ...entry(C.macro_box_three_coins, [8, 0, 0], 0xff00),
             ...entry(C.macro_box_ten_coins, [9, 0, 0], 0),
+            /* left out: a cap box, hidden and back once opened (exclamation_box_act_5), so never marked */
+            ...entry(C.macro_box_wing_cap, [10, 0, 0], 0xff00),
             -1,
         ]);
         const flags = sm64Source.createSession(c.memory)?.poll()?.flags ?? {};
@@ -666,6 +668,7 @@ describe('Super Mario 64 objects taken this visit (red coins, secrets, 1-ups, an
                 { behaviour: S.bhvExclamationBox, at: [7, 8, 9], arg: box(C.EXCLAMATION_BOX_BP_1UP_WALKING) | 0xff00 },
                 { behaviour: S.bhvExclamationBox, at: [15, 0, 0], arg: box(C.EXCLAMATION_BOX_BP_KOOPA_SHELL) },
                 { behaviour: S.bhvExclamationBox, at: [16, 0, 0], arg: box(C.EXCLAMATION_BOX_BP_TEN_COINS) | 0xff00 },
+                { behaviour: S.bhvExclamationBox, at: [19, 0, 0], arg: box(C.EXCLAMATION_BOX_BP_THREE_COINS) | 0xff00 },
                 /* left out: a box with a star or a cap, a sliding 1-up, a hidden 1-up, a Goomba */
                 { behaviour: S.bhvExclamationBox, at: [10, 0, 0], arg: box(C.EXCLAMATION_BOX_BP_STAR_ACT_1) | 0xff00 },
                 { behaviour: S.bhvExclamationBox, at: [11, 0, 0], arg: box(C.EXCLAMATION_BOX_BP_WING_CAP) },
@@ -682,6 +685,7 @@ describe('Super Mario 64 objects taken this visit (red coins, secrets, 1-ups, an
                 ['taken_73_7_8_9', true],
                 ['taken_73_15_0_0', false],
                 ['taken_73_16_0_0', true],
+                ['taken_73_19_0_0', true],
             ]);
         });
 

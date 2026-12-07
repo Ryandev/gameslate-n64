@@ -264,6 +264,7 @@ export const CONSTANTS = {
     macro_1up: 46,
     macro_1up_beat_bitdw_bowser: 50,
     macro_1up_beat_bitfs_bowser: 51,
+    macro_box_wing_cap: 60,
     macro_box_koopa_shell: 63,
     macro_box_one_coin: 64,
     macro_box_three_coins: 65,
