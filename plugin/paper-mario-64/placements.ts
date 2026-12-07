@@ -69,7 +69,8 @@ export function pm64ItemIndex(identifier: string): number {
 /* ITEM_STAR_PIECE, the hidden panel's default (entity_HiddenPanel_init) */
 export const STAR_PIECE = pm64ItemIndex('StarPiece');
 
-const FLAG_CHECKED_MODES: ReadonlySet<number> = new Set([
+/** The spawn modes in which make_item_entity checks the pickup flag (and the pickup sets it). */
+export const FLAG_CHECKED_MODES: ReadonlySet<number> = new Set([
     C.ITEM_SPAWN_MODE_KEY,
     C.ITEM_SPAWN_MODE_TOSS_NEVER_VANISH,
     C.ITEM_SPAWN_MODE_TOSS,
@@ -86,10 +87,12 @@ const FLAG_CHECKED_MODES: ReadonlySet<number> = new Set([
     C.ITEM_SPAWN_MODE_TOSS_HIGHER_NEVER_VANISH,
 ]);
 
-/** Where an item sits: loose in the field, or inside the entity that gives it. */
-export type Pm64ItemHolder = 'field' | 'block' | 'hidden-block' | 'panel' | 'chest' | 'crate';
+/** The entities that hold an item. */
+type Pm64EntityHolder = 'block' | 'hidden-block' | 'panel' | 'chest' | 'crate';
+/** Where an item sits: loose in the field, inside the entity that gives it, or in a tree or bush it drops from (foliage.ts). */
+export type Pm64ItemHolder = 'field' | Pm64EntityHolder | 'tree' | 'bush';
 
-const HOLDER_BY_ENTITY_TYPE = new Map<number, Exclude<Pm64ItemHolder, 'field'>>([
+const HOLDER_BY_ENTITY_TYPE = new Map<number, Pm64EntityHolder>([
     [C.ENTITY_TYPE_YELLOW_BLOCK, 'block'],
     [C.ENTITY_TYPE_RED_BLOCK, 'block'],
     [C.ENTITY_TYPE_HIDDEN_YELLOW_BLOCK, 'hidden-block'],
@@ -99,7 +102,7 @@ const HOLDER_BY_ENTITY_TYPE = new Map<number, Exclude<Pm64ItemHolder, 'field'>>(
     [C.ENTITY_TYPE_WOODEN_CRATE, 'crate'],
 ]);
 
-const FLAG_CALL_BY_HOLDER: Readonly<Record<Exclude<Pm64ItemHolder, 'field'>, ApiCall>> = {
+const FLAG_CALL_BY_HOLDER: Readonly<Record<Pm64EntityHolder, ApiCall>> = {
     block: 'blockFlag',
     'hidden-block': 'blockFlag',
     panel: 'panelFlag',
@@ -114,7 +117,7 @@ const FLAG_CALL_BY_HOLDER: Readonly<Record<Exclude<Pm64ItemHolder, 'field'>, Api
  * ROM census finds four: Toad Town's machi test room's two hammer chests and two apple crates in
  * Boo's Mansion's obk_05).
  */
-const REFILLS: ReadonlySet<Pm64ItemHolder> = new Set(['block', 'hidden-block']);
+const REFILLS: ReadonlySet<Pm64EntityHolder> = new Set(['block', 'hidden-block']);
 
 /** One item a room's scripts place. `flag` is the game flag that records it, null when none does. */
 export interface Pm64Placement {

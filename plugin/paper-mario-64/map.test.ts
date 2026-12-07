@@ -8,6 +8,7 @@ import { PM64_ITEMS, PM64_OBTAINABLE_BADGES } from './items.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { itemPins } from './pins.js';
 import { STAR_PIECE } from './placements.js';
+import { PM64_FLAGGED_STAR_PIECES } from './star-pieces.js';
 import { readRom, type Rom } from '../rom.js';
 import { yay0Decode } from '../yay0.js';
 
@@ -138,16 +139,18 @@ describe.runIf(ROM_PATH)('Paper Mario US ROM', () => {
     });
 
     /*
-     * The items the rooms place with a game flag, by the flag (a room drawn twice, kpa_60 and
-     * kpa_62, places one block in both). The rest of the game's 80 badges and 160 Star Pieces are
-     * given: shops, Chuck Quizmo, Koopa Koot, letters, NPCs, or dropped from trees and bushes
+     * The items the rooms place, or their trees and bushes drop, with a game flag, by the flag (a
+     * room drawn twice, kpa_60 and kpa_62, places one block in both). The rest of the game's 80
+     * badges and 160 Star Pieces are given: shops, Chuck Quizmo, Koopa Koot, letters, NPCs
      * (README, Limitations).
      */
-    it('pins 44 badges, 59 Star Pieces, 109 items and 55 key items, each on its own game flag, inside its room', () => {
+    it('pins 44 badges, 63 Star Pieces, 117 items and 60 key items, each on its own game flag, inside its room', () => {
         const r = rom as Rom;
         const assets = readAssetOffsets(r);
         const byCategory = new Map<string, Set<string>>();
         const starPieces = new Map<string, Set<number>>();
+        const flaggedStarPieces: Array<readonly [number, string, string]> = [];
+        const drops = { all: 0, flagged: 0 };
         let unread = 0;
         for (const area of PLAYABLE_AREAS) {
             for (const room of readAreaRooms(r, area.areaIndex, area.code, assets)) {
@@ -161,8 +164,13 @@ describe.runIf(ROM_PATH)('Paper Mario US ROM', () => {
                 const [minX, maxX] = [Math.min(...geom.map(p => p[0])), Math.max(...geom.map(p => p[0]))];
                 const [minZ, maxZ] = [Math.min(...geom.map(p => p[1])), Math.max(...geom.map(p => p[1]))];
                 for (const p of room.placements) {
+                    if (p.holder === 'tree' || p.holder === 'bush') {
+                        drops.all++;
+                        if (p.flag !== null) drops.flagged++;
+                    }
                     if (p.flag === null) continue;
                     if (PM64_ITEMS[p.item]?.[2] === 'BADGE') expect(PM64_OBTAINABLE_BADGES.has(PM64_ITEMS[p.item]?.[0] ?? '')).toBe(true);
+                    if (p.item === STAR_PIECE && ![...starPieces.values()].some(f => f.has(p.flag ?? -1))) flaggedStarPieces.push([p.flag, room.code, p.holder]);
                     if (p.item === STAR_PIECE) starPieces.set(p.holder, (starPieces.get(p.holder) ?? new Set()).add(p.flag));
                     if (!pins.some(pin => pin.id.endsWith(`-gf${p.flag}`))) continue;
                     expect(p.x, `${room.code} item x`).toBeGreaterThanOrEqual(minX - 64);
@@ -174,15 +182,23 @@ describe.runIf(ROM_PATH)('Paper Mario US ROM', () => {
         }
         expect(Object.fromEntries([...byCategory].map(([c, ids]) => [c, ids.size]))).toEqual({
             [PIN_CATEGORIES.badges]: 44,
-            [PIN_CATEGORIES.starPieces]: 59,
-            [PIN_CATEGORIES.items]: 109,
-            [PIN_CATEGORIES.keyItems]: 55,
+            [PIN_CATEGORIES.starPieces]: 63,
+            [PIN_CATEGORIES.items]: 117,
+            [PIN_CATEGORIES.keyItems]: 60,
         });
-        expect(Object.fromEntries([...starPieces].map(([h, flags]) => [h, flags.size]))).toEqual({ field: 22, panel: 36, crate: 1 });
+        expect(Object.fromEntries([...starPieces].map(([h, flags]) => [h, flags.size]))).toEqual({ field: 22, panel: 36, crate: 1, tree: 4 });
+        /* the checklist's committed copy of the flags, room by room */
+        expect(flaggedStarPieces).toEqual(PM64_FLAGGED_STAR_PIECES);
+        /*
+         * the decomp's src/world drop lists (its dead/ copies aside): 81 drops, 61 with a pickup flag
+         * (44 of them coins); berries, coconuts, an egg and a Strange Leaf have none
+         */
+        expect(drops).toEqual({ all: 81, flagged: 61 });
         /*
          * item calls with a variable item or position (the Oink lottery, letter deliveries, a Bandit's
          * coins, Jade Jungle's flying chests), and 4 panels, chests and crates holding an item with no
-         * flag call after them (machi's two hammer chests, obk_05's two apple crates)
+         * flag call after them (machi's two hammer chests, obk_05's two apple crates); every tree and
+         * bush bind is read
          */
         expect(unread).toBe(207);
     });

@@ -1,7 +1,7 @@
 import { evaluate, type GameState } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { GAME_FLAGS_SET, PIN_CATEGORIES } from './pin-categories.js';
-import { itemPins } from './pins.js';
+import { itemPinId, itemPins, placementLabel } from './pins.js';
 import { gameFlagBit, pm64ItemIndex, STAR_PIECE, type Pm64Placement } from './placements.js';
 
 const at = (item: number, flag: number | null, holder: Pm64Placement['holder'] = 'field', x = 0): Pm64Placement => ({ holder, item, x, y: 0, z: 0, flag });
@@ -41,6 +41,8 @@ describe('Paper Mario item pins', () => {
         ['a key item in a chest', at(item('MysticalKey'), 900, 'chest'), PIN_CATEGORIES.keyItems, 'key-item-gf900', 'Mystical Key (in a chest)'],
         ['gear in a chest', at(item('SuperHammer'), 901, 'chest'), PIN_CATEGORIES.keyItems, 'key-item-gf901', 'Super Hammer (in a chest)'],
         ['a quest item', at(item('UltraStone'), 902), PIN_CATEGORIES.keyItems, 'key-item-gf902', 'Ultra Stone'],
+        ['a Star Piece a tree drops', at(STAR_PIECE, 302, 'tree'), PIN_CATEGORIES.starPieces, 'star-piece-gf302', 'Star Piece (in a tree)'],
+        ['a key item a bush drops', at(item('KootGlasses'), 611, 'bush'), PIN_CATEGORIES.keyItems, 'key-item-gf611', 'Koot Glasses (in a bush)'],
     ])('pins %s', (_, placement, category, id, label) => {
         expect(itemPins([placement])).toMatchObject([{ id, label, category }]);
     });
@@ -62,6 +64,12 @@ describe('Paper Mario item pins', () => {
         expect(() => itemPins([at(item('Mushroom'), 53), at(item('SuperShroom'), 53)])).toThrow(/game flag 53 records both/);
         /* a coin and a badge too, though the coin gets no pin */
         expect(() => itemPins([at(item('Coin'), 54), at(item('PowerBounce'), 54)])).toThrow(/game flag 54 records both/);
+    });
+
+    it('names a pin by its item and holder, and refuses a pin id for an item that gets no pin', () => {
+        expect(placementLabel(STAR_PIECE, 'bush')).toBe('Star Piece (in a bush)');
+        expect(itemPinId(STAR_PIECE, 7)).toBe('star-piece-gf7');
+        expect(() => itemPinId(item('Coin'), 7)).toThrow(/gets no pin/);
     });
 
     it('refuses an item id the table lacks', () => {

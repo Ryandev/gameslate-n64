@@ -1,6 +1,7 @@
 import type { Rom } from '../rom.js';
 import { yay0Decode } from '../yay0.js';
 import { AREAS } from './data.js';
+import { readFoliageDrops } from './foliage.js';
 import { blueprintTypeReader, readPlacements, type Pm64Placement } from './placements.js';
 
 /*
@@ -52,9 +53,9 @@ export interface Pm64Room {
     floors: FloorTri[];
     walls: Array<[Point2, Point2]>;
     entries: Pm64Entry[];
-    /** the items its scripts place (placements.ts) */
+    /** the items its scripts place (placements.ts) and its trees and bushes drop (foliage.ts) */
     placements: Pm64Placement[];
-    /** item calls whose item or position is only known at run time */
+    /** item calls whose item or position is only known at run time, and tree and bush binds whose drops can't be read */
     unreadPlacements: number;
 }
 
@@ -243,11 +244,18 @@ export function readAreaRooms(
         const { floors, walls } = parseHitBytes(yay0Decode(rom.bytes, hitRom));
         const entries = readEntries(rom, settingsVram, dmaStart, dmaEnd, dmaDest);
         if (floors.length === 0 && walls.length === 0 && entries.length === 0) continue;
-        const { placements, unread } = readPlacements(
-            { view: rom.view, start: dmaStart, size: dmaEnd - dmaStart, dmaDest },
-            entityTypeOf,
-        );
-        rooms.push({ mapIndex: m, code, floors, walls, entries, placements, unreadPlacements: unread });
+        const overlay = { view: rom.view, start: dmaStart, size: dmaEnd - dmaStart, dmaDest };
+        const placed = readPlacements(overlay, entityTypeOf);
+        const dropped = readFoliageDrops(overlay);
+        rooms.push({
+            mapIndex: m,
+            code,
+            floors,
+            walls,
+            entries,
+            placements: [...placed.placements, ...dropped.placements],
+            unreadPlacements: placed.unread + dropped.unread,
+        });
     }
     return rooms;
 }

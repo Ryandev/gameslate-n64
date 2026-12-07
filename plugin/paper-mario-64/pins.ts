@@ -36,6 +36,8 @@ const WHERE: Readonly<Record<Pm64ItemHolder, string>> = {
     panel: ' (under a hidden panel)',
     chest: ' (in a chest)',
     crate: ' (in a crate)',
+    tree: ' (in a tree)',
+    bush: ' (in a bush)',
 };
 
 function getItem(item: number): (typeof PM64_ITEMS)[number] {
@@ -47,6 +49,18 @@ function getItem(item: number): (typeof PM64_ITEMS)[number] {
 function kindOf(item: number): Kind | null {
     const [, , category] = getItem(item);
     return item === STAR_PIECE ? KINDS.starPiece : (KIND_BY_ITEM_CATEGORY[category] ?? null);
+}
+
+/** An item's name and where it sits: "Star Piece (in a tree)". */
+export function placementLabel(item: number, holder: Pm64ItemHolder): string {
+    return `${getItem(item)[1]}${WHERE[holder]}`;
+}
+
+/** The id of the pin for `item` on game flag `flag`; throws for an item that gets no pin (coins, hearts). */
+export function itemPinId(item: number, flag: number): string {
+    const kind = kindOf(item);
+    if (!kind) throw new Error(`item ${item} gets no pin`);
+    return `${kind.idPrefix}-gf${flag}`;
 }
 
 /**
@@ -62,13 +76,14 @@ export function itemPins(placements: readonly Pm64Placement[]): MapLandmark[] {
         if (earlier !== undefined && earlier !== p.item) throw new Error(`game flag ${p.flag} records both item ${earlier} and item ${p.item}`);
         itemByFlag.set(p.flag, p.item);
         if (kind === null || earlier !== undefined) return [];
-        const [, name, , bp] = getItem(p.item);
+        const [, , , bp] = getItem(p.item);
         const bit = gameFlagBit(p.flag);
         const { idPrefix, ...category } = kind;
         return [
             {
+                /* itemPinId's id, which the Star Pieces checklist links to (star-pieces.test.ts) */
                 id: `${idPrefix}-gf${p.flag}`,
-                label: `${name}${WHERE[p.holder]}`,
+                label: placementLabel(p.item, p.holder),
                 world: [p.x, p.y, p.z],
                 kind: 'poi',
                 ...category,

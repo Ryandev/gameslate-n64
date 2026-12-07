@@ -9,6 +9,18 @@
     "npc.h",
     "entity.h"
   ],
+  "sourceTypes": [
+    {
+      "file": "src/common/FoliageTransform.inc.c",
+      "types": [
+        "FoliageModelList",
+        "FoliageDropList",
+        "FoliageVectorList",
+        "SearchBushConfig",
+        "ShakeTreeConfig"
+      ]
+    }
+  ],
   "clang": {
     "args": [
       "--target=mips-unknown-linux-gnu",
@@ -64,7 +76,8 @@
     "AddItem",
     "AddKeyItem",
     "AddBadge",
-    "entity_Shadow_init"
+    "entity_Shadow_init",
+    "DropItemEntity"
   ],
   "offsets": [
     "GameStatus.context",
@@ -110,7 +123,16 @@
     "Enemy.flags",
     "Enemy.npcID",
     "SaveData.globalFlags",
-    "EntityBlueprint.entityType"
+    "EntityBlueprint.entityType",
+    "ShakeTreeConfig.drops",
+    "SearchBushConfig.drops",
+    "FoliageDropList.count",
+    "FoliageDropList.drops",
+    "FoliageDropList.drops[0].itemID",
+    "FoliageDropList.drops[0].pos",
+    "FoliageDropList.drops[0].spawnMode",
+    "FoliageDropList.drops[0].pickupFlag",
+    "FoliageDropList.drops[1]"
   ],
   "sizes": [
     "PlayerData",
@@ -190,7 +212,16 @@
     "EVT_FIXED_OFFSET": "EVT_FIXED_OFFSET",
     "EVT_IGNORE_ARG": "EVT_IGNORE_ARG",
     "EVT_OP_END": "EVT_OP_END",
-    "EVT_OP_RETURN": "EVT_OP_RETURN"
+    "EVT_OP_RETURN": "EVT_OP_RETURN",
+    "EVT_OP_ELSE": "EVT_OP_ELSE",
+    "EVT_OP_END_IF": "EVT_OP_END_IF",
+    "EVT_OP_USE_BUF": "EVT_OP_USE_BUF",
+    "EVT_OP_BUF_READ1": "EVT_OP_BUF_READ1",
+    "EVT_OP_BUF_READ4": "EVT_OP_BUF_READ4",
+    "EVT_OP_EXEC": "EVT_OP_EXEC",
+    "EVT_OP_EXEC_WAIT": "EVT_OP_EXEC_WAIT",
+    "EVT_OP_BIND_TRIGGER": "EVT_OP_BIND_TRIGGER",
+    "EVT_OP_SET_TIMESCALE": "EVT_OP_SET_TIMESCALE"
   },
   "stubHeaders": [
     "item_enum.h",
@@ -209,6 +240,8 @@
     "EncounterStatus": "0xBF4",
     "Encounter": "0x4C",
     "Enemy": "0xE8",
-    "EntityBlueprint": "0x24"
+    "EntityBlueprint": "0x24",
+    "ShakeTreeConfig": "0x14",
+    "SearchBushConfig": "0x10"
   }
 }

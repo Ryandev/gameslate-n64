@@ -4,6 +4,7 @@ import { AREAS, CHAPTERS, GEAR, PARTNERS } from './data.js';
 import { PM64_ITEMS, PM64_OBTAINABLE_BADGES } from './items.js';
 import { PM64_STORY } from './story.js';
 import { GAME_FLAGS_SET, PIN_CATEGORIES } from './pin-categories.js';
+import { starPieceCollectibles } from './star-pieces.js';
 
 /*
  * What Paper Mario means to GameSlate: Mario's stats and gear, partners, the items, key items
@@ -188,6 +189,12 @@ export const pm64Pack: GamePack = {
                 title: 'Badges',
                 noun: 'Badge',
                 entries: badgeCollectibles,
+            },
+            {
+                id: 'star_pieces',
+                title: 'Star Pieces',
+                noun: 'Star Piece',
+                entries: starPieceCollectibles(),
             },
         ],
         reference: [

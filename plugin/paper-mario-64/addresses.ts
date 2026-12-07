@@ -3,6 +3,7 @@
  * gameslate-plugin addresses pm64-addresses.json:
  * - symbols from ver/us/symbol_addrs.txt;
  * - offsets, sizes and constants from a probe of common.h, game_modes.h, npc.h, entity.h,
+ *   with FoliageModelList, FoliageDropList, FoliageVectorList, SearchBushConfig, ShakeTreeConfig lifted from src/common/FoliageTransform.inc.c,
  *   compiled by clang-18 --target=mips-unknown-linux-gnu -mabi=32 -fno-pic -D_LANGUAGE_C -DF3DEX_GBI_2 -D_MIPS_SZLONG=32 -DVERSION_US -DM2CTX -ffreestanding -nostdinc -isystem /usr/lib/llvm-18/lib/clang/18/include -Wno-everything.
  * Generated: rerun `gameslate-plugin addresses` rather than editing.
  */
@@ -41,6 +42,7 @@ export const SYMBOLS = {
     AddKeyItem: 0x802d68c8,
     AddBadge: 0x802d6ff8,
     entity_Shadow_init: 0x802e0d90,
+    DropItemEntity: 0x802d6dc0,
 } as const;
 
 export const OFFSETS = {
@@ -88,6 +90,15 @@ export const OFFSETS = {
     "Enemy.npcID": 0x8,
     "SaveData.globalFlags": 0xfb0,
     "EntityBlueprint.entityType": 0x20,
+    "ShakeTreeConfig.drops": 0x8,
+    "SearchBushConfig.drops": 0x4,
+    "FoliageDropList.count": 0x0,
+    "FoliageDropList.drops": 0x4,
+    "FoliageDropList.drops[0].itemID": 0x4,
+    "FoliageDropList.drops[0].pos": 0x8,
+    "FoliageDropList.drops[0].spawnMode": 0x14,
+    "FoliageDropList.drops[0].pickupFlag": 0x18,
+    "FoliageDropList.drops[1]": 0x20,
 } as const;
 
 export const SIZES = {
@@ -102,6 +113,8 @@ export const SIZES = {
     Encounter: 0x4c,
     Enemy: 0xe8,
     EntityBlueprint: 0x24,
+    ShakeTreeConfig: 0x14,
+    SearchBushConfig: 0x10,
 } as const;
 
 export const CONSTANTS = {
@@ -170,4 +183,13 @@ export const CONSTANTS = {
     EVT_IGNORE_ARG: -250000000,
     EVT_OP_END: 1,
     EVT_OP_RETURN: 2,
+    EVT_OP_ELSE: 18,
+    EVT_OP_END_IF: 19,
+    EVT_OP_USE_BUF: 48,
+    EVT_OP_BUF_READ1: 49,
+    EVT_OP_BUF_READ4: 52,
+    EVT_OP_EXEC: 68,
+    EVT_OP_EXEC_WAIT: 70,
+    EVT_OP_BIND_TRIGGER: 71,
+    EVT_OP_SET_TIMESCALE: 76,
 } as const;
