@@ -257,8 +257,8 @@ export const ENEMY_LIST = {
 } as const;
 
 /*
- * Fields of an enemy's actor (the game's 0x74-byte object): its s16 object id at +0 (the
- * recomp's `OBJ_ID`) and at +0x24 the pointer to the model it is drawn from (the sister game's
+ * Fields of an enemy's actor (the game's 0x74-byte object): its u16 object id at +0 (the s16
+ * `OBJ_ID`, read unsigned so ids compare as the hex the recomp lists) and at +0x24 the pointer to the model it is drawn from (the sister game's
  * `Actor.model`), whose position is at `PLAYER_MODEL.position` as the player's is. That position
  * marked on BizHawk's screenshot lands at the enemy's feet or base (ENEMY_TYPES' frames).
  */

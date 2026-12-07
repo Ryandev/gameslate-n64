@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ADDRESSES as A, ENEMY_ACTOR as EA, ENEMY_LIST as EL, ENEMY_TYPES, GAME_STATE_MANAGER as GSM, PLAYER_MODEL as PM } from './addresses.js';
+import { ADDRESSES as A, ENEMY_ACTOR as EA, ENEMY_LIST as EL, GAME_STATE_MANAGER as GSM, PLAYER_MODEL as PM } from './addresses.js';
 import { enemyDots, readEnemies } from './enemies.js';
 import { rdramMemory } from './rdram-memory.js';
 import { cvlodSource } from './source.js';
@@ -23,9 +23,15 @@ const ALIVE = 0x03;
 const DEAD = 0x02;
 const ATTACKING = 0x07;
 
-const [SHOWN_TYPE] = ENEMY_TYPES.keys();
+/* checked types (addresses.ts `ENEMY_TYPES`): the Forest's creatures and the Villa's hounds */
+const FOREST_CREATURE = 0x20f0;
+const HOUND = 0x20ce;
 /* an id no checked type has: the save-point interactable's (pins.ts) */
 const UNCHECKED_TYPE = 0x27;
+/* the ending's entries' state (enemies.ts `readEntry`) */
+const ENDING = 0x1000;
+/* a state id other than play's: the player select (source.test.ts) */
+const PLAYER_SELECT = 8;
 
 interface Entry {
     state: number;
@@ -64,34 +70,56 @@ const poll = (c: ReturnType<typeof console64>) => cvlodSource.createSession(c.me
 describe("Legacy of Darkness's enemy list", () => {
     it('sends the alive entries of the checked types, where their models stand, in the room', () => {
         const c = consoleWith([
-            { state: ALIVE, type: SHOWN_TYPE ?? 0, at: [83, 90, 21] },
-            { state: DORMANT, type: SHOWN_TYPE ?? 0 },
-            { state: DEAD, type: SHOWN_TYPE ?? 0 },
-            { state: ATTACKING, type: SHOWN_TYPE ?? 0, at: [-50, 68, -380] },
+            { state: ALIVE, type: FOREST_CREATURE, at: [83, 90, 21] },
+            { state: DORMANT, type: FOREST_CREATURE },
+            { state: DEAD, type: FOREST_CREATURE },
+            { state: ATTACKING, type: FOREST_CREATURE, at: [-50, 68, -380] },
             { state: ALIVE, type: UNCHECKED_TYPE },
+            { state: ALIVE, type: HOUND, at: [7, 0, 9] },
         ]);
-        const label = ENEMY_TYPES.get(SHOWN_TYPE ?? 0);
         expect(poll(c)?.enemies).toEqual([
-            { id: `enemy-0x${ACTOR.toString(16)}`, label, x: 83, y: 90, z: 21, roomId: 0x02 },
-            { id: `enemy-0x${(ACTOR + 3 * ACTOR_STRIDE).toString(16)}`, label, x: -50, y: 68, z: -380, roomId: 0x02 },
+            { id: `enemy-0x${ACTOR.toString(16)}`, label: 'Enemy', x: 83, y: 90, z: 21, roomId: 0x02 },
+            { id: `enemy-0x${(ACTOR + 3 * ACTOR_STRIDE).toString(16)}`, label: 'Enemy', x: -50, y: 68, z: -380, roomId: 0x02 },
+            { id: `enemy-0x${(ACTOR + 5 * ACTOR_STRIDE).toString(16)}`, label: 'Hound', x: 7, y: 0, z: 9, roomId: 0x02 },
         ]);
     });
 
     it('sends an empty list when the room has none, and none while the next room loads', () => {
         expect(poll(consoleWith([]))?.enemies).toEqual([]);
-        const c = consoleWith([{ state: ALIVE, type: SHOWN_TYPE ?? 0 }]);
+        const c = consoleWith([{ state: ALIVE, type: FOREST_CREATURE }]);
         c.write(A.map, 1, 0x03);
         expect(poll(c)?.enemies).toBeUndefined();
     });
 
-    it("doesn't read the model of an entry it won't show: the ending's have none", () => {
-        const c = consoleWith([{ state: 0x1000, type: 0 }]);
-        c.write(ACTOR + EA.model, 4, 0);
-        expect(poll(c)?.enemies).toEqual([]);
+    it("doesn't read the model of an entry it won't show: an unchecked type's, or the ending's, which have none", () => {
+        for (const entry of [
+            { state: ALIVE, type: UNCHECKED_TYPE },
+            { state: ENDING, type: FOREST_CREATURE },
+        ]) {
+            const c = consoleWith([entry]);
+            c.write(ACTOR + EA.model, 4, 0);
+            expect(poll(c)?.enemies, JSON.stringify(entry)).toEqual([]);
+        }
+    });
+
+    it('reads the list in play only: elsewhere it may hold anything', () => {
+        const c = consoleWith([{ state: ALIVE, type: FOREST_CREATURE }]);
+        c.write(MANAGER + GSM.state, 4, PLAYER_SELECT);
+        c.write(EL.address + EL.count, 4, EL.slots + 1);
+        expect(poll(c)).not.toHaveProperty('enemies');
+    });
+
+    it('sends an actor once when a read lands while the game compacts the list', () => {
+        const c = consoleWith([
+            { state: ALIVE, type: FOREST_CREATURE, at: [1, 2, 3] },
+            { state: ALIVE, type: HOUND },
+        ]);
+        c.write(EL.address + EL.entries + EL.entryBytes + EL.actor, 4, ACTOR);
+        expect(poll(c)?.enemies).toEqual([{ id: `enemy-0x${ACTOR.toString(16)}`, label: 'Enemy', x: 1, y: 2, z: 3, roomId: 0x02 }]);
     });
 
     it('refuses a count outside the list, an actor or model outside RAM, and a coordinate outside any room', () => {
-        const c = consoleWith([{ state: ALIVE, type: SHOWN_TYPE ?? 0 }]);
+        const c = consoleWith([{ state: ALIVE, type: FOREST_CREATURE }]);
         c.write(EL.address + EL.count, 4, EL.slots + 1);
         expect(() => poll(c)).toThrow(/outside its 24 slots/);
         c.write(EL.address + EL.count, 4, -1);
@@ -101,12 +129,13 @@ describe("Legacy of Darkness's enemy list", () => {
         expect(() => poll(c)).toThrow(/enemy model 0x0 is outside RAM/);
         c.write(EL.address + EL.entries + EL.actor, 4, 0x00123456);
         expect(() => poll(c)).toThrow(/enemy actor 0x123456 is outside RAM/);
-        expect(() => poll(consoleWith([{ state: ALIVE, type: SHOWN_TYPE ?? 0, at: [40000, 0, 0] }]))).toThrow(/outside any room/);
-        expect(() => enemyDots([{ actor: ACTOR, type: SHOWN_TYPE ?? 0, state: ALIVE, position: null }], 2)).toThrow(/without a name or a position/);
+        expect(() => poll(consoleWith([{ state: ALIVE, type: FOREST_CREATURE, at: [40000, 0, 0] }]))).toThrow(/outside any room/);
+        expect(() => poll(consoleWith([{ state: ALIVE, type: FOREST_CREATURE, at: [0, Number.NaN, 0] }]))).toThrow(/NaN is outside any room/);
+        expect(() => enemyDots([{ actor: ACTOR, type: FOREST_CREATURE, state: ALIVE, position: null }], 2)).toThrow(/without a name or a position/);
     });
 
     it("polls nothing while an actor or the list can't be read", () => {
-        const c = consoleWith([{ state: ALIVE, type: SHOWN_TYPE ?? 0 }]);
+        const c = consoleWith([{ state: ALIVE, type: FOREST_CREATURE }]);
         for (const missing of [ACTOR, EL.address, MODEL + PM.position]) {
             const memory = { ...c.memory, read: (address: bigint, n: number) => (address === BigInt(missing) ? null : c.memory.read(address, n)) };
             expect(readEnemies(memory), `0x${missing.toString(16)}`).toBeUndefined();

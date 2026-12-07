@@ -2,6 +2,7 @@ import type { GamePhase, GameState, Position3D } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { ADDRESSES as A, GAME_STATE_MANAGER as GSM, PLAYER_MODEL as PM } from './addresses.js';
 import { type CvlodEnemy, enemyDots, readEnemies } from './enemies.js';
+import { COORD_MAX, hex, RAM_END, RAM_START } from './ram.js';
 import { countId, ITEM_READ_BYTES, ITEM_READ_START, ITEMS } from './items.js';
 import { EVENT_FLAGS_SET, SAVE_FLAGS_SET } from './pins.js';
 import { locationOf, MAP_MAX } from './places.js';
@@ -74,13 +75,6 @@ const MINUTES_PER_HOUR = 60;
 /* a full turn of the model's u16 yaw */
 const YAW_TURN = 65536;
 
-/* the map data's vertices are s16, so a coordinate past this is no place in a room */
-const COORD_MAX = 32768;
-
-/* RDRAM's guest range, 8 MB as the emulator gives it */
-const RAM_START = 0x80000000;
-const RAM_END = 0x80800000;
-
 /** The player's model: world position (y up) and the game's yaw (addresses.ts `PLAYER_MODEL`). */
 export interface CvlodPlayer {
     x: number;
@@ -120,8 +114,6 @@ export interface CvlodRaw {
     /* the game's enemy list (enemies.ts), read in play only */
     enemies: readonly CvlodEnemy[];
 }
-
-const hex = (n: number) => `0x${n.toString(16)}`;
 
 /*
  * The player in the room he's in. During a room change (`map` already on the next room while the
