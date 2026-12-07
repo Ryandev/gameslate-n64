@@ -1,6 +1,9 @@
 #!/bin/sh
-# A commit waits for the full check (typecheck, tests, build, validate) to pass. Installed by
-# `yarn install` (postinstall sets core.hooksPath). Skip once with --no-verify.
+# A commit waits for the full check (typecheck, tests, build, validate) to pass, unless
+# `yarn check-and-commit` has just checked exactly the tree being committed (it hands the tree
+# over in GAMESLATE_CHECKED_TREE; any doubt and the check runs). Installed by `yarn install`
+# (postinstall sets core.hooksPath). Skip once with --no-verify.
 NODE_BIN="$HOME/.nvm/versions/node/v24.5.0/bin"
 [ -d "$NODE_BIN" ] && PATH="$NODE_BIN:$PATH"
+node tools/check-and-commit.mjs --tree-checked && exit 0
 exec yarn run check
