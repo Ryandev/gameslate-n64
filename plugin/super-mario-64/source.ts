@@ -306,6 +306,10 @@ export const TAKEN_PRESETS: ReadonlySet<number> = new Set([
     C.macro_1up,
     C.macro_1up_beat_bitdw_bowser,
     C.macro_1up_beat_bitfs_bowser,
+    C.macro_box_koopa_shell,
+    C.macro_box_one_coin,
+    C.macro_box_three_coins,
+    C.macro_box_ten_coins,
     C.macro_box_1up,
     C.macro_box_1up_running_away,
 ]);

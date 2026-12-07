@@ -30,11 +30,12 @@ import { actStarTitle, cannonFlag, CASTLE_STARS, castleStarFlag, starFlag, type 
  * Collected: a star by its save bit, a cannon (opened) by its course's cannon bit, which the
  * course's Bob-omb Buddy sets (save_file_set_cannon_unlocked) and bhv_cannon_closed_init reads to
  * swap the lid for an open cannon (bhvCannon); the castle grounds' cannon is placed open
- * (macro_cannon_open) and has no pin. A red coin, secret, 1-up or 1-up box placed by a macro
- * object or an OBJECT command is taken for the rest of the visit once
+ * (macro_cannon_open) and has no pin. A red coin, secret, 1-up, or 1-up, Koopa shell or coin box
+ * placed by a macro object or an OBJECT command is taken for the rest of the visit once
  * unload_deactivated_objects_in_list sets RESPAWN_INFO_DONT_RESPAWN in the macro list entry or
  * SpawnInfo it was spawned from, which the reader reads (takenFlag); levels.ts recordsTaken says
- * which, and why the 1-ups that can fly off uncollected aren't among them. A special object keeps
+ * which, and why the 1-ups that can fly off uncollected and the cap boxes (hidden, then back)
+ * aren't among them. A special object keeps
  * no record (its respawnInfo is null). An object placed in some acts only (OBJECT_WITH_ACTS) is
  * hidden in the others, by the act the reader reports.
  */

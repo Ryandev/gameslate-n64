@@ -1219,6 +1219,7 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
     it('pins what a player hunts, each over a drawn floor or one of the 15 named', () => {
         const byCategory = new Map<string, number>();
         const taken: string[] = [];
+        const boxes: string[] = [];
         for (const outputs of built.values()) {
             const map = locationOf(outputs).map;
             if (!map) throw new Error('no map');
@@ -1232,6 +1233,7 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
                     /* a Bowser-key 1-up's flag is under an `all` with its key */
                     const flags = !pin.collectedBy ? [] : 'all' in pin.collectedBy ? pin.collectedBy.all : [pin.collectedBy];
                     for (const c of flags) if ('flag' in c && c.flag.startsWith('taken_')) taken.push(c.flag);
+                    if (pin.category === 'boxes') boxes.push(`${pin.label}: ${pin.collectedBy ? 'tracked' : 'untracked'}`);
                 }
         }
         expect(Object.fromEntries(byCategory)).toEqual({
@@ -1245,8 +1247,18 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
             'star-doors': 8,
         });
         /* each red coin and secret (204), 1-up (46: 40, the 5 Bowser-key ones and Whomp's Fortress's
-         * OBJECT one) and 1-up box (29) has its own flag; the 36 sliding and hidden 1-ups have none */
-        expect([taken.length, new Set(taken).size]).toEqual([279, 279]);
+         * OBJECT one), 1-up box (29) and Koopa shell or coin box (27) has its own flag; the 36
+         * sliding and hidden 1-ups and the 38 cap boxes have none */
+        expect([taken.length, new Set(taken).size]).toEqual([306, 306]);
+        /* the other boxes: every Koopa shell and coin box tracked (none is a special object), no cap box */
+        expect(Object.fromEntries([...new Set(boxes)].sort().map(kind => [kind, boxes.filter(b => b === kind).length]))).toEqual({
+            '10-coin box: tracked': 10,
+            '3-coin box: tracked': 14,
+            'Koopa shell box: tracked': 3,
+            'Metal Cap box: untracked': 14,
+            'Vanish Cap box: untracked': 9,
+            'Wing Cap box: untracked': 15,
+        });
 
         const rom = readRom(file('sm64', bytes));
         const presets = findSpecialPresets(rom);
@@ -1296,8 +1308,8 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
             }
         }
         expect(pins).toBe(520);
-        /* 278: every taken flag but Whomp's Fortress's OBJECT 1-up */
-        expect([takenEntries.length, presetsMissed]).toEqual([278, []]);
+        /* 304: every taken flag but Whomp's Fortress's OBJECT 1-up and Lethal Lava Land's OBJECT Koopa shell box */
+        expect([takenEntries.length, presetsMissed]).toEqual([304, []]);
         expect(overNothing).toEqual([
             'bitdw 1 red-coins-2',
             'vcutm 1 red-coins-5',

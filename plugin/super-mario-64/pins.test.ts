@@ -132,6 +132,11 @@ describe('Super Mario 64 pins (pins.ts)', () => {
         ['a 1-up', placed(S.bhv1Up)],
         ['a 1-up box', placed(S.bhvExclamationBox, { param2: C.EXCLAMATION_BOX_BP_1UP_WALKING })],
         ['a running-away 1-up box', placed(S.bhvExclamationBox, { param2: C.EXCLAMATION_BOX_BP_1UP_RUNNING_AWAY })],
+        /* deleted once opened, as a 1-up box is (exclamation_box_act_4) */
+        ['a Koopa shell box', placed(S.bhvExclamationBox, { param2: C.EXCLAMATION_BOX_BP_KOOPA_SHELL })],
+        ['a coin box', placed(S.bhvExclamationBox, { param2: C.EXCLAMATION_BOX_BP_ONE_COIN })],
+        ['a 3-coin box', placed(S.bhvExclamationBox, { param2: C.EXCLAMATION_BOX_BP_THREE_COINS })],
+        ['a 10-coin box', placed(S.bhvExclamationBox, { param2: C.EXCLAMATION_BOX_BP_TEN_COINS })],
     ])('collects %s by the flag the reader sets for it, placed by a macro or an OBJECT, not by a special object', (_, p) => {
         expect([collectedByOf('macros', p), collectedByOf('objects', p), collectedByOf('specials', p)]).toEqual([
             { flag: 'taken_73_100_200_300' },
@@ -140,7 +145,8 @@ describe('Super Mario 64 pins (pins.ts)', () => {
         ]);
     });
 
-    /* gone this visit isn't collected for these: they can fly off (obj_flicker_and_disappear) or, a pole's, go once Mario is near */
+    /* gone this visit isn't collected for these: they can fly off (obj_flicker_and_disappear) or, a pole's, go once Mario is near;
+     * a cap box is never gone, only hidden for 300 frames once opened (exclamation_box_act_5) */
     it.each([
         ['a sliding 1-up', placed(S.bhv1UpSliding)],
         /* spawned by an opened box, never placed, but named as a 1-up all the same */
@@ -149,8 +155,9 @@ describe('Super Mario 64 pins (pins.ts)', () => {
         ['a 1-up that jumps away', placed(S.bhv1UpJumpOnApproach)],
         ['a hidden 1-up', placed(S.bhvHidden1Up)],
         ["a pole's hidden 1-up", placed(S.bhvHidden1UpInPoleSpawner)],
-        ['a coin box', placed(S.bhvExclamationBox, { param2: C.EXCLAMATION_BOX_BP_TEN_COINS })],
-        ['a cap box', placed(S.bhvExclamationBox, { param2: C.EXCLAMATION_BOX_BP_WING_CAP })],
+        ['a Wing Cap box', placed(S.bhvExclamationBox, { param2: C.EXCLAMATION_BOX_BP_WING_CAP })],
+        ['a Metal Cap box', placed(S.bhvExclamationBox, { param2: C.EXCLAMATION_BOX_BP_METAL_CAP })],
+        ['a Vanish Cap box', placed(S.bhvExclamationBox, { param2: C.EXCLAMATION_BOX_BP_VANISH_CAP })],
     ])('leaves %s untracked, not missing', (_, p) => {
         expect([collectedByOf('macros', p), collectedByOf('objects', p)]).toEqual([undefined, undefined]);
     });

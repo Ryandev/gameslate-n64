@@ -525,7 +525,7 @@ describe('Super Mario 64 object pool in memory', () => {
     });
 });
 
-describe('Super Mario 64 objects taken this visit (red coins, secrets, 1-ups, 1-up boxes)', () => {
+describe('Super Mario 64 objects taken this visit (red coins, secrets, 1-ups, and Koopa shell, coin and 1-up boxes)', () => {
     const AREA = 'struct Area';
     const AREA_AT = 0x80300000;
     const LIST_AT = 0x80310000;
@@ -604,7 +604,7 @@ describe('Super Mario 64 objects taken this visit (red coins, secrets, 1-ups, 1-
         expect(Object.keys(sm64Source.createSession(c.memory)?.poll()?.flags ?? {}).filter(id => id.startsWith('taken_'))).toEqual([]);
     });
 
-    it("reads the macro list's 1-ups and 1-up boxes, the Bowser-key 1-ups included", () => {
+    it("reads the macro list's 1-ups and its Koopa shell, coin and 1-up boxes, the Bowser-key 1-ups included", () => {
         const c = inLevel();
         withList(c, [
             ...entry(C.macro_1up, [1, 0, 0], 0xff00),
@@ -612,6 +612,10 @@ describe('Super Mario 64 objects taken this visit (red coins, secrets, 1-ups, 1-
             ...entry(C.macro_1up_beat_bitfs_bowser, [3, 0, 0], 0xff00),
             ...entry(C.macro_box_1up, [4, 0, 0], 0),
             ...entry(C.macro_box_1up_running_away, [5, 0, 0], 0xff00),
+            ...entry(C.macro_box_koopa_shell, [6, 0, 0], 0xff00),
+            ...entry(C.macro_box_one_coin, [7, 0, 0], 0),
+            ...entry(C.macro_box_three_coins, [8, 0, 0], 0xff00),
+            ...entry(C.macro_box_ten_coins, [9, 0, 0], 0),
             -1,
         ]);
         const flags = sm64Source.createSession(c.memory)?.poll()?.flags ?? {};
@@ -621,6 +625,10 @@ describe('Super Mario 64 objects taken this visit (red coins, secrets, 1-ups, 1-
             ['taken_73_3_0_0', true],
             ['taken_73_4_0_0', false],
             ['taken_73_5_0_0', true],
+            ['taken_73_6_0_0', true],
+            ['taken_73_7_0_0', false],
+            ['taken_73_8_0_0', true],
+            ['taken_73_9_0_0', false],
         ]);
     });
 
@@ -656,9 +664,13 @@ describe('Super Mario 64 objects taken this visit (red coins, secrets, 1-ups, 1-
                 /* a partly set byte is not the game's mark */
                 { behaviour: S.bhvRedCoin, at: [4, 5, 6], arg: 0x00007f00 },
                 { behaviour: S.bhvExclamationBox, at: [7, 8, 9], arg: box(C.EXCLAMATION_BOX_BP_1UP_WALKING) | 0xff00 },
+                { behaviour: S.bhvExclamationBox, at: [15, 0, 0], arg: box(C.EXCLAMATION_BOX_BP_KOOPA_SHELL) },
+                { behaviour: S.bhvExclamationBox, at: [16, 0, 0], arg: box(C.EXCLAMATION_BOX_BP_TEN_COINS) | 0xff00 },
                 /* left out: a box with a star or a cap, a sliding 1-up, a hidden 1-up, a Goomba */
                 { behaviour: S.bhvExclamationBox, at: [10, 0, 0], arg: box(C.EXCLAMATION_BOX_BP_STAR_ACT_1) | 0xff00 },
                 { behaviour: S.bhvExclamationBox, at: [11, 0, 0], arg: box(C.EXCLAMATION_BOX_BP_WING_CAP) },
+                { behaviour: S.bhvExclamationBox, at: [17, 0, 0], arg: box(C.EXCLAMATION_BOX_BP_METAL_CAP) | 0xff00 },
+                { behaviour: S.bhvExclamationBox, at: [18, 0, 0], arg: box(C.EXCLAMATION_BOX_BP_VANISH_CAP) | 0xff00 },
                 { behaviour: S.bhv1UpSliding, at: [12, 0, 0], arg: 0xff00 },
                 { behaviour: S.bhvHidden1Up, at: [13, 0, 0], arg: 0xff00 },
                 { behaviour: S.bhvGoomba, at: [14, 0, 0], arg: 0xff00 },
@@ -668,6 +680,8 @@ describe('Super Mario 64 objects taken this visit (red coins, secrets, 1-ups, 1-
                 ['taken_73_1_2_3', false],
                 ['taken_73_4_5_6', false],
                 ['taken_73_7_8_9', true],
+                ['taken_73_15_0_0', false],
+                ['taken_73_16_0_0', true],
             ]);
         });
 

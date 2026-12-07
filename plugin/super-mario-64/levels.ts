@@ -116,16 +116,30 @@ export const takenFlag = (room: number, x: number, y: number, z: number) => `tak
  * behaviour parameter's third byte marks an object killed or collected */
 export const DONT_RESPAWN_MASK = C.RESPAWN_INFO_DONT_RESPAWN << 8;
 
-/* sExclamationBoxContents: a box with a 1-up is deleted once opened (exclamation_box_act_4) */
-const ONE_UP_BOXES: ReadonlySet<number> = new Set([C.EXCLAMATION_BOX_BP_1UP_WALKING, C.EXCLAMATION_BOX_BP_1UP_RUNNING_AWAY]);
+/*
+ * The ! boxes, by their contents (sExclamationBoxContents), that exclamation_box_act_4 deletes once
+ * opened, with nothing to stop the mark: the Koopa shell, coin and 1-up boxes. A cap box isn't
+ * deleted but hidden, and comes back 300 frames later (exclamation_box_act_5); a star box sets
+ * OBJ_FLAG_PERSISTENT_RESPAWN as it opens (exclamation_box_spawn_contents), which
+ * unload_deactivated_objects_in_list checks before it marks.
+ */
+const TAKEN_BOXES: ReadonlySet<number> = new Set([
+    C.EXCLAMATION_BOX_BP_KOOPA_SHELL,
+    C.EXCLAMATION_BOX_BP_ONE_COIN,
+    C.EXCLAMATION_BOX_BP_THREE_COINS,
+    C.EXCLAMATION_BOX_BP_TEN_COINS,
+    C.EXCLAMATION_BOX_BP_1UP_WALKING,
+    C.EXCLAMATION_BOX_BP_1UP_RUNNING_AWAY,
+]);
 
 /**
  * Whether a macro or OBJECT-placed object, by its behaviour script and oBhvParams2ndByte, leaves
  * the game's per-visit record only when it is taken. Any object that deactivates gets
  * RESPAWN_INFO_DONT_RESPAWN in its respawnInfo (unload_deactivated_objects_in_list), so these are
  * the ones that deactivate for nothing else: a red coin or 1-up collected, a secret touched, a
- * 1-up box opened. A 1-up that flies off uncollected (sliding, hidden: obj_flicker_and_disappear)
- * or a pole's spawner that goes once Mario is near leaves the same mark, so they aren't here.
+ * Koopa shell, coin or 1-up box opened. A 1-up that flies off uncollected (sliding, hidden:
+ * obj_flicker_and_disappear) or a pole's spawner that goes once Mario is near leaves the same
+ * mark, so they aren't here.
  */
 export function recordsTaken(behaviour: number, param2: number): boolean {
     switch (behaviour) {
@@ -135,7 +149,7 @@ export function recordsTaken(behaviour: number, param2: number): boolean {
         case S.bhv1Up:
             return true;
         case S.bhvExclamationBox:
-            return ONE_UP_BOXES.has(param2);
+            return TAKEN_BOXES.has(param2);
         default:
             return false;
     }
