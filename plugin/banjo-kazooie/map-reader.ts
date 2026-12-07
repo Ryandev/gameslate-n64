@@ -2,6 +2,8 @@ import type { MapLandmark } from '@gameslate/sdk';
 import { assetReader, type AssetSegment } from './asset-table.js';
 import { readModelBounds, readModelCollision, type BkSurface } from './collision.js';
 import { cubeGrid, MAP_MODELS } from './map-models.js';
+import { GIVEN } from './given.js';
+import { overlayReader } from './overlays.js';
 import { collectiblePins } from './pins.js';
 import { propSurfaces } from './props.js';
 import { readSetup, SETUP_ASSET_BASE, type BkExit, type BkWarpNode } from './setup.js';
@@ -21,13 +23,14 @@ export interface BkMap {
     exits: BkExit[];
     /** the warp nodes Banjo sets off */
     warps: BkWarpNode[];
-    /** the jiggies, honeycomb pieces, Mumbo tokens, Jinjos and notes its setup file places, and the lair's switches, barriers and cauldrons (pins.ts) */
+    /** the jiggies, honeycomb pieces, Mumbo tokens, Jinjos and notes its setup file places, the rewards its code hands out, and the lair's switches, barriers and cauldrons (pins.ts) */
     collectibles: MapLandmark[];
 }
 
 /** A reader of the ROM's maps by map id; it reads the asset table once. */
 export function mapReader(rom: Uint8Array, segment: AssetSegment): (mapId: number) => BkMap {
     const asset = assetReader(rom, segment);
+    const rewards = { table: GIVEN, overlays: overlayReader(rom) };
     return mapId => {
         const models = MAP_MODELS.get(mapId);
         if (!models) throw new Error(`map ${mapId} has no map model`);
@@ -42,7 +45,7 @@ export function mapReader(rom: Uint8Array, segment: AssetSegment): (mapId: numbe
             props: propSurfaces(setup.modelProps, asset),
             exits: setup.exits,
             warps: setup.warps,
-            collectibles: collectiblePins(mapId, setup, grid),
+            collectibles: collectiblePins(mapId, setup, grid, rewards),
         };
     };
 }

@@ -1,7 +1,8 @@
 {
   "decomp": "${BK_DECOMP}",
   "symbolFiles": [
-    "build/us.v10/banjo.us.v10.map"
+    "build/us.v10/banjo.us.v10.map",
+    "rzip_dummy_addrs.us.v10.txt"
   ],
   "includes": [
     "ultra64.h",
@@ -45,7 +46,38 @@
     "sMumboTokenScore",
     "learnedAbilities",
     "yaw_deg",
-    "suBaddieActorArray"
+    "suBaddieActorArray",
+    "boot_core2_rzip_ROM_START",
+    "boot_core2_rzip_ROM_END",
+    "_binary_bin_core2_data_DC600_bin_start",
+    "boot_MM_rzip_ROM_START",
+    "boot_MM_rzip_ROM_END",
+    "spawnJiggy",
+    "__chjuju_spawnJiggy",
+    "__chlmonkey_complete",
+    "func_80387100",
+    "boot_CC_rzip_ROM_START",
+    "boot_CC_rzip_ROM_END",
+    "boot_BGS_rzip_ROM_START",
+    "boot_BGS_rzip_ROM_END",
+    "boot_FP_rzip_ROM_START",
+    "boot_FP_rzip_ROM_END",
+    "boot_GV_rzip_ROM_START",
+    "boot_GV_rzip_ROM_END",
+    "boot_CCW_rzip_ROM_START",
+    "boot_CCW_rzip_ROM_END",
+    "boot_RBB_rzip_ROM_START",
+    "boot_RBB_rzip_ROM_END",
+    "boot_MMM_rzip_ROM_START",
+    "boot_MMM_rzip_ROM_END",
+    "maClankerJiggyPosition",
+    "maClankerRingsJiggyPosition",
+    "chTiptupJiggyPosition",
+    "D_80391F2C",
+    "FP_D_80391E74",
+    "chCCWBeanstalkJiggyPosition",
+    "chRBBWhistleCtrlJiggyPosition",
+    "D_8038C1E0"
   ],
   "statics": {
     "sPlayerPosition": {
@@ -65,6 +97,120 @@
       "section": ".bss",
       "offset": "0x8",
       "evidence": "bsStoredState (.bss+0, a struct declared in the .c) .transformation, u8: bsStoredState_getTransformation is lui v0, bsStoredState; lbu v0, 8(v0)"
+    },
+    "CC_dataStart": {
+      "object": "build/us.v10/src/CC/ch/clankerscrew.c.o",
+      "section": ".data",
+      "offset": "0x0",
+      "evidence": "the start of the overlay's data, which its data rzip unpacks to: the map's CC_DATA_START = . is this object's .data, the first in the overlay"
+    },
+    "BGS_dataStart": {
+      "object": "build/us.v10/src/BGS/ch/flibbit.c.o",
+      "section": ".data",
+      "offset": "0x0",
+      "evidence": "the start of the overlay's data, which its data rzip unpacks to: the map's BGS_DATA_START = . is this object's .data, the first in the overlay"
+    },
+    "FP_dataStart": {
+      "object": "build/us.v10/src/FP/ch/scarfsled.c.o",
+      "section": ".data",
+      "offset": "0x0",
+      "evidence": "the start of the overlay's data, which its data rzip unpacks to: the map's FP_DATA_START = . is this object's .data, the first in the overlay"
+    },
+    "GV_dataStart": {
+      "object": "build/us.v10/src/GV/ch/toots.c.o",
+      "section": ".data",
+      "offset": "0x0",
+      "evidence": "the start of the overlay's data, which its data rzip unpacks to: the map's GV_DATA_START = . is this object's .data, the first in the overlay"
+    },
+    "CCW_dataStart": {
+      "object": "build/us.v10/src/CCW/ch/zubbadoor.c.o",
+      "section": ".data",
+      "offset": "0x0",
+      "evidence": "the start of the overlay's data, which its data rzip unpacks to: the map's CCW_DATA_START = . is this object's .data, the first in the overlay"
+    },
+    "RBB_dataStart": {
+      "object": "build/us.v10/src/RBB/ch/eggtoll1.c.o",
+      "section": ".data",
+      "offset": "0x0",
+      "evidence": "the start of the overlay's data, which its data rzip unpacks to: the map's RBB_DATA_START = . is this object's .data, the first in the overlay"
+    },
+    "MMM_dataStart": {
+      "object": "build/us.v10/src/MMM/ch/loggo.c.o",
+      "section": ".data",
+      "offset": "0x0",
+      "evidence": "the start of the overlay's data, which its data rzip unpacks to: the map's MMM_DATA_START = . is this object's .data, the first in the overlay"
+    },
+    "chFrogMinigameJiggyLocation": {
+      "object": "build/us.v10/src/BGS/ch/frogminigame.c.o",
+      "section": ".data",
+      "offset": "0x24",
+      "evidence": "the function-static chFrogMinigameJiggyLocation: lui/addiu a1, .data+0x24, passed to jiggy_spawn"
+    },
+    "gvMatchingGameJiggyPosition": {
+      "object": "build/us.v10/src/GV/matchinggame.c.o",
+      "section": ".data",
+      "offset": "0x88",
+      "evidence": "__matchingGame_spawnJIggy's static jiggy_position: lui/addiu a1, .data+0x88, passed to jiggy_spawn"
+    },
+    "gvGobiRockJiggyPosition": {
+      "object": "build/us.v10/src/GV/ch/gobirock.c.o",
+      "section": ".data",
+      "offset": "0x24",
+      "evidence": "chGobiRock_update's static jiggy_position: lui a1, then addiu a1, .data+0x24 in jiggy_spawn's delay slot"
+    },
+    "gvGobi2JiggyPosition": {
+      "object": "build/us.v10/src/GV/ch/gobi2.c.o",
+      "section": ".data",
+      "offset": "0x30",
+      "evidence": "__chGobi2_spawnJIggy's static jiggy_position: lui/addiu a1, .data+0x30, passed to jiggy_spawn"
+    },
+    "chAnchorCtrlJiggyPosition": {
+      "object": "build/us.v10/src/RBB/ch/anchorctrl.c.o",
+      "section": ".data",
+      "offset": "0x24",
+      "evidence": "the function-static chAnchorCtrlJiggyPosition: lui/addiu a1, .data+0x24, passed to jiggy_spawn"
+    },
+    "ccToothJiggyId": {
+      "object": "build/us.v10/src/CC/ch/tooth.c.o",
+      "section": ".data",
+      "offset": "0x2d",
+      "evidence": "D_80389B50 (.data+0, a Struct_CC_1120_0 array declared in the .c), element 1 (the jiggy tooth, ACTOR_102): chTooth_update indexes it by sll 5 (0x20 bytes), passes lbu 0xd(element), its jiggy_id, to jiggy_spawn"
+    },
+    "ccToothJiggyPosition": {
+      "object": "build/us.v10/src/CC/ch/tooth.c.o",
+      "section": ".data",
+      "offset": "0x34",
+      "evidence": "D_80389B50 (.data+0, a Struct_CC_1120_0 array declared in the .c), element 1 (the jiggy tooth, ACTOR_102): chTooth_update indexes it by sll 5 (0x20 bytes), passes element+0x14, its jiggy_position, to jiggy_spawn"
+    },
+    "chCrabMutantJiggyX": {
+      "object": "build/us.v10/src/core2/ch/crab.c.o",
+      "section": ".rodata",
+      "offset": "0x4",
+      "evidence": "__chCrab_spawn_mutant_crab_jiggy (a Snippets jiggy position assigned in the code, which the compiler keeps in .rodata): lui/lwc1 f4, .rodata+4, stored to sp1C[0]; the z is mtc1 $zero"
+    },
+    "chCrabMutantJiggyY": {
+      "object": "build/us.v10/src/core2/ch/crab.c.o",
+      "section": ".rodata",
+      "offset": "0x8",
+      "evidence": "__chCrab_spawn_mutant_crab_jiggy (a Snippets jiggy position assigned in the code, which the compiler keeps in .rodata): lui/lwc1 f6, .rodata+8, stored to sp1C[1]"
+    },
+    "gvGobi3HoneycombPosition": {
+      "object": "build/us.v10/src/GV/ch/gobi3.c.o",
+      "section": ".rodata",
+      "offset": "0x0",
+      "evidence": "__chGobi3_spawnHoneyComb's TUPLE_ASSIGN, which the compiler keeps in .rodata: lui/lwc1 .rodata+0, +4, +8 stored to sp18[0..2], passed to bundle_spawn_f32"
+    },
+    "MM_dataStart": {
+      "object": "build/us.v10/src/MM/ch/orangepad.c.o",
+      "section": ".data",
+      "offset": "0x0",
+      "evidence": "the first object after MM_DATA_START in the map"
+    },
+    "chMudHutJiggyHeight": {
+      "object": "build/us.v10/src/BGS/ch/mudhut.c.o",
+      "section": ".rodata",
+      "offset": "0x0",
+      "evidence": "chMudHut_update: ldc1 $f10, .rodata+0 (an f64), add.d to diffPos[1] before jiggy_spawn"
     }
   },
   "offsets": [
@@ -1083,6 +1229,14 @@
     "NODEPROP_YAW_SCALE_WORD": "__builtin_offsetof(NodeProp, padB) + sizeof(((NodeProp *)0)->padB)",
     "MUMBOTOKEN_3D_MMM_INSIDE_LOGGO_AND_INSIDE_BARREL_IN_CELLAR": "MUMBOTOKEN_3D_MMM_INSIDE_LOGGO_AND_INSIDE_BARREL_IN_CELLAR",
     "MUMBOTOKEN_5D_CCW_SPRING_FRONT_OF_EYRIE": "MUMBOTOKEN_5D_CCW_SPRING_FRONT_OF_EYRIE",
-    "MUMBOTOKEN_5E_CCW_SPRING_THORN_FIELD_FRONT_OF_MUMBOS_SKULL": "MUMBOTOKEN_5E_CCW_SPRING_THORN_FIELD_FRONT_OF_MUMBOS_SKULL"
+    "MUMBOTOKEN_5E_CCW_SPRING_THORN_FIELD_FRONT_OF_MUMBOS_SKULL": "MUMBOTOKEN_5E_CCW_SPRING_THORN_FIELD_FRONT_OF_MUMBOS_SKULL",
+    "ACTOR_11_JUJU_CTRL": "ACTOR_11_JUJU_CTRL",
+    "ACTOR_5B_PINK_EGG_LARGEST": "ACTOR_5B_PINK_EGG_LARGEST",
+    "ACTOR_C_MUD_HUT": "ACTOR_C_MUD_HUT",
+    "ACTOR_14B_TTC_BLUBBER_UNKNOWN": "ACTOR_14B_TTC_BLUBBER_UNKNOWN",
+    "ACTOR_14D_BGS_ELEVATED_WALKWAY_JIGGY_LOCATION": "ACTOR_14D_BGS_ELEVATED_WALKWAY_JIGGY_LOCATION",
+    "ACTOR_1FA_CROCTUS": "ACTOR_1FA_CROCTUS",
+    "ACTOR_1FC_BGS_MAZE_JIGGY_LOCATION": "ACTOR_1FC_BGS_MAZE_JIGGY_LOCATION",
+    "ACTOR_30E_CUTSCENE_ADULT_EYRIE": "ACTOR_30E_CUTSCENE_ADULT_EYRIE"
   }
 }

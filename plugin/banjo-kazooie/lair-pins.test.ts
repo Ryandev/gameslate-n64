@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { readRom } from '../rom.js';
 import { CONSTANTS as C } from './addresses.js';
 import { US_ASSETS } from './asset-table.js';
+import { NO_REWARDS } from './fake-overlays.js';
 import { CAULDRON_MISSIONS, getRouteMission, LAIR_ROUTE_MISSIONS } from './lair-missions.js';
 import { LAIR_ROUTE_ACTORS, lairPin } from './lair-pins.js';
 import { mapReader } from './map-reader.js';
@@ -156,8 +157,8 @@ describe('Banjo-Kazooie lair pins', () => {
     it("joins the map's pins, refused outside the cube grid like the collectibles", () => {
         const grid: CubeGrid = { min: [0, 0, 0], max: [0, 0, 0] };
         const setup = (a: BkPlacedActor) => ({ actors: [a], flags: [], boundaries: [], sprites: [] });
-        expect(collectiblePins(LAIR_MAP, setup(actor(C.ACTOR_23B_WARP_CAULDRON, 2)), grid).map(p => p.id)).toEqual(['cauldron-2']);
-        expect(() => collectiblePins(LAIR_MAP, setup({ ...actor(C.ACTOR_224_ICE_BALL_TO_CHEATO), cell: [0, 1, 0] }), grid)).toThrow(/outside the cube grid/);
+        expect(collectiblePins(LAIR_MAP, setup(actor(C.ACTOR_23B_WARP_CAULDRON, 2)), grid, NO_REWARDS).map(p => p.id)).toEqual(['cauldron-2']);
+        expect(() => collectiblePins(LAIR_MAP, setup({ ...actor(C.ACTOR_224_ICE_BALL_TO_CHEATO), cell: [0, 1, 0] }), grid, NO_REWARDS)).toThrow(/outside the cube grid/);
     });
 });
 

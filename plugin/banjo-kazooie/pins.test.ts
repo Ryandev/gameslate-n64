@@ -5,11 +5,13 @@ import { readRom } from '../rom.js';
 import { CONSTANTS as C } from './addresses.js';
 import { US_ASSETS } from './asset-table.js';
 import { bkExtractor } from './assets.js';
-import { HONEYCOMBS, JIGGIES, jiggyFlag, MUMBO_TOKEN_SET } from './collectibles.js';
+import { HONEYCOMBS, honeycombFlag, JIGGIES, jiggyFlag, MUMBO_TOKEN_SET } from './collectibles.js';
+import { NO_REWARDS } from './fake-overlays.js';
+import { GIVEN, UNPINNED } from './given.js';
 import type { BkLocation } from './map.js';
 import { mapReader } from './map-reader.js';
 import type { CubeGrid } from './map-models.js';
-import { BK_LOCATIONS } from './maps.js';
+import { BK_LOCATIONS, getLevel, placeByMapId } from './maps.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { collectiblePins } from './pins.js';
 import type { BkFlagNode, BkPlacedActor, BkSetup } from './setup.js';
@@ -18,7 +20,8 @@ const actor = (actorId: number, x: number, y: number, z: number): BkPlacedActor 
 const flag = (n: number, x: number, z: number, radius: number): BkFlagNode => ({ flag: n, x, y: 0, z, radius, cell: [0, 0, 0] });
 const setup = (parts: Partial<Pick<BkSetup, 'actors' | 'flags' | 'boundaries' | 'sprites'>>) => ({ actors: [], flags: [], boundaries: [], sprites: [], ...parts });
 const GRID: CubeGrid = { min: [0, 0, 0], max: [0, 0, 0] };
-const pinsOf = (mapId: number, s: ReturnType<typeof setup>) => collectiblePins(mapId, s, GRID);
+/* the placed pins alone: the rewards the code hands out are tested with their own table below */
+const pinsOf = (mapId: number, s: ReturnType<typeof setup>) => collectiblePins(mapId, s, GRID, NO_REWARDS);
 const only = (pins: MapLandmark[]) => {
     const [pin, ...rest] = pins;
     if (!pin || rest.length > 0) throw new Error(`${pins.length} pins, not one`);
@@ -155,8 +158,22 @@ const ROM_PATH = process.env.BK_ROM;
 /* the jiggies the setup files place; the other 54 are handed out by an event (a boss, a race, a puzzle) */
 // prettier-ignore
 const PLACED_JIGGIES = [2, 3, 6, 7, 12, 13, 14, 15, 16, 18, 19, 24, 25, 26, 29, 30, 43, 47, 51, 55, 56, 58, 63, 65, 66, 67, 72, 75, 76, 78, 79, 80, 82, 85, 86, 87, 88, 89, 90, 92, 93, 94, 95, 97, 98, 100];
+/* the jiggies handed out and pinned (given.ts), by world: the lair's are its witch switches' */
+// prettier-ignore
+const GIVEN_JIGGIES_BY_WORLD = { "Mumbo's Mountain": 3, 'Treasure Trove Cove': 1, "Clanker's Cavern": 4, 'Bubblegloop Swamp': 8, 'Freezeezy Peak': 6, "Gruntilda's Lair": 5, "Gobi's Valley": 5, 'Click Clock Wood': 2, 'Rusty Bucket Bay': 2, 'Mad Monster Mansion': 1 };
 /* the honeycomb pieces an event hands out: Gobi's Valley's cactus and Gobi's third, the boathouse's, and Spiral Mountain's Colliwobble and quarries pieces */
-const UNPLACED_HONEYCOMBS = [C.HONEYCOMB_B_GV_CACTUS, C.HONEYCOMB_C_GV_GOBI_3, C.HONEYCOMB_F_RBB_BOAT_HOUSE, C.HONEYCOMB_17_SM_COLLIWOBBLE, C.HONEYCOMB_18_SM_QUARRIES];
+const UNPLACED_HONEYCOMBS: readonly number[] = [C.HONEYCOMB_B_GV_CACTUS, C.HONEYCOMB_C_GV_GOBI_3, C.HONEYCOMB_F_RBB_BOAT_HOUSE, C.HONEYCOMB_17_SM_COLLIWOBBLE, C.HONEYCOMB_18_SM_QUARRIES];
+
+/* the census's placed ones (checked against the ROM below), the handed-out ones and the unpinned ones: every jiggy and piece, each once */
+it.each([
+    ['jiggy', PLACED_JIGGIES, JIGGIES],
+    ['honeycomb', HONEYCOMBS.map(h => h.id).filter(id => !UNPLACED_HONEYCOMBS.includes(id)), HONEYCOMBS],
+] as const)('accounts for every %s once: placed, handed out and pinned, or unpinned with why', (kind, placed, all) => {
+    const given = GIVEN.filter(g => g.kind === kind).map(g => g.id);
+    const unpinned = UNPINNED.filter(u => u.kind === kind).map(u => u.id);
+    const covered = [...placed, ...given, ...unpinned].sort((a, b) => a - b);
+    expect(covered).toEqual(all.map(c => c.id).sort((a, b) => a - b));
+});
 
 describe.runIf(ROM_PATH)('a US 1.0 ROM', () => {
     const pins = new Map<string, MapLandmark[]>();
@@ -175,20 +192,56 @@ describe.runIf(ROM_PATH)('a US 1.0 ROM', () => {
 
     const inCategory = (category: string) => [...pins].flatMap(([slug, ps]) => ps.filter(p => p.category === category).map(p => ({ slug, pin: p })));
 
-    it('pins 54 jiggies, the 46 the setup files place, the same one in each season of Click Clock Wood', () => {
-        const flagOf = (p: MapLandmark) => (p.collectedBy && 'flag' in p.collectedBy ? p.collectedBy.flag : undefined);
-        const jiggies = inCategory(PIN_CATEGORIES.jiggies).map(j => ({ ...j, id: JIGGIES.find(x => jiggyFlag(x.slug) === flagOf(j.pin))?.id }));
+    const flagOf = (p: MapLandmark) => (p.collectedBy && 'flag' in p.collectedBy ? p.collectedBy.flag : undefined);
+    const jiggyPins = () => inCategory(PIN_CATEGORIES.jiggies).map(j => ({ ...j, id: JIGGIES.find(x => jiggyFlag(x.slug) === flagOf(j.pin))?.id ?? 0 }));
+    const honeycombPins = () => inCategory(PIN_CATEGORIES.honeycombs).map(h => ({ ...h, id: HONEYCOMBS.find(x => honeycombFlag(x.slug) === flagOf(h.pin))?.id ?? 0 }));
+    const givenIds = (kind: 'jiggy' | 'honeycomb') => GIVEN.filter(g => g.kind === kind).map(g => g.id);
+
+    it('pins 54 placed jiggies, the 46 the setup files place, the same one in each season of Click Clock Wood', () => {
+        const jiggies = jiggyPins().filter(j => !givenIds('jiggy').includes(j.id));
         expect(jiggies).toHaveLength(54);
-        expect([...new Set(jiggies.map(j => j.id))].sort((a, b) => (a ?? 0) - (b ?? 0))).toEqual(PLACED_JIGGIES);
+        expect([...new Set(jiggies.map(j => j.id))].sort((a, b) => a - b)).toEqual(PLACED_JIGGIES);
         const twice = jiggies.filter(j => jiggies.filter(k => k.id === j.id).length > 1);
         expect(new Set(twice.map(j => j.slug.split('-')[0]))).toEqual(new Set(['ccw']));
     });
 
-    it('pins 19 empty honeycomb pieces, each once', () => {
-        const pieces = inCategory(PIN_CATEGORIES.honeycombs);
+    it('pins 19 placed empty honeycomb pieces, each once', () => {
+        const pieces = honeycombPins().filter(h => !givenIds('honeycomb').includes(h.id));
         expect(pieces).toHaveLength(19);
         expect(new Set(pieces.map(p => p.pin.id)).size).toBe(19);
         expect(HONEYCOMBS.filter(h => !pieces.some(p => p.pin.id === `honeycomb-${h.slug}`)).map(h => h.id)).toEqual(UNPLACED_HONEYCOMBS);
+    });
+
+    /*
+     * The rewards handed out (given.ts): each pinned once, in the map its giver's code runs in. Its
+     * position comes from the ROM (a node, or the overlay's data), so a giver whose marker the
+     * census can't find once, or a record naming another jiggy, throws while the map is read.
+     */
+    it("pins each reward once, in its giver's map", () => {
+        for (const [kind, pinsOfKind] of [
+            ['jiggy', jiggyPins()],
+            ['honeycomb', honeycombPins()],
+        ] as const) {
+            for (const g of GIVEN.filter(x => x.kind === kind)) {
+                const pinned = pinsOfKind.filter(p => p.id === g.id);
+                expect([kind, g.id, pinned.map(p => p.slug)]).toEqual([kind, g.id, [placeByMapId(g.mapId)?.slug]]);
+            }
+        }
+    });
+
+    it('pins 37 handed-out jiggies and 3 pieces, by world', () => {
+        const byWorld = (ids: readonly number[], pins: ReadonlyArray<{ id: number; slug: string }>) => {
+            const counts: Record<string, number> = {};
+            for (const p of pins.filter(x => ids.includes(x.id))) {
+                const place = BK_LOCATIONS.find(l => l.slug === p.slug);
+                if (!place) throw new Error(`${p.slug}: no place`);
+                const world = getLevel(place.level).name;
+                counts[world] = (counts[world] ?? 0) + 1;
+            }
+            return counts;
+        };
+        expect(byWorld(givenIds('jiggy'), jiggyPins())).toEqual(GIVEN_JIGGIES_BY_WORLD);
+        expect(byWorld(givenIds('honeycomb'), honeycombPins())).toEqual({ "Gobi's Valley": 2, 'Rusty Bucket Bay': 1 });
     });
 
     /*

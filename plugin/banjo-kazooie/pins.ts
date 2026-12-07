@@ -3,6 +3,8 @@ import type { Condition, MapLandmark } from '@gameslate/sdk';
 import { CONSTANTS as C } from './addresses.js';
 import { HONEYCOMBS, honeycombFlag, JIGGIES, jiggyFlag, MUMBO_TOKEN_SET, scoreBitAt, type BkCollectible } from './collectibles.js';
 import { fileFlagNodes, flagAt, type FlagGroup } from './flags.js';
+import { getGivenNode, readCodePosition, readHeight, type BkGiven } from './given.js';
+import type { BkOverlayData } from './overlays.js';
 import { lairPin } from './lair-pins.js';
 import { inCubeGrid, type CubeGrid } from './map-models.js';
 import { BK_PLACES, getLevel, placeByMapId } from './maps.js';
@@ -31,6 +33,9 @@ import type { BkPlacedActor, BkSetup } from './setup.js';
  * - Notes: sprite props of the note sprite (ASSET_6D6_SPRITE_MUSIC_NOTE). The game keeps no record
  *   of single notes, only each world's best count, so they have no collected state.
  * - The lair's switches, grates and barriers and its warp cauldrons: lair-pins.ts.
+ * - The jiggies and honeycomb pieces handed out when something is done: given.ts, where each
+ *   one's spawn call puts it, after the placed pins (so theirs keep their ids). A reward the
+ *   map also places is refused: one jiggy, one pin.
  */
 
 /* func_802C9C40: Mumbo's Mountain's two honeycomb pieces, told apart by height */
@@ -55,36 +60,72 @@ function collectible(table: readonly BkCollectible[], id: number, what: string):
     return found;
 }
 
-function jiggyPin(groups: readonly FlagGroup[], a: BkPlacedActor): Pin {
-    const j = collectible(JIGGIES, idFrom(groups, a, JIGGY_FLAG_TO_ID, 'jiggy'), 'jiggy');
+function jiggyPin(j: BkCollectible, at: MapLandmark['world'], how?: string): Pin {
     return {
         key: `jiggy-${j.slug}`,
         label: `Jiggy: ${j.title}`,
-        world: world(a),
+        world: at,
         kind: 'poi',
         category: PIN_CATEGORIES.jiggies,
-        context: `${getLevel(j.level).name}'s ${j.title} jiggy.`,
+        context: how ? `${getLevel(j.level).name}'s ${j.title} jiggy. ${how}` : `${getLevel(j.level).name}'s ${j.title} jiggy.`,
         collectedBy: { flag: jiggyFlag(j.slug) },
     };
 }
 
-function honeycombPin(mapId: number, groups: readonly FlagGroup[], a: BkPlacedActor): Pin {
+function honeycombPin(h: BkCollectible, at: MapLandmark['world'], how?: string): Pin {
+    return {
+        key: `honeycomb-${h.slug}`,
+        label: `Empty honeycomb piece: ${h.title}`,
+        world: at,
+        kind: 'poi',
+        category: PIN_CATEGORIES.honeycombs,
+        context: how ? `${getLevel(h.level).name}'s ${h.title} honeycomb piece. ${how}` : `${getLevel(h.level).name}'s ${h.title} honeycomb piece.`,
+        collectedBy: { flag: honeycombFlag(h.slug) },
+    };
+}
+
+function placedJiggyPin(groups: readonly FlagGroup[], a: BkPlacedActor): Pin {
+    return jiggyPin(collectible(JIGGIES, idFrom(groups, a, JIGGY_FLAG_TO_ID, 'jiggy'), 'jiggy'), world(a));
+}
+
+function placedHoneycombPin(mapId: number, groups: readonly FlagGroup[], a: BkPlacedActor): Pin {
     const id =
         mapId === C.MAP_2_MM_MUMBOS_MOUNTAIN
             ? a.y > MM_JUJU_ABOVE_Y
                 ? C.HONEYCOMB_2_MM_JUJU
                 : C.HONEYCOMB_1_MM_HILL
             : idFrom(groups, a, HONEYCOMB_FLAG_TO_ID, 'honeycomb piece');
-    const h = collectible(HONEYCOMBS, id, 'honeycomb piece');
-    return {
-        key: `honeycomb-${h.slug}`,
-        label: `Empty honeycomb piece: ${h.title}`,
-        world: world(a),
-        kind: 'poi',
-        category: PIN_CATEGORIES.honeycombs,
-        context: `${getLevel(h.level).name}'s ${h.title} honeycomb piece.`,
-        collectedBy: { flag: honeycombFlag(h.slug) },
-    };
+    return honeycombPin(collectible(HONEYCOMBS, id, 'honeycomb piece'), world(a));
+}
+
+/** The rewards the code hands out (given.ts's table, or a test's) and the ROM's overlays their code positions are read from. */
+export interface BkRewards {
+    table: readonly BkGiven[];
+    overlays: BkOverlayData;
+}
+
+function givenPosition(g: BkGiven, actors: readonly BkPlacedActor[], grid: CubeGrid, overlays: BkOverlayData): [number, number, number] {
+    const where = g.where;
+    if ('code' in where) return readCodePosition(g, where.code, overlays);
+    const giver = getGivenNode(g, where, actors);
+    refuseOutsideGrid(grid, giver.cell, `the giver of ${g.kind} ${g.id}`);
+    return [giver.x, giver.y + (where.dy ? readHeight(g, where.dy, overlays) : 0), giver.z];
+}
+
+function givenPin(g: BkGiven, actors: readonly BkPlacedActor[], grid: CubeGrid, overlays: BkOverlayData): Pin {
+    const [x, y, z] = givenPosition(g, actors, grid, overlays);
+    return g.kind === 'jiggy' ? jiggyPin(collectible(JIGGIES, g.id, 'jiggy'), [x, y, z], g.how) : honeycombPin(collectible(HONEYCOMBS, g.id, 'honeycomb piece'), [x, y, z], g.how);
+}
+
+/** The rewards this map's code hands out (given.ts), refused when the map also places one. */
+function givenPins(mapId: number, actors: readonly BkPlacedActor[], grid: CubeGrid, placed: readonly Pin[], { table, overlays }: BkRewards): Pin[] {
+    return table
+        .filter(g => g.mapId === mapId)
+        .map(g => {
+            const pin = givenPin(g, actors, grid, overlays);
+            if (placed.some(p => p.key === pin.key)) throw new Error(`${pin.label} is both placed in map ${mapId} and handed out there`);
+            return pin;
+        });
 }
 
 function tokenPin(groups: readonly FlagGroup[], a: BkPlacedActor): Pin {
@@ -120,8 +161,8 @@ function jinjoPin(mapId: number, a: BkPlacedActor): Pin | null {
 }
 
 function actorPin(mapId: number, groups: readonly FlagGroup[], a: BkPlacedActor): Pin | null {
-    if (a.actorId === C.ACTOR_46_JIGGY) return jiggyPin(groups, a);
-    if (a.actorId === C.ACTOR_47_EMPTY_HONEYCOMB) return honeycombPin(mapId, groups, a);
+    if (a.actorId === C.ACTOR_46_JIGGY) return placedJiggyPin(groups, a);
+    if (a.actorId === C.ACTOR_47_EMPTY_HONEYCOMB) return placedHoneycombPin(mapId, groups, a);
     if (a.actorId === C.ACTOR_2D_MUMBO_TOKEN) return tokenPin(groups, a);
     return jinjoPin(mapId, a) ?? lairPin(mapId, a);
 }
@@ -151,15 +192,18 @@ function notePins(setup: Pick<BkSetup, 'sprites'>, grid: CubeGrid): Pin[] {
         });
 }
 
-/** The pins for what a map's setup file places, in file order; a key placed twice gets -2, -3… */
-export function collectiblePins(mapId: number, setup: Pick<BkSetup, 'actors' | 'flags' | 'boundaries' | 'sprites'>, grid: CubeGrid): MapLandmark[] {
+/**
+ * The pins for what a map's setup file places, in file order, then the rewards its code hands
+ * out (`rewards`); a key placed twice gets -2, -3…
+ */
+export function collectiblePins(mapId: number, setup: Pick<BkSetup, 'actors' | 'flags' | 'boundaries' | 'sprites'>, grid: CubeGrid, rewards: BkRewards): MapLandmark[] {
     const groups = fileFlagNodes(setup, grid);
     const actorPins = setup.actors.flatMap(a => {
         const pin = actorPin(mapId, groups, a);
         if (pin) refuseOutsideGrid(grid, a.cell, pin.label);
         return pin ?? [];
     });
-    const pins = [...actorPins, ...notePins(setup, grid)];
+    const pins = [...actorPins, ...notePins(setup, grid), ...givenPins(mapId, setup.actors, grid, actorPins, rewards)];
     const seen = new Map<string, number>();
     return pins.map(({ key, ...pin }) => {
         const n = (seen.get(key) ?? 0) + 1;

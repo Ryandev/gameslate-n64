@@ -225,6 +225,19 @@ where the code came from. Derived from it:
   one's code sets and reads (`src/lair/lairspawnqueue.c`, `src/core2/ba/marker.c`,
   `src/core2/code_4C020.c`), the brick walls' and floor cobwebs' selectors, the coffin that
   spawns the crypt's lid (`func_8038982C`), and the cauldron's bit (`src/lair/ch/cauldron.c`).
+- `plugin/banjo-kazooie/given.ts`: where each jiggy and honeycomb piece handed out appears, from
+  its spawn call (`jiggy_spawn` and `func_80332D98`, `src/core2/code_ABC00.c`; the symbols and
+  statics locating the positions the givers' code holds, such as `maClankerJiggyPosition` in
+  `src/CC/ma/clanker.c` and `chFrogMinigameJiggyLocation` in `src/BGS/ch/frogminigame.c`, whose
+  values are read from the player's ROM and not committed; the instructions holding the heights
+  the givers add, in `src/MM/ch/juju.c`, `lmonkey.c`, `conga.c` and `src/BGS/ch/mudhut.c`, located
+  by function symbol and read the same way; the markers they look up with
+  `nodeProp_findPositionFromActorId`, `src/core2/gccube.c`; the fifth Croctus and the mud hut's
+  number, `src/BGS/ch/croctus.c` and `src/BGS/ch/mudhut.c`), each cited beside its entry.
+- `plugin/banjo-kazooie/overlays.ts`: how an overlay's code and data streams sit back to back in
+  the ROM and where its code and data are loaded (`src/core1/overlay.c`, `_rarezip_uncompress` in
+  `src/core1/code_660.c`; `<name>_TEXT_START` and `<name>_DATA_START` in the build's map; the ROM starts from
+  `rzip_dummy_addrs.us.v10.txt`).
 - `plugin/banjo-kazooie/collectibles.ts`: where a score id's save bit sits, as `jiggyscore`,
   `honeycombscore` and `mumboscore` index it (`src/core2/jiggyscore.c`,
   `src/core2/honeycombscore.c`, `src/core2/mumboscore.c`).

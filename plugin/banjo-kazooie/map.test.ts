@@ -12,6 +12,8 @@ import { mapReader, type BkMap } from './map-reader.js';
 import { mapToLocation } from './map.js';
 import { cubeGrid, inCubeGrid, MAP_MODELS } from './map-models.js';
 import { BK_LOCATIONS, NOTE_LEVELS } from './maps.js';
+import { HONEYCOMBS, JIGGIES } from './collectibles.js';
+import { GIVEN } from './given.js';
 import { BK_WARPS } from './warps.js';
 import { placeVertex, propSurfaces } from './props.js';
 import { CAULDRON_PAIRS } from './progress.js';
@@ -1001,6 +1003,8 @@ const EXIT_ABOVE_GROUND = 60;
 const LIVE_SM = { x: 3955, y: -490, z: 6484 };
 /* a marker within this of a floor stands on it (a Mumbo token on a Click Clock Wood leaf sits 1.2 above) */
 const MARKER_ON_FLOOR = 2;
+/* a reward the code spawns this far into the floor still stands over it */
+const REWARD_INTO_GROUND = 10;
 
 /* warp pins per place in the US 1.0 ROM: places without one are left out */
 // prettier-ignore
@@ -1144,6 +1148,24 @@ describe.runIf(ROM_PATH)('a US 1.0 ROM', () => {
         expect(new Set(perLevel.keys())).toEqual(new Set(NOTE_LEVELS.map(l => l.id)));
         for (const [level, counts] of perLevel) {
             expect([level, counts]).toEqual([level, level === C.LEVEL_1_MUMBOS_MOUNTAIN ? [1, 0, 1, 1, 1] : [1, 1, 1, 1, 1]]);
+        }
+    });
+
+    /*
+     * The rewards handed out (given.ts): each over a drawn floor or water of the map its giver's
+     * code runs in (props included); a giver's map put wrong lands it over nothing, as Clanker's
+     * tooth jiggy did in Clanker's Cavern before it was moved inside Clanker. Many hang well above
+     * the floor, where the code spawns them (the Click Clock Wood flower's tops the grown
+     * beanstalk, an actor the map doesn't draw).
+     */
+    it('puts every reward handed out over a drawn floor or water of its own map', () => {
+        for (const g of GIVEN) {
+            const m = read(g.mapId);
+            const slug = (g.kind === 'jiggy' ? JIGGIES : HONEYCOMBS).find(c => c.id === g.id)?.slug;
+            const pin = m.collectibles.find(p => p.id === `${g.kind}-${slug}`);
+            if (!pin) throw new Error(`map ${g.mapId}: no pin for ${g.kind} ${g.id}`);
+            const drops = groundDrops([...m.surfaces, ...m.props], { x: pin.world[0], y: pin.world[1], z: pin.world[2] }).filter(dy => dy >= -REWARD_INTO_GROUND);
+            expect([pin.id, drops.length > 0]).toEqual([pin.id, true]);
         }
     });
 

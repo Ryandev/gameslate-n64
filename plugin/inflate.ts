@@ -78,6 +78,11 @@ class Reader {
         this.bitCount = 0;
     }
 
+    /** The bytes read so far: the bit reads take a byte only when they need one, so none is left whole. */
+    get consumed(): number {
+        return this.pos;
+    }
+
     byte(): number {
         if (this.pos >= this.src.length) throw new Error('inflate: the stream ends early');
         return this.src[this.pos++] ?? 0;
@@ -182,6 +187,14 @@ function dynamic(r: Reader): { lit: Huffman; dist: Huffman } {
 
 /** A raw DEFLATE stream, unpacked. */
 export function inflateRaw(src: Uint8Array): Uint8Array {
+    return inflateRawPrefix(src).bytes;
+}
+
+/**
+ * A raw DEFLATE stream at the start of `src`, unpacked, and how many bytes of `src` it took, for
+ * a format that packs streams back to back (Banjo-Kazooie's overlays).
+ */
+export function inflateRawPrefix(src: Uint8Array): { bytes: Uint8Array; consumed: number } {
     const r = new Reader(src);
     const out = new Output();
     let last = 0;
@@ -195,5 +208,5 @@ export function inflateRaw(src: Uint8Array): Uint8Array {
             codes(r, out, lit, dist);
         } else throw new Error('inflate: block type 3');
     }
-    return out.buf.slice(0, out.length);
+    return { bytes: out.buf.slice(0, out.length), consumed: r.consumed };
 }
