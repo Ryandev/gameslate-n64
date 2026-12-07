@@ -4,7 +4,7 @@ import { AssetOutputSchema, evaluate, type GameState } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { ADDRESSES as A, CODE_RAM_TO_ROM, DATA_RAM_TO_ROM, MAP_KIND, OBJECT, OBJECT_TYPE, PICKUP_SWITCH, PLACEMENT } from './addresses.js';
 import { bmhExtractor } from './assets.js';
-import { codeEffects } from './mips.js';
+import { codeEffects } from '../mips.js';
 import { GOLD_BOMBS_SET, TREASURES_PLACED, TREASURES_SET } from './collectibles.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { placementsToPins, readPlacements, type Placement } from './placements.js';

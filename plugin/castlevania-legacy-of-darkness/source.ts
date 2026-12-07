@@ -2,12 +2,14 @@ import type { GamePhase, GameState, Position3D } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { ADDRESSES as A, GAME_STATE_MANAGER as GSM, PLAYER_MODEL as PM } from './addresses.js';
 import { countId, ITEM_READ_BYTES, ITEM_READ_START, ITEMS } from './items.js';
+import { EVENT_FLAGS_SET, SAVE_FLAGS_SET } from './pins.js';
 import { locationOf, MAP_MAX } from './places.js';
 
 /*
  * Castlevania: Legacy of Darkness, US (ROM header ND4E, version 0). Addresses from a TAS replay,
  * each with its evidence (addresses.ts): the game's state (play, the opening, the menus), the
- * stage, the character, health, red jewels, and the player's position and facing in the room he is in.
+ * stage, the character, health, red jewels, the player's position and facing in the room he is in,
+ * and the save's event flags and difficulty bits the item pins read.
  */
 
 export const GAME_ID = 'castlevania-legacy-of-darkness';
@@ -92,6 +94,10 @@ export interface CvlodRaw {
     character: number;
     /* items.ts's rows: how many of each are carried, by item id */
     items: Readonly<Record<string, number>>;
+    /* addresses.ts `eventFlags`: the save's event flags, a byte each */
+    eventFlags: readonly number[];
+    /* addresses.ts `saveFlags`: the low byte of the save's flags (its difficulty bits) */
+    saveFlags: number;
     /* null while the game has no player model (the pointer is 0) */
     player: CvlodPlayer | null;
 }
@@ -198,7 +204,8 @@ export function cvlodState(raw: CvlodRaw, asOf: number): GameState {
         objectives: {},
         flags: {},
         counters: scene ? { character } : { character, ...vitalsOf(raw) },
-        ...(scene ? {} : { inventory: carried(raw) }),
+        /* the item pins' collected and gate conditions read these (pins.ts) */
+        ...(scene ? {} : { inventory: carried(raw), flagSets: { [EVENT_FLAGS_SET]: [...raw.eventFlags], [SAVE_FLAGS_SET]: [raw.saveFlags] } }),
     };
 }
 
@@ -237,11 +244,13 @@ function readRaw(memory: GameMemory): CvlodRaw | null {
     const clock = memory.read(BigInt(A.hour), 4);
     const character = memory.read(BigInt(A.character), 2);
     const items = memory.read(BigInt(ITEM_READ_START), ITEM_READ_BYTES);
+    const eventFlags = memory.read(BigInt(A.eventFlags), A.eventFlagBytes);
+    const saveFlags = memory.read(BigInt(A.saveFlags), 1);
     const gameState = readGameState(memory);
     if (gameState === undefined) return null;
     /* only play has a player: the opening and the demo move models of their own */
     const player = gameState === GAMEPLAY ? readPlayer(memory) : null;
-    if (!map || !currentMap || !health || !jewels || !subWeapon || !powerUp || !clock || !character || !items || player === undefined) return null;
+    if (!map || !currentMap || !health || !jewels || !subWeapon || !powerUp || !clock || !character || !items || !eventFlags || !saveFlags || player === undefined) return null;
     return {
         gameState,
         map: map.readUInt8(0),
@@ -254,6 +263,8 @@ function readRaw(memory: GameMemory): CvlodRaw | null {
         minute: clock.readUInt16BE(A.minute - A.hour),
         character: character.readUInt16BE(0),
         items: Object.fromEntries(ITEMS.map(item => [item.id, items.readUInt8(item.address - ITEM_READ_START)])),
+        eventFlags: [...eventFlags.data],
+        saveFlags: saveFlags.readUInt8(0),
         player,
     };
 }

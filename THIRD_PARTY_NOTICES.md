@@ -333,8 +333,9 @@ SOFTWARE.
 cvlod_extendedStageSelect, <https://github.com/moisesPC/cvlod_extendedStageSelect> (commit
 64baa2c). Its headers (`include/game/`) give `plugin/castlevania-legacy-of-darkness/` three sets
 of facts, each checked against the game's RAM and screen: the model node's field offsets
-(`model_info.h`), the meanings of the game state ids (`gamestate.h`), and the save's character
-byte (`save.h`). No code is used.
+(`model_info.h`), the meanings of the game state ids (`gamestate.h`), and the save's layout (`save.h`): its
+character byte, its event flags (46 u32 at its start) and the difficulty bits of its flags word
+(Easy, Normal, Hard). No code is used.
 
 ```text
 MIT License

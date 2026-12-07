@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { codeEffects, decodeItype, itypeName } from './mips.js';
+import { codeEffects, decodeItype, itypeName, opName } from './mips.js';
 
 /* hand-encoded MIPS, made-up code: the fields as the ISA lays them out */
 const itype = (op: number, rs: number, rt: number, imm: number) => ((op << 26) | (rs << 21) | (rt << 16) | (imm & 0xffff)) >>> 0;
@@ -30,6 +30,17 @@ describe('the MIPS decoder', () => {
         ['lui at, 0x8016', lui(AT, 0x8016), 'other', -0x7fea],
     ])('decodes %s', (_, word, name, imm) => {
         expect([itypeName(word), decodeItype(word).imm]).toEqual([name, imm]);
+    });
+
+    it.each<[string, number, string, number]>([
+        ['andi t0, t1, 0x7800', itype(0x0c, T1, T0, 0x7800), 'andi', 0x7800],
+        ['lhu t0, 18(a0)', itype(0x25, A0, T0, 18), 'lhu', 18],
+        ['lh t0, -0x10(at)', itype(0x21, AT, T0, -0x10), 'lh', -0x10],
+        ['lw t0, 0(at)', itype(0x23, AT, T0, 0), 'lw', 0],
+        ['slti at, t0, 200', slti(AT, T0, 200), 'slti', 200],
+        ['an R-type word (special)', 0x00851021, 'other', 0x1021],
+    ])('names %s by its opcode', (_, word, name, imm) => {
+        expect([opName(word), decodeItype(word).imm]).toEqual([name, imm]);
     });
 
     it('reads the globals a run loads and stores, its calls and immediates, up to its branch', () => {

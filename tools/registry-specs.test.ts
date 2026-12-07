@@ -235,7 +235,7 @@ describe('tools/registry-specs.ts', () => {
     it('lists every place the later packs report, with the capabilities their sources declare', () => {
         const out = writeSpecs();
         const cvlodMaps = Array.from({ length: CVLOD_MAP_MAX + 1 }, (_, map) => map);
-        const cvlodRaw = { health: 0, jewels: 0, subWeapon: 0, powerUp: 0, hour: 0, minute: 0, character: 0, items: Object.fromEntries(CVLOD_ITEMS.map(item => [item.id, 0])), player: null };
+        const cvlodRaw = { health: 0, jewels: 0, subWeapon: 0, powerUp: 0, hour: 0, minute: 0, character: 0, items: Object.fromEntries(CVLOD_ITEMS.map(item => [item.id, 0])), eventFlags: [], saveFlags: 0, player: null };
         expectCovers(out, cvlodSource, [
             cvlodState({ ...cvlodRaw, gameState: 8, map: 0, currentMap: 0 }, 0).locationId,
             ...cvlodMaps.map(map => cvlodState({ ...cvlodRaw, gameState: 3, map, currentMap: map }, 0).locationId),

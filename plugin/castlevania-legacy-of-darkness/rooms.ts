@@ -66,14 +66,18 @@ const TURN = 65536;
 
 const hex = (n: number) => `0x${n.toString(16)}`;
 
+/** A spawn entry's seven u16 variables, after its actor. */
+export type SpawnVariables = readonly [number, number, number, number, number, number, number];
+
 /** One of a map's spawn entries. */
 export interface SpawnEntry {
     /* the entry's first u16, its flags (0x8000 ends a list) */
     flags: number;
     position: [number, number, number];
     actor: number;
-    /* the u16 variables after the actor */
-    variables: number[];
+    variables: SpawnVariables;
+    /* where the entry sits once the overlay is loaded: the game keeps its spawn state at +2 */
+    address: number;
 }
 
 /** NI file `id`, unpacked. */
@@ -159,7 +163,8 @@ function spawnList(overlay: Uint8Array, pointer: number): SpawnEntry[] {
             flags,
             position: [view.getFloat32(at + 4), view.getFloat32(at + 8), view.getFloat32(at + 12)],
             actor: view.getUint16(at + 16),
-            variables: [18, 20, 22, 24, 26, 28, 30].map(k => view.getUint16(at + k)),
+            variables: [view.getUint16(at + 18), view.getUint16(at + 20), view.getUint16(at + 22), view.getUint16(at + 24), view.getUint16(at + 26), view.getUint16(at + 28), view.getUint16(at + 30)],
+            address: pointer + i * SPAWN_ENTRY_BYTES,
         });
     }
     throw new Error(`the spawn list at ${hex(pointer)} runs past ${SPAWN_MAX_ENTRIES} entries`);
@@ -214,7 +219,7 @@ function rotateY(turn: number): Matrix {
 
 /** Where a piece actor's entry puts its piece: scale, pitch, yaw, then the position. */
 export function pieceMatrix(entry: SpawnEntry): Matrix {
-    const [, pitch = 0, yaw = 0] = entry.variables;
+    const [, pitch, yaw] = entry.variables;
     const [x, y, z] = entry.position;
     const scale: Matrix = [
         [PIECE_SCALE, 0, 0, 0],
@@ -236,7 +241,7 @@ export function pieceMatrix(entry: SpawnEntry): Matrix {
  * index is bounded by the overlay; the ROM test pins the largest any map uses. The fourth
  * variable's high byte isn't known (the ROM test pins the values it takes).
  */
-export const pieceIndex = (entry: SpawnEntry): number => (entry.variables[3] ?? 0) & 0xff;
+export const pieceIndex = (entry: SpawnEntry): number => entry.variables[3] & 0xff;
 
 /* every piece entry in the US ROM has flags 0; another value may gate it (a character, an event) */
 const PIECE_FLAGS = 0;

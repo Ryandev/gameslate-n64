@@ -17,6 +17,12 @@ const CORNELL = 2;
 /* the counters every stage sends besides health and jewels, at raw()'s defaults */
 const BASE = { character: CORNELL, subWeapon: 0, hour: 8, minute: 0, ...NO_ITEM_COUNTS };
 
+/* the save's event flags, none set, and its flags' low byte on Normal (addresses.ts `saveFlags`) */
+const NO_EVENT_FLAGS: readonly number[] = new Array<number>(A.eventFlagBytes).fill(0);
+const NORMAL = 0x20;
+/* the flag sets every stage sends at raw()'s defaults */
+const BASE_FLAG_SETS = { 'event-flags': [...NO_EVENT_FLAGS], 'save-flags': [NORMAL] };
+
 /* a poll's raw values in a room, with no player model unless given */
 const raw = (over: Partial<CvlodRaw>): CvlodRaw => ({
     gameState: GAMEPLAY,
@@ -30,6 +36,8 @@ const raw = (over: Partial<CvlodRaw>): CvlodRaw => ({
     minute: 0,
     character: CORNELL,
     items: NO_ITEMS,
+    eventFlags: NO_EVENT_FLAGS,
+    saveFlags: NORMAL,
     player: null,
     ...over,
 });
@@ -67,6 +75,7 @@ describe('Castlevania: Legacy of Darkness', () => {
             flags: {},
             counters: { health: 4445, jewels: 53, ...BASE },
             inventory: [],
+            flagSets: BASE_FLAG_SETS,
         });
     });
 
@@ -195,6 +204,16 @@ describe('Castlevania: Legacy of Darkness', () => {
     it("polls nothing while the character can't be read", () => {
         const c = consoleIn(GAMEPLAY);
         const memory = { ...c.memory, read: (address: bigint, n: number) => (address === BigInt(A.character) ? null : c.memory.read(address, n)) };
+        expect(cvlodSource.createSession(c.memory)?.poll()).not.toBeNull();
+        expect(cvlodSource.createSession(memory)?.poll()).toBeNull();
+    });
+
+    it.each([
+        ['event flags', A.eventFlags],
+        ['flags', A.saveFlags],
+    ])("polls nothing while the save's %s can't be read", (_, unreadable) => {
+        const c = consoleIn(GAMEPLAY);
+        const memory = { ...c.memory, read: (address: bigint, n: number) => (address === BigInt(unreadable) ? null : c.memory.read(address, n)) };
         expect(cvlodSource.createSession(c.memory)?.poll()).not.toBeNull();
         expect(cvlodSource.createSession(memory)?.poll()).toBeNull();
     });

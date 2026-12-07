@@ -2,13 +2,15 @@ import type { AssetList, AssetOutput, InputFile } from '@gameslate/sdk';
 import type { AssetExtractor } from '@gameslate/sdk/plugin';
 import { stageToLocation } from './map.js';
 import { locationOf, PLACES } from './places.js';
-import { MAP_COUNT, readRoomTriangles } from './rooms.js';
+import { itemPins } from './pins.js';
+import { MAP_COUNT, readRoomTriangles, readSpawns } from './rooms.js';
 import { peekBuildId, readRom, type Rom } from '../rom.js';
 
 /*
  * Legacy of Darkness's stage maps, built from the player's own US ROM on their PC: one location a
  * place the reader names (places.ts `locationOf`), with one layer for each map id in it. Story
- * scenes get none. Only the US ROM: the tables' offsets are its code's (rooms.ts).
+ * scenes get none. Each layer pins the items its map's spawn lists place (pins.ts). Only the US
+ * ROM: the tables' offsets are its code's (rooms.ts).
  */
 
 export const CVLOD_US = 'ND4E.0';
@@ -66,7 +68,7 @@ export function cvlodExtractor(): AssetExtractor {
             if (!maps) throw new Error(`Legacy of Darkness has no stage map ${id}`);
             const rom = romOf(inputs);
             const { drawings, location } = stageToLocation(
-                maps.map(map => ({ map, triangles: readRoomTriangles(rom, map) })),
+                maps.map(map => ({ map, triangles: readRoomTriangles(rom, map), pins: itemPins(readSpawns(rom, map), map) })),
                 { id, name: placeName(id) },
             );
             return [...drawings.map(({ id: layer, drawing }): AssetOutput => ({ kind: 'floorplan', id: layer, drawing })), { kind: 'location', id, location }];

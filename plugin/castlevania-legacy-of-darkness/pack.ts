@@ -1,5 +1,7 @@
 import type { GamePack, GameState } from '@gameslate/sdk';
 import { CATALOGUE_ITEMS, countId, ITEMS } from './items.js';
+import { PIN_CATEGORIES } from './pin-categories.js';
+import { EVENT_FLAGS_SET, SAVE_FLAGS_SET } from './pins.js';
 import { PLACES, STAGES } from './places.js';
 import { CHARACTERS, characterName, GAME_ID, HEALTH_MAX, POWER_UP_MAX } from './source.js';
 
@@ -77,7 +79,7 @@ export const cvlodPack: GamePack = {
             { id: 'minute', label: 'Minute' },
             ...ITEMS.map(item => ({ id: countId(item), label: item.label })),
         ],
-        flagSets: [],
+        flagSets: [EVENT_FLAGS_SET, SAVE_FLAGS_SET],
         inventoryLayouts: [
             { kind: 'counters', id: 'vitals', title: 'Vitals', counters: ['character', 'health', 'jewels', 'subWeapon', 'powerUp'], hideMissing: true },
             { kind: 'counters', id: 'clock', title: 'Clock', counters: ['hour', 'minute'], hideMissing: true },
@@ -107,6 +109,11 @@ export const cvlodPack: GamePack = {
             },
         ],
         pinRules: [],
+        pinCategories: [
+            { id: PIN_CATEGORIES.keys, label: 'Keys', shownByDefault: true, icon: 'key' },
+            { id: PIN_CATEGORIES.items, label: 'Items', shownByDefault: true, icon: 'item' },
+            { id: PIN_CATEGORIES.unidentified, label: 'Unidentified', shownByDefault: true, icon: 'item' },
+        ],
     },
     describeState: state => {
         const place = placeName(state.locationId);

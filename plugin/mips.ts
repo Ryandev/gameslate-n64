@@ -4,7 +4,8 @@
  * its instruction words. Tests only: nothing in the live bundle imports it.
  */
 
-const OP = { beq: 0x04, jal: 0x03, addiu: 0x09, slti: 0x0a, lui: 0x0f, lb: 0x20, lbu: 0x24, lh: 0x21, lw: 0x23, sb: 0x28, sh: 0x29, sw: 0x2b } as const;
+const OP = { beq: 0x04, jal: 0x03, addiu: 0x09, slti: 0x0a, andi: 0x0c, lui: 0x0f, lb: 0x20, lbu: 0x24, lh: 0x21, lhu: 0x25, lw: 0x23, sb: 0x28, sh: 0x29, sw: 0x2b } as const;
+const OP_NAMES: ReadonlyMap<number, string> = new Map(Object.entries(OP).map(([name, op]) => [op, name]));
 const LOADS: readonly number[] = [OP.lb, OP.lbu, OP.lh, OP.lw];
 const STORES: readonly number[] = [OP.sb, OP.sh, OP.sw];
 const S16_SIGN = 0x8000;
@@ -32,6 +33,11 @@ export function itypeName(word: number): 'li' | 'addiu' | 'slti' | 'other' {
     const { op, rs } = decodeItype(word);
     if (op === OP.addiu) return rs === 0 ? 'li' : 'addiu';
     return op === OP.slti ? 'slti' : 'other';
+}
+
+/** The instruction a word is, by its opcode alone, of those named here (`addiu` from register 0 included). */
+export function opName(word: number): string {
+    return OP_NAMES.get(word >>> 26) ?? 'other';
 }
 
 /** What a straight run of code does with globals, up to its first unconditional branch. */

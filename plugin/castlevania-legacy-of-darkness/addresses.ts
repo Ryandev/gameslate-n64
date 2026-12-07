@@ -135,6 +135,28 @@ export const ADDRESSES = {
      * an object with id 1 and no parent; it is 0 only at boot (frames 23 and 26 of both).
      */
     gameStateManager: 0x800c1520,
+    /*
+     * The save's event flags: 46 u32 (184 bytes), flag f at byte f >> 3, bit 0x80 >> (f & 7). The
+     * layout is a lead from moisesPC/cvlod_extendedStageSelect's `save.h` (MIT: `event_flags[46]`
+     * first, the character at +0xD4, which puts it here, `character` being 0x801CAB34). In TAS
+     * 10360S each item a spawn entry placed (pins.ts) set the flag its entry names between the
+     * count's rise and the pickup's text box, and not before: 0x42 (Winch lever, 24467 to 24550),
+     * 0x60 (Roast beef, 33928 to 33988), 0x287 (Art Tower Key 2, 48034 to 48094), 0x288 (Control
+     * Room Key, 74635 to 74695), 0x28A (Clocktower Key B, 101324 to 101451). Read as one u32 or
+     * as bytes, only the high-bit-first order gives all five. The US ROM's spawn gate (code at
+     * 0x801420A8) tests these flags for its 0x20 and 0x80 entries.
+     */
+    eventFlags: 0x801caa60,
+    eventFlagBytes: 184,
+    /*
+     * u8, the low byte of the save's flags (u32 at 0x801CAB18, the save's +0xB8; the lead's
+     * `flags`, whose EASY, NORMAL and HARD are 0x10, 0x20 and 0x40). The spawn gate (0x801420A8)
+     * reads this word and lets an entry with difficulty bits spawn only when the bit (0x100,
+     * 0x200, 0x400) matching the set one of 0x10, 0x20, 0x40 is set. It read 0x20 in every TAS
+     * play snapshot and in the save runs, which picked Normal on screen; there, entries with 0x200
+     * spawned and those with only 0x100 or 0x400 never did (TAS, 2026-12-07).
+     */
+    saveFlags: 0x801cab1b,
 } as const;
 
 /*

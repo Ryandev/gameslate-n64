@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { ReferenceSectionSchema } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { ADDRESSES as A, CODE_RAM_TO_ROM, DATA_RAM_TO_ROM, PICKUP_CODE } from './addresses.js';
-import { decodeItype, itypeName } from './mips.js';
+import { decodeItype, itypeName } from '../mips.js';
 import { REFERENCE } from './reference.js';
 import { STAGE_COUNTS, STAGE_STATE } from './stages.js';
 import { romFile } from './synthetic-rom.js';

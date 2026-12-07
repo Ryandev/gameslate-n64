@@ -1,4 +1,4 @@
-import { extent, type FloorplanDrawing, type FloorplanLayer, type LocalManifest } from '@gameslate/sdk';
+import { extent, type FloorplanDrawing, type FloorplanLayer, type LocalManifest, type MapLandmark } from '@gameslate/sdk';
 import type { Triangle } from './dlist.js';
 import { padWithCorners, type Vec3 } from '../topdown.js';
 
@@ -25,10 +25,11 @@ const BACKGROUND = '#121016';
 
 export type CvlodLocation = LocalManifest['locations'][string];
 
-/** One map of a stage: its id (the roomId) and every triangle it draws. */
+/** One map of a stage: its id (the roomId), every triangle it draws and its pins (pins.ts). */
 export interface StageMap {
     map: number;
     triangles: readonly Triangle[];
+    pins: readonly MapLandmark[];
 }
 
 /** The y of a triangle's unit normal, wound as the game winds its floors. */
@@ -126,7 +127,7 @@ export function stageToLocation(
                         affine: m.affine,
                         headingOffsetDeg: HEADING_OFFSET_DEG,
                         headingSign: HEADING_SIGN,
-                        landmarks: padWithCorners([], corners, k => `${id}.corner-${k}`),
+                        landmarks: padWithCorners([...m.pins], corners, k => `${id}.corner-${k}`),
                     };
                 }),
             },

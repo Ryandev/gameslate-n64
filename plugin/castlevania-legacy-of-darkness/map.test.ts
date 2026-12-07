@@ -163,8 +163,8 @@ function overlay(): Writer {
     spawn(o, LIST_ONE + 0x40, 0x8000, [0, 0, 0], 0xffff, []);
     /* list two: empty */
     o.halves(0x180, 0x8000);
-    /* the room's list: an item */
-    spawn(o, 0x1a0, 0, [1, 2, 3], 0x0027, [0x287, 0x287]);
+    /* the room's list: an item (Art Tower Key 2's kind), gone once flag 0x287 is set, Cornell's only */
+    spawn(o, 0x1a0, 0x2080, [1, 2, 3], 0x0027, [0x287, 0x287, 0, 0x2b]);
     o.halves(0x1c0, 0x8000);
     return o;
 }
@@ -225,10 +225,10 @@ describe('a Legacy of Darkness room from a ROM', () => {
 
     it("reads the grid's lists, skipping empty cells, and each spawn list up to its end marker, the room's lists included", () => {
         expect(gridLists(readMapOverlay(rom, 0))).toEqual([0x06000200]);
-        expect(readSpawns(rom, 0).map(e => [e.flags, e.actor, e.position])).toEqual([
-            [0, 0x1b6, [50, 10, -20]],
-            [0, 0x2018, [5, 0, 5]],
-            [0, 0x0027, [1, 2, 3]],
+        expect(readSpawns(rom, 0).map(e => [e.flags, e.actor, e.position, e.address])).toEqual([
+            [0, 0x1b6, [50, 10, -20], V + LIST_ONE],
+            [0, 0x2018, [5, 0, 5], V + LIST_ONE + 0x20],
+            [0x2080, 0x0027, [1, 2, 3], V + 0x1a0],
         ]);
     });
 
@@ -269,7 +269,7 @@ describe('a Legacy of Darkness room from a ROM', () => {
 
 describe("a piece actor's matrix", () => {
     /* pitch and yaw a quarter turn each, at (100, 200, 300); a vertex is in tenths of a unit */
-    const entry = (actor: number): SpawnEntry => ({ flags: 0, actor, position: [100, 200, 300], variables: [0, 0x4000, 0x4000, 1, 0, 0, 0] });
+    const entry = (actor: number): SpawnEntry => ({ flags: 0, actor, position: [100, 200, 300], variables: [0, 0x4000, 0x4000, 1, 0, 0, 0], address: 0 });
     /*
      * 0x1B6 and 0x1B7: scaled, pitched (x), then turned (y): +y pitches to +z, then turns to +x.
      * 0x1B3 turns by yaw alone (its second variable is an instance count): +y stays up.
@@ -308,8 +308,8 @@ describe('a Legacy of Darkness stage drawing', () => {
         ];
         const { drawings, location } = stageToLocation(
             [
-                { map: 1, triangles: [FLOOR] },
-                { map: 2, triangles: [wide] },
+                { map: 1, triangles: [FLOOR], pins: [] },
+                { map: 2, triangles: [wide], pins: [] },
             ],
             { id: 'castle-wall', name: 'Castle Wall' },
         );
@@ -336,7 +336,7 @@ describe('a Legacy of Darkness stage drawing', () => {
             [100, 100, 0],
         ];
         expect(() => stageToLocation([], { id: 'villa', name: 'Villa' })).toThrow(/Villa: no maps/);
-        expect(() => stageToLocation([{ map: 3, triangles: [wall] }], { id: 'villa', name: 'Villa' })).toThrow(/map 0x03 draws no floor/);
+        expect(() => stageToLocation([{ map: 3, triangles: [wall], pins: [] }], { id: 'villa', name: 'Villa' })).toThrow(/map 0x03 draws no floor/);
     });
 });
 
@@ -355,6 +355,14 @@ describe("Legacy of Darkness's asset extractor", () => {
             ['location', 'forest-of-silence'],
         ]);
         for (const output of outputs) expect(AssetOutputSchema.safeParse(output).success).toBe(true);
+        /* the room list's item is pinned on its map's layer, beside the corners that make up three */
+        const location = outputs.find(o => o.kind === 'location');
+        const landmarks = location?.kind === 'location' ? location.location.map?.layers[0]?.landmarks : undefined;
+        expect(landmarks?.map(l => [l.id, l.label, l.kind, l.world])).toEqual([
+            ['item-00-2', 'Art Tower Key 2', 'poi', [1, 2, 3]],
+            [`${layerId('forest-of-silence', 0)}.corner-0`, 'Map corner', 'calibration', expect.any(Array)],
+            [`${layerId('forest-of-silence', 0)}.corner-1`, 'Map corner', 'calibration', expect.any(Array)],
+        ]);
         expect(() => extractor.buildAsset('scene', [romFile(syntheticRom())])).toThrow(/no stage map scene/);
     });
 
@@ -484,7 +492,7 @@ describe.runIf(ROM_PATH)('a Legacy of Darkness US ROM', () => {
         const pieces = Array.from({ length: MAP_COUNT }, (_, map) => readSpawns(rom, map)).flat().filter(e => PIECE_ACTORS.has(e.actor));
         expect([...new Set(pieces.map(e => e.flags))].sort((a, b) => a - b)).toEqual(PIECE_FLAGS_SEEN);
         expect(Math.max(...pieces.map(pieceIndex))).toBe(PIECE_INDEX_MAX);
-        expect([...new Set(pieces.map(e => (e.variables[3] ?? 0) >> 8))].sort((a, b) => a - b)).toEqual(PIECE_HIGH_BYTES_SEEN);
+        expect([...new Set(pieces.map(e => e.variables[3] >> 8))].sort((a, b) => a - b)).toEqual(PIECE_HIGH_BYTES_SEEN);
     });
 
     it.runIf(SNAPSHOTS)('puts every play snapshot on its room, on or over a drawn floor bar the frames named, with the heading he walks', () => {
