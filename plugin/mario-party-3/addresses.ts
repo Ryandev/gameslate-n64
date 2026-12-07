@@ -55,6 +55,9 @@ export const OFFSETS = {
     "GW_STORY.unk2": 0x2,
     "GW_STORY.unk3": 0x3,
     "GW_STORY.unkF": 0xf,
+    "GW_STORY.unk10": 0x10,
+    "GW_STORY.unk58": 0x58,
+    "GW_STORY.unk5E": 0x5e,
 } as const;
 
 export const SIZES = {
@@ -72,4 +75,8 @@ export const CONSTANTS = {
     DECODE_LZ: 1,
     DIR_BOARD_DEFS: 19,
     PARTNER_NONE: -1,
+    CPU_EASY: 0,
+    CPU_NORMAL: 1,
+    CPU_HARD: 2,
+    CPU_VERY_HARD: 3,
 } as const;

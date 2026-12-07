@@ -1,5 +1,6 @@
 import type { GamePack } from '@gameslate/sdk';
-import { GAME_ID, PLAYERS, STORY_RANK_COUNTERS } from './source.js';
+import { CONSTANTS as C } from './addresses.js';
+import { GAME_ID, PLAYERS, STORY_CHARACTERS, STORY_RANK_COUNTERS } from './source.js';
 import { BOARDS, CHARACTERS, ITEMS, MINIGAME_NAMES, PARTNERS } from './data.js';
 import { findDuelMapName } from './duel-maps.js';
 
@@ -16,12 +17,34 @@ const PARTNER_SLOTS = ['Front', 'Back'] as const;
 const partnerCounterIds = (p: number) =>
     PARTNER_SLOTS.flatMap(s => [`p${p}${s}Partner`, `p${p}${s}PartnerHp`, `p${p}${s}PartnerPower`, `p${p}${s}PartnerCost`]);
 const RANK_LABELS: Readonly<Record<(typeof STORY_RANK_COUNTERS)[number], string>> = { S: 'S', A: 'A', BelowA: 'below A' };
-/** Story Mode's progress for the AI: whose story, the stages cleared and the ranks won */
+/* Story Mode's difficulty, enum CPU_DIFFICULTY: the strength it gives the CPU opponents, in our words */
+const DIFFICULTIES: Readonly<Record<string, string>> = {
+    [C.CPU_EASY]: 'Easy',
+    [C.CPU_NORMAL]: 'Normal',
+    [C.CPU_HARD]: 'Hard',
+    [C.CPU_VERY_HARD]: 'Very hard',
+};
+const STORY_RECORDS = Array.from({ length: STORY_CHARACTERS }, (_, chr) => chr);
+const recordName = (chr: number) => `${CHARACTERS[String(chr)] ?? `Character ${chr}`}'s kept story`;
+const rankList = (c: Readonly<Record<string, number>>, prefix: string) =>
+    STORY_RANK_COUNTERS.flatMap(r => (c[`${prefix}${r}`] ? [`${c[`${prefix}${r}`]} ${RANK_LABELS[r]}`] : []));
+const difficultyName = (d: number | undefined) => (d === undefined ? '?' : (DIFFICULTIES[String(d)] ?? '?'));
+/** Story Mode's progress for the AI: whose story, on what difficulty, the stages cleared and the ranks won */
 function describeStory(c: Readonly<Record<string, number>>): string[] {
     const chr = c.storyCharacter;
     if (chr === undefined) return [];
-    const ranks = STORY_RANK_COUNTERS.flatMap(r => (c[`storyRanks${r}`] ? [`${c[`storyRanks${r}`]} ${RANK_LABELS[r]}`] : []));
-    return [`Story Mode as ${CHARACTERS[String(chr)] ?? '?'}: ${c.storyStages ?? '?'} of ${c.storyStagesTotal ?? '?'} stages cleared${ranks.length ? `, ranked ${ranks.join(', ')}` : ''}`];
+    const ranks = rankList(c, 'storyRanks');
+    return [
+        `Story Mode as ${CHARACTERS[String(chr)] ?? '?'} on ${difficultyName(c.storyDifficulty)}: ${c.storyStages ?? '?'} of ${c.storyStagesTotal ?? '?'} stages cleared${ranks.length ? `, ranked ${ranks.join(', ')}` : ''}`,
+    ];
+}
+/** each character's kept story, for the AI on the menus */
+function describeRecords(c: Readonly<Record<string, number>>): string[] {
+    return STORY_RECORDS.flatMap(chr => {
+        const difficulty = c[`storyRecord${chr}Difficulty`];
+        if (difficulty === undefined) return [];
+        return [`${recordName(chr)}: cleared on ${difficultyName(difficulty)}, ranked ${rankList(c, `storyRecord${chr}Ranks`).join(', ')}`];
+    });
 }
 const placeName = (id: string): string =>
     BOARDS.find(b => b.id === id)?.name ??
@@ -60,7 +83,12 @@ export const mp3Pack: GamePack = {
             { id: 'storyCharacter', label: 'Story Mode character', display: CHARACTERS },
             { id: 'storyStages', label: 'Story Mode stages cleared', max: 'storyStagesTotal' },
             { id: 'storyStagesTotal', label: 'Story Mode stages' },
+            { id: 'storyDifficulty', label: 'Story Mode difficulty', display: DIFFICULTIES },
             ...STORY_RANK_COUNTERS.map(r => ({ id: `storyRanks${r}`, label: `Stages ranked ${RANK_LABELS[r]}` })),
+            ...STORY_RECORDS.flatMap(chr => [
+                { id: `storyRecord${chr}Difficulty`, label: `${recordName(chr)}: difficulty`, display: DIFFICULTIES },
+                ...STORY_RANK_COUNTERS.map(r => ({ id: `storyRecord${chr}Ranks${r}`, label: `${recordName(chr)}: stages ranked ${RANK_LABELS[r]}` })),
+            ]),
         ],
         flagSets: [],
         inventoryLayouts: [
@@ -87,7 +115,13 @@ export const mp3Pack: GamePack = {
                 kind: 'counters',
                 id: 'story',
                 title: 'Story Mode',
-                counters: ['storyCharacter', 'storyStages', ...STORY_RANK_COUNTERS.map(r => `storyRanks${r}`)],
+                counters: ['storyCharacter', 'storyDifficulty', 'storyStages', ...STORY_RANK_COUNTERS.map(r => `storyRanks${r}`)],
+            },
+            {
+                kind: 'counters',
+                id: 'story-records',
+                title: 'Story Mode records',
+                counters: STORY_RECORDS.flatMap(chr => [`storyRecord${chr}Difficulty`, ...STORY_RANK_COUNTERS.map(r => `storyRecord${chr}Ranks${r}`)]),
             },
         ],
         missions: [],
@@ -125,7 +159,7 @@ export const mp3Pack: GamePack = {
     describeState: state => {
         const c = state.counters ?? {};
         const story = describeStory(c);
-        if (state.locationId === 'menus') return story;
+        if (state.locationId === 'menus') return [...story, ...describeRecords(c)];
         const place = placeName(state.locationId);
         if (state.variant === 'minigame') return [`playing the minigame ${place}`, ...story];
         const players = PLAYERS.flatMap(p => {

@@ -79,7 +79,10 @@
     "GW_STORY.unk1",
     "GW_STORY.unk2",
     "GW_STORY.unk3",
-    "GW_STORY.unkF"
+    "GW_STORY.unkF",
+    "GW_STORY.unk10",
+    "GW_STORY.unk58",
+    "GW_STORY.unk5E"
   ],
   "sizes": [
     "GW_PLAYER",
@@ -101,6 +104,10 @@
     "STAR_POSITIONS_TOTAL": "STAR_POSITIONS_TOTAL",
     "DECODE_LZ": "DECODE_LZ",
     "DIR_BOARD_DEFS": "DIR_BOARD_DEFS",
-    "PARTNER_NONE": "PARTNER_NONE"
+    "PARTNER_NONE": "PARTNER_NONE",
+    "CPU_EASY": "CPU_EASY",
+    "CPU_NORMAL": "CPU_NORMAL",
+    "CPU_HARD": "CPU_HARD",
+    "CPU_VERY_HARD": "CPU_VERY_HARD"
   }
 }

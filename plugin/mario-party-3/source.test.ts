@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mp3Source, mp3State, overlayKind, type Mp3Raw } from './source.js';
+import { mp3Source, mp3State, overlayKind, type Mp3Raw, type Mp3Story } from './source.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { mp3Pack } from './pack.js';
 import { OVERLAYS } from './data.js';
@@ -21,6 +21,8 @@ const RAW: Mp3Raw = {
     turn: 1,
     currentPlayer: 0,
     bankCoins: 5,
+    playMode: 1,
+    partyStarted: true,
     players: [
         { chr: 2, stat: 0, coins: 10, stars: 0, items: [C.ITEM_NONE, C.ITEM_NONE, C.ITEM_NONE], minigameCoins: 0, mostCoins: 10, happening: 0, partners: NO_PARTNERS },
         { chr: 0, stat: C.PLAYER_IS_CPU, coins: 10, stars: 0, items: [0, C.ITEM_NONE, C.ITEM_NONE], minigameCoins: 20, mostCoins: 31, happening: 2, partners: NO_PARTNERS },
@@ -229,13 +231,21 @@ describe('Mario Party 3', () => {
         });
     });
 
-    /* TAS replay (8696S), the final save screen: Luigi, all 12 stages and the final battle, seven S and six A */
-    const STORY = { stagesCleared: 12, character: 1, stageRanks: [3, 4, 3, 4, 3, 4, 3, 4, 3, 4, 4, 3], finalRank: 4 };
     const NONE = Array.from({ length: 12 }, () => 0);
+    const NO_RECORD = { stageRanks: NONE, finalRank: 0, difficulty: 0 };
+    const NO_RECORDS = Array.from({ length: 6 }, () => NO_RECORD);
+    /* TAS replay (8696S), the final save screen: Luigi on very hard (DIF 3), all 12 stages and the final battle, seven S and six A */
+    const STORY: Mp3Story = { stagesCleared: 12, character: 1, difficulty: 3, stageRanks: [3, 4, 3, 4, 3, 4, 3, 4, 3, 4, 4, 3], finalRank: 4, records: NO_RECORDS };
+    /* Story play on a Story board, as the TAS read it (playMode 5) */
+    const STORY_RAW: Mp3Raw = { ...RAW, playMode: 5 };
+    /* the same replay's save kept Luigi's earlier story: on hard, eleven S and an A, then an S in the final battle */
+    const LUIGI_RECORD = { stageRanks: [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 3], finalRank: 4, difficulty: 2 };
+    const withLuigi = (record: typeof NO_RECORD) => NO_RECORDS.map((r, chr) => (chr === 1 ? record : r));
 
     it('counts Story Mode progress on its screens, each rank from zero', () => {
-        expect(mp3State({ ...RAW, overlay: ovl('modesel'), story: STORY }, 0).counters).toEqual({
+        expect(mp3State({ ...STORY_RAW, overlay: ovl('modesel'), story: STORY }, 0).counters).toEqual({
             storyCharacter: 1,
+            storyDifficulty: 3,
             storyStages: 13,
             storyStagesTotal: 13,
             storyRanksS: 7,
@@ -252,28 +262,128 @@ describe('Mario Party 3', () => {
         /* review: an earlier story's bytes past the stages cleared don't count */
         ['a new story over an old one', { ...STORY, stagesCleared: 1 }, { storyStages: 1, storyRanksA: 1, storyRanksS: 0 }],
     ])('counts Story Mode progress: %s', (_, story, expected) => {
-        expect(mp3State({ ...RAW, overlay: ovl('modesel'), story }, 0).counters).toMatchObject(expected);
+        expect(mp3State({ ...STORY_RAW, overlay: ovl('modesel'), story }, 0).counters).toMatchObject(expected);
+    });
+
+    /* enum CPU_DIFFICULTY, which msetup copies DIF into for the CPU opponents; the TAS showed 2 (the save's story) and 3 */
+    it.each([
+        [0, 'Easy'],
+        [1, 'Normal'],
+        [2, 'Hard'],
+        [3, 'Very hard'],
+    ])('names Story Mode difficulty %i %s', (difficulty, name) => {
+        const counters = mp3State({ ...STORY_RAW, overlay: ovl('storycall'), story: { ...STORY, difficulty } }, 0).counters;
+        expect(counters).toMatchObject({ storyDifficulty: difficulty });
+        const counter = mp3Pack.catalogue.counters.find(c => c.id === 'storyDifficulty');
+        expect(counter?.display?.[String(difficulty)]).toBe(name);
     });
 
     it('refuses Story Mode values the game never writes, as the read is wrong', () => {
-        const at = (story: typeof STORY) => () => mp3State({ ...RAW, story }, 0);
+        const at = (story: Mp3Story) => () => mp3State({ ...STORY_RAW, overlay: ovl('modesel'), story }, 0);
         expect(at({ ...STORY, stagesCleared: 13 })).toThrow(/stage 13 is past its 12/);
         /* review: Story Mode's per-character records hold six, so Waluigi and Daisy aren't Story characters */
         expect(at({ ...STORY, character: 6 })).toThrow(/character 6 is not one of its 6/);
         expect(at({ ...STORY, stageRanks: [5, ...STORY.stageRanks.slice(1)] })).toThrow(/rank 5/);
         expect(at({ ...STORY, stageRanks: [0, ...STORY.stageRanks.slice(1)] })).toThrow(/rank 0 for a cleared stage/);
         expect(at({ ...STORY, stageRanks: STORY.stageRanks.slice(1) })).toThrow(/stage ranks must be 12/);
-        expect(mp3State({ ...RAW, story: { ...STORY, character: 5 } }, 0).counters).toMatchObject({ storyCharacter: 5 });
+        expect(at({ ...STORY, difficulty: 4 })).toThrow(/difficulty 4 is not one of 0..3/);
+        expect(mp3State({ ...STORY_RAW, overlay: ovl('modesel'), story: { ...STORY, character: 5 } }, 0).counters).toMatchObject({ storyCharacter: 5 });
+    });
+
+    /*
+     * The Story bit outlives Story Mode (the mode select's duel path and the board tutorial keep it),
+     * so in play the map and kind must be the stage's: msetup's stage tables, as the TAS played them.
+     */
+    it.each([
+        ['a Story board on its map', 'ChillyWaters', 5, 0, 0, true],
+        ['the Story duel on its map', 'duel01', 6, 0, 1, true],
+        ['a Story board event', 'mgresultboard', 5, 2, 4, true],
+        ['a minigame on a Story board', 'ice_rink_risk', 5, 2, 4, true],
+        ['the final battle', 'stardust_battle', 5, 5, 12, true],
+        ['a duel on another map after Story Mode', 'duel04', 6, 3, 1, false],
+        ['a duel where the stage is a board', 'duel01', 6, 0, 0, false],
+        ['the board tutorial after Story Mode', 'w10', 5, 6, 4, false],
+        ['a party without the Story bit', 'ChillyWaters', 1, 0, 0, false],
+        ['the mode select with the Story bit', 'modesel', 6, 3, 1, true],
+        ['the mode select without it', 'modesel', 2, 3, 1, false],
+    ])('shows Story Mode progress on %s: %s', (_, overlay, playMode, board, stagesCleared, shown) => {
+        const story = { ...STORY, stagesCleared, finalRank: 0 };
+        const counters = mp3State({ ...RAW, overlay: ovl(overlay), playMode, board, story }, 0).counters;
+        if (shown) expect(counters).toMatchObject({ storyCharacter: 1, storyStages: stagesCleared });
+        else expect(counters).not.toHaveProperty('storyStages');
+    });
+
+    it("shows each character's kept story on the menus, and none for a character without one", () => {
+        const counters = mp3State({ ...RAW, overlay: ovl('msetup'), story: { ...STORY, records: withLuigi(LUIGI_RECORD) } }, 0).counters;
+        expect(counters).toEqual({ storyRecord1Difficulty: 2, storyRecord1RanksS: 12, storyRecord1RanksA: 1, storyRecord1RanksBelowA: 0 });
+        expect(mp3State({ ...RAW, story: { ...STORY, records: withLuigi(LUIGI_RECORD) } }, 0).counters).not.toHaveProperty('storyRecord1Difficulty');
+        expect(mp3State({ ...RAW, overlay: ovl('msetup'), story: STORY }, 0).counters).toEqual({});
+    });
+
+    it('refuses a kept story the game never writes, as the read is wrong', () => {
+        const at = (record: typeof NO_RECORD) => () => mp3State({ ...RAW, overlay: ovl('msetup'), story: { ...STORY, records: withLuigi(record) } }, 0);
+        /* the game copies a whole cleared story, so a gap in one is a wrong read */
+        expect(at({ ...LUIGI_RECORD, finalRank: 0 })).toThrow(/rank 0/);
+        expect(at({ ...LUIGI_RECORD, stageRanks: [5, ...LUIGI_RECORD.stageRanks.slice(1)] })).toThrow(/rank 5/);
+        expect(at({ ...LUIGI_RECORD, difficulty: 4 })).toThrow(/character 1's Story Mode record difficulty 4/);
+        expect(at({ ...NO_RECORD, difficulty: 2 })).toThrow(/rank 0/);
     });
 
     it('describes Story Mode progress for the AI, between stages, on a board and in a minigame', () => {
-        const line = 'Story Mode as Luigi: 13 of 13 stages cleared, ranked 7 S, 6 A';
-        expect(mp3Pack.describeState?.(mp3State({ ...RAW, overlay: ovl('storycall'), story: STORY }, 0))).toEqual([line]);
-        expect(mp3Pack.describeState?.(mp3State({ ...RAW, story: STORY }, 0)).at(-1)).toBe(line);
-        expect(mp3Pack.describeState?.(mp3State({ ...RAW, overlay: ovl('ice_rink_risk'), story: STORY }, 0)).at(-1)).toBe(line);
+        const line = 'Story Mode as Luigi on Very hard: 13 of 13 stages cleared, ranked 7 S, 6 A';
+        expect(mp3Pack.describeState?.(mp3State({ ...STORY_RAW, overlay: ovl('storycall'), story: STORY }, 0))).toEqual([line]);
+        const onStage = { ...STORY, stagesCleared: 4, finalRank: 0 };
+        const stageLine = 'Story Mode as Luigi on Very hard: 4 of 13 stages cleared, ranked 2 S, 2 A';
+        expect(mp3Pack.describeState?.(mp3State({ ...STORY_RAW, overlay: ovl('w03'), board: 2, story: onStage }, 0)).at(-1)).toBe(stageLine);
+        expect(mp3Pack.describeState?.(mp3State({ ...STORY_RAW, overlay: ovl('ice_rink_risk'), board: 2, story: onStage }, 0)).at(-1)).toBe(stageLine);
         expect(mp3Pack.describeState?.(mp3State({ ...RAW, overlay: ovl('storycall') }, 0))).toEqual([]);
-        const low = mp3State({ ...RAW, overlay: ovl('storycall'), story: { ...STORY, stagesCleared: 1, stageRanks: [2, ...NONE.slice(1)], finalRank: 0 } }, 0);
-        expect(mp3Pack.describeState?.(low)).toEqual(['Story Mode as Luigi: 1 of 13 stages cleared, ranked 1 below A']);
+        const low = mp3State({ ...STORY_RAW, overlay: ovl('storycall'), story: { ...STORY, difficulty: 0, stagesCleared: 1, stageRanks: [2, ...NONE.slice(1)], finalRank: 0 } }, 0);
+        expect(mp3Pack.describeState?.(low)).toEqual(['Story Mode as Luigi on Easy: 1 of 13 stages cleared, ranked 1 below A']);
+        const records = mp3State({ ...STORY_RAW, overlay: ovl('msetup'), story: { ...STORY, records: withLuigi(LUIGI_RECORD) } }, 0);
+        expect(mp3Pack.describeState?.(records)).toEqual([line, "Luigi's kept story: cleared on Hard, ranked 12 S, 1 A"]);
+    });
+
+    /*
+     * Until the board's init runs, boardcall shows the last game's counters (the TAS read turn 16 of
+     * 15 there): they wait for the board's own overlay, and a menu puts them back to waiting.
+     */
+    it.each([
+        ['boardcall before the board starts', 'boardcall', false, false],
+        ['boardcall between board events', 'boardcall', true, true],
+        ['duelcall before the duel starts', 'duelcall', false, false],
+        ['the board itself', 'ChillyWaters', false, true],
+    ])('shows the party counters on %s: %s', (_, overlay, partyStarted, shown) => {
+        const state = mp3State({ ...RAW, overlay: ovl(overlay), partyStarted }, 0);
+        if (shown) expect(state.counters).toHaveProperty('turn');
+        else {
+            expect(state.counters).toEqual({});
+            expect(state.flags).toEqual({});
+        }
+    });
+
+    it('leaves out the last game\'s counters until the board starts, through a session', () => {
+        const c = console64('NMVE.0');
+        const poll = (session: ReturnType<typeof mp3Source.createSession>, overlay: string) => {
+            c.write(S.omovl, 4, ovl(overlay));
+            return session?.poll()?.counters ?? {};
+        };
+        c.write(S.GwSystem + O['GW_SYSTEM.total_turns'], 1, 15);
+        c.write(S.GwSystem + O['GW_SYSTEM.current_turn'], 1, 16);
+        const session = mp3Source.createSession(c.memory);
+        expect(poll(session, 'msetup')).not.toHaveProperty('turn');
+        expect(poll(session, 'boardcall')).not.toHaveProperty('turn');
+        c.write(S.GwSystem + O['GW_SYSTEM.current_turn'], 1, 1);
+        expect(poll(session, 'ChillyWaters')).toMatchObject({ turn: 1, totalTurns: 15 });
+        expect(poll(session, 'boardcall')).toMatchObject({ turn: 1 });
+        expect(poll(session, 'mgresultboard')).toMatchObject({ turn: 1 });
+        expect(poll(session, 'modesel')).not.toHaveProperty('turn');
+        expect(poll(session, 'boardcall')).not.toHaveProperty('turn');
+        /* a duel's intro starts it: the TAS read turn 1 there, and the last duel's turn in duelcall before it */
+        expect(poll(session, 'duelcall')).not.toHaveProperty('turn');
+        expect(poll(session, 'opduel')).toMatchObject({ turn: 1 });
+        expect(poll(session, 'duelcall')).toMatchObject({ turn: 1 });
+        /* attached mid-party, the counters wait for the board too */
+        expect(poll(mp3Source.createSession(c.memory), 'koopa')).not.toHaveProperty('turn');
     });
 
     /* the TAS read 0x5 on Story boards and 0x6 in Story duels */
@@ -283,19 +393,33 @@ describe('Mario Party 3', () => {
         [0x2, false],
         [0x5, true],
         [0x6, true],
-    ])('reads GwStory at the decomp\'s offsets only in Story play: playMode %i gives a story: %s', (playMode, story) => {
+    ])("reads GwStory at the decomp's offsets only in Story play: playMode %i gives a story: %s", (playMode, story) => {
         const c = console64('NMVE.0');
-        c.write(S.omovl, 4, ovl('ChillyWaters'));
+        c.write(S.omovl, 4, ovl('storycall'));
         c.write(S.GwSystem + O['GW_SYSTEM.playMode'], 1, playMode);
         c.write(S.GwStory + O['GW_STORY.unk0'], 1, 12);
         c.write(S.GwStory + O['GW_STORY.unk1'], 1, 5);
-        /* DIF beside LAST: a read of the wrong byte as the final rank would count it */
-        c.write(S.GwStory + O['GW_STORY.unk2'], 1, 3);
+        c.write(S.GwStory + O['GW_STORY.unk2'], 1, 2);
         for (let i = 0; i < 12; i++) c.write(S.GwStory + O['GW_STORY.unk3'] + i, 1, i < 2 ? 4 : 3);
         const counters = mp3Source.createSession(c.memory)?.poll()?.counters;
         if (!story) return expect(counters).not.toHaveProperty('storyStages');
-        expect(counters).toMatchObject({ storyCharacter: 5, storyStages: 12, storyRanksS: 2, storyRanksA: 10 });
+        expect(counters).toMatchObject({ storyCharacter: 5, storyDifficulty: 2, storyStages: 12, storyRanksS: 2, storyRanksA: 10 });
         c.write(S.GwStory + O['GW_STORY.unkF'], 1, 4);
         expect(mp3Source.createSession(c.memory)?.poll()?.counters).toMatchObject({ storyStages: 13, storyRanksS: 3 });
+    });
+
+    it("reads each character's kept story at the decomp's offsets", () => {
+        const c = console64('NMVE.0');
+        c.write(S.omovl, 4, ovl('msetup'));
+        /* DK (5), the last record: a read off by a row or a character would miss it */
+        for (let i = 0; i < 12; i++) c.write(S.GwStory + O['GW_STORY.unk10'] + 5 * 12 + i, 1, i < 3 ? 2 : 4);
+        c.write(S.GwStory + O['GW_STORY.unk58'] + 5, 1, 1);
+        c.write(S.GwStory + O['GW_STORY.unk5E'] + 5, 1, 1);
+        expect(mp3Source.createSession(c.memory)?.poll()?.counters).toEqual({
+            storyRecord5Difficulty: 1,
+            storyRecord5RanksS: 9,
+            storyRecord5RanksA: 0,
+            storyRecord5RanksBelowA: 4,
+        });
     });
 });

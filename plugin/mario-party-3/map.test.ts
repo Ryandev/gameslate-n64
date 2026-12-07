@@ -7,7 +7,7 @@ import { OVERLAYS } from './data.js';
 import { boardToLocation, COLOURS } from './map.js';
 import { huDecodeLZ } from '../hudson-lz.js';
 import { MP3_BOARD_SPECS, parseMasuBytes, readMp3Board, type MasuBoard } from './masu.js';
-import { mp3Source, mp3State, type Mp3Raw } from './source.js';
+import { mp3Source, mp3State, STORY_STAGE_KINDS, STORY_STAGE_MAPS, type Mp3Raw } from './source.js';
 import { readRom, type Rom } from '../rom.js';
 import { console64 } from '../fake-console.js';
 
@@ -231,6 +231,8 @@ describe('Mario Party 3 masu decompression & board floorplans', () => {
             turn: 0,
             currentPlayer: 0,
             bankCoins: 0,
+            playMode: 2,
+            partyStarted: true,
             players: [
                 { chr: 0, stat: 0, coins: 10, stars: 0, items: [C.ITEM_NONE, C.ITEM_NONE, C.ITEM_NONE], minigameCoins: 0, mostCoins: 10, happening: 0, partners: NO_PARTNERS },
                 { chr: 5, stat: C.PLAYER_IS_CPU, coins: 10, stars: 0, items: [C.ITEM_NONE, C.ITEM_NONE, C.ITEM_NONE], minigameCoins: 0, mostCoins: 10, happening: 0, partners: NO_PARTNERS },
@@ -286,5 +288,14 @@ describe.skipIf(!romPath)('Mario Party 3 US ROM board extraction (all 14 Party &
             const loc = outputs.find(o => o.kind === 'location');
             expect(loc?.kind === 'location' && loc.location.map?.layers[0]?.landmarks.length).toBeGreaterThan(2);
         }
+    });
+
+    /* msetup (ROM 0x501C00, vram 0x801059A0, marioparty3.yaml) keeps each Story stage's map and kind at 0x80119478 and 0x80119488 */
+    it("copies Story Mode's stage maps and kinds from msetup's tables", () => {
+        const msetupRom = 0x501c00;
+        const msetupVram = 0x801059a0;
+        const table = (vram: number) => [...romBytes.subarray(msetupRom + vram - msetupVram, msetupRom + vram - msetupVram + STORY_STAGE_MAPS.length)];
+        expect(table(0x80119478)).toEqual(STORY_STAGE_MAPS);
+        expect(table(0x80119488)).toEqual(STORY_STAGE_KINDS);
     });
 });

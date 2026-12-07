@@ -32,12 +32,30 @@ const SPACE_TYPE_STAR = 14;
 const DUEL_P1_BASE = 9;
 const DUEL_P2_BASE = 7;
 const CO_LOCATED_SPREAD = 14;
-/* GW_SYSTEM.playMode bit 0x04: "Story Play" (gamework_data.h's comment on playMode) */
+/*
+ * GW_SYSTEM.playMode: bit 0x04 is Story play (gamework_data.h's comment), 0x01 a board and 0x02 a
+ * duel. The mode select (modesel) writes 1 before a new or resumed Battle Royal and 2 before a
+ * resumed duel and the duel tutorial; msetup and storyresult write 5 and 6 for a Story board and
+ * duel. Nothing clears the Story bit on leaving Story Mode: the mode select's other duel path and
+ * the board tutorial write (playMode & 4) | 2 and | 1, keeping whatever bit they find.
+ */
+const PLAY_MODE_BOARD = 0x01;
+const PLAY_MODE_DUEL = 0x02;
 const PLAY_MODE_STORY = 0x04;
 /* Story Mode's 12 stages (GW_STORY.unk3[12], six boards and six duels) and the final battle (unkF, LAST) */
 const STORY_STAGES = 12;
-/* Story Mode's characters: the per-character records are GW_STORY.unk10[6], unk58[6], unk5E[6] */
-const STORY_CHARACTERS = 6;
+/* Story Mode's characters: the per-character records are GW_STORY.unk10[6][12], unk58[6], unk5E[6] */
+export const STORY_CHARACTERS = 6;
+/*
+ * Each Story stage's map (current_board_index: a board, or a duel map's index) and kind, by
+ * GW_STORY.unk0, the final battle last. msetup's Story stage setup (0x80108F74) reads them from
+ * its tables at 0x80119478 and 0x80119488 (ids, checked against the ROM in map.test.ts); the TAS
+ * replay (8696S) played every stage on these maps.
+ */
+export const STORY_STAGE_MAPS = [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 5] as const;
+export const STORY_STAGE_KINDS = [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 2] as const;
+/* stage kind 1 is a duel; 0 (a board) and 2 (the final battle, Stardust Battle) are Story board play */
+const STAGE_KIND_DUEL = 1;
 /*
  * A stage's rank in GW_STORY.unk3/unkF, 0 before it's played. The TAS replay (8696S) ended with
  * seven 4s and six 3s, and its final screen showed seven S and six A. No run has shown 1 or 2:
@@ -46,6 +64,11 @@ const STORY_CHARACTERS = 6;
 const RANK_A = 3;
 const RANK_S = 4;
 export const STORY_RANK_COUNTERS = ['S', 'A', 'BelowA'] as const;
+/*
+ * GW_STORY.unk2 (DIF): msetup copies it into each CPU opponent's GW_PLAYER.cpu_difficulty, enum
+ * CPU_DIFFICULTY (CPU_EASY .. CPU_VERY_HARD), and the mode select shows one of four labels for it.
+ */
+const STORY_DIFFICULTY_MAX = C.CPU_VERY_HARD;
 
 /** what an overlay is: the party boards and duel maps are play; their calls and results are
  * board events; the rest are menus, the title and the game's own debug screens */
@@ -163,7 +186,15 @@ export interface Mp3Raw {
     bankCoins: number;
     players: Mp3Player[];
     boardRuntime?: Mp3BoardRuntime;
-    /** GwStory, read only in Story play */
+    /** GwSystem.playMode: PLAY_MODE_BOARD, _DUEL and _STORY bits */
+    playMode: number;
+    /**
+     * Whether this session has seen the party's board or duel map since the last menu. Until the
+     * board starts, GW_SYSTEM and GW_PLAYER keep the last game's counters (the board's init resets
+     * them, ovl_80_shared_board 10C230.c), so boardcall's first frames would show them.
+     */
+    partyStarted: boolean;
+    /** GwStory */
     story?: Mp3Story;
 }
 
@@ -177,6 +208,21 @@ export interface Mp3Story {
     stageRanks: number[];
     /** unkF, LAST: the final battle's rank */
     finalRank: number;
+    /** unk2, DIF: enum CPU_DIFFICULTY, copied into the CPU opponents' cpu_difficulty */
+    difficulty: number;
+    /** each character's kept story, by character */
+    records: Mp3StoryRecord[];
+}
+
+/**
+ * A character's kept story (GW_STORY.unk10[c], unk58[c], unk5E[c]). On clearing a story,
+ * storyresult (0x80107140) copies its 12 stage ranks, final rank and difficulty here, after asking
+ * whether to replace a record already there. All zero: that character has no story kept.
+ */
+export interface Mp3StoryRecord {
+    stageRanks: number[];
+    finalRank: number;
+    difficulty: number;
 }
 
 function locationOf(kind: OverlayKind, name: string, raw: Mp3Raw): string {
@@ -323,7 +369,8 @@ export function mp3State(raw: Mp3Raw, asOf: number): GameState {
     const name = OVERLAYS[raw.overlay];
     const kind = overlayKind(name);
     const duel = kind === 'duel' || kind === 'duel-event';
-    const party = duel || kind === 'board' || kind === 'board-event';
+    /* before the board starts, an event overlay (boardcall) would show the last game's counters */
+    const party = (kind === 'board' || kind === 'duel' || ((kind === 'board-event' || kind === 'duel-event') && raw.partyStarted));
     const entities = party ? boardMapEntities(raw, kind, duel) : { position: null };
     return {
         phase: PHASES[kind],
@@ -335,8 +382,55 @@ export function mp3State(raw: Mp3Raw, asOf: number): GameState {
         flags: party
             ? Object.fromEntries(playersIn(raw, duel).map((p, i) => [`p${i + 1}Cpu`, (p.stat & C.PLAYER_IS_CPU) !== 0]))
             : {},
-        counters: { ...(party ? partyCounters(raw, duel) : {}), ...(raw.story ? storyCounters(raw.story) : {}) },
+        counters: {
+            ...(party ? partyCounters(raw, duel) : {}),
+            ...(raw.story && storyShown(raw, raw.story, kind) ? storyCounters(raw.story) : {}),
+            ...(raw.story && (kind === 'menu' || kind === 'story') ? recordCounters(raw.story.records) : {}),
+        },
     };
+}
+
+/*
+ * Story progress shows in Story play. The Story bit can outlive Story Mode (PLAY_MODE_STORY), so
+ * during play the map and kind must also be the current stage's; on menus and Story screens the
+ * bit alone decides.
+ */
+function storyShown(raw: Mp3Raw, story: Mp3Story, kind: OverlayKind): boolean {
+    if ((raw.playMode & PLAY_MODE_STORY) === 0) return false;
+    if (kind !== 'board' && kind !== 'duel' && kind !== 'board-event' && kind !== 'duel-event' && kind !== 'minigame') return true;
+    const stage = story.stagesCleared;
+    if (stage > STORY_STAGES) throw new Error(`Mario Party 3 Story Mode stage ${stage} is past its ${STORY_STAGES}`);
+    const playBit = STORY_STAGE_KINDS[stage] === STAGE_KIND_DUEL ? PLAY_MODE_DUEL : PLAY_MODE_BOARD;
+    return STORY_STAGE_MAPS[stage] === raw.board && (raw.playMode & (PLAY_MODE_BOARD | PLAY_MODE_DUEL)) === playBit;
+}
+
+/** S, A and below-A tallies of the ranks given, each from zero */
+function rankTally(ranks: readonly number[], prefix: string): Record<string, number> {
+    const counters: Record<string, number> = { [`${prefix}S`]: 0, [`${prefix}A`]: 0, [`${prefix}BelowA`]: 0 };
+    for (const rank of ranks) {
+        if (rank < 1 || rank > RANK_S) throw new Error(`Mario Party 3 Story Mode rank ${rank} for a cleared stage is not one of 1..${RANK_S}`);
+        const id = `${prefix}${rank === RANK_S ? 'S' : rank === RANK_A ? 'A' : 'BelowA'}`;
+        counters[id] = (counters[id] ?? 0) + 1;
+    }
+    return counters;
+}
+
+function checkDifficulty(difficulty: number, whose: string): void {
+    if (difficulty > STORY_DIFFICULTY_MAX) throw new Error(`Mario Party 3 ${whose} difficulty ${difficulty} is not one of 0..${STORY_DIFFICULTY_MAX}`);
+}
+
+function recordCounters(records: readonly Mp3StoryRecord[]): Record<string, number> {
+    if (records.length !== STORY_CHARACTERS) throw new Error(`Mario Party 3 Story Mode records must be ${STORY_CHARACTERS}, read ${records.length}`);
+    const counters: Record<string, number> = {};
+    records.forEach((record, chr) => {
+        if (record.stageRanks.length !== STORY_STAGES) throw new Error(`Mario Party 3 Story Mode record ranks must be ${STORY_STAGES}, read ${record.stageRanks.length}`);
+        const ranks = [...record.stageRanks, record.finalRank];
+        if (ranks.every(r => r === 0) && record.difficulty === 0) return;
+        /* the game copies a whole cleared story here, so a part-filled record is a wrong read */
+        checkDifficulty(record.difficulty, `character ${chr}'s Story Mode record`);
+        Object.assign(counters, { [`storyRecord${chr}Difficulty`]: record.difficulty }, rankTally(ranks, `storyRecord${chr}Ranks`));
+    });
+    return counters;
 }
 
 function storyCounters(story: Mp3Story): Record<string, number> {
@@ -344,23 +438,17 @@ function storyCounters(story: Mp3Story): Record<string, number> {
     if (story.stagesCleared > STORY_STAGES) throw new Error(`Mario Party 3 Story Mode stage ${story.stagesCleared} is past its ${STORY_STAGES}`);
     if (story.character >= STORY_CHARACTERS) throw new Error(`Mario Party 3 Story Mode character ${story.character} is not one of its ${STORY_CHARACTERS}`);
     if (story.stageRanks.length !== STORY_STAGES) throw new Error(`Mario Party 3 Story Mode stage ranks must be ${STORY_STAGES}, read ${story.stageRanks.length}`);
+    checkDifficulty(story.difficulty, 'Story Mode');
     /* only the stages cleared so far count, so an earlier story's bytes past them can't */
     const finalCleared = story.stagesCleared === STORY_STAGES && story.finalRank !== 0;
     const ranks = [...story.stageRanks.slice(0, story.stagesCleared), ...(finalCleared ? [story.finalRank] : [])];
-    const counters: Record<string, number> = {
+    return {
         storyCharacter: story.character,
+        storyDifficulty: story.difficulty,
         storyStages: ranks.length,
         storyStagesTotal: STORY_STAGES + 1,
-        storyRanksS: 0,
-        storyRanksA: 0,
-        storyRanksBelowA: 0,
+        ...rankTally(ranks, 'storyRanks'),
     };
-    for (const rank of ranks) {
-        if (rank < 1 || rank > RANK_S) throw new Error(`Mario Party 3 Story Mode rank ${rank} for a cleared stage is not one of 1..${RANK_S}`);
-        const id = rank === RANK_S ? 'storyRanksS' : rank === RANK_A ? 'storyRanksA' : 'storyRanksBelowA';
-        counters[id] = (counters[id] ?? 0) + 1;
-    }
-    return counters;
 }
 
 const at = (address: number) => BigInt(address);
@@ -441,10 +529,43 @@ function readPartner(players: MemoryBytes, base: number, slot: 'front' | 'back')
     return { id: field('ID'), hp: field('Hp'), power: field('Power'), cost: field('Cost') };
 }
 
-function readRaw(
-    memory: GameMemory,
-    cache: { locationId: string; runtime: Mp3BoardRuntime } | null,
-): { raw: Mp3Raw; nextCache: { locationId: string; runtime: Mp3BoardRuntime } | null } | null {
+/** What a session carries between polls: the board graph, and whether the party's board has started */
+interface Mp3Session {
+    cache: { locationId: string; runtime: Mp3BoardRuntime } | null;
+    partyStarted: boolean;
+}
+
+/*
+ * A duel's intro runs before its map, and has started it: in all six duels the TAS replay (8696S)
+ * played, opduel's first snapshot read turn 1 while duelcall before it read the last duel's turn.
+ */
+const DUEL_INTRO = 'opduel';
+
+/* the board's own overlay (or a duel's intro) starts a party; a menu, title or Story screen ends it */
+function partyStartedAfter(kind: OverlayKind, name: string | undefined, before: boolean): boolean {
+    if (kind === 'board' || kind === 'duel' || name === DUEL_INTRO) return true;
+    if (kind === 'menu' || kind === 'title' || kind === 'story' || kind === 'credits') return false;
+    return before;
+}
+
+function readStory(story: MemoryBytes): Mp3Story {
+    const bytes = (offset: number, length: number) => Array.from({ length }, (_, i) => story.readUInt8(offset + i));
+    return {
+        stagesCleared: story.readUInt8(O['GW_STORY.unk0']),
+        character: story.readUInt8(O['GW_STORY.unk1']),
+        difficulty: story.readUInt8(O['GW_STORY.unk2']),
+        stageRanks: bytes(O['GW_STORY.unk3'], STORY_STAGES),
+        finalRank: story.readUInt8(O['GW_STORY.unkF']),
+        records: Array.from({ length: STORY_CHARACTERS }, (_, chr) => ({
+            stageRanks: bytes(O['GW_STORY.unk10'] + chr * STORY_STAGES, STORY_STAGES),
+            finalRank: story.readUInt8(O['GW_STORY.unk58'] + chr),
+            difficulty: story.readUInt8(O['GW_STORY.unk5E'] + chr),
+        })),
+    };
+}
+
+function readRaw(memory: GameMemory, session: Mp3Session): { raw: Mp3Raw; next: Mp3Session } | null {
+    const { cache } = session;
     const overlay = memory.read(at(S.omovl), 4);
     const sys = memory.read(at(S.GwSystem), SYSTEM_BYTES);
     const players = memory.read(at(S.GwPlayer), SIZES.GW_PLAYER * PLAYERS.length);
@@ -464,16 +585,9 @@ function readRaw(
         turn: sys.readInt8(O[`${SYS}.current_turn`]),
         currentPlayer: sys.readInt8(O[`${SYS}.current_player_index`]),
         bankCoins: sys.readInt16BE(O[`${SYS}.bank_coins`]),
-        ...((sys.readUInt8(O[`${SYS}.playMode`]) & PLAY_MODE_STORY) !== 0
-            ? {
-                  story: {
-                      stagesCleared: story.readUInt8(O['GW_STORY.unk0']),
-                      character: story.readUInt8(O['GW_STORY.unk1']),
-                      stageRanks: Array.from({ length: STORY_STAGES }, (_, i) => story.readUInt8(O['GW_STORY.unk3'] + i)),
-                      finalRank: story.readUInt8(O['GW_STORY.unkF']),
-                  },
-              }
-            : {}),
+        playMode: sys.readUInt8(O[`${SYS}.playMode`]),
+        partyStarted: partyStartedAfter(kind, ovlName, session.partyStarted),
+        story: readStory(story),
         players: PLAYERS.map((_, i) => {
             const base = i * SIZES.GW_PLAYER;
             const objPtr = players.readUInt32BE(base + O[`${PL}.player_obj`]);
@@ -516,7 +630,7 @@ function readRaw(
 
     return {
         raw: boardRuntime ? { ...baseRaw, boardRuntime } : baseRaw,
-        nextCache,
+        next: { cache: nextCache, partyStarted: baseRaw.partyStarted },
     };
 }
 
@@ -528,16 +642,17 @@ export const mp3Source: GamePlugin = {
     supportedBuildIds: new Map([['NMVE.0', { region: 'marioparty3-us (decomp, matching sha1)' }]]),
     executableHints: [],
     createSession: memory => {
-        let cache: { locationId: string; runtime: Mp3BoardRuntime } | null = null;
+        /* attached mid-party, the counters wait for the board's own overlay: they can't be told from a stale game's */
+        let session: Mp3Session = { cache: null, partyStarted: false };
         return {
             poll: () => {
-                const res = readRaw(memory, cache);
+                const res = readRaw(memory, session);
                 if (!res) return null;
-                cache = res.nextCache;
+                session = res.next;
                 return mp3State(res.raw, Date.now());
             },
             close: () => {
-                cache = null;
+                session = { cache: null, partyStarted: false };
             },
         };
     },
