@@ -1,10 +1,10 @@
 import type { GamePack, GameState } from '@gameslate/sdk';
 import { CATALOGUE_ITEMS, countId, ITEMS } from './items.js';
 import { PLACES, STAGES } from './places.js';
-import { GAME_ID, HEALTH_MAX, POWER_UP_MAX } from './source.js';
+import { CHARACTERS, GAME_ID, HEALTH_MAX, POWER_UP_MAX } from './source.js';
 
 /*
- * What Castlevania: Legacy of Darkness means to GameSlate: the stage, health, red jewels, the
+ * What Castlevania: Legacy of Darkness means to GameSlate: the stage, the character, health, red jewels, the
  * sub-weapon and its power-up, the clock and the items a TAS named (source.ts, items.ts). Every condition names an id this file declares.
  */
 
@@ -19,6 +19,15 @@ export const SUB_WEAPON_NAMES: Readonly<Record<string, string>> = { '0': 'None',
 
 /* the chip's threshold: a third of the bar */
 const LOW_HEALTH = Math.floor(HEALTH_MAX / 3);
+
+/* play sends the character, its story scenes included; the opening and the menus don't */
+function describeCharacter(state: GameState): string[] {
+    const character = state.counters?.character;
+    if (character === undefined) return [];
+    const name = CHARACTERS[String(character)];
+    if (name === undefined) throw new Error(`character ${character} is none of the four`);
+    return [`playing as ${name}`];
+}
 
 function describeVitals(state: GameState): string {
     const { health, jewels } = state.counters ?? {};
@@ -60,6 +69,7 @@ export const cvlodPack: GamePack = {
     catalogue: {
         items: CATALOGUE_ITEMS,
         counters: [
+            { id: 'character', label: 'Character', display: CHARACTERS },
             { id: 'health', label: 'Health', role: 'health', max: HEALTH_MAX, format: 'percent' },
             { id: 'jewels', label: 'Red jewels' },
             /* the run held only the axe; another sub-weapon shows its id until a run shows it */
@@ -71,7 +81,7 @@ export const cvlodPack: GamePack = {
         ],
         flagSets: [],
         inventoryLayouts: [
-            { kind: 'counters', id: 'vitals', title: 'Vitals', counters: ['health', 'jewels', 'subWeapon', 'powerUp'], hideMissing: true },
+            { kind: 'counters', id: 'vitals', title: 'Vitals', counters: ['character', 'health', 'jewels', 'subWeapon', 'powerUp'], hideMissing: true },
             { kind: 'counters', id: 'clock', title: 'Clock', counters: ['hour', 'minute'], hideMissing: true },
             { kind: 'slotGrid', id: 'items', title: 'Items', columns: 4, slots: ITEMS.map(item => item.id) },
         ],
@@ -101,7 +111,9 @@ export const cvlodPack: GamePack = {
         pinRules: [],
     },
     describeState: state => {
-        if (state.phase !== 'in_stage') return [placeName(state.locationId)];
-        return [placeName(state.locationId), describeVitals(state), describeSubWeapon(state), describeClock(state), describeItems(state)];
+        const place = placeName(state.locationId);
+        if (state.phase !== 'in_stage') return [place, ...describeCharacter(state)];
+        if (state.counters?.character === undefined) throw new Error('a stage has its character read');
+        return [place, ...describeCharacter(state), describeVitals(state), describeSubWeapon(state), describeClock(state), describeItems(state)];
     },
 };

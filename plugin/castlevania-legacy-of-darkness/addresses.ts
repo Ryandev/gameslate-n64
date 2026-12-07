@@ -112,6 +112,20 @@ export const ADDRESSES = {
     hour: 0x801cab20,
     minute: 0x801cab22,
     /*
+     * u16, the character the player plays, read in play (state 3) only: 0 Reinhardt, 1 Carrie, 2
+     * Cornell, 3 Henry (`CHARACTERS` in source.ts). A lead from moisesPC/cvlod_extendedStageSelect's
+     * `save.h` (MIT, `enum_player_character`), then four blind runs of the US ROM in BizHawk 2.9.1
+     * (2026-12-07) loading a save shared on GameFAQs (22810), each taking Normal and pushing the
+     * stick right 0 to 3 times at the player select (Cornell, Reinhardt, Carrie, Henry, cursor on
+     * Cornell): from the pick to the run's end at 7200 it read 2, 0, 1 and 3 (the one-push run's
+     * screenshot at 3240 has the cursor on Reinhardt as it reads 0); the other three runs' intros
+     * at 7200 name Reinhardt, Carrie and Henry and show their models. It is 2 in every play frame of TAS 10360S
+     * (Cornell). Outside play it isn't the character: it takes the loaded file's value at the file
+     * select (3 from frame 2640, state 8) and changes at the pick, and it stays 0 through the
+     * attract demo (state 7), where Cornell plays.
+     */
+    character: 0x801cab34,
+    /*
      * u32, a pointer to the game's state manager: the object (id 1, no parent) whose s32 at
      * `GAME_STATE_MANAGER.state` holds which of the game's states runs. A lead from the LoD
      * recomp's symbol list (fliperama86/cvlod_recomp, GPL-3.0, facts only): its `gamestate_change`
@@ -133,14 +147,16 @@ export const ADDRESSES = {
  * - 5, the opening: the forest chase, the castle, the skeletons on map 0x2B, the story text, the
  *   other characters' stages (maps 0x09 to 0x0C, 0x14, 0x15), and the title art at its end
  *   (attract 2138 to 26100, and from 29400 to the run's end at 40000);
+ * - 6, the title screen with its two-item menu (the save runs of 2026-12-07, frames
+ *   1920 to 2040, after Start skipped the opening);
  * - 7, the attract demo: Cornell on Foggy Lake with the HUD up (attract 26400 to 28800);
- * - 8, the player select (TAS 674);
+ * - 8, the menus before play: the save-data menu, the file select,
+ *   the difficulty and the player select (TAS 674; the save runs from 2160 until play, 3480 to 3720);
  * - 10, the ending's credits (TAS 141000 to 147000);
  * - 12, the Expansion Pak screen (attract 1352 to 2100).
  * Pending (negative) ids showed black or fading frames between those: TAS 157, 309, 434, 788 to
  * 1035 and 149089 (the end card); the attract run at each map change inside the opening (5016, 6055,
- * 6991 ...), 26390 and 29383. 6 (the title screen) was seen only pending (TAS 309); 2, 9 (options)
- * and 11 (game over) were never seen.
+ * 6991 ...), 26390 and 29383. 2, 9 (options) and 11 (game over) were never seen.
  */
 export const GAME_STATE_MANAGER = {
     state: 0x24,

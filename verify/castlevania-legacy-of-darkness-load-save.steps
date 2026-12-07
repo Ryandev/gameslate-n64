@@ -1,0 +1,28 @@
+# Castlevania: Legacy of Darkness (U) (ND4E.0): power-on to the player select with save file 1
+# loaded, Normal taken, the cursor on Cornell. Proven 2026-12-07 on BizHawk 2.9.1 (four runs,
+# `gameslate drive attract <rom> 7200 --every 120 --save <the fixed pak> --steps-file <this>`).
+# The save: a Controller Pak note shared on GameFAQs (22810), kept outside the repo. The shared
+# file's ID blocks (32 bytes at 0x20, 0x60, 0x80 and 0xC0 of the pak) carried the check word 0xFEFD
+# where the console wants 0xFFF2 minus the sum of the block's first 14 u16s (0xFEF1), and the game
+# reported the pak as abnormal; fixing the check words in a scratch copy let it load.
+wait 900f
+# The Expansion Pak screen takes two presses: the first finishes its text, the second moves on
+# (one Start alone did nothing, run 3).
+A             # Expansion Pak screen, first press
+wait 10s
+Start         # second press: on to the opening
+wait 6s
+Start         # skips the opening to the title screen (state 6), the cursor on the first item
+wait 3s
+A             # the title menu's first item
+wait 4s
+A             # the save-data menu's first item
+wait 4s
+A             # file 1
+wait 4s
+A             # difficulty: Normal, under the cursor
+wait 6s
+# The player select (state 8): Cornell, Reinhardt, Carrie, Henry, left to right, the cursor on
+# Cornell. To pick one, append: `Stick Right` and `wait 1s` once per place to the right, then
+# `A`, `wait 4s`, `A` (a confirm, if asked) and a wait for the intro (play, state 3, began
+# 3480-3720 in the runs).

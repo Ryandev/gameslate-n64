@@ -7,7 +7,7 @@ import { locationOf, MAP_MAX } from './places.js';
 /*
  * Castlevania: Legacy of Darkness, US (ROM header ND4E, version 0). Addresses from a TAS replay,
  * each with its evidence (addresses.ts): the game's state (play, the opening, the menus), the
- * stage, health, red jewels, and the player's position and facing in the room he is in.
+ * stage, the character, health, red jewels, and the player's position and facing in the room he is in.
  */
 
 export const GAME_ID = 'castlevania-legacy-of-darkness';
@@ -21,8 +21,8 @@ export const HEALTH_MAX = 10000;
 const GAMEPLAY = 3;
 
 /*
- * What each other state id shows (addresses.ts `GAME_STATE_MANAGER`). 6, 9 and 11 are named by
- * the header alone; 2 has no name, so it throws like any id past these.
+ * What each other state id shows (addresses.ts `GAME_STATE_MANAGER`). 9 and 11 are named by the
+ * header alone; 2 has no name, so it throws like any id past these.
  */
 const SCREENS: ReadonlyMap<number, Extract<GamePhase, 'title' | 'menu' | 'cutscene'>> = new Map([
     [1, 'title'] /* the Konami logos */,
@@ -30,7 +30,7 @@ const SCREENS: ReadonlyMap<number, Extract<GamePhase, 'title' | 'menu' | 'cutsce
     [5, 'cutscene'] /* the opening, the title art at its end included */,
     [6, 'title'] /* the title screen */,
     [7, 'title'] /* the attract demo: the game plays itself */,
-    [8, 'title'] /* the player select */,
+    [8, 'title'] /* the save-data menu, file select, difficulty and player select */,
     [9, 'menu'] /* options */,
     [10, 'cutscene'] /* the ending's credits */,
     [11, 'menu'] /* game over */,
@@ -43,6 +43,9 @@ const SCREENS: ReadonlyMap<number, Extract<GamePhase, 'title' | 'menu' | 'cutsce
  * read; which of 1-3 is which isn't known.
  */
 export const SUB_WEAPON_MAX = 4;
+
+/** The character in play, by the save's id (addresses.ts `character`); each one checked on screen. */
+export const CHARACTERS: Readonly<Record<string, string>> = { '0': 'Reinhardt', '1': 'Carrie', '2': 'Cornell', '3': 'Henry' };
 
 /* the box's corner digit runs 1 to 3; memory holds it less one (addresses.ts `powerUp`) */
 export const POWER_UP_MAX = 3;
@@ -85,6 +88,8 @@ export interface CvlodRaw {
     powerUp: number;
     hour: number;
     minute: number;
+    /* addresses.ts `character`: the character only in play */
+    character: number;
     /* items.ts's rows: how many of each are carried, by item id */
     items: Readonly<Record<string, number>>;
     /* null while the game has no player model (the pointer is 0) */
@@ -160,6 +165,12 @@ function placeOf(gameState: number | null): string {
     return gameState !== null && SCREENS.get(Math.abs(gameState)) === 'cutscene' ? 'scene' : 'menus';
 }
 
+/* the character in play; an id past the four is a wrong read */
+function characterOf(raw: CvlodRaw): number {
+    if (CHARACTERS[String(raw.character)] === undefined) throw new Error(`character ${raw.character} is none of the four`);
+    return raw.character;
+}
+
 /** Raw values in, a GameState out (pure: the tests drive it). */
 export function cvlodState(raw: CvlodRaw, asOf: number): GameState {
     if (raw.gameState !== GAMEPLAY) {
@@ -168,6 +179,8 @@ export function cvlodState(raw: CvlodRaw, asOf: number): GameState {
     }
     const locationId = locationOf(raw.map);
     const scene = locationId === 'scene';
+    /* the character is read in play's story scenes too: each one's intro is on a scene map */
+    const character = characterOf(raw);
     /* a scene sends no vitals, so the bytes it doesn't use aren't checked */
     if (!scene) checkVitals(raw);
     return {
@@ -177,7 +190,7 @@ export function cvlodState(raw: CvlodRaw, asOf: number): GameState {
         position: scene ? null : positionOf(raw),
         objectives: {},
         flags: {},
-        counters: scene ? {} : vitalsOf(raw),
+        counters: scene ? { character } : { character, ...vitalsOf(raw) },
         ...(scene ? {} : { inventory: carried(raw) }),
     };
 }
@@ -215,12 +228,13 @@ function readRaw(memory: GameMemory): CvlodRaw | null {
     const subWeapon = memory.read(BigInt(A.subWeapon), 2);
     const powerUp = memory.read(BigInt(A.powerUp), 1);
     const clock = memory.read(BigInt(A.hour), 4);
+    const character = memory.read(BigInt(A.character), 2);
     const items = memory.read(BigInt(ITEM_READ_START), ITEM_READ_BYTES);
     const gameState = readGameState(memory);
     if (gameState === undefined) return null;
     /* only play has a player: the opening and the demo move models of their own */
     const player = gameState === GAMEPLAY ? readPlayer(memory) : null;
-    if (!map || !currentMap || !health || !jewels || !subWeapon || !powerUp || !clock || !items || player === undefined) return null;
+    if (!map || !currentMap || !health || !jewels || !subWeapon || !powerUp || !clock || !character || !items || player === undefined) return null;
     return {
         gameState,
         map: map.readUInt8(0),
@@ -231,6 +245,7 @@ function readRaw(memory: GameMemory): CvlodRaw | null {
         powerUp: powerUp.readUInt8(0),
         hour: clock.readUInt16BE(0),
         minute: clock.readUInt16BE(A.minute - A.hour),
+        character: character.readUInt16BE(0),
         items: Object.fromEntries(ITEMS.map(item => [item.id, items.readUInt8(item.address - ITEM_READ_START)])),
         player,
     };

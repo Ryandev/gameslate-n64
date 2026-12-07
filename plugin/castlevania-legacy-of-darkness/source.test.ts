@@ -12,8 +12,10 @@ import { console64 } from '../fake-console.js';
 
 const NO_ITEMS: Record<string, number> = Object.fromEntries(ITEMS.map(item => [item.id, 0]));
 const NO_ITEM_COUNTS = Object.fromEntries(ITEMS.map(item => [`${item.id}-count`, 0]));
+/* the save's id for Cornell, whom TAS 10360S plays (addresses.ts `character`) */
+const CORNELL = 2;
 /* the counters every stage sends besides health and jewels, at raw()'s defaults */
-const BASE = { subWeapon: 0, hour: 8, minute: 0, ...NO_ITEM_COUNTS };
+const BASE = { character: CORNELL, subWeapon: 0, hour: 8, minute: 0, ...NO_ITEM_COUNTS };
 
 /* a poll's raw values in a room, with no player model unless given */
 const raw = (over: Partial<CvlodRaw>): CvlodRaw => ({
@@ -26,6 +28,7 @@ const raw = (over: Partial<CvlodRaw>): CvlodRaw => ({
     powerUp: 0,
     hour: 8,
     minute: 0,
+    character: CORNELL,
     items: NO_ITEMS,
     player: null,
     ...over,
@@ -81,7 +84,7 @@ describe('Castlevania: Legacy of Darkness', () => {
         const state = cvlodState(raw({ map: 0x02, items }), 0);
         expect(state.inventory).toEqual(inventory);
         expect(state.counters).toMatchObject(Object.fromEntries(ITEMS.map(item => [`${item.id}-count`, items[item.id]])));
-        expect(cvlodPack.describeState?.(state)?.[4]).toBe(fact);
+        expect(cvlodPack.describeState?.(state)?.[5]).toBe(fact);
     });
 
     it('refuses an item row with no count read', () => {
@@ -107,14 +110,13 @@ describe('Castlevania: Legacy of Darkness', () => {
     ])('reads the clock %s:%s', (hour, minute, fact) => {
         const state = cvlodState(raw({ map: 0x02, hour, minute }), 0);
         expect(state.counters).toMatchObject({ hour, minute });
-        expect(cvlodPack.describeState?.(state)?.[3]).toBe(fact);
+        expect(cvlodPack.describeState?.(state)?.[4]).toBe(fact);
     });
 
     it("skips a story scene's unused bytes, and the power-up digit with no sub-weapon", () => {
-        expect(cvlodState(raw({ map: 0x2d, hour: 0xffff, minute: 0xffff, subWeapon: 0xffff, powerUp: 0xff, health: 0xffff }), 0)).toMatchObject({
-            phase: 'cutscene',
-            counters: {},
-        });
+        expect(cvlodState(raw({ map: 0x2d, hour: 0xffff, minute: 0xffff, subWeapon: 0xffff, powerUp: 0xff, health: 0xffff }), 0)).toEqual(
+            expect.objectContaining({ phase: 'cutscene', counters: { character: CORNELL } }),
+        );
         expect(cvlodState(raw({ subWeapon: 0, powerUp: 3 }), 0).counters).not.toHaveProperty('powerUp');
     });
 
@@ -176,6 +178,7 @@ describe('Castlevania: Legacy of Darkness', () => {
         ['a held item\'s count', 'sun-card-count', /Sun card is carried without a count/],
         ['the power-up digit', 'powerUp', /a sub-weapon has a power-up digit/],
         ['the sub-weapon', 'subWeapon', /a stage has a sub-weapon box/],
+        ['the character', 'character', /a stage has its character read/],
     ])('refuses to describe a stage without %s', (_what, drop, error) => {
         const state = cvlodState(raw({ map: 0x02, subWeapon: 4, items: { ...NO_ITEMS, 'sun-card': 1 } }), 0);
         const counters = Object.fromEntries(Object.entries(state.counters ?? {}).filter(([id]) => id !== drop));
@@ -221,7 +224,7 @@ describe('Castlevania: Legacy of Darkness', () => {
     ])('reads sub-weapon %s at power-up %s as the HUD shows it', (subWeapon, powerUp, counters, fact) => {
         const state = cvlodState(raw({ map: 0x02, subWeapon, powerUp }), 0);
         expect(state.counters).toEqual({ health: 10000, jewels: 0, ...BASE, ...counters });
-        expect(cvlodPack.describeState?.(state)?.[2]).toBe(fact);
+        expect(cvlodPack.describeState?.(state)?.[3]).toBe(fact);
     });
 
     it('names only the sub-weapons the run showed', () => {
@@ -260,12 +263,12 @@ describe('Castlevania: Legacy of Darkness', () => {
         expect(cvlodPack.describeState?.(state)).toEqual(['Menus']);
     });
 
-    it('reads the opening and ending scenes as cutscenes, without vitals', () => {
+    it('reads the opening and ending scenes as cutscenes, with the character but no vitals', () => {
         const state = cvlodState(raw({ map: 0x2d, health: 10000, jewels: 0 }), 0);
         expect(state).toMatchObject({ phase: 'cutscene', locationId: 'scene' });
-        expect(state.counters).toEqual({});
+        expect(state.counters).toEqual({ character: CORNELL });
         expect(state).not.toHaveProperty('inventory');
-        expect(cvlodPack.describeState?.(state)).toEqual(['A story scene']);
+        expect(cvlodPack.describeState?.(state)).toEqual(['A story scene', 'playing as Cornell']);
     });
 
     it('refuses a map id past the last stage, and health over a full bar', () => {
@@ -287,10 +290,11 @@ describe('Castlevania: Legacy of Darkness', () => {
         c.write(A.items + 0x10, 1, 2);
         c.write(A.items + 0x11, 1, 1);
         c.write(A.items + 0x29, 1, 1);
+        c.write(A.character, 2, 1);
         expect(cvlodSource.createSession(c.memory)?.poll()).toMatchObject({
             locationId: 'tower-of-ruins',
             position: null,
-            counters: { health: 6667, jewels: 59, subWeapon: 4, powerUp: 3, hour: 11, minute: 8, 'sun-card-count': 2, 'moon-card-count': 1, 'clocktower-key-b-count': 1 },
+            counters: { character: 1, health: 6667, jewels: 59, subWeapon: 4, powerUp: 3, hour: 11, minute: 8, 'sun-card-count': 2, 'moon-card-count': 1, 'clocktower-key-b-count': 1 },
             inventory: ['sun-card', 'moon-card', 'clocktower-key-b'],
         });
     });
@@ -419,10 +423,49 @@ describe('Castlevania: Legacy of Darkness', () => {
         expect(evaluate(chip.when, cvlodState(raw({ map: 0x03, health, jewels: 0 }), 0))).toBe(shown ? 'met' : 'unmet');
     });
 
+    /* the save runs of 2026-12-07: the player select's pick, read once play starts (addresses.ts `character`) */
+    it.each([
+        [0, 'Reinhardt'],
+        [1, 'Carrie'],
+        [CORNELL, 'Cornell'],
+        [3, 'Henry'],
+    ])('reads character %s in play as %s, on a stage and in its intro scene', (character, name) => {
+        const stage = cvlodState(raw({ map: 0x03, character }), 0);
+        expect(stage.counters).toMatchObject({ character });
+        expect(cvlodPack.describeState?.(stage)?.[1]).toBe(`playing as ${name}`);
+        /* picks 1-3's intros ran in play on the scene map 0x2C */
+        const intro = cvlodState(raw({ map: 0x2c, character }), 0);
+        expect(intro).toMatchObject({ phase: 'cutscene', locationId: 'scene', counters: { character } });
+        expect(cvlodPack.describeState?.(intro)).toEqual(['A story scene', `playing as ${name}`]);
+    });
+
+    it.each([4, 0xffff])('refuses character %s in play, on a stage or in a scene', character => {
+        expect(() => cvlodState(raw({ map: 0x03, character }), 0)).toThrow(/character \d+ is none of the four/);
+        expect(() => cvlodState(raw({ map: 0x2c, character }), 0)).toThrow(/none of the four/);
+    });
+
+    /*
+     * Outside play the byte isn't the character: the file select holds the loaded file's (3 at
+     * frame 2640 of the save runs) and the attract demo 0 while Cornell plays. Not read, not checked.
+     */
+    it.each([PLAYER_SELECT, DEMO, OPENING, -GAMEPLAY, 6])('sends no character in state %s, whatever the byte holds', gameState => {
+        for (const character of [3, 0, 0xffff]) {
+            const state = cvlodState(raw({ gameState, map: 0x00, character }), 0);
+            expect(state.counters).not.toHaveProperty('character');
+            expect(cvlodPack.describeState?.(state)).toHaveLength(1);
+        }
+    });
+
+    it('names each character the runs showed in the Vitals panel', () => {
+        expect(cvlodPack.catalogue.counters.find(c => c.id === 'character')?.display).toEqual({ '0': 'Reinhardt', '1': 'Carrie', '2': 'Cornell', '3': 'Henry' });
+        expect(cvlodPack.catalogue.inventoryLayouts.find(l => l.id === 'vitals')).toMatchObject({ counters: ['character', 'health', 'jewels', 'subWeapon', 'powerUp'] });
+    });
+
     it('describes a stage for the AI', () => {
         const state = cvlodState(raw({ map: 0x03, health: 6667, jewels: 77 }), 0);
         expect(cvlodPack.describeState?.(state)).toEqual([
             'Villa',
+            'playing as Cornell',
             'health 67%, 77 red jewels',
             'no sub-weapon',
             'time of day 08:00',
@@ -551,5 +594,56 @@ describe.runIf(ATTRACT)('the attract run, against its snapshots', () => {
             ['037800', 'cutscene'],
             ['040000', 'cutscene'],
         ]);
+    });
+});
+
+/*
+ * The four save runs of 2026-12-07 (nothing from them is committed): CVLOD_PICK_SNAPSHOTS=<the
+ * `gameslate drive attract` folders, split by the path delimiter, in pick order>. Each loads a save
+ * shared on GameFAQs (22810), takes Normal, and at the player select (Cornell, Reinhardt, Carrie,
+ * Henry, the cursor on Cornell) pushes the stick right 0 to 3 times and presses A: Cornell,
+ * Reinhardt, Carrie, Henry (verify/castlevania-legacy-of-darkness-load-save.steps). Snapshots
+ * every 120 frames to 7200.
+ */
+const PICKS = process.env.CVLOD_PICK_SNAPSHOTS;
+const PICK_SNAPSHOTS = 60;
+/* the save's ids for the characters picked, run by run */
+const PICKED = [CORNELL, 0, 1, 3];
+
+describe.runIf(PICKS)('the save runs, against their snapshots', () => {
+    const runs = (PICKS ?? '').split(path.delimiter);
+
+    it('reads the character picked in every frame of play, and none before', () => {
+        expect(runs).toHaveLength(PICKED.length);
+        runs.forEach((dir, pick) => {
+            const all = snapshots(dir);
+            expect(all, dir).toHaveLength(PICK_SNAPSHOTS);
+            expectManagers(all);
+            const polled = all.map(([frame, ram]) => [frame, stateIn(ram), cvlodSource.createSession(rdramMemory(ram))?.poll()] as const);
+            const inPlay = polled.filter(([, state]) => state === GAMEPLAY);
+            expect(inPlay.length, dir).toBeGreaterThan(0);
+            for (const [frame, , state] of inPlay) expect(state?.counters?.character, `${pick}: ${frame}`).toBe(PICKED[pick]);
+            for (const [frame, gameState, state] of polled.filter(([, s]) => s !== GAMEPLAY))
+                expect([gameState, state?.counters?.character], `${pick}: ${frame}`).toEqual([gameState, undefined]);
+        });
+    });
+
+    it('reads the title screen (6) and the menus before play (8) as the title, and the intros', () => {
+        const at = runs.map(dir => new Map(snapshots(dir).map(([frame, ram]) => [frame, [stateIn(ram), cvlodSource.createSession(rdramMemory(ram))?.poll()] as const])));
+        /* one frame of each, from BizHawk's screenshot (the same in every run up to the pick) */
+        const SCREENS_SEEN: [frame: string, state: number][] = [
+            ['002040', 6] /* the title screen and its menu */,
+            ['002280', 8] /* the save-data menu */,
+        ];
+        for (const run of at)
+            expect(SCREENS_SEEN.map(([frame]) => [frame, run.get(frame)?.[0], run.get(frame)?.[1]?.phase])).toEqual(SCREENS_SEEN.map(([frame, state]) => [frame, state, 'title']));
+        /* Reinhardt's, Carrie's and Henry's intros (7200: the name on screen) run in play on the scene map */
+        for (const run of at.slice(1)) expect(run.get('007200')?.[1]).toMatchObject({ phase: 'cutscene', locationId: 'scene' });
+        /*
+         * Cornell's run: in play from 3480, the camera passes through maps 0x09 to 0x0C with no HUD
+         * and the model still: a scene the game runs in play, which reads as play (README, Limitations).
+         */
+        const cornell = [...(at[0] ?? new Map())].filter(([, [state]]) => state === GAMEPLAY).map(([, [, polled]]) => polled?.locationId);
+        expect(new Set(cornell)).toEqual(new Set(['area-0x09', 'area-0x0a', 'area-0x0b', 'area-0x0c']));
     });
 });
