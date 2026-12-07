@@ -5,7 +5,7 @@ import { ACT_BITS, type Placement } from './level-script.js';
 import { recordsTaken, takenFlag } from './levels.js';
 import { PIN_CATEGORIES, type Sm64PinCategory } from './pin-categories.js';
 import type { Sm64SaveFlag } from './source.js';
-import { areaStars, givenStars, type GivenStar } from './star-givers.js';
+import { areaStars, givenStars, type GivenStar, type StarHomes } from './star-givers.js';
 import { actStarTitle, cannonFlag, CASTLE_STARS, castleStarFlag, starFlag, type Sm64Course } from './stars.js';
 
 /*
@@ -53,6 +53,8 @@ export interface PinPlace {
     room: number;
     /** the course's act names, read from the player's ROM (act-names.ts); none off the main courses */
     actNames: readonly string[];
+    /** where the givers' stars appear, read from the player's ROM (star-givers.ts readStarHomes) */
+    homes: StarHomes;
 }
 
 type Source = keyof AreaPlacements;
@@ -97,8 +99,8 @@ const givenKind = (given: GivenStar): PinKind => ({
 });
 
 /** What a placed object is as pins: one, none, or the stars it gives. */
-function kindsOf(p: Placement): readonly PinKind[] {
-    const given = givenStars(p);
+function kindsOf(p: Placement, homes: StarHomes): readonly PinKind[] {
+    const given = givenStars(p, homes);
     if (given) return given.map(givenKind);
     const kind = kindOf(p);
     return kind ? [kind] : [];
@@ -312,7 +314,7 @@ export function areaPins(placements: AreaPlacements, place: PinPlace): MapLandma
     const given: PendingPin[] = [];
     for (const source of ['specials', 'macros', 'objects'] as const satisfies readonly Source[]) {
         for (const p of placements[source]) {
-            for (const kind of kindsOf(p)) {
+            for (const kind of kindsOf(p, place.homes)) {
                 const [x, y, z] = kind.at ?? p.position;
                 const pair = kind.category === PIN_CATEGORIES.starDoors && pins.find(d => d.label === kind.label && Math.hypot(d.world[0] - x, d.world[2] - z) < DOOR_PAIR_DISTANCE);
                 if (pair) {
@@ -327,6 +329,6 @@ export function areaPins(placements: AreaPlacements, place: PinPlace): MapLandma
         }
     }
     for (const pin of given) push(pin);
-    for (const star of areaStars(place.room)) push({ kind: givenKind(star), world: star.at, collectedBy: undefined, hiddenWhen: undefined });
+    for (const star of areaStars(place.room, place.homes)) push({ kind: givenKind(star), world: star.at, collectedBy: undefined, hiddenWhen: undefined });
     return pins;
 }

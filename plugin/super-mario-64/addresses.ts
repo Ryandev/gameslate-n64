@@ -3,6 +3,7 @@
  * gameslate-plugin addresses sm64-addresses.json:
  * - symbols from build/us/sm64.us.map, build/us/bin/segment2.elf.map;
  * - offsets, sizes and constants from a probe of ultra64.h, types.h, sm64.h, course_table.h, game/area.h, game/level_update.h, game/save_file.h, game/camera.h, level_table.h, object_fields.h, object_constants.h, game/object_list_processor.h, game/memory.h, macro_presets.h, dialog_ids.h,
+ *   with struct KoopaTheQuickProperties lifted from src/game/behaviors/koopa.inc.c,
  *   compiled by clang-18 --target=mips-unknown-linux-gnu -mabi=32 -fno-pic -std=gnu89 -D_LANGUAGE_C -D_MIPS_SZLONG=32 -DVERSION_US=1 -DF3D_OLD=1 -D_FINALROM=1 -DTARGET_N64=1 -DNON_MATCHING=1 -DAVOID_UB=1 -ffreestanding -nostdinc -isystem /usr/lib/llvm-18/lib/clang/18/include -Wno-everything.
  * Generated: rerun `gameslate-plugin addresses` rather than editing.
  */
@@ -140,6 +141,30 @@ export const SYMBOLS = {
     bhvJetStreamRingSpawner: 0x13003738,
     bhvUkikiCage: 0x13000f48,
     seg2_act_name_table: 0x201192c,
+    spawn_default_star: 0x802f2b88,
+    cur_obj_spawn_star_at_y_offset: 0x802a5588,
+    king_bobomb_act_7: 0x802a7a60,
+    whomp_die: 0x802c7858,
+    bhv_unagi_subobject_loop: 0x8030aabc,
+    bhv_treasure_chest_jrb_loop: 0x802f8208,
+    bhv_treasure_chest_ddd_loop: 0x802f83a4,
+    tuxies_mother_act_1: 0x802bef8c,
+    bhv_racing_penguin_init: 0x803118e4,
+    bhv_snowmans_head_loop: 0x802f1370,
+    bhv_ccm_touched_star_spawn_loop: 0x802b2340,
+    bhv_boo_loop: 0x802c4824,
+    mr_i_act_3: 0x802a5d4c,
+    bully_act_level_death: 0x802eb8b0,
+    big_bully_spawn_star: 0x802ebc88,
+    bhv_klepto_update: 0x8031129c,
+    bhv_horizontal_grindel_update: 0x8030e16c,
+    bhv_jet_stream_ring_spawner_loop: 0x802ec908,
+    bhv_manta_ray_loop: 0x802f7264,
+    bhv_ukiki_cage_star_loop: 0x802ae908,
+    bhv_fire_piranha_plant_init: 0x8030cddc,
+    wiggler_update_segments: 0x803016e0,
+    pss_end_slide: 0x80250778,
+    sKoopaTheQuickProperties: 0x80332860,
 } as const;
 
 export const OFFSETS = {
@@ -177,6 +202,7 @@ export const OFFSETS = {
     "struct SpawnInfo.behaviorArg": 0x10,
     "struct SpawnInfo.behaviorScript": 0x14,
     "struct SpawnInfo.next": 0x1c,
+    "struct KoopaTheQuickProperties.starPos": 0x8,
 } as const;
 
 export const SIZES = {
@@ -187,6 +213,7 @@ export const SIZES = {
     "struct Object": 0x260,
     "struct Area": 0x3c,
     "struct SpawnInfo": 0x20,
+    "struct KoopaTheQuickProperties": 0x10,
 } as const;
 
 export const CONSTANTS = {
@@ -279,4 +306,7 @@ export const CONSTANTS = {
     DIALOG_076: 76,
     DIALOG_082: 82,
     DIALOG_083: 83,
+    KOOPA_BP_KOOPA_THE_QUICK_BASE: 2,
+    KOOPA_THE_QUICK_BOB_INDEX: 0,
+    KOOPA_THE_QUICK_THI_INDEX: 1,
 } as const;

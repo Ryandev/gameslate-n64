@@ -11,6 +11,7 @@ import { areaPins } from './pins.js';
 import { lookOf, objectsLook, staticObjects } from './display-lists.js';
 import { actStarLabels, courseByNum } from './stars.js';
 import { readActNames } from './act-names.js';
+import { readStarHomes, type StarHomes } from './star-givers.js';
 import { CONSTANTS as C } from './addresses.js';
 import { roomOf } from './levels.js';
 
@@ -44,7 +45,7 @@ export function sm64Extractor(): AssetExtractor {
         file: InputFile;
         rom: Rom;
         /* read when a place is first built: the star names need none */
-        tables: { levels: ReturnType<typeof levelScripts>; presets: ReturnType<typeof findSpecialPresets>; macros: ReturnType<typeof findMacroPresets> } | null;
+        tables: { levels: ReturnType<typeof levelScripts>; presets: ReturnType<typeof findSpecialPresets>; macros: ReturnType<typeof findMacroPresets>; homes: StarHomes } | null;
         /* read when a main course or the star names are first built: the castle's places need none */
         actNames: string[][] | null;
     } | null = null;
@@ -57,7 +58,7 @@ export function sm64Extractor(): AssetExtractor {
     const tablesOf = (loaded: NonNullable<typeof cached>) => {
         if (!loaded.tables) {
             const presets = findSpecialPresets(loaded.rom);
-            loaded.tables = { levels: levelScripts(loaded.rom, LEVEL_NUMS), presets, macros: findMacroPresets(loaded.rom, presets) };
+            loaded.tables = { levels: levelScripts(loaded.rom, LEVEL_NUMS), presets, macros: findMacroPresets(loaded.rom, presets), homes: readStarHomes(loaded.rom) };
         }
         return loaded.tables;
     };
@@ -84,7 +85,7 @@ export function sm64Extractor(): AssetExtractor {
             if (levels.length === 0) throw new Error(`no Super Mario 64 place ${id}`);
             const loaded = romOf(inputs);
             const { rom } = loaded;
-            const { levels: scripts, presets, macros } = tablesOf(loaded);
+            const { levels: scripts, presets, macros, homes } = tablesOf(loaded);
             const courseActNames = (course: number): readonly string[] => {
                 if (course < C.COURSE_MIN || course > C.COURSE_STAGES_MAX) return [];
                 const names = actNamesOf(loaded)[course - 1];
@@ -112,7 +113,7 @@ export function sm64Extractor(): AssetExtractor {
                         surfaces: [...surfaces, ...solidObjectSurfaces(solids, data.segments)],
                         regions,
                         start: data.start?.area === a.index ? [data.start.x, data.start.y, data.start.z] : null,
-                        pins: areaPins(placed, { course: courseByNum(level.course), room: roomOf(level.num, a.index), actNames: courseActNames(level.course) }),
+                        pins: areaPins(placed, { course: courseByNum(level.course), room: roomOf(level.num, a.index), actNames: courseActNames(level.course), homes }),
                         look: [...lookOf(data.segments, a.geo).triangles, ...objectsLook([...staticObjects(placements), ...solids], data.models, data.segments).triangles],
                     };
                 });

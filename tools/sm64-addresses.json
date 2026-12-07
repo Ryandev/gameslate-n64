@@ -21,6 +21,14 @@
     "macro_presets.h",
     "dialog_ids.h"
   ],
+  "sourceTypes": [
+    {
+      "file": "src/game/behaviors/koopa.inc.c",
+      "types": [
+        "struct KoopaTheQuickProperties"
+      ]
+    }
+  ],
   "stubHeaders": [],
   "clang": {
     "args": [
@@ -181,8 +189,39 @@
     "bhvEyerokBoss",
     "bhvJetStreamRingSpawner",
     "bhvUkikiCage",
-    "seg2_act_name_table"
+    "seg2_act_name_table",
+    "spawn_default_star",
+    "cur_obj_spawn_star_at_y_offset",
+    "king_bobomb_act_7",
+    "whomp_die",
+    "bhv_unagi_subobject_loop",
+    "bhv_treasure_chest_jrb_loop",
+    "bhv_treasure_chest_ddd_loop",
+    "tuxies_mother_act_1",
+    "bhv_racing_penguin_init",
+    "bhv_snowmans_head_loop",
+    "bhv_ccm_touched_star_spawn_loop",
+    "bhv_boo_loop",
+    "mr_i_act_3",
+    "bully_act_level_death",
+    "big_bully_spawn_star",
+    "bhv_klepto_update",
+    "bhv_horizontal_grindel_update",
+    "bhv_jet_stream_ring_spawner_loop",
+    "bhv_manta_ray_loop",
+    "bhv_ukiki_cage_star_loop",
+    "bhv_fire_piranha_plant_init",
+    "wiggler_update_segments",
+    "pss_end_slide"
   ],
+  "statics": {
+    "sKoopaTheQuickProperties": {
+      "object": "build/us/src/game/obj_behaviors_2.o",
+      "section": ".data",
+      "offset": "0x20",
+      "evidence": "the race-won star in obj_behaviors_2.o (koopa.inc.c, after obj_begin_race): lui/addiu t9, .data+0x20, indexed by oKoopaTheQuickRaceIndex << 4"
+    }
+  },
   "offsets": [
     "struct MarioState.action",
     "struct MarioState.flags",
@@ -217,7 +256,8 @@
     "struct SpawnInfo.startPos",
     "struct SpawnInfo.behaviorArg",
     "struct SpawnInfo.behaviorScript",
-    "struct SpawnInfo.next"
+    "struct SpawnInfo.next",
+    "struct KoopaTheQuickProperties.starPos"
   ],
   "sizes": [
     "struct MarioState",
@@ -226,7 +266,8 @@
     "struct SaveBuffer",
     "struct Object",
     "struct Area",
-    "struct SpawnInfo"
+    "struct SpawnInfo",
+    "struct KoopaTheQuickProperties"
   ],
   "constants": {
     "COURSE_NONE": "COURSE_NONE",
@@ -317,12 +358,16 @@
     "MIPS_BP_50_STARS": "MIPS_BP_50_STARS",
     "DIALOG_076": "DIALOG_076",
     "DIALOG_082": "DIALOG_082",
-    "DIALOG_083": "DIALOG_083"
+    "DIALOG_083": "DIALOG_083",
+    "KOOPA_BP_KOOPA_THE_QUICK_BASE": "KOOPA_BP_KOOPA_THE_QUICK_BASE",
+    "KOOPA_THE_QUICK_BOB_INDEX": "KOOPA_THE_QUICK_BOB_INDEX",
+    "KOOPA_THE_QUICK_THI_INDEX": "KOOPA_THE_QUICK_THI_INDEX"
   },
   "expectSizes": {
     "struct HudDisplay": "0xE",
     "struct SaveFile": "0x38",
     "struct Object": "0x260",
-    "struct SpawnInfo": "0x20"
+    "struct SpawnInfo": "0x20",
+    "struct KoopaTheQuickProperties": "0x10"
   }
 }

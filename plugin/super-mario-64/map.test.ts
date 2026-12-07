@@ -12,7 +12,7 @@ import { placeToLocation } from './map.js';
 import { lookOf, objectsLook, staticObjects } from './display-lists.js';
 import { areaPlacements, macroPlacements, solidObjectOf, solidObjects, solidObjectSurfaces, specialPlacements, SINE_TABLE } from './objects.js';
 import { areaPins } from './pins.js';
-import { areaStars, givenStars } from './star-givers.js';
+import { areaStars, givenStars, readStarHomes } from './star-givers.js';
 import { TAKEN_PRESETS } from './source.js';
 import { findMacroPresets, findSpecialPresets } from './special-presets.js';
 import { cannonFlag, CASTLE_STARS, courseByNum, SM64_COURSES } from './stars.js';
@@ -1270,6 +1270,7 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         const scripts = levelScripts(rom, WANTED);
         /* the names themselves come from the ROM and aren't checked: only where the census needs some */
         const actNames = ['', '', '', '', '', ''];
+        const homes = readStarHomes(rom);
         const overNothing: string[] = [];
         let pins = 0;
         /* every macro entry whose object records being taken, by its params as spawn_macro_objects
@@ -1300,7 +1301,7 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
                 const floor = staticFloorFinder(collision.surfaces);
                 const surfaces = [...collision.surfaces, ...solidObjectSurfaces(solidObjects([...placed.specials, ...placed.macros, ...placed.objects], data.segments, floor), data.segments)];
                 const floors = surfaces.filter(f => f.kind === 'floor' && !UNDRAWN_TYPES.has(f.type));
-                for (const pin of areaPins(placed, { course: courseByNum(l.course), room: roomOf(l.num, a.index), actNames })) {
+                for (const pin of areaPins(placed, { course: courseByNum(l.course), room: roomOf(l.num, a.index), actNames, homes })) {
                     pins++;
                     const [x, , z] = pin.world;
                     if (!floors.some(f => inPlan(f.corners, x, z))) overNothing.push(`${l.key} ${a.index} ${pin.id}`);
@@ -1373,6 +1374,7 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         const presets = findSpecialPresets(rom);
         const macros = findMacroPresets(rom, presets);
         const scripts = levelScripts(rom, WANTED);
+        const homes = readStarHomes(rom);
         const byCourse: Record<string, Set<number>> = {};
         const misplaced: string[] = [];
         let piranhas = 0;
@@ -1386,8 +1388,8 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
                 const surfaces = [...collision.surfaces, ...solidObjectSurfaces(solidObjects(placements, data.segments, staticFloorFinder(collision.surfaces)), data.segments)];
                 const floorAt = staticFloorFinder(surfaces);
                 const given = [
-                    ...placements.flatMap(p => (givenStars(p) ?? []).map(g => ({ ...g, at: g.at ?? p.position, fromPiranha: p.behaviour === S.bhvFirePiranhaPlant }))),
-                    ...areaStars(roomOf(l.num, a.index)).map(g => ({ ...g, fromPiranha: false })),
+                    ...placements.flatMap(p => (givenStars(p, homes) ?? []).map(g => ({ ...g, at: g.at ?? p.position, fromPiranha: p.behaviour === S.bhvFirePiranhaPlant }))),
+                    ...areaStars(roomOf(l.num, a.index), homes).map(g => ({ ...g, fromPiranha: false })),
                 ];
                 for (const g of given) {
                     const slug = g.castle ? 'castle' : (courseByNum(l.course)?.slug ?? `level ${l.num}`);
