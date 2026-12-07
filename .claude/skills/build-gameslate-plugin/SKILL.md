@@ -2076,8 +2076,8 @@ the plugin repos) in the same change as the fix. The next game should not have t
   one `switch` on the touched object's type (a jump table of 25 cases) says what every pickup
   changes and its limit (`slti at, t3, 200` for the gems that grow the health bar, which the
   README had credited to hearts). The replay confirmed it (the bar grew exactly where the gem count
-  wrapped past 200). The code is loaded linearly from ROM 0x1000, so a gated test can assert each
-  quoted instruction word in the player's ROM. State a threshold table as the rule it encodes ("gold
+  wrapped past 200). The code is loaded linearly from ROM 0x1000, so a gated test can decode each
+  quoted instruction in the player's ROM (see "by what it does", below). State a threshold table as the rule it encodes ("gold
   needs every stage at 5": the first threshold is the stage count × 5) and leave its other values
   out: they are gameplay values (gameslate-n64, 2026-12-07).
 - **Name a save bit by the object that sets it, not by when it rose.** Bomberman Hero's gold bombs
