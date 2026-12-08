@@ -8,7 +8,8 @@
     "main_variables.h",
     "unknown_structs.h",
     "game_status.h",
-    "dimension.h"
+    "dimension.h",
+    "selection.h"
   ],
   "clang": {
     "args": [
@@ -42,7 +43,7 @@
     "gWorld",
     "gTheGame",
     "gGameStatus",
-    "geTypeMenu"
+    "gSelection"
   ],
   "offsets": [
     "Game.tetrisWell",
@@ -58,7 +59,9 @@
     "tetWell.score",
     "tetWell.menu",
     "tetWell.state",
-    "state_t.currLevel"
+    "state_t.currLevel",
+    "tetWell.extra",
+    "extra_t.win"
   ],
   "sizes": [
     "tetWell",
@@ -91,6 +94,19 @@
     "GMAIN_395": "GMAIN_395",
     "GAME_STATUS_FLAG_80": "GAME_STATUS_FLAG_80",
     "DIMENSION_2D": "DIMENSION_2D",
-    "DIMENSION_3D": "DIMENSION_3D"
+    "DIMENSION_3D": "DIMENSION_3D",
+    "SELECTION_64": "SELECTION_64",
+    "SELECTION_6E": "SELECTION_6E",
+    "SELECTION_78": "SELECTION_78",
+    "SELECTION_82": "SELECTION_82",
+    "SELECTION_8C": "SELECTION_8C",
+    "SELECTION_96": "SELECTION_96",
+    "SELECTION_A0": "SELECTION_A0",
+    "SELECTION_AA": "SELECTION_AA",
+    "SELECTION_B4": "SELECTION_B4",
+    "SELECTION_BE": "SELECTION_BE",
+    "SELECTION_C8": "SELECTION_C8",
+    "WIN_RECORD_ONE": "GAME_STATUS_SET_WIN_RECORD(1)",
+    "WIN_RECORD_MAX": "GAME_STATUS_GET_WIN_RECORD(0xF00)"
   }
 }

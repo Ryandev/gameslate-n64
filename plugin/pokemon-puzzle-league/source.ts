@@ -1,14 +1,13 @@
-import type { GameState } from '@gameslate/sdk';
+import type { Bytes, GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
-import { MODES, type PplMode } from './places.js';
 
 /*
  * Pokémon Puzzle League, US (ROM header NPNE, version 0), the ROM the puzzleleague64 decomp
  * builds. Every address, offset and constant comes from tools/ppl-addresses.json through
  * `gameslate-plugin addresses`. The phase comes from `gMain`, the state pon_main's loop switches
- * on (src/main/boot_main.c); the mode from `geTypeMenu` (places.ts); the numbers from player 1's
- * well, `gTheGame.tetrisWell[0]`, and the game clock, as the HUD draws them (src/main/text.c).
+ * on (src/main/boot_main.c); the mode from `gSelection` (places.ts); the numbers from the wells,
+ * `gTheGame.tetrisWell[0]` and `[1]`, and the game clock, as the HUD draws them (src/main/text.c).
  */
 
 export const GAME_ID = 'pokemon-puzzle-league';
@@ -18,26 +17,34 @@ const GMAIN_LAST_END = C.GMAIN_395 + 1;
 const MINUTES_MAX = 59;
 /* UpdateNextLevel caps the speed level at 0x63 (src/main/update.c) */
 const SPEED_LEVEL_MAX = 99;
-/* the 4-player menus (MT_4P) are the most players a game holds */
-const PLAYERS_MAX = 4;
+/* the launcher, the rules and the practice pages set totalPlayer to 1 or 2 (Game holds GAME_BUFFER_LEN wells) */
+const PLAYERS_MAX = C.GAME_BUFFER_LEN;
+
+/** One player's well, `gTheGame.tetrisWell[i]`. */
+export interface PplWell {
+    score: number;
+    /** state.currLevel */
+    speedLevel: number;
+    /** the well's own menu (tetWell.menu), which the round and the HUD read: its game, stage and speed mean something per mode */
+    game: number;
+    stage: number;
+    speed: number;
+    /** extra.win: the rounds this player has won in the match */
+    roundsWon: number;
+}
 
 /** What one poll reads. */
 export interface PplRaw {
     main: number;
     status: number;
-    typeMenu: number;
+    selection: number;
     totalPlayer: number;
     dimension: number;
     hour: number;
     minute: number;
     second: number;
-    /** player 1's well's own menu (tetWell.menu), which the HUD draws Line Clear's "stage-step" from */
-    wellGame: number;
-    stage: number;
-    stageStep: number;
-    /** gTheGame.tetrisWell[0] */
-    score: number;
-    speedLevel: number;
+    /** player 1's well, then player 2's (or the computer's) */
+    wells: readonly [PplWell, PplWell];
 }
 
 type Screen = 'boot' | 'title' | 'menu' | 'cutscene' | 'play' | 'paused' | 'round-over';
@@ -50,9 +57,6 @@ const PLAY: readonly number[] = [C.GMAIN_384, C.GMAIN_387, C.GMAIN_MIMIC, C.GMAI
 const DEMOS: readonly number[] = [C.GMAIN_TUTORIAL, C.GMAIN_MIMIC, C.GMAIN_384, C.GMAIN_387];
 /* the HUD leaves Line Clear's stage off when the well's menu.game is 5 (text.c, SELECTION_AA) */
 const LINE_CLEAR_STAGELESS_GAME = 5;
-/* How to Play is Professor Oak's lesson: GMAIN_TUTORIAL, and GMAIN_38E or a results value as it draws */
-const HOW_TO_PLAY_FIRST = 40;
-const HOW_TO_PLAY_LAST = 41;
 
 const isRoundOver = (main: number) => main >= C.GMAIN_38E && main <= GMAIN_LAST_END;
 
@@ -74,29 +78,111 @@ function screenOf(main: number, status: number): Screen {
     throw new Error(`Puzzle League gMain 0x${main.toString(16)} is not a value the game sets: the read is wrong`);
 }
 
-export function getMode(typeMenu: number): PplMode {
-    const mode = MODES.find(m => typeMenu >= m.first && typeMenu <= m.last);
-    if (!mode) throw new Error(`Puzzle League geTypeMenu ${typeMenu} names no mode, in play`);
+/* every gSelection the launcher sets but Endless's (places.ts) */
+const SELECTION_MODES: ReadonlyMap<number, string> = new Map([
+    [C.SELECTION_BE, 'time-attack'],
+    [C.SELECTION_96, 'vs'],
+    [C.SELECTION_AA, 'line-clear'],
+    [C.SELECTION_82, 'puzzle'],
+    [C.SELECTION_78, 'puzzle'],
+    [C.SELECTION_A0, '2p-vs'],
+    [C.SELECTION_C8, '2p-time-attack'],
+    [C.SELECTION_B4, '2p-line-clear'],
+    [C.SELECTION_64, 'how-to-play'],
+    [C.SELECTION_6E, 'practice'],
+]);
+/* the launcher starts Practice's endless page at 0x8C with menu.game 0, which InitGameStateVar
+ * marks as practice; Endless always has a difficulty (1-3) */
+const PRACTICE_GAME = 0;
+
+/** The mode being played, from gSelection and player 1's menu.game. */
+export function getMode(selection: number, game: number): string {
+    if (selection === C.SELECTION_8C) return game === PRACTICE_GAME ? 'practice' : 'endless';
+    const mode = SELECTION_MODES.get(selection);
+    if (!mode) throw new Error(`Puzzle League gSelection ${selection} names no mode, in play`);
     return mode;
 }
 
-function checkRound(raw: PplRaw): void {
+/*
+ * The difficulty, as the well's menu.game: in Endless and Time Attack 1-3, from the level
+ * screen's three difficulty cursors (the launcher), which InitGameStateVar indexes the round's
+ * start values by; in 1P VS 1-5, one per kPLAYER1V_k* progress byte the launcher reads the next
+ * opponent from (player_t.h: kEASY, kNORMAL, kHARD, kSHARD, kULTRA).
+ */
+export const DIFFICULTIES: Readonly<Record<number, string>> = { 1: 'Easy', 2: 'Normal', 3: 'Hard', 4: 'Super Hard', 5: 'Ultra' };
+const DIFFICULTY_COUNTS: Readonly<Record<string, number>> = { endless: 3, 'time-attack': 3, vs: 5 };
+/* story.c lets the stage pick reach 16 opponents at most (on the two hardest) */
+const OPPONENTS_MAX = 16;
+/* end.c caps the 2-player match tally at 99 */
+const MATCHES_MAX = 99;
+/* the modes with an opponent's well: the launcher sets totalPlayer 2 for each */
+const TWO_WELL_MODES: readonly string[] = ['vs', '2p-vs', '2p-time-attack', '2p-line-clear'];
+/* the 2-player HUD draws each player's level from menu.speed, not the well's currLevel (text.c,
+ * SELECTION_A0, B4 and C8; seen in the VS demo: LEVEL 5-5 while currLevel read 18) */
+const LEVEL_MODES: readonly string[] = ['2p-vs', '2p-time-attack', '2p-line-clear'];
+/* the HUD draws each player's match wins in 2-player VS and Line Clear (text.c, SELECTION_A0 and B4) */
+const MATCH_TALLY_MODES: readonly string[] = ['2p-vs', '2p-line-clear'];
+
+function checkRound(raw: PplRaw, mode: string): void {
+    const [p1] = raw.wells;
     if (raw.totalPlayer < 1 || raw.totalPlayer > PLAYERS_MAX) throw new Error(`Puzzle League totalPlayer ${raw.totalPlayer} is out of range`);
     if (raw.dimension !== C.DIMENSION_2D && raw.dimension !== C.DIMENSION_3D) throw new Error(`Puzzle League dimension ${raw.dimension} is neither 2D nor 3D`);
     if (raw.hour < 0) throw new Error(`Puzzle League clock hour ${raw.hour} is negative`);
-    if (raw.score < 0) throw new Error(`Puzzle League score ${raw.score} is negative`);
+    if (p1.score < 0) throw new Error(`Puzzle League score ${p1.score} is negative`);
     if (raw.minute < 0 || raw.minute > MINUTES_MAX || raw.second < 0 || raw.second > MINUTES_MAX)
         throw new Error(`Puzzle League clock ${raw.minute}:${raw.second} is not a time`);
-    if (raw.speedLevel < 1 || raw.speedLevel > SPEED_LEVEL_MAX) throw new Error(`Puzzle League speed level ${raw.speedLevel} is out of range`);
+    if (!TWO_WELL_MODES.includes(mode) && (p1.speedLevel < 1 || p1.speedLevel > SPEED_LEVEL_MAX)) throw new Error(`Puzzle League speed level ${p1.speedLevel} is out of range`);
 }
 
-function roundCounters(raw: PplRaw, mode: PplMode): Record<string, number> {
+function difficultyOf(mode: string, game: number): Record<string, number> {
+    const count = DIFFICULTY_COUNTS[mode];
+    if (count === undefined) return {};
+    if (game < 1 || game > count) throw new Error(`Puzzle League ${mode} difficulty (menu.game) ${game} is not 1-${count}`);
+    return { difficulty: game };
+}
+
+/* gGameStatus's win record (GAME_STATUS_GET_WIN_RECORD): the rounds that win a match (end.c) */
+const roundsToWinOf = (status: number) => Math.floor((status & (C.WIN_RECORD_MAX * C.WIN_RECORD_ONE)) / C.WIN_RECORD_ONE);
+
+function matchCounters(raw: PplRaw, mode: string): Record<string, number> {
+    if (!TWO_WELL_MODES.includes(mode)) return {};
+    const [p1, p2] = raw.wells;
+    if (raw.totalPlayer !== 2) throw new Error(`Puzzle League ${mode} has ${raw.totalPlayer} players, not 2`);
+    const roundsToWin = roundsToWinOf(raw.status);
+    if (roundsToWin < 1) throw new Error(`Puzzle League ${mode} needs ${roundsToWin} rounds to win`);
+    for (const won of [p1.roundsWon, p2.roundsWon])
+        if (won < 0 || won > roundsToWin) throw new Error(`Puzzle League rounds won ${won} is not 0-${roundsToWin}`);
+    const tally: Record<string, number> = MATCH_TALLY_MODES.includes(mode) ? { matchesWon: p1.game, p2MatchesWon: p2.game } : {};
+    for (const won of Object.values(tally)) if (won < 0 || won > MATCHES_MAX) throw new Error(`Puzzle League matches won ${won} is not 0-${MATCHES_MAX}`);
+    if (mode === 'vs' && (p1.stage < 1 || p1.stage > OPPONENTS_MAX)) throw new Error(`Puzzle League 1P VS opponent ${p1.stage} is not 1-${OPPONENTS_MAX}`);
+    if (p2.score < 0) throw new Error(`Puzzle League player 2's score ${p2.score} is negative`);
+    const levels: Record<string, number> = LEVEL_MODES.includes(mode) ? { level: p1.speed, p2Level: p2.speed } : {};
+    for (const level of Object.values(levels))
+        if (level < 1 || level > SPEED_LEVEL_MAX) throw new Error(`Puzzle League ${mode} level ${level} is out of range`);
     return {
-        score: raw.score,
-        speedLevel: raw.speedLevel,
+        ...levels,
+        roundsWon: p1.roundsWon,
+        p2RoundsWon: p2.roundsWon,
+        roundsToWin,
+        ...tally,
+        /* 1P VS fights the trainers in order: the well's menu.stage is the one being fought (end.c moves gTheGame's copy on after a win) */
+        ...(mode === 'vs' ? { opponent: p1.stage } : {}),
+        /* the HUD draws both scores only in 2-player Time Attack (text.c, SELECTION_C8) */
+        ...(mode === '2p-time-attack' ? { p2Score: p2.score } : {}),
+    };
+}
+
+function roundCounters(raw: PplRaw, mode: string): Record<string, number> {
+    const [p1] = raw.wells;
+    return {
+        score: p1.score,
+        /* against an opponent the HUD draws no speed level: the 2-player modes show each level instead */
+        ...(TWO_WELL_MODES.includes(mode) ? {} : { speedLevel: p1.speedLevel }),
         timeSec: raw.hour * 3600 + raw.minute * 60 + raw.second,
         players: raw.totalPlayer,
-        ...(mode.slug === 'line-clear' && raw.wellGame !== LINE_CLEAR_STAGELESS_GAME ? { stage: raw.stage, stageStep: raw.stageStep } : {}),
+        ...(mode === 'line-clear' && p1.game !== LINE_CLEAR_STAGELESS_GAME ? { stage: p1.stage, stageStep: p1.speed } : {}),
+        ...difficultyOf(mode, p1.game),
+        ...matchCounters(raw, mode),
     };
 }
 
@@ -115,13 +201,13 @@ export function pplState(raw: PplRaw, asOf: number): GameState | null {
     if (screen === 'boot') return null;
     const base = { phase: PHASES[screen], provenance: { source: 'ram' as const, asOf }, position: null, objectives: {} };
     if (screen === 'title' || screen === 'menu' || screen === 'cutscene') return { ...base, locationId: 'menus', flags: {}, counters: {} };
-    if (raw.typeMenu >= HOW_TO_PLAY_FIRST && raw.typeMenu <= HOW_TO_PLAY_LAST)
-        return { ...base, phase: 'cutscene', locationId: 'how-to-play', flags: {}, counters: {} };
-    checkRound(raw);
-    const mode = getMode(raw.typeMenu);
+    const mode = getMode(raw.selection, raw.wells[0].game);
+    /* How to Play is Professor Oak's lesson: GMAIN_TUTORIAL, and round or results values as its screens draw */
+    if (mode === 'how-to-play') return { ...base, phase: 'cutscene', locationId: mode, flags: {}, counters: {} };
+    checkRound(raw, mode);
     return {
         ...base,
-        locationId: mode.slug,
+        locationId: mode,
         variant: raw.dimension === C.DIMENSION_3D ? '3d' : '2d',
         flags: { roundOver: screen === 'round-over' },
         counters: roundCounters(raw, mode),
@@ -130,28 +216,35 @@ export function pplState(raw: PplRaw, asOf: number): GameState | null {
 
 const at = (address: number) => BigInt(address);
 
+function readWell(game: Bytes, index: number): PplWell {
+    const well = O['Game.tetrisWell'] + index * SIZES.tetWell;
+    const menu = well + O['tetWell.menu'];
+    return {
+        score: game.readInt32BE(well + O['tetWell.score']),
+        speedLevel: game.readInt32BE(well + O['tetWell.state'] + O['state_t.currLevel']),
+        game: game.readInt32BE(menu + O['menu_t.game']),
+        stage: game.readInt32BE(menu + O['menu_t.stage']),
+        speed: game.readInt32BE(menu + O['menu_t.speed']),
+        roundsWon: game.readInt32BE(well + O['tetWell.extra'] + O['extra_t.win']),
+    };
+}
+
 function readRaw(memory: GameMemory): PplRaw | null {
     const main = memory.read(at(S.gMain), 4);
     const status = memory.read(at(S.gGameStatus), 4);
-    const type = memory.read(at(S.geTypeMenu), 4);
+    const selection = memory.read(at(S.gSelection), 4);
     const game = memory.read(at(S.gTheGame), SIZES.Game);
-    if (!main || !status || !type || !game) return null;
-    const well = O['Game.tetrisWell'];
-    const menu = well + O['tetWell.menu'];
+    if (!main || !status || !selection || !game) return null;
     return {
         main: main.readInt32BE(0),
         status: status.readUInt32BE(0),
-        typeMenu: type.readInt32BE(0),
+        selection: selection.readInt32BE(0),
         totalPlayer: game.readInt32BE(O['Game.totalPlayer']),
         dimension: game.readInt32BE(O['Game.dimension']),
         hour: game.readInt32BE(O['Game.hour']),
         minute: game.readInt32BE(O['Game.minute']),
         second: game.readInt32BE(O['Game.second']),
-        wellGame: game.readInt32BE(menu + O['menu_t.game']),
-        stage: game.readInt32BE(menu + O['menu_t.stage']),
-        stageStep: game.readInt32BE(menu + O['menu_t.speed']),
-        score: game.readInt32BE(well + O['tetWell.score']),
-        speedLevel: game.readInt32BE(well + O['tetWell.state'] + O['state_t.currLevel']),
+        wells: [readWell(game, 0), readWell(game, 1)],
     };
 }
 

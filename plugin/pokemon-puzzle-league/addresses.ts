@@ -2,7 +2,7 @@
  * Addresses from the puzzleleague64 decompilation (commit cd3d731), by
  * gameslate-plugin addresses ppl-addresses.json:
  * - symbols from config/usa/symbol_addrs/symbol_addrs_main.txt;
- * - offsets, sizes and constants from a probe of the_game.h, main_variables.h, unknown_structs.h, game_status.h, dimension.h,
+ * - offsets, sizes and constants from a probe of the_game.h, main_variables.h, unknown_structs.h, game_status.h, dimension.h, selection.h,
  *   compiled by clang-18 --target=mips-unknown-linux-gnu -mabi=32 -fno-pic -std=gnu89 -fsigned-char -DVERSION_USA=1 -D_LANGUAGE_C -DF3DEX_GBI -D_MIPS_SZLONG=32 -D__USE_ISOC99 -ffreestanding -nostdinc -isystem /usr/lib/llvm-18/lib/clang/18/include -Wno-everything.
  * Generated: rerun `gameslate-plugin addresses` rather than editing.
  */
@@ -13,7 +13,7 @@ export const SYMBOLS = {
     gWorld: 0x8019cf98,
     gTheGame: 0x8019d170,
     gGameStatus: 0x801ab8e0,
-    geTypeMenu: 0x8018a84c,
+    gSelection: 0x801f9cf8,
 } as const;
 
 export const OFFSETS = {
@@ -31,6 +31,8 @@ export const OFFSETS = {
     "tetWell.menu": 0x4420,
     "tetWell.state": 0x43c8,
     "state_t.currLevel": 0x18,
+    "tetWell.extra": 0x4400,
+    "extra_t.win": 0x4,
 } as const;
 
 export const SIZES = {
@@ -61,4 +63,17 @@ export const CONSTANTS = {
     GAME_STATUS_FLAG_80: 128,
     DIMENSION_2D: 1,
     DIMENSION_3D: 2,
+    SELECTION_64: 100,
+    SELECTION_6E: 110,
+    SELECTION_78: 120,
+    SELECTION_82: 130,
+    SELECTION_8C: 140,
+    SELECTION_96: 150,
+    SELECTION_A0: 160,
+    SELECTION_AA: 170,
+    SELECTION_B4: 180,
+    SELECTION_BE: 190,
+    SELECTION_C8: 200,
+    WIN_RECORD_ONE: 256,
+    WIN_RECORD_MAX: 15,
 } as const;

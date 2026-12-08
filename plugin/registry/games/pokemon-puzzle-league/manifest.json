@@ -12,11 +12,11 @@
     "endless": {
       "name": "Endless (Marathon)"
     },
-    "vs": {
-      "name": "1P VS"
-    },
     "time-attack": {
       "name": "Time Attack"
+    },
+    "vs": {
+      "name": "1P VS (Stadium)"
     },
     "line-clear": {
       "name": "Line Clear (Spa Service)"
@@ -24,11 +24,14 @@
     "puzzle": {
       "name": "Puzzle"
     },
-    "2p": {
-      "name": "2-player"
+    "2p-vs": {
+      "name": "2-player VS"
     },
-    "4p": {
-      "name": "4-player"
+    "2p-time-attack": {
+      "name": "2-player Time Attack"
+    },
+    "2p-line-clear": {
+      "name": "2-player Line Clear"
     },
     "how-to-play": {
       "name": "How to Play (Professor Oak's Lab)"

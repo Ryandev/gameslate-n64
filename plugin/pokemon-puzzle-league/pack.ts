@@ -1,11 +1,12 @@
 import type { GamePack, GameState } from '@gameslate/sdk';
 import { MODES, PLACES } from './places.js';
-import { GAME_ID } from './source.js';
+import { DIFFICULTIES, GAME_ID } from './source.js';
 
 /*
  * What Pokémon Puzzle League means to GameSlate: the round being played (score, speed level, the
- * clock, and Line Clear's stage), its mode and 2D or 3D, and the rules. Every condition names an
- * id this file declares.
+ * clock, the difficulty, Line Clear's stage and 1P VS's opponent), the match against player 2 or
+ * the computer (rounds and matches won), its mode and 2D or 3D, and the rules. Every condition
+ * names an id this file declares.
  */
 
 export function placeName(id: string): string {
@@ -27,9 +28,28 @@ const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padSt
 function describeRound(state: GameState): string {
     const c = state.counters ?? {};
     const { score, speedLevel, timeSec } = c;
-    if (score === undefined || speedLevel === undefined || timeSec === undefined) throw new Error('a Puzzle League round has a score, speed level and clock');
+    if (score === undefined || timeSec === undefined) throw new Error('a Puzzle League round has a score and a clock');
+    const difficulty = c.difficulty === undefined ? '' : `${difficultyName(c.difficulty)}, `;
+    const opponent = c.opponent === undefined ? '' : `opponent ${c.opponent}, `;
     const stage = c.stage !== undefined && c.stageStep !== undefined ? `stage ${c.stage}-${c.stageStep}, ` : '';
-    return `${stage}score ${score}, speed level ${speedLevel}, ${clock(timeSec)} played${state.flags.roundOver ? ', round over' : ''}`;
+    const speed = speedLevel === undefined ? '' : `, speed level ${speedLevel}`;
+    return `${difficulty}${opponent}${stage}score ${score}${speed}, ${clock(timeSec)} played${state.flags.roundOver ? ', round over' : ''}`;
+}
+
+function difficultyName(value: number): string {
+    const name = DIFFICULTIES[value];
+    if (name === undefined) throw new Error(`Puzzle League difficulty ${value} has no name`);
+    return name;
+}
+
+function describeMatch(counters: Record<string, number>): string[] {
+    const { roundsWon, p2RoundsWon, roundsToWin, matchesWon, p2MatchesWon, p2Score, level, p2Level } = counters;
+    if (roundsWon === undefined) return [];
+    if (p2RoundsWon === undefined || roundsToWin === undefined) throw new Error('a Puzzle League match has both sides\' rounds and the rounds to win');
+    const matches = matchesWon !== undefined && p2MatchesWon !== undefined ? `, matches ${matchesWon}-${p2MatchesWon}` : '';
+    const rival = p2Score === undefined ? '' : `, player 2's score ${p2Score}`;
+    const levels = level !== undefined && p2Level !== undefined ? `, levels ${level}-${p2Level}` : '';
+    return [`rounds won ${roundsWon}-${p2RoundsWon} (first to ${roundsToWin})${matches}${levels}${rival}`];
 }
 
 export const pplPack: GamePack = {
@@ -44,13 +64,30 @@ export const pplPack: GamePack = {
             { id: 'score', label: 'Score' },
             { id: 'speedLevel', label: 'Speed level', max: 99 },
             { id: 'timeSec', label: 'Time (s)' },
-            { id: 'players', label: 'Players', max: 4 },
+            { id: 'players', label: 'Players', max: 2 },
             { id: 'stage', label: 'Stage' },
             { id: 'stageStep', label: 'Stage step' },
+            { id: 'difficulty', label: 'Difficulty', display: DIFFICULTIES },
+            { id: 'opponent', label: 'Opponent', max: 16 },
+            { id: 'roundsWon', label: 'Rounds won' },
+            { id: 'p2RoundsWon', label: "Opponent's rounds won" },
+            { id: 'roundsToWin', label: 'Rounds to win' },
+            { id: 'matchesWon', label: 'Matches won', max: 99 },
+            { id: 'p2MatchesWon', label: "Player 2's matches won", max: 99 },
+            { id: 'p2Score', label: "Player 2's score" },
+            { id: 'level', label: 'Level' },
+            { id: 'p2Level', label: "Player 2's level" },
         ],
         flagSets: [],
         inventoryLayouts: [
-            { kind: 'counters', id: 'round', title: 'Round', counters: ['score', 'speedLevel', 'timeSec', 'stage', 'stageStep'] },
+            { kind: 'counters', id: 'round', title: 'Round', counters: ['difficulty', 'opponent', 'score', 'speedLevel', 'timeSec', 'stage', 'stageStep'], hideMissing: true },
+            {
+                kind: 'counters',
+                id: 'match',
+                title: 'Match',
+                counters: ['roundsWon', 'p2RoundsWon', 'roundsToWin', 'matchesWon', 'p2MatchesWon', 'level', 'p2Level', 'p2Score'],
+                hideMissing: true,
+            },
         ],
         missions: [],
         collectibles: [],
@@ -86,6 +123,6 @@ export const pplPack: GamePack = {
     },
     describeState: state => {
         if (state.locationId === 'menus') return [placeName(state.locationId)];
-        return [`${placeName(state.locationId)}, ${viewName(state.variant)}`, describeRound(state)];
+        return [`${placeName(state.locationId)}, ${viewName(state.variant)}`, describeRound(state), ...describeMatch(state.counters ?? {})];
     },
 };

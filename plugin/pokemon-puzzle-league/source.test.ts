@@ -1,29 +1,47 @@
 import { describe, expect, it } from 'vitest';
-import { CONSTANTS as C, OFFSETS as O, SYMBOLS as S } from './addresses.js';
-import { MODES, PLACES } from './places.js';
-import { getMode, pplSource, pplState, type PplRaw } from './source.js';
+import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
+import { PLACES } from './places.js';
+import { getMode, pplSource, pplState, type PplRaw, type PplWell } from './source.js';
 import { placeName, pplPack } from './pack.js';
 import { console64 } from '../fake-console.js';
 
-const MT_1P_ENDLESS_NAME = 5;
-const MT_1P_CLEAR_NAME = 13;
-const MT_MAIN = 3;
+/* gGameStatus as read live: the win record (bits 8-11) at 3, as title.c sets it at boot */
+const STATUS = 0x300;
+const P1: PplWell = { score: 610, speedLevel: 2, game: 1, stage: 1, speed: 1, roundsWon: 0 };
+/* InitGameStateVar copies gTheGame.menu into each well; a 1-player round leaves well 2 at zeros */
+const IDLE: PplWell = { score: 0, speedLevel: 0, game: 0, stage: 0, speed: 0, roundsWon: 0 };
 
-/* live, 2026-12-03: a 2D Endless round on Easy in play at 2:11, score 610, speed level 2 (it ended there) */
+/* live, 2026-12-03: a 2D Endless round on Easy in play at 2:11, score 610, speed level 2 (it ended
+ * there); geTypeMenu read 5, the Endless level screen the launcher sets gSelection 0x8C from */
 const RAW: PplRaw = {
     main: C.GMAIN_387,
-    status: 0x300,
-    typeMenu: MT_1P_ENDLESS_NAME,
+    status: STATUS,
+    selection: C.SELECTION_8C,
     totalPlayer: 1,
     dimension: C.DIMENSION_2D,
     hour: 0,
     minute: 2,
     second: 11,
-    wellGame: 1,
-    stage: 1,
-    stageStep: 1,
-    score: 610,
-    speedLevel: 2,
+    wells: [P1, IDLE],
+};
+const withP1 = (change: Partial<PplWell>, raw: Partial<PplRaw> = {}): Partial<PplRaw> => ({ ...raw, wells: [{ ...P1, ...change }, IDLE] });
+/* a 1P VS round against the computer: player 1 has won a round, on Hard, at the fifth trainer */
+const VS: Partial<PplRaw> = {
+    selection: C.SELECTION_96,
+    totalPlayer: 2,
+    wells: [
+        { ...P1, game: 3, stage: 5, roundsWon: 1 },
+        { score: 220, speedLevel: 4, game: 3, stage: 5, speed: 1, roundsWon: 0 },
+    ],
+};
+/* a 2-player VS round: one match each so far, the second round under way */
+const VS_2P: Partial<PplRaw> = {
+    selection: C.SELECTION_A0,
+    totalPlayer: 2,
+    wells: [
+        { ...P1, game: 1, speed: 5, roundsWon: 1 },
+        { score: 300, speedLevel: 5, game: 1, stage: 1, speed: 3, roundsWon: 0 },
+    ],
 };
 
 describe('Pokémon Puzzle League', () => {
@@ -36,7 +54,7 @@ describe('Pokémon Puzzle League', () => {
             position: null,
             objectives: {},
             flags: { roundOver: false },
-            counters: { score: 610, speedLevel: 2, timeSec: 131, players: 1 },
+            counters: { score: 610, speedLevel: 2, timeSec: 131, players: 1, difficulty: 1 },
         });
     });
 
@@ -44,19 +62,19 @@ describe('Pokémon Puzzle League', () => {
         ['boot, before pon_main sets gMain', { main: 0 }, null],
         /* live: the title cycles through rules demos (GMAIN_TUTORIAL) with GAME_STATUS_FLAG_80 */
         ['the rules demo', { main: C.GMAIN_TUTORIAL, status: 0x03800080 }, { phase: 'title', locationId: 'menus', counters: {} }],
-        ['an endless demo', { main: C.GMAIN_387, status: 0x80, typeMenu: 0 }, { phase: 'title', locationId: 'menus' }],
+        ['an endless demo', { main: C.GMAIN_387, status: 0x80, selection: 0 }, { phase: 'title', locationId: 'menus' }],
         /* title.c starts every Endless and VS demo at the countdown */
-        ["a demo's countdown", { main: C.GMAIN_384, status: 0x80, typeMenu: 0 }, { phase: 'title', locationId: 'menus' }],
+        ["a demo's countdown", { main: C.GMAIN_384, status: 0x80, selection: 0 }, { phase: 'title', locationId: 'menus' }],
         /* review: the rules and mimic screens set GMAIN_38E for a moment while they draw (mimic.c) */
-        ["the rules demo's AllDeadBlocks", { main: 0x390, status: 0x80, typeMenu: 0, speedLevel: 0 }, { phase: 'title', locationId: 'menus' }],
-        ["a demo's draw", { main: C.GMAIN_38E, status: 0x80, typeMenu: 0, speedLevel: 0 }, { phase: 'title', locationId: 'menus' }],
-        ['How to Play as it draws', { main: C.GMAIN_38E, typeMenu: 40, speedLevel: 0 }, { phase: 'cutscene', locationId: 'how-to-play', counters: {}, flags: {} }],
-        ['How to Play at a results value', { main: 0x390, typeMenu: 41 }, { phase: 'cutscene', locationId: 'how-to-play' }],
-        ['a mimic demo', { main: C.GMAIN_MIMIC, status: 0x80, typeMenu: 0 }, { phase: 'title', locationId: 'menus' }],
+        ["the rules demo's AllDeadBlocks", { main: 0x390, status: 0x80, ...withP1({ speedLevel: 0 }, { selection: 0 }) }, { phase: 'title', locationId: 'menus' }],
+        ["a demo's draw", { main: C.GMAIN_38E, status: 0x80, ...withP1({ speedLevel: 0 }, { selection: 0 }) }, { phase: 'title', locationId: 'menus' }],
+        ['How to Play as it draws', { main: C.GMAIN_38E, ...withP1({ speedLevel: 0 }, { selection: C.SELECTION_64 }) }, { phase: 'cutscene', locationId: 'how-to-play', counters: {}, flags: {} }],
+        ['How to Play at a results value', { main: 0x390, selection: C.SELECTION_64 }, { phase: 'cutscene', locationId: 'how-to-play' }],
+        ['a mimic demo', { main: C.GMAIN_MIMIC, status: 0x80, selection: 0 }, { phase: 'title', locationId: 'menus' }],
         /* live: the flag stays set on the title after a demo (pinned observation: the title reads title either way) */
         ['the title after a demo', { main: C.GMAIN_TITLE, status: 0x380 }, { phase: 'title' }],
         ['the title', { main: C.GMAIN_TITLE }, { phase: 'title' }],
-        ['the village menu', { main: C.GMAIN_258, typeMenu: MT_MAIN }, { phase: 'menu', locationId: 'menus', counters: {} }],
+        ['the village menu', { main: C.GMAIN_258, selection: 0 }, { phase: 'menu', locationId: 'menus', counters: {} }],
         /* live: the game settings screen after a round */
         ['the menus after a round', { main: C.GMAIN_2BC }, { phase: 'menu' }],
         ['the puzzle editor', { main: C.GMAIN_EDITOR }, { phase: 'menu' }],
@@ -64,7 +82,7 @@ describe('Pokémon Puzzle League', () => {
         ["a stage clear's intro", { main: C.GMAIN_STAGE_CLEAR_INTRO }, { phase: 'cutscene' }],
         ['How to Play, played', { main: C.GMAIN_TUTORIAL }, { phase: 'cutscene' }],
         /* live: "READY" before the round */
-        ['the countdown', { main: C.GMAIN_384, score: 0, minute: 0, second: 0 }, { phase: 'in_stage', counters: { score: 0 } }],
+        ['the countdown', { main: C.GMAIN_384, ...withP1({ score: 0 }), minute: 0, second: 0 }, { phase: 'in_stage', counters: { score: 0 } }],
         /* live: Start stops the clock with gMain at 0x388 */
         ['the pause', { main: C.GMAIN_388 }, { phase: 'paused', locationId: 'endless', counters: { score: 610 } }],
         ['the round ending', { main: C.GMAIN_38E }, { phase: 'in_stage', flags: { roundOver: true } }],
@@ -72,17 +90,71 @@ describe('Pokémon Puzzle League', () => {
         ['the results', { main: 0x391 }, { flags: { roundOver: true } }],
         ['the last results screen', { main: 0x396 }, { flags: { roundOver: true }, counters: { score: 610 } }],
         ['a bonus stage', { main: C.GMAIN_BONUS }, { phase: 'in_stage' }],
-        ['a mimic round', { main: C.GMAIN_MIMIC, typeMenu: 44 }, { phase: 'in_stage', locationId: 'practice' }],
+        /* the practice pages' demo and mimic screens (the launcher sets 0x6E) */
+        ['a mimic round', { main: C.GMAIN_MIMIC, selection: C.SELECTION_6E }, { phase: 'in_stage', locationId: 'practice' }],
+        /* Practice's endless page: 0x8C with no difficulty, menu.game 0 */
+        ['Practice', withP1({ game: 0 }), { locationId: 'practice', counters: { score: 610, speedLevel: 2, timeSec: 131, players: 1 } }],
         /* live: 3D Endless, gTheGame.dimension 2 */
         ['3D', { dimension: C.DIMENSION_3D }, { variant: '3d' }],
         /* live: Line Clear on its Stage 1-1, speed level 3 */
-        ['Line Clear', { typeMenu: MT_1P_CLEAR_NAME, speedLevel: 3 }, { locationId: 'line-clear', counters: { stage: 1, stageStep: 1, speedLevel: 3 } }],
+        ['Line Clear', withP1({ game: 2, speedLevel: 3 }, { selection: C.SELECTION_AA }), { locationId: 'line-clear', counters: { stage: 1, stageStep: 1, speedLevel: 3 } }],
         /* review: the HUD leaves the stage off when the well's menu.game is 5 */
-        ['Line Clear without a stage', { typeMenu: MT_1P_CLEAR_NAME, wellGame: 5 }, { locationId: 'line-clear', counters: { score: 610, speedLevel: 2, timeSec: 131, players: 1 } }],
-        ['4 players', { typeMenu: 37, totalPlayer: 4 }, { locationId: '4p', counters: { players: 4 } }],
+        ['Line Clear without a stage', withP1({ game: 5 }, { selection: C.SELECTION_AA }), { locationId: 'line-clear', counters: { score: 610, speedLevel: 2, timeSec: 131, players: 1 } }],
+        /* the launcher: menu.game 1-3 from the level screen's three difficulty cursors */
+        ['Endless on Normal', withP1({ game: 2 }), { locationId: 'endless', counters: { difficulty: 2 } }],
+        /* live, 2026-12-03: Hard read 3 */
+        ['Endless on Hard', withP1({ game: 3 }), { locationId: 'endless', counters: { difficulty: 3 } }],
+        ['Time Attack', withP1({ game: 2 }, { selection: C.SELECTION_BE }), { locationId: 'time-attack', counters: { difficulty: 2, score: 610 } }],
+        ['Puzzle', { selection: C.SELECTION_82 }, { locationId: 'puzzle', counters: { score: 610, speedLevel: 2, timeSec: 131, players: 1 } }],
+        ["a custom puzzle tried in the editor", { selection: C.SELECTION_78 }, { locationId: 'puzzle' }],
+        [
+            '1P VS',
+            VS,
+            {
+                locationId: 'vs',
+                counters: { score: 610, timeSec: 131, players: 2, difficulty: 3, opponent: 5, roundsWon: 1, p2RoundsWon: 0, roundsToWin: 3 },
+            },
+        ],
+        /* player_t.h: kPLAYER1V_kULTRA, the fifth */
+        ['1P VS on the hardest', { ...VS, wells: [{ ...P1, game: 5, stage: 16 }, IDLE] }, { counters: { difficulty: 5, opponent: 16 } }],
+        /* against an opponent the well's currLevel isn't what the HUD draws, so it isn't checked */
+        ['1P VS at a currLevel past 99', { ...VS, wells: [{ ...P1, game: 1, stage: 1, speedLevel: 120 }, IDLE] }, { locationId: 'vs' }],
+        [
+            '2-player VS',
+            VS_2P,
+            {
+                locationId: '2p-vs',
+                counters: { score: 610, timeSec: 131, players: 2, level: 5, p2Level: 3, roundsWon: 1, p2RoundsWon: 0, roundsToWin: 3, matchesWon: 1, p2MatchesWon: 1 },
+            },
+        ],
+        /* the attract VS 2D demo, 2026-12-08 (RetroArch, frame 45600): the HUD drew POINT 0-0,
+         * LEVEL 5-5 and 0'28 while each well's currLevel read 18 */
+        [
+            'the 2-player VS demo as a round',
+            {
+                selection: C.SELECTION_A0,
+                totalPlayer: 2,
+                second: 28,
+                minute: 0,
+                wells: [
+                    { score: 883, speedLevel: 18, game: 0, stage: 201, speed: 5, roundsWon: 0 },
+                    { score: 2353, speedLevel: 18, game: 0, stage: 603, speed: 5, roundsWon: 0 },
+                ],
+            },
+            { counters: { score: 883, timeSec: 28, players: 2, level: 5, p2Level: 5, roundsWon: 0, p2RoundsWon: 0, roundsToWin: 3, matchesWon: 0, p2MatchesWon: 0 } },
+        ],
+        ['2-player Line Clear', { ...VS_2P, selection: C.SELECTION_B4 }, { locationId: '2p-line-clear', counters: { matchesWon: 1, p2MatchesWon: 1 } }],
+        [
+            '2-player Time Attack',
+            { ...VS_2P, selection: C.SELECTION_C8 },
+            { locationId: '2p-time-attack', counters: { score: 610, p2Score: 300, roundsWon: 1, p2RoundsWon: 0, roundsToWin: 3, players: 2 } },
+        ],
+        /* end.c: a match is won when a side's rounds reach the record */
+        ['a match won', { ...VS_2P, main: 0x392, wells: [{ ...P1, game: 2, roundsWon: 3, speed: 5 }, { ...IDLE, speed: 3 }] }, { flags: { roundOver: true }, counters: { roundsWon: 3, matchesWon: 2 } }],
+        ['a 1-round match', { ...VS_2P, status: 0x100 }, { counters: { roundsToWin: 1 } }],
         ['an hour in', { hour: 1 }, { counters: { timeSec: 3731 } }],
-        ['the top speed level', { speedLevel: 99 }, { counters: { speedLevel: 99 } }],
-        ['the first speed level', { speedLevel: 1 }, { counters: { speedLevel: 1 } }],
+        ['the top speed level', withP1({ speedLevel: 99 }), { counters: { speedLevel: 99 } }],
+        ['the first speed level', withP1({ speedLevel: 1 }), { counters: { speedLevel: 1 } }],
         ['the last second of a minute', { minute: 59, second: 59 }, { counters: { timeSec: 3599 } }],
     ] as const)('reads %s', (_, change, expected) => {
         const state = pplState({ ...RAW, ...change }, 0);
@@ -98,30 +170,46 @@ describe('Pokémon Puzzle League', () => {
         expect(() => pplState({ ...RAW, main: C.GMAIN_14D }, 0)).toThrow(/gMain 0x14d/);
         expect(() => pplState({ ...RAW, main: 0x397 }, 0)).toThrow(/gMain 0x397/);
         expect(() => pplState({ ...RAW, main: 0x385 }, 0)).toThrow(/gMain 0x385/);
-        expect(() => pplState({ ...RAW, typeMenu: MT_MAIN }, 0)).toThrow(/geTypeMenu 3/);
-        expect(() => pplState({ ...RAW, typeMenu: 46 }, 0)).toThrow(/geTypeMenu 46/);
+        /* selection.h names 0x6F, 0x83 and 0xA1, but nothing sets them */
+        expect(() => pplState({ ...RAW, selection: 0x6f }, 0)).toThrow(/gSelection 111/);
+        expect(() => pplState({ ...RAW, selection: 0 }, 0)).toThrow(/gSelection 0/);
         expect(() => pplState({ ...RAW, totalPlayer: 0 }, 0)).toThrow(/totalPlayer 0/);
-        expect(() => pplState({ ...RAW, totalPlayer: 5 }, 0)).toThrow(/totalPlayer 5/);
+        expect(() => pplState({ ...RAW, totalPlayer: 3 }, 0)).toThrow(/totalPlayer 3/);
         expect(() => pplState({ ...RAW, dimension: 0 }, 0)).toThrow(/dimension 0/);
         expect(() => pplState({ ...RAW, second: 60 }, 0)).toThrow(/clock 2:60/);
         expect(() => pplState({ ...RAW, minute: -1 }, 0)).toThrow(/clock -1:11/);
         expect(() => pplState({ ...RAW, hour: -1 }, 0)).toThrow(/hour -1/);
-        expect(() => pplState({ ...RAW, score: -5 }, 0)).toThrow(/score -5/);
-        expect(() => pplState({ ...RAW, speedLevel: 0 }, 0)).toThrow(/speed level 0/);
-        expect(() => pplState({ ...RAW, speedLevel: 100 }, 0)).toThrow(/speed level 100/);
+        expect(() => pplState({ ...RAW, ...withP1({ score: -5 }) }, 0)).toThrow(/score -5/);
+        expect(() => pplState({ ...RAW, ...withP1({ speedLevel: 0 }) }, 0)).toThrow(/speed level 0/);
+        expect(() => pplState({ ...RAW, ...withP1({ speedLevel: 100 }) }, 0)).toThrow(/speed level 100/);
+        expect(() => pplState({ ...RAW, ...withP1({ game: 4 }) }, 0)).toThrow(/endless difficulty \(menu.game\) 4 is not 1-3/);
+        expect(() => pplState({ ...RAW, ...withP1({ game: 0 }, { selection: C.SELECTION_BE }) }, 0)).toThrow(/time-attack difficulty \(menu.game\) 0/);
+        expect(() => pplState({ ...RAW, ...VS, wells: [{ ...P1, game: 6, stage: 1 }, IDLE] }, 0)).toThrow(/vs difficulty \(menu.game\) 6 is not 1-5/);
+        expect(() => pplState({ ...RAW, ...VS, wells: [{ ...P1, game: 1, stage: 0 }, IDLE] }, 0)).toThrow(/opponent 0 is not 1-16/);
+        expect(() => pplState({ ...RAW, ...VS, wells: [{ ...P1, game: 1, stage: 17 }, IDLE] }, 0)).toThrow(/opponent 17/);
+        expect(() => pplState({ ...RAW, ...VS, totalPlayer: 1 }, 0)).toThrow(/vs has 1 players, not 2/);
+        expect(() => pplState({ ...RAW, ...VS_2P, status: 0 }, 0)).toThrow(/needs 0 rounds to win/);
+        expect(() => pplState({ ...RAW, ...VS_2P, wells: [{ ...P1, roundsWon: 4 }, { ...IDLE, speed: 1 }] }, 0)).toThrow(/rounds won 4 is not 0-3/);
+        expect(() => pplState({ ...RAW, ...VS_2P, wells: [P1, { ...IDLE, roundsWon: -1, speed: 1 }] }, 0)).toThrow(/rounds won -1/);
+        expect(() => pplState({ ...RAW, ...VS_2P, wells: [{ ...P1, game: 100 }, { ...IDLE, speed: 1 }] }, 0)).toThrow(/matches won 100 is not 0-99/);
+        expect(() => pplState({ ...RAW, ...VS_2P, wells: [P1, { ...IDLE, score: -1, speed: 1 }] }, 0)).toThrow(/player 2's score -1/);
+        expect(() => pplState({ ...RAW, ...VS_2P, wells: [P1, IDLE] }, 0)).toThrow(/2p-vs level 0 is out of range/);
+        expect(() => pplState({ ...RAW, ...VS_2P, wells: [{ ...P1, speed: 100 }, { ...IDLE, speed: 1 }] }, 0)).toThrow(/level 100/);
         /* a menu's values are not checked: they hold the last round's */
-        expect(pplState({ ...RAW, main: C.GMAIN_258, speedLevel: 0, dimension: 0 }, 0)?.phase).toBe('menu');
+        expect(pplState({ ...RAW, main: C.GMAIN_258, selection: 0, dimension: 0, ...withP1({ speedLevel: 0 }) }, 0)?.phase).toBe('menu');
     });
 
-    it('covers enum_TypeMenu 5 to 45 with modes that do not overlap', () => {
-        for (let t = 5; t <= 45; t++) expect(MODES.filter(m => t >= m.first && t <= m.last)).toHaveLength(1);
-        expect(getMode(45).slug).toBe('practice');
-        expect(() => getMode(4)).toThrow(/geTypeMenu 4/);
+    it('names a mode for every gSelection the launcher sets, and only those', () => {
+        expect(getMode(C.SELECTION_8C, 1)).toBe('endless');
+        expect(getMode(C.SELECTION_8C, 0)).toBe('practice');
+        expect(() => getMode(C.SELECTION_8C + 1, 1)).toThrow(/gSelection 141/);
     });
 
     it('names every place the source can send, and describes a round for the AI', () => {
         const sent = new Set<string>(['menus']);
-        for (let typeMenu = 5; typeMenu <= 45; typeMenu++) sent.add(pplState({ ...RAW, typeMenu }, 0)?.locationId ?? '');
+        const selections = [C.SELECTION_64, C.SELECTION_6E, C.SELECTION_78, C.SELECTION_82, C.SELECTION_8C, C.SELECTION_AA, C.SELECTION_BE];
+        for (const selection of selections) for (const game of [0, 1]) sent.add(getMode(selection, game));
+        for (const selection of [C.SELECTION_96, C.SELECTION_A0, C.SELECTION_B4, C.SELECTION_C8]) sent.add(pplState({ ...RAW, ...VS_2P, selection }, 0)?.locationId ?? '');
         expect([...sent].sort()).toEqual(Object.keys(PLACES).sort());
         expect(() => placeName('nowhere')).toThrow(/not a Puzzle League place/);
         const describe = (raw: PplRaw) => {
@@ -129,24 +217,29 @@ describe('Pokémon Puzzle League', () => {
             if (!state) throw new Error('no state');
             return pplPack.describeState?.(state);
         };
-        expect(describe(RAW)).toEqual(['Endless (Marathon), 2D', 'score 610, speed level 2, 2:11 played']);
-        expect(describe({ ...RAW, typeMenu: MT_1P_CLEAR_NAME, dimension: C.DIMENSION_3D, main: 0x391, second: 5 })).toEqual([
+        expect(describe(RAW)).toEqual(['Endless (Marathon), 2D', 'Easy, score 610, speed level 2, 2:11 played']);
+        expect(describe({ ...RAW, ...withP1({ game: 2 }, { selection: C.SELECTION_AA, dimension: C.DIMENSION_3D, main: 0x391, second: 5 }) })).toEqual([
             'Line Clear (Spa Service), 3D',
             'stage 1-1, score 610, speed level 2, 2:05 played, round over',
         ]);
+        expect(describe({ ...RAW, ...VS })).toEqual(['1P VS (Stadium), 2D', 'Hard, opponent 5, score 610, 2:11 played', 'rounds won 1-0 (first to 3)']);
+        expect(describe({ ...RAW, ...VS_2P })?.[2]).toBe('rounds won 1-0 (first to 3), matches 1-1, levels 5-3');
+        expect(describe({ ...RAW, ...VS_2P, selection: C.SELECTION_C8 })?.[2]).toBe("rounds won 1-0 (first to 3), levels 5-3, player 2's score 300");
         expect(describe({ ...RAW, main: C.GMAIN_TITLE })).toEqual(['Menus']);
         const state = pplState(RAW, 0);
         if (!state) throw new Error('no state');
         expect(() => pplPack.describeState?.({ ...state, variant: undefined })).toThrow(/2D or 3D/);
-        expect(() => pplPack.describeState?.({ ...state, counters: {} })).toThrow(/score, speed level and clock/);
+        expect(() => pplPack.describeState?.({ ...state, counters: {} })).toThrow(/a score and a clock/);
+        expect(() => pplPack.describeState?.({ ...state, counters: { ...state.counters, difficulty: 9 } })).toThrow(/difficulty 9 has no name/);
+        expect(() => pplPack.describeState?.({ ...state, counters: { ...state.counters, roundsWon: 1 } })).toThrow(/both sides' rounds/);
     });
 
     it("reads the console at the decomp's addresses", () => {
         const c = console64('NPNE.0');
-        const well = S.gTheGame + O['Game.tetrisWell'];
+        const well = (i: number) => S.gTheGame + O['Game.tetrisWell'] + i * SIZES.tetWell;
         c.write(S.gMain, 4, C.GMAIN_387);
         c.write(S.gGameStatus, 4, 0x300);
-        c.write(S.geTypeMenu, 4, MT_1P_CLEAR_NAME);
+        c.write(S.gSelection, 4, C.SELECTION_AA);
         c.write(S.gTheGame + O['Game.totalPlayer'], 4, 1);
         c.write(S.gTheGame + O['Game.dimension'], 4, C.DIMENSION_3D);
         c.write(S.gTheGame + O['Game.hour'], 4, 1);
@@ -154,10 +247,11 @@ describe('Pokémon Puzzle League', () => {
         c.write(S.gTheGame + O['Game.second'], 4, 8);
         /* review: the HUD draws the stage from the well's own menu, not gTheGame.menu */
         c.write(S.gTheGame + O['Game.menu'] + O['menu_t.stage'], 4, 9);
-        c.write(well + O['tetWell.menu'] + O['menu_t.stage'], 4, 2);
-        c.write(well + O['tetWell.menu'] + O['menu_t.speed'], 4, 3);
-        c.write(well + O['tetWell.score'], 4, 150);
-        c.write(well + O['tetWell.state'] + O['state_t.currLevel'], 4, 2);
+        c.write(well(0) + O['tetWell.menu'] + O['menu_t.game'], 4, 2);
+        c.write(well(0) + O['tetWell.menu'] + O['menu_t.stage'], 4, 2);
+        c.write(well(0) + O['tetWell.menu'] + O['menu_t.speed'], 4, 3);
+        c.write(well(0) + O['tetWell.score'], 4, 150);
+        c.write(well(0) + O['tetWell.state'] + O['state_t.currLevel'], 4, 2);
         expect(pplSource.createSession(c.memory)?.poll()).toEqual(
             expect.objectContaining({
                 phase: 'in_stage',
@@ -166,6 +260,17 @@ describe('Pokémon Puzzle League', () => {
                 counters: { score: 150, speedLevel: 2, timeSec: 3668, players: 1, stage: 2, stageStep: 3 },
             }),
         );
+        /* a 2-player VS round: the second well sits one tetWell on */
+        c.write(S.gSelection, 4, C.SELECTION_A0);
+        c.write(S.gTheGame + O['Game.totalPlayer'], 4, 2);
+        c.write(well(0) + O['tetWell.extra'] + O['extra_t.win'], 4, 2);
+        c.write(well(1) + O['tetWell.extra'] + O['extra_t.win'], 4, 1);
+        c.write(well(1) + O['tetWell.menu'] + O['menu_t.game'], 4, 4);
+        c.write(well(1) + O['tetWell.score'], 4, 90);
+        c.write(well(1) + O['tetWell.menu'] + O['menu_t.speed'], 4, 6);
+        expect(pplSource.createSession(c.memory)?.poll()?.counters).toMatchObject({ level: 3, p2Level: 6, roundsWon: 2, p2RoundsWon: 1, roundsToWin: 3, matchesWon: 2, p2MatchesWon: 4 });
+        c.write(S.gSelection, 4, C.SELECTION_C8);
+        expect(pplSource.createSession(c.memory)?.poll()?.counters).toMatchObject({ p2Score: 90 });
     });
 
     it('reads the attract flag from gGameStatus in RAM', () => {

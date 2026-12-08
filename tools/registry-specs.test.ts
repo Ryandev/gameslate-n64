@@ -181,10 +181,12 @@ describe('tools/registry-specs.ts', () => {
             }
         /* Puzzle League reports a mode's slug in play, `menus` otherwise */
         const ppl = readSpec(out, 'pokemon-puzzle-league');
-        const pplRaw: PplRaw = { main: PPL.GMAIN_387, status: 0, typeMenu: 5, totalPlayer: 1, dimension: PPL.DIMENSION_2D, hour: 0, minute: 0, second: 0, wellGame: 1, stage: 1, stageStep: 1, score: 0, speedLevel: 1 };
-        for (const change of [{ main: PPL.GMAIN_TITLE, typeMenu: 0 }, ...Array.from({ length: 41 }, (_, i) => ({ main: PPL.GMAIN_387, typeMenu: 5 + i }))]) {
+        const pplWell = { score: 0, speedLevel: 1, game: 1, stage: 1, speed: 1, roundsWon: 0 };
+        const pplRaw: PplRaw = { main: PPL.GMAIN_387, status: 0x300, selection: PPL.SELECTION_8C, totalPlayer: 2, dimension: PPL.DIMENSION_2D, hour: 0, minute: 0, second: 0, wells: [pplWell, pplWell] };
+        const pplSelections = [PPL.SELECTION_64, PPL.SELECTION_6E, PPL.SELECTION_78, PPL.SELECTION_82, PPL.SELECTION_8C, PPL.SELECTION_96, PPL.SELECTION_A0, PPL.SELECTION_AA, PPL.SELECTION_B4, PPL.SELECTION_BE, PPL.SELECTION_C8];
+        for (const change of [{ main: PPL.GMAIN_TITLE, selection: 0 }, ...pplSelections.map(selection => ({ selection }))]) {
             const state = pplState({ ...pplRaw, ...change }, 0);
-            if (!state) throw new Error(`no Puzzle League state for geTypeMenu ${change.typeMenu}`);
+            if (!state) throw new Error(`no Puzzle League state for gSelection ${change.selection}`);
             expect(ppl.locations).toHaveProperty(state.locationId);
         }
         /* Mario Party reports a board or mini-game for every overlay the ROM has, `menus` otherwise */
