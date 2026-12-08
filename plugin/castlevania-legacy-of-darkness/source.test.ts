@@ -869,7 +869,7 @@ const HUD_POKE_RUNS: { snapshots: number; seen: [frame: string, subWeapon: strin
         snapshots: 48,
         seen: [
             ['001500', 'None', null, 'time of day 00:06 (night)'] /* unpoked: the moon, the minute hand near 1 */,
-            ['001860', 'Holy water', null, 'time of day 06:01 (day)'] /* the bottle; the sun, hour hand at 6, minute hand up */,
+            ['001860', 'Holy water', null, 'time of day 06:01 (day)'] /* the bottle; the sun, hour hand at 6, minute hand up; 06:01 though the minute is held at 0: the hold is rewritten once a frame, after the snapshot, so the game's own tick shows between rewrites */,
             ['002050', 'Holy water', null, 'time of day 12:00 (day)'] /* both hands up */,
             ['002180', 'Cross', null, 'time of day 12:00 (day)'],
             ['002340', 'Cross', null, 'time of day 18:00 (night)'] /* the moon, hour hand at 6 */,

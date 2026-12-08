@@ -164,7 +164,7 @@ Gold, the knife and the Deck Key, which the replay never showed, were checked in
 
 `TAS (poked)`: a value we wrote in a TAS replay (`gameslate drive tas --poke-file`, held), and the screen showed it. It checks what a byte means to the game, not that play reaches that value by itself.
 
-The snapshot and ROM tests run only with their env vars set: `source.test.ts` with `CVLOD_SNAPSHOTS` (TAS), `CVLOD_ATTRACT_SNAPSHOTS`, `CVLOD_PICK_SNAPSHOTS` (save runs) `CVLOD_POKE_SNAPSHOTS` (the three status poke runs, in order) or `CVLOD_HUD_POKE_SNAPSHOTS` (the four HUD poke runs, in the order the test names); `map.test.ts` and `pins.test.ts` with `CVLOD_ROM` and `CVLOD_SNAPSHOTS`; `enemies.test.ts` with `CVLOD_SNAPSHOTS` and `CVLOD_ENEMY_SNAPSHOTS`.
+The snapshot and ROM tests run only with their env vars set: `source.test.ts` with `CVLOD_SNAPSHOTS` (TAS), `CVLOD_ATTRACT_SNAPSHOTS`, `CVLOD_PICK_SNAPSHOTS` (save runs), `CVLOD_POKE_SNAPSHOTS` (the three status poke runs, in order) or `CVLOD_HUD_POKE_SNAPSHOTS` (the four HUD poke runs, in the order the test names); `map.test.ts` and `pins.test.ts` with `CVLOD_ROM` and `CVLOD_SNAPSHOTS`; `enemies.test.ts` with `CVLOD_SNAPSHOTS` and `CVLOD_ENEMY_SNAPSHOTS`.
 
 #### What a PC run would settle
 
@@ -177,7 +177,7 @@ Load a save and play Cornell on Normal unless a line says otherwise.
 - **Sub-weapon and Power-up**: pick up the axe and a power-up; Vitals should read `Axe` and the box's digit (1 to 3).
 - **Clock**: `Hour` and `Minute` (counts) should match the pause menu's clock and the HUD's clock face; a Sun or Moon card moves them to 6:00 or 18:00, and the chat's facts say day or night as the clock face's icon does.
 - **Items**: Roast beef, the Sun and Moon cards, the Winch lever and the keys (Art Tower Key 2, Control Room Key, Clocktower Key B, D and E) should show in Items with the count picked up, and go when used.
-- **Holy water and the cross**: pick one up, then a power-up; Vitals' `Sub-weapon` should name it and `Power-up` match the box's digit.
+- **The knife, holy water and the cross**: pick one up, then a power-up; Vitals' `Sub-weapon` should name it and `Power-up` match the box's digit. With the knife this settles the live run's open pickup (Limitations): if the digit rises while 0x801CAE27 stays 0, the knife's level lives elsewhere.
 - **Options**: open the options from the title; it should read as a menu.
 - **Other characters and difficulties**: play Reinhardt, Carrie or Henry past the intro, or Cornell on Easy or Hard; the item pins should show only what that game spawns.
 - **Reference: Stages**: open it; it should list the stages GameSlate names.
