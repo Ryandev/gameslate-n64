@@ -710,6 +710,13 @@ bundles; a package without a licence file fails the build) and copies the repo's
    the node's own asset file, not always the room file (the player's body uses it too), so check
    the node's file word before reading its list from the room file; and a non-player node's
    matrix slot can be all zero, so place it from its position and scale fields instead.
+   When an actor's lists aren't in the piece table, find the run of them in its map's overlay
+   (LoD's 0x238: 16-byte entries, top list, colour, base list, colour, at 0x802E8B18) and pin the
+   code that loads it: scan the overlay for a `lui`/`addiu` pair (or `lw`) whose sum is the
+   table's address, and assert that instruction in the ROM test, so the table is the code's, not
+   a lucky match. If no table turns up (LoD's 0x1CA: the entry it draws changes per map and per
+   group of entries, and no array in the overlay or the entry's spare halfword holds it), leave
+   the actor out and say so.
 
 ## 6. Tests
 
