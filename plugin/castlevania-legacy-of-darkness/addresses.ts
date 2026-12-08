@@ -336,7 +336,8 @@ export const ENEMY_ACTOR = {
 
 /*
  * The enemy types shown, by the actor's object id, each one's alive entries projected onto
- * BizHawk's screenshot in at least three frames and seen on the creature (its feet or base). The
+ * BizHawk's screenshot in at least three frames and seen on the creature (its feet or base, a
+ * floating one's centre). The
  * camera: the view matrix the game builds at 0x801CAE38 (the recomp's `gfx_build_cull_list`
  * projects through it), a 52° vertical field of view (the f32 52 before the 4/3 aspect in each of
  * the game's 11 perspective rows at 0x800AE568), 320 × 240. Frames from the TAS's enemy windows
@@ -355,12 +356,24 @@ export const ENEMY_ACTOR = {
  *   10360S, state 3), the mark where both necks join it; 0 from 23550, after they fell.
  * - 0x20DD, Art Tower's two knights beside the statues: 45840 (state 3), 45870 and 45900 (0x23,
  *   striking), both marks at their feet; 2 while they stand as statues (45780).
+ * - 0x23E, the Tower of Sorcery's big blue crystal, at its centre (it floats): 93060, 93090, 93120,
+ *   93135 (state 1, the lock-on reticle on it in each, the mark within 6 px of the reticle's centre),
+ *   0 at 93000 before the player nears it. The small crystals around it (0x23A to 0x23D) read 0.
+ * - 0x20E9, the Forest's giant skeleton: 18000 (its right foot), 19000 (crawling, at its lower
+ *   bones), 19400 (its right foot), state 3. The point is the base between its feet: in its wide
+ *   lunge (18600, state 3) that is 35 px from either foot. The code loaded with it (0x803BF298 to
+ *   0x803C42F4 in the 18600 snapshot) calls the list's add routine (0x80045668, which replaces the
+ *   state's low byte) with 2 from eight places, 3 from eight, 0x0A and 0x12 from one each: it reads 2
+ *   or 0x0A (18060 to 18540, 18800, 19200) while it walks or is hit, so its dot shows only in its
+ *   state-3 moves. Which moves those are isn't known, so the alive rule stays the bit.
  * The other ids the list held weren't seen alive on screen in three frames, so they aren't shown
  * (README, Limitations): 0x20E4 (skeletons; the only alive entry in the TAS is off screen),
- * 0x20AA (bats or flying heads: the marks float beside small flyers or 30 px off the creature at
- * 20820, 24425 to 24545 and 83630 to 84050),
- * 0x20EA, 0x20DE, Foggy Lake's boss 0x20D8 (alive only at its first frame, 2 through the fight),
- * the giant skeleton 0x20E9 (one alive frame on screen, 18000), and 0x8000, 0x23A to 0x23E.
+ * 0x20AA (bats or flying heads: the model's root doesn't move as the bat flies, (83, 90, 21)
+ * through 24425 to 24575 while it dives at the player, and its child joints sit within 12 units of
+ * it; at 83630 to 84050 the roots stand over Tower of Execution's lava with nothing drawn there),
+ * 0x20EA (alive only off screen), 0x20DE (alive only off screen, 5292), Foggy Lake's boss 0x20D8
+ * (alive only at 6410; its root lies under the bridge, off its body, and it reads 2 through the
+ * fight), and 0x8000 (one alive frame on screen, 101451).
  */
 export const ENEMY_TYPES: ReadonlyMap<number, string> = new Map([
     [0x20f0, 'Enemy'],
@@ -371,6 +384,8 @@ export const ENEMY_TYPES: ReadonlyMap<number, string> = new Map([
     [0x20df, 'Statue'],
     [0x20cc, 'Dragon'],
     [0x20dd, 'Knight'],
+    [0x23e, 'Crystal'],
+    [0x20e9, 'Giant skeleton'],
 ]);
 
 /* Fields of the model `playerModel` points to (TAS 10360S). */

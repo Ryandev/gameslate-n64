@@ -93,6 +93,14 @@ had no network pad, so its presses went nowhere). Instead:
    the next hole): pick evidence frames after the screen has caught up, and say so in the README.
    Check enemy dots by projecting each through the game's own view matrix (the field of view
    sits beside the 4/3 aspect in the perspective setup) and drawing the marks on the screenshots.
+   Before calling a mark "off" a flyer or a boss, check the point moves with it: Castlevania:
+   LoD's bats keep their model root still (the same x, y, z over 150 frames of a dive), so no
+   camera fix helps; its bosses' child joints (each node's matrix translation) follow the body
+   while the root stays at the base. To learn what an enemy-list state means, find who writes it:
+   code in a TLB-mapped overlay reaches main-RAM routines through `lui`/`addiu` + `jalr`, not
+   `jal`, so search for the routine's address halves (LoD's giant skeleton passes 2, 3, 0x0A and
+   0x12 to the list's add routine). A type seen in two frames needs a third: an unpoked resumed
+   run of a few frames between the TAS's snapshots takes under a minute.
    A resumed run (`--resume <frame>`) names its log after the frame and overwrites an earlier
    one's, and window snapshots can land on the TAS folder's frames: pick window frames the folder
    doesn't have, and move window snapshots to their own folder right after the run.

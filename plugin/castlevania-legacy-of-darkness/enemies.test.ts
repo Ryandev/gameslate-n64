@@ -26,6 +26,13 @@ const ATTACKING = 0x07;
 /* checked types (addresses.ts `ENEMY_TYPES`): the Forest's creatures and the Villa's hounds */
 const FOREST_CREATURE = 0x20f0;
 const HOUND = 0x20ce;
+/* the Tower of Sorcery's crystal and the Forest's giant skeleton (addresses.ts `ENEMY_TYPES`) */
+const CRYSTAL = 0x23e;
+const GIANT_SKELETON = 0x20e9;
+/* the crystal's state once the player nears it: alive, not active (TAS 93060 to 93180) */
+const ALIVE_ONLY = 0x01;
+/* the giant skeleton walking or hit: active (and damaged), not alive (TAS 18060 to 18540) */
+const ACTIVE_DAMAGED = 0x0a;
 /* an id no checked type has: the save-point interactable's (pins.ts) */
 const UNCHECKED_TYPE = 0x27;
 /* the ending's entries' state (enemies.ts `readEntry`) */
@@ -82,6 +89,16 @@ describe("Legacy of Darkness's enemy list", () => {
             { id: `enemy-0x${(ACTOR + 3 * ACTOR_STRIDE).toString(16)}`, label: 'Enemy', x: -50, y: 68, z: -380, roomId: 0x02 },
             { id: `enemy-0x${(ACTOR + 5 * ACTOR_STRIDE).toString(16)}`, label: 'Hound', x: 7, y: 0, z: 9, roomId: 0x02 },
         ]);
+    });
+
+    it.each([
+        ['the crystal near the player', { state: ALIVE_ONLY, type: CRYSTAL }, ['Crystal']],
+        ['the crystal before', { state: DORMANT, type: CRYSTAL }, []],
+        ['the giant skeleton in a state-3 move', { state: ALIVE, type: GIANT_SKELETON }, ['Giant skeleton']],
+        ['the giant skeleton walking', { state: DEAD, type: GIANT_SKELETON }, []],
+        ['the giant skeleton hit', { state: ACTIVE_DAMAGED, type: GIANT_SKELETON }, []],
+    ] as const)('labels %s as the screen showed it, and only with the alive bit', (_, entry, labels) => {
+        expect(poll(consoleWith([entry]))?.enemies?.map(e => e.label)).toEqual(labels);
     });
 
     it('sends an empty list when the room has none, and none while the next room loads', () => {
@@ -198,6 +215,15 @@ const SEEN: ReadonlyArray<readonly [string, string, readonly [number, number]]> 
     ['045840', 'Knight', [112, 135]],
     ['045870', 'Knight', [90, 148]],
     ['045900', 'Knight', [47, 184]],
+    /* the reticle's centre on the crystal */
+    ['093060', 'Crystal', [159, 74]],
+    ['093090', 'Crystal', [161, 97]],
+    ['093120', 'Crystal', [167, 117]],
+    ['093135', 'Crystal', [171, 158]],
+    /* its right foot, its lower bones as it crawls, its right foot */
+    ['018000', 'Giant skeleton', [165, 215]],
+    ['019000', 'Giant skeleton', [185, 134]],
+    ['019400', 'Giant skeleton', [170, 223]],
 ];
 /* how far, in screen pixels, a mark may land from where the creature stood */
 const MARK_SLACK = 12;
@@ -208,6 +234,7 @@ const MARK_SLACK = 12;
  */
 const TAS_DOTS: ReadonlyArray<readonly [string, readonly string[]]> = [
     ['007517', Array<string>(4).fill('Enemy')],
+    ['018000', ['Giant skeleton']],
     ['022908', Array<string>(2).fill('Dragon')],
     ['022950', Array<string>(2).fill('Dragon')],
     ['023050', Array<string>(2).fill('Dragon')],
