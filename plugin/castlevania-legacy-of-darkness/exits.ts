@@ -10,6 +10,7 @@ import { overlayOffset, readMapOverlay, viewOf, type SpawnEntry } from './rooms.
  * replay's RAM (README, Map); the Castlevania 64 decomp's `map_loading_zone_settings` was the lead
  * (a per-map table of zone rows), but LoD's rows are shaped otherwise and found here:
  *
+ * - No row leads to a story scene (0x2C, 0x2D): the ROM test checks it.
  * - Actor 0x1AF is the loading zone. Its init (0x801524B0) reads the map id (the s16 at
  *   0x801CAB90), the map's row table from the pointer table at 0x80190488 (ROM MAP_ZONE_ROWS, in
  *   the main code's data beside the drop rows' table), and takes row (fourth variable) × 20.
@@ -17,8 +18,8 @@ import { overlayOffset, readMapOverlay, viewOf, type SpawnEntry } from './rooms.
  *   (0 to 9, not known), then the trigger box: s16 x, y, z of its high corner, then of its low
  *   corner. Every US entry's spawn position is its row's low corner or inside its box, but for 23
  *   entries placed elsewhere (README), so the pin goes at the box, not the entry.
- * - At each change of room the TAS's snapshots catch in play (36) but Forest of Silence's end, the
- *   player stood within 1 unit of a box of the old map whose row leads to the new one, on a zone
+ * - At each of the 36 changes of room the TAS's snapshots catch in play, but Forest of Silence's
+ *   end, the player stood within 1 unit of a box of the old map whose row leads to the new one, on a zone
  *   the gate spawns for him (README, Verification; exits.test.ts).
  * - The entry passes the spawn gate as every entry does (pins.ts), so a character's own way out
  *   (map 0x13's, by character, to the Tunnel or the Underground Waterway) is hidden for the rest.
@@ -32,6 +33,7 @@ const MAP_ZONE_ROWS = 0x110d38;
 const ZONE_ROW_BYTES = 20;
 const POINTER_BYTES = 4;
 const BOX_AT = 8;
+const CORNER_BYTES = 6;
 /* every US row's first half (above): what it means isn't known */
 const ROW_KINDS: ReadonlySet<number> = new Set([0, 1]);
 
@@ -58,11 +60,11 @@ export function readZoneRow(rom: Rom, map: number, index: number): ZoneRow {
     const view = viewOf(overlay);
     const kind = view.getUint16(at);
     const destination = view.getUint8(at + 2);
-    const box = Array.from({ length: 6 }, (_, k) => view.getInt16(at + BOX_AT + 2 * k));
-    const high: [number, number, number] = [box[0] ?? 0, box[1] ?? 0, box[2] ?? 0];
-    const low: [number, number, number] = [box[3] ?? 0, box[4] ?? 0, box[5] ?? 0];
-    if (!ROW_KINDS.has(kind) || destination > MAP_MAX || high.some((h, k) => h < (low[k] ?? h)))
-        throw new Error(`${what} (first half ${hex(kind)}, to map ${hex(destination)}, box ${box.join(', ')}) isn't shaped as every US row is: past the map's rows?`);
+    const corner = (from: number): [number, number, number] => [view.getInt16(from), view.getInt16(from + 2), view.getInt16(from + 4)];
+    const high = corner(at + BOX_AT);
+    const low = corner(at + BOX_AT + CORNER_BYTES);
+    if (!ROW_KINDS.has(kind) || destination > MAP_MAX || high[0] < low[0] || high[1] < low[1] || high[2] < low[2])
+        throw new Error(`${what} (first half ${hex(kind)}, to map ${hex(destination)}, box ${[...high, ...low].join(', ')}) isn't shaped as every US row is: past the map's rows?`);
     return { destination, low, high };
 }
 

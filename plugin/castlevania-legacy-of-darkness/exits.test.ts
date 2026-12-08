@@ -6,7 +6,7 @@ import { ADDRESSES as A, PLAYER_MODEL } from './addresses.js';
 import { exitLabel, exitPin, exitPins, LOADING_ZONE_ACTOR, readZoneRow, type ZoneRow } from './exits.js';
 import { EVENT_FLAGS_SET, SAVE_FLAGS_SET } from './pins.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
-import { STAGES } from './places.js';
+import { SCENES, STAGES } from './places.js';
 import { MAP_COUNT, OVERLAY_VRAM, readNiFile, readSpawns, type SpawnEntry, type SpawnVariables } from './rooms.js';
 import { decodeItype, opName } from '../mips.js';
 import { readRom } from '../rom.js';
@@ -21,6 +21,9 @@ const CORNELL = 2;
 const HENRY = 3;
 const NORMAL = 0x20;
 const CORNELL_ONLY = 0x2000;
+/* the spawn gate's flags (pins.ts) */
+const AFTER_FLAG = 0x20;
+const ROOM_CODE_DECIDES = 0x08;
 
 function stateAs(character: number): GameState {
     return {
@@ -62,6 +65,10 @@ describe("Legacy of Darkness's exit pins", () => {
         expect([evaluate(pin.hiddenWhen, stateAs(CORNELL)), evaluate(pin.hiddenWhen, stateAs(HENRY))]).toEqual(['unmet', 'met']);
     });
 
+    it("says when the room's own code decides whether the zone appears", () => {
+        expect(exitPin(zone(ROOM_CODE_DECIDES, vars(0, 0)), row(0x03), 0x02, 'x').context).toBe('Leads to map 0x3. The room decides when it appears.');
+    });
+
     it('refuses another actor', () => {
         expect(() => exitPin(zone(0, vars(0, 0), 0x27), row(0), 0, 'x')).toThrow(/actor 0x27\) is no loading zone/);
     });
@@ -73,11 +80,23 @@ describe("Legacy of Darkness's exit pins", () => {
             if (!r) throw new Error(`no row ${i}`);
             return r;
         };
-        const entries = [zone(0, vars(0, 0)), zone(0, vars(0, 1)), zone(0, vars(0, 0)), zone(CORNELL_ONLY, vars(0, 0)), zone(0, vars(0, 1), 0x1d9)];
+        const entries = [
+            zone(0, vars(0, 0)),
+            zone(0, vars(0, 1)),
+            zone(0, vars(0, 0)),
+            zone(CORNELL_ONLY, vars(0, 0)),
+            zone(0, vars(0, 1), 0x1d9),
+            /* shown only once flag 0x40, or 0x41, is set: the same row and flags, gated by another flag, so a pin each */
+            zone(AFTER_FLAG, vars(0x40, 0)),
+            zone(AFTER_FLAG, vars(0x41, 0)),
+            zone(AFTER_FLAG, vars(0x40, 0)),
+        ];
         expect(exitPins(entries, rowOf, 0x2a).map(p => [p.id, p.label])).toEqual([
             ['exit-2a-0', 'To elsewhere in The Outer Wall'],
             ['exit-2a-1', 'To map 0x19 (not named yet)'],
             ['exit-2a-3', 'To elsewhere in The Outer Wall'],
+            ['exit-2a-5', 'To elsewhere in The Outer Wall'],
+            ['exit-2a-6', 'To elsewhere in The Outer Wall'],
         ]);
     });
 });
@@ -169,6 +188,7 @@ const CARD_CODE: ReadonlyArray<readonly [number, string, number, string]> = [
 /* the card maps the TAS saw (addresses.ts `map`): each card named its stage as the row does */
 const CARDS_SEEN = [0x00, 0x02, 0x03, 0x10, 0x14, 0x17, 0x1b, 0x1d, 0x1e, 0x21, 0x23, 0x25, 0x27, 0x2a];
 const CARD_MAPS = 23;
+const CARD_ENTRIES = 23;
 
 /* a message of the name pool: u16 characters, the ASCII code less 0x20, 0xB700 a space, 0xFFFF the end */
 const SPACE = 0xb700;
@@ -185,6 +205,27 @@ function message(file: Uint8Array, pool: number, index: number): string {
     for (let c = view.getUint16(at); c !== END; at += 2, c = view.getUint16(at)) text += c === SPACE ? ' ' : String.fromCharCode(c + ASCII_OFFSET);
     return text;
 }
+
+/*
+ * Maps without a card whose zones join them to two stages, named from the TAS and the GameShark
+ * list instead (places.ts), and the stages the zones reach.
+ */
+const NAMED_BY_THE_TAS: ReadonlyMap<number, { reaches: string[]; why: string }> = new Map([
+    [0x11, { reaches: ['Foggy Lake', 'Forest of Silence'], why: 'walked into from Foggy Lake; the boat leaves for the Forest from 0x12' }],
+    [0x12, { reaches: ['Foggy Lake', 'Forest of Silence'], why: 'as 0x11' }],
+    [0x28, { reaches: ['Castle Keep', 'Clock Tower'], why: 'walked into from the Clock Tower; 0x29 leads on to Castle Keep' }],
+    [0x29, { reaches: ['Castle Keep', 'Clock Tower'], why: 'as 0x28' }],
+    [0x2e, { reaches: [], why: 'the final battle: no zone, entered by a scene from Castle Keep' }],
+]);
+/* maps left unnamed, and the stages their zones reach: several, or none */
+const NOT_NAMED: ReadonlyMap<number, string[]> = new Map([
+    [0x13, ['Art Tower', 'Castle Center', 'The Outer Wall', 'Tunnel', 'Underground Waterway']],
+    [0x16, []],
+    [0x18, []],
+    [0x19, ['Art Tower', 'Castle Center', 'The Outer Wall', 'Tunnel', 'Underground Waterway']],
+    [0x1c, []],
+    [0x2b, []],
+]);
 
 /* the loading zone's init in the TAS's RAM, decoded: the map id, the row, the table (exits.ts) */
 const ZONE_CODE: ReadonlyArray<readonly [number, string, number, string]> = [
@@ -206,15 +247,15 @@ const NOT_BY_A_ZONE: ReadonlyMap<string, string> = new Map([
     ['000788', 'the opening'],
     ['000965', 'the opening'],
     ['001035', "the opening to Foggy Lake: Cornell's start"],
-    ['020080', "Forest of Silence's end: 63 units short of the zone at the gate (0x1DB, 0x1DC at z -1950), the screen already black: what moved him on isn't known"],
+    ['020080', "Forest of Silence's end: 63 units short of the zone at the gate (actors 0x1DB, 0x1DC), the screen already black: what moved him on isn't known"],
     ['045343', 'the second snapshot of the change at 45315 (which a zone made): no model while the room loads'],
     ['117785', 'Castle Keep to the final battle: no zone in 0x15, a scene'],
     ['127812', 'the final battle to the ending'],
     ['149089', 'the ending to its end card'],
 ]);
-const ZONE_REACH = 2;
-/* the TAS's snapshots at a change of room a zone made (a change snapshotted twice counts twice), 2026-12-08 */
-const ZONE_CHANGES = 38;
+const ZONE_REACH = 1;
+/* the TAS's changes of room a zone made (two snapshotted twice, counted once), 2026-12-08 */
+const ZONE_CHANGES = 36;
 
 const distanceToBox = (p: readonly number[], r: ZoneRow) => Math.max(...[0, 1, 2].map(k => Math.max(0, (r.low[k] ?? 0) - (p[k] ?? 0), (p[k] ?? 0) - (r.high[k] ?? 0))));
 
@@ -229,6 +270,49 @@ describe.runIf(ROM_PATH)('the exit pins and title cards on a Legacy of Darkness 
         expect(maps.flatMap(({ map, entries }) => exitPins(entries, i => readZoneRow(r, map, i), map))).toHaveLength(EXIT_PINS);
     });
 
+    it('leads to no story scene', () => {
+        const r = rom();
+        const destinations = Array.from({ length: MAP_COUNT }, (_, map) => map).flatMap(map => readSpawns(r, map).filter(e => e.actor === LOADING_ZONE_ACTOR).map(e => readZoneRow(r, map, e.variables[3]).destination));
+        expect(destinations.filter(d => SCENES.has(d))).toEqual([]);
+    });
+
+    it('names each map without a card by the one stage its zones join it to, through maps without one', () => {
+        const r = rom();
+        const cardMaps = new Set(Array.from({ length: MAP_COUNT }, (_, map) => map).filter(map => readSpawns(r, map).some(e => e.actor === CARD_ACTOR)));
+        const links = new Map<number, Set<number>>();
+        const link = (a: number, b: number) => links.set(a, new Set([...(links.get(a) ?? []), b]));
+        for (let map = 0; map < MAP_COUNT; map++)
+            for (const e of readSpawns(r, map).filter(s => s.actor === LOADING_ZONE_ACTOR)) {
+                const to = readZoneRow(r, map, e.variables[3]).destination;
+                link(map, to);
+                link(to, map);
+            }
+        /* the card stages a map's zones reach, walking on only through maps without a card */
+        const reached = (start: number) => {
+            const stages = new Set<string>();
+            const seen = new Set([start]);
+            const queue = [start];
+            for (let m = queue.shift(); m !== undefined; m = queue.shift())
+                for (const next of links.get(m) ?? []) {
+                    if (seen.has(next)) continue;
+                    seen.add(next);
+                    const stage = cardMaps.has(next) ? STAGES.get(next) : undefined;
+                    if (stage !== undefined) stages.add(stage);
+                    else queue.push(next);
+                }
+            return [...stages].sort();
+        };
+        const notCards = Array.from({ length: MAP_COUNT }, (_, map) => map).filter(map => !cardMaps.has(map) && !SCENES.has(map));
+        expect(notCards.map(map => [map, reached(map)])).toEqual(
+            notCards.map(map => {
+                const exception = NAMED_BY_THE_TAS.get(map);
+                if (exception) return [map, exception.reaches];
+                const stage = STAGES.get(map);
+                return [map, stage === undefined ? (NOT_NAMED.get(map) ?? ['no entry in NOT_NAMED']) : [stage]];
+            }),
+        );
+    });
+
     it("names each card map as its card's row does, and the TAS's cards among them", () => {
         const r = rom();
         const file = readNiFile(r, CARD_FILE);
@@ -237,15 +321,15 @@ describe.runIf(ROM_PATH)('the exit pins and title cards on a Legacy of Darkness 
             const word = view.getUint32(address - SEGMENT_F);
             expect([opName(word), decodeItype(word).imm & 0xffff], what).toEqual([op, imm]);
         }
-        const named = new Map<number, string>();
-        for (let map = 0; map < MAP_COUNT; map++)
-            for (const e of readSpawns(r, map).filter(s => s.actor === CARD_ACTOR)) {
-                const text = view.getInt16(CARD_ROWS - SEGMENT_F + e.variables[3] * CARD_ROW_BYTES + 2);
-                named.set(map, message(file, CARD_NAMES - SEGMENT_F, text));
-            }
-        expect(named.size).toBe(CARD_MAPS);
-        expect([...named].map(([map]) => [map, STAGES.get(map)])).toEqual([...named]);
-        for (const map of CARDS_SEEN) expect(named.has(map), `map ${map}`).toBe(true);
+        const cards = Array.from({ length: MAP_COUNT }, (_, map) => map).flatMap(map =>
+            readSpawns(r, map)
+                .filter(s => s.actor === CARD_ACTOR)
+                .map((e): [number, string] => [map, message(file, CARD_NAMES - SEGMENT_F, view.getInt16(CARD_ROWS - SEGMENT_F + e.variables[3] * CARD_ROW_BYTES + 2))]),
+        );
+        expect(cards).toHaveLength(CARD_ENTRIES);
+        expect(new Set(cards.map(([map]) => map)).size).toBe(CARD_MAPS);
+        expect(cards.map(([map]) => [map, STAGES.get(map)])).toEqual(cards);
+        for (const map of CARDS_SEEN) expect(cards.some(([m]) => m === map), `map ${map}`).toBe(true);
     });
 
     it.runIf(SNAPSHOTS)("finds the zone's code reading the table, and each change of room in the TAS at a zone that leads there", () => {
@@ -262,12 +346,15 @@ describe.runIf(ROM_PATH)('the exit pins and title cards on a Legacy of Darkness 
         }
         const cornell = stateAs(CORNELL);
         const notAtAZone: string[] = [];
-        const changes: string[] = [];
+        const byAZone = new Set<string>();
+        let last = '';
         for (const frame of frames) {
             const ram = ramAt(frame);
             const [to, from] = [ram.getUint8(A.map & 0x7fffff), ram.getUint8(A.currentMap & 0x7fffff)];
+            /* a change snapshotted twice in a row is one change */
+            const change = to === from ? '' : last.endsWith(`/${from}>${to}`) ? last : `${frame}/${from}>${to}`;
+            last = change;
             if (to === from) continue;
-            changes.push(frame);
             const model = ram.getUint32(A.playerModel & 0x7fffff);
             const at = model >>> 23 === 0x100 ? [0, 4, 8].map(k => ram.getFloat32((model & 0x7fffff) + PLAYER_MODEL.position + k)) : null;
             const zones = from >= MAP_COUNT ? [] : readSpawns(r, from).filter(e => e.actor === LOADING_ZONE_ACTOR);
@@ -276,9 +363,10 @@ describe.runIf(ROM_PATH)('the exit pins and title cards on a Legacy of Darkness 
                 const pin = exitPin(e, z, from, 'x');
                 return z.destination === to && !(pin.hiddenWhen && evaluate(pin.hiddenWhen, cornell) === 'met') ? [z] : [];
             });
-            if (!at || !leading.some(z => distanceToBox(at, z) <= ZONE_REACH)) notAtAZone.push(frame);
+            if (at && leading.some(z => distanceToBox(at, z) <= ZONE_REACH)) byAZone.add(change);
+            else notAtAZone.push(frame);
         }
         expect(notAtAZone).toEqual([...NOT_BY_A_ZONE.keys()]);
-        expect(changes.length - NOT_BY_A_ZONE.size).toBe(ZONE_CHANGES);
+        expect(byAZone.size).toBe(ZONE_CHANGES);
     });
 });

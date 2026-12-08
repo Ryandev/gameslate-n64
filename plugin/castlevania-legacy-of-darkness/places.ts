@@ -9,7 +9,8 @@
  * list puts it in the same stage, though the zones join it to two (each says which).
  * Not named (they read as "an area not named yet", never a guess): 0x13 and 0x19, whose zones
  * join the Tunnel, the Underground Waterway, Castle Center, Art Tower and The Outer Wall; and
- * 0x16, 0x18 and 0x1C, which no zone leads to or from.
+ * 0x16, 0x18, 0x1C and 0x2B (the opening's skeletons), which no zone leads to or from.
+ * exits.test.ts walks the zones' graph on the player's ROM and checks every rule above.
  */
 
 export const STAGES: ReadonlyMap<number, string> = new Map([

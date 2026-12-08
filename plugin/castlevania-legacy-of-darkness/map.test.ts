@@ -24,6 +24,7 @@ const MAP_DATA_BYTES = 16;
 const OVERLAY_AT = 0x110000;
 const ROOM_FILE_AT = 0x120000;
 const MAP_DROP_ROWS = 0x11222c;
+const MAP_ZONE_ROWS = 0x110d38;
 /* a second map's overlay, after MAP_DROP_ROWS */
 const TABLE_OVERLAY_AT = 0x113000;
 
@@ -146,6 +147,7 @@ const PIECES = 0x060;
 const LIST_ONE = 0x100;
 const DROP_ROWS = 0x3b4;
 const DROP_ROW_BYTES = 12;
+const ZONE_ROWS = 0x300;
 /* the drop row the breakable names: Clocktower Key D's kind, an invented flag */
 const KEY_D_KIND = 0x29;
 const KEY_D_FLAG = 0x28c;
@@ -178,7 +180,12 @@ function overlay(): Writer {
     /* the room's list: an item (Art Tower Key 2's kind), gone once flag 0x287 is set, Cornell's only; a breakable naming drop row 1 */
     spawn(o, 0x1a0, 0x2080, [1, 2, 3], 0x0027, [0x287, 0x287, 0, 0x2b]);
     spawn(o, 0x1c0, 0, [7, 8, 9], 0x1d9, [0, 0, 0, 1]);
-    o.halves(0x1e0, 0x8000);
+    /* and a loading zone naming zone row 0 */
+    spawn(o, 0x1e0, 0, [10, 0, 40], 0x1af, [0, 0, 0, 0]);
+    o.halves(0x200, 0x8000);
+    /* zone row 0: to the Villa (map 3), its box from (10, 0, 40) to (30, 10, 60) */
+    o.halves(ZONE_ROWS, 0, 0x0300);
+    o.halves(ZONE_ROWS + 8, 30, 10, 60, 10, 0, 40);
     /* drop rows: 0 drops nothing, 1 the key; then data no row is shaped as (its last half set) */
     o.halves(DROP_ROWS, 0, 0);
     o.words(DROP_ROWS + 4, 0);
@@ -206,6 +213,7 @@ function syntheticRom(): Uint8Array {
     rom.words(OVERLAY_VRAMS, V, V + ovl.bytes.length);
     rom.words(MAP_DATA, V + PIECES, V + LIST_ONE, V + 0x180, V + ROOM_LISTS);
     rom.words(MAP_DROP_ROWS, V + DROP_ROWS);
+    rom.words(MAP_ZONE_ROWS, V + ZONE_ROWS);
     return rom.bytes;
 }
 
@@ -288,6 +296,7 @@ describe('a Legacy of Darkness room from a ROM', () => {
             [0, 0x225, [-100, 5, 30], V + LIST_ONE + 0x40],
             [0x2080, 0x0027, [1, 2, 3], V + 0x1a0],
             [0, 0x1d9, [7, 8, 9], V + 0x1c0],
+            [0, 0x1af, [10, 0, 40], V + 0x1e0],
         ]);
     });
 
@@ -470,13 +479,13 @@ describe("Legacy of Darkness's asset extractor", () => {
             ['location', 'forest-of-silence'],
         ]);
         for (const output of outputs) expect(AssetOutputSchema.safeParse(output).success).toBe(true);
-        /* the room list's item and the breakable's drop are pinned on its map's layer, beside the corner that makes up three */
+        /* the room list's item, the breakable's drop and the zone's way out are pinned on its map's layer: three, so no corner pads them */
         const location = outputs.find(o => o.kind === 'location');
         const landmarks = location?.kind === 'location' ? location.location.map?.layers[0]?.landmarks : undefined;
         expect(landmarks?.map(l => [l.id, l.label, l.kind, l.world])).toEqual([
             ['item-00-3', 'Art Tower Key 2', 'poi', [1, 2, 3]],
             ['drop-00-4', 'Clocktower Key D', 'poi', [7, 8, 9]],
-            [`${layerId('forest-of-silence', 0)}.corner-0`, 'Map corner', 'calibration', expect.any(Array)],
+            ['exit-00-5', 'To Villa', 'exit', [20, 0, 50]],
         ]);
         expect(() => extractor.buildAsset('scene', [romFile(syntheticRom())])).toThrow(/no stage map scene/);
     });
