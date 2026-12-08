@@ -717,6 +717,11 @@ bundles; a package without a licence file fails the build) and copies the repo's
    a lucky match. If no table turns up (LoD's 0x1CA: the entry it draws changes per map and per
    group of entries, and no array in the overlay or the entry's spare halfword holds it), leave
    the actor out and say so.
+   Two entries can share a position, as LoD's two 0x279 planks do; tell them apart by their turn,
+   because the node's angle equals the entry's variable. Treat a frame's earlier label ("boat",
+   "lift") as a guess until a node shows what he stands on: LoD's were a fixed walkway and two
+   pitched planks. Before saying a map has a floor somewhere else, look at the screen: LoD's final
+   arena is a black void, and its 44-node lead was the boss's jointed body.
 
 ## 6. Tests
 
