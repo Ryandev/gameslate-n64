@@ -313,6 +313,14 @@ describe('Castlevania: Legacy of Darkness', () => {
         expect(ITEMS.find(item => item.id === id)?.address).toBe(A.items + index);
     });
 
+    /* the order drives the Items slots and the "carrying …" fact: by byte */
+    it('lists the items in the order of their bytes', () => {
+        expect(ITEMS.map(item => item.address - A.items)).toEqual([
+            0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18,
+            0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x29,
+        ]);
+    });
+
     it('reads no byte the item panel never listed', () => {
         const indices = ITEMS.map(item => item.address - A.items);
         expect(indices).toHaveLength(38);
@@ -995,7 +1003,7 @@ describe.runIf(HUD_POKED)('the HUD poke runs, against their snapshots', () => {
  * at 9000 on Forest of Silence with the recipe in each file's header from 9020, split by the path
  * delimiter, in this order: `verify/castlevania-legacy-of-darkness-items.pokes`, `-items-all.pokes`>.
  * These frames are poked on purpose: each row is the item panel's five rows on BizHawk's screenshot,
- * the name (as the pack labels it) and its ×N.
+ * the name (as the panel writes it) and its ×N.
  */
 const ITEM_POKED = process.env.CVLOD_ITEM_POKE_SNAPSHOTS;
 
@@ -1028,17 +1036,17 @@ const ITEM_POKE_RUNS: { snapshots: number; scrolled: boolean; seen: [frame: stri
                     ['PowerUp', 8],
                     ['Special3', 2],
                     ['The contract', 13],
-                    ['Magical nitro', 14],
+                    ['Magical Nitro', 14],
                 ],
             ],
             [
                 '009574',
                 [
                     ['Mandragora', 15],
-                    ['Oldreys diary', 19],
-                    ['Crest half A', 20],
-                    ['Crest half B', 21],
-                    ['Rose brooch', 22],
+                    ['Oldreys Diary', 19],
+                    ['Crest Half A', 20],
+                    ['Crest Half B', 21],
+                    ['Rose Brooch', 22],
                 ],
             ],
             [
