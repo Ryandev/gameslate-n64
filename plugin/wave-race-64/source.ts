@@ -13,7 +13,17 @@ import { isComplete } from '../leads.js';
  * Player 1 is rider slot 0: the game indexes the human's slot by D_800D48DC, which is
  * initialised to 0 and never written in this build (no store to it anywhere in the ELF). Player 2
  * is slot 1 the same way (D_800D48E0, initialised to 1, never stored).
- * The decomp names no race time, stunt score or save layout yet, so none is read.
+ *
+ * The race clock is RiderStruct.unk19C, whole milliseconds: the HUD (func_801F4120) hands it to
+ * func_801F25E0, which clamps it to 0..599999 and splits it by 1000 and 60 into the
+ * minutes'seconds"thousandths the screen shows; func_8007687C adds 50 a tick and caps it, and
+ * func_800762D0 retires a rider whose clock reaches 599999. The stunt score isn't read.
+ *
+ * Championship wins are D_801CB280 (s8, the save's byte 0xC: func_8007B31C copies it out,
+ * func_8007B630 back in at boot). The race results (func_i5_802C5A98) set bit 0, 1 or 2 by
+ * gDifficulty when the cup's last race qualifies and the ceremony (0x66) follows. Bit 3 (set beside Expert's under a further check) and 0x20-0x80 (the options menu,
+ * func_i11) aren't wins, so they're masked off. Named from the code only: no snapshot shows a won
+ * cup (README).
  *
  * Positions: the decomp doesn't name them. Each slot's jet ski is D_80192690[slot]
  * (UnkStruct_80192690, 0x1718 bytes: func_80085EEC points D_801C3C50 at it, a ×0x1718 in the
@@ -46,7 +56,11 @@ export interface Wr64Raw {
         position: number;
         /** D_801C3C60[0].currentRider (RiderId), set per slot by func_800890B4 */
         riderId: number;
+        /** RiderStruct.unk19C: the race clock, whole milliseconds */
+        raceTimeMs: number;
     };
+    /** D_801CB280 (s8 in the decomp, read as a byte): the save's flags, bits 0-2 the cups won (Normal, Hard, Expert) */
+    saveFlags: number;
     /** every slot on the water (gRiders of them), slot 0 first; read only on the course */
     riders?: Wr64Rider[];
 }
@@ -114,7 +128,19 @@ function phaseOf(raw: Wr64Raw): GameState['phase'] {
 
 const onCourse = (raw: Pick<Wr64Raw, 'gameState'>) => RACE_STATES.has(raw.gameState) || RESULTS_STATES.has(raw.gameState);
 
-/* Place against other riders (Championship, 2P VS) and laps (not Stunt Mode, which runs one) */
+/* func_801F25E0 and func_80077F5C clamp the clock to 599999 ms (9'59"999) */
+export const RACE_TIME_MAX_MS = 599_999;
+
+/* the race clock: a value past what the game clamps it to is a wrong read */
+function raceTimeOf(ms: number): number {
+    if (!Number.isInteger(ms) || ms < 0 || ms > RACE_TIME_MAX_MS) {
+        throw new Error(`Wave Race 64's race clock reads ${ms} ms, outside 0..${RACE_TIME_MAX_MS}`);
+    }
+    return ms;
+}
+
+/* Place against other riders (Championship, 2P VS), laps and the clock (not Stunt Mode, which
+ * runs one and whose clock isn't checked, nor the warm-up) */
 function raceCounters(raw: Wr64Raw, mode: ModeId): Record<string, number> {
     const counters: Record<string, number> = {};
     if (mode === 'championship' || mode === 'vs') counters.place = raw.rider.position + 1;
@@ -122,8 +148,22 @@ function raceCounters(raw: Wr64Raw, mode: ModeId): Record<string, number> {
         /* lapCount is 0 until the start line is first crossed */
         counters.lap = Math.max(1, Math.min(raw.totalLaps, raw.rider.lap));
         counters.laps = raw.totalLaps;
+        counters.raceTime = raceTimeOf(raw.rider.raceTimeMs);
     }
     return counters;
+}
+
+/* the cups won, by difficulty: D_801CB280's bits 0-2, in gDifficulty's order */
+const WON_BITS = DIFFICULTIES.map((d, i) => ({ flag: `won_${d.id}`, mask: 1 << i }));
+
+/* The save is loaded by func_80091F50 (func_8007BE00) before the main loop runs any state, but
+ * gGameState is still 0 then and the byte still zero, so until a state has run (0) and during
+ * boot the wins are left out (not tracked), not read as unwon. */
+const SAVE_NOT_LOADED: ReadonlySet<number> = new Set([C.GAME_STATE_0, C.GAME_STATE_BOOT_UP]);
+
+function wonFlags(raw: Wr64Raw): Record<string, boolean> {
+    if (SAVE_NOT_LOADED.has(raw.gameState)) return {};
+    return Object.fromEntries(WON_BITS.map(w => [w.flag, (raw.saveFlags & w.mask) !== 0]));
 }
 
 /* the slot the game gives player 2 (D_800D48E0) */
@@ -174,7 +214,7 @@ export function wr64State(raw: Wr64Raw, asOf: number): GameState {
         /* the rider, on a course only: left out at the menus (not tracked) */
         ...(mode ? { inventory: [`rider_${riderOf(raw.rider.riderId).id}`] } : {}),
         objectives: {},
-        flags: mode ? { results: RESULTS_STATES.has(raw.gameState) } : {},
+        flags: { ...wonFlags(raw), ...(mode ? { results: RESULTS_STATES.has(raw.gameState) } : {}) },
         counters: mode ? raceCounters(raw, mode) : {},
     };
 }
@@ -219,6 +259,7 @@ function readRaw(memory: GameMemory): Wr64Raw | null {
         course: word(S.gCourseID),
         pauseOption: memory.read(at(S.gCurrentPauseMenuOption), 2)?.readInt16BE(0) ?? null,
         totalLaps: word(S.D_801CE608 + O['Game_801CE608.lapCount']),
+        saveFlags: memory.read(at(S.D_801CB280), 1)?.readUInt8(0) ?? null,
     };
     const p1 = memory.read(at(S.D_801C2938), SIZES.RiderStruct);
     const riderId = word(S.D_801C3C60 + O['struct UnkStruct_801C3C60.unk0.currentRider']);
@@ -232,6 +273,7 @@ function readRaw(memory: GameMemory): Wr64Raw | null {
             lap: p1.readInt32BE(O['RiderStruct.lapCount']),
             position: p1.readInt32BE(O['RiderStruct.racePosition']),
             riderId,
+            raceTimeMs: p1.readInt32BE(O['RiderStruct.unk19C']),
         },
     };
 }

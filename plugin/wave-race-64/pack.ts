@@ -1,13 +1,23 @@
-import type { GamePack } from '@gameslate/sdk';
+import { formatDuration, type GamePack } from '@gameslate/sdk';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { GAME_ID } from './source.js';
 import { COURSES, DIFFICULTIES, MODES, RIDERS } from './data.js';
 
 /*
- * What Wave Race 64 means to GameSlate: the rider, place and lap while racing, and a reference to
- * the courses, modes and difficulties. No missions: the decomp doesn't name the save's layout yet
- * (wr64_save.c's structs are all unk), so championship wins can't be read without guessing.
+ * What Wave Race 64 means to GameSlate: the rider, place, lap and race clock while racing, the
+ * Championship won on each difficulty (the save's flags byte, source.ts) as missions, and a
+ * reference to the courses, modes and difficulties.
  */
+
+const missions = DIFFICULTIES.map(d => ({
+    id: `championship_${d.id}`,
+    title: `${d.name} Championship`,
+    group: 'main' as const,
+    section: 'Championship',
+    detail: `Win the Championship on ${d.name}: qualify in every race of the cup to reach the award ceremony.`,
+    done: { flag: `won_${d.id}` },
+    ask: `How do I win the ${d.name} Championship in Wave Race 64?`,
+}));
 
 export const wr64Pack: GamePack = {
     id: GAME_ID,
@@ -19,13 +29,14 @@ export const wr64Pack: GamePack = {
             { id: 'place', label: 'Place', max: 4 },
             { id: 'lap', label: 'Lap', max: 'laps' },
             { id: 'laps', label: 'Laps' },
+            { id: 'raceTime', label: 'Time', format: 'duration' },
         ],
         flagSets: [],
         inventoryLayouts: [
-            { kind: 'counters', id: 'race', title: 'Race', counters: ['place', 'lap'] },
+            { kind: 'counters', id: 'race', title: 'Race', counters: ['place', 'lap', 'raceTime'] },
             { kind: 'slotGrid', id: 'rider', title: 'Rider', columns: 4, slots: RIDERS.map(r => `rider_${r.id}`) },
         ],
-        missions: [],
+        missions,
         collectibles: [],
         reference: [
             {
@@ -78,6 +89,7 @@ export const wr64Pack: GamePack = {
             `racing ${state.locationId} (${state.variant ?? '?'}${state.difficulty ? `, ${state.difficulty}` : ''})`,
             ...(c.place !== undefined ? [`place ${c.place}`] : []),
             ...(c.lap !== undefined ? [`lap ${c.lap} of ${c.laps ?? '?'}`] : []),
+            ...(c.raceTime !== undefined ? [`race clock ${formatDuration(c.raceTime)}`] : []),
             ...(rider ? [`riding as ${rider.slice('rider_'.length).replaceAll('_', ' ')}`] : []),
         ];
     },

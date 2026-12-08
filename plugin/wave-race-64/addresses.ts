@@ -32,12 +32,14 @@ export const SYMBOLS = {
     D_800D6B4C: 0x800d6b4c,
     D_800D6B7C: 0x800d6b7c,
     D_800D6BAC: 0x800d6bac,
+    D_801CB280: 0x801cb280,
 } as const;
 
 export const OFFSETS = {
     "Game_801CE608.lapCount": 0x10,
     "RiderStruct.lapCount": 0x0,
     "RiderStruct.racePosition": 0x4,
+    "RiderStruct.unk19C": 0x19c,
     "struct UnkStruct_801C3C60.unk0.currentRider": 0x4,
     "UnkStruct_80192690.unk44": 0x44,
     "UnkStruct_80192690.unk6C": 0x6c,
@@ -56,6 +58,7 @@ export const SIZES = {
 } as const;
 
 export const CONSTANTS = {
+    GAME_STATE_0: 0,
     GAME_STATE_TITLE_SCREEN: 2,
     GAME_STATE_MAIN_MENU: 3,
     GAME_STATE_BOOT_UP: 5,

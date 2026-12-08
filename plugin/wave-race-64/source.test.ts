@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { modeOf, wr64Source, wr64State, type Wr64Raw, type Wr64Rider } from './source.js';
+import { evaluate } from '@gameslate/sdk';
+import { modeOf, RACE_TIME_MAX_MS, wr64Source, wr64State, type Wr64Raw, type Wr64Rider } from './source.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { console64 } from '../fake-console.js';
 import { wr64Pack } from './pack.js';
@@ -14,7 +15,8 @@ const RACING: Wr64Raw = {
     course: SUNNY_BEACH,
     pauseOption: NOT_PAUSED,
     totalLaps: 3,
-    rider: { lap: 2, position: 1, riderId: C.RIDER_RHAYAMI },
+    rider: { lap: 2, position: 1, riderId: C.RIDER_RHAYAMI, raceTimeMs: 83_456 },
+    saveFlags: 0,
 };
 
 describe('Wave Race 64', () => {
@@ -73,12 +75,55 @@ describe('Wave Race 64', () => {
     });
 
     it('counts place and lap in a Championship race', () => {
-        expect(wr64State(RACING, 0).counters).toEqual({ place: 2, lap: 2, laps: 3 });
+        expect(wr64State(RACING, 0).counters).toEqual({ place: 2, lap: 2, laps: 3, raceTime: 83_456 });
+    });
+
+    it('reads the race clock in whole milliseconds, up to the 9\'59"999 the game clamps it to', () => {
+        const at = (raceTimeMs: number) => wr64State({ ...RACING, rider: { ...RACING.rider, raceTimeMs } }, 0).counters?.raceTime;
+        expect(at(0)).toBe(0);
+        expect(at(RACE_TIME_MAX_MS)).toBe(599_999);
+        expect(() => at(RACE_TIME_MAX_MS + 1)).toThrow(/race clock reads 600000 ms, outside 0..599999/);
+        expect(() => at(-1)).toThrow(/race clock reads -1 ms/);
+    });
+
+    it('keeps the clock out of Stunt Mode and the warm-up, and off the course', () => {
+        /* a wrong clock off the course isn't read, so it can't throw */
+        const wild = { ...RACING.rider, raceTimeMs: -5 };
+        expect(wr64State({ ...RACING, gameMode: C.GMODE_STUNT, rider: wild }, 0).counters).not.toHaveProperty('raceTime');
+        expect(wr64State({ ...RACING, course: C.DOLPHIN_PARK, rider: wild }, 0).counters).not.toHaveProperty('raceTime');
+        expect(wr64State({ ...RACING, gameState: C.GAME_STATE_TITLE_SCREEN, rider: wild }, 0).counters).toEqual({});
+    });
+
+    it.each([
+        ['an empty save', 0, [false, false, false]],
+        ['Normal won', 0b001, [true, false, false]],
+        ['Hard won', 0b010, [false, true, false]],
+        ['all three won, with the options bits and bit 3 set', 0xff, [true, true, true]],
+        ['only the options and bit 3', 0xf8, [false, false, false]],
+    ])('reads the Championship wins from %s', (_, saveFlags, won) => {
+        const state = wr64State({ ...RACING, gameState: C.GAME_STATE_MAIN_MENU, saveFlags }, 0);
+        expect(state.flags).toEqual({ won_normal: won[0], won_hard: won[1], won_expert: won[2] });
+        expect(wr64Pack.catalogue.missions.map(m => evaluate(m.done, state))).toEqual(won.map(w => (w ? 'met' : 'unmet')));
+    });
+
+    it.each([C.GAME_STATE_0, C.GAME_STATE_BOOT_UP])('leaves the wins untracked in state %i, before the save may be loaded', gameState => {
+        const state = wr64State({ ...RACING, gameState, saveFlags: 0 }, 0);
+        expect(state.flags).toEqual({});
+        expect(wr64Pack.catalogue.missions.map(m => evaluate(m.done, state))).toEqual(['unknown', 'unknown', 'unknown']);
+    });
+
+    it('keeps the wins beside the results flag on a course', () => {
+        expect(wr64State({ ...RACING, saveFlags: 0b100 }, 0).flags).toEqual({
+            won_normal: false,
+            won_hard: false,
+            won_expert: true,
+            results: false,
+        });
     });
 
     it('gives place only against other riders', () => {
         expect(wr64State({ ...RACING, gameMode: C.GMODE_2P_VS }, 0).counters).toHaveProperty('place', 2);
-        expect(wr64State({ ...RACING, gameMode: C.GMODE_TIME_TRIALS }, 0).counters).toEqual({ lap: 2, laps: 3 });
+        expect(wr64State({ ...RACING, gameMode: C.GMODE_TIME_TRIALS }, 0).counters).toEqual({ lap: 2, laps: 3, raceTime: 83_456 });
     });
 
     it('leaves laps and place out of Stunt Mode and the warm-up', () => {
@@ -137,13 +182,19 @@ describe('Wave Race 64', () => {
         /* slot 1 (an AI rider) must not be read as player 1 */
         c.write(S.D_801C2938 + SIZES.RiderStruct + O['RiderStruct.racePosition'], 4, 3);
         c.write(S.D_801C3C60 + O['struct UnkStruct_801C3C60.unk0.currentRider'], 4, C.RIDER_MJETER);
+        c.write(S.D_801C2938 + O['RiderStruct.unk19C'], 4, 72_150);
+        /* slot 1's clock must not be read as player 1's */
+        c.write(S.D_801C2938 + SIZES.RiderStruct + O['RiderStruct.unk19C'], 4, 1);
+        /* bit 7 (an option) makes the byte negative as an s8: the wins still read by bit */
+        c.write(S.D_801CB280, 1, 0x82 - 0x100);
         expect(wr64Source.createSession(c.memory)?.poll()).toMatchObject({
             phase: 'in_stage',
             locationId: 'southern-island',
             variant: 'championship',
             difficulty: 'expert',
             inventory: ['rider_miles_jeter'],
-            counters: { place: 1, lap: 2, laps: 3 },
+            counters: { place: 1, lap: 2, laps: 3, raceTime: 72_150 },
+            flags: { won_normal: false, won_hard: true, won_expert: false },
         });
     });
 });

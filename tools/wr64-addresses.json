@@ -59,12 +59,14 @@
     "D_800D6B1C",
     "D_800D6B4C",
     "D_800D6B7C",
-    "D_800D6BAC"
+    "D_800D6BAC",
+    "D_801CB280"
   ],
   "offsets": [
     "Game_801CE608.lapCount",
     "RiderStruct.lapCount",
     "RiderStruct.racePosition",
+    "RiderStruct.unk19C",
     "struct UnkStruct_801C3C60.unk0.currentRider",
     "UnkStruct_80192690.unk44",
     "UnkStruct_80192690.unk6C",
@@ -88,6 +90,7 @@
     "DmaEntry": "0x10"
   },
   "constants": {
+    "GAME_STATE_0": "GAME_STATE_0",
     "GAME_STATE_TITLE_SCREEN": "GAME_STATE_TITLE_SCREEN",
     "GAME_STATE_MAIN_MENU": "GAME_STATE_MAIN_MENU",
     "GAME_STATE_BOOT_UP": "GAME_STATE_BOOT_UP",
