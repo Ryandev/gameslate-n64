@@ -41,7 +41,7 @@ panels:
     main: false
     side: false
     collectibles: false
-  reference: []
+  reference: [modes]
   timelines: false
   ai:
     stateFacts: true
@@ -64,7 +64,7 @@ apart from its battles; and in a battle, each side's Pokémon out now: species, 
 
 ## Map
 
-- **Not drawn yet (`open`)**: no position is read.
+- **Not drawn (`open`)**: no position is read. Battles are fought on one arena, two Pokémon facing each other, where a map adds little; GB Tower's Game Boy games have a walkable overworld, but the emulated Game Boy's RAM isn't located, so it is unmapped too.
 
 ## Vitals, Inventory, Missions & Reference
 
@@ -73,13 +73,14 @@ apart from its battles; and in a battle, each side's Pokémon out now: species, 
 - **Each side's Pokémon** (Inventory panel, layouts **Player 1** and **Opponent**: **Pokémon**, **Level**, **HP** as current/max): `D_800AE540.unk_1194[side].unk_04`, the pointer fragment62 sets to the side's Pokémon out now, into a trainer's party (`unk_0004[t].unk_01C[slot]`). The party struct's fields are named by the code that fills them: the species is `CalculateStatValue`'s `speciesId` (the national dex number, shown by name), the level its `level`, the maximum HP its `STAT_HP` result, and the current HP the Game Boy struct's HP (`func_80021D9C`), which the battle reads live for its faint checks (`func_84308164`). A side with no Pokémon out yet (a null pointer) is left out, and both sides are left out until fragment62 has set its battle up: the side pointers are cleared only when a mode starts, so from its second battle on they name the last battle's Pokémon while the next one loads. The gate is fragment62's own setup flag (`D_8438E7A0`, a static at `.bss` + 0x360 of `fragment62_2EA8E0.o`, located from the build map and the store that sets it): its setup (`func_84301430`) sets it to 1 as its last write, after the side pointers, and it counts up by one per round of faints. The overlay's `.bss` sits where its relocation table was, which `Memmap_RelocateFragment` zeroes once applied, so every load reads a relocation entry, then 0, then 1. Any other value throws. A pointer off the party array, a species outside 1-151, a level outside 1-100, a maximum HP outside 1-999 (the game's cap) or HP above it throws. Opponent is side 1: player 2, or the COM.
 - **Species names**: the 151 names, committed as character names (`species.ts`).
 - **Nothing yet**: 0, before IPL3 has copied the game's data into RAM (power-on, a reset): no state is reported. The game never writes 0 itself.
+- **Reference** (`reference.ts`), in our own words: **Modes**: the four Stadium cups, their level, team and size rules and classes, picking three of six; Gym Leader Castle's leaders (listed in badge order), the Elite Four and the champion; what opens VS Mewtwo; what GB Tower and Pokémon Lab do with a Game Pak. No entry waits on a `revealWhen`: nothing read says which cups are cleared, so every entry shows from the start.
 - **AI**: the mode (and "in a battle") as a fact, each side's Pokémon with level and HP, and chips for Gym Leader Castle and VS Mewtwo.
 
 ## Limitations
 
 - **Not shown:** the rest of each side's team, moves, status and the turn: the decomp leaves the party struct's other fields and the battle's own state (fragment62's `unk_D_84390010`) unnamed. The RetroArch replays show status (asleep, paralysed) in the HP box and moves in the battle text: their snapshots (below) are where to look for them.
 - **Not shown:** progress: badges, cup clears and the Hall of Fame. Checked 2026-12-07 at the decomp's newest commit (6995f32): the save code (`26820.c`) and Gym Leader Castle's clear (fragment40) handle them only through unnamed `unk_` fields, so nothing names a badge or a cup.
-- **Not shown:** no map yet (`open`): no position is read.
+- **Not shown:** no map yet (`open`): no position is read, in a battle or in GB Tower's Game Boy games.
 - **Can be wrong:** while HP drains after a hit, the HP box on screen runs a few frames behind the read: three frames of one hit read 108, 63 and 17 HP while the box showed 111, 66 and 20 (the HUD counts down to the party struct's value, which falls first). Both settle on the same number (3/124 there).
 - **Can be wrong:** Gym Leader Castle's battles were read only frozen at their start (BizHawk 2.9.1 stalls in every battle; RetroArch plays them, but its 5014S replay never reached the castle). Battles seen through to the end, in RetroArch (below): Battle Now, four Stadium battles (a fifth to the movie's end) and the title demo.
 - **Can be wrong:** confirmed against a TAS replay only (`tas_verified`), not live; a live run on the PC makes it `live_route`. Modes seen with a battle: Battle Now, the Stadium and the title demo (RetroArch), Gym Leader Castle (BizHawk, frozen at its start); Free Battle, VS Mewtwo and Event Battle not yet.

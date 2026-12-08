@@ -1,5 +1,6 @@
 import type { GamePack, GameState } from '@gameslate/sdk';
 import { PLACES, type PlaceId } from './places.js';
+import { STADIUM_REFERENCE } from './reference.js';
 import { GAME_ID, SIDE_PREFIXES, type SidePrefix } from './source.js';
 import { SPECIES_DISPLAY } from './species.js';
 
@@ -62,7 +63,7 @@ export const stadiumPack: GamePack = {
         })),
         missions: [],
         collectibles: [],
-        reference: [],
+        reference: STADIUM_REFERENCE,
         chips: [
             {
                 id: 'gym-leader-tips',
