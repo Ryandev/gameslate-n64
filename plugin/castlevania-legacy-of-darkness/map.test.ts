@@ -418,14 +418,16 @@ const STANDING_SLACK = 1;
 const PIECE_FLAGS_SEEN = [0];
 const PIECE_INDEX_MAX = 63;
 /* the fourth variable's high byte, not known: its values */
-/* where the Tower of Sorcery's overlay code loads actor 0x238's table */
-const SORCERY_TABLE_LOAD = 0x802e3dc0;
+/* where each map's overlay code loads an actor's table: 0x238's on map 0x1D, 0x279's on 0x29 */
+const TABLE_LOADS = new Map([
+    [0x238, 0x802e3dc0],
+    [0x279, 0x802e4ff8],
+]);
 const PIECE_HIGH_BYTES_SEEN = [0x04, 0x08, 0x09, 0x0b, 0x0c, 0x0d, 0x18, 0x19, 0x1c];
 
 type Exception = readonly [frame: string, locationId: string, map: number, why: string];
 const BOAT = 'moving: Foggy Lake’s boat, a node beside him that no spawn entry places (RAM)';
 const EXECUTION = 'moving: a platform (actor 0x1CA)';
-const LIFT = 'moving: a lift';
 const NOTHING_BUILT = 'no node the game built that frame drew under him either (RAM)';
 /*
  * Frames where no floor the map draws lies under him, and why (RAM, 2026-12-07: the node drawing
@@ -441,8 +443,6 @@ const NOT_OVER_A_FLOOR: readonly Exception[] = [
     ['088048', 'tower-of-execution', 0x1f, EXECUTION],
     ['096000', 'tower-of-sorcery', 0x1d, NOTHING_BUILT],
     ['102000', 'clock-tower', 0x28, "origin: a room's first frame, his model still at (0, 0, 0)"],
-    ['107145', 'clock-tower', 0x29, LIFT],
-    ['107205', 'clock-tower', 0x29, LIFT],
 ];
 /* frames below every drawn floor under him */
 const BELOW_THE_FLOORS: readonly Exception[] = [
@@ -496,16 +496,20 @@ describe.runIf(ROM_PATH)('a Legacy of Darkness US ROM', () => {
         /* actor 0x225's entry 12 was seen only on Foggy Lake's map 0x12, unturned, flags 0 */
         const fixed = Array.from({ length: MAP_COUNT }, (_, map) => readSpawns(rom, map).filter(e => FIXED_PIECE_ACTORS.has(e.actor)).map(e => [map, e.flags, e.variables[1], e.variables[2]]));
         expect(fixed.flat()).toEqual(Array.from({ length: 5 }, () => [0x12, 0, 0, 0]));
-        /* actor 0x238 only on map 0x1D, flags 0, within its table; the overlay's code loads the table's address */
+        /* each table actor only on its map, flags 0, within its table; the overlay's code loads the table's address */
         for (const [actor, t] of TABLE_ACTORS) {
             const placed = Array.from({ length: MAP_COUNT }, (_, map) => readSpawns(rom, map).filter(e => e.actor === actor).map(e => [map, e.flags]));
             expect(new Set(placed.flat().map(p => p.join())), `actor ${actor}`).toEqual(new Set([`${t.map},0`]));
             expect(Math.max(...readSpawns(rom, t.map).filter(e => e.actor === actor).map(e => e.variables[3]))).toBe(t.entries - 1);
         }
-        const sorcery = new DataView(readMapOverlay(rom, 0x1d).buffer, readMapOverlay(rom, 0x1d).byteOffset);
-        /* addiu at 0x802E3DC0 with the table's low half (its lui before it) */
-        expect(sorcery.getUint32(SORCERY_TABLE_LOAD - OVERLAY_VRAM) >>> 26).toBe(0x09);
-        expect(sorcery.getUint32(SORCERY_TABLE_LOAD - OVERLAY_VRAM) & 0xffff).toBe(0x8b18);
+        for (const [actor, load] of TABLE_LOADS) {
+            const t = TABLE_ACTORS.get(actor);
+            if (!t) throw new Error(`no table for actor ${actor}`);
+            const overlay = readMapOverlay(rom, t.map);
+            const code = new DataView(overlay.buffer, overlay.byteOffset).getUint32(load - OVERLAY_VRAM);
+            /* an addiu with the table's low half (its lui before it) */
+            expect([code >>> 26, code & 0xffff], `actor ${actor}`).toEqual([0x09, t.table & 0xffff]);
+        }
     });
 
     it.runIf(SNAPSHOTS)('puts every play snapshot on its room, on or over a drawn floor bar the frames named, with the heading he walks', () => {
@@ -570,7 +574,7 @@ describe.runIf(ROM_PATH)('a Legacy of Darkness US ROM', () => {
         expect(undrawn).toEqual(['118025', '120000', '123000', '126000']);
         /* in a stage with no position: a room change, the next map's id set while the old room is drawn (source.ts) */
         expect(changingRoom).toHaveLength(41);
-        expect([standing.length, above.length]).toEqual([89, 58]);
+        expect([standing.length, above.length]).toEqual([90, 59]);
         expect(standing.length + above.length + below.length + notOver.length + undrawn.length).toBe(168);
 
         for (const [from = '', to = ''] of WALKS) {

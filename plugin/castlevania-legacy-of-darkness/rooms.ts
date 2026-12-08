@@ -35,6 +35,11 @@ import type { Rom } from '../rom.js';
  *   nodes at its position, turned as a piece is, drawing entry v3's top and base. Only the base is
  *   drawn here: entry 0's top draws vertices its base loaded. The base alone carries the floor
  *   under the two frames the replay rode them (92452, 93000).
+ * - Actor 0x279 (the Clock Tower's tilting planks, map 0x29's two entries at (-692, 315, -12))
+ *   draws word 0 of entry v3 of an 8-byte table at 0x802E57D0 in that map's overlay (loaded by
+ *   the overlay's code at 0x802E4FF8), pitched by its second variable as a piece is: in every
+ *   play snapshot of the room (107145 to 107385) each had a node at its position, pitched by
+ *   exactly that variable (0xFDDE, 0xCE39), drawing that list.
  */
 
 const NI_TABLE = 0xb1b88;
@@ -83,7 +88,10 @@ export interface ActorTable {
     entries: number;
 }
 
-export const TABLE_ACTORS: ReadonlyMap<number, ActorTable> = new Map([[0x238, { map: 0x1d, table: 0x802e8b18, entryBytes: 16, listAt: 8, entries: 11 }]]);
+export const TABLE_ACTORS: ReadonlyMap<number, ActorTable> = new Map([
+    [0x238, { map: 0x1d, table: 0x802e8b18, entryBytes: 16, listAt: 8, entries: 11 }],
+    [0x279, { map: 0x29, table: 0x802e57d0, entryBytes: 8, listAt: 0, entries: 2 }],
+]);
 /* 0x1B3's second variable counts its pieces (0, 1, 2, ...): it turns by yaw alone */
 const YAW_ONLY_ACTOR = 0x1b3;
 /* a piece's vertices are in tenths of the world's units */
