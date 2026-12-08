@@ -20,14 +20,15 @@ export function placeName(id: string): string {
 export const SUB_WEAPON_NAMES: Readonly<Record<string, string>> = { '0': 'None', '1': 'Knife', '4': 'Axe' };
 
 /*
- * The Status line, by the status counter (source.ts `statusOf`), in our words. Both bits at once
- * no run showed (source.ts), so that line names both rather than guess which the HUD shows.
+ * The Status line, by the status counter (source.ts `statusOf`), in our words. With both bits the
+ * HUD shows one combined word, vampirism first (the poke run of 2026-12-08), and the health bar
+ * drains as with poison alone.
  */
 export const STATUS_NAMES: Readonly<Record<string, string>> = {
     '0': 'Good',
     [STATUS_POISON]: 'Poisoned',
     [STATUS_VAMP]: 'Vampire bite',
-    [STATUS_POISON | STATUS_VAMP]: 'Poisoned, vampire bite',
+    [STATUS_POISON | STATUS_VAMP]: 'Vampire bite and poisoned',
 };
 
 /* the chip's threshold: a third of the bar */

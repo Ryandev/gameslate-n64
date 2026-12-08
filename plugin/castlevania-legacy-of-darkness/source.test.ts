@@ -7,7 +7,7 @@ import { ITEM_READ_BYTES, ITEM_READ_START, ITEMS } from './items.js';
 import { cvlodPack, placeName, STATUS_NAMES } from './pack.js';
 import { SCENES } from './places.js';
 import { rdramMemory } from '../rdram-memory.js';
-import { type CvlodRaw, cvlodSource, cvlodState, GOLD_MAX, locationOf } from './source.js';
+import { type CvlodRaw, cvlodSource, cvlodState, GOLD_MAX, locationOf, STATUS_GOOD_BITS, STATUS_POISON, STATUS_VAMP } from './source.js';
 import { console64 } from '../fake-console.js';
 
 const NO_ITEMS: Record<string, number> = Object.fromEntries(ITEMS.map(item => [item.id, 0]));
@@ -220,6 +220,7 @@ describe('Castlevania: Legacy of Darkness', () => {
         ['event flags', A.eventFlags],
         ['flags', A.saveFlags],
         ['gold', A.gold],
+        ['status', A.status],
     ])("polls nothing while the save's %s can't be read", (_, unreadable) => {
         const c = consoleIn(GAMEPLAY);
         const memory = { ...c.memory, read: (address: bigint, n: number) => (address === BigInt(unreadable) ? null : c.memory.read(address, n)) };
@@ -545,16 +546,20 @@ describe('Castlevania: Legacy of Darkness', () => {
     });
 
     /*
-     * The status byte (addresses.ts `status`), one row per branch: the poked run's bits, and the
-     * bits the HUD showed as good (0x10, 0x20 held; 0x10 in the TAS). Both at once no run showed.
+     * The status byte (addresses.ts `status`), one row per branch: the bits the HUD named in the
+     * poke runs, both at once (its combined word), and each bit it showed as good, held alone.
      */
     it.each([
         [0x00, 0, 'Good', []],
         [0x08, 8, 'Poisoned', ['poisoned']],
         [0x04, 4, 'Vampire bite', ['vampire-bite']],
-        [0x0c, 12, 'Poisoned, vampire bite', ['poisoned', 'vampire-bite']],
+        [0x0c, 12, 'Vampire bite and poisoned', ['poisoned', 'vampire-bite']],
+        [0x01, 0, 'Good', []],
+        [0x02, 0, 'Good', []],
         [0x10, 0, 'Good', []],
         [0x20, 0, 'Good', []],
+        [0x40, 0, 'Good', []],
+        [0x80, 0, 'Good', []],
         [0x18, 8, 'Poisoned', ['poisoned']],
     ])('reads the status byte %d (decimal) as %d, the Status line %s, its chips %o', (byte, status, label, chips) => {
         const state = cvlodState(raw({ map: 0x10, status: byte }), 0);
@@ -562,6 +567,12 @@ describe('Castlevania: Legacy of Darkness', () => {
         expect(STATUS_NAMES[String(status)]).toBe(label);
         expect(cvlodPack.describeState?.(state)?.at(-1)).toBe(`status: ${label.toLowerCase()}`);
         expect(getActiveChips(cvlodPack.catalogue, state, { location: 'Foggy Lake' }).map(c => c.id)).toEqual(chips);
+    });
+
+    /* a bit outside both sets would reach the Status line unmasked and throw there: none is left */
+    it('drops only the bits a poke run showed as good, and has checked every bit of the byte', () => {
+        expect(STATUS_GOOD_BITS & (STATUS_POISON | STATUS_VAMP)).toBe(0);
+        expect(STATUS_GOOD_BITS | STATUS_POISON | STATUS_VAMP).toBe(0xff);
     });
 
     it('sends no status in a story scene, and refuses to describe one the pack does not name', () => {
@@ -759,38 +770,71 @@ describe.runIf(PICKS)('the save runs, against their snapshots', () => {
 });
 
 /*
- * The poke run of 2026-12-08 (nothing from it is committed): CVLOD_POKE_SNAPSHOTS=<the folder of
- * TAS 10360S replayed in BizHawk 2.9.1 by `gameslate drive tas --poke-file`, on Foggy Lake>.
- * The status byte (addresses.ts `status`) was set and held: 0x10 from 1700, 0x08 from 1950, 0x20
- * from 2200, 0x04 from 2450, and 0 from 2700. These frames are poked on purpose: each is what the
- * HUD's status showed on BizHawk's screenshot for the byte set.
+ * The poke runs of 2026-12-08 (nothing from them is committed): CVLOD_POKE_SNAPSHOTS=<the three
+ * folders of TAS 10360S replayed in BizHawk 2.9.1 by `gameslate drive tas --poke-file`, on Foggy
+ * Lake, split by the path delimiter, in run order>. Each held the status byte (addresses.ts
+ * `status`) about 250 frames a value. These frames are poked on purpose: each is what the HUD's
+ * status showed on BizHawk's screenshot for the byte set.
  */
 const POKED = process.env.CVLOD_POKE_SNAPSHOTS;
-const POKE_SNAPSHOTS = 22;
 
-describe.runIf(POKED)('the status poke run, against its snapshots', () => {
-    it("reads the status the HUD showed for each poked byte", () => {
-        const dir = POKED ?? '';
-        expect(fs.existsSync(path.join(dir, POKES_FILE)), dir).toBe(true);
-        const all = snapshots(dir);
-        expect(all).toHaveLength(POKE_SNAPSHOTS);
-        const at = new Map(all.map(([frame, ram]) => [frame, cvlodSource.createSession(rdramMemory(ram, 'ND4E.0'))?.poll()] as const));
-        const SEEN: [frame: string, byte: number, status: string][] = [
-            ['001820', 0x10, 'Good'] /* the HUD: good */,
-            ['001980', 0x08, 'Poisoned'] /* the HUD: poison, health draining */,
-            ['002100', 0x08, 'Poisoned'],
-            ['002320', 0x20, 'Good'] /* the HUD: good */,
-            ['002480', 0x04, 'Vampire bite'] /* the HUD: vampirism */,
-            ['002570', 0x04, 'Vampire bite'],
-            ['002730', 0x00, 'Good'] /* the HUD: good, the byte cleared */,
-        ];
-        const ram = new Map(all);
-        expect(
-            SEEN.map(([frame]) => {
-                const state = at.get(frame);
-                return [frame, ram.get(frame)?.[A.status & 0x1fffffff], STATUS_NAMES[String(state?.counters?.status)]];
-            }),
-        ).toEqual(SEEN);
-        for (const [frame, state] of at) expect(state?.phase, frame).toBe('in_stage');
+/* per run, in order: its snapshot count, and frames with the byte and what the screen showed */
+const POKE_RUNS: { snapshots: number; seen: [frame: string, byte: number, phase: string, status: string | undefined][] }[] = [
+    {
+        /* 0x10 from 1700, 0x08 from 1950, 0x20 from 2200, 0x04 from 2450, 0 from 2700 */
+        snapshots: 22,
+        seen: [
+            ['001820', 0x10, 'in_stage', 'Good'],
+            ['001980', 0x08, 'in_stage', 'Poisoned'] /* health draining */,
+            ['002100', 0x08, 'in_stage', 'Poisoned'],
+            ['002320', 0x20, 'in_stage', 'Good'],
+            ['002480', 0x04, 'in_stage', 'Vampire bite'],
+            ['002570', 0x04, 'in_stage', 'Vampire bite'],
+            ['002730', 0x00, 'in_stage', 'Good'],
+        ],
+    },
+    {
+        /* 0x01 from 1700, 0x02 from 1950, 0x40 from 2200, 0x80 from 2450 (health to 0, game over), 0x0C from 2700 */
+        snapshots: 26,
+        seen: [
+            ['001820', 0x01, 'in_stage', 'Good'],
+            ['002070', 0x02, 'in_stage', 'Good'],
+            ['002320', 0x40, 'in_stage', 'Good'],
+            ['002480', 0x80, 'in_stage', 'Good'] /* the bar empty, the player falling */,
+            ['002570', 0x80, 'in_stage', 'Good'],
+            ['002730', 0x0c, 'menu', undefined] /* game over (state 11), its menu on screen */,
+        ],
+    },
+    {
+        /* 0x0C from 1700, 0 from 1950 */
+        snapshots: 12,
+        seen: [
+            ['001850', 0x0c, 'in_stage', 'Vampire bite and poisoned'] /* the HUD's combined word, health draining */,
+            ['001900', 0x0c, 'in_stage', 'Vampire bite and poisoned'],
+            ['001950', 0x0c, 'in_stage', 'Vampire bite and poisoned'],
+            ['002050', 0x00, 'in_stage', 'Good'],
+        ],
+    },
+];
+
+describe.runIf(POKED)('the status poke runs, against their snapshots', () => {
+    it('reads the status the HUD showed for each poked byte', () => {
+        const runs = (POKED ?? '').split(path.delimiter);
+        expect(runs).toHaveLength(POKE_RUNS.length);
+        POKE_RUNS.forEach(({ snapshots: count, seen }, run) => {
+            const dir = runs[run] ?? '';
+            expect(fs.existsSync(path.join(dir, POKES_FILE)), dir).toBe(true);
+            const all = snapshots(dir);
+            expect(all, dir).toHaveLength(count);
+            const ram = new Map(all);
+            expect(
+                seen.map(([frame]) => {
+                    const state = cvlodSource.createSession(rdramMemory(ram.get(frame) ?? new Uint8Array(), 'ND4E.0'))?.poll();
+                    const status = state?.counters?.status;
+                    return [frame, ram.get(frame)?.[A.status & 0x1fffffff], state?.phase, status === undefined ? undefined : STATUS_NAMES[String(status)]];
+                }),
+                dir,
+            ).toEqual(seen);
+        });
     });
 });

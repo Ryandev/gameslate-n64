@@ -25,8 +25,8 @@ export const HEALTH_MAX = 10000;
 const GAMEPLAY = 3;
 
 /*
- * What each other state id shows (addresses.ts `GAME_STATE_MANAGER`). 9 and 11 are named by the
- * header alone; 2 has no name, so it throws like any id past these.
+ * What each other state id shows (addresses.ts `GAME_STATE_MANAGER`). 9 is named by the header
+ * alone; 2 has no name, so it throws like any id past these.
  */
 const SCREENS: ReadonlyMap<number, Extract<GamePhase, 'title' | 'menu' | 'cutscene'>> = new Map([
     [1, 'title'] /* the Konami logos */,
@@ -69,16 +69,22 @@ export const POWER_UP_CHECKED: ReadonlySet<number> = new Set([4]);
 export const POWER_UP_MAX = 3;
 
 /*
- * The status byte's bits the HUD names (addresses.ts `status`, poked in TAS 10360S): 0x08 poison,
- * 0x04 vampirism. Held alone, 0x10 and 0x20 showed the HUD's good status, and the TAS set 0x10
- * with the HUD good, so the other bits are masked off on the screen's word, not a guess. No run
- * set both at once: the HUD's word for that is unseen.
+ * The status byte's bits the HUD names (addresses.ts `status`, each poked and held in TAS 10360S):
+ * 0x08 poison, 0x04 vampirism, and the two together its combined word.
  */
 export const STATUS_POISON = 0x08;
 export const STATUS_VAMP = 0x04;
 
-/** The status counter: the byte's poison and vampirism bits, 0 when the HUD shows good. */
-export const statusOf = (byte: number): number => byte & (STATUS_POISON | STATUS_VAMP);
+/*
+ * The bits the HUD showed as good, each held alone in a poke run (addresses.ts `status`): 0x01,
+ * 0x02, 0x10, 0x20, 0x40 and 0x80 (which also emptied the health bar into a game over). Only
+ * these are dropped; a bit outside them and the two named would reach the Status line unnamed
+ * and throw (pack.ts), but with these eight every bit of the byte has been checked.
+ */
+export const STATUS_GOOD_BITS = 0x01 | 0x02 | 0x10 | 0x20 | 0x40 | 0x80;
+
+/** The status counter: the byte less the bits the HUD shows as good; 0 when it shows good. */
+export const statusOf = (byte: number): number => byte & ~STATUS_GOOD_BITS;
 
 /* the game's clock: hours 0-23, minutes 0-59 */
 const HOURS_PER_DAY = 24;

@@ -201,8 +201,13 @@ export const ADDRESSES = {
      * poke-and-watch run): 0x08 from frame 1950, the HUD's status read poison at 1980 and 2100,
      * health drained 9250 to 3700 and the s16 at 0x801CAB88 counted down; 0x04 from 2450, the HUD
      * read vampirism at 2480 and 2570; 0x10 (1700) and 0x20 (2200), the HUD read good; 0 from
-     * 2700, good at 2730, 2820 and 2990. Unpoked, it read 0x10 from TAS frame 14926 to 19624 with
-     * the HUD good, and 0 through the live run (2026-12-07), where nothing poisoned or bit him.
+     * 2700, good at 2730, 2820 and 2990. Two more runs that day, each byte held about 250 frames
+     * from frame 1700: 0x01, 0x02 and 0x40, the HUD read good (1820, 2070, 2320); 0x80, the HUD
+     * read good while health fell to 0 within 30 frames and the game went to game over (2480,
+     * 2570; state 11 from 2700); 0x0C, the HUD read one combined word, vampirism first (1850 to
+     * 1950), and health drained 10000 to 6650. Every bit of the byte has now been held on screen.
+     * Unpoked, it read 0x10 from TAS frame 14926 to 19624 with the HUD good, and 0 through the
+     * live run (2026-12-07), where nothing poisoned or bit him.
      */
     status: 0x801cab84,
 } as const;
@@ -226,7 +231,8 @@ export const ADDRESSES = {
  * - 12, the Expansion Pak screen (attract 1352 to 2100).
  * Pending (negative) ids showed black or fading frames between those: TAS 157, 309, 434, 788 to
  * 1035 and 149089 (the end card); the attract run at each map change inside the opening (5016, 6055,
- * 6991 ...), 26390 and 29383. 2, 9 (options) and 11 (game over) were never seen.
+ * 6991 ...), 26390 and 29383. 2 and 9 (options) were never seen; 11 (game over) was, from 2700 in
+ * a status poke run (2026-12-08), the Game Over screen and its menu on screen.
  */
 export const GAME_STATE_MANAGER = {
     state: 0x24,

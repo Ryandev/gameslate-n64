@@ -152,7 +152,7 @@ panels:
 
 ### Feature checks
 
-Nothing has been checked on the gaming PC or against a TAS replay. The 2026-12-03 run (below) was a driven emulator run on the dev machine, none of the four checks, so what only it saw counts as not checked.
+Nothing has been checked on the gaming PC or against a TAS replay. The 2026-12-03 run (below) was a driven emulator run on the dev machine, none of the listed check kinds, so what only it saw counts as not checked.
 
 | Feature | Checked by | Evidence | Test |
 |---|---|---|---|
