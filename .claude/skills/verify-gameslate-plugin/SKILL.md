@@ -153,7 +153,10 @@ Script the route per game as inputs plus checks, such as "Start until game state
   the game's own frame counter between cores. Limits: it stops before the movie's first reset;
   `mupen64plus_next` (resumable, screens via angrylion) clamps sticks past ±119, which the game
   can tell; `parallel_n64` sends −128..127 exactly (`--options <file>` sets its RSP/video) but
-  only plays from power-on, and booted slower than the movie expects. Neither kept Yoshi's
+  only plays from power-on, and booted slower than the movie expects. Opposite C buttons held together
+  (C Left with C Right) replay exactly on `mupen64plus_next`, which takes each C button as a
+  RetroPad button; `parallel_n64` refuses such a movie unless `--opposite-c allow`, which
+  sends them as neither. Neither kept Yoshi's
   Story's 100% movie in sync (`docs/emulator-driving.md`), so use the snapshots for diffing real
   events, not "frame N is event X". Fetch the movie on demand and keep it, and the snapshots,
   out of every repo.
@@ -202,6 +205,34 @@ Script the route per game as inputs plus checks, such as "Start until game state
   finished time shows the clock's own thousandths. Find a timer by its step across snapshots
   (`drive find`; +2000 ms every 120 frames there), not by the digits on screen, then read the HUD's
   format routine for which field feeds which digit (gameslate-n64, 2026-12-08).
+- **Try RetroArch before calling a game's scenes unreadable.** Pokémon Stadium's battles, which
+  BizHawk 2.9.1 froze at their first frame (5014S and the title demo), play through under `drive tas
+  --retroarch` and `drive attract --retroarch` with mupen64plus-next. RetroArch's replay can leave
+  the movie's route at a menu (5014S went to Battle Now, not the castle), and an attract demo can
+  differ between emulators (Magnemite against Caterpie in BizHawk, Pidgey against Zubat in
+  RetroArch): read the mode global on the first snapshots before trusting which mode you're in.
+- **An animated HP box trails memory.** Stadium's box drained about 3 HP (some 6 frames) behind the
+  party struct: compare on frames where the box has stopped, and write "one hit drains X through a,
+  b, c", not "hits take X to a, b, c". When a demo shows no HP at all, a move's fixed cost
+  (Substitute takes a quarter of max HP) confirms some reads; say which drops nothing confirms.
+- **A snapshot test claims only what its frames show.** When a guard's reason comes from the decomp
+  (stale pointers between battles), say so in the comment, and assert the frames that do show it
+  (the gate's `[null, null]` at the next battle's set-up frame).
+- **A blind recipe replays exactly; extend it from a known frame.** The same presses give the same
+  frames, so `--resume <frame> --every 15` on the same steps file gives dense frames of one moment in
+  minutes (keep the movie length, or `--resume` refuses). Mario Party (U) reached DK's Jungle
+  Adventure from an empty save with `wait 20s, Start, wait 5s, Start`, then A every 3 s; its first
+  mini-game's rules screen leaves only on Start, and Start on a board opens a pause menu that later A
+  presses walk into: time the way out of such a menu from dense frames (2026-12-08).
+- **Find where the game puts something with no pointer to it.** When the screen shows a moment at a
+  place (Toad showing where the star stands), count the x, z float pairs in RAM within about 100
+  units of each candidate place, frame by frame: the real place's count jumps while the others stay
+  flat. This settled Mario Party's star space where a 320×240 screenshot couldn't.
+- **Check positions against the game's own current-space index.** A player stands on its space (0)
+  or at a fixed offset from it (85 in Mario Party): a table of distances per frame finds stale reads.
+- **Game text in verification notes too.** Opponents' nicknames, trainer-class labels and on-screen
+  status words are the game's text: write them in our own words in tests and READMEs ("the cup's
+  first trainer", "asleep, paralysed"); the species they stand for are names and fine.
 - **`screen.png` and `bizhawk.png` can be different frames.** `screen.png` is decoded from the
   framebuffer in RDRAM and can be a frame older than BizHawk's own screenshot (0'00"994 against
   0'01"005). Read on-screen values from `bizhawk.png`, what the player saw, and say which image a
