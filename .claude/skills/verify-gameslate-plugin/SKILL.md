@@ -65,6 +65,18 @@ had no network pad, so its presses went nowhere). Instead:
    A cutscene can pose the player off the collision (Conker on the throne): in a projection
    check, require a drawn floor in play, and in a cutscene only where the screen shows the
    player standing.
+   If an attract run sits on the title, read the title's state before blaming the movie:
+   Pokémon Puzzle League waits on its boot HVQM video, which BizHawk 2.9.1 never plays (two
+   30000-frame runs stayed black). `drive attract … --retroarch <exe> --core <mupen64plus_next
+   .so>` got through (the title by frame 800, 2026-12-08); it takes `--every`, `--pak`, `--press`
+   and recipes, not `--watch` or `--save`.
+   For dense frames from a long attract run, make a short movie, take a sparse first pass
+   (`--every 9600`), then resume at the demo with `--every 10 --resume <frame>`: Mario Tennis's
+   rallies gave 901 snapshots in about 20 minutes.
+   A known real-world geometry turns a screenshot into units: fitting an ITF court to each
+   frame's lines gave Mario Tennis's 14.7 units a metre, and clamp values the ball never passes
+   gave the arena's walls. Compare step-to-step motion with a heading to settle which way the
+   angle runs.
    When a press seems dropped: a screen may take two (Castlevania LoD's Expansion Pak screen), a
    menu may read only the stick (`Stick Down`: Bomberman Hero's file screen), and a shared pak
    the game calls abnormal may only need its ID block's check words rewritten (the doc has the
@@ -184,6 +196,20 @@ Script the route per game as inputs plus checks, such as "Start until game state
   HUD update). On 2026-12-03 this settled Kirby 64's base abilities (1 Burning, 2 Stone, 3 Ice …)
   where the first table, written without it, had five of seven wrong. Never name values from
   memory or from a sibling game's order.
+- **A HUD clock's last digits may come from another field.** Wave Race 64's live HUD draws
+  minutes, seconds and tenths from the rider's clock (`unk19C`, a tick behind) and the hundredths
+  and thousandths from a tick counter (`unk16C`), so a running race always showed "…005"; only a
+  finished time shows the clock's own thousandths. Find a timer by its step across snapshots
+  (`drive find`; +2000 ms every 120 frames there), not by the digits on screen, then read the HUD's
+  format routine for which field feeds which digit (gameslate-n64, 2026-12-08).
+- **`screen.png` and `bizhawk.png` can be different frames.** `screen.png` is decoded from the
+  framebuffer in RDRAM and can be a frame older than BizHawk's own screenshot (0'00"994 against
+  0'01"005). Read on-screen values from `bizhawk.png`, what the player saw, and say which image a
+  value came from.
+- **RetroArch replays take their settings from the movie.** `drive tas --retroarch` and `drive
+  attract --retroarch` read player 1's pak from the `.bk2`'s `SyncSettings.json` and refuse
+  `--options` that disagree, so two commands replaying one movie share a snapshot folder. A new
+  setting follows the same rule: from the movie where it records one, never only from a flag.
 - **RetroArch** can load a state at start (`-e <slot>`), answers network commands and takes the
   network RetroPad. Its mupen64plus-next core crashed on one dev machine with one build and ran
   for an hour with another (`stable-cores`): check that it boots a game first. Under it,
