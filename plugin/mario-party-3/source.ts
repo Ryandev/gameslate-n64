@@ -194,8 +194,8 @@ export interface Mp3Raw {
      * them, ovl_80_shared_board 10C230.c), so boardcall's first frames would show them.
      */
     partyStarted: boolean;
-    /** GwStory */
-    story?: Mp3Story;
+    /** GwStory, read on every poll (all zeros before a save is loaded) */
+    story: Mp3Story;
 }
 
 /** Story Mode's progress (GW_STORY; the storydebug screen labels its first bytes INDEX, CHR, DIF and LAST) */
@@ -384,20 +384,35 @@ export function mp3State(raw: Mp3Raw, asOf: number): GameState {
             : {},
         counters: {
             ...(party ? partyCounters(raw, duel) : {}),
-            ...(raw.story && storyShown(raw, raw.story, kind) ? storyCounters(raw.story) : {}),
-            ...(raw.story && (kind === 'menu' || kind === 'story') ? recordCounters(raw.story.records) : {}),
+            ...(storyShown(raw, raw.story, kind) ? storyCounters(raw.story) : {}),
+            ...(kind === 'menu' || kind === 'story' ? recordCounters(raw.story.records) : {}),
         },
     };
 }
 
 /*
  * Story progress shows in Story play. The Story bit can outlive Story Mode (PLAY_MODE_STORY), so
- * during play the map and kind must also be the current stage's; on menus and Story screens the
- * bit alone decides.
+ * during play the map and kind must also be the current stage's ('stage'); on menus and Story's
+ * own screens the bit alone decides ('bit'). The title (Story's opening runs it, TAS frame 1857)
+ * and the staff roll after the final battle are Story's too. An unnamed overlay ('other') may sit
+ * between boards in a later party, so it takes the stage check.
  */
+const STORY_GATES: Readonly<Record<OverlayKind, 'stage' | 'bit'>> = {
+    minigame: 'stage',
+    board: 'stage',
+    duel: 'stage',
+    'board-event': 'stage',
+    'duel-event': 'stage',
+    other: 'stage',
+    story: 'bit',
+    menu: 'bit',
+    title: 'bit',
+    credits: 'bit',
+};
+
 function storyShown(raw: Mp3Raw, story: Mp3Story, kind: OverlayKind): boolean {
     if ((raw.playMode & PLAY_MODE_STORY) === 0) return false;
-    if (kind !== 'board' && kind !== 'duel' && kind !== 'board-event' && kind !== 'duel-event' && kind !== 'minigame') return true;
+    if (STORY_GATES[kind] === 'bit') return true;
     const stage = story.stagesCleared;
     if (stage > STORY_STAGES) throw new Error(`Mario Party 3 Story Mode stage ${stage} is past its ${STORY_STAGES}`);
     const playBit = STORY_STAGE_KINDS[stage] === STAGE_KIND_DUEL ? PLAY_MODE_DUEL : PLAY_MODE_BOARD;
@@ -419,9 +434,10 @@ function checkDifficulty(difficulty: number, whose: string): void {
     if (difficulty > STORY_DIFFICULTY_MAX) throw new Error(`Mario Party 3 ${whose} difficulty ${difficulty} is not one of 0..${STORY_DIFFICULTY_MAX}`);
 }
 
+/* storyRecords counts the characters with a kept story, so "none kept" differs from "not read" */
 function recordCounters(records: readonly Mp3StoryRecord[]): Record<string, number> {
     if (records.length !== STORY_CHARACTERS) throw new Error(`Mario Party 3 Story Mode records must be ${STORY_CHARACTERS}, read ${records.length}`);
-    const counters: Record<string, number> = {};
+    const counters: Record<string, number> = { storyRecords: 0 };
     records.forEach((record, chr) => {
         if (record.stageRanks.length !== STORY_STAGES) throw new Error(`Mario Party 3 Story Mode record ranks must be ${STORY_STAGES}, read ${record.stageRanks.length}`);
         const ranks = [...record.stageRanks, record.finalRank];
@@ -429,6 +445,7 @@ function recordCounters(records: readonly Mp3StoryRecord[]): Record<string, numb
         /* the game copies a whole cleared story here, so a part-filled record is a wrong read */
         checkDifficulty(record.difficulty, `character ${chr}'s Story Mode record`);
         Object.assign(counters, { [`storyRecord${chr}Difficulty`]: record.difficulty }, rankTally(ranks, `storyRecord${chr}Ranks`));
+        counters.storyRecords = (counters.storyRecords ?? 0) + 1;
     });
     return counters;
 }
@@ -542,10 +559,23 @@ interface Mp3Session {
 const DUEL_INTRO = 'opduel';
 
 /* the board's own overlay (or a duel's intro) starts a party; a menu, title or Story screen ends it */
+const PARTY_STEPS: Readonly<Record<OverlayKind, 'start' | 'end' | 'keep'>> = {
+    board: 'start',
+    duel: 'start',
+    menu: 'end',
+    title: 'end',
+    story: 'end',
+    credits: 'end',
+    'board-event': 'keep',
+    'duel-event': 'keep',
+    minigame: 'keep',
+    other: 'keep',
+};
+
 function partyStartedAfter(kind: OverlayKind, name: string | undefined, before: boolean): boolean {
-    if (kind === 'board' || kind === 'duel' || name === DUEL_INTRO) return true;
-    if (kind === 'menu' || kind === 'title' || kind === 'story' || kind === 'credits') return false;
-    return before;
+    if (name === DUEL_INTRO) return true;
+    const step = PARTY_STEPS[kind];
+    return step === 'keep' ? before : step === 'start';
 }
 
 function readStory(story: MemoryBytes): Mp3Story {

@@ -233,6 +233,14 @@ describe('Mario Party 3 masu decompression & board floorplans', () => {
             bankCoins: 0,
             playMode: 2,
             partyStarted: true,
+            story: {
+                stagesCleared: 0,
+                character: 0,
+                difficulty: 0,
+                stageRanks: Array.from({ length: 12 }, () => 0),
+                finalRank: 0,
+                records: Array.from({ length: 6 }, () => ({ stageRanks: Array.from({ length: 12 }, () => 0), finalRank: 0, difficulty: 0 })),
+            },
             players: [
                 { chr: 0, stat: 0, coins: 10, stars: 0, items: [C.ITEM_NONE, C.ITEM_NONE, C.ITEM_NONE], minigameCoins: 0, mostCoins: 10, happening: 0, partners: NO_PARTNERS },
                 { chr: 5, stat: C.PLAYER_IS_CPU, coins: 10, stars: 0, items: [C.ITEM_NONE, C.ITEM_NONE, C.ITEM_NONE], minigameCoins: 0, mostCoins: 10, happening: 0, partners: NO_PARTNERS },

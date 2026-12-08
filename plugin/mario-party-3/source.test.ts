@@ -13,6 +13,16 @@ const ovl = (name: string) => {
     return i;
 };
 
+/* GwStory before any save is loaded: all zeros */
+const ZERO_STORY: Mp3Story = {
+    stagesCleared: 0,
+    character: 0,
+    difficulty: 0,
+    stageRanks: Array.from({ length: 12 }, () => 0),
+    finalRank: 0,
+    records: Array.from({ length: 6 }, () => ({ stageRanks: Array.from({ length: 12 }, () => 0), finalRank: 0, difficulty: 0 })),
+};
+
 /* live, 2026-12-01: a new Battle Royal on Chilly Waters, turn 1 of 20, everyone on 10 coins */
 const RAW: Mp3Raw = {
     overlay: ovl('ChillyWaters'),
@@ -23,6 +33,7 @@ const RAW: Mp3Raw = {
     bankCoins: 5,
     playMode: 1,
     partyStarted: true,
+    story: ZERO_STORY,
     players: [
         { chr: 2, stat: 0, coins: 10, stars: 0, items: [C.ITEM_NONE, C.ITEM_NONE, C.ITEM_NONE], minigameCoins: 0, mostCoins: 10, happening: 0, partners: NO_PARTNERS },
         { chr: 0, stat: C.PLAYER_IS_CPU, coins: 10, stars: 0, items: [0, C.ITEM_NONE, C.ITEM_NONE], minigameCoins: 20, mostCoins: 31, happening: 2, partners: NO_PARTNERS },
@@ -251,6 +262,7 @@ describe('Mario Party 3', () => {
             storyRanksS: 7,
             storyRanksA: 6,
             storyRanksBelowA: 0,
+            storyRecords: 0,
         });
     });
 
@@ -303,6 +315,12 @@ describe('Mario Party 3', () => {
         ['a duel on another map after Story Mode', 'duel04', 6, 3, 1, false],
         ['a duel where the stage is a board', 'duel01', 6, 0, 0, false],
         ['the board tutorial after Story Mode', 'w10', 5, 6, 4, false],
+        ['a board event on another map after Story Mode', 'mgresultboard', 5, 3, 4, false],
+        ['a duel event on another map after Story Mode', 'duelresult', 6, 4, 1, false],
+        ['a minigame on another map after Story Mode', 'ice_rink_risk', 5, 0, 4, false],
+        ['the duel call on the stage\'s own map', 'duelcall', 6, 0, 1, true],
+        ['an unnamed overlay on another map after Story Mode', 'sldebug', 5, 3, 4, false],
+        ['the title with the Story bit', 'opening', 5, 3, 4, true],
         ['a party without the Story bit', 'ChillyWaters', 1, 0, 0, false],
         ['the mode select with the Story bit', 'modesel', 6, 3, 1, true],
         ['the mode select without it', 'modesel', 2, 3, 1, false],
@@ -315,9 +333,11 @@ describe('Mario Party 3', () => {
 
     it("shows each character's kept story on the menus, and none for a character without one", () => {
         const counters = mp3State({ ...RAW, overlay: ovl('msetup'), story: { ...STORY, records: withLuigi(LUIGI_RECORD) } }, 0).counters;
-        expect(counters).toEqual({ storyRecord1Difficulty: 2, storyRecord1RanksS: 12, storyRecord1RanksA: 1, storyRecord1RanksBelowA: 0 });
+        expect(counters).toEqual({ storyRecords: 1, storyRecord1Difficulty: 2, storyRecord1RanksS: 12, storyRecord1RanksA: 1, storyRecord1RanksBelowA: 0 });
+        /* and on Story's own screens, between stages */
+        expect(mp3State({ ...STORY_RAW, overlay: ovl('storyresult'), story: { ...STORY, records: withLuigi(LUIGI_RECORD) } }, 0).counters).toMatchObject({ storyRecords: 1, storyRecord1RanksS: 12 });
         expect(mp3State({ ...RAW, story: { ...STORY, records: withLuigi(LUIGI_RECORD) } }, 0).counters).not.toHaveProperty('storyRecord1Difficulty');
-        expect(mp3State({ ...RAW, overlay: ovl('msetup'), story: STORY }, 0).counters).toEqual({});
+        expect(mp3State({ ...RAW, overlay: ovl('msetup'), story: STORY }, 0).counters).toEqual({ storyRecords: 0 });
     });
 
     it('refuses a kept story the game never writes, as the read is wrong', () => {
@@ -331,16 +351,29 @@ describe('Mario Party 3', () => {
 
     it('describes Story Mode progress for the AI, between stages, on a board and in a minigame', () => {
         const line = 'Story Mode as Luigi on Very hard: 13 of 13 stages cleared, ranked 7 S, 6 A';
-        expect(mp3Pack.describeState?.(mp3State({ ...STORY_RAW, overlay: ovl('storycall'), story: STORY }, 0))).toEqual([line]);
+        const none = 'No character has a kept Story Mode story';
+        expect(mp3Pack.describeState?.(mp3State({ ...STORY_RAW, overlay: ovl('storycall'), story: STORY }, 0))).toEqual([line, none]);
         const onStage = { ...STORY, stagesCleared: 4, finalRank: 0 };
         const stageLine = 'Story Mode as Luigi on Very hard: 4 of 13 stages cleared, ranked 2 S, 2 A';
         expect(mp3Pack.describeState?.(mp3State({ ...STORY_RAW, overlay: ovl('w03'), board: 2, story: onStage }, 0)).at(-1)).toBe(stageLine);
         expect(mp3Pack.describeState?.(mp3State({ ...STORY_RAW, overlay: ovl('ice_rink_risk'), board: 2, story: onStage }, 0)).at(-1)).toBe(stageLine);
-        expect(mp3Pack.describeState?.(mp3State({ ...RAW, overlay: ovl('storycall') }, 0))).toEqual([]);
+        expect(mp3Pack.describeState?.(mp3State({ ...RAW, overlay: ovl('storycall') }, 0))).toEqual([none]);
+        /* the title reads no records: that's "not read", not "none kept" */
+        expect(mp3Pack.describeState?.(mp3State({ ...RAW, overlay: ovl('opening') }, 0))).toEqual(['Story Mode records not read']);
         const low = mp3State({ ...STORY_RAW, overlay: ovl('storycall'), story: { ...STORY, difficulty: 0, stagesCleared: 1, stageRanks: [2, ...NONE.slice(1)], finalRank: 0 } }, 0);
-        expect(mp3Pack.describeState?.(low)).toEqual(['Story Mode as Luigi on Easy: 1 of 13 stages cleared, ranked 1 below A']);
+        expect(mp3Pack.describeState?.(low)).toEqual(['Story Mode as Luigi on Easy: 1 of 13 stages cleared, ranked 1 below A', none]);
         const records = mp3State({ ...STORY_RAW, overlay: ovl('msetup'), story: { ...STORY, records: withLuigi(LUIGI_RECORD) } }, 0);
         expect(mp3Pack.describeState?.(records)).toEqual([line, "Luigi's kept story: cleared on Hard, ranked 12 S, 1 A"]);
+    });
+
+    it('refuses to describe a Story Mode difficulty it has no name for', () => {
+        const state = mp3State({ ...STORY_RAW, overlay: ovl('storycall'), story: STORY }, 0);
+        expect(() => mp3Pack.describeState?.({ ...state, counters: { ...state.counters, storyDifficulty: 7 } })).toThrow(/difficulty 7 has no name/);
+    });
+
+    it('lays out only the kept stories, hiding the rest', () => {
+        const layout = mp3Pack.catalogue.inventoryLayouts.find(l => l.id === 'story-records');
+        expect(layout).toMatchObject({ kind: 'counters', hideMissing: true });
     });
 
     /*
@@ -377,6 +410,10 @@ describe('Mario Party 3', () => {
         expect(poll(session, 'boardcall')).toMatchObject({ turn: 1 });
         expect(poll(session, 'mgresultboard')).toMatchObject({ turn: 1 });
         expect(poll(session, 'modesel')).not.toHaveProperty('turn');
+        expect(poll(session, 'boardcall')).not.toHaveProperty('turn');
+        /* a Story screen between stages ends the party too */
+        expect(poll(session, 'ChillyWaters')).toMatchObject({ turn: 1 });
+        expect(poll(session, 'storycall')).not.toHaveProperty('turn');
         expect(poll(session, 'boardcall')).not.toHaveProperty('turn');
         /* a duel's intro starts it: the TAS read turn 1 there, and the last duel's turn in duelcall before it */
         expect(poll(session, 'duelcall')).not.toHaveProperty('turn');
@@ -416,6 +453,7 @@ describe('Mario Party 3', () => {
         c.write(S.GwStory + O['GW_STORY.unk58'] + 5, 1, 1);
         c.write(S.GwStory + O['GW_STORY.unk5E'] + 5, 1, 1);
         expect(mp3Source.createSession(c.memory)?.poll()?.counters).toEqual({
+            storyRecords: 1,
             storyRecord5Difficulty: 1,
             storyRecord5RanksS: 9,
             storyRecord5RanksA: 0,

@@ -28,7 +28,12 @@ const STORY_RECORDS = Array.from({ length: STORY_CHARACTERS }, (_, chr) => chr);
 const recordName = (chr: number) => `${CHARACTERS[String(chr)] ?? `Character ${chr}`}'s kept story`;
 const rankList = (c: Readonly<Record<string, number>>, prefix: string) =>
     STORY_RANK_COUNTERS.flatMap(r => (c[`${prefix}${r}`] ? [`${c[`${prefix}${r}`]} ${RANK_LABELS[r]}`] : []));
-const difficultyName = (d: number | undefined) => (d === undefined ? '?' : (DIFFICULTIES[String(d)] ?? '?'));
+/* the source emits a difficulty only from 0..3, so another value is a broken read */
+function difficultyName(d: number | undefined): string {
+    const name = d === undefined ? undefined : DIFFICULTIES[String(d)];
+    if (name === undefined) throw new Error(`Mario Party 3 Story Mode difficulty ${d} has no name`);
+    return name;
+}
 /** Story Mode's progress for the AI: whose story, on what difficulty, the stages cleared and the ranks won */
 function describeStory(c: Readonly<Record<string, number>>): string[] {
     const chr = c.storyCharacter;
@@ -40,6 +45,8 @@ function describeStory(c: Readonly<Record<string, number>>): string[] {
 }
 /** each character's kept story, for the AI on the menus */
 function describeRecords(c: Readonly<Record<string, number>>): string[] {
+    if (c.storyRecords === undefined) return ['Story Mode records not read'];
+    if (c.storyRecords === 0) return ['No character has a kept Story Mode story'];
     return STORY_RECORDS.flatMap(chr => {
         const difficulty = c[`storyRecord${chr}Difficulty`];
         if (difficulty === undefined) return [];
@@ -85,6 +92,7 @@ export const mp3Pack: GamePack = {
             { id: 'storyStagesTotal', label: 'Story Mode stages' },
             { id: 'storyDifficulty', label: 'Story Mode difficulty', display: DIFFICULTIES },
             ...STORY_RANK_COUNTERS.map(r => ({ id: `storyRanks${r}`, label: `Stages ranked ${RANK_LABELS[r]}` })),
+            { id: 'storyRecords', label: 'Characters with a kept story' },
             ...STORY_RECORDS.flatMap(chr => [
                 { id: `storyRecord${chr}Difficulty`, label: `${recordName(chr)}: difficulty`, display: DIFFICULTIES },
                 ...STORY_RANK_COUNTERS.map(r => ({ id: `storyRecord${chr}Ranks${r}`, label: `${recordName(chr)}: stages ranked ${RANK_LABELS[r]}` })),
@@ -121,7 +129,8 @@ export const mp3Pack: GamePack = {
                 kind: 'counters',
                 id: 'story-records',
                 title: 'Story Mode records',
-                counters: STORY_RECORDS.flatMap(chr => [`storyRecord${chr}Difficulty`, ...STORY_RANK_COUNTERS.map(r => `storyRecord${chr}Ranks${r}`)]),
+                counters: ['storyRecords', ...STORY_RECORDS.flatMap(chr => [`storyRecord${chr}Difficulty`, ...STORY_RANK_COUNTERS.map(r => `storyRecord${chr}Ranks${r}`)])],
+                hideMissing: true,
             },
         ],
         missions: [],
