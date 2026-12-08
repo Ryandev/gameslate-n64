@@ -1,0 +1,322 @@
+# Mario Party (U) (CLBE.0): power-on with empty EEPROM to a party on DK's Jungle Adventure, every
+# player a CPU. Start skips the opening (frame 1200) and leaves Press Start (1504) for Mushroom
+# Village; A every 3 s then plays the new file's tutorial board (overlay 0x3E loaded at frame 4077,
+# in play 6084-20521), takes Mushroom Village's default (Adventure) and the setup's defaults, and
+# DK's Jungle Adventure (0x36, loaded at 24687) is in play from frame 28639: Toad shows where the
+# first star stands at 29115-29250.
+# Proven 2026-12-08 on BizHawk 2.9.1 (`gameslate drive attract <rom> 40000 --every 300
+# --watch 0x800F09F4:4 --steps-file <this>`).
+# It stops at the first mini-game's rules screen (ovl_6F, frame 33508): A only pages it, Start
+# starts the game, and Start on the board opens a pause menu that these A presses walk into.
+wait 20s
+Start         # skips the opening to Press Start
+wait 5s
+Start         # Press Start -> Mushroom Village
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A
+wait 3s
+A

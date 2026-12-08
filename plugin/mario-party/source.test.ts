@@ -200,6 +200,10 @@ describe('Mario Party', () => {
         c.write(p2 + O['GW_PLAYER.coins_total'], 2, 25);
         c.write(p2 + O['GW_PLAYER.coins_max'], 2, 52);
         c.write(p2 + O['GW_PLAYER.happening_count'], 1, 4);
+        /* the board's init has loaded its spaces (one record) and made the players */
+        c.write(BOARD_SPACES_PTR, 4, 0x80300000);
+        c.write(S.spaceCnt, 2, 1);
+        c.write(BOARD_SPACES_LOADED, 2, 1);
         const obj = 0x80200000;
         c.write(S.GwPlayer + O['GW_PLAYER.player_obj'], 4, obj);
         c.writeFloat(obj + O['Object.coords'], 120);
@@ -258,6 +262,49 @@ describe('Mario Party', () => {
         return c;
     };
     const ETERNAL_STAR = 0x3d;
+    const DK_BOARD = 0x36;
+
+    /* 2026-12-08 run, frame 32449: DK's Jungle Adventure back from a call, its init not yet run,
+     * every player_obj still pointing into the last instance's freed heap (x -0, z 1.9e26): the
+     * same state, on DK's own overlay */
+    /* a float32 near the run's 1.9e26 that survives the write exactly */
+    const STALE_Z = 2 ** 87;
+    const staleBoard = () => {
+        const c = withSpaces(DK_BOARD, [SPACE_TYPE.star], 0);
+        c.write(S.GwSystem + O['GW_SYSTEM.curBoardIndex'], 2, getBoard(0).index);
+        return c;
+    };
+    it("places no one on a board before its init loads the spaces, where player_obj is the last board's", () => {
+        const c = staleBoard();
+        for (let i = 0; i < 4; i++) {
+            const obj = 0x80200000 + i * 0x100;
+            c.write(S.GwPlayer + i * SIZES.GW_PLAYER + O['GW_PLAYER.player_obj'], 4, obj);
+            c.writeFloat(obj + O['Object.coords'], -0);
+            c.writeFloat(obj + O['Object.coords'] + 8, STALE_Z);
+            c.writeFloat(obj + O['Object.unk_18'], 1);
+        }
+        const state = mp1Source.createSession(c.memory)?.poll();
+        expect(state).toMatchObject({ phase: 'in_stage', locationId: 'dks-jungle-adventure', position: null });
+        expect(state).not.toHaveProperty('npcs');
+        /* once loaded, the same slots are the board's own players */
+        c.write(BOARD_SPACES_LOADED, 2, 1);
+        const loaded = mp1Source.createSession(c.memory)?.poll();
+        expect(loaded?.position).toEqual({ x: -0, y: 0, z: STALE_Z, headingDeg: 90 });
+        expect(loaded?.npcs).toHaveLength(3);
+    });
+
+    it('drops the places when the board frees its spaces while they are read', () => {
+        const c = staleBoard();
+        c.write(BOARD_SPACES_LOADED, 2, 1);
+        c.write(S.GwPlayer + O['GW_PLAYER.player_obj'], 4, 0x80200000);
+        c.writeFloat(0x80200000 + O['Object.coords'], 120);
+        /* loaded for the read before the places, freed by the one after them */
+        const freed = hooked(c, BOARD_SPACES_LOADED, (reads, real) => (reads === 1 ? real : new Bytes(new Uint8Array(2))));
+        const state = mp1Source.createSession(freed)?.poll();
+        expect(state).toMatchObject({ phase: 'in_stage', position: null });
+        expect(state).not.toHaveProperty('npcs');
+        expect(mp1Source.createSession(c.memory)?.poll()?.position).toMatchObject({ x: 120 });
+    });
 
     it("streams each space's type now on a board, its flag bits masked off", () => {
         const types = [SPACE_TYPE.start, SPACE_TYPE.star, SPACE_TYPE.chance, 0x10 | SPACE_TYPE.star, SPACE_TYPE.blue];

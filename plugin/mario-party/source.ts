@@ -271,25 +271,38 @@ function readRaw(memory: GameMemory): Mp1Raw | null {
     if (!overlayBytes || !sys || !players) return null;
     const overlay = overlayBytes.readInt32BE(0);
     const onBoard = overlayKind(overlay) === 'board';
+    /*
+     * The board's init (func_80056A08) loads its spaces, then clears every player_obj
+     * (func_80053020) before it makes the players; until the spaces load, the slots still point at
+     * the last board's objects, freed and reused (a run on 2026-12-08 read 1.9e26 there in the
+     * frame DK's Jungle Adventure came back from a call). So positions wait for the spaces too.
+     * At the exit, func_80056AF4 closes the models before FreeBoardSpaces clears the flag, so the
+     * flag is read again after the places: a poll that straddled the exit drops them, as the types
+     * are dropped. The entry can't be closed with this flag: a poll that lands inside
+     * func_80056A08, after LoadBoardSpaces and before func_80053020, still reads the stale slots.
+     */
+    const playersMade = onBoard && spacesLoaded(memory);
+    const read = Array.from({ length: PLAYERS }, (_, i) => {
+        const base = i * SIZES.GW_PLAYER;
+        return {
+            character: players.readUInt8(base + O[`${PL}.character`]),
+            flags: players.readUInt16BE(base + O[`${PL}.flags`]),
+            coins: players.readInt16BE(base + O[`${PL}.coins`]),
+            stars: players.readInt16BE(base + O[`${PL}.stars`]),
+            minigameCoins: players.readInt16BE(base + O[`${PL}.coins_total`]),
+            mostCoins: players.readInt16BE(base + O[`${PL}.coins_max`]),
+            happening: players.readUInt8(base + O[`${PL}.happening_count`]),
+            place: playersMade ? readPlace(memory, players.readUInt32BE(base + O[`${PL}.player_obj`])) : null,
+        };
+    });
+    const stillMade = playersMade && spacesLoaded(memory);
     return {
         overlay,
         board: sys.readInt16BE(O[`${SYS}.curBoardIndex`]),
         maxTurns: sys.readInt16BE(O[`${SYS}.maxTurns`]),
         turn: sys.readInt16BE(O[`${SYS}.currentTurn`]),
         currentPlayer: sys.readInt16BE(O[`${SYS}.curPlayerIndex`]),
-        players: Array.from({ length: PLAYERS }, (_, i) => {
-            const base = i * SIZES.GW_PLAYER;
-            return {
-                character: players.readUInt8(base + O[`${PL}.character`]),
-                flags: players.readUInt16BE(base + O[`${PL}.flags`]),
-                coins: players.readInt16BE(base + O[`${PL}.coins`]),
-                stars: players.readInt16BE(base + O[`${PL}.stars`]),
-                minigameCoins: players.readInt16BE(base + O[`${PL}.coins_total`]),
-                mostCoins: players.readInt16BE(base + O[`${PL}.coins_max`]),
-                happening: players.readUInt8(base + O[`${PL}.happening_count`]),
-                place: onBoard ? readPlace(memory, players.readUInt32BE(base + O[`${PL}.player_obj`])) : null,
-            };
-        }),
+        players: stillMade ? read : read.map(p => ({ ...p, place: null })),
         spaceTypes: onBoard ? readSpaceTypes(memory) : null,
         island: ISLAND_SCREENS.has(overlay) ? readIsland(memory) : null,
     };
