@@ -29,6 +29,8 @@ const HOUND = 0x20ce;
 /* the Tower of Sorcery's crystal and the Forest's giant skeleton (addresses.ts `ENEMY_TYPES`) */
 const CRYSTAL = 0x23e;
 const GIANT_SKELETON = 0x20e9;
+/* the skeleton in Foggy Lake's ship's hold (addresses.ts `ENEMY_TYPES`) */
+const SKELETON = 0x20e4;
 /* Foggy Lake's boss, drawn at a joint two children below its model (addresses.ts `ENEMY_BODY_JOINTS`) */
 const LAKE_BOSS = 0x20d8;
 /* made-up places for the boss's two joints */
@@ -38,6 +40,8 @@ const JOINT_2 = 0x802f8100;
 const ALIVE_ONLY = 0x01;
 /* the giant skeleton walking or hit: active (and damaged), not alive (TAS 18060 to 18540) */
 const ACTIVE_DAMAGED = 0x0a;
+/* the skeleton fighting once hit: alive, active and damaged (TAS 3360 to 3400) */
+const ALIVE_DAMAGED = 0x0b;
 /* an id no checked type has: the save-point interactable's (pins.ts) */
 const UNCHECKED_TYPE = 0x27;
 /* the ending's entries' state (enemies.ts `readEntry`) */
@@ -102,6 +106,9 @@ describe("Legacy of Darkness's enemy list", () => {
         ['the giant skeleton in a state-3 move', { state: ALIVE, type: GIANT_SKELETON }, ['Giant skeleton']],
         ['the giant skeleton walking', { state: DEAD, type: GIANT_SKELETON }, []],
         ['the giant skeleton hit', { state: ACTIVE_DAMAGED, type: GIANT_SKELETON }, []],
+        ['the skeleton fighting, hit', { state: ALIVE_DAMAGED, type: SKELETON }, ['Skeleton']],
+        ['the skeleton climbing out of the hold', { state: DEAD, type: SKELETON }, []],
+        ['a skeleton still under the floor', { state: DORMANT, type: SKELETON }, []],
     ] as const)('labels %s as the screen showed it, and only with the alive bit', (_, entry, labels) => {
         expect(poll(consoleWith([entry]))?.enemies?.map(e => e.label)).toEqual(labels);
     });
@@ -258,6 +265,10 @@ const SEEN: ReadonlyArray<readonly [string, string, readonly [number, number]]> 
     ['006425', 'Boss', [166, 159]],
     ['006470', 'Boss', [168, 162]],
     ['006550', 'Boss', [163, 150]],
+    /* its pelvis as it lies across the hold's hatch (the lock-on reticle on it) */
+    ['003360', 'Skeleton', [222, 172]],
+    ['003370', 'Skeleton', [220, 163]],
+    ['003380', 'Skeleton', [215, 160]],
 ];
 /* how far, in screen pixels, a mark may land from where the creature stood */
 const MARK_SLACK = 12;

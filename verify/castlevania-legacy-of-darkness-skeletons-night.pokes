@@ -1,0 +1,5 @@
+# Castlevania: LoD (US 1.0), TAS 10360S on BizHawk 2.9.1, resumed at 20080 on map 0 (Forest of Silence's end), hour 8,
+# just before Castle Wall (map 0x02) loads with its four skeletons (actor 0x20E4), dormant (state 0) in the replay's daylight.
+# The lead: Castlevania 64's EnemyList_getTimeOfDay (day/evening/night from the hour); LoD's routine at 0x800460CC
+# returns 2 for hours 18 to 5. The hour held at 20 (night) from before the room loads, through both visits.
+20085:u16@0x801cab20=20:hold  night, before Castle Wall loads

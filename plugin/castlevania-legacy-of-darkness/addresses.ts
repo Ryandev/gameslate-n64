@@ -373,16 +373,14 @@ export const ENEMY_ACTOR = {
  *   then gone (6625) as it sinks (6925, 6985): its code (0x80380608 to 0x80387240 in the 6685
  *   snapshot) calls the add routine with 3 from four places, 2 from one, 0x10 from one, 0 from two
  *   and a register from one, so 2 is a state of its own, not alive, and isn't drawn.
+ * - 0x20E4, the skeleton that climbs out of Foggy Lake's ship's hold (map 0x11, its spawn entry's
+ *   fourth variable 0x100), at its pelvis as it lies across the hatch: 3360, 3370, 3380 (state 0x0B,
+ *   alive, active and hit, the lock-on reticle on it; an unpoked window resumed at 3045, 2026-12-08).
+ *   It reads 2 as it climbs (3180 to 3350, its model rising from y 72 to 110) and again as it sinks
+ *   (3410), so the dot shows only while it fights. Castle Wall's four (fourth variable 0x40) stay at
+ *   0 (dormant, under the floor) through the TAS and every poke run (README, Limitations).
  * The other ids the list held weren't seen alive on screen in three frames, so they aren't shown
- * (README, Limitations): 0x20E4 (skeletons; the only alive entry in the TAS is off screen; two
- * three poke runs from 24081 didn't raise Castle Wall's four dormant ones, 70 to 140 units below
- * the player's floor: their entries held at 3 changed nothing on screen, the list mirroring the
- * actor's own state; the player's model position held beside one was put back by the game each
- * frame (24105 read the movie's (216, 313, 79)); and his source position (+0x1C of the struct the
- * word at 0x801CAC24 points to, 0x8034827C at 24081) held at (60, 240, 55) for 10 frames moved
- * him there, within 15 units of the one at (51, 234, 42) at 24105, and down into the courtyard
- * below by 24120, yet all four read 0 to 24300 while his model fell past them to y 90),
- * 0x20AA (bats or flying heads: the model's root doesn't move as the bat flies, (83, 90, 21)
+ * (README, Limitations): 0x20AA (bats or flying heads: the model's root doesn't move as the bat flies, (83, 90, 21)
  * through 24425 to 24575 while it dives at the player, and its child joints (MODEL_NODE.translation)
  * sit within 12 units of it; at 83630 to 84050 the roots stand over Tower of Execution's lava with nothing drawn there),
  * 0x20EA (alive only off screen), 0x20DE (alive only off screen, 5292), and 0x8000 (one alive frame on screen, 101451).
@@ -399,6 +397,7 @@ export const ENEMY_TYPES: ReadonlyMap<number, string> = new Map([
     [0x23e, 'Crystal'],
     [0x20e9, 'Giant skeleton'],
     [0x20d8, 'Boss'],
+    [0x20e4, 'Skeleton'],
 ]);
 
 /*
