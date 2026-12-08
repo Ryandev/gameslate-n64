@@ -8,3 +8,6 @@ export const PLACES: ReadonlyMap<string, string> = new Map([
     ['menus', 'The title or a menu'],
     ['loading', 'Loading'],
 ]);
+
+/* the places with the court on screen and the players on it (source.ts reads their positions there) */
+export const ON_COURT_PLACES: readonly string[] = ['match', 'demo'];

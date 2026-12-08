@@ -51,7 +51,7 @@ are built from the player's own ROM.
 | [Doom 64](plugin/doom-64/README.md) | `NDME.0` (TAS) | 2D surfaces · single | pan/zoom, 2D rotate | player (heading), enemies (dots) | exits, items, auto-hide, notes | items (full); no missions | ref (1), chips |
 | [Space Station Silicon Valley](plugin/space-station-silicon-valley/README.md) | `NSVE.0` (TAS) | 2D surfaces · single | pan/zoom | player (heading), NPCs (dots) | exits, items, auto-hide | counters; missions (main+side) | ref (1), chips |
 | [Mario Golf](plugin/mario-golf/README.md) | `NMFE.0` (TAS) | 2D surfaces · per-room | pan/zoom | player (heading+room), rivals/players | POIs | items (partial); no missions | ref (1), chips |
-| [Mario Tennis](plugin/mario-tennis/README.md) | `NM8E.0` (TAS) | _open_ | — | — | — | counters; no missions | chips |
+| [Mario Tennis](plugin/mario-tennis/README.md) | `NM8E.0` (TAS) | 2D surfaces · single | pan/zoom | player (heading), enemies (dots), NPCs (dots), rivals/players | POIs | counters; no missions | chips |
 | [Pokémon Stadium](plugin/pokemon-stadium/README.md) | `NPOE.0` (TAS) | _open_ | — | — | — | counters; no missions | chips |
 | [Body Harvest](plugin/body-harvest/README.md) | `NBHE.0` (TAS) | 2D surfaces · single | pan/zoom | player (heading), enemies (dots), NPCs (dots) | POIs | items (partial); missions (main) | ref (3), chips |
 

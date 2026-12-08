@@ -1,11 +1,13 @@
-import type { GameState } from '@gameslate/sdk';
+import type { EnemyActor, GameState, NpcActor, Position3D } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
-import { ADDRESSES as A, RAM_ANCHOR } from './addresses.js';
+import { ADDRESSES as A, CONSTANTS as C, RAM_ANCHOR } from './addresses.js';
+import { characterName } from './characters.js';
+import { SURROUNDS } from './court.js';
 
 /*
  * Mario Tennis, US (ROM header NM8E, version 0). Addresses from TAS replays, each with its evidence
  * (addresses.ts). A first cut: the player's match (points, games, sets, aces, who plays whom), told
- * apart from the attract demos, the menus and loading.
+ * apart from the attract demos, the menus and loading; and, on court, where the players and the ball are.
  */
 
 export const GAME_ID = 'mario-tennis';
@@ -36,6 +38,33 @@ export interface MtRaw {
     p2Aces: number;
     p1Character: number;
     p2Character: number;
+    /** P3 and P4 (doubles partners of P1 and P2); 0 in singles */
+    p3Character: number;
+    p4Character: number;
+    /** the players and the ball, read only while a match or demo is on court */
+    court: MtCourt | null;
+}
+
+/** One body on court, in the game's units (court.ts): x across, y up, z along (+z the near end). */
+export interface MtBody {
+    x: number;
+    y: number;
+    z: number;
+}
+
+/** A player on court: where, and the way they face (radians, addresses.ts). */
+export interface MtPlayer extends MtBody {
+    heading: number;
+}
+
+/** What the court holds: P1, P2 (and P3, P4 in doubles), in the game's order, and the ball. */
+export interface MtCourt {
+    players: MtPlayer[];
+    /** the replay byte: 1 while the last point is replayed */
+    replay: number;
+    /** the ball-in-play byte: 1 from the serve's toss until the point is decided */
+    ballInPlay: number;
+    ball: MtBody;
 }
 
 const base = (asOf: number): Omit<GameState, 'phase' | 'locationId'> => ({
@@ -78,6 +107,52 @@ function matchCounters(raw: MtRaw): Record<string, number> {
     };
 }
 
+function inSurrounds(what: string, body: MtBody, maxY: number): void {
+    const inside =
+        Math.abs(body.x) <= SURROUNDS.halfWidth && Math.abs(body.z) <= SURROUNDS.halfLength && body.y >= 0 && body.y <= maxY;
+    if (!inside) throw new Error(`${what} is at (${body.x}, ${body.y}, ${body.z}), outside the court's surrounds`);
+}
+
+/* a byte the replays only showed as 0 or 1, as a boolean */
+function flag(name: string, value: number): boolean {
+    if (value !== 0 && value !== 1) throw new Error(`the ${name} byte is ${value}, not 0 or 1`);
+    return value === 1;
+}
+
+const RADIANS_TO_DEGREES = 180 / Math.PI;
+
+/*
+ * P1 as the position (the person's player in their match, a CPU in a demo), P2 and P4 (the other
+ * side) as enemies, P3 (P1's doubles partner) and the ball, while it's in play, as npcs. The sides
+ * change ends with the games, so labels name the player, not the end. Nothing is placed during a
+ * replay: the structs then hold the replayed point (addresses.ts).
+ */
+function courtActors(raw: MtRaw): Pick<GameState, 'position' | 'enemies' | 'npcs'> {
+    const { court } = raw;
+    if (!court) throw new Error("the court is on, but the players' positions weren't read");
+    if (flag('replay', court.replay)) return { position: null };
+    const inPlay = flag('ball-in-play', court.ballInPlay);
+    const characters = [raw.p1Character, raw.p2Character, raw.p3Character, raw.p4Character] as const;
+    const actors = court.players.map((p, i): EnemyActor => {
+        inSurrounds(`P${i + 1}`, p, SURROUNDS.playerMaxY);
+        if (!(p.heading >= 0 && p.heading <= C.FULL_TURN)) throw new Error(`P${i + 1} faces ${p.heading} radians, not 0 to 2π`);
+        const character = characters[i];
+        if (character === undefined) throw new Error(`P${i + 1} has no character byte`);
+        return { id: `p${i + 1}`, label: `${characterName(character)} (P${i + 1})`, x: p.x, y: p.y, z: p.z, headingDeg: p.heading * RADIANS_TO_DEGREES };
+    });
+    const [, ...others] = actors;
+    const p1 = court.players[0];
+    if (!p1) throw new Error('the court has no players');
+    if (inPlay) inSurrounds('the ball', court.ball, SURROUNDS.ballMaxY);
+    const ball: NpcActor[] = inPlay ? [{ id: 'ball', label: 'Ball', ...court.ball }] : [];
+    const position: Position3D = { x: p1.x, y: p1.y, z: p1.z, headingDeg: p1.heading * RADIANS_TO_DEGREES };
+    return {
+        position,
+        enemies: others.filter(a => a.id !== 'p3'),
+        npcs: [...others.filter(a => a.id === 'p3'), ...ball],
+    };
+}
+
 /** Raw values in, a GameState out (pure: the tests drive it). */
 export function mtState(raw: MtRaw, asOf: number): GameState {
     if (raw.playerMatch !== 0 && raw.playerMatch !== 1)
@@ -90,9 +165,9 @@ export function mtState(raw: MtRaw, asOf: number): GameState {
         if (raw.onCourt === OFF_COURT) return { ...base(asOf), phase: 'cutscene', locationId: 'match' };
         if (raw.onCourt !== ON_COURT)
             throw new Error(`the player's match is on, but the court byte is ${raw.onCourt}, not ${ON_COURT}`);
-        return { ...base(asOf), phase: 'in_stage', locationId: 'match', counters: matchCounters(raw) };
+        return { ...base(asOf), phase: 'in_stage', locationId: 'match', counters: matchCounters(raw), ...courtActors(raw) };
     }
-    if (raw.onCourt === ON_COURT) return { ...base(asOf), phase: 'title', locationId: 'demo' };
+    if (raw.onCourt === ON_COURT) return { ...base(asOf), phase: 'title', locationId: 'demo', ...courtActors(raw) };
     if (raw.onCourt === OFF_COURT) return { ...base(asOf), phase: 'menu', locationId: 'menus' };
     throw new Error(`the court byte is ${raw.onCourt}, not one the replays showed`);
 }
@@ -100,12 +175,39 @@ export function mtState(raw: MtRaw, asOf: number): GameState {
 /* the score block, P1 points (0x8015344A) to P2 aces (0x80153457) */
 const SCORE_BYTES = A.p2Aces + 2 - A.p1Points;
 
+/* the players' and the ball's places, while the court is on; null when memory can't be read */
+function readCourt(memory: GameMemory): MtCourt | null {
+    const count = memory.read(BigInt(A.playerCount), 4)?.readUInt32BE(0);
+    if (count === undefined) return null;
+    if (count !== C.SINGLES && count !== C.DOUBLES) throw new Error(`the court has ${count} players, not ${C.SINGLES} or ${C.DOUBLES}`);
+    const players: MtPlayer[] = [];
+    for (let i = 0; i < count; i++) {
+        const p = memory.read(BigInt(A.players + i * C.PLAYER_STRIDE), C.PLAYER_READ_BYTES);
+        if (!p) return null;
+        players.push({ x: p.readFloatBE(C.PLAYER_X), y: p.readFloatBE(C.PLAYER_Y), z: p.readFloatBE(C.PLAYER_Z), heading: p.readFloatBE(C.PLAYER_HEADING) });
+    }
+    /* the ball's place follows the players' in the shadow list */
+    const ball = memory.read(BigInt(A.shadowList + count * C.SHADOW_STRIDE), C.SHADOW_STRIDE);
+    const replay = memory.read(BigInt(A.replay), 4);
+    const ballInPlay = memory.read(BigInt(A.ballInPlay), 1);
+    if (!ball || !replay || !ballInPlay) return null;
+    return {
+        players,
+        replay: replay.readUInt32BE(0),
+        ballInPlay: ballInPlay.readUInt8(0),
+        ball: { x: ball.readFloatBE(0), y: ball.readFloatBE(4), z: ball.readFloatBE(8) },
+    };
+}
+
 function readRaw(memory: GameMemory): MtRaw | null {
     const flags = memory.read(BigInt(A.playerMatch), 1);
     const onCourt = memory.read(BigInt(A.onCourt), 1);
     const score = memory.read(BigInt(A.p1Points), SCORE_BYTES);
-    const characters = memory.read(BigInt(A.p1Character), A.p2Character - A.p1Character + 1);
+    const characters = memory.read(BigInt(A.p1Character), A.p4Character - A.p1Character + 1);
     if (!flags || !onCourt || !score || !characters) return null;
+    const courtOn = onCourt.readUInt8(0) === ON_COURT;
+    const court = courtOn ? readCourt(memory) : null;
+    if (courtOn && !court) return null;
     const u8 = (address: number) => score.readUInt8(address - A.p1Points);
     const u16 = (address: number) => score.readUInt16BE(address - A.p1Points);
     return {
@@ -121,13 +223,16 @@ function readRaw(memory: GameMemory): MtRaw | null {
         p2Aces: u16(A.p2Aces),
         p1Character: characters.readUInt8(0),
         p2Character: characters.readUInt8(A.p2Character - A.p1Character),
+        p3Character: characters.readUInt8(A.p3Character - A.p1Character),
+        p4Character: characters.readUInt8(A.p4Character - A.p1Character),
+        court,
     };
 }
 
 export const mtSource: GamePlugin = {
     gameId: GAME_ID,
     stateSchemaVersion: 2,
-    capabilities: ['stats', 'chat_chips'],
+    capabilities: ['stats', 'chat_chips', 'map_2d'],
     /* found by its ROM on an emulator's command line */
     supportedBuildIds: new Map([['NM8E.0', { region: 'mario-tennis-us (TAS-found addresses)', ramAnchor: RAM_ANCHOR }]]),
     executableHints: [],

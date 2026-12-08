@@ -1,11 +1,45 @@
 import { evaluate } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { ADDRESSES as A, RAM_ANCHOR } from './addresses.js';
+import { ADDRESSES as A, CONSTANTS as C, RAM_ANCHOR } from './addresses.js';
 import { characterName, mtPack, placeName } from './pack.js';
 import { mtSource, mtState, type MtRaw } from './source.js';
 import { console64 } from '../fake-console.js';
 
-/* the TAS replay, frame 4500: Mario (near) v Luigi (far), Luigi up a game and serving at 30-0, the Service Aces box at 0 and 2 */
+type Console = ReturnType<typeof console64>;
+
+/* demo frame 11130: Birdo (P1) near, Mario (P2) far, the ball crossing the net */
+const SINGLES = {
+    players: [
+        { x: 35.76, y: 0, z: 183.17, heading: 3.4 },
+        { x: 6.71, y: 0, z: -137.55, heading: 6.25 },
+    ],
+    ball: { x: 13.9, y: 25.54, z: -3.16 },
+};
+
+/* the court as the game lays it out: each player's struct, then the shadow list (players, ball) */
+function placeCourt(c: Console, court: typeof SINGLES, flags: { replay?: number; ballInPlay?: number } = {}): void {
+    c.write(A.playerCount, 4, court.players.length);
+    c.write(A.replay, 4, flags.replay ?? 0);
+    c.write(A.ballInPlay, 1, flags.ballInPlay ?? 1);
+    court.players.forEach((p, i) => {
+        const at = A.players + i * C.PLAYER_STRIDE;
+        c.writeFloat(at + C.PLAYER_X, p.x);
+        c.writeFloat(at + C.PLAYER_Y, p.y);
+        c.writeFloat(at + C.PLAYER_Z, p.z);
+        c.writeFloat(at + C.PLAYER_HEADING, p.heading);
+        /* the shadow list's player slots sit a body's height up: a reader taking them would be off */
+        c.writeFloat(A.shadowList + i * C.SHADOW_STRIDE, p.x + 1);
+        c.writeFloat(A.shadowList + i * C.SHADOW_STRIDE + 4, 18.3);
+        c.writeFloat(A.shadowList + i * C.SHADOW_STRIDE + 8, p.z + 1);
+    });
+    const ball = A.shadowList + court.players.length * C.SHADOW_STRIDE;
+    c.writeFloat(ball, court.ball.x);
+    c.writeFloat(ball + 4, court.ball.y);
+    c.writeFloat(ball + 8, court.ball.z);
+}
+
+/* the TAS replay, frame 4500: Mario (P1, at the far end since the change of ends) v Luigi (P2), Luigi up a
+ * game and serving at 30-0, the Service Aces box at 0 and 2, the point over (the ball out of play) */
 const RAW: MtRaw = {
     playerMatch: 1,
     onCourt: 3,
@@ -19,7 +53,20 @@ const RAW: MtRaw = {
     p2Aces: 2,
     p1Character: 2,
     p2Character: 10,
+    p3Character: 0,
+    p4Character: 0,
+    court: {
+        players: [
+            { x: 56.4, y: 0, z: -184.97, heading: 1.62 },
+            { x: -41.41, y: 0, z: 68.95, heading: 2.84 },
+        ],
+        replay: 0,
+        ballInPlay: 0,
+        ball: { x: 123.44, y: 3.36, z: -200.6 },
+    },
 };
+
+const DEGREES = 180 / Math.PI;
 
 describe('Mario Tennis', () => {
     it("reads the player's match: points as called, games, sets, aces, the players", () => {
@@ -27,7 +74,9 @@ describe('Mario Tennis', () => {
             phase: 'in_stage',
             provenance: { source: 'ram', asOf: 0 },
             locationId: 'match',
-            position: null,
+            position: { x: 56.4, y: 0, z: -184.97, headingDeg: 1.62 * DEGREES },
+            enemies: [{ id: 'p2', label: 'Luigi (P2)', x: -41.41, y: 0, z: 68.95, headingDeg: 2.84 * DEGREES }],
+            npcs: [],
             objectives: {},
             flags: {},
             counters: {
@@ -112,6 +161,7 @@ describe('Mario Tennis', () => {
         c.write(A.p2Aces, 2, 0x0208);
         c.write(A.p1Character, 1, 2);
         c.write(A.p2Character, 1, 10);
+        placeCourt(c, SINGLES);
         expect(mtSource.createSession(c.memory)?.poll()?.counters).toEqual({
             p1Points: 15,
             p2Points: 30,
@@ -143,9 +193,10 @@ describe('Mario Tennis', () => {
 
     it('describes the match and the places for the AI', () => {
         expect(mtPack.describeState?.(mtState(RAW, 0))).toEqual([
-            'Mario (near court) v Luigi (far court)',
+            'Mario (P1) v Luigi (P2)',
             'sets 0-0, games 0-1, points 0-30',
             'service aces 0-2',
+            'P1 is at the far end of the court',
         ]);
         expect(mtPack.describeState?.(mtState({ ...RAW, playerMatch: 0 }, 0))).toEqual(['An attract demo']);
         expect(mtPack.describeState?.(mtState({ ...RAW, playerMatch: 0, onCourt: 5 }, 0))).toEqual([
@@ -162,5 +213,97 @@ describe('Mario Tennis', () => {
         const chip = mtPack.catalogue.chips.find(c => c.id === 'serve-help');
         if (!chip?.when) throw new Error('the pack has a serve-help chip');
         expect(evaluate(chip.when, mtState(raw, 0))).toBe(expected);
+    });
+});
+
+describe("Mario Tennis's court", () => {
+    const onCourt = (c: Console) => {
+        c.write(A.onCourt, 1, 3);
+        c.write(A.p1Character, 1, 12);
+        c.write(A.p2Character, 1, 2);
+    };
+
+    it('places P1, the other side and the ball in play, from the structs and the shadow list', () => {
+        const c = console64('NM8E.0');
+        onCourt(c);
+        placeCourt(c, SINGLES);
+        const state = mtSource.createSession(c.memory)?.poll();
+        expect(state).toMatchObject({ phase: 'title', locationId: 'demo' });
+        expect(state?.position?.x).toBeCloseTo(35.76, 4);
+        expect(state?.position?.z).toBeCloseTo(183.17, 4);
+        expect(state?.position?.headingDeg).toBeCloseTo(3.4 * DEGREES, 3);
+        expect(state?.enemies?.map(e => [e.id, e.label, Math.round(e.x), Math.round(e.z)])).toEqual([['p2', 'Mario (P2)', 7, -138]]);
+        expect(state?.npcs?.map(n => [n.id, Math.round(n.x), Math.round(n.y), Math.round(n.z)])).toEqual([['ball', 14, 26, -3]]);
+    });
+
+    it("finds doubles' ball after four players, P3 beside P1 and P4 across the net", () => {
+        const c = console64('NM8E.0');
+        onCourt(c);
+        c.write(A.p3Character, 1, 15);
+        c.write(A.p4Character, 1, 10);
+        /* demo frame 16240, Bowser's court */
+        placeCourt(c, {
+            players: [
+                { x: -24.02, y: 3.37, z: 169.42, heading: 3.03 },
+                { x: -14.26, y: 0, z: -100.97, heading: 0.12 },
+                { x: 23.04, y: 2.81, z: 38.33, heading: 3.21 },
+                { x: 59.25, y: 0, z: -173.37, heading: 0.05 },
+            ],
+            ball: { x: 25.66, y: 19.94, z: 3.96 },
+        });
+        const state = mtSource.createSession(c.memory)?.poll();
+        expect(state?.enemies?.map(e => e.label)).toEqual(['Mario (P2)', 'Luigi (P4)']);
+        expect(state?.npcs?.map(n => [n.label, Math.round(n.x)])).toEqual([['character 15 (P3)', 23], ['Ball', 26]]);
+    });
+
+    it("leaves the ball out while it isn't in play (the server holds it; the slot keeps the last point's)", () => {
+        const state = mtState({ ...RAW, court: { ...RAW.court, ballInPlay: 0 } as MtRaw['court'] }, 0);
+        expect(state.npcs).toEqual([]);
+        expect(state.position).not.toBeNull();
+    });
+
+    it('places nothing during a replay, whose structs hold the replayed point', () => {
+        const state = mtState({ ...RAW, court: { ...SINGLES, replay: 1, ballInPlay: 1 } }, 0);
+        expect(state.position).toBeNull();
+        expect(state.enemies).toBeUndefined();
+        expect(state.npcs).toBeUndefined();
+        expect(state.counters?.p2Points).toBe(30);
+    });
+
+    const court = (change: Partial<NonNullable<MtRaw['court']>>): MtRaw => ({ ...RAW, court: { ...SINGLES, replay: 0, ballInPlay: 1, ...change } });
+    const p1 = SINGLES.players[0] ?? { x: 0, y: 0, z: 0, heading: 0 };
+    it.each([
+        ['a player past the side walls', court({ players: [{ ...p1, x: 151 }] }), /P1 is at \(151, /],
+        ['a player past the end walls', court({ players: [{ ...p1, z: -271 }] }), /P1 is at .*-271\)/],
+        ['a player under the court', court({ players: [{ ...p1, y: -1 }] }), /outside the court's surrounds/],
+        ['a player in the air', court({ players: [{ ...p1, y: 61 }] }), /outside the court's surrounds/],
+        ['a heading past a full turn', court({ players: [{ ...p1, heading: 7 }] }), /faces 7 radians/],
+        ['a heading of NaN', court({ players: [{ ...p1, heading: Number.NaN }] }), /faces NaN radians/],
+        ['a ball in play past the walls', court({ ball: { x: 0, y: 10, z: 300 } }), /the ball is at/],
+        ['a ball in play above the ceiling', court({ ball: { x: 0, y: 401, z: 0 } }), /the ball is at/],
+        ['a replay byte of 2', court({ replay: 2 }), /replay byte is 2/],
+        ['a ball-in-play byte of 2', court({ ballInPlay: 2 }), /ball-in-play byte is 2/],
+        ['no court read', { ...RAW, court: null }, /positions weren't read/],
+    ])('refuses %s', (_, raw, message) => {
+        expect(() => mtState(raw, 0)).toThrow(message);
+    });
+
+    it("doesn't bound the ball out of play: its slot then holds a past point's", () => {
+        expect(() => mtState(court({ ballInPlay: 0, ball: { x: 9999, y: -5, z: 9999 } }), 0)).not.toThrow();
+    });
+
+    it.each([0, 1, 3, 5])('refuses a court of %s players', count => {
+        const c = console64('NM8E.0');
+        onCourt(c);
+        placeCourt(c, SINGLES);
+        c.write(A.playerCount, 4, count);
+        expect(() => mtSource.createSession(c.memory)?.poll()).toThrow(`the court has ${count} players`);
+    });
+
+    it("reads no court off it: the structs are zero or stale there (the title, frames 14350-15100)", () => {
+        const c = console64('NM8E.0');
+        c.write(A.onCourt, 1, 5);
+        c.write(A.playerCount, 4, 7);
+        expect(mtSource.createSession(c.memory)?.poll()).toMatchObject({ phase: 'menu', position: null });
     });
 });

@@ -107,7 +107,7 @@ const D64_LEVEL: D64Raw = {
     itemsSeen: [],
 };
 
-const MT_RAW: MtRaw = { playerMatch: 0, onCourt: 5, p1Points: 0, p2Points: 0, p1Games: 0, p2Games: 0, p1Sets: 0, p2Sets: 0, p1Aces: 0, p2Aces: 0, p1Character: 2, p2Character: 10 };
+const MT_RAW: MtRaw = { playerMatch: 0, onCourt: 5, p1Points: 0, p2Points: 0, p1Games: 0, p2Games: 0, p1Sets: 0, p2Sets: 0, p1Aces: 0, p2Aces: 0, p1Character: 2, p2Character: 10, p3Character: 0, p4Character: 0, court: { players: [{ x: 0, y: 0, z: 180, heading: 3 }, { x: 0, y: 0, z: -180, heading: 0 }], replay: 0, ballInPlay: 1, ball: { x: 0, y: 20, z: 0 } } };
 
 const MG_ROUND: MgRaw = {
     scene: MG.SCENE_PLAY_ROUND,
@@ -236,6 +236,10 @@ describe('tools/registry-specs.ts', () => {
             expect(fs.readFileSync(path.join(committed, 'manifest.json'), 'utf8'), id).toBe(fs.readFileSync(path.join(out, 'games', id, 'manifest.json'), 'utf8'));
             /* hints are the plugin's own (by hand); the writer only starts an empty graph */
             expect(fs.existsSync(path.join(committed, 'hints.json')), id).toBe(true);
+            /* a drawing the writer makes (Mario Tennis's court) is committed as written */
+            const maps = path.join(out, 'games', id, 'maps');
+            for (const file of fs.existsSync(maps) ? fs.readdirSync(maps) : [])
+                expect(fs.readFileSync(path.join(committed, 'maps', file), 'utf8'), `${id} ${file}`).toBe(fs.readFileSync(path.join(maps, file), 'utf8'));
         }
     });
 

@@ -1,4 +1,6 @@
 import type { GamePack, GameState } from '@gameslate/sdk';
+import { CHARACTER_NAMES, characterName } from './characters.js';
+import { UNITS_PER_METRE } from './court.js';
 import { PLACES } from './places.js';
 import { GAME_ID } from './source.js';
 
@@ -7,17 +9,7 @@ import { GAME_ID } from './source.js';
  * condition names an id this file declares.
  */
 
-/* the character ids the replays showed on court (addresses.ts); the rest go by number */
-const CHARACTER_NAMES: Readonly<Record<string, string>> = {
-    2: 'Mario',
-    9: 'Wario',
-    10: 'Luigi',
-    12: 'Birdo',
-};
-
-export function characterName(id: number): string {
-    return CHARACTER_NAMES[String(id)] ?? `character ${id}`;
-}
+export { characterName };
 
 export function placeName(id: string): string {
     const name = PLACES.get(id);
@@ -44,35 +36,42 @@ function points(state: GameState): string {
     return text.includes('unread') ? `${text} (past forty or a tiebreak: not read yet)` : text;
 }
 
+/* which end P1 plays, from P1's place: the players change ends with the games, so the score's sides aren't ends */
+function p1End(state: GameState): string[] {
+    if (!state.position) return [];
+    return [`P1 is at the ${state.position.z > 0 ? 'near' : 'far'} end of the court`];
+}
+
 function describeMatch(state: GameState): string[] {
-    const near = characterName(count(state, 'p1Character'));
-    const far = characterName(count(state, 'p2Character'));
+    const p1 = characterName(count(state, 'p1Character'));
+    const p2 = characterName(count(state, 'p2Character'));
     return [
-        `${near} (near court) v ${far} (far court)`,
+        `${p1} (P1) v ${p2} (P2)`,
         `sets ${count(state, 'p1Sets')}-${count(state, 'p2Sets')}, games ${count(state, 'p1Games')}-${count(state, 'p2Games')}, ${points(state)}`,
         `service aces ${count(state, 'p1Aces')}-${count(state, 'p2Aces')}`,
+        ...p1End(state),
     ];
 }
 
 export const mtPack: GamePack = {
     id: GAME_ID,
     title: 'Mario Tennis',
-    world: { unitsPerMeter: 1 },
+    world: { unitsPerMeter: UNITS_PER_METRE },
     catalogue: {
         items: [],
         counters: [
-            { id: 'p1Points', label: 'Points (near)' },
-            { id: 'p2Points', label: 'Points (far)' },
-            { id: 'p1Games', label: 'Games (near)' },
-            { id: 'p2Games', label: 'Games (far)' },
-            { id: 'p1Sets', label: 'Sets (near)' },
-            { id: 'p2Sets', label: 'Sets (far)' },
-            { id: 'p1Aces', label: 'Aces (near)' },
-            { id: 'p2Aces', label: 'Aces (far)' },
-            { id: 'p1PointsUnread', label: 'Points, unread value (near)' },
-            { id: 'p2PointsUnread', label: 'Points, unread value (far)' },
-            { id: 'p1Character', label: 'Near court', display: CHARACTER_NAMES },
-            { id: 'p2Character', label: 'Far court', display: CHARACTER_NAMES },
+            { id: 'p1Points', label: 'Points (P1)' },
+            { id: 'p2Points', label: 'Points (P2)' },
+            { id: 'p1Games', label: 'Games (P1)' },
+            { id: 'p2Games', label: 'Games (P2)' },
+            { id: 'p1Sets', label: 'Sets (P1)' },
+            { id: 'p2Sets', label: 'Sets (P2)' },
+            { id: 'p1Aces', label: 'Aces (P1)' },
+            { id: 'p2Aces', label: 'Aces (P2)' },
+            { id: 'p1PointsUnread', label: 'Points, unread value (P1)' },
+            { id: 'p2PointsUnread', label: 'Points, unread value (P2)' },
+            { id: 'p1Character', label: 'P1', display: CHARACTER_NAMES },
+            { id: 'p2Character', label: 'P2', display: CHARACTER_NAMES },
         ],
         flagSets: [],
         inventoryLayouts: [

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 540" width="300" height="540">
+<title>A tennis court (ITF lines), near end at the bottom</title>
+<rect x="0" y="0" width="300" height="540" fill="#1f5f8b"/>
+<rect x="69.4" y="95.3" width="161.2" height="349.4" fill="#2f7fb5"/>
+<path d="M69.4 95.3L230.6 95.3M69.4 444.7L230.6 444.7M69.4 95.3L69.4 444.7M89.5 95.3L89.5 444.7M210.5 95.3L210.5 444.7M230.6 95.3L230.6 444.7M89.5 175.9L210.5 175.9M89.5 364.1L210.5 364.1M150.0 175.9L150.0 364.1M150.0 95.3L150.0 96.8M150.0 443.2L150.0 444.7" stroke="#f8fafc" stroke-width="1.5" fill="none"/>
+<path d="M55.9 270.0L244.1 270.0" stroke="#0f172a" stroke-width="3.0" fill="none"/>
+</svg>

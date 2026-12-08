@@ -5,14 +5,143 @@
   "title": "Mario Tennis",
   "capabilities": [
     "stats",
-    "chat_chips"
+    "chat_chips",
+    "map_2d"
   ],
   "locations": {
     "match": {
-      "name": "A match"
+      "name": "A match",
+      "map": {
+        "viewBox": [
+          300,
+          540
+        ],
+        "hysteresisMs": 500,
+        "layers": [
+          {
+            "id": "court",
+            "name": "Court",
+            "priority": 1,
+            "rooms": [],
+            "svg": "games/mario-tennis/maps/court.svg",
+            "affine": [
+              1,
+              0,
+              150,
+              0,
+              1,
+              270
+            ],
+            "headingOffsetDeg": 180,
+            "headingSign": -1,
+            "landmarks": [
+              {
+                "id": "net",
+                "label": "Net",
+                "world": [
+                  0,
+                  0,
+                  0
+                ],
+                "kind": "poi",
+                "spoilerFree": true,
+                "context": "The net, across the middle of the court."
+              },
+              {
+                "id": "near-baseline",
+                "label": "Near baseline",
+                "world": [
+                  0,
+                  0,
+                  174.7
+                ],
+                "kind": "poi",
+                "spoilerFree": true,
+                "context": "The centre mark on the near player's baseline; a server stands just behind the baseline beside it."
+              },
+              {
+                "id": "far-baseline",
+                "label": "Far baseline",
+                "world": [
+                  0,
+                  0,
+                  -174.7
+                ],
+                "kind": "poi",
+                "spoilerFree": true,
+                "context": "The centre mark on the far player's baseline."
+              }
+            ]
+          }
+        ]
+      }
     },
     "demo": {
-      "name": "An attract demo"
+      "name": "An attract demo",
+      "map": {
+        "viewBox": [
+          300,
+          540
+        ],
+        "hysteresisMs": 500,
+        "layers": [
+          {
+            "id": "court",
+            "name": "Court",
+            "priority": 1,
+            "rooms": [],
+            "svg": "games/mario-tennis/maps/court.svg",
+            "affine": [
+              1,
+              0,
+              150,
+              0,
+              1,
+              270
+            ],
+            "headingOffsetDeg": 180,
+            "headingSign": -1,
+            "landmarks": [
+              {
+                "id": "net",
+                "label": "Net",
+                "world": [
+                  0,
+                  0,
+                  0
+                ],
+                "kind": "poi",
+                "spoilerFree": true,
+                "context": "The net, across the middle of the court."
+              },
+              {
+                "id": "near-baseline",
+                "label": "Near baseline",
+                "world": [
+                  0,
+                  0,
+                  174.7
+                ],
+                "kind": "poi",
+                "spoilerFree": true,
+                "context": "The centre mark on the near player's baseline; a server stands just behind the baseline beside it."
+              },
+              {
+                "id": "far-baseline",
+                "label": "Far baseline",
+                "world": [
+                  0,
+                  0,
+                  -174.7
+                ],
+                "kind": "poi",
+                "spoilerFree": true,
+                "context": "The centre mark on the far player's baseline."
+              }
+            ]
+          }
+        ]
+      }
     },
     "menus": {
       "name": "Menus"

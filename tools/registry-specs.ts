@@ -32,12 +32,15 @@ import { PLACES as CVLOD_PLACES } from '../plugin/castlevania-legacy-of-darkness
 import { PLACES as D64_PLACES } from '../plugin/doom-64/places.ts';
 import { PLACES as SSV_PLACES } from '../plugin/space-station-silicon-valley/levels.ts';
 import { COURSES as MG_COURSES } from '../plugin/mario-golf/data.ts';
-import { PLACES as MT_PLACES } from '../plugin/mario-tennis/places.ts';
+import { PLACES as MT_PLACES, ON_COURT_PLACES as MT_ON_COURT } from '../plugin/mario-tennis/places.ts';
+import { COURT_SVG_FILE, courtMap, courtSvg } from '../plugin/mario-tennis/court.ts';
 import { PLACES as STADIUM_PLACES } from '../plugin/pokemon-stadium/places.ts';
 import { PLACES as BH_PLACES } from '../plugin/body-harvest/places.ts';
 import { PLACES as BMH_PLACES } from '../plugin/bomberman-hero/places.ts';
 
-type Locations = Record<string, { name: string }>;
+type Locations = Record<string, { name: string; map?: unknown }>;
+/* a spec's committed drawings: file name in maps/ → SVG text */
+type Maps = Readonly<Record<string, string>>;
 const CAPABILITIES = ['location', 'stats', 'chat_chips'];
 
 function fromMap(map: ReadonlyMap<number, readonly [string, string]>): Locations {
@@ -272,8 +275,12 @@ const SPECS = [
     {
         id: 'mario-tennis',
         title: 'Mario Tennis',
-        capabilities: ['stats', 'chat_chips'],
-        locations: named(MT_PLACES),
+        capabilities: ['stats', 'chat_chips', 'map_2d'],
+        /* a schematic court of our own, the ITF's lines (plugin/mario-tennis/court.ts), on every place on court */
+        locations: Object.fromEntries(
+            [...MT_PLACES].map(([id, name]) => [id, MT_ON_COURT.includes(id) ? { name, map: courtMap('mario-tennis') } : { name }]),
+        ),
+        maps: { [COURT_SVG_FILE]: courtSvg() },
     },
     {
         id: 'pokemon-stadium',
@@ -307,6 +314,11 @@ for (const spec of SPECS) {
     const hints = path.join(dir, 'hints.json');
     if (!fs.existsSync(hints)) {
         fs.writeFileSync(hints, `${JSON.stringify({ schemaVersion: 1, gameId: spec.id, hints: [] }, null, 2)}\n`);
+    }
+    const maps: Maps = 'maps' in spec && spec.maps ? spec.maps : {};
+    for (const [file, svg] of Object.entries(maps)) {
+        fs.mkdirSync(path.join(dir, 'maps'), { recursive: true });
+        fs.writeFileSync(path.join(dir, 'maps', file), svg);
     }
 }
 console.log(`wrote ${SPECS.length} registry entries to ${out}`);
