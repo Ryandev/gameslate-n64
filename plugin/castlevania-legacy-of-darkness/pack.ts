@@ -3,7 +3,7 @@ import { CATALOGUE_ITEMS, countId, ITEMS } from './items.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { EVENT_FLAGS_SET, SAVE_FLAGS_SET } from './pins.js';
 import { PLACES, STAGES } from './places.js';
-import { CHARACTERS, characterName, GAME_ID, HEALTH_MAX, POWER_UP_CHECKED, POWER_UP_MAX, STATUS_POISON, STATUS_VAMP } from './source.js';
+import { CHARACTERS, characterName, GAME_ID, HEALTH_MAX, NO_SUB_WEAPON, POWER_UP_MAX, STATUS_POISON, STATUS_VAMP } from './source.js';
 
 /*
  * What Castlevania: Legacy of Darkness means to GameSlate: the stage, the character, health, the status, red jewels, gold, the
@@ -16,8 +16,15 @@ export function placeName(id: string): string {
     return name;
 }
 
-/* sub-weapon ids the HUD's box showed: the axe in the TAS, the knife live (addresses.ts `subWeapon`) */
-export const SUB_WEAPON_NAMES: Readonly<Record<string, string>> = { '0': 'None', '1': 'Knife', '4': 'Axe' };
+/* sub-weapon ids as the HUD's box drew them: the knife live, holy water and the cross poked, the axe in the TAS (addresses.ts `subWeapon`) */
+export const SUB_WEAPON_NAMES: Readonly<Record<string, string>> = { '0': 'None', '1': 'Knife', '2': 'Holy water', '3': 'Cross', '4': 'Axe' };
+
+/*
+ * The HUD clock face's sun shows from 06:00 and its moon from 18:00 (addresses.ts `hour`: poked
+ * 05:59 and 17:59 kept the old icon, 06:00 and 18:00 changed it).
+ */
+export const DAY_STARTS_HOUR = 6;
+export const NIGHT_STARTS_HOUR = 18;
 
 /*
  * The Status line, by the status counter (source.ts `statusOf`), in our words. With both bits the
@@ -58,7 +65,8 @@ function describeStatus(state: GameState): string {
 function describeClock(state: GameState): string {
     const { hour, minute } = state.counters ?? {};
     if (hour === undefined || minute === undefined) throw new Error("a stage has the game's clock");
-    return `time of day ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+    const part = hour >= DAY_STARTS_HOUR && hour < NIGHT_STARTS_HOUR ? 'day' : 'night';
+    return `time of day ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')} (${part})`;
 }
 
 /* the items carried with their counts; the inventory is read in every stage */
@@ -76,10 +84,9 @@ function describeItems(state: GameState): string {
 function describeSubWeapon(state: GameState): string {
     const { subWeapon, powerUp } = state.counters ?? {};
     if (subWeapon === undefined) throw new Error('a stage has a sub-weapon box');
-    if (subWeapon === 0) return 'no sub-weapon';
-    const name = SUB_WEAPON_NAMES[String(subWeapon)] ?? `sub-weapon ${subWeapon} (not named yet)`;
-    /* no run checked this weapon's digit against the HUD: unknown, not sent (source.ts) */
-    if (!POWER_UP_CHECKED.has(subWeapon)) return `sub-weapon: ${name}, its power-up not tracked`;
+    if (subWeapon === NO_SUB_WEAPON) return 'no sub-weapon';
+    const name = SUB_WEAPON_NAMES[String(subWeapon)];
+    if (name === undefined) throw new Error(`sub-weapon ${subWeapon} is not one the pack names`);
     if (powerUp === undefined) throw new Error('a sub-weapon has a power-up digit');
     return `sub-weapon: ${name}, power-up ${powerUp} of ${POWER_UP_MAX}`;
 }
@@ -96,7 +103,6 @@ export const cvlodPack: GamePack = {
             { id: 'status', label: 'Status', display: STATUS_NAMES },
             { id: 'jewels', label: 'Red jewels' },
             { id: 'gold', label: 'Gold' },
-            /* the runs held the knife and the axe; another sub-weapon shows its id until a run shows it */
             { id: 'subWeapon', label: 'Sub-weapon', display: SUB_WEAPON_NAMES },
             { id: 'powerUp', label: 'Power-up', max: POWER_UP_MAX },
             { id: 'hour', label: 'Hour' },

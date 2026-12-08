@@ -1,0 +1,24 @@
+# Castlevania: Legacy of Darkness (US 1.0, ND4E.0), TASVideos 10360S on BizHawk 2.9.1, resumed at 1275 on Foggy Lake (map 0x10; the HUD up from 1700 to 2990).
+# The sub-weapon box: each sub-weapon id with the power-up byte (the box's digit less one), 130 frames a step, all held.
+# Unpoked, the box is empty (0) and the byte 0 here; the axe (4) with 1 is the control (the TAS's digit 2).
+1700:u16@0x801cab3e=2:hold  sub-weapon 2 (holy water in Castlevania 64)
+1700:u8@0x801cae27=0:hold   power-up byte 0: digit 1
+1830:u8@0x801cae27=1:hold   digit 2
+1960:u8@0x801cae27=2:hold   digit 3
+2090:u16@0x801cab3e=3:hold  sub-weapon 3 (the cross in Castlevania 64)
+2090:u8@0x801cae27=0:hold   digit 1
+2220:u8@0x801cae27=1:hold   digit 2
+2350:u8@0x801cae27=2:hold   digit 3
+2480:u16@0x801cab3e=1:hold  the knife
+2480:u8@0x801cae27=0:hold   digit 1
+2610:u8@0x801cae27=1:hold   digit 2
+2740:u8@0x801cae27=2:hold   digit 3
+2870:u16@0x801cab3e=4:hold  the axe, the control
+2870:u8@0x801cae27=1:hold   digit 2
+# The clock (u16 hour, u16 minute; unpoked it reads 00:06 at 1500), each time held 300 frames, for the HUD's clock face.
+1700:u16@0x801cab20=6:hold   06:00
+1700:u16@0x801cab22=0:hold
+2000:u16@0x801cab20=12:hold  12:00
+2300:u16@0x801cab20=18:hold  18:00
+2600:u16@0x801cab20=3:hold   03:30
+2600:u16@0x801cab22=30:hold

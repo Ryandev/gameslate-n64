@@ -78,7 +78,10 @@ export const ADDRESSES = {
      * dagger (the knife), and from then `jewels` fell by 1 at each throw (20:53:44, 20:54:18 ...
      * 20:56:26 ...), the knife's cost. The ids match the Castlevania 64 decomp's `SubweaponID`
      * (k64ret/cv64 `save.h`, no licence, facts only: knife 1, holy water 2, cross 3, axe 4), a
-     * lead only for 2 and 3: only 0, 1 and 4 are named (pack.ts `SUB_WEAPON_NAMES`).
+     * lead for 2 and 3, settled by poking it (2026-12-08, TAS 10360S on Foggy Lake in BizHawk
+     * 2.9.1, `verify/castlevania-legacy-of-darkness-hud.pokes`): the box drew its icon at once, a
+     * bottle of holy water with 2 (1820 to 2050), the cross with 3 (2120 to 2440), the knife with 1
+     * (2510 to 2830) and the axe with 4 (2900 to 2990).
      */
     subWeapon: 0x801cab3e,
     /*
@@ -96,10 +99,17 @@ export const ADDRESSES = {
      * (0-2)" 801CAE27). The HUD read 1 while it held 0 (7277, 9000, 12000), 2 while it held 1
      * (15000, 24000, 33000) and 3 while it held 2 (34796, 42000, 90000, 114000). A search of all
      * 8 MB for 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 2 at those frames found this byte alone.
-     * All of those frames had the axe in the box. In the live run (the PC, 2026-12-07) Cornell held
-     * the knife, and the byte stayed 0 through a power-up pickup (about 20:59:40 to 21:00:00), but
-     * the HUD's digit wasn't read, so nothing ties the byte to the knife's digit: it is sent only
-     * for the axe (source.ts `POWER_UP_CHECKED`).
+     * All of those frames had the axe in the box. Poked (2026-12-08, TAS 10360S on Foggy Lake in
+     * BizHawk 2.9.1), the byte doesn't redraw the digit by itself: held at 0, 1 and 2 under each
+     * sub-weapon (`verify/castlevania-legacy-of-darkness-hud.pokes`, 1700 to 2990) the digit stayed
+     * 1, the axe's too with the byte at 1. The TAS's red jewel pickup (jewels 0 to 5 by 1480) redraws
+     * it: with the byte held from 1300, the cross and holy water drew 3 with 2 and the knife 2 with 1
+     * (1480 to 1600, `-redraw.pokes`, `-redraw-holy-water.pokes`, `-redraw-knife.pokes`), and an
+     * empty box draws none. So every sub-weapon's digit is this byte plus one. (A run holding the knife
+     * through the Villa's power-up pickup, `-knife-powerup.pokes`, proved nothing: the knife
+     * changed what the TAS hit and no pickup came.) In the live run (the PC, 2026-12-07) the byte
+     * stayed 0 with the knife through what was taken for a power-up pickup (about 20:59:40 to
+     * 21:00:00); the HUD wasn't read then, so whether that was a power-up stays open.
      */
     powerUp: 0x801cae27,
     /*
@@ -138,6 +148,14 @@ export const ADDRESSES = {
      * 811CAB22). The pause menu's clock read 11:08 (frame 28012), 01:26 (46094) and 06:20
      * (47274), each matching; the hour moved to 18 after both Moon cards and to 6 after both Sun
      * cards (`items`), and ran 8 to 11 through Castle Wall (20080-28012).
+     * The HUD's clock face (a 12-hour dial, the blue hand the hour, the red the minute) follows them
+     * at once when poked (2026-12-08, TAS 10360S on Foggy Lake in BizHawk 2.9.1,
+     * `verify/castlevania-legacy-of-darkness-hud.pokes`): 06:00 (hour hand at 6, minute hand up,
+     * 1820), 12:00 (both up, 2050), 18:00 (2340) and 03:30 (hour hand at 3, minute hand down, 2640);
+     * unpoked, 00:06 at 1500 put the minute hand near 1. Its icon is a sun from 06:00 and a moon from
+     * 18:00 (`-redraw.pokes`, 05:58 and 17:58 poked and left to run): the moon
+     * at 05:59 (1730), the sun at 06:00 (1775, after a lag: 1750 still the moon), the sun at 17:59
+     * (2030), the moon at 18:00 (2075).
      */
     hour: 0x801cab20,
     minute: 0x801cab22,

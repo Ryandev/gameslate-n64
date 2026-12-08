@@ -1,0 +1,9 @@
+# Castlevania: Legacy of Darkness (US 1.0, ND4E.0), TASVideos 10360S on BizHawk 2.9.1, resumed at 1275 on Foggy Lake (map 0x10).
+# Does the TAS's red jewel pickup (about 1500; it redraws gold) redraw the sub-weapon box's digit? The cross, with the byte at 2 (digit 3).
+1300:u16@0x801cab3e=3:hold  the cross
+1300:u8@0x801cae27=2:hold   power-up byte 2: digit 3 once redrawn
+# The clock face's day and night icon at its edges: set two minutes before 06:00 and 18:00, then let the clock run (about 50 frames a game minute).
+1700:u16@0x801cab20=5        05:58
+1700:u16@0x801cab22=58
+2000:u16@0x801cab20=17       17:58
+2000:u16@0x801cab22=58

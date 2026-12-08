@@ -4,7 +4,7 @@ import { evaluate, getActiveChips } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { ADDRESSES as A, GAME_STATE_MANAGER as GSM, PLAYER_MODEL as PM } from './addresses.js';
 import { ITEM_READ_BYTES, ITEM_READ_START, ITEMS } from './items.js';
-import { cvlodPack, placeName, STATUS_NAMES } from './pack.js';
+import { cvlodPack, placeName, STATUS_NAMES, SUB_WEAPON_NAMES } from './pack.js';
 import { SCENES } from './places.js';
 import { rdramMemory } from '../rdram-memory.js';
 import { type CvlodRaw, cvlodSource, cvlodState, GOLD_MAX, locationOf, STATUS_GOOD_BITS, STATUS_POISON, STATUS_VAMP } from './source.js';
@@ -115,24 +115,30 @@ describe('Castlevania: Legacy of Darkness', () => {
         ]);
     });
 
-    /* the pause menu's clock: 11:08 at 28012, 01:26 at 46094, 06:20 at 47274 */
+    /*
+     * The pause menu's clock: 11:08 at 28012, 01:26 at 46094, 06:20 at 47274; the HUD clock face's
+     * sun or moon at its edges, poked (2026-12-08): 05:59 moon, 06:00 sun, 17:59 sun, 18:00 moon.
+     */
     it.each([
-        [11, 8, 'time of day 11:08'],
-        [1, 26, 'time of day 01:26'],
-        [6, 20, 'time of day 06:20'],
+        [11, 8, 'time of day 11:08 (day)'],
+        [1, 26, 'time of day 01:26 (night)'],
+        [6, 20, 'time of day 06:20 (day)'],
+        [5, 59, 'time of day 05:59 (night)'],
+        [6, 0, 'time of day 06:00 (day)'],
+        [17, 59, 'time of day 17:59 (day)'],
+        [18, 0, 'time of day 18:00 (night)'],
     ])('reads the clock %s:%s', (hour, minute, fact) => {
         const state = cvlodState(raw({ map: 0x02, hour, minute }), 0);
         expect(state.counters).toMatchObject({ hour, minute });
         expect(cvlodPack.describeState?.(state)?.[4]).toBe(fact);
     });
 
-    it("skips a story scene's unused bytes, and the power-up digit with no sub-weapon or an unchecked one", () => {
+    it("skips a story scene's unused bytes, and the power-up digit with no sub-weapon", () => {
         expect(cvlodState(raw({ map: 0x2d, hour: 0xffff, minute: 0xffff, subWeapon: 0xffff, powerUp: 0xff, health: 0xffff }), 0)).toEqual(
             expect.objectContaining({ phase: 'cutscene', counters: { character: CORNELL } }),
         );
+        /* an empty box draws no digit (the poke runs' empty box before 1300) */
         expect(cvlodState(raw({ subWeapon: 0, powerUp: 3 }), 0).counters).not.toHaveProperty('powerUp');
-        /* the knife's digit no run checked: neither sent nor bounded */
-        expect(cvlodState(raw({ subWeapon: 1, powerUp: 0xff }), 0).counters).not.toHaveProperty('powerUp');
     });
 
     /* frame 23 of both runs: no state manager yet, and every stage byte 0 (Forest of Silence) */
@@ -257,25 +263,29 @@ describe('Castlevania: Legacy of Darkness', () => {
         ]);
     });
 
-    /* TAS 10360S: an empty box to 6000; the axe with 1 (7277), 2 (15000), 3 (34796) in its corner */
+    /*
+     * TAS 10360S: an empty box to 6000; the axe with 1 (7277), 2 (15000), 3 (34796) in its corner.
+     * Poked (2026-12-08), each digit read once the TAS's red jewel pickup redrew the box: the knife
+     * with 2, holy water and the cross with 3.
+     */
     it.each([
         [0, 0, { subWeapon: 0 }, 'no sub-weapon'],
-        /* the live run (2026-12-07): the knife from 20:52:48, the power-up byte 0 */
-        [1, 0, { subWeapon: 1 }, 'sub-weapon: Knife, its power-up not tracked'],
+        [1, 0, { subWeapon: 1, powerUp: 1 }, 'sub-weapon: Knife, power-up 1 of 3'],
+        [1, 1, { subWeapon: 1, powerUp: 2 }, 'sub-weapon: Knife, power-up 2 of 3'],
+        [2, 2, { subWeapon: 2, powerUp: 3 }, 'sub-weapon: Holy water, power-up 3 of 3'],
+        [3, 2, { subWeapon: 3, powerUp: 3 }, 'sub-weapon: Cross, power-up 3 of 3'],
         [4, 0, { subWeapon: 4, powerUp: 1 }, 'sub-weapon: Axe, power-up 1 of 3'],
         [4, 1, { subWeapon: 4, powerUp: 2 }, 'sub-weapon: Axe, power-up 2 of 3'],
         [4, 2, { subWeapon: 4, powerUp: 3 }, 'sub-weapon: Axe, power-up 3 of 3'],
-        /* one the run never held: its id, not a guessed name */
-        [2, 0, { subWeapon: 2 }, 'sub-weapon: sub-weapon 2 (not named yet), its power-up not tracked'],
     ])('reads sub-weapon %s at power-up %s as the HUD shows it', (subWeapon, powerUp, counters, fact) => {
         const state = cvlodState(raw({ map: 0x02, subWeapon, powerUp }), 0);
         expect(state.counters).toEqual({ health: 10000, jewels: 0, ...BASE, ...counters });
         expect(cvlodPack.describeState?.(state)?.[3]).toBe(fact);
     });
 
-    it('names only the sub-weapons the runs showed', () => {
+    it('names every sub-weapon id the box drew', () => {
         const counter = cvlodPack.catalogue.counters.find(c => c.id === 'subWeapon');
-        expect(counter?.display).toEqual({ '0': 'None', '1': 'Knife', '4': 'Axe' });
+        expect(counter?.display).toEqual({ '0': 'None', '1': 'Knife', '2': 'Holy water', '3': 'Cross', '4': 'Axe' });
     });
 
     /* the live run (2026-12-07): the HUD's 0 at the start, 500 at 20:51:07, 1000 at the end */
@@ -302,6 +312,7 @@ describe('Castlevania: Legacy of Darkness', () => {
     it('refuses a sub-weapon past the fourth and a power-up past the box\'s 3', () => {
         expect(() => cvlodState(raw({ subWeapon: 5 }), 0)).toThrow(/past the last/);
         expect(() => cvlodState(raw({ subWeapon: 4, powerUp: 3 }), 0)).toThrow(/past the box/);
+        expect(() => cvlodState(raw({ subWeapon: 1, powerUp: 0xff }), 0)).toThrow(/past the box/);
     });
 
     it.each([
@@ -539,7 +550,7 @@ describe('Castlevania: Legacy of Darkness', () => {
             'playing as Cornell',
             'health 67%, 77 red jewels, 0 gold',
             'no sub-weapon',
-            'time of day 08:00',
+            'time of day 08:00 (day)',
             'carrying none of the items GameSlate reads',
             'status: good',
         ]);
@@ -832,6 +843,89 @@ describe.runIf(POKED)('the status poke runs, against their snapshots', () => {
                     const state = cvlodSource.createSession(rdramMemory(ram.get(frame) ?? new Uint8Array(), 'ND4E.0'))?.poll();
                     const status = state?.counters?.status;
                     return [frame, ram.get(frame)?.[A.status & 0x1fffffff], state?.phase, status === undefined ? undefined : STATUS_NAMES[String(status)]];
+                }),
+                dir,
+            ).toEqual(seen);
+        });
+    });
+});
+
+/*
+ * The HUD poke runs of 2026-12-08 (nothing from them is committed): CVLOD_HUD_POKE_SNAPSHOTS=<the
+ * four folders of TAS 10360S replayed in BizHawk 2.9.1 by `gameslate drive tas --poke-file`, on
+ * Foggy Lake, split by the path delimiter, in this order: `verify/castlevania-legacy-of-darkness-hud.pokes`,
+ * `-redraw.pokes`, `-redraw-knife.pokes`, `-redraw-holy-water.pokes`>. These frames are poked on
+ * purpose: each row is what BizHawk's screenshot showed in the sub-weapon box and on the clock
+ * face. The box's digit is checked only after the TAS's red jewel pickup (by 1480), the event
+ * that redraws it: a poked power-up byte alone left the digit as it was (the first run's axe read
+ * 1 with the byte at 1), so that run's digits prove nothing and aren't rows.
+ */
+const HUD_POKED = process.env.CVLOD_HUD_POKE_SNAPSHOTS;
+
+/* per run: its snapshot count, and frames with the sub-weapon's name, the box's digit (null: not redrawn) and the clock fact */
+const HUD_POKE_RUNS: { snapshots: number; seen: [frame: string, subWeapon: string, digit: number | null, clock: string][] }[] = [
+    {
+        /* the sub-weapon held 2, 3, 1 then 4 from 1700, 2090, 2480 and 2870; the clock 06:00, 12:00, 18:00 and 03:30 from 1700, 2000, 2300 and 2600 */
+        snapshots: 48,
+        seen: [
+            ['001500', 'None', null, 'time of day 00:06 (night)'] /* unpoked: the moon, the minute hand near 1 */,
+            ['001860', 'Holy water', null, 'time of day 06:01 (day)'] /* the bottle; the sun, hour hand at 6, minute hand up */,
+            ['002050', 'Holy water', null, 'time of day 12:00 (day)'] /* both hands up */,
+            ['002180', 'Cross', null, 'time of day 12:00 (day)'],
+            ['002340', 'Cross', null, 'time of day 18:00 (night)'] /* the moon, hour hand at 6 */,
+            ['002570', 'Knife', null, 'time of day 18:00 (night)'],
+            ['002640', 'Knife', null, 'time of day 03:30 (night)'] /* hour hand at 3, minute hand down */,
+            ['002960', 'Axe', null, 'time of day 03:30 (night)'],
+        ],
+    },
+    {
+        /* the cross with the byte at 2 from 1300; the clock 05:58 at 1700 and 17:58 at 2000, then left to run */
+        snapshots: 32,
+        seen: [
+            ['001450', 'Cross', null, 'time of day 00:05 (night)'] /* no digit drawn before the pickup */,
+            ['001480', 'Cross', 3, 'time of day 00:06 (night)'] /* jewels 0 to 5: the digit drawn */,
+            ['001600', 'Cross', 3, 'time of day 00:08 (night)'],
+            ['001730', 'Cross', 3, 'time of day 05:59 (night)'],
+            ['001775', 'Cross', 3, 'time of day 06:00 (day)'] /* the sun (at 1750, 06:00, the moon still: the icon lags) */,
+            ['002030', 'Cross', 3, 'time of day 17:59 (day)'],
+            ['002075', 'Cross', 3, 'time of day 18:00 (night)'] /* the moon (at 2050 the sun still) */,
+        ],
+    },
+    {
+        /* the knife with the byte at 1 from 1300 */
+        snapshots: 9,
+        seen: [
+            ['001480', 'Knife', 2, 'time of day 00:06 (night)'],
+            ['001600', 'Knife', 2, 'time of day 00:08 (night)'],
+        ],
+    },
+    {
+        /* holy water with the byte at 2 from 1300 */
+        snapshots: 9,
+        seen: [
+            ['001480', 'Holy water', 3, 'time of day 00:06 (night)'],
+            ['001600', 'Holy water', 3, 'time of day 00:08 (night)'],
+        ],
+    },
+];
+
+describe.runIf(HUD_POKED)('the HUD poke runs, against their snapshots', () => {
+    it('reads the sub-weapon, its digit and the clock as the HUD drew them', () => {
+        const runs = (HUD_POKED ?? '').split(path.delimiter);
+        expect(runs).toHaveLength(HUD_POKE_RUNS.length);
+        HUD_POKE_RUNS.forEach(({ snapshots: count, seen }, run) => {
+            const dir = runs[run] ?? '';
+            expect(fs.existsSync(path.join(dir, POKES_FILE)), dir).toBe(true);
+            const all = snapshots(dir);
+            expect(all, dir).toHaveLength(count);
+            const ram = new Map(all);
+            expect(
+                seen.map(([frame, , digit]) => {
+                    const state = cvlodSource.createSession(rdramMemory(ram.get(frame) ?? new Uint8Array(), 'ND4E.0'))?.poll();
+                    const subWeapon = state?.counters?.subWeapon;
+                    const read = state?.counters?.powerUp ?? null;
+                    const facts = state === undefined || state === null ? [] : (cvlodPack.describeState?.(state) ?? []);
+                    return [frame, subWeapon === undefined ? undefined : SUB_WEAPON_NAMES[String(subWeapon)], digit === null ? null : read, facts[4]];
                 }),
                 dir,
             ).toEqual(seen);

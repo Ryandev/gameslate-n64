@@ -1,0 +1,4 @@
+# Castlevania: Legacy of Darkness (US 1.0, ND4E.0), TASVideos 10360S on BizHawk 2.9.1, resumed at 1275 on Foggy Lake (map 0x10).
+# The TAS's red jewel pickup (jewels 0 to 5 by 1480) redraws the sub-weapon box's digit (the redraw run, with the cross). Holy water with the power-up byte at 2: digit 3 once redrawn.
+1300:u16@0x801cab3e=2:hold  holy water
+1300:u8@0x801cae27=2:hold   power-up byte 2: digit 3 after the pickup

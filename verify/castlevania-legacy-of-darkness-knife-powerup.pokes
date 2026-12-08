@@ -1,0 +1,4 @@
+# Castlevania: Legacy of Darkness (US 1.0, ND4E.0), TASVideos 10360S on BizHawk 2.9.1, resumed at 33000 in the Villa (map 0x03).
+# The TAS picks up a power-up between 33000 and 33928 (the power-up byte 0x801CAE27 goes 1 to 2, the axe in the box).
+# A poked power-up byte doesn't redraw the box's digit (the HUD run), so hold the knife in the box and let the game's own pickup redraw it.
+33010:u16@0x801cab3e=1:hold  the knife in the box through the TAS's power-up pickup
