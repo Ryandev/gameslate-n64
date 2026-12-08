@@ -1,0 +1,5 @@
+# Castlevania: Legacy of Darkness (US 1.0, ND4E.0), TASVideos 10360S on BizHawk 2.9.1, resumed at 24450 on Forest of Silence (map 0x02).
+# The TAS takes the Winch Lever at 24467 from the interactable at 0x80323b80 (actor 0x27). Its +0x38 halfword, the index into the
+# interactables' settings (kind - 1), is held at 0x0e (kind 0x0f) from just before the pickup, so the TAS's own
+# pickup takes kind 0x0f: the text box should name the axe (the sub-weapon box, 4).
+24451:u16@0x80323bb8=0x0e:hold  kind 0x0f

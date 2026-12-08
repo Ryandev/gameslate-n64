@@ -3,6 +3,7 @@ import path from 'node:path';
 import { evaluate, type Condition, type GameState } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { ADDRESSES as A, GAME_STATE_MANAGER as GSM } from './addresses.js';
+import { ITEMS, OTHER_PICKUPS } from './items.js';
 import { cvlodPack } from './pack.js';
 import { EVENT_FLAGS_SET, eventFlagBit, gateOf, GONE_ONCE_FLAGGED, isItem, ITEM_KINDS, itemPin, itemPins, SAVE_FLAGS_SET } from './pins.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
@@ -99,13 +100,41 @@ describe("Legacy of Darkness's item pins", () => {
         expect(itemPin(entry(0x0080, vars(0x42, 0x42, 0, 0x16)), 'x')).toMatchObject({ label: 'Winch Lever', category: PIN_CATEGORIES.items });
     });
 
-    it("labels a kind the TAS never took as an item with its kind, files it under unidentified, and says what the room's code decides", () => {
-        expect(itemPin(entry(0x038c, vars(0x60, 0x60, 0, 0x1b)), 'x')).toMatchObject({
+    /* every kind the US ROM's item entries hold, and the label its pickup's text box wrote (README, Feature checks) */
+    it.each([
+        [0x02, 'Red jewel(S)', PIN_CATEGORIES.items],
+        [0x03, 'Red jewel(L)', PIN_CATEGORIES.items],
+        [0x07, 'Roast chicken', PIN_CATEGORIES.items],
+        [0x08, 'Roast beef', PIN_CATEGORIES.items],
+        [0x09, 'Healing kit', PIN_CATEGORIES.items],
+        [0x0a, 'Purifying', PIN_CATEGORIES.items],
+        [0x0b, 'Cure ampoule', PIN_CATEGORIES.items],
+        [0x0c, 'PowerUp', PIN_CATEGORIES.items],
+        [0x0d, 'Holy water', PIN_CATEGORIES.items],
+        [0x0e, 'Cross', PIN_CATEGORIES.items],
+        [0x0f, 'Axe', PIN_CATEGORIES.items],
+        [0x10, 'Knife', PIN_CATEGORIES.items],
+        [0x14, 'Sun card', PIN_CATEGORIES.items],
+        [0x15, 'Moon card', PIN_CATEGORIES.items],
+        [0x16, 'Winch Lever', PIN_CATEGORIES.items],
+        [0x1b, '500 GOLD', PIN_CATEGORIES.items],
+        [0x1c, '300 GOLD', PIN_CATEGORIES.items],
+        [0x1d, '100 GOLD', PIN_CATEGORIES.items],
+        [0x2a, 'Art Tower Key 1', PIN_CATEGORIES.keys],
+        [0x2b, 'Art Tower Key 2', PIN_CATEGORIES.keys],
+        [0x2c, 'Control Room Key', PIN_CATEGORIES.keys],
+        [0x30, 'Clocktower Key B', PIN_CATEGORIES.keys],
+    ])('names kind %d as %s, under %s', (kind, label, category) => {
+        expect(itemPin(entry(0x0080, vars(0x42, 0x42, 0, kind)), 'x')).toMatchObject({ label, category });
+    });
+
+    it("labels a kind the table lacks as an item with its kind, files it under unidentified, and says what the room's code decides", () => {
+        expect(itemPin(entry(0x038c, vars(0x60, 0x60, 0, 0x40)), 'x')).toMatchObject({
             label: 'Item',
             category: PIN_CATEGORIES.unidentified,
             collectedBy: eventFlagBit(0x60),
             hiddenWhen: gateOf(0x038c),
-            context: "Which item isn't known yet (item 0x1b). The room decides when it appears. It appears only after something in the room has happened enough times.",
+            context: "Which item isn't known yet (item 0x40). The room decides when it appears. It appears only after something in the room has happened enough times.",
         });
     });
 
@@ -127,10 +156,11 @@ describe("Legacy of Darkness's item pins", () => {
         expect(() => itemPin(entry(0x0080, vars(0x42, 0x42, 0, 0), 0x1d9), 'x')).toThrow(/actor 0x1d9, flags 0x80\) is no item/);
     });
 
-    it('declares its flag sets and pin categories, and every named kind is one of the items the pack reads', () => {
+    it('declares its flag sets and pin categories, and every named kind is one of the items the pack reads or another pickup', () => {
         expect(cvlodPack.catalogue.flagSets).toEqual([EVENT_FLAGS_SET, SAVE_FLAGS_SET]);
         expect(cvlodPack.catalogue.pinCategories?.map(c => c.id)).toEqual([PIN_CATEGORIES.keys, PIN_CATEGORIES.items, PIN_CATEGORIES.unidentified]);
-        for (const id of ITEM_KINDS.values()) expect(cvlodPack.catalogue.items.map(i => i.id)).toContain(id);
+        const ids = [...cvlodPack.catalogue.items.map(i => i.id), ...OTHER_PICKUPS.map(p => p.id)];
+        for (const id of ITEM_KINDS.values()) expect(ids).toContain(id);
     });
 });
 
@@ -185,7 +215,7 @@ const romFile = (bytes: Uint8Array) => ({ name: 'cvlod.z64', size: bytes.length,
 
 /* the US ROM's item entries (2026-12-07): a new count means a reading to check */
 const ITEM_ENTRIES = 131;
-const ITEM_ENTRIES_NAMED = 20;
+const ITEM_ENTRIES_NAMED = 131;
 /* entries gone once flagged whose flag is 0 (no flag, pins.ts), and items behind the after-flag gate */
 const FLAGGED_WITHOUT_FLAG = 0;
 const ITEMS_AFTER_FLAG = 0;
@@ -224,8 +254,44 @@ const GATED_REFUSED = 2675;
 /* an entry the game spawned has this bit in its state halfword (+2) */
 const SPAWNED = 0x8000;
 
+/*
+ * The pickup code (pins.ts `ITEM_KINDS`) as the replay's RAM holds it, decoded as the gate's is: the
+ * settings row read for the interactable's +0x38, and the pickup routine's cases.
+ */
+const PICKUP_CODE: ReadonlyArray<readonly [number, string, number, string]> = [
+    [0x80187c84, 'lhu', 0x38, "the interactable's settings row (kind - 1)"],
+    [0x80187c8c, 'lui', 0x8019, 'the settings table, high half'],
+    [0x80187cb0, 'lhu', 0x677a, "the row's item id, at the table (0x80196778) + 2"],
+    [0x8008f900, 'addiu', 5, 'item 2: 5 red jewels'],
+    [0x8008f914, 'addiu', 10, 'item 3: 10 red jewels'],
+    [0x8008f994, 'addiu', 0x0c, 'item 0x0C: the power-up, a level of its own (no item count)'],
+    [0x8008fa3c, 'addiu', 0xfff4, 'items 0x0D to 0x10: sub-weapon item - 0x0C'],
+    [0x8008fbe0, 'addiu', 500, 'item 0x2E: 500 gold'],
+    [0x8008fbcc, 'addiu', 300, 'item 0x2F: 300 gold'],
+    [0x8008fbb8, 'addiu', 100, 'item 0x30: 100 gold'],
+    [0x8008fc50, 'lb', 0x2883, 'any other item i: the count at `items` + i - 4 (0x801C82C0 + 0x2883 + i)'],
+];
+const SETTINGS_TABLE = 0x80196778;
+const SETTINGS_ROW_BYTES = 0x14;
+/* a row's type (+0): 1 an item, 2 a text spot */
+const SETTINGS_ITEM = 1;
+const SUB_WEAPON_PICKUPS = ['knife', 'holy-water', 'cross', 'axe'];
+const GOLD_PICKUPS: Readonly<Record<number, string>> = { 0x2e: 'gold-500', 0x2f: 'gold-300', 0x30: 'gold-100' };
+const POWER_UP_ITEM = 0x0c;
+const FIRST_SUB_WEAPON_ITEM = 0x0d;
+const ITEM_BYTE_BELOW_ID = 4;
+
+/* what the pickup routine gives for a game item id, by the cases PICKUP_CODE pins */
+function pickupOfGameItem(item: number): string | undefined {
+    if (item === 2) return 'red-jewel-s';
+    if (item === 3) return 'red-jewel-l';
+    if (item === POWER_UP_ITEM) return 'powerup';
+    if (item >= FIRST_SUB_WEAPON_ITEM && item < FIRST_SUB_WEAPON_ITEM + SUB_WEAPON_PICKUPS.length) return SUB_WEAPON_PICKUPS[item - FIRST_SUB_WEAPON_ITEM];
+    return GOLD_PICKUPS[item] ?? ITEMS.find(i => i.address === A.items + item - ITEM_BYTE_BELOW_ID)?.id;
+}
+
 describe.runIf(ROM_PATH)('the item pins on a Legacy of Darkness US ROM', () => {
-    it('pins the item entries across every map, and names the kinds the TAS took', () => {
+    it('pins the item entries across every map, and names every kind they hold', () => {
         const rom = readRom(romFile(new Uint8Array(fs.readFileSync(ROM_PATH ?? ''))));
         const pins = Array.from({ length: MAP_COUNT }, (_, map) => itemPins(readSpawns(rom, map), map)).flat();
         expect(pins).toHaveLength(ITEM_ENTRIES);
@@ -280,5 +346,95 @@ describe.runIf(ROM_PATH)('the item pins on a Legacy of Darkness US ROM', () => {
         /* gated entries the replay spawned, and refused ones it never did, over its play snapshots */
         expect([spawned, refused]).toEqual([GATED_SPAWNED, GATED_REFUSED]);
     });
+
+    it.runIf(SNAPSHOTS)("names each kind as the game's pickup code and its settings table in the replay's RAM do", () => {
+        const ram = new Uint8Array(fs.readFileSync(path.join(SNAPSHOTS ?? '', PICKUPS[0]?.frame ?? '', 'rdram.bin')));
+        const view = new DataView(ram.buffer);
+        const word = (address: number) => view.getUint32(address & 0x7fffff);
+        for (const [address, op, imm, what] of PICKUP_CODE) expect([opName(word(address)), decodeItype(word(address)).imm & 0xffff], what).toEqual([op, imm]);
+        const fromCode = [...ITEM_KINDS.keys()].map(kind => {
+            const row = (SETTINGS_TABLE + (kind - 1) * SETTINGS_ROW_BYTES) & 0x7fffff;
+            expect(view.getUint16(row), `kind 0x${kind.toString(16)}'s row type`).toBe(SETTINGS_ITEM);
+            return [kind, pickupOfGameItem(view.getUint16(row + 2))];
+        });
+        expect(fromCode).toEqual([...ITEM_KINDS]);
+    });
 });
 
+
+/*
+ * The pickup poke runs of 2026-12-08 (nothing from them is committed): CVLOD_PICKUP_POKE_SNAPSHOTS=<the
+ * folders of TAS 10360S replayed in BizHawk 2.9.1 by `gameslate drive tas --poke-file`, each run's
+ * file `verify/castlevania-legacy-of-darkness-pickup-<name>.pokes` (its plan in the header), split by
+ * the path delimiter, in the order of PICKUP_POKE_RUNS>. These frames are poked on purpose: the
+ * interactable the TAS takes was given another kind just before it did, and the label is the
+ * pickup's text box on BizHawk's screenshot at the seen frame.
+ */
+const PICKUP_POKED = process.env.CVLOD_PICKUP_POKE_SNAPSHOTS;
+
+/* the Winch Lever's pickup (24467, Forest of Silence), and Art Tower Key 2's (48034) */
+const WINCH: [before: string, seen: string] = ['024451', '024520'];
+const ART_TOWER: [before: string, seen: string] = ['048001', '048094'];
+/* counters that run on by themselves between the frames */
+const RUNNING = ['health', 'hour', 'minute'];
+
+/* per run: its file's name, the kind held, the frames, the label seen, and every other counter that changed */
+const PICKUP_POKE_RUNS: [name: string, kind: number, frames: [string, string], label: string, changed: Record<string, [number, number]>][] = [
+    ['gold-100', 0x1d, WINCH, '100 GOLD', { gold: [0, 100] }],
+    ['knife', 0x10, WINCH, 'Knife', { subWeapon: [4, 1], powerUp: [2, 1] }],
+    ['art-tower-key-1', 0x2a, ART_TOWER, 'Art Tower Key 1', { 'art-tower-key-1-count': [0, 1] }],
+    ['red-jewel-s', 0x02, WINCH, 'Red jewel(S)', { jewels: [55, 60] }],
+    ['red-jewel-l', 0x03, WINCH, 'Red jewel(L)', { jewels: [55, 65] }],
+    ['roast-chicken', 0x07, WINCH, 'Roast chicken', { 'roast-chicken-count': [0, 1] }],
+    ['healing-kit', 0x09, WINCH, 'Healing kit', { 'healing-kit-count': [0, 1] }],
+    ['purifying', 0x0a, WINCH, 'Purifying', { 'purifying-count': [0, 1] }],
+    ['cure-ampoule', 0x0b, WINCH, 'Cure ampoule', { 'cure-ampoule-count': [0, 1] }],
+    /* the power-up's own count (0x801CAE22, poked from 2 to 0 in this run) is no counter the pack sends */
+    ['powerup-from-0', 0x0c, WINCH, 'PowerUp', {}],
+    ['holy-water', 0x0d, WINCH, 'Holy water', { subWeapon: [4, 2], powerUp: [2, 1] }],
+    ['cross', 0x0e, WINCH, 'Cross', { subWeapon: [4, 3], powerUp: [2, 1] }],
+    /* the axe already in the box: the pickup powers it up */
+    ['axe', 0x0f, WINCH, 'Axe', { powerUp: [2, 3] }],
+    ['sun-card', 0x14, WINCH, 'Sun card', { 'sun-card-count': [2, 3] }],
+    ['moon-card', 0x15, WINCH, 'Moon card', { 'moon-card-count': [2, 3] }],
+    ['gold-500', 0x1b, WINCH, '500 GOLD', { gold: [0, 500] }],
+    ['gold-300', 0x1c, WINCH, '300 GOLD', { gold: [0, 300] }],
+];
+
+const POKE_LINE = /^(\d+):(u8|u16|u32)@(0x[0-9a-f]+)=(0x[0-9a-f]+|\d+)(:hold)?/;
+
+/* the pokes a verify file writes, as `drive tas` files them in pokes.json */
+function pokesOf(name: string) {
+    const text = fs.readFileSync(new URL(`../../verify/castlevania-legacy-of-darkness-pickup-${name}.pokes`, import.meta.url), 'utf8');
+    return text.split('\n').flatMap(line => {
+        const m = POKE_LINE.exec(line);
+        return m ? [{ frame: Number(m[1]), type: m[2], address: m[3], value: Number(m[4]), hold: m[5] !== undefined }] : [];
+    });
+}
+
+describe.runIf(PICKUP_POKED)('the pickup poke runs, against their snapshots', () => {
+    const runs = (PICKUP_POKED ?? '').split(path.delimiter);
+
+    it('has a folder per run, each poked by its own file', () => {
+        expect(runs).toHaveLength(PICKUP_POKE_RUNS.length);
+        PICKUP_POKE_RUNS.forEach(([name], i) => {
+            const filed: unknown = JSON.parse(fs.readFileSync(path.join(runs[i] ?? '', 'pokes.json'), 'utf8'));
+            expect(filed, name).toMatchObject({ pokes: pokesOf(name) });
+        });
+    });
+
+    it.each(PICKUP_POKE_RUNS.map(([name, kind, frames, label, changed], i) => ({ name, kind, frames, label, changed, folder: runs[i] ?? '' })))(
+        '$name: the pin names what the pickup gave',
+        ({ name, kind, frames: [before, seen], label, changed, folder }) => {
+        expect(pokesOf(name).filter(p => p.value === kind - 1 && p.hold), 'the held index').toHaveLength(1);
+        const counters = (frame: string) => {
+            const ram = new Uint8Array(fs.readFileSync(path.join(folder, frame, 'rdram.bin')));
+            return cvlodSource.createSession(rdramMemory(ram, 'ND4E.0'))?.poll()?.counters ?? {};
+        };
+        const [from, to] = [counters(before), counters(seen)];
+        const moved = Object.fromEntries(Object.keys(to).filter(k => !RUNNING.includes(k) && from[k] !== to[k]).map(k => [k, [from[k], to[k]]]));
+        expect(moved).toEqual(changed);
+        expect(itemPin(entry(0x0080, vars(0x42, 0x42, 0, kind)), 'x').label).toBe(label);
+        },
+    );
+});

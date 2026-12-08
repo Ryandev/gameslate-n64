@@ -1,0 +1,5 @@
+# Castlevania: Legacy of Darkness (US 1.0, ND4E.0), TASVideos 10360S on BizHawk 2.9.1, resumed at 48000 on the Art Tower (map 0x25).
+# The TAS takes Art Tower Key 2 at 48034 from the interactable at 0x80324e60 (actor 0x27). Its +0x38 halfword, the index into the
+# interactables' settings (kind - 1), is held at 0x29 (kind 0x2a) from just before the pickup, so the TAS's own
+# pickup takes kind 0x2a: the text box should name Art Tower Key 1 (item byte +0x23).
+48001:u16@0x80324e98=0x29:hold  kind 0x2a

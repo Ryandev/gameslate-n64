@@ -1,5 +1,5 @@
 import type { Condition, MapLandmark } from '@gameslate/sdk';
-import { ITEMS } from './items.js';
+import { ITEMS, OTHER_PICKUPS } from './items.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import type { SpawnEntry } from './rooms.js';
 
@@ -19,7 +19,7 @@ import type { SpawnEntry } from './rooms.js';
  *   call), and no 0x80 entry in the US ROM has 0 (the ROM test counts them).
  * - Actor 0x27 is what the player picks up, reads or saves at (the interactable). Its entries
  *   with 0x80 and a flag are the items: the TAS's five pickups from a spawn entry were each one,
- *   its fourth variable naming the item, and each flag was set as the item was taken (`ITEM_KINDS`).
+ *   its fourth variable naming the item (`ITEM_KINDS`), and each flag was set as the item was taken.
  * - The event flags are the save's bit array (addresses.ts `eventFlags`), flag f at byte f >> 3,
  *   bit 0x80 >> (f & 7).
  */
@@ -46,15 +46,43 @@ export const EVENT_FLAGS_SET = 'event-flags';
 export const SAVE_FLAGS_SET = 'save-flags';
 
 /*
- * The item each fourth variable names, as the TAS took it (2026-12-07): the count of the item
- * rose as the player stood by the entry (6 to 14 units) and its flag was set 60 frames later.
- * The other values aren't named: the TAS never took one.
+ * The item each fourth variable (the kind) names, from the game's own pickup code (US ROM, read in
+ * the replay's RAM; no instruction word committed, `pins.test.ts` checks the words that matter):
+ * the interactable holds kind - 1 at its +0x38, and when taken (0x80187C78) reads that row of a
+ * table of 0x14-byte rows at 0x80196778, whose u16 at +2 is the game's item id; the pickup routine
+ * (0x8008F860) then adds item id i to the item count at `items` + i - 4, except ids 2 and 3 (5
+ * and 10 red jewels), 0x0C (the power-up's own count, 0x801CAE22), 0x0D to 0x10 (sub-weapon i - 0x0C) and 0x2E to
+ * 0x30 (500, 300 and 100 gold). The rows aren't in item order: kinds 0x0D to 0x10 give holy water,
+ * the cross, the axe, then the knife, and kinds 0x1B to 0x1D the gold, so a kind sits 4 above its
+ * count's byte up to the Moon card and 7 above from the keys on.
+ * Every kind here was also seen taken (README, Feature checks): the TAS's own five pickups
+ * (2026-12-07), and each other kind put on the TAS's Winch Lever (or Art Tower Key 2) by holding
+ * the actor's +0x38 (2026-12-08, `verify/castlevania-legacy-of-darkness-pickup-*.pokes`): its text
+ * box named it and its count, jewels, gold or sub-weapon rose.
  */
 export const ITEM_KINDS: ReadonlyMap<number, string> = new Map([
-    /* 33928, map 0x03: the entry with flags 0x380 (Easy and Normal); its Hard twin holds 0x07 */
+    [0x02, 'red-jewel-s'],
+    [0x03, 'red-jewel-l'],
+    /* the Hard twin of the TAS's roast beef (33928, map 0x03) */
+    [0x07, 'roast-chicken'],
+    /* 33928, map 0x03: the entry with flags 0x380 (Easy and Normal) */
     [0x08, 'roast-beef'],
+    [0x09, 'healing-kit'],
+    [0x0a, 'purifying'],
+    [0x0b, 'cure-ampoule'],
+    [0x0c, 'powerup'],
+    [0x0d, 'holy-water'],
+    [0x0e, 'cross'],
+    [0x0f, 'axe'],
+    [0x10, 'knife'],
+    [0x14, 'sun-card'],
+    [0x15, 'moon-card'],
     /* 24467, map 0x02: Cornell's entry (flags 0x2780) */
     [0x16, 'winch-lever'],
+    [0x1b, 'gold-500'],
+    [0x1c, 'gold-300'],
+    [0x1d, 'gold-100'],
+    [0x2a, 'art-tower-key-1'],
     /* 48034, map 0x25 */
     [0x2b, 'art-tower-key-2'],
     /* 74635, map 0x22 */
@@ -62,6 +90,8 @@ export const ITEM_KINDS: ReadonlyMap<number, string> = new Map([
     /* 101324, map 0x17 */
     [0x30, 'clocktower-key-b'],
 ]);
+
+const PICKUPS = [...ITEMS, ...OTHER_PICKUPS];
 
 const hex = (n: number) => `0x${n.toString(16)}`;
 
@@ -108,17 +138,17 @@ function notesOf(e: SpawnEntry): string[] {
     ];
 }
 
-/* the pin's category: keys and other items as the TAS named them; a kind it never took is neither */
+/* the pin's category: keys and other items; a kind the table lacks is neither */
 function categoryOf(known: { category: string } | undefined): Pick<MapLandmark, 'category'> {
     if (!known) return { category: PIN_CATEGORIES.unidentified };
     return known.category === 'key' ? { category: PIN_CATEGORIES.keys } : { category: PIN_CATEGORIES.items };
 }
 
-/** An item entry's pin: named when the TAS took one, gone once taken, hidden where the gate refuses it. */
+/** An item entry's pin: named when its kind is known, gone once taken, hidden where the gate refuses it. */
 export function itemPin(e: SpawnEntry, id: string): MapLandmark {
     const [flag, , , kind] = e.variables;
     if (!isItem(e)) throw new Error(`spawn entry ${id} (actor ${hex(e.actor)}, flags ${hex(e.flags)}) is no item`);
-    const known = ITEMS.find(item => item.id === ITEM_KINDS.get(kind));
+    const known = PICKUPS.find(pickup => pickup.id === ITEM_KINDS.get(kind));
     const hiddenWhen = hiddenWhenOf(e);
     const notes = [...(known ? [] : [`Which item isn't known yet (item ${hex(kind)}).`]), ...notesOf(e)];
     return {

@@ -62,6 +62,26 @@ export const ITEMS: readonly CvlodItem[] = [
     keyRow('clocktower-key-b', 'Clocktower Key B', 0x29),
 ];
 
+/*
+ * Sub-weapon ids as the HUD's box drew them: the knife live, holy water and the cross poked, the axe
+ * in the TAS (addresses.ts `subWeapon`); each name as its pickup's text box writes it (pins.ts).
+ */
+const SUB_WEAPONS = { 0: 'None', 1: 'Knife', 2: 'Holy water', 3: 'Cross', 4: 'Axe' } as const;
+export const SUB_WEAPON_NAMES: Readonly<Record<string, string>> = SUB_WEAPONS;
+
+/** What a map pin's pickup gives besides an item count: red jewels, a sub-weapon, gold; each label as its text box writes it (pins.ts `ITEM_KINDS`). */
+export const OTHER_PICKUPS: readonly { id: string; label: string; category: 'item' }[] = [
+    { id: 'red-jewel-s', label: 'Red jewel(S)', category: 'item' },
+    { id: 'red-jewel-l', label: 'Red jewel(L)', category: 'item' },
+    { id: 'knife', label: SUB_WEAPONS[1], category: 'item' },
+    { id: 'holy-water', label: SUB_WEAPONS[2], category: 'item' },
+    { id: 'cross', label: SUB_WEAPONS[3], category: 'item' },
+    { id: 'axe', label: SUB_WEAPONS[4], category: 'item' },
+    { id: 'gold-500', label: '500 GOLD', category: 'item' },
+    { id: 'gold-300', label: '300 GOLD', category: 'item' },
+    { id: 'gold-100', label: '100 GOLD', category: 'item' },
+];
+
 /* the counter holding an item's count (its slot shows ×N) */
 export const countId = (item: CvlodItem) => `${item.id}-count`;
 

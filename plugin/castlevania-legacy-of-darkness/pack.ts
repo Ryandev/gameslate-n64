@@ -1,5 +1,5 @@
 import type { GamePack, GameState } from '@gameslate/sdk';
-import { CATALOGUE_ITEMS, countId, ITEMS } from './items.js';
+import { CATALOGUE_ITEMS, countId, ITEMS, SUB_WEAPON_NAMES } from './items.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { EVENT_FLAGS_SET, SAVE_FLAGS_SET } from './pins.js';
 import { PLACES, STAGES } from './places.js';
@@ -15,9 +15,6 @@ export function placeName(id: string): string {
     if (name === undefined) throw new Error(`${id} is not a Legacy of Darkness place`);
     return name;
 }
-
-/* sub-weapon ids as the HUD's box drew them: the knife live, holy water and the cross poked, the axe in the TAS (addresses.ts `subWeapon`) */
-export const SUB_WEAPON_NAMES: Readonly<Record<string, string>> = { '0': 'None', '1': 'Knife', '2': 'Holy water', '3': 'Cross', '4': 'Axe' };
 
 /*
  * The HUD clock face's sun shows from 06:00 and its moon from 18:00 (addresses.ts `hour`: poked
