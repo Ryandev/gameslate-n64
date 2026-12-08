@@ -150,6 +150,56 @@ panels:
 
 ## Verification
 
+### Feature checks
+
+Nothing has been checked on the gaming PC or against a TAS replay. The 2026-12-03 run (below) was a driven emulator run on the dev machine, none of the four checks, so what only it saw counts as not checked.
+
+| Feature | Checked by | Evidence | Test |
+|---|---|---|---|
+| Map: Conker's position, in the throne room, outside the windmill and in the training area | attract | 2026-12-07, boot recipe in BizHawk: 107 placed frames, all inside the drawing; only where the level or a cutscene stands him, no walk | `snapshots.test.ts` |
+| Map: the floors drawn for those levels | attract | same run: every placed frame on a drawn floor (2 into it to 60 above) but the throne's (4963-12300), off the drawn floor | `snapshots.test.ts` |
+| Location (the level) and phase in a cutscene and in play | attract | same run: 11 frames' screens match the level and phase (7200-45000) | `snapshots.test.ts` |
+| Phase: title, menu and loading | attract | same run: the boot, the menus, the loads and the opening's bar scenes | — |
+| Map: position while walking | not checked | the attract run sent no input; only the 2026-12-03 run saw walking move it; no route has crossed a map | — |
+| Map: facing (the arrow) | not checked | never against the screen; the 2026-12-03 run saw it turn while walking; its zero is checked against the ROM only | — |
+| Map: the other levels' drawings (floors, hazards, water, objects, walls) | not checked | ROM only: 53 maps build; 378 of 411 spawn points stand on a drawn floor | `water.test.ts` |
+| Map: `Water, later` pins and the paler water | not checked | ROM census only: four levels | `map.test.ts` |
+| Map: `Entrance` pins | not checked | ROM only: all 411 over a drawn floor | `water.test.ts` |
+| Map: `Cash` pins and their taken state | not checked | ROM census only: 55 records at 49 spots, 32 spots with a taken state | `chapters.test.ts`, `cash.test.ts` |
+| Map: `Context pads` pins | not checked | ROM census only: 66 pads | `chapters.test.ts` |
+| Map: `Scene starts` pins (off by default) and reached | not checked | ROM only: each scene's spawn point inside its level | `chapters.test.ts` |
+| Map: enemy and NPC dots | not checked | never seen live (Limitations); the spawn tables' census and synthetic memory | `actors.test.ts` |
+| Conker: Chocolate | not checked | only the 2026-12-03 run: 3 at a new game's start | — |
+| Conker: Squirrel tails | not checked | only the 2026-12-03 run: 2 at a new game's start | — |
+| Conker: Cash | not checked | only the 2026-12-03 run: $0 at a new game's start, before cash at 0 was left out (2026-12-06); the lava race and cutscene offsets on synthetic memory | — |
+| Phase: paused | not checked | only the 2026-12-03 run: Start read paused, Start again play | — |
+| Missions: a chapter each, a step per scene | not checked | no run had a save slot in use; the table checked against the ROM | `chapters.test.ts` |
+| Save slot: Chapters reached, Scenes reached | not checked | as Missions | `chapters.test.ts` |
+| Reference: Chapters | not checked | reveals on hand-made bits only; the ROM test checks no title is the menu's own | `chapters.test.ts` |
+| The `Multiplayer` variant (P1 only) | not checked | synthetic memory only | — |
+| AI chips (`Where do I go next?`, `What's left in my chapters?`, `What do the B pads here do?`, `Low on chocolate`) | not checked | unit tests only | — |
+
+#### What a PC run would settle
+
+Play from a save slot (GAME 1 to 3, not the Chapters menu), so the slot's progress is sent.
+
+- **Position while walking and facing**: in the training area, walk Conker around. The Map's dot should follow him over the drawn floor, and the arrow point the way he walks.
+- **The other levels' drawings**: walk into any level past the training area; the dot should stay on the drawn floors, red hazards and blue water where the screen has them.
+- **Conker panel**: `Chocolate` (a count) should match the HUD's chocolate and fall when he's hit; `Squirrel tails` (a count) the tails the HUD draws (the phone shows them before the first death, the HUD doesn't); `Cash` (dollars) the pause screen's cash, and no `Cash` row at 0.
+- **Paused**: press Start in play; the state should read paused, and play again after a second Start.
+- **Save slot panel and Missions**: `Chapters reached` and `Scenes reached` (counts) should match what the game's Chapters menu lists for that slot; Missions' scene steps tick as scenes are listed.
+- **Reference: Chapters**: a chapter's entry should be revealed once one of its scenes is reached.
+- **Cash pins**: in a level with cash (Windy has 8 spots), take a wad at a pin that has a taken state; it should read taken once its task is done.
+- **Context pads**: stand on a B pad; its `Context pad` pin should be under him.
+- **Scene starts**: turn the category on; a pin should stand where each scene the Chapters menu lists starts.
+- **Entrances**: arriving in a level, Conker should appear at one of its `Entrance` pins.
+- **Later water**: in a level whose water a task turns on (the barn arena's flood, the poo cabin), once the task is done the paler water should be where the screen shows water.
+- **Enemy and NPC dots**: near enemies (wasps, Tediz, Uga Buga cavemen) and NPCs (the bees, Berri, Franky), a dot where each stands; none for a carried or dying one, none under a bull Conker rides.
+- **Multiplayer**: start a multiplayer match; the state should read the `Multiplayer` variant, with P1 only.
+- **AI chips**: in play, the chips should appear in the chat; `Low on chocolate` only at 1 chocolate or less.
+
+#### Runs and tests
+
 - `source.test.ts` drives the decoder with synthetic memory laid out by `addresses.ts`.
 - `actors.test.ts` pins the actor tables (sizes, one entry per model), which slots become dots (players, free slots, the overflow slot, unnamed models, each dying type, attached actors and ridden mounts left out), their ids and facing, the size of every read (one read of the whole array, and none outside play or before the first match), actors while paused and in multiplayer, the retries, the unknown poll and the throw after 3 (a poll without actors breaking the run), on synthetic memory. **With `CONKER_ROM` set**, a census of every read level's spawn table (bank 0x0E): every read level has one but five (the animation, hits, Ed's test levels, the cut present cutscene and the flooded raptor nest), every table model is placed somewhere except three the code turns another model into (the extinguished fire imp and two Tediz models), every placed model is under 187, and the 927 records hold 459 enemies and 129 NPCs.
 - `progress.test.ts` pins the HUD's cash (the sentinel, each lava race scale and past it, an unloaded task, each cutscene offset, the race and a cutscene together, none where the HUD draws none, and the refusals), the chapters and scenes listed for given bits, progress only with a slot, the moved pointer read again (and the throw when it keeps moving), and the working set walk (found, unloaded, a list torn once read again, one that changes during the walk read again, a torn list or a count past `TASK_COUNT` refused). `source.test.ts` drives the progress and cash through the decoder: in play, loading and cutscenes, none without a slot or in the menus, no cash at 0, and polls at the decomp's addresses, the lava race's included.

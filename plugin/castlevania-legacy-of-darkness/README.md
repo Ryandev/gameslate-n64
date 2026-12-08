@@ -123,6 +123,59 @@ Gold, the knife and the Deck Key, which the replay never showed, were checked in
 
 ## Verification
 
+### Feature checks
+
+| Feature | Checked by | Evidence | Test |
+|---|---|---|---|
+| Vitals: Character, Cornell | PC | 2026-12-07 live run on Foggy Lake: Cornell throughout; also every TAS and save-run play frame | `source.test.ts` |
+| Vitals: Health (a percentage) | PC | 2026-12-07: 10000 to 9000 at a hit (20:52:01), as the bar showed; TAS 2026-12-04: full, 44%, two thirds, empty | — |
+| Vitals: Red jewels | PC | 2026-12-07: pickups and knife throws; the HUD's 21 matched (20:58:35-20:59:24); TAS 2026-12-04 at 7 counts | — |
+| Vitals: Gold | PC | 2026-12-07: the HUD's 0, 500 (20:51:07) and 1000 at the end; the TAS never picked gold up (0 in every play frame) | `source.test.ts` (the TAS's 0 only) |
+| Vitals: Sub-weapon, Knife | PC | 2026-12-07: 0 to 1 at a dagger pickup (20:52:48), the jewels down 1 a throw | — |
+| Items: Deck Key | PC | 2026-12-07: 1 at the pickup (20:57:43), 0 at a door (21:01:37) | — |
+| Location: Foggy Lake | PC | 2026-12-07: from 20:49:42, after the start's camera pass | — |
+| Location: Cornell's other stages | TAS | 2026-12-04, TASVideos 10360S in BizHawk: 14 stage ids matched their title cards | — |
+| Vitals: Sub-weapon, Axe | TAS | 2026-12-06: the axe from 6114 (in the box from 7277) | — |
+| Vitals: Power-up, with the axe | TAS | 2026-12-06: 1, 2 and 3 at 12 snapshots | — |
+| Clock: Hour, Minute | TAS | 2026-12-06: 11:08, 06:20 and 01:26 against the pause menu; the HUD's clock face not checked | — |
+| Items: Roast beef, Sun card, Moon card, Winch lever | TAS | 2026-12-06: each count against its pickup on screen (23638-33988), the cards' use in the pause menu | — |
+| Items: Art Tower Key 2, Control Room Key, Clocktower Key B, D, E | TAS | 2026-12-06: each up at a pickup (48034-107145), its name on screen, 0 at a door | — |
+| Map: the room's drawing, a layer per room | TAS | 2026-12-07: 168 play snapshots, the overlay in RAM the ROM's, each room with a layer; the pieces against the game's matrices | `map.test.ts` |
+| Map: your position | TAS | 2026-12-05 and 07: of 168 play snapshots, 82 on a drawn floor, 55 above one, 31 off, each named (boat, platforms, lifts, the final arena, the ending); the live run didn't check it | `map.test.ts` |
+| Map: facing | TAS | 2026-12-07: three walks, the arrow within 10° of the way he went; 2026-12-05: yaw matched the matrix in 85 of 87 | `map.test.ts` |
+| Map: enemy dots (Hound, Laser turret, Statue, Dragon, Knight, Enemy) | TAS | 2026-12-07: each type's projected mark on its creature in 3 frames or more, within 12 px | `enemies.test.ts` |
+| Map: item pins (`Keys`, `Items`, `Unidentified`), gone once taken | TAS | 2026-12-07: at the 5 pickups from a spawn entry, one entry within 16 units, its flag set by the next snapshot; only those five kinds named | `pins.test.ts` |
+| Map: item pins hidden where the game doesn't spawn them, for Cornell on Normal | TAS | 2026-12-07: no hidden entry spawned in any play snapshot of the TAS or the save runs | `pins.test.ts` |
+| Vitals: Character, Reinhardt, Carrie, Henry | attract | 2026-12-07 save runs (a GameFAQs save, a blind boot recipe): the pick in every play frame; each intro on screen at 7200 | `source.test.ts` |
+| Phase: Menus (logos, title, menus before play, the demo) and A story scene (the opening, the intros) | attract | 2026-12-07 attract run (frames 23-40000) and save runs: the state id matched the screen in every snapshot | `source.test.ts` |
+| Map: no position on the title, in the opening or the demo | attract | the same attract run: no frame reads as play | `source.test.ts` |
+| Vitals: Sub-weapon, holy water and the cross | not checked | no run held them; shown as their id | — |
+| Phase: options and game over (a menu) | not checked | never seen; the MIT header's names | — |
+| Map: item pins for Reinhardt, Carrie, Henry, or on Easy or Hard | not checked | the gate's code decoded in RAM, hand-made entries; no run played them past the intros | — |
+| Reference: Stages | not checked | the panel wasn't looked at in a run; its names are the TAS's title cards | — |
+| AI chip: `Healing nearby?` | not checked | unit tests only | — |
+
+The snapshot and ROM tests run only with their env vars set: `source.test.ts` with `CVLOD_SNAPSHOTS` (TAS), `CVLOD_ATTRACT_SNAPSHOTS` or `CVLOD_PICK_SNAPSHOTS` (save runs); `map.test.ts` and `pins.test.ts` with `CVLOD_ROM` and `CVLOD_SNAPSHOTS`; `enemies.test.ts` with `CVLOD_SNAPSHOTS` and `CVLOD_ENEMY_SNAPSHOTS`.
+
+#### What a PC run would settle
+
+Load a save and play Cornell on Normal unless a line says otherwise.
+
+- **Map: position, facing and the room's drawing**: walk through a room and into the next. The dot should stay on the drawn floor, the arrow point the way he walks, and the drawing change to the next room's once it's on screen.
+- **Map: enemy dots**: where the TAS saw them (the Villa's hounds, Castle Wall's dragons, Art Tower's knights), a dot should stand at each creature's feet while it's alive, and go when it dies.
+- **Map: item pins**: pick up an item a pin marks (Roast beef, the Winch lever, a key); its pin should go once the text box is up.
+- **Location: other stages**: each stage's title card should match the location's name.
+- **Sub-weapon and Power-up**: pick up the axe and a power-up; Vitals should read `Axe` and the box's digit (1 to 3).
+- **Clock**: `Hour` and `Minute` (counts) should match the pause menu's clock and the HUD's clock face; a Sun or Moon card moves them to 6:00 or 18:00.
+- **Items**: Roast beef, the Sun and Moon cards, the Winch lever and the keys (Art Tower Key 2, Control Room Key, Clocktower Key B, D and E) should show in Items with the count picked up, and go when used.
+- **Holy water and the cross**: pick one up; Vitals' `Sub-weapon` shows an id, not a name: note which.
+- **Options and game over**: open the options from the title, and die; both should read as a menu.
+- **Other characters and difficulties**: play Reinhardt, Carrie or Henry past the intro, or Cornell on Easy or Hard; the item pins should show only what that game spawns.
+- **Reference: Stages**: open it; it should list the stages GameSlate names.
+- **AI chip**: with health at a third or under, `Healing nearby?` should appear in the chat.
+
+#### Runs and tests
+
 - **Live run, 2026-12-07** (the gaming PC, RetroArch with the mupen64plus-next core, the US ROM): the maintainer played Cornell on Foggy Lake (maps 0x10 and 0x11) for about 15 minutes while a debug build of the reader logged, with the time, every change of the words 0x801CAB00 to 0x801CABFF, the pack's counters and its event flags, and noted what the HUD showed (the logs aren't committed). **Gold** (`addresses.ts` `gold`): the HUD's 0 at the start, 500 at 20:51:07 and 1000 at the end matched the word (500 from 0 at 20:51:07; 600, 900 and 1000 at 21:00:17, 21:02:28 and 21:02:40). **Sub-weapon**: 0 to 1 at 20:52:48 as he picked up a throwing dagger, then the jewels fell by 1 at each throw: 1 is the knife. **Red jewels** (`addresses.ts` `jewels`): 0 to 5 (20:51:36) and 5 to 10 (20:52:41) at pickups, +10 at 20:53:45, 20:54:33 and 20:58:35, and down 1 at each knife throw between them; the HUD's 21 matched the read from 20:58:35 to 20:59:24 (the log ends at 18, after more throws and a +5 at 21:02:29). **Health**: 10000 to 9000 at a hit (20:52:01), as the bar showed. **Deck Key** (`items.ts`): its byte (0x801CAB65) 0 to 1 at the pickup (20:57:43), event flag 0x27C set a second later, and 0 again at a door (21:01:37, flag 0x28E) before the room changed to map 0x11. **Event flags**: byte 39 went 0x02 to 0x0A (20:55:38) and 0x0A to 0x0E (20:57:13), a mast switch each (flags 0x13C and 0x13D). The character read Cornell throughout, and the stage Foggy Lake from 20:49:42 (after the start's camera pass, Limitations). Not settled by it: the status (never changed) and the knife's power-up digit (not read on the HUD; Limitations). `source.test.ts` and `pins.test.ts` drive the reader with the logged values.
 
 - **Save runs, 2026-12-07** (`source.test.ts`, with `CVLOD_PICK_SNAPSHOTS` set): the US ROM in BizHawk 2.9.1 (`gameslate drive attract`), loading a save shared on GameFAQs (22810; its Controller Pak's ID blocks needed their check words fixed in a scratch copy), each run following `verify/castlevania-legacy-of-darkness-load-save.steps` blind: Start past the opening, file 1, Normal, then at the player select (Cornell, Reinhardt, Carrie, Henry, the cursor on Cornell) the stick pushed right 0 to 3 times and A. Snapshots every 120 frames to 7200, each judged by BizHawk's screenshot afterwards. The character byte read 2, 0, 1 and 3 in every frame of play (from 3480, 3600, 3600 and 3720 on), as picked; the one-push run's player select (3240) has the cursor on Reinhardt as the byte reads 0, and at 7200 the Reinhardt, Carrie and Henry runs show that character's intro with the name on screen. Before the pick the byte held the loaded file's value (3 from 2640). The title screen with its two-item menu read state 6 (1920 to 2040), and the save-data menu, file select, difficulty and player select state 8 (from 2160 until play); both read as the title. Those intros read as a story scene (map 0x2C in play); Cornell's run read as play on maps 0x09 to 0x0C with no HUD (Limitations).
