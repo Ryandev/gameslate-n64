@@ -15,14 +15,19 @@ import { isComplete } from '../leads.js';
  * is slot 1 the same way (D_800D48E0, initialised to 1, never stored).
  *
  * The race clock is RiderStruct.unk19C, whole milliseconds: the HUD (func_801F4120) hands it to
- * func_801F25E0, which clamps it to 0..599999 and splits it by 1000 and 60 into the
- * minutes'seconds"thousandths the screen shows; func_8007687C adds 50 a tick and caps it, and
- * func_800762D0 retires a rider whose clock reaches 599999. The stunt score isn't read.
+ * func_801F25E0, which clamps it to 0..599999 and splits it by 1000 and 60; func_8007687C adds 50
+ * a tick and caps it, and func_800762D0 retires a rider whose clock reaches 599999. While the race
+ * runs (func_801F25E0's args 5 and 6 both 1) the HUD draws minutes, seconds and tenths from it, a
+ * tick behind, and the last two digits from RiderStruct.unk16C, a tick counter: hundredths
+ * (unk16C + 5) % 10, thousandths unk16C % 10. Only a finished time shows unk19C's own
+ * thousandths. The stunt score isn't read.
  *
  * Championship wins are D_801CB280 (s8, the save's byte 0xC: func_8007B31C copies it out,
- * func_8007B630 back in at boot). The race results (func_i5_802C5A98) set bit 0, 1 or 2 by
- * gDifficulty when the cup's last race qualifies and the ceremony (0x66) follows. Bit 3 (set beside Expert's under a further check) and 0x20-0x80 (the options menu,
- * func_i11) aren't wins, so they're masked off. Named from the code only: no snapshot shows a won
+ * func_8007B630 back in at boot). Two writers OR in bit 0, 1 or 2 by gDifficulty: the race results
+ * (func_i5_802C5A98), when the cup's last race qualifies and the ceremony (0x66) follows, and
+ * func_i1_802C7608, run in GAME_STATE_2D (code_4C750.c, func_800922E4), still a race state.
+ * Bit 3 (set beside Expert's under a further check) and 0x20-0x80 (the options menu, func_i11)
+ * aren't wins, so they're masked off. Named from the code only: no snapshot shows a won
  * cup (README).
  *
  * Positions: the decomp doesn't name them. Each slot's jet ski is D_80192690[slot]

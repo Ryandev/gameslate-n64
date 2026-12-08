@@ -1,4 +1,4 @@
-import { formatDuration, type GamePack } from '@gameslate/sdk';
+import { formatDuration, type CatalogueMission, type GamePack } from '@gameslate/sdk';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { GAME_ID } from './source.js';
 import { COURSES, DIFFICULTIES, MODES, RIDERS } from './data.js';
@@ -9,10 +9,10 @@ import { COURSES, DIFFICULTIES, MODES, RIDERS } from './data.js';
  * reference to the courses, modes and difficulties.
  */
 
-const missions = DIFFICULTIES.map(d => ({
+const missions: CatalogueMission[] = DIFFICULTIES.map(d => ({
     id: `championship_${d.id}`,
     title: `${d.name} Championship`,
-    group: 'main' as const,
+    group: 'main',
     section: 'Championship',
     detail: `Win the Championship on ${d.name}: qualify in every race of the cup to reach the award ceremony.`,
     done: { flag: `won_${d.id}` },

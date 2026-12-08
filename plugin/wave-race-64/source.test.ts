@@ -98,8 +98,8 @@ describe('Wave Race 64', () => {
         ['an empty save', 0, [false, false, false]],
         ['Normal won', 0b001, [true, false, false]],
         ['Hard won', 0b010, [false, true, false]],
-        ['all three won, with the options bits and bit 3 set', 0xff, [true, true, true]],
-        ['only the options and bit 3', 0xf8, [false, false, false]],
+        ['every bit set', 0xff, [true, true, true]],
+        ['bits 3-7 alone (bit 3, 0x10 and the options bits), no win', 0xf8, [false, false, false]],
     ])('reads the Championship wins from %s', (_, saveFlags, won) => {
         const state = wr64State({ ...RACING, gameState: C.GAME_STATE_MAIN_MENU, saveFlags }, 0);
         expect(state.flags).toEqual({ won_normal: won[0], won_hard: won[1], won_expert: won[2] });
@@ -144,6 +144,16 @@ describe('Wave Race 64', () => {
         expect(wr64State({ ...RACING, course: C.DOLPHIN_PARK }, 0)).not.toHaveProperty('difficulty');
     });
 
+    it('tells the AI the race clock during a race', () => {
+        expect(wr64Pack.describeState?.(wr64State(RACING, 0))).toContain(`race clock 1'23"456`);
+    });
+
+    it('leaves the race clock out of the AI facts in Stunt Mode', () => {
+        const facts = wr64Pack.describeState?.(wr64State({ ...RACING, gameMode: C.GMODE_STUNT }, 0)) ?? [];
+        expect(facts.length).toBeGreaterThan(0);
+        expect(facts.some(f => f.startsWith('race clock'))).toBe(false);
+    });
+
     it('names the rider for the AI only from an inventory that was read', () => {
         const racing = wr64State({ ...RACING, rider: { ...RACING.rider, riderId: C.RIDER_MJETER } }, 0);
         const facts = wr64Pack.describeState?.(racing) ?? [];
@@ -185,7 +195,7 @@ describe('Wave Race 64', () => {
         c.write(S.D_801C2938 + O['RiderStruct.unk19C'], 4, 72_150);
         /* slot 1's clock must not be read as player 1's */
         c.write(S.D_801C2938 + SIZES.RiderStruct + O['RiderStruct.unk19C'], 4, 1);
-        /* bit 7 (an option) makes the byte negative as an s8: the wins still read by bit */
+        /* 0x82: an option bit (7) beside Hard's win (1); only bits 0-2 are wins */
         c.write(S.D_801CB280, 1, 0x82 - 0x100);
         expect(wr64Source.createSession(c.memory)?.poll()).toMatchObject({
             phase: 'in_stage',
