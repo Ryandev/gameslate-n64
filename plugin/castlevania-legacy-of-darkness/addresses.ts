@@ -374,7 +374,11 @@ export const ENEMY_ACTOR = {
  *   snapshot) calls the add routine with 3 from four places, 2 from one, 0x10 from one, 0 from two
  *   and a register from one, so 2 is a state of its own, not alive, and isn't drawn.
  * The other ids the list held weren't seen alive on screen in three frames, so they aren't shown
- * (README, Limitations): 0x20E4 (skeletons; the only alive entry in the TAS is off screen),
+ * (README, Limitations): 0x20E4 (skeletons; the only alive entry in the TAS is off screen; two
+ * poke runs from 24081 didn't raise Castle Wall's four dormant ones, 70 to 140 units below the
+ * player's floor: their entries held at 3 changed nothing on screen, the list mirroring the actor's
+ * own state, and the player's model position held beside one was put back by the game each frame
+ * (24105 read the movie's (216, 313, 79)), so he never came near),
  * 0x20AA (bats or flying heads: the model's root doesn't move as the bat flies, (83, 90, 21)
  * through 24425 to 24575 while it dives at the player, and its child joints (MODEL_NODE.translation)
  * sit within 12 units of it; at 83630 to 84050 the roots stand over Tower of Execution's lava with nothing drawn there),

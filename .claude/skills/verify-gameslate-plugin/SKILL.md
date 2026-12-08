@@ -101,7 +101,11 @@ had no network pad, so its presses went nowhere). Instead:
    `jal`, so search for the routine's address halves, and read the argument from the `jalr`'s
    delay slot first (LoD's giant skeleton passes 2, 3, 0x12 and 0 to the list's add routine; a
    scan that took the nearest earlier `addiu a1` miscounted them). A type seen in two frames needs a third: an unpoked resumed
-   run of a few frames between the TAS's snapshots takes under a minute.
+   run of a few frames between the TAS's snapshots takes under a minute. Poking an enemy list's
+   state doesn't wake the creature when the list only mirrors the actor's own state (LoD's
+   skeletons stayed under the floor), and a model's position may be a per-frame copy the game
+   rewrites (LoD's player): check the poked field reads back changed a few frames on before
+   reading the screen.
    A resumed run (`--resume <frame>`) names its log after the frame and overwrites an earlier
    one's, and window snapshots can land on the TAS folder's frames: pick window frames the folder
    doesn't have, and move window snapshots to their own folder right after the run.
