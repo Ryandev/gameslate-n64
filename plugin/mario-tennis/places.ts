@@ -10,4 +10,5 @@ export const PLACES: ReadonlyMap<string, string> = new Map([
 ]);
 
 /* the places with the court on screen and the players on it (source.ts reads their positions there) */
-export const ON_COURT_PLACES: readonly string[] = ['match', 'demo'];
+export const ON_COURT_PLACES = ['match', 'demo'] as const;
+export type OnCourtPlace = (typeof ON_COURT_PLACES)[number];

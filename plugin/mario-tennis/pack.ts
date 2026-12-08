@@ -36,17 +36,30 @@ function points(state: GameState): string {
     return text.includes('unread') ? `${text} (past forty or a tiebreak: not read yet)` : text;
 }
 
-/* which end P1 plays, from P1's place: the players change ends with the games, so the score's sides aren't ends */
+/*
+ * which end P1 plays, from P1's place: the players change ends with the games, so the score's sides
+ * aren't ends. Nothing during a replay (no place), nor on the net's line (z 0), which is neither end.
+ */
 function p1End(state: GameState): string[] {
-    if (!state.position) return [];
+    if (!state.position || state.position.z === 0) return [];
     return [`P1 is at the ${state.position.z > 0 ? 'near' : 'far'} end of the court`];
 }
 
-function describeMatch(state: GameState): string[] {
-    const p1 = characterName(count(state, 'p1Character'));
-    const p2 = characterName(count(state, 'p2Character'));
+const player = (state: GameState, n: number): string => characterName(count(state, `p${n}Character`));
+
+/* doubles carries P3's and P4's characters and no score (source.ts: the score was only checked in singles) */
+function describeDoubles(state: GameState): string[] {
     return [
-        `${p1} (P1) v ${p2} (P2)`,
+        `${player(state, 1)} and ${player(state, 3)} (P1 and P3) v ${player(state, 2)} and ${player(state, 4)} (P2 and P4), doubles`,
+        "the score isn't read in doubles",
+        ...p1End(state),
+    ];
+}
+
+function describeMatch(state: GameState): string[] {
+    if (state.counters?.['p3Character'] !== undefined) return describeDoubles(state);
+    return [
+        `${player(state, 1)} (P1) v ${player(state, 2)} (P2)`,
         `sets ${count(state, 'p1Sets')}-${count(state, 'p2Sets')}, games ${count(state, 'p1Games')}-${count(state, 'p2Games')}, ${points(state)}`,
         `service aces ${count(state, 'p1Aces')}-${count(state, 'p2Aces')}`,
         ...p1End(state),
@@ -72,6 +85,8 @@ export const mtPack: GamePack = {
             { id: 'p2PointsUnread', label: 'Points, unread value (P2)' },
             { id: 'p1Character', label: 'P1', display: CHARACTER_NAMES },
             { id: 'p2Character', label: 'P2', display: CHARACTER_NAMES },
+            { id: 'p3Character', label: 'P3', display: CHARACTER_NAMES },
+            { id: 'p4Character', label: 'P4', display: CHARACTER_NAMES },
         ],
         flagSets: [],
         inventoryLayouts: [
@@ -82,7 +97,14 @@ export const mtPack: GamePack = {
                 /* no hideMissing: unread points, and everything outside a match, show as not tracked */
                 counters: ['p1Sets', 'p2Sets', 'p1Games', 'p2Games', 'p1Points', 'p2Points', 'p1Aces', 'p2Aces'],
             },
-            { kind: 'counters', id: 'players', title: 'Players', counters: ['p1Character', 'p2Character'] },
+            {
+                kind: 'counters',
+                id: 'players',
+                title: 'Players',
+                /* P3 and P4 only in doubles */
+                hideMissing: true,
+                counters: ['p1Character', 'p3Character', 'p2Character', 'p4Character'],
+            },
         ],
         missions: [],
         collectibles: [],

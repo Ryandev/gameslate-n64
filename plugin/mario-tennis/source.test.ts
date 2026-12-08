@@ -2,6 +2,7 @@ import { evaluate } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { ADDRESSES as A, CONSTANTS as C, RAM_ANCHOR } from './addresses.js';
 import { characterName, mtPack, placeName } from './pack.js';
+import { ON_COURT_PLACES, PLACES } from './places.js';
 import { mtSource, mtState, type MtRaw } from './source.js';
 import { console64 } from '../fake-console.js';
 
@@ -14,6 +15,17 @@ const SINGLES = {
         { x: 6.71, y: 0, z: -137.55, heading: 6.25 },
     ],
     ball: { x: 13.9, y: 25.54, z: -3.16 },
+};
+
+/* demo frame 16240, Bowser's court: Wario (P1) and character 15 (P3) v Birdo (P2) and Luigi (P4) */
+const DOUBLES = {
+    players: [
+        { x: -24.02, y: 3.37, z: 169.42, heading: 3.03 },
+        { x: -14.26, y: 0, z: -100.97, heading: 0.12 },
+        { x: 23.04, y: 2.81, z: 38.33, heading: 3.21 },
+        { x: 59.25, y: 0, z: -173.37, heading: 0.05 },
+    ],
+    ball: { x: 25.66, y: 19.94, z: 3.96 },
 };
 
 /* the court as the game lays it out: each player's struct, then the shadow list (players, ball) */
@@ -67,6 +79,17 @@ const RAW: MtRaw = {
 };
 
 const DEGREES = 180 / Math.PI;
+
+/* a doubles match as the doubles demo laid it out (16240), the player-match byte set */
+const DOUBLES_MATCH: MtRaw = {
+    ...RAW,
+    p1Character: 9,
+    p2Character: 12,
+    p3Character: 15,
+    p4Character: 10,
+    court: { ...DOUBLES, replay: 0, ballInPlay: 1 },
+};
+
 
 describe('Mario Tennis', () => {
     it("reads the player's match: points as called, games, sets, aces, the players", () => {
@@ -206,6 +229,43 @@ describe('Mario Tennis', () => {
         expect(() => placeName('court')).toThrow(/not a Mario Tennis place/);
     });
 
+    /* RAW's court is TAS frame 4500's; the near-end and net rows move P1 to make the other cases */
+    const atZ = (z: number): MtRaw => ({
+        ...RAW,
+        court: { ...SINGLES, replay: 0, ballInPlay: 0, players: [{ x: 56.4, y: 0, z, heading: 1.62 }, ...SINGLES.players.slice(1)] },
+    });
+    it.each([
+        ['the far end', atZ(-184.97), ['P1 is at the far end of the court']],
+        ['the near end', atZ(183.17), ['P1 is at the near end of the court']],
+        ['the net, neither end', atZ(0), []],
+        ['a replay, which places no one', { ...RAW, court: { ...SINGLES, replay: 1, ballInPlay: 0 } }, []],
+    ])("tells the AI which end P1 plays: at %s", (_, raw, end) => {
+        expect(mtPack.describeState?.(mtState(raw, 0))?.slice(3)).toEqual(end);
+    });
+
+    it("leaves doubles' score out, as not tracked: the score bytes were only checked in singles", () => {
+        expect(mtState(DOUBLES_MATCH, 0).counters).toEqual({ p1Character: 9, p2Character: 12, p3Character: 15, p4Character: 10 });
+    });
+
+    it('names both pairs in doubles for the AI, and says the score is not read', () => {
+        expect(mtPack.describeState?.(mtState(DOUBLES_MATCH, 0))).toEqual([
+            'Wario and character 15 (P1 and P3) v Birdo and Luigi (P2 and P4), doubles',
+            "the score isn't read in doubles",
+            'P1 is at the near end of the court',
+        ]);
+    });
+
+    it('lists P3 and P4 in the Players panel, hidden outside doubles', () => {
+        const players = mtPack.catalogue.inventoryLayouts.find(l => l.id === 'players');
+        expect(players).toMatchObject({ hideMissing: true, counters: ['p1Character', 'p3Character', 'p2Character', 'p4Character'] });
+        const ids = new Set(mtPack.catalogue.counters.map(c => c.id));
+        expect(['p3Character', 'p4Character'].filter(id => !ids.has(id))).toEqual([]);
+    });
+
+    it('names a place for every on-court place the source reports', () => {
+        expect(ON_COURT_PLACES.filter(id => !PLACES.has(id))).toEqual([]);
+    });
+
     it.each([
         [RAW, 'met'],
         [{ ...RAW, playerMatch: 0, onCourt: 5 }, 'unmet'],
@@ -241,16 +301,7 @@ describe("Mario Tennis's court", () => {
         onCourt(c);
         c.write(A.p3Character, 1, 15);
         c.write(A.p4Character, 1, 10);
-        /* demo frame 16240, Bowser's court */
-        placeCourt(c, {
-            players: [
-                { x: -24.02, y: 3.37, z: 169.42, heading: 3.03 },
-                { x: -14.26, y: 0, z: -100.97, heading: 0.12 },
-                { x: 23.04, y: 2.81, z: 38.33, heading: 3.21 },
-                { x: 59.25, y: 0, z: -173.37, heading: 0.05 },
-            ],
-            ball: { x: 25.66, y: 19.94, z: 3.96 },
-        });
+        placeCourt(c, DOUBLES);
         const state = mtSource.createSession(c.memory)?.poll();
         expect(state?.enemies?.map(e => e.label)).toEqual(['Mario (P2)', 'Luigi (P4)']);
         expect(state?.npcs?.map(n => [n.label, Math.round(n.x)])).toEqual([['character 15 (P3)', 23], ['Ball', 26]]);
@@ -280,12 +331,34 @@ describe("Mario Tennis's court", () => {
         ['a heading past a full turn', court({ players: [{ ...p1, heading: 7 }] }), /faces 7 radians/],
         ['a heading of NaN', court({ players: [{ ...p1, heading: Number.NaN }] }), /faces NaN radians/],
         ['a ball in play past the walls', court({ ball: { x: 0, y: 10, z: 300 } }), /the ball is at/],
+        ['a ball in play under the court', court({ ball: { x: 0, y: -1, z: 0 } }), /the ball is at \(0, -1, 0\)/],
+        ['a heading below 0', court({ players: [{ ...p1, heading: -0.01 }] }), /faces -0.01 radians/],
         ['a ball in play above the ceiling', court({ ball: { x: 0, y: 401, z: 0 } }), /the ball is at/],
         ['a replay byte of 2', court({ replay: 2 }), /replay byte is 2/],
         ['a ball-in-play byte of 2', court({ ballInPlay: 2 }), /ball-in-play byte is 2/],
         ['no court read', { ...RAW, court: null }, /positions weren't read/],
     ])('refuses %s', (_, raw, message) => {
         expect(() => mtState(raw, 0)).toThrow(message);
+    });
+
+    it('takes a heading of a full turn as the game stores it, 2π rounded to an f32', () => {
+        const fullTurn = Math.fround(2 * Math.PI);
+        expect(fullTurn).toBeGreaterThan(2 * Math.PI);
+        expect(mtState(court({ players: [{ ...p1, heading: fullTurn }] }), 0).position?.headingDeg).toBeCloseTo(360, 4);
+    });
+
+    /* the third demo (36000-frame run, 20400 on) placed a P2 whose character byte read 0 */
+    it('names a character byte of 0 by number: it is a character, not an empty slot', () => {
+        const state = mtState({ ...DOUBLES_MATCH, playerMatch: 0, p2Character: 0 }, 0);
+        expect(state.enemies?.map(e => e.label)).toEqual(['character 0 (P2)', 'Luigi (P4)']);
+    });
+
+    it("polls nothing while the court is on but its players can't be read", () => {
+        const c = console64('NM8E.0');
+        onCourt(c);
+        placeCourt(c, SINGLES);
+        const memory = { ...c.memory, read: (address: bigint, length: number) => (address === BigInt(A.playerCount) ? null : c.memory.read(address, length)) };
+        expect(mtSource.createSession(memory)?.poll()).toBeNull();
     });
 
     it("doesn't bound the ball out of play: its slot then holds a past point's", () => {

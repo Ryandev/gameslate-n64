@@ -17,7 +17,7 @@ export const UNITS_PER_METRE = 14.7;
 
 /* the ITF court, in metres: half the length, the doubles and singles half-widths, the service line
  * from the net, the centre mark's length, a line's width */
-const METRES = {
+export const METRES = {
     halfLength: 11.885,
     doublesHalfWidth: 5.485,
     singlesHalfWidth: 4.115,

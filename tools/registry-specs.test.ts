@@ -236,9 +236,12 @@ describe('tools/registry-specs.ts', () => {
             expect(fs.readFileSync(path.join(committed, 'manifest.json'), 'utf8'), id).toBe(fs.readFileSync(path.join(out, 'games', id, 'manifest.json'), 'utf8'));
             /* hints are the plugin's own (by hand); the writer only starts an empty graph */
             expect(fs.existsSync(path.join(committed, 'hints.json')), id).toBe(true);
-            /* a drawing the writer makes (Mario Tennis's court) is committed as written */
+            /* a drawing the writer makes (Mario Tennis's court) is committed as written, and the
+             * committed maps/ holds nothing it doesn't write (a drawing it stopped writing) */
             const maps = path.join(out, 'games', id, 'maps');
-            for (const file of fs.existsSync(maps) ? fs.readdirSync(maps) : [])
+            const listing = (dir: string) => (fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []);
+            expect(listing(path.join(committed, 'maps')), `${id} maps/`).toEqual(listing(maps));
+            for (const file of listing(maps))
                 expect(fs.readFileSync(path.join(committed, 'maps', file), 'utf8'), `${id} ${file}`).toBe(fs.readFileSync(path.join(maps, file), 'utf8'));
         }
     });

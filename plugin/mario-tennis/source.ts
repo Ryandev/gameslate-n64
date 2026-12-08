@@ -3,6 +3,7 @@ import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { ADDRESSES as A, CONSTANTS as C, RAM_ANCHOR } from './addresses.js';
 import { characterName } from './characters.js';
 import { SURROUNDS } from './court.js';
+import type { OnCourtPlace } from './places.js';
 
 /*
  * Mario Tennis, US (ROM header NM8E, version 0). Addresses from TAS replays, each with its evidence
@@ -23,6 +24,10 @@ const CALLS = [0, 15, 30, 40] as const;
 /* games each at which a set goes to a tiebreak, which counts points 1, 2, 3: never seen, so the
  * points index isn't called there */
 const TIEBREAK_GAMES = 6;
+
+/* the places with the court on (places.ts), where the players are placed */
+const MATCH: OnCourtPlace = 'match';
+const DEMO: OnCourtPlace = 'demo';
 
 /** What one poll reads. */
 export interface MtRaw {
@@ -93,7 +98,14 @@ function pointCounters(raw: MtRaw): Record<string, number> {
     return counters;
 }
 
+/*
+ * In doubles only the four characters: the score bytes were only checked in singles (the TAS match),
+ * so a doubles match's points, games, sets and aces are left out and show as not tracked.
+ */
 function matchCounters(raw: MtRaw): Record<string, number> {
+    const characters = { p1Character: raw.p1Character, p2Character: raw.p2Character };
+    if (raw.court?.players.length === C.DOUBLES)
+        return { ...characters, p3Character: raw.p3Character, p4Character: raw.p4Character };
     return {
         ...pointCounters(raw),
         p1Games: raw.p1Games,
@@ -102,8 +114,7 @@ function matchCounters(raw: MtRaw): Record<string, number> {
         p2Sets: raw.p2Sets,
         p1Aces: raw.p1Aces,
         p2Aces: raw.p2Aces,
-        p1Character: raw.p1Character,
-        p2Character: raw.p2Character,
+        ...characters,
     };
 }
 
@@ -120,10 +131,14 @@ function flag(name: string, value: number): boolean {
 }
 
 const RADIANS_TO_DEGREES = 180 / Math.PI;
+/* the heading is an f32, and 2π rounded to one is a little over the f64 2π */
+const FULL_TURN_F32 = Math.fround(C.FULL_TURN);
 
 /*
  * P1 as the position (the person's player in their match, a CPU in a demo), P2 and P4 (the other
- * side) as enemies, P3 (P1's doubles partner) and the ball, while it's in play, as npcs. The sides
+ * side) as enemies, P3 (P1's doubles partner) and the ball, while it's in play, as npcs (the sdk has
+ * no kind for an object: the ball rides in npcs until the core's docs/refactor-survey.md item 8
+ * gives it one). The sides
  * change ends with the games, so labels name the player, not the end. Nothing is placed during a
  * replay: the structs then hold the replayed point (addresses.ts).
  */
@@ -135,7 +150,7 @@ function courtActors(raw: MtRaw): Pick<GameState, 'position' | 'enemies' | 'npcs
     const characters = [raw.p1Character, raw.p2Character, raw.p3Character, raw.p4Character] as const;
     const actors = court.players.map((p, i): EnemyActor => {
         inSurrounds(`P${i + 1}`, p, SURROUNDS.playerMaxY);
-        if (!(p.heading >= 0 && p.heading <= C.FULL_TURN)) throw new Error(`P${i + 1} faces ${p.heading} radians, not 0 to 2π`);
+        if (!(p.heading >= 0 && p.heading <= FULL_TURN_F32)) throw new Error(`P${i + 1} faces ${p.heading} radians, not 0 to 2π`);
         const character = characters[i];
         if (character === undefined) throw new Error(`P${i + 1} has no character byte`);
         return { id: `p${i + 1}`, label: `${characterName(character)} (P${i + 1})`, x: p.x, y: p.y, z: p.z, headingDeg: p.heading * RADIANS_TO_DEGREES };
@@ -162,12 +177,12 @@ export function mtState(raw: MtRaw, asOf: number): GameState {
     if (BETWEEN.includes(raw.onCourt)) return { ...base(asOf), phase: 'loading', locationId: 'loading' };
     if (raw.playerMatch === 1) {
         /* the walk-on before the first serve (frames 1405-1428): the court is drawn, play hasn't started */
-        if (raw.onCourt === OFF_COURT) return { ...base(asOf), phase: 'cutscene', locationId: 'match' };
+        if (raw.onCourt === OFF_COURT) return { ...base(asOf), phase: 'cutscene', locationId: MATCH };
         if (raw.onCourt !== ON_COURT)
             throw new Error(`the player's match is on, but the court byte is ${raw.onCourt}, not ${ON_COURT}`);
-        return { ...base(asOf), phase: 'in_stage', locationId: 'match', counters: matchCounters(raw), ...courtActors(raw) };
+        return { ...base(asOf), phase: 'in_stage', locationId: MATCH, counters: matchCounters(raw), ...courtActors(raw) };
     }
-    if (raw.onCourt === ON_COURT) return { ...base(asOf), phase: 'title', locationId: 'demo', ...courtActors(raw) };
+    if (raw.onCourt === ON_COURT) return { ...base(asOf), phase: 'title', locationId: DEMO, ...courtActors(raw) };
     if (raw.onCourt === OFF_COURT) return { ...base(asOf), phase: 'menu', locationId: 'menus' };
     throw new Error(`the court byte is ${raw.onCourt}, not one the replays showed`);
 }

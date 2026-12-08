@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { LocationMetaSchema, worldToMapPoint, type GameState } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { COURT, COURT_AFFINE, courtMap, courtSvg, DRAWN, UNITS_PER_METRE } from './court.js';
+import { COURT, COURT_AFFINE, courtMap, courtSvg, DRAWN, METRES, UNITS_PER_METRE } from './court.js';
 import { mtSource } from './source.js';
 import { rdramMemory } from '../rdram-memory.js';
 
@@ -59,9 +59,13 @@ describe("Mario Tennis's court", () => {
         expect(project(0, 0, game).screenHeadingDeg).toBeCloseTo(map, 6);
     });
 
-    it('measures the court at the scale the frames gave', () => {
-        expect(COURT.halfLength / UNITS_PER_METRE).toBeCloseTo(11.885, 1);
-        expect(COURT.singlesHalfWidth / UNITS_PER_METRE).toBeCloseTo(4.115, 1);
+    /* players the frames showed on a line (addresses.ts), the line's ITF place within a metre at this scale */
+    it.each([
+        ['Birdo on the left singles sideline, demo 12930', -56.5, -METRES.singlesHalfWidth],
+        ['Mario on the far baseline, demo 12930', -171.3, -METRES.halfLength],
+        ['Birdo on the near baseline, demo 11130', 183.2, METRES.halfLength],
+    ])('puts %s within a metre of the line', (_, units, metres) => {
+        expect(Math.abs(units / UNITS_PER_METRE - metres)).toBeLessThan(1);
     });
 });
 

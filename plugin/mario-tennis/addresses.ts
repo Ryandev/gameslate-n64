@@ -83,8 +83,10 @@ export const ADDRESSES = {
     p2Character: 0x8015353b,
     /*
      * u8 each, the doubles partners' characters, at the same stride: in the doubles demo (16200 on)
-     * P3 read 15 (the koopa beside Wario in "1ST SERVE"'s faces, 17300) and P4 10, Luigi, the far
-     * player in green (16240, 17300); both read 0 in singles.
+     * P3 read 15 (the koopa beside Wario in the first-serve banner's faces, 17300) and P4 10, Luigi, the far
+     * player in green (16240, 17300); both read 0 in singles. 0 is no gap marker: in the third demo
+     * (20400 on) P2 reads 0 while placed on court, one of the far pair, so a character byte of 0 is a
+     * character.
      */
     p3Character: 0x8015353f,
     p4Character: 0x80153543,
@@ -96,7 +98,7 @@ export const ADDRESSES = {
     playerCount: 0x80153438,
     /*
      * u32, 1 while the game shows a replay of the last point, 0 otherwise: the only address that
-     * read 0 or 1 as the REPLAY banner was off or on across 13 frames of both demos (`drive find`),
+     * read 0 or 1 as the replay banner was off or on across 13 frames of both demos (`drive find`),
      * and in the TAS match it reads 1 in every snapshot showing the banner (1900, 2400-2500, 2900,
      * 3400-3700, 4600-4700, 5200-5300, 5700-6000), at the wipe that opens a replay (3300, 5100) and
      * through the match's closing replay (6100-6300), and 0 in the rest. During a replay the players' structs
@@ -106,10 +108,10 @@ export const ADDRESSES = {
     /*
      * u8, 1 from the serve's toss until the point is decided, 0 while the server holds the ball and
      * after the point: 0 at 10150 (Birdo at her serve with the ball in hand), 1 at 10220 (the ball
-     * tossed above her), 0 at 10520 (the "0-15" banner); in the TAS match 0 at 2000 (Mario waiting at
-     * his serve), 1 at 2100-2200 (the rally), 0 at 2300 (the "0-30" banner). Between points the
+     * tossed above her), 0 at 10520 (the banner calling the point, love-fifteen); in the TAS match 0 at 2000 (Mario waiting at
+     * his serve), 1 at 2100-2200 (the rally), 0 at 2300 (the love-thirty banner). Between points the
      * ball's slot keeps the last point's ball (17300: where it stopped, while Wario holds the ball
-     * for "1ST SERVE"), so the ball is placed only while this is 1. Found by comparing those frames
+     * under the first-serve banner), so the ball is placed only while this is 1. Found by comparing those frames
      * (6 bytes split them; this one alone also splits the TAS match's).
      */
     ballInPlay: 0x8015b171,

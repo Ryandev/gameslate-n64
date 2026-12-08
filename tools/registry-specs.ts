@@ -278,7 +278,7 @@ const SPECS = [
         capabilities: ['stats', 'chat_chips', 'map_2d'],
         /* a schematic court of our own, the ITF's lines (plugin/mario-tennis/court.ts), on every place on court */
         locations: Object.fromEntries(
-            [...MT_PLACES].map(([id, name]) => [id, MT_ON_COURT.includes(id) ? { name, map: courtMap('mario-tennis') } : { name }]),
+            [...MT_PLACES].map(([id, name]) => [id, MT_ON_COURT.some(place => place === id) ? { name, map: courtMap('mario-tennis') } : { name }]),
         ),
         maps: { [COURT_SVG_FILE]: courtSvg() },
     },
