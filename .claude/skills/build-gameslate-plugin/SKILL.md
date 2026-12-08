@@ -99,8 +99,15 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   `count` (a counter id) when the player holds several, and set `hideMissing` on a `counters`
   layout whose counters exist only in some modes (Dr. Mario's other bottles). Needs sdk 0.3.13.
 - The Inventory panel's top row of key and token counts is the catalogue's `counterRow` (sdk
-  0.3.36): `count` cells name a counter, `held` cells a condition (a boss key's flag). Nothing
-  shows there unless the pack declares it.
+  0.3.36): `count` cells name a counter, `held` cells a condition (a boss key's flag), shown
+  Yes / No (sdk 0.3.38; a dash before). Nothing shows there unless the pack declares it.
+- A counter's `display` text is what the player reads: say "None" for a tier the player hasn't
+  got (the state says so), never a bare dash, which reads as "not read". An unread counter shows
+  "Not tracked" by itself (sdk 0.3.38).
+- The status strip (`ui.statusStrip`): put the spelled-out text in `detail` ("Kills 3/24 ·
+  Items 1/12") and, when it's too long for a phone, the shorthand in `detailShort` ("K 3/24 ·
+  I 1/12"); the strip shows the shorthand under 440 px wide (sdk 0.3.38). `detailShort` without
+  `detail` is refused. An older core drops `detailShort` and shows `detail` everywhere.
 - An objective a held item completes goes in the registry objective's `completedByItems` (or a
   flag's in `completedByFlags`), not in the decoder's `objectives`: the sdk then reads it as
   unknown while the inventory is unread (the title), and not at all in a shuffled variant.
@@ -459,7 +466,16 @@ Anything with a place to move through, a track or a board still gets one.
 - `buildAsset(id, inputs)` returns outputs in the SDK's shapes: floorplan, location, nav, mesh
   (GS3D), image, notes (the text of one JSON object, written as `notes/<id>.json` for a
   pack's `localSource`, e.g. `{ file: 'notes/check-notes.json', key: 'collectibleSets.gs' }`),
-  and labels (below).
+  and labels (below). A notes file the catalogue names as `pinNotes: { file }` is the map's pin
+  notes: its `locations` give each location's notes by pin id, `{ <pinId>: { name, needs? } }`
+  (`name` is the spot card's whole title; `needs`, alternatives of requirements). So a pin the
+  notes describe needs an id both builders can compute from the game's own data (SoH:
+  `chest_<flag>`, `gs_<byte>_<mask>`), not an index into an actor list (sdk 0.4.0).
+- **A pin says when it's collected with `collectedBy`** on a flag set the decoder streams (a
+  chest's opened bit: `{ bit: { set: 'chests', index: scene * 4 + (flag >> 3), mask } }`). A
+  flag the game keeps only for the current scene is a flag set named for that scene
+  (`chests:<scene>`), so a pin elsewhere reads unknown rather than the wrong scene's bit. There
+  is no `stats` bag (sdk 0.4.0): numbers are `counters`, bits are `flagSets`.
 
 **Mission titles that are the game's text** (sdk 0.3.31). Commit the catalogue's missions with
 numbered titles (`{ id: 'bob.1', title: 'Star 1', … }`) and have one asset return the real names
@@ -780,7 +796,7 @@ Every game ships a `<game>/README.md` (`plugin/<game-id>/README.md` in a multi-g
 vitals, inventory, missions, reference, timelines, and AI) followed by the five required headings
 in order. Four `map.pins` flags each name a kind of pin, so set the one that fits rather than
 the nearest: `exits` (`kind: 'exit'` pins), `collectiblesOrItems` (pins the app can mark
-collected: a `collectedBy`, a `chestFlag` or `gsFlag`, or a pack `pinRules` entry with a
+collected: a `collectedBy`, or a pack `pinRules` entry with a
 `collectedBy` that matches the pin), `objectives` (`kind: 'objective'` pins) and
 `pointsOfInterest` (`kind: 'poi'` pins with none of those and no `requiresObjective`, such as
 vehicles, signposts and shops; required from sdk 0.3.29). A pin with no `kind` takes the one the
@@ -1640,7 +1656,7 @@ the plugin repos) in the same change as the fix. The next game should not have t
   - `savestate_file_compression = "false"` is set.
 
   Then send `SAVE_STATE` over the network port. The state lands in a `Mupen64Plus-Next/` folder
-  under `savestate_directory`. Draw it with `rdramFromState` (`packages/daemon/src/drive/retroarch-state.ts`)
+  under `savestate_directory`. Draw it with `rdramFromState` (`packages/drive/src/retroarch-state.ts`)
   and `readScreen`. GLideN64 doesn't write the framebuffer to RDRAM, so this needs angrylion.
   Kill RetroArch by pid: `pkill -f <rom>` also matches the shell running it.
 - **A HUD slot can change meaning.** Before calling a read wrong because the HUD disagrees, read
