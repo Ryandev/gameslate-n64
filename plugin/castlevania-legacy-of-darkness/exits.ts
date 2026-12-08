@@ -14,8 +14,9 @@ import { overlayOffset, readMapOverlay, viewOf, type SpawnEntry } from './rooms.
  * - Actor 0x1AF is the loading zone. Its init (0x801524B0) reads the map id (the s16 at
  *   0x801CAB90), the map's row table from the pointer table at 0x80190488 (ROM MAP_ZONE_ROWS, in
  *   the main code's data beside the drop rows' table), and takes row (fourth variable) × 20.
- * - A row, 20 bytes: u16 (0 or 1, not known), u8 the destination map, u8 the entrance there, u32
- *   (0 to 9, not known), then the trigger box: s16 x, y, z of its high corner, then of its low
+ * - A row, 20 bytes: u16 (0 or 1: 1 sends the zone into an extra routine), u8 the destination map,
+ *   u8 the entrance there, u32 (0 to 9: a lock entry with an event flag, README Limitations; what
+ *   either does on screen isn't settled), then the trigger box: s16 x, y, z of its high corner, then of its low
  *   corner. Every US entry's spawn position is its row's low corner or inside its box, but for 23
  *   entries placed elsewhere (README), so the pin goes at the box, not the entry.
  * - At each of the 36 changes of room the TAS's snapshots catch in play, but Forest of Silence's
