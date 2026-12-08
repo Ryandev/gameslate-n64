@@ -2,14 +2,14 @@ import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 
 /*
- * No walkthroughs, FAQs or briefings in the repo (.claude/rules/data-licensing.md): they are other
- * people's text, read for fact-checking and kept in a scratch folder. This fails on any tracked
- * document-type file outside a short allowlist.
+ * No walkthroughs, FAQs, briefings or game saves in the repo (.claude/rules/data-licensing.md): they
+ * are other people's text or the game's data, read for fact-checking and kept in a scratch folder.
+ * This fails on any tracked document-type or N64 save file outside a short allowlist.
  *
  * The same file is the core's `tests/tracked-documents.test.ts` and the plugin template's
  * `plugin/tracked-documents.test.ts`; the template test fails when they differ.
  */
-const DOCUMENT = /\.(pdf|html?|docx?|rtf|epub|txt)$/i;
+const DOCUMENT = /\.(pdf|html?|docx?|rtf|epub|txt|eep|mpk|sra|fla|saveram)$/i;
 const ALLOWED: RegExp[] = [
     /* the core web app's entry page */
     /^packages\/web\/index\.html$/,
@@ -20,9 +20,14 @@ const ALLOWED: RegExp[] = [
     /(^|\/)fixtures\/.*\.txt$/,
 ];
 
-/** Tracked paths that look like a document someone else wrote. */
+/* the git-ignored folder for guides and drafts: ignored isn't enough, `git add -f` gets past it */
+const PRIVATE = /^private\//;
+
+/** Tracked paths that look like a document someone else wrote, or sit in `private/`. */
 export function findDocuments(paths: string[]): string[] {
-    return paths.filter(p => DOCUMENT.test(p) && !ALLOWED.some(allowed => allowed.test(p)));
+    return paths.filter(
+        p => PRIVATE.test(p) || (DOCUMENT.test(p) && !ALLOWED.some(allowed => allowed.test(p))),
+    );
 }
 
 function trackedPaths(): string[] {
@@ -36,6 +41,12 @@ function trackedPaths(): string[] {
 }
 
 describe('tracked documents', () => {
+    it('flags anything tracked under private/, whatever its type', () => {
+        expect(
+            findDocuments(['private/oot/master.md', 'private/notes.json', 'docs/private.md']),
+        ).toEqual(['private/oot/master.md', 'private/notes.json']);
+    });
+
     it('the allowlist spares licences, fixtures and the web entry page, and nothing else', () => {
         expect(
             findDocuments([
@@ -59,8 +70,13 @@ describe('tracked documents', () => {
                 'briefing.docx',
                 'notes.rtf',
                 'book.epub',
+                'verify/game.eep',
+                'saves/game.mpk',
+                'game.sra',
+                'game.fla',
+                'Game.Movie.SaveRAM',
             ]),
-        ).toHaveLength(8);
+        ).toHaveLength(13);
     });
     it('no walkthrough, FAQ or briefing is tracked', () => {
         expect(findDocuments(trackedPaths())).toEqual([]);
