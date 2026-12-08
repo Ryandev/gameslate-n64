@@ -29,7 +29,46 @@ had no network pad, so its presses went nowhere). Instead:
    Golf's `source.test.ts`, the pack's build id) and project each state's `position`, `enemies`
    and `npcs` through the layer's affine onto the map `extract-assets` built; set the drawing
    beside `screen.png` for a few frames. `--watch` keeps snapshotting to the movie's end: once you
-   have the frames you need, `Stop-Process` its BizHawk and the snapshots taken stay.
+   have the frames you need, `Stop-Process` its BizHawk and the snapshots taken stay. If the
+   command dies while BizHawk plays on (WSL under load: EIO on `/mnt/c`, a lost interop call),
+   don't rerun: wait for `done.txt` in the run folder it printed, then rerun the same command with
+   `--collect <run id>`. It prints the PID and `Stop-Process` to end that BizHawk instead.
+   With no TAS, or for a moment a save reaches sooner, start from a save: `drive attract <rom>
+   <frames> --save <file> --steps-file verify/<game>-load-save.steps`. The recipe (power-on to
+   the loaded file: `wait 12s`, `Start`, …) is written before the run from an idle run's
+   screenshots, followed blind, checked from the snapshots afterwards, and adjusted between runs.
+   Keep the save out of the repo; the recipe holds the menu path only
+   (`docs/emulator-driving.md`, "Starting from a save"; SM64's file select, 2026-12-07).
+   Before counting on attract demos, check the decomp for what starts the demo state: Conker's
+   never does, so its idle run sat on the file menu. A blind new-game recipe instead (the empty
+   GAME 1 file, then no input; `verify/conkers-bad-fur-day-new-game.steps`) plays the game's own
+   opening, which placed Conker in four levels over about 25000 frames (2026-12-07).
+   Before calling a replay desynced, count the RAM bytes that change between late snapshots: a
+   hundred or two means the emulator hung (Pokémon Stadium's "desync in the castle's hall" was
+   its first battle, frozen: BizHawk 2.9.1's mupen64plus stalls at the start of its battles with
+   both GLideN64 and angrylion).
+   A replay that ends without an error can still be shifted: before trusting a RetroArch TAS
+   frame, check that the movie's first input lands on the frame the movie gives it. RetroArch
+   1.22.2 read a power-on replay's frames 16 bytes late, so an idle opening put every input four
+   frames early and nothing errored (`docs/emulator-driving.md`, 2026-12-07).
+   With no movie at all, count a new game's menu presses from the decomp's menu `Update*`
+   functions and watch the menu-screen global per snapshot (Mario Golf: Start, Start, seven A's
+   at 4 s reached a tournament first time). A game's own limit can finish a record without good
+   play: blind swings every 13 s hit Mario Golf's par × 3 stroke limit, which wrote the hole's
+   card. The HUD can lag the struct (the card counted the hole at once, the HUD's to-par only on
+   the next hole): pick evidence frames after the screen has caught up, and say so in the README.
+   Check enemy dots by projecting each through the game's own view matrix (the field of view
+   sits beside the 4/3 aspect in the perspective setup) and drawing the marks on the screenshots.
+   A resumed run (`--resume <frame>`) names its log after the frame and overwrites an earlier
+   one's, and window snapshots can land on the TAS folder's frames: pick window frames the folder
+   doesn't have, and move window snapshots to their own folder right after the run.
+   A cutscene can pose the player off the collision (Conker on the throne): in a projection
+   check, require a drawn floor in play, and in a cutscene only where the screen shows the
+   player standing.
+   When a press seems dropped: a screen may take two (Castlevania LoD's Expansion Pak screen), a
+   menu may read only the stick (`Stick Down`: Bomberman Hero's file screen), and a shared pak
+   the game calls abnormal may only need its ID block's check words rewritten (the doc has the
+   sum). Trace the game's state id per snapshot to see which press moved it on.
 2. **Attract demos on the PC:** launch the game with `gs-game`, send no input, and sample the
    daemon's state and position while the demos play. SM64's demos alone covered seven courses.
    Packs report a demo as `menu` or `cutscene` with no position, so read the same addresses
