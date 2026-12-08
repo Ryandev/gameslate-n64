@@ -98,8 +98,9 @@ had no network pad, so its presses went nowhere). Instead:
    camera fix helps; its bosses' child joints (each node's matrix translation) follow the body
    while the root stays at the base. To learn what an enemy-list state means, find who writes it:
    code in a TLB-mapped overlay reaches main-RAM routines through `lui`/`addiu` + `jalr`, not
-   `jal`, so search for the routine's address halves (LoD's giant skeleton passes 2, 3, 0x0A and
-   0x12 to the list's add routine). A type seen in two frames needs a third: an unpoked resumed
+   `jal`, so search for the routine's address halves, and read the argument from the `jalr`'s
+   delay slot first (LoD's giant skeleton passes 2, 3, 0x12 and 0 to the list's add routine; a
+   scan that took the nearest earlier `addiu a1` miscounted them). A type seen in two frames needs a third: an unpoked resumed
    run of a few frames between the TAS's snapshots takes under a minute.
    A resumed run (`--resume <frame>`) names its log after the frame and overwrites an earlier
    one's, and window snapshots can land on the TAS folder's frames: pick window frames the folder

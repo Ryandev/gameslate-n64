@@ -1,6 +1,6 @@
 import type { Bytes, EnemyActor } from '@gameslate/sdk';
 import type { GameMemory } from '@gameslate/sdk/plugin';
-import { ENEMY_ACTOR as EA, ENEMY_LIST as EL, ENEMY_TYPES, PLAYER_MODEL as PM } from './addresses.js';
+import { ENEMY_ACTOR as EA, ENEMY_BODY_JOINTS, ENEMY_LIST as EL, ENEMY_TYPES, MODEL_NODE as MN, PLAYER_MODEL as PM } from './addresses.js';
 import { COORD_MAX, hex, RAM_END, RAM_START } from './ram.js';
 
 /*
@@ -45,9 +45,28 @@ function readEntry(memory: GameMemory, list: Bytes, at: number): CvlodEnemy | un
     if (!isShown({ state, type })) return { actor, type, state, position: null };
     const model = a.readUInt32BE(EA.model);
     checkPointer('enemy model', model, PM.position + POSITION_BYTES);
-    const m = memory.read(BigInt(model + PM.position), POSITION_BYTES);
+    const depth = ENEMY_BODY_JOINTS.get(type);
+    const point = depth === undefined ? model + PM.position : findJointTranslation(memory, model, depth);
+    if (point === undefined) return undefined;
+    const m = memory.read(BigInt(point), POSITION_BYTES);
     if (!m) return undefined;
     return { actor, type, state, position: { x: m.readFloatBE(0), y: m.readFloatBE(4), z: m.readFloatBE(8) } };
+}
+
+/*
+ * Where the joint `depth` first children below `model` keeps its matrix's translation (addresses.ts
+ * `ENEMY_BODY_JOINTS`); undefined when a read fails. A missing child throws: every node down the
+ * chain was there in each frame read.
+ */
+function findJointTranslation(memory: GameMemory, model: number, depth: number): number | undefined {
+    let node = model;
+    for (let i = 0; i < depth; i++) {
+        const b = memory.read(BigInt(node + MN.child), 4);
+        if (!b) return undefined;
+        node = b.readUInt32BE(0);
+        checkPointer('enemy joint', node, MN.translation + POSITION_BYTES);
+    }
+    return node + MN.translation;
 }
 
 /*

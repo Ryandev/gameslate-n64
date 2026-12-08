@@ -362,18 +362,23 @@ export const ENEMY_ACTOR = {
  * - 0x20E9, the Forest's giant skeleton: 18000 (its right foot), 19000 (crawling, at its lower
  *   bones), 19400 (its right foot), state 3. The point is the base between its feet: in its wide
  *   lunge (18600, state 3) that is 35 px from either foot. The code loaded with it (0x803BF298 to
- *   0x803C42F4 in the 18600 snapshot) calls the list's add routine (0x80045668, which replaces the
- *   state's low byte) with 2 from eight places, 3 from eight, 0x0A and 0x12 from one each: it reads 2
- *   or 0x0A (18060 to 18540, 18800, 19200) while it walks or is hit, so its dot shows only in its
- *   state-3 moves. Which moves those are isn't known, so the alive rule stays the bit.
+ *   0x803C3B78 in the 18600 snapshot) calls the list's add routine (0x80045668, which replaces the
+ *   state's low byte; called through `lui`/`addiu` and `jalr`, the argument in a1 often set in the
+ *   delay slot) with 2 from five places, 3 from three, 0x12 from one, 0 from one and a loaded word
+ *   from one: it reads 2 or 0x0A (18060 to 18540, 18800, 19200) while it walks or is hit, so its
+ *   dot shows only in its state-3 moves. Which moves those are isn't known, so the alive rule stays
+ *   the bit.
+ * - 0x20D8, Foggy Lake's boss, at its body joint (ENEMY_BODY_JOINTS), on its trunk: 6410, 6425,
+ *   6470, 6550 (state 3 from 6410 to 6550, the boss bar up). It reads 2 from 6565, its bar short
+ *   then gone (6625) as it sinks (6925, 6985): its code (0x80380608 to 0x80387240 in the 6685
+ *   snapshot) calls the add routine with 3 from four places, 2 from one, 0x10 from one, 0 from two
+ *   and a register from one, so 2 is a state of its own, not alive, and isn't drawn.
  * The other ids the list held weren't seen alive on screen in three frames, so they aren't shown
  * (README, Limitations): 0x20E4 (skeletons; the only alive entry in the TAS is off screen),
  * 0x20AA (bats or flying heads: the model's root doesn't move as the bat flies, (83, 90, 21)
- * through 24425 to 24575 while it dives at the player, and its child joints sit within 12 units of
- * it; at 83630 to 84050 the roots stand over Tower of Execution's lava with nothing drawn there),
- * 0x20EA (alive only off screen), 0x20DE (alive only off screen, 5292), Foggy Lake's boss 0x20D8
- * (alive only at 6410; its root lies under the bridge, off its body, and it reads 2 through the
- * fight), and 0x8000 (one alive frame on screen, 101451).
+ * through 24425 to 24575 while it dives at the player, and its child joints (MODEL_NODE.translation)
+ * sit within 12 units of it; at 83630 to 84050 the roots stand over Tower of Execution's lava with nothing drawn there),
+ * 0x20EA (alive only off screen), 0x20DE (alive only off screen, 5292), and 0x8000 (one alive frame on screen, 101451).
  */
 export const ENEMY_TYPES: ReadonlyMap<number, string> = new Map([
     [0x20f0, 'Enemy'],
@@ -386,7 +391,28 @@ export const ENEMY_TYPES: ReadonlyMap<number, string> = new Map([
     [0x20dd, 'Knight'],
     [0x23e, 'Crystal'],
     [0x20e9, 'Giant skeleton'],
+    [0x20d8, 'Boss'],
 ]);
+
+/*
+ * Fields of a model node (the sister game's `Model`): its first child at +0x14 (a sibling at
+ * +0x10) and the translation row of its own matrix at +0xA8, in world units, which for a child
+ * joint carries its parents' moves (a root's equals its `PLAYER_MODEL.position`; the player's
+ * matrix rows are at +0x78).
+ */
+export const MODEL_NODE = {
+    child: 0x14,
+    translation: 0xa8,
+} as const;
+
+/*
+ * Types drawn at a joint of their model rather than its root, by how many first children down
+ * the joint sits. Foggy Lake's boss (0x20D8): its root lies under the water at y −20, below the
+ * bridge, so its mark falls off the body on screen; the joint two down (its first 0x0010 node)
+ * sits on the trunk just above the water, y 29 to 37 through the fight, and its mark lands on the
+ * trunk in the frames ENEMY_TYPES names, its x and z within 35 units of the root's.
+ */
+export const ENEMY_BODY_JOINTS: ReadonlyMap<number, number> = new Map([[0x20d8, 2]]);
 
 /* Fields of the model `playerModel` points to (TAS 10360S). */
 export const PLAYER_MODEL = {

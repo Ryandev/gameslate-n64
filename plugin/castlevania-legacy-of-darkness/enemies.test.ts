@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ADDRESSES as A, ENEMY_ACTOR as EA, ENEMY_LIST as EL, GAME_STATE_MANAGER as GSM, PLAYER_MODEL as PM } from './addresses.js';
+import { ADDRESSES as A, ENEMY_ACTOR as EA, ENEMY_LIST as EL, GAME_STATE_MANAGER as GSM, MODEL_NODE as MN, PLAYER_MODEL as PM } from './addresses.js';
 import { enemyDots, readEnemies } from './enemies.js';
 import { rdramMemory } from '../rdram-memory.js';
 import { cvlodSource } from './source.js';
@@ -29,6 +29,11 @@ const HOUND = 0x20ce;
 /* the Tower of Sorcery's crystal and the Forest's giant skeleton (addresses.ts `ENEMY_TYPES`) */
 const CRYSTAL = 0x23e;
 const GIANT_SKELETON = 0x20e9;
+/* Foggy Lake's boss, drawn at a joint two children below its model (addresses.ts `ENEMY_BODY_JOINTS`) */
+const LAKE_BOSS = 0x20d8;
+/* made-up places for the boss's two joints */
+const JOINT_1 = 0x802f8000;
+const JOINT_2 = 0x802f8100;
 /* the crystal's state once the player nears it: alive, not active (TAS 93060 to 93180) */
 const ALIVE_ONLY = 0x01;
 /* the giant skeleton walking or hit: active (and damaged), not alive (TAS 18060 to 18540) */
@@ -99,6 +104,20 @@ describe("Legacy of Darkness's enemy list", () => {
         ['the giant skeleton hit', { state: ACTIVE_DAMAGED, type: GIANT_SKELETON }, []],
     ] as const)('labels %s as the screen showed it, and only with the alive bit', (_, entry, labels) => {
         expect(poll(consoleWith([entry]))?.enemies?.map(e => e.label)).toEqual(labels);
+    });
+
+    it("draws Foggy Lake's boss at its body joint, not its model's root, and refuses a broken joint chain", () => {
+        const c = consoleWith([{ state: ALIVE, type: LAKE_BOSS, at: [85, -20, -90] }]);
+        c.write(MODEL + MN.child, 4, JOINT_1);
+        c.write(JOINT_1 + MN.child, 4, JOINT_2);
+        c.writeFloat(JOINT_1 + MN.translation, 1);
+        c.writeFloat(JOINT_2 + MN.translation, 84);
+        c.writeFloat(JOINT_2 + MN.translation + 4, 35);
+        c.writeFloat(JOINT_2 + MN.translation + 8, -72);
+        expect(poll(c)?.enemies).toEqual([{ id: `enemy-0x${ACTOR.toString(16)}`, label: 'Boss', x: 84, y: 35, z: -72, roomId: 0x02 }]);
+        expect(poll(consoleWith([{ state: DEAD, type: LAKE_BOSS }]))?.enemies).toEqual([]);
+        c.write(JOINT_1 + MN.child, 4, 0);
+        expect(() => poll(c)).toThrow(/enemy joint 0x0 is outside RAM/);
     });
 
     it('sends an empty list when the room has none, and none while the next room loads', () => {
@@ -224,6 +243,11 @@ const SEEN: ReadonlyArray<readonly [string, string, readonly [number, number]]> 
     ['018000', 'Giant skeleton', [165, 215]],
     ['019000', 'Giant skeleton', [185, 134]],
     ['019400', 'Giant skeleton', [170, 223]],
+    /* the middle of its trunk at the joint's height */
+    ['006410', 'Boss', [161, 162]],
+    ['006425', 'Boss', [166, 159]],
+    ['006470', 'Boss', [168, 162]],
+    ['006550', 'Boss', [163, 150]],
 ];
 /* how far, in screen pixels, a mark may land from where the creature stood */
 const MARK_SLACK = 12;
@@ -233,6 +257,8 @@ const MARK_SLACK = 12;
  * the room's alive enemies, on camera or not (60000, 63000 and 81000 have none on screen).
  */
 const TAS_DOTS: ReadonlyArray<readonly [string, readonly string[]]> = [
+    ['006410', ['Boss']],
+    ['006505', ['Boss']],
     ['007517', Array<string>(4).fill('Enemy')],
     ['018000', ['Giant skeleton']],
     ['022908', Array<string>(2).fill('Dragon')],
