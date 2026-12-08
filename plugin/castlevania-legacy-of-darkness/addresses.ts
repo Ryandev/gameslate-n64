@@ -121,7 +121,7 @@ export const ADDRESSES = {
      * - +0x11, Moon card: 1 at 23691, 2 at 23963. Used at 28012 (the menu showed the blue card,
      *   the clock 11:08) and 47274 (blue card, 06:20): both times the clock went to 18:00 (28518
      *   18:04, 48000 18:07).
-     * - +0x12, Winch lever: 1 at 24467 in the sack room, its "Winch Lever" text box at 24550; 0 at
+     * - +0x12, Winch Lever: 1 at 24467 in the sack room, its "Winch Lever" text box at 24550; 0 at
      *   27226, when the player used the winch.
      * - +0x04, Roast beef: 1 at 33928 in the Villa's garden, "Roast beef" on screen at 33988 and
      *   34048; held 1 in every play snapshot to 147000, 0 as the credits clear the game (149089).
@@ -155,7 +155,10 @@ export const ADDRESSES = {
      *   ×23, Left Tower Key ×24, Storeroom Key ×25, Garden Key ×26, Copper Key ×27, Chamber Key
      *   ×28, Execution Key ×29, Rose Garden key ×31, Thorn Key ×32, Clocktower Key C ×33, Art Tower
      *   Key 1 ×35, Wall Key ×38, Clocktower Key A ×40 (9268 to 10254, the cursor stopping on the
-     *   last). ×09 to ×12 and ×42 to ×44 were never listed: +0x09 to +0x0C and +0x2A to +0x2C name
+     *   last). `-items-older.pokes` set the ten bytes above (+0x04 to +0x29) each to its index:
+     *   Roast beef ×04, Sun card ×16, Moon card ×17, Winch Lever ×18, Deck Key ×30, Clocktower Key
+     *   D ×34, Art Tower Key 2 ×36, Control Room Key ×37, Clocktower Key E ×39, Clocktower Key B ×41
+     *   (9268 to 9642). In the first two runs ×09 to ×12 and ×42 to ×44 were never listed: +0x09 to +0x0C and +0x2A to +0x2C name
      *   nothing in the panel, and aren't read.
      */
     items: 0x801cab47,
@@ -204,7 +207,7 @@ export const ADDRESSES = {
      * layout is a lead from moisesPC/cvlod_extendedStageSelect's `save.h` (MIT: `event_flags[46]`
      * first, the character at +0xD4, which puts it here, `character` being 0x801CAB34). In TAS
      * 10360S each item a spawn entry placed (pins.ts) set the flag its entry names between the
-     * count's rise and the pickup's text box, and not before: 0x42 (Winch lever, 24467 to 24550),
+     * count's rise and the pickup's text box, and not before: 0x42 (Winch Lever, 24467 to 24550),
      * 0x60 (Roast beef, 33928 to 33988), 0x287 (Art Tower Key 2, 48034 to 48094), 0x288 (Control
      * Room Key, 74635 to 74695), 0x28A (Clocktower Key B, 101324 to 101451). Read as one u32 or
      * as bytes, only the high-bit-first order gives all five. The US ROM's spawn gate (code at

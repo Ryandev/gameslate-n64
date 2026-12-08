@@ -86,8 +86,8 @@ describe('Castlevania: Legacy of Darkness', () => {
     it.each([
         /* 23638: the first Sun card */
         [{ 'sun-card': 1 }, ['sun-card'], 'carrying Sun card ×1'],
-        /* 24467: both cards twice, and the Winch lever */
-        [{ 'sun-card': 2, 'moon-card': 2, 'winch-lever': 1 }, ['sun-card', 'moon-card', 'winch-lever'], 'carrying Sun card ×2, Moon card ×2, Winch lever ×1'],
+        /* 24467: both cards twice, and the Winch Lever */
+        [{ 'sun-card': 2, 'moon-card': 2, 'winch-lever': 1 }, ['sun-card', 'moon-card', 'winch-lever'], 'carrying Sun card ×2, Moon card ×2, Winch Lever ×1'],
         /* 48034: a Sun card left, the Roast beef, and Art Tower Key 2 */
         [{ 'roast-beef': 1, 'sun-card': 1, 'art-tower-key-2': 1 }, ['roast-beef', 'sun-card', 'art-tower-key-2'], 'carrying Roast beef ×1, Sun card ×1, Art Tower Key 2 ×1'],
         /* poked (2026-12-08): the item panel's Special1 ×01, Special2 ×02, Roast chicken ×04, Healing kit ×05, Purifying ×06 */
@@ -999,9 +999,9 @@ describe.runIf(HUD_POKED)('the HUD poke runs, against their snapshots', () => {
 
 /*
  * The item poke runs of 2026-12-08 (nothing from them is committed): CVLOD_ITEM_POKE_SNAPSHOTS=<the
- * two folders of TAS 10360S replayed in BizHawk 2.9.1 by `gameslate drive tas --poke-file`, resumed
+ * three folders of TAS 10360S replayed in BizHawk 2.9.1 by `gameslate drive tas --poke-file`, resumed
  * at 9000 on Forest of Silence with the recipe in each file's header from 9020, split by the path
- * delimiter, in this order: `verify/castlevania-legacy-of-darkness-items.pokes`, `-items-all.pokes`>.
+ * delimiter, in this order: `verify/castlevania-legacy-of-darkness-items.pokes`, `-items-all.pokes`, `-items-older.pokes`>.
  * These frames are poked on purpose: each row is the item panel's five rows on BizHawk's screenshot,
  * the name (as the panel writes it) and its ×N.
  */
@@ -1077,6 +1077,32 @@ const ITEM_POKE_RUNS: { snapshots: number; scrolled: boolean; seen: [frame: stri
                     ['Art Tower Key 1', 35],
                     ['Wall Key', 38],
                     ['Clocktower Key A', 40],
+                ],
+            ],
+        ],
+    },
+    {
+        snapshots: 45,
+        scrolled: true,
+        seen: [
+            [
+                '009268',
+                [
+                    ['Roast beef', 4],
+                    ['Sun card', 16],
+                    ['Moon card', 17],
+                    ['Winch Lever', 18],
+                    ['Deck Key', 30],
+                ],
+            ],
+            [
+                '009574',
+                [
+                    ['Clocktower Key D', 34],
+                    ['Art Tower Key 2', 36],
+                    ['Control Room Key', 37],
+                    ['Clocktower Key E', 39],
+                    ['Clocktower Key B', 41],
                 ],
             ],
         ],

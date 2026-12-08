@@ -96,7 +96,7 @@ describe("Legacy of Darkness's item pins", () => {
     });
 
     it('files a named item that is no key under items', () => {
-        expect(itemPin(entry(0x0080, vars(0x42, 0x42, 0, 0x16)), 'x')).toMatchObject({ label: 'Winch lever', category: PIN_CATEGORIES.items });
+        expect(itemPin(entry(0x0080, vars(0x42, 0x42, 0, 0x16)), 'x')).toMatchObject({ label: 'Winch Lever', category: PIN_CATEGORIES.items });
     });
 
     it("labels a kind the TAS never took as an item with its kind, files it under unidentified, and says what the room's code decides", () => {
@@ -123,7 +123,7 @@ describe("Legacy of Darkness's item pins", () => {
     it('pins only the interactable entries gone once flagged, and refuses to pin another entry', () => {
         const entries = [entry(0x0080, vars(0x42, 0x42, 0, 0x16)), entry(0x0000, vars(0, 0x12, 0, 1)), entry(0x0080, vars(0, 0, 0, 8)), entry(0x0080, vars(0x42, 0, 0, 0), 0x1d9)];
         expect(entries.map(isItem)).toEqual([true, false, false, false]);
-        expect(itemPins(entries, 0x02).map(p => [p.id, p.label])).toEqual([['item-02-0', 'Winch lever']]);
+        expect(itemPins(entries, 0x02).map(p => [p.id, p.label])).toEqual([['item-02-0', 'Winch Lever']]);
         expect(() => itemPin(entry(0x0080, vars(0x42, 0x42, 0, 0), 0x1d9), 'x')).toThrow(/actor 0x1d9, flags 0x80\) is no item/);
     });
 

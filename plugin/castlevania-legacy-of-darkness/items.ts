@@ -19,12 +19,7 @@ export interface CvlodItem {
 const itemRow = (id: string, label: string, index: number): CvlodItem => ({ id, label, category: 'item', address: A.items + index });
 const keyRow = (id: string, label: string, index: number): CvlodItem => ({ id, label, category: 'key', address: A.items + index });
 
-/*
- * each row's evidence is under addresses.ts `items`; a label poked into the item panel is its text as
- * written, letter for letter; the older rows (Roast beef, the cards, the Winch lever, the keys the TAS
- * and the live run took) were named from pickups and no panel run has shown them yet (the text box
- * wrote "Winch Lever")
- */
+/* each row's evidence is under addresses.ts `items`; each label is the item panel's text as written, letter for letter */
 export const ITEMS: readonly CvlodItem[] = [
     itemRow('special-1', 'Special1', 0x00),
     itemRow('special-2', 'Special2', 0x01),
@@ -40,7 +35,7 @@ export const ITEMS: readonly CvlodItem[] = [
     itemRow('mandragora', 'Mandragora', 0x0f),
     itemRow('sun-card', 'Sun card', 0x10),
     itemRow('moon-card', 'Moon card', 0x11),
-    itemRow('winch-lever', 'Winch lever', 0x12),
+    itemRow('winch-lever', 'Winch Lever', 0x12),
     itemRow('oldreys-diary', 'Oldreys Diary', 0x13),
     itemRow('crest-half-a', 'Crest Half A', 0x14),
     itemRow('crest-half-b', 'Crest Half B', 0x15),

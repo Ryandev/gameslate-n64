@@ -1,0 +1,13 @@
+# Castlevania: Legacy of Darkness (US 1.0, ND4E.0), TASVideos 10360S on BizHawk 2.9.1, resumed at 9000 on Forest of Silence (map 0x02).
+# The counts named before from pickups, each set to its own index (the panel's xN, in decimal, gives the byte). Recipe from 9020:
+#   Start, wait 2s, A, wait 2s, then DPad D, wait 30f twelve times, then wait 1s
+9010:u8@0x801cab4b=4  +0x04
+9010:u8@0x801cab57=16  +0x10
+9010:u8@0x801cab58=17  +0x11
+9010:u8@0x801cab59=18  +0x12
+9010:u8@0x801cab65=30  +0x1E
+9010:u8@0x801cab69=34  +0x22
+9010:u8@0x801cab6b=36  +0x24
+9010:u8@0x801cab6c=37  +0x25
+9010:u8@0x801cab6e=39  +0x27
+9010:u8@0x801cab70=41  +0x29
