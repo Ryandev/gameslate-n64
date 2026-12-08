@@ -154,6 +154,7 @@ export const cvlodPack: GamePack = {
             { id: PIN_CATEGORIES.keys, label: 'Keys', shownByDefault: true, icon: 'key' },
             { id: PIN_CATEGORIES.items, label: 'Items', shownByDefault: true, icon: 'item' },
             { id: PIN_CATEGORIES.unidentified, label: 'Unidentified', shownByDefault: true, icon: 'item' },
+            { id: PIN_CATEGORIES.exits, label: 'Exits', shownByDefault: true, icon: 'exit' },
         ],
     },
     describeState: state => {

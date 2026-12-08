@@ -3,6 +3,7 @@ import type { AssetExtractor } from '@gameslate/sdk/plugin';
 import { stageToLocation } from './map.js';
 import { locationOf, PLACES } from './places.js';
 import { dropPins, readDropRow } from './drops.js';
+import { exitPins, readZoneRow } from './exits.js';
 import { itemPins } from './pins.js';
 import { MAP_COUNT, readRoomTriangles, readSpawns } from './rooms.js';
 import { peekBuildId, readRom, type Rom } from '../rom.js';
@@ -10,7 +11,8 @@ import { peekBuildId, readRom, type Rom } from '../rom.js';
 /*
  * Legacy of Darkness's stage maps, built from the player's own US ROM on their PC: one location a
  * place the reader names (places.ts `locationOf`), with one layer for each map id in it. Story
- * scenes get none. Each layer pins the items its map's spawn lists place (pins.ts). Only the US
+ * scenes get none. Each layer pins the items its map's spawn lists place (pins.ts), what its
+ * breakables drop (drops.ts) and its ways out (exits.ts). Only the US
  * ROM: the tables' offsets are its code's (rooms.ts).
  */
 
@@ -75,7 +77,7 @@ export function cvlodExtractor(): AssetExtractor {
             const { drawings, location } = stageToLocation(
                 maps.map(map => {
                     const spawns = readSpawns(rom, map);
-                    const pins = [...itemPins(spawns, map), ...dropPins(spawns, index => readDropRow(rom, map, index), map)];
+                    const pins = [...itemPins(spawns, map), ...dropPins(spawns, index => readDropRow(rom, map, index), map), ...exitPins(spawns, index => readZoneRow(rom, map, index), map)];
                     return { map, triangles: readRoomTriangles(rom, map), pins };
                 }),
                 { id, name: placeName(id) },

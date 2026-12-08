@@ -23,35 +23,14 @@
     "villa": {
       "name": "Villa"
     },
-    "area-0x05": {
-      "name": "An area not named yet (map 0x05)"
+    "tunnel": {
+      "name": "Tunnel"
     },
-    "area-0x07": {
-      "name": "An area not named yet (map 0x07)"
+    "underground-waterway": {
+      "name": "Underground Waterway"
     },
-    "area-0x08": {
-      "name": "An area not named yet (map 0x08)"
-    },
-    "area-0x09": {
-      "name": "An area not named yet (map 0x09)"
-    },
-    "area-0x0a": {
-      "name": "An area not named yet (map 0x0a)"
-    },
-    "area-0x0b": {
-      "name": "An area not named yet (map 0x0b)"
-    },
-    "area-0x0c": {
-      "name": "An area not named yet (map 0x0c)"
-    },
-    "area-0x0d": {
-      "name": "An area not named yet (map 0x0d)"
-    },
-    "area-0x0e": {
-      "name": "An area not named yet (map 0x0e)"
-    },
-    "area-0x0f": {
-      "name": "An area not named yet (map 0x0f)"
+    "castle-center": {
+      "name": "Castle Center"
     },
     "foggy-lake": {
       "name": "Foggy Lake"

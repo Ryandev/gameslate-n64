@@ -384,8 +384,12 @@ describe('Castlevania: Legacy of Darkness', () => {
         [0x10, 'foggy-lake', 'Foggy Lake'],
         [0x2a, 'the-outer-wall', 'The Outer Wall'],
         [0x2e, 'castle-keep-final-battle', 'Castle Keep (final battle)'],
-        /* another character's stage the run never visited */
-        [0x09, 'area-0x09', 'An area not named yet (map 0x09)'],
+        /* another character's stage the run never visited, named by its title card's row (places.ts) */
+        [0x09, 'castle-center', 'Castle Center'],
+        /* another character's, named by the stage its zones join (places.ts) */
+        [0x0a, 'castle-center', 'Castle Center'],
+        /* zones join it to stages of two names: not named */
+        [0x13, 'area-0x13', 'An area not named yet (map 0x13)'],
         /* crossed for one dark frame, with no card */
         [0x19, 'area-0x19', 'An area not named yet (map 0x19)'],
         [0x2c, 'scene', 'A story scene'],
@@ -836,11 +840,12 @@ describe.runIf(PICKS)('the save runs, against their snapshots', () => {
         /* Reinhardt's, Carrie's and Henry's intros (7200: the name on screen) run in play on the scene map */
         for (const run of at.slice(1)) expect(run.get('007200')?.[1]).toMatchObject({ phase: 'cutscene', locationId: 'scene' });
         /*
-         * Cornell's run: in play from 3480, the camera passes through maps 0x09 to 0x0C with no HUD
-         * and the model still: a scene the game runs in play, which reads as play (README, Limitations).
+         * Cornell's run: in play from 3480, the camera passes through maps 0x09 to 0x0C (Castle
+         * Center) with no HUD and the model still: a scene the game runs in play, which reads as
+         * play (README, Limitations).
          */
         const cornell = [...(at[0] ?? new Map())].filter(([, [state]]) => state === GAMEPLAY).map(([, [, polled]]) => polled?.locationId);
-        expect(new Set(cornell)).toEqual(new Set(['area-0x09', 'area-0x0a', 'area-0x0b', 'area-0x0c']));
+        expect(new Set(cornell)).toEqual(new Set(['castle-center']));
     });
 });
 

@@ -159,7 +159,7 @@ describe("Legacy of Darkness's item pins", () => {
 
     it('declares its flag sets and pin categories, and every named kind is one of the items the pack reads or another pickup', () => {
         expect(cvlodPack.catalogue.flagSets).toEqual([EVENT_FLAGS_SET, SAVE_FLAGS_SET]);
-        expect(cvlodPack.catalogue.pinCategories?.map(c => c.id)).toEqual([PIN_CATEGORIES.keys, PIN_CATEGORIES.items, PIN_CATEGORIES.unidentified]);
+        expect(cvlodPack.catalogue.pinCategories?.map(c => c.id)).toEqual([PIN_CATEGORIES.keys, PIN_CATEGORIES.items, PIN_CATEGORIES.unidentified, PIN_CATEGORIES.exits]);
         const ids = [...cvlodPack.catalogue.items.map(i => i.id), ...OTHER_PICKUPS.map(p => p.id)];
         for (const id of ITEM_KINDS.values()) expect(ids).toContain(id);
     });
