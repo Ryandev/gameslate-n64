@@ -228,9 +228,18 @@ describe("Pokémon Stadium's battles", () => {
  * PKS_TAS_SNAPSHOTS=<`gameslate drive tas` folder of TASVideos' 5014S, interpreter + GLideN64>,
  * PKS_ATTRACT_SNAPSHOTS=<`gameslate drive attract <rom> 9000 --every 300 --watch
  * 0x800a5a88:4,0x80075668:4 --video angrylion` folder>.
+ * And RetroArch snapshots (mupen64plus-next): PKS_RA_TAS_SNAPSHOTS=<`gameslate drive tas <5014S .bk2>
+ * <rom> 2358,2400,3000,6000,9000,13500,26500,27500,45000,58000,62000,68000,74000 --retroarch <exe>
+ * --core <mupen64plus_next>` folder>, PKS_RA_ATTRACT_SNAPSHOTS=<`gameslate drive attract <rom> 12000
+ * --every 300 --retroarch <exe> --core <mupen64plus_next>` folder>, PKS_RA_TAS_LATE_SNAPSHOTS=<the
+ * same replay of a 5014S copy with its five frames of opposing C buttons (74663-74665, 75023-75024)
+ * released, which the RetroArch replay can't send, at 78000,84000,122000,124000,126000,130000,240000>.
  */
 const TAS = process.env.PKS_TAS_SNAPSHOTS;
 const ATTRACT = process.env.PKS_ATTRACT_SNAPSHOTS;
+const RA_TAS = process.env.PKS_RA_TAS_SNAPSHOTS;
+const RA_ATTRACT = process.env.PKS_RA_ATTRACT_SNAPSHOTS;
+const RA_LATE = process.env.PKS_RA_TAS_LATE_SNAPSHOTS;
 const snapshot = (dir: string, frame: number) =>
     rdramMemory(new Uint8Array(fs.readFileSync(path.join(dir, String(frame).padStart(6, '0'), 'rdram.bin'))), 'NPOE.0');
 
@@ -263,5 +272,112 @@ describe("Pokémon Stadium's battles in snapshots", () => {
             p2MaxHp: 146,
             p2Level: 50,
         });
+    });
+
+    /* In RetroArch 5014S's menu presses land elsewhere: from frame 900 it is in Battle Now (1P), not
+     * Gym Leader Castle, and plays one 3-on-3 battle against the COM to the end, every value below
+     * as the battle's HP boxes show it on screen.png at that frame */
+    it.runIf(RA_TAS)("reads 5014S's Battle Now in RetroArch: each side's HP falling, sent-out Pokémon, faints", () => {
+        const dir = RA_TAS ?? '';
+        const pollAt = (frame: number) => stadiumSource.createSession(snapshot(dir, frame))?.poll();
+        const mon = (species: number, hp: number, maxHp: number): Mon => ({ species, hp, maxHp, level: 50 });
+        /* team picking, then the overlay loaded while fragment62 sets the battle up (flag 0) */
+        expect(pollAt(2358)?.phase).toBe('menu');
+        expect(readBattle(snapshot(dir, 2400))).toEqual([null, null]);
+        const seen: [number, [Mon, Mon]][] = [
+            /* Squirtle against Oddish, full HP */
+            [3000, [mon(7, 124, 124), mon(43, 125, 125)]],
+            /* both hit */
+            [6000, [mon(7, 3, 124), mon(43, 93, 125)]],
+            /* Squirtle fainted (flag 2): Pikachu sent out */
+            [9000, [mon(25, 115, 115), mon(43, 60, 125)]],
+            /* Oddish fainted (flag 3): Cubone */
+            [13500, [mon(25, 52, 115), mon(104, 130, 130)]],
+            /* Sandshrew fainted, the last of player 1's three */
+            [26500, [mon(27, 0, 130), mon(104, 40, 130)]],
+        ];
+        for (const [frame, sides] of seen) {
+            const state = pollAt(frame);
+            expect([state?.phase, state?.locationId], String(frame)).toEqual(['in_stage', 'battle-now']);
+            expect(readBattle(snapshot(dir, frame)), String(frame)).toEqual(sides);
+        }
+        /* the results screen: the overlay freed */
+        expect(pollAt(27500)).toMatchObject({ phase: 'menu', locationId: 'battle-now', flags: { inBattle: false } });
+    });
+
+    /* then back through the menus into the Stadium (0x20), a cup's rental Pokémon picked by the
+     * castle run's presses, and a battle against a trainer whose Pokémon the HP boxes show by nickname */
+    it.runIf(RA_TAS)("reads 5014S's Stadium battle in RetroArch: the cup's menus, then each side as the HP boxes show it", () => {
+        const dir = RA_TAS ?? '';
+        const pollAt = (frame: number) => stadiumSource.createSession(snapshot(dir, frame))?.poll();
+        const mon = (species: number, hp: number, maxHp: number): Mon => ({ species, hp, maxHp, level: 50 });
+        /* entry selection: Ivysaur entered, Venusaur on show */
+        expect(pollAt(45000)).toMatchObject({ phase: 'menu', locationId: 'stadium', flags: { inBattle: false } });
+        const seen: [number, [Mon, Mon]][] = [
+            /* Ivysaur against Nidoran♂ (RAN-NIDO♂) */
+            [58000, [mon(2, 129, 141), mon(32, 118, 118)]],
+            [62000, [mon(2, 100, 141), mon(32, 88, 118)]],
+            /* Nidoran♂ fainted: Mankey (KEY-MAN) */
+            [68000, [mon(2, 68, 141), mon(56, 112, 112)]],
+            /* Ivysaur fainted: Charizard, against Ekans (KANS-E) */
+            [74000, [mon(6, 154, 154), mon(23, 107, 107)]],
+        ];
+        for (const [frame, sides] of seen) {
+            const state = pollAt(frame);
+            expect([state?.phase, state?.locationId], String(frame)).toEqual(['in_stage', 'stadium']);
+            expect(readBattle(snapshot(dir, frame)), String(frame)).toEqual(sides);
+        }
+    });
+
+    /* RetroArch's title demo plays a different battle from BizHawk's, and plays it out: the demo
+     * shows no HP boxes, but each drop of 21 is Substitute's cost, a quarter of 85 rounded down */
+    it.runIf(RA_ATTRACT)("reads the title demo's battle in RetroArch: Pidgey against Zubat, HP falling, the title throughout", () => {
+        const dir = RA_ATTRACT ?? '';
+        const pidgey = (hp: number): Mon => ({ species: 16, hp, maxHp: 85, level: 30 });
+        const zubat = (hp: number): Mon => ({ species: 41, hp, maxHp: 85, level: 30 });
+        expect(readBattle(snapshot(dir, 3300))).toBeNull();
+        const seen: [number, [Mon, Mon]][] = [
+            /* Pidgey on screen (4200) */
+            [3600, [pidgey(85), zubat(85)]],
+            /* Zubat hit by 18 */
+            [5400, [pidgey(85), zubat(67)]],
+            /* Pidgey's Substitute twice: its doll on screen at 6600 */
+            [6300, [pidgey(64), zubat(67)]],
+            [6600, [pidgey(43), zubat(67)]],
+        ];
+        for (const [frame, sides] of seen) {
+            const state = stadiumSource.createSession(snapshot(dir, frame))?.poll();
+            expect([state?.phase, state?.locationId, state?.flags], String(frame)).toEqual(['title', 'title', { inBattle: true }]);
+            expect(readBattle(snapshot(dir, frame)), String(frame)).toEqual(sides);
+        }
+        /* the demo over */
+        expect(readBattle(snapshot(dir, 7200))).toBeNull();
+    });
+
+    /* the cup's next battles: the side pointers name the last battle's Pokémon until fragment62 has set
+     * the next one up, and an opponent's HP can rise (Gastly's Dream Eater) */
+    it.runIf(RA_LATE)("reads 5014S's later Stadium battles in RetroArch: the next battle's sides, a switch, HP rising", () => {
+        const dir = RA_LATE ?? '';
+        const pollAt = (frame: number) => stadiumSource.createSession(snapshot(dir, frame))?.poll();
+        const mon = (species: number, hp: number, maxHp: number): Mon => ({ species, hp, maxHp, level: 50 });
+        /* between the first and second battles */
+        expect(pollAt(78000)).toMatchObject({ phase: 'menu', locationId: 'stadium', flags: { inBattle: false } });
+        const seen: [number, [Mon, Mon]][] = [
+            /* the second battle: Charmeleon against Bulbasaur (BULBACE) */
+            [84000, [mon(5, 141, 141), mon(1, 67, 117)]],
+            /* the third: Drowzee (DROW-ZEE), then the trainer switches it for Gastly (GAST-LY) */
+            [122000, [mon(5, 141, 141), mon(96, 36, 132)]],
+            [124000, [mon(5, 141, 141), mon(92, 102, 102)]],
+            [126000, [mon(5, 114, 141), mon(92, 52, 102)]],
+            /* Gastly's HP back up to 76, Charmeleon asleep at 65 */
+            [130000, [mon(5, 65, 141), mon(92, 76, 102)]],
+            /* the cup's Biker battle again after a loss: Venusaur, paralysed, against Nidoran♀ (RAN-NIDO♀) */
+            [240000, [mon(3, 15, 156), mon(29, 51, 127)]],
+        ];
+        for (const [frame, sides] of seen) {
+            const state = pollAt(frame);
+            expect([state?.phase, state?.locationId], String(frame)).toEqual(['in_stage', 'stadium']);
+            expect(readBattle(snapshot(dir, frame)), String(frame)).toEqual(sides);
+        }
     });
 });
