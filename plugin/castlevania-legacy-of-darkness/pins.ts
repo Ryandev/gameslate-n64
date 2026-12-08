@@ -83,16 +83,22 @@ export const ITEM_KINDS: ReadonlyMap<number, string> = new Map([
     [0x1b, 'gold-500'],
     [0x1c, 'gold-300'],
     [0x1d, 'gold-100'],
+    /* the live run's Deck Key (Foggy Lake, map 0x10): the breakable whose row sets flag 0x27C (drops.ts) */
+    [0x25, 'deck-key'],
+    /* 105493 and 107145, maps 0x28 and 0x29: from breakables (drops.ts) */
+    [0x29, 'clocktower-key-d'],
     [0x2a, 'art-tower-key-1'],
     /* 48034, map 0x25 */
     [0x2b, 'art-tower-key-2'],
     /* 74635, map 0x22 */
     [0x2c, 'control-room-key'],
+    [0x2e, 'clocktower-key-e'],
     /* 101324, map 0x17 */
     [0x30, 'clocktower-key-b'],
 ]);
 
-const PICKUPS = [...ITEMS, ...OTHER_PICKUPS];
+/** Every pickup a kind can name: the item panel's rows and the rest. */
+export const PICKUPS = [...ITEMS, ...OTHER_PICKUPS];
 
 const hex = (n: number) => `0x${n.toString(16)}`;
 
@@ -123,24 +129,24 @@ export function gateOf(flags: number): Condition | undefined {
     return hidden.length === 1 ? hidden[0] : { any: hidden };
 }
 
-/* hidden where the gate refuses it, and, behind 0x20, until its flag is set; undefined when never */
-function hiddenWhenOf(e: SpawnEntry): Condition | undefined {
-    const gate = gateOf(e.flags);
+/** Hidden where the gate refuses the entry, behind 0x20 until its flag is set, and when `also` is met; undefined when never. */
+export function hiddenWhenOf(e: SpawnEntry, also?: Condition): Condition | undefined {
     const beforeFlag: Condition | undefined = e.flags & AFTER_FLAG ? { not: eventFlagBit(e.variables[0]) } : undefined;
-    if (gate && beforeFlag) return { any: [gate, beforeFlag] };
-    return gate ?? beforeFlag;
+    const hidden = [gateOf(e.flags), beforeFlag, also].filter((c): c is Condition => c !== undefined);
+    if (hidden.length <= 1) return hidden[0];
+    return { any: hidden };
 }
 
-/* what the pin can't show: gates the room's code or a count decides */
-function notesOf(e: SpawnEntry): string[] {
+/** What the pin can't show: gates the room's code or a count decides. */
+export function notesOf(e: SpawnEntry): string[] {
     return [
         ...(e.flags & ROOM_CODE_DECIDES ? ['The room decides when it appears.'] : []),
         ...(e.flags & COUNT_DECIDES ? ['It appears only after something in the room has happened enough times.'] : []),
     ];
 }
 
-/* the pin's category: keys and other items; a kind the table lacks is neither */
-function categoryOf(known: { category: string } | undefined): Pick<MapLandmark, 'category'> {
+/** The pin's category: keys and other items; a kind the table lacks is neither. */
+export function categoryOf(known: { category: string } | undefined): Pick<MapLandmark, 'category'> {
     if (!known) return { category: PIN_CATEGORIES.unidentified };
     return known.category === 'key' ? { category: PIN_CATEGORIES.keys } : { category: PIN_CATEGORIES.items };
 }

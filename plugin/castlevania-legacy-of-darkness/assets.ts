@@ -2,6 +2,7 @@ import type { AssetList, AssetOutput, InputFile } from '@gameslate/sdk';
 import type { AssetExtractor } from '@gameslate/sdk/plugin';
 import { stageToLocation } from './map.js';
 import { locationOf, PLACES } from './places.js';
+import { dropPins, readDropRow } from './drops.js';
 import { itemPins } from './pins.js';
 import { MAP_COUNT, readRoomTriangles, readSpawns } from './rooms.js';
 import { peekBuildId, readRom, type Rom } from '../rom.js';
@@ -72,7 +73,11 @@ export function cvlodExtractor(): AssetExtractor {
             if (!maps) throw new Error(`Legacy of Darkness has no stage map ${id}`);
             const rom = romOf(inputs);
             const { drawings, location } = stageToLocation(
-                maps.map(map => ({ map, triangles: readRoomTriangles(rom, map), pins: itemPins(readSpawns(rom, map), map) })),
+                maps.map(map => {
+                    const spawns = readSpawns(rom, map);
+                    const pins = [...itemPins(spawns, map), ...dropPins(spawns, index => readDropRow(rom, map, index), map)];
+                    return { map, triangles: readRoomTriangles(rom, map), pins };
+                }),
                 { id, name: placeName(id) },
             );
             return [...drawings.map(({ id: layer, drawing }): AssetOutput => ({ kind: 'floorplan', id: layer, drawing })), { kind: 'location', id, location }];

@@ -73,6 +73,15 @@ had no network pad, so its presses went nowhere). Instead:
    boss camera hides the move, and a large step can push him out of shot, so the RAM is the
    evidence and the screen only a sanity check. A run that fails with curl's error 23 while
    "installing" BizHawk hit a passing I/O error on `/mnt/c`: check the folder lists, then rerun.
+   For what breakables or chests drop, find the drop from the runtime side first: in a
+   snapshot just before a known drop, find the live breakable objects (their id and update
+   pointer), dump the structs they point to, then search RAM for the row of values you see
+   there (two known drops in one room pin the stride). The match leads to the table, and a
+   search for words pointing at it leads to the code that indexes it (LoD: a per-map pointer
+   table, rows in the map's overlay, indexed by the entry's fourth variable, 2026-12-08). Then
+   poke the table's row, not the live object's copy: the break code re-read the row. In a zsh
+   heredoc write `${kind}:hold`, not `$kind:hold`: zsh reads `:h` as a path modifier and the
+   pokes line came out `=.old`.
    Before counting on attract demos, check the decomp for what starts the demo state: Conker's
    never does, so its idle run sat on the file menu. A blind new-game recipe instead (the empty
    GAME 1 file, then no input; `verify/conkers-bad-fur-day-new-game.steps`) plays the game's own

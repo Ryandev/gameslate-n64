@@ -154,10 +154,10 @@ export function readMapOverlay(rom: Rom, map: number): Uint8Array {
 /** A map's room file: its display lists, as segment 6 holds them. */
 export const readRoomFile = (rom: Rom, map: number): Uint8Array => readNiFile(rom, map + ROOM_FILE_OFFSET);
 
-const viewOf = (b: Uint8Array) => new DataView(b.buffer, b.byteOffset, b.byteLength);
+export const viewOf = (b: Uint8Array) => new DataView(b.buffer, b.byteOffset, b.byteLength);
 
-/* an overlay address as an offset into the overlay */
-function overlayOffset(overlay: Uint8Array, pointer: number, bytes: number, what: string): number {
+/** An overlay address as an offset into the overlay. */
+export function overlayOffset(overlay: Uint8Array, pointer: number, bytes: number, what: string): number {
     const at = pointer - OVERLAY_VRAM;
     if (at < 0 || at + bytes > overlay.length) throw new Error(`${what} is ${hex(pointer)}, outside the map's overlay`);
     return at;
