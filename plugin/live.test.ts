@@ -82,5 +82,5 @@ it('builds, passes the core checks, and reads a race in the sandbox', async () =
     const noMapPanel = plugin.live.packs.filter(p => p.panels?.map === false).map(p => p.id);
     const puzzles = plugin.live.packs.filter(p => readmeMaps.get(p.id) === 'puzzle_panel').map(p => p.id);
     expect(noMapPanel).toEqual(puzzles);
-    expect(noMapPanel).toEqual(['dr-mario-64', 'pokemon-puzzle-league']);
+    expect(noMapPanel).toEqual(['dr-mario-64', 'pokemon-puzzle-league', 'pokemon-stadium']);
 }, BUILD_AND_SANDBOX_TIMEOUT_MS);

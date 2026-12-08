@@ -44,6 +44,8 @@ export const stadiumPack: GamePack = {
     id: GAME_ID,
     title: 'Pokémon Stadium',
     world: { unitsPerMeter: 1 },
+    /* battles happen on one fixed arena: no space a map would help with (README, Map) */
+    panels: { map: false },
     catalogue: {
         items: [],
         counters: SIDE_PREFIXES.flatMap(p => [

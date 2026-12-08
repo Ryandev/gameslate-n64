@@ -6,7 +6,7 @@ builds:
     label: US N64 ROM (sha1 ed7bef5a…)
     verification: tas_verified
 map:
-  status: open
+  status: puzzle_panel
   assetSource: none
   geometry: none
   layers: none
@@ -64,7 +64,7 @@ apart from its battles; and in a battle, each side's Pokémon out now: species, 
 
 ## Map
 
-- **Not drawn (`open`)**: no position is read. Battles are fought on one arena, two Pokémon facing each other, where a map adds little; GB Tower's Game Boy games have a walkable overworld, but the emulated Game Boy's RAM isn't located, so it is unmapped too.
+- **No map panel (`puzzle_panel`)**: Ryan decided on 2026-12-08 that the game has no map panel. Every battle is fought on one fixed arena, two Pokémon facing each other, so a map wouldn't help the player; GB Tower's Game Boy overworld isn't mapped. The pack declares `panels: { map: false }` and the app leaves the map panel out. No position is read.
 
 ## Vitals, Inventory, Missions & Reference
 
@@ -80,7 +80,6 @@ apart from its battles; and in a battle, each side's Pokémon out now: species, 
 
 - **Not shown:** the rest of each side's team, moves, status and the turn: the decomp leaves the party struct's other fields and the battle's own state (fragment62's `unk_D_84390010`) unnamed. The RetroArch replays show status (asleep, paralysed) in the HP box and moves in the battle text: their snapshots (below) are where to look for them.
 - **Not shown:** progress: badges, cup clears and the Hall of Fame. Checked 2026-12-07 at the decomp's newest commit (6995f32): the save code (`26820.c`) and Gym Leader Castle's clear (fragment40) handle them only through unnamed `unk_` fields, so nothing names a badge or a cup.
-- **Not shown:** no map yet (`open`): no position is read, in a battle or in GB Tower's Game Boy games.
 - **Can be wrong:** while HP drains after a hit, the HP box on screen runs a few frames behind the read: three frames of one hit read 108, 63 and 17 HP while the box showed 111, 66 and 20 (the HUD counts down to the party struct's value, which falls first). Both settle on the same number (3/124 there).
 - **Can be wrong:** Gym Leader Castle's battles were read only frozen at their start (BizHawk 2.9.1 stalls in every battle; RetroArch plays them, but its 5014S replay never reached the castle). Battles seen through to the end, in RetroArch (below): Battle Now, four Stadium battles (a fifth to the movie's end) and the title demo.
 - **Can be wrong:** confirmed against a TAS replay only (`tas_verified`), not live; a live run on the PC makes it `live_route`. Modes seen with a battle: Battle Now, the Stadium and the title demo (RetroArch), Gym Leader Castle (BizHawk, frozen at its start); Free Battle, VS Mewtwo and Event Battle not yet.
