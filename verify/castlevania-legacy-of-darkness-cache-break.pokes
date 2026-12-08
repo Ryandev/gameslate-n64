@@ -1,6 +1,6 @@
 # Castlevania: LoD (US 1.0), TAS 10360S on BizHawk 2.9.1, resumed at 24081 on Castle Wall (map 0x02), Cornell on Normal.
-# Actor 0x1DA (spawn entry 0x802E82CC, flags 0x300, at (41, 234, 19), row 0 of the map's rows at 0x80191A44: five of
-# kind 3, event flag 0x4A) is live at 0x80323EAC, its data at 0x8038A570 (hit points, s16 at +0x24, read 3) and its
+# Actor 0x1DA (spawn entry 0x802E82CC, flags 0x300, at (41, 234, 19), row 0 of the map's rows at 0x80191A44,
+# event flag 0x4A) is live at 0x80323EAC, its data at 0x8038A570 (hit points, the s16 at +0x24, poked to 1) and its
 # collision record at 0x800F4CA8 (the word at +0x4C is 0 until something hits it; its loop at 0x80162E4C counts a hit
 # down from the hit points and, at 0, sets the row's flag and makes the row's items). The player's source position
 # (+0x1C of the struct 0x801CAC24 points to, 0x8034827C at 24081) held beside it so the camera follows him there,
@@ -11,5 +11,5 @@
 24092:f32@0x8034827c=55  release x
 24092:f32@0x80348280=240  release y
 24092:f32@0x80348284=30  release z
-24100:u16@0x8038a594=1  hit points 3 to 1
+24100:u16@0x8038a594=1  hit points to 1
 24100:u32@0x800f4cf4=0x800f4f18  a hit

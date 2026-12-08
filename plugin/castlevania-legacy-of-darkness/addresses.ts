@@ -377,8 +377,9 @@ export const ENEMY_ACTOR = {
  *   fourth variable 0x100), at its pelvis as it lies across the hatch: 3360, 3370, 3380 (state 0x0B,
  *   alive, active and hit, the lock-on reticle on it; an unpoked window resumed at 3045, 2026-12-08).
  *   It reads 2 as it climbs (3180 to 3350, its model rising from y 72 to 110) and again as it sinks
- *   (3410), so the dot shows only while it fights. Castle Wall's four (fourth variable 0x40) stay at
- *   0 (dormant, under the floor) through the TAS and every poke run (README, Limitations).
+ *   (3410), so the dot shows only while it fights. Castle Wall's four (fourth variable 0x40) never
+ *   have the alive bit, in the TAS or any poke run: 0x1000 on the room's first visit (20320, and the
+ *   night run to 24450), 0 (dormant, under the floor) on the second (README, Limitations).
  * The other ids the list held weren't seen alive on screen in three frames, so they aren't shown
  * (README, Limitations): 0x20AA (bats or flying heads: the model's root doesn't move as the bat flies, (83, 90, 21)
  * through 24425 to 24575 while it dives at the player, and its child joints (MODEL_NODE.translation)

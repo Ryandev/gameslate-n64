@@ -336,4 +336,10 @@ describe.runIf(ENEMY_SNAPSHOTS)("the TAS's enemy windows", () => {
             expect(near.length, `${frame} ${label}: ${JSON.stringify(marks)}`).toBe(1);
         }
     });
+
+    /* the hold's skeleton reads 2 while it climbs out of the hatch and as it sinks back (addresses.ts `ENEMY_TYPES`) */
+    it.each(['003180', '003350', '003410'])('draws no skeleton at %s, as it rises or sinks', frame => {
+        const enemies = cvlodSource.createSession(rdramMemory(ramIn(ENEMY_SNAPSHOTS ?? '', frame), 'ND4E.0'))?.poll()?.enemies ?? [];
+        expect(enemies.filter(e => e.label === 'Skeleton')).toEqual([]);
+    });
 });

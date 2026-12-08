@@ -1,5 +1,5 @@
 # Castlevania: LoD (US 1.0), TAS 10360S on BizHawk 2.9.1, resumed at 22668 (map 0x01, the stage byte already on
 # Castle Wall's 0x02, hour 9), before Castle Wall reloads with its four skeletons (actor 0x20E4, dormant at state 0 by day).
-# The first night run (skeletons-night.pokes) stopped at the courtyard door ("Sunlight releases the seal"), so this
+# The first night run (skeletons-night.pokes) stopped at the courtyard door, whose message said it opens only by day, so this
 # one starts past it. The hour held at 20 (night) from before the room loads.
 22670:u16@0x801cab20=20:hold  night, before Castle Wall reloads
