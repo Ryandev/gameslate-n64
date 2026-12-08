@@ -68,6 +68,17 @@ export const ADDRESSES = {
      *   45000: y 710 on top of The Outer Wall; 70775: y 760 in the Tower of Science). The other
      *   rooms place most of their floors at run time (README, Known Gaps).
      * A new model is made for each room: the pointer changed at every room change.
+     * Poked (2026-12-08, TAS 10360S resumed at 6805 on Foggy Lake, standing still; `verify/
+     * castlevania-legacy-of-darkness-position-*.pokes`): the model's x written to 300 read 236.4
+     * again by 6835, so the game rewrites it each frame. Its source is the f32 x, y, z at +0x1C of
+     * the struct the next word (0x801CAC24) points to: it equalled the model's position in 164 of
+     * the 183 play snapshots (not in the final arena, the ending, two knock-backs a frame behind,
+     * nor a room's first frame), and its x written to 300 moved the model to 300 at 6835 and he
+     * went on from there (305 at 6925, against 244 unpoked). The same write on Forest of Silence
+     * (24450, x + 60) moved the view with him (he dropped out of shot by 24480; Foggy Lake's frames
+     * show the boss camera). The model is what the game draws him from, so the map reads it; in the
+     * final arena and the ending the two differ, and which one the screen follows there isn't
+     * checked.
      */
     playerModel: 0x801cac20,
     /*

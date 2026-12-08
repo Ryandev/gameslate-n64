@@ -7,7 +7,7 @@ import { cvlodExtractor, MAPS_WITHOUT_FLOORS, stagesWithMaps } from './assets.js
 import { IDENTITY, listTriangles, transform, type Triangle } from './dlist.js';
 import { bandOf, floorsOf, HEADING_OFFSET_DEG, HEADING_SIGN, layerId, normalY, project, stageToLocation, VIEW } from './map.js';
 import { rdramMemory } from '../rdram-memory.js';
-import { gridLists, MAP_COUNT, OVERLAY_VRAM, PIECE_ACTORS, pieceIndex, pieceMatrix, readMapOverlay, readRoomTriangles, readSpawns, type SpawnEntry } from './rooms.js';
+import { FIXED_PIECE_ACTORS, gridLists, MAP_COUNT, OVERLAY_VRAM, PIECE_ACTORS, pieceIndex, pieceMatrix, readMapOverlay, readRoomTriangles, readSpawns, type SpawnEntry } from './rooms.js';
 import { cvlodSource } from './source.js';
 import { readRom } from '../rom.js';
 import type { Vec3 } from '../topdown.js';
@@ -155,12 +155,14 @@ function overlay(): Writer {
     o.floats(GRID_HEADER + 16, -500, 0, 500, 500, 2500, 500);
     /* the room lists' table: one list, then the piece table */
     o.words(ROOM_LISTS, V + 0x1a0);
-    /* piece table: entry 0 unused, entry 1 the piece */
+    /* piece table: entry 0 unused, entry 1 the piece, entry 12 the one actor 0x225 draws */
     o.words(PIECES, 0x06000300, 0, 0, 0x06000300, 0, 0);
-    /* list one: a piece actor 0x1B6, yaw a quarter turn, piece 1 at (50, 10, -20), then an enemy */
+    o.words(PIECES + 12 * 12, 0x06000300, 0, 0);
+    /* list one: a piece actor 0x1B6, yaw a quarter turn, piece 1 at (50, 10, -20), an enemy, then actor 0x225 (its fourth variable not a piece) */
     spawn(o, LIST_ONE, 0, [50, 10, -20], 0x1b6, [0, 0, 0x4000, 0x0c01]);
     spawn(o, LIST_ONE + 0x20, 0, [5, 0, 5], 0x2018, [0, 7, 5, 6]);
-    spawn(o, LIST_ONE + 0x40, 0x8000, [0, 0, 0], 0xffff, []);
+    spawn(o, LIST_ONE + 0x40, 0, [-100, 5, 30], 0x225, [0, 0, 0, 3]);
+    spawn(o, LIST_ONE + 0x60, 0x8000, [0, 0, 0], 0xffff, []);
     /* list two: empty */
     o.halves(0x180, 0x8000);
     /* the room's list: an item (Art Tower Key 2's kind), gone once flag 0x287 is set, Cornell's only */
@@ -228,18 +230,24 @@ describe('a Legacy of Darkness room from a ROM', () => {
         expect(readSpawns(rom, 0).map(e => [e.flags, e.actor, e.position, e.address])).toEqual([
             [0, 0x1b6, [50, 10, -20], V + LIST_ONE],
             [0, 0x2018, [5, 0, 5], V + LIST_ONE + 0x20],
+            [0, 0x225, [-100, 5, 30], V + LIST_ONE + 0x40],
             [0x2080, 0x0027, [1, 2, 3], V + 0x1a0],
         ]);
     });
 
-    it("unpacks the compressed room file and draws the grid's lists, then each piece at a tenth, turned by its yaw, at its position", () => {
-        /* the piece: (0,0,0) (0,0,1000) (1000,0,1000) at a tenth, turned a quarter and moved */
+    it("unpacks the compressed room file and draws the grid's lists, then each piece at a tenth, turned by its yaw, at its position, and actor 0x225's entry 12", () => {
+        /* the piece: (0,0,0) (0,0,1000) (1000,0,1000) at a tenth, turned a quarter and moved; 0x225's the same, unturned */
         expect(readRoomTriangles(rom, 0).map(round)).toEqual([
             ...GRID_LIST,
             [
                 [50, 10, -20],
                 [150, 10, -20],
                 [150, 10, -120],
+            ],
+            [
+                [-100, 5, 30],
+                [-100, 5, 130],
+                [0, 5, 130],
             ],
         ]);
     });
@@ -359,7 +367,7 @@ describe("Legacy of Darkness's asset extractor", () => {
         const location = outputs.find(o => o.kind === 'location');
         const landmarks = location?.kind === 'location' ? location.location.map?.layers[0]?.landmarks : undefined;
         expect(landmarks?.map(l => [l.id, l.label, l.kind, l.world])).toEqual([
-            ['item-00-2', 'Art Tower Key 2', 'poi', [1, 2, 3]],
+            ['item-00-3', 'Art Tower Key 2', 'poi', [1, 2, 3]],
             [`${layerId('forest-of-silence', 0)}.corner-0`, 'Map corner', 'calibration', expect.any(Array)],
             [`${layerId('forest-of-silence', 0)}.corner-1`, 'Map corner', 'calibration', expect.any(Array)],
         ]);
@@ -412,7 +420,7 @@ const PIECE_INDEX_MAX = 63;
 const PIECE_HIGH_BYTES_SEEN = [0x04, 0x08, 0x09, 0x0b, 0x0c, 0x0d, 0x18, 0x19, 0x1c];
 
 type Exception = readonly [frame: string, locationId: string, map: number, why: string];
-const BOAT = 'moving: Foggy Lake’s boat (actor 0x225)';
+const BOAT = 'moving: Foggy Lake’s boat, a node beside him that no spawn entry places (RAM)';
 const EXECUTION = 'moving: a platform (actor 0x1CA)';
 const SORCERY = 'moving: a platform (actor 0x238)';
 const LIFT = 'moving: a lift';
@@ -423,14 +431,6 @@ const NOTHING_BUILT = 'no node the game built that frame drew under him either (
  */
 const NOT_OVER_A_FLOOR: readonly Exception[] = [
     ['006000', 'foggy-lake', 0x12, BOAT],
-    ['006410', 'foggy-lake', 0x12, BOAT],
-    ['006505', 'foggy-lake', 0x12, BOAT],
-    ['006565', 'foggy-lake', 0x12, BOAT],
-    ['006745', 'foggy-lake', 0x12, BOAT],
-    ['006805', 'foggy-lake', 0x12, BOAT],
-    ['006865', 'foggy-lake', 0x12, BOAT],
-    ['006925', 'foggy-lake', 0x12, BOAT],
-    ['006985', 'foggy-lake', 0x12, BOAT],
     ['039000', 'villa', 0x06, NOTHING_BUILT],
     ['084000', 'tower-of-execution', 0x1e, EXECUTION],
     ['085061', 'tower-of-execution', 0x20, 'moving: a node no spawn entry places'],
@@ -493,6 +493,9 @@ describe.runIf(ROM_PATH)('a Legacy of Darkness US ROM', () => {
         expect([...new Set(pieces.map(e => e.flags))].sort((a, b) => a - b)).toEqual(PIECE_FLAGS_SEEN);
         expect(Math.max(...pieces.map(pieceIndex))).toBe(PIECE_INDEX_MAX);
         expect([...new Set(pieces.map(e => e.variables[3] >> 8))].sort((a, b) => a - b)).toEqual(PIECE_HIGH_BYTES_SEEN);
+        /* actor 0x225's entry 12 was seen only on Foggy Lake's map 0x12, unturned, flags 0 */
+        const fixed = Array.from({ length: MAP_COUNT }, (_, map) => readSpawns(rom, map).filter(e => FIXED_PIECE_ACTORS.has(e.actor)).map(e => [map, e.flags, e.variables[1], e.variables[2]]));
+        expect(fixed.flat()).toEqual(Array.from({ length: 5 }, () => [0x12, 0, 0, 0]));
     });
 
     it.runIf(SNAPSHOTS)('puts every play snapshot on its room, on or over a drawn floor bar the frames named, with the heading he walks', () => {
@@ -557,7 +560,7 @@ describe.runIf(ROM_PATH)('a Legacy of Darkness US ROM', () => {
         expect(undrawn).toEqual(['118025', '120000', '123000', '126000']);
         /* in a stage with no position: a room change, the next map's id set while the old room is drawn (source.ts) */
         expect(changingRoom).toHaveLength(41);
-        expect([standing.length, above.length]).toEqual([82, 55]);
+        expect([standing.length, above.length]).toEqual([88, 57]);
         expect(standing.length + above.length + below.length + notOver.length + undrawn.length).toBe(168);
 
         for (const [from = '', to = ''] of WALKS) {

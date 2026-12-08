@@ -1,0 +1,4 @@
+# Castlevania: LoD (US 1.0), TAS 10360S on BizHawk 2.9.1, resumed at 6805 on map 0x12, Cornell standing still at
+# x 236.4, y 30, z -11.9 (the game's 6805 and 6865 agree). The model at 0x802f1b98 (playerModel's pointer) has
+# x at +0x50: written once to 300 (64 units on). If the game draws him from it, he stays shifted at 6835.
+6805:f32@0x802f1be8=300  x +64

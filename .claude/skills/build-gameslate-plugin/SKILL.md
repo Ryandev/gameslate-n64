@@ -702,6 +702,14 @@ bundles; a package without a licence file fails the build) and copies the repo's
    F3DEX fifo 2.06" is F3DEX2, 32 vertex slots) before sizing the slots. The check then counts every play snapshot: on a
    floor, above one, below every one, or over none, with a named reason per frame (a boat, a
    lift), never a percentage: the "below" list catches a piece put at the wrong height.
+   To find which actors draw geometry, match nodes to spawn entries by position: a node whose
+   local position (LoD: +0x50) equals an entry's, to a hundredth, is that entry's, and its display
+   list, scale and turn say how it draws. Do it over every snapshot and group by actor before
+   writing a rule: Foggy Lake's "boat" turned out to be five fixed walkway nodes (actor 0x225,
+   piece 12 at each entry; 2026-12-08), while other actors' entries varied per map. Segment 6 is
+   the node's own asset file, not always the room file (the player's body uses it too), so check
+   the node's file word before reading its list from the room file; and a non-player node's
+   matrix slot can be all zero, so place it from its position and scale fields instead.
 
 ## 6. Tests
 

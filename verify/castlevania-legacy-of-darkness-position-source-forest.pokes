@@ -1,0 +1,5 @@
+# Castlevania: LoD (US 1.0), TAS 10360S on BizHawk 2.9.1, resumed at 24450 on Forest of Silence (map 0x02), Cornell at
+# x 89, y 112, z 24 by the Winch Lever, the camera behind him. The struct 0x801CAC24 points to (0x80348260) holds his
+# position at +0x1C, which the game copies to the model each frame (poked at 6805 on Foggy Lake: the model followed).
+# x written once to 149 (60 units on): his model, and so the map's point, should move with him on screen.
+24450:f32@0x8034827c=149  x +60

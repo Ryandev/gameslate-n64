@@ -24,6 +24,10 @@ import type { Rom } from '../rom.js';
  *   entry the low byte of the fourth variable names, at the entry's position, turned by the
  *   third variable (yaw) and, for 0x1B6 and 0x1B7, the second (pitch, applied before the yaw),
  *   at a tenth scale: the nodes the game built had exactly this matrix.
+ * - Actor 0x225 (Foggy Lake's walkway, map 0x12's five entries 80 apart) draws the piece table's
+ *   entry 12 the same way, whatever its variables: in every play snapshot that built them
+ *   (TAS 10360S, 6000 to 6410), each of the five had a node at its entry's position, a tenth
+ *   scale and no turn, drawing that entry's display list.
  */
 
 const NI_TABLE = 0xb1b88;
@@ -58,6 +62,8 @@ const POINTER_BYTES = 4;
 
 /** The actors that draw a piece of the room where they're placed. */
 export const PIECE_ACTORS: ReadonlySet<number> = new Set([0x1b3, 0x1b6, 0x1b7]);
+/** Actors that draw one fixed entry of the piece table where they're placed: actor, entry. */
+export const FIXED_PIECE_ACTORS: ReadonlyMap<number, number> = new Map([[0x225, 12]]);
 /* 0x1B3's second variable counts its pieces (0, 1, 2, ...): it turns by yaw alone */
 const YAW_ONLY_ACTOR = 0x1b3;
 /* a piece's vertices are in tenths of the world's units */
@@ -246,21 +252,24 @@ export const pieceIndex = (entry: SpawnEntry): number => entry.variables[3] & 0x
 /* every piece entry in the US ROM has flags 0; another value may gate it (a character, an event) */
 const PIECE_FLAGS = 0;
 
-/** The piece table entry's display list a piece actor draws. */
-function pieceList(overlay: Uint8Array, pieces: number, entry: SpawnEntry): number {
+/** The piece table entry's display list a piece actor draws, or undefined for an actor that draws none. */
+function pieceList(overlay: Uint8Array, pieces: number, entry: SpawnEntry): number | undefined {
+    const index = PIECE_ACTORS.has(entry.actor) ? pieceIndex(entry) : FIXED_PIECE_ACTORS.get(entry.actor);
+    if (index === undefined) return undefined;
     if (entry.flags !== PIECE_FLAGS) throw new Error(`piece actor ${hex(entry.actor)} at ${entry.position.join(', ')} has flags ${hex(entry.flags)}, not the ${PIECE_FLAGS} every US piece has`);
-    const index = pieceIndex(entry);
     return viewOf(overlay).getUint32(overlayOffset(overlay, pieces + index * PIECE_ENTRY_BYTES, PIECE_ENTRY_BYTES, `piece ${index}`));
 }
 
-/** Every triangle of map `map` that stays where it's put: the grid's lists and the placed pieces. */
+/** Every triangle of map `map` that stays where it's put: the grid's lists, the placed pieces and the fixed-piece actors. */
 export function readRoomTriangles(rom: Rom, map: number): Triangle[] {
     const overlay = readMapOverlay(rom, map);
     const file = readRoomFile(rom, map);
     const data = readMapData(rom, overlay, map);
     const out: Triangle[] = [];
     for (const list of gridLists(overlay)) append(out, listTriangles(file, list));
-    for (const entry of data.lists.flatMap(p => spawnList(overlay, p)))
-        if (PIECE_ACTORS.has(entry.actor)) append(out, listTriangles(file, pieceList(overlay, data.pieces, entry), pieceMatrix(entry)));
+    for (const entry of data.lists.flatMap(p => spawnList(overlay, p))) {
+        const list = pieceList(overlay, data.pieces, entry);
+        if (list !== undefined) append(out, listTriangles(file, list, pieceMatrix(entry)));
+    }
     return out;
 }

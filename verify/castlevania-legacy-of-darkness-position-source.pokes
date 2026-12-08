@@ -1,0 +1,4 @@
+# Castlevania: LoD (US 1.0), TAS 10360S on BizHawk 2.9.1, resumed at 6805 on map 0x12, Cornell standing still at
+# x 236.4, y 30, z -11.9. The model's x (0x802f1be8) written to 300 was back at 236.4 by 6835: the game rewrites it.
+# 0x8034738c holds the same (x, y, z) at 6805: x written once to 300 (64 units on).
+6805:f32@0x8034738c=300  x +64

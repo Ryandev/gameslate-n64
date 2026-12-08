@@ -65,6 +65,14 @@ had no network pad, so its presses went nowhere). Instead:
    (LoD's power-up at 2): poke the count below its cap in the same file. Read a tie-in table
    (here kind → item id) from RAM rather than assuming a constant offset: LoD's rows put the
    gold between the cards and the keys and the knife after the axe, so no offset fits.
+   To check a position the map reads, write it once (plain, not `:hold`) and read it 30 frames on:
+   if it's back, the game copies it from elsewhere every frame. Search the snapshot for the same
+   f32 (x, y) pair, then poke each candidate in a run of its own (about 20 s each): the source is
+   the one the model follows, and he goes on from there. LoD's model was a copy of +0x1C of the
+   struct 0x801CAC24 points to (2026-12-08). Resume where the normal camera is behind him: a
+   boss camera hides the move, and a large step can push him out of shot, so the RAM is the
+   evidence and the screen only a sanity check. A run that fails with curl's error 23 while
+   "installing" BizHawk hit a passing I/O error on `/mnt/c`: check the folder lists, then rerun.
    Before counting on attract demos, check the decomp for what starts the demo state: Conker's
    never does, so its idle run sat on the file menu. A blind new-game recipe instead (the empty
    GAME 1 file, then no input; `verify/conkers-bad-fur-day-new-game.steps`) plays the game's own
