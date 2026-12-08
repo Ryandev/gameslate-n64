@@ -229,11 +229,11 @@ describe("Pokémon Stadium's battles", () => {
  * PKS_ATTRACT_SNAPSHOTS=<`gameslate drive attract <rom> 9000 --every 300 --watch
  * 0x800a5a88:4,0x80075668:4 --video angrylion` folder>.
  * And RetroArch snapshots (mupen64plus-next): PKS_RA_TAS_SNAPSHOTS=<`gameslate drive tas <5014S .bk2>
- * <rom> 2358,2400,3000,6000,9000,13500,26500,27500,45000,58000,62000,68000,74000 --retroarch <exe>
+ * <rom> 2358,2400,3000,6000,7500,9000,13500,26500,27500,45000,58000,62000,68000,74000 --retroarch <exe>
  * --core <mupen64plus_next>` folder>, PKS_RA_ATTRACT_SNAPSHOTS=<`gameslate drive attract <rom> 12000
  * --every 300 --retroarch <exe> --core <mupen64plus_next>` folder>, PKS_RA_TAS_LATE_SNAPSHOTS=<the
  * same replay of a 5014S copy with its five frames of opposing C buttons (74663-74665, 75023-75024)
- * released, which the RetroArch replay can't send, at 78000,84000,122000,124000,126000,130000,240000>.
+ * released, which the RetroArch replay can't send, at 78000,83357,84000,122000,124000,126000,130000,217800,240000>.
  */
 const TAS = process.env.PKS_TAS_SNAPSHOTS;
 const ATTRACT = process.env.PKS_ATTRACT_SNAPSHOTS;
@@ -284,11 +284,16 @@ describe("Pokémon Stadium's battles in snapshots", () => {
         /* team picking, then the overlay loaded while fragment62 sets the battle up (flag 0) */
         expect(pollAt(2358)?.phase).toBe('menu');
         expect(readBattle(snapshot(dir, 2400))).toEqual([null, null]);
+        /* in the battle, with neither side's counters */
+        expect(pollAt(2400)).toMatchObject({ phase: 'in_stage', locationId: 'battle-now', flags: { inBattle: true } });
+        expect(pollAt(2400)?.counters).toEqual({});
         const seen: [number, [Mon, Mon]][] = [
             /* Squirtle against Oddish, full HP */
             [3000, [mon(7, 124, 124), mon(43, 125, 125)]],
             /* both hit */
             [6000, [mon(7, 3, 124), mon(43, 93, 125)]],
+            /* Squirtle fainted, still the side's Pokémon until the next is sent out */
+            [7500, [mon(7, 0, 124), mon(43, 60, 125)]],
             /* Squirtle fainted (flag 2): Pikachu sent out */
             [9000, [mon(25, 115, 115), mon(43, 60, 125)]],
             /* Oddish fainted (flag 3): Cubone */
@@ -306,7 +311,8 @@ describe("Pokémon Stadium's battles in snapshots", () => {
     });
 
     /* then back through the menus into the Stadium (0x20), a cup's rental Pokémon picked by the
-     * castle run's presses, and a battle against a trainer whose Pokémon the HP boxes show by nickname */
+     * castle run's presses, and a battle against a trainer whose Pokémon the HP boxes show by nickname
+ * (the species is checked against the Pokémon on screen) */
     it.runIf(RA_TAS)("reads 5014S's Stadium battle in RetroArch: the cup's menus, then each side as the HP boxes show it", () => {
         const dir = RA_TAS ?? '';
         const pollAt = (frame: number) => stadiumSource.createSession(snapshot(dir, frame))?.poll();
@@ -314,12 +320,12 @@ describe("Pokémon Stadium's battles in snapshots", () => {
         /* entry selection: Ivysaur entered, Venusaur on show */
         expect(pollAt(45000)).toMatchObject({ phase: 'menu', locationId: 'stadium', flags: { inBattle: false } });
         const seen: [number, [Mon, Mon]][] = [
-            /* Ivysaur against Nidoran♂ (RAN-NIDO♂) */
+            /* Ivysaur against Nidoran♂ */
             [58000, [mon(2, 129, 141), mon(32, 118, 118)]],
             [62000, [mon(2, 100, 141), mon(32, 88, 118)]],
-            /* Nidoran♂ fainted: Mankey (KEY-MAN) */
+            /* Nidoran♂ fainted: Mankey */
             [68000, [mon(2, 68, 141), mon(56, 112, 112)]],
-            /* Ivysaur fainted: Charizard, against Ekans (KANS-E) */
+            /* Ivysaur fainted: Charizard, against Ekans */
             [74000, [mon(6, 154, 154), mon(23, 107, 107)]],
         ];
         for (const [frame, sides] of seen) {
@@ -354,8 +360,11 @@ describe("Pokémon Stadium's battles in snapshots", () => {
         expect(readBattle(snapshot(dir, 7200))).toBeNull();
     });
 
-    /* the cup's next battles: the side pointers name the last battle's Pokémon until fragment62 has set
-     * the next one up, and an opponent's HP can rise (Gastly's Dream Eater) */
+    /* the cup's next battles. The decomp is why the read waits for fragment62's setup flag: func_8002B5C0
+     * clears the side pointers only when a mode sets up, so they could still name the last battle's
+     * Pokémon while the next loads. These snapshots don't show that (the pointers already named the new
+     * battle's Pokémon at 217800); they show the gate reading neither side at flag 0, then the new
+     * battle's own Pokémon from its first set-up frame. An opponent's HP can also rise (Gastly's drain). */
     it.runIf(RA_LATE)("reads 5014S's later Stadium battles in RetroArch: the next battle's sides, a switch, HP rising", () => {
         const dir = RA_LATE ?? '';
         const pollAt = (frame: number) => stadiumSource.createSession(snapshot(dir, frame))?.poll();
@@ -363,15 +372,16 @@ describe("Pokémon Stadium's battles in snapshots", () => {
         /* between the first and second battles */
         expect(pollAt(78000)).toMatchObject({ phase: 'menu', locationId: 'stadium', flags: { inBattle: false } });
         const seen: [number, [Mon, Mon]][] = [
-            /* the second battle: Charmeleon against Bulbasaur (BULBACE) */
+            /* the second battle, set up (flag 1): Charmeleon against Bulbasaur, both full */
+            [83357, [mon(5, 141, 141), mon(1, 117, 117)]],
             [84000, [mon(5, 141, 141), mon(1, 67, 117)]],
-            /* the third: Drowzee (DROW-ZEE), then the trainer switches it for Gastly (GAST-LY) */
+            /* the third: Drowzee, then the trainer switches it for Gastly */
             [122000, [mon(5, 141, 141), mon(96, 36, 132)]],
             [124000, [mon(5, 141, 141), mon(92, 102, 102)]],
             [126000, [mon(5, 114, 141), mon(92, 52, 102)]],
             /* Gastly's HP back up to 76, Charmeleon asleep at 65 */
             [130000, [mon(5, 65, 141), mon(92, 76, 102)]],
-            /* the cup's Biker battle again after a loss: Venusaur, paralysed, against Nidoran♀ (RAN-NIDO♀) */
+            /* after the fourth battle was lost, the cup's first trainer again: Venusaur, paralysed, against Nidoran♀ */
             [240000, [mon(3, 15, 156), mon(29, 51, 127)]],
         ];
         for (const [frame, sides] of seen) {
@@ -379,5 +389,7 @@ describe("Pokémon Stadium's battles in snapshots", () => {
             expect([state?.phase, state?.locationId], String(frame)).toEqual(['in_stage', 'stadium']);
             expect(readBattle(snapshot(dir, frame)), String(frame)).toEqual(sides);
         }
+        /* the rematch's overlay loaded, its setup flag still 0: neither side read */
+        expect(readBattle(snapshot(dir, 217800))).toEqual([null, null]);
     });
 });
