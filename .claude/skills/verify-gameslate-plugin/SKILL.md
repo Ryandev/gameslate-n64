@@ -39,6 +39,14 @@ had no network pad, so its presses went nowhere). Instead:
    screenshots, followed blind, checked from the snapshots afterwards, and adjusted between runs.
    Keep the save out of the repo; the recipe holds the menu path only
    (`docs/emulator-driving.md`, "Starting from a save"; SM64's file select, 2026-12-07).
+   To confirm an address rather than only read it, **poke and watch** (the maintainer, 2026-12-08):
+   `--poke <frame>:<u8|u16|u32|f32>@0x80xxxxxx=<value>[:hold]` or `--poke-file` on `drive tas` or
+   `drive attract` writes the value at that frame (`:hold` until the next poke of the field) and
+   snapshots just before and 30 and 120 frames on. Plan the pokes before the run, follow them
+   blind, read the screenshots after. A poke the screen shows is screen evidence; one it doesn't
+   show proves nothing either way (a HUD may redraw only on an event: poke just before one the
+   movie has). Poked snapshots file apart and carry `poked.json`; `drive find` and `codes` refuse
+   them without `--poked allow` (docs/emulator-driving.md, "Poke and watch").
    Before counting on attract demos, check the decomp for what starts the demo state: Conker's
    never does, so its idle run sat on the file menu. A blind new-game recipe instead (the empty
    GAME 1 file, then no input; `verify/conkers-bad-fur-day-new-game.steps`) plays the game's own
@@ -400,6 +408,14 @@ the start straight, so holding A long enough fetches an item to check the held-i
 ## 6. Record the result
 
 - In the README, list each verified build id with the date, the moments, and the emulator.
+- Keep the README's `### Feature checks` table (Feature | Checked by | Evidence | Test) in step,
+  one row per feature the pack shows. Checked by is one of: `PC` (a live run on the gaming PC),
+  `TAS` (a replay's snapshots against its screen), `TAS (poked)` (a value we wrote in a replay,
+  and the screen showed it), `attract` (attract demos, or a shared save through a blind boot
+  recipe), `not checked` (unit tests or a ROM census only: say which in Evidence). Under it, a
+  "What a PC run would settle" list: each unchecked feature, how to make it show, and what to
+  compare. The maintainer asked for these, 2026-12-08: all verification is manual, so the table
+  is where a reader sees what was really checked.
 - A failure is a finding about the offsets, never about the expectation. Don't loosen
   `expect` to make it pass. Find which read is wrong; the `memory` checks usually say which.
 - An emulator that disagrees with the plugin on a value the screen confirms means the
