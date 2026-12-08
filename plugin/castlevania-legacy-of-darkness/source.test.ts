@@ -90,6 +90,14 @@ describe('Castlevania: Legacy of Darkness', () => {
         [{ 'sun-card': 2, 'moon-card': 2, 'winch-lever': 1 }, ['sun-card', 'moon-card', 'winch-lever'], 'carrying Sun card ×2, Moon card ×2, Winch lever ×1'],
         /* 48034: a Sun card left, the Roast beef, and Art Tower Key 2 */
         [{ 'roast-beef': 1, 'sun-card': 1, 'art-tower-key-2': 1 }, ['roast-beef', 'sun-card', 'art-tower-key-2'], 'carrying Roast beef ×1, Sun card ×1, Art Tower Key 2 ×1'],
+        /* poked (2026-12-08): the item panel's Special1 ×01, Special2 ×02, Roast chicken ×04, Healing kit ×05, Purifying ×06 */
+        [
+            { 'special-1': 1, 'special-2': 2, 'roast-chicken': 4, 'healing-kit': 5, purifying: 6 },
+            ['special-1', 'special-2', 'roast-chicken', 'healing-kit', 'purifying'],
+            'carrying Special1 ×1, Special2 ×2, Roast chicken ×4, Healing kit ×5, Purifying ×6',
+        ],
+        /* poked: Clocktower Key A ×40, the key the TAS's text box never named */
+        [{ 'clocktower-key-a': 40 }, ['clocktower-key-a'], 'carrying Clocktower Key A ×40'],
         [{}, [], 'carrying none of the items GameSlate reads'],
     ])('reads the items %o as carried %o', (held, inventory, fact) => {
         const items: Record<string, number> = { ...NO_ITEMS, ...held };
@@ -106,11 +114,24 @@ describe('Castlevania: Legacy of Darkness', () => {
 
     it('files the keys apart from the items', () => {
         expect(cvlodPack.catalogue.items.filter(item => item.category === 'key').map(item => item.label)).toEqual([
+            'Archives key',
+            'Left Tower Key',
+            'Storeroom Key',
+            'Garden Key',
+            'Copper Key',
+            'Chamber Key',
+            'Execution Key',
             'Deck Key',
+            'Rose Garden key',
+            'Thorn Key',
+            'Clocktower Key C',
             'Clocktower Key D',
+            'Art Tower Key 1',
             'Art Tower Key 2',
             'Control Room Key',
+            'Wall Key',
             'Clocktower Key E',
+            'Clocktower Key A',
             'Clocktower Key B',
         ]);
     });
@@ -244,23 +265,58 @@ describe('Castlevania: Legacy of Darkness', () => {
         expect(() => cvlodState(raw({ minute: 60 }), 0)).toThrow(/no time of day/);
     });
 
-    it('pins the item read to the TAS-named rows: first to last, in one read', () => {
-        expect([ITEM_READ_START.toString(16), ITEM_READ_BYTES]).toEqual(['801cab4b', 0x26]);
+    it('pins the item read to the named rows: first to last, in one read', () => {
+        expect([ITEM_READ_START.toString(16), ITEM_READ_BYTES]).toEqual(['801cab47', 0x2a]);
     });
 
-    it('pins each item to the byte the TAS named it from', () => {
-        expect(ITEMS.map(item => [item.id, item.address.toString(16)])).toEqual([
-            ['roast-beef', '801cab4b'],
-            ['sun-card', '801cab57'],
-            ['moon-card', '801cab58'],
-            ['winch-lever', '801cab59'],
-            ['deck-key', '801cab65'],
-            ['clocktower-key-d', '801cab69'],
-            ['art-tower-key-2', '801cab6b'],
-            ['control-room-key', '801cab6c'],
-            ['clocktower-key-e', '801cab6e'],
-            ['clocktower-key-b', '801cab70'],
-        ]);
+    /* the byte each item was named from (addresses.ts `items`); +0x09 to +0x0C the panel never listed */
+    it.each([
+        ['special-1', 0x00],
+        ['special-2', 0x01],
+        ['special-3', 0x02],
+        ['roast-chicken', 0x03],
+        ['roast-beef', 0x04],
+        ['healing-kit', 0x05],
+        ['purifying', 0x06],
+        ['cure-ampoule', 0x07],
+        ['powerup', 0x08],
+        ['the-contract', 0x0d],
+        ['magical-nitro', 0x0e],
+        ['mandragora', 0x0f],
+        ['sun-card', 0x10],
+        ['moon-card', 0x11],
+        ['winch-lever', 0x12],
+        ['oldreys-diary', 0x13],
+        ['crest-half-a', 0x14],
+        ['crest-half-b', 0x15],
+        ['rose-brooch', 0x16],
+        ['archives-key', 0x17],
+        ['left-tower-key', 0x18],
+        ['storeroom-key', 0x19],
+        ['garden-key', 0x1a],
+        ['copper-key', 0x1b],
+        ['chamber-key', 0x1c],
+        ['execution-key', 0x1d],
+        ['deck-key', 0x1e],
+        ['rose-garden-key', 0x1f],
+        ['thorn-key', 0x20],
+        ['clocktower-key-c', 0x21],
+        ['clocktower-key-d', 0x22],
+        ['art-tower-key-1', 0x23],
+        ['art-tower-key-2', 0x24],
+        ['control-room-key', 0x25],
+        ['wall-key', 0x26],
+        ['clocktower-key-e', 0x27],
+        ['clocktower-key-a', 0x28],
+        ['clocktower-key-b', 0x29],
+    ])('reads %s from item byte +%i', (id, index) => {
+        expect(ITEMS.find(item => item.id === id)?.address).toBe(A.items + index);
+    });
+
+    it('reads no byte the item panel never listed', () => {
+        const indices = ITEMS.map(item => item.address - A.items);
+        expect(indices).toHaveLength(38);
+        for (const unlisted of [0x09, 0x0a, 0x0b, 0x0c]) expect(indices).not.toContain(unlisted);
     });
 
     /*
@@ -929,6 +985,123 @@ describe.runIf(HUD_POKED)('the HUD poke runs, against their snapshots', () => {
                 }),
                 dir,
             ).toEqual(seen);
+        });
+    });
+});
+
+/*
+ * The item poke runs of 2026-12-08 (nothing from them is committed): CVLOD_ITEM_POKE_SNAPSHOTS=<the
+ * two folders of TAS 10360S replayed in BizHawk 2.9.1 by `gameslate drive tas --poke-file`, resumed
+ * at 9000 on Forest of Silence with the recipe in each file's header from 9020, split by the path
+ * delimiter, in this order: `verify/castlevania-legacy-of-darkness-items.pokes`, `-items-all.pokes`>.
+ * These frames are poked on purpose: each row is the item panel's five rows on BizHawk's screenshot,
+ * the name (as the pack labels it) and its ×N.
+ */
+const ITEM_POKED = process.env.CVLOD_ITEM_POKE_SNAPSHOTS;
+
+/* per run: its snapshot count, whether the panel was scrolled to its end, and the rows seen at frames */
+const ITEM_POKE_RUNS: { snapshots: number; scrolled: boolean; seen: [frame: string, rows: [label: string, count: number][]][] }[] = [
+    {
+        snapshots: 21,
+        scrolled: false,
+        seen: [
+            [
+                '009264',
+                [
+                    ['Roast chicken', 4],
+                    ['Healing kit', 5],
+                    ['Purifying', 6],
+                    ['Special1', 1],
+                    ['Special2', 2],
+                ],
+            ],
+        ],
+    },
+    {
+        snapshots: 99,
+        scrolled: true,
+        seen: [
+            [
+                '009268',
+                [
+                    ['Cure ampoule', 7],
+                    ['PowerUp', 8],
+                    ['Special3', 2],
+                    ['The contract', 13],
+                    ['Magical nitro', 14],
+                ],
+            ],
+            [
+                '009574',
+                [
+                    ['Mandragora', 15],
+                    ['Oldreys diary', 19],
+                    ['Crest half A', 20],
+                    ['Crest half B', 21],
+                    ['Rose brooch', 22],
+                ],
+            ],
+            [
+                '009744',
+                [
+                    ['Archives key', 23],
+                    ['Left Tower Key', 24],
+                    ['Storeroom Key', 25],
+                    ['Garden Key', 26],
+                    ['Copper Key', 27],
+                ],
+            ],
+            [
+                '009914',
+                [
+                    ['Chamber Key', 28],
+                    ['Execution Key', 29],
+                    ['Rose Garden key', 31],
+                    ['Thorn Key', 32],
+                    ['Clocktower Key C', 33],
+                ],
+            ],
+            [
+                '010016',
+                [
+                    ['Thorn Key', 32],
+                    ['Clocktower Key C', 33],
+                    ['Art Tower Key 1', 35],
+                    ['Wall Key', 38],
+                    ['Clocktower Key A', 40],
+                ],
+            ],
+        ],
+    },
+];
+
+describe.runIf(ITEM_POKED)('the item poke runs, against their snapshots', () => {
+    it('reads each count the item panel listed under its name, and no item it left out', () => {
+        const runs = (ITEM_POKED ?? '').split(path.delimiter);
+        expect(runs).toHaveLength(ITEM_POKE_RUNS.length);
+        ITEM_POKE_RUNS.forEach(({ snapshots: count, scrolled, seen }, run) => {
+            const dir = runs[run] ?? '';
+            expect(fs.existsSync(path.join(dir, POKES_FILE)), dir).toBe(true);
+            const all = snapshots(dir);
+            expect(all, dir).toHaveLength(count);
+            const ram = new Map(all);
+            const states = seen.map(([frame]) => cvlodSource.createSession(rdramMemory(ram.get(frame) ?? new Uint8Array(), 'ND4E.0'))?.poll());
+            expect(
+                seen.map(([frame, rows], i) => [
+                    frame,
+                    rows.map(([label]) => {
+                        const item = ITEMS.find(row => row.label === label);
+                        return [label, item === undefined ? undefined : states[i]?.counters?.[`${item.id}-count`]];
+                    }),
+                ]),
+                dir,
+            ).toEqual(seen);
+            /* scrolled to the end, the panel listed every item the pack reads as carried */
+            if (scrolled) {
+                const listed = new Set(seen.flatMap(([, rows]) => rows.map(([label]) => label)));
+                const carried = (states.at(-1)?.inventory ?? []).map(id => ITEMS.find(row => row.id === id)?.label);
+                expect(carried.sort(), dir).toEqual([...listed].sort());
+            }
         });
     });
 });

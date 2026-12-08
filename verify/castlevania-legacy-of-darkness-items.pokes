@@ -1,0 +1,9 @@
+# Castlevania: Legacy of Darkness (US 1.0, ND4E.0), TASVideos 10360S on BizHawk 2.9.1, resumed at 9000 on Forest of Silence (map 0x02).
+# Six item counts, each its own count, written before the pause menu opens. Recipe from 9020 (--steps-at 9020):
+#   Start, wait 2s, A, wait 3s, DPad R, wait 1s, DPad R, wait 1s, DPad D, wait 1s, A, wait 2s
+9010:u8@0x801cab47=1  +0x00
+9010:u8@0x801cab48=2  +0x01
+9010:u8@0x801cab49=3  +0x02
+9010:u8@0x801cab4a=4  +0x03
+9010:u8@0x801cab4c=5  +0x05
+9010:u8@0x801cab4d=6  +0x06

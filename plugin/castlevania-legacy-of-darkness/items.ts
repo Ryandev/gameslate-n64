@@ -3,10 +3,9 @@ import { ADDRESSES as A } from './addresses.js';
 
 /*
  * The items the pause menu holds: one u8 count each, in a byte table from 0x801CAB47 (GameShark
- * "Item counts start here"). A row is here only when a run showed its name: the TAS's pickup text
- * boxes, the pause menu's picture as it was used, and what using it did, or the live run's pickup
- * (addresses.ts `items`).
- * The rest of the table stays unread: an unnamed count would be a slot nobody can label.
+ * "Item counts start here"). A row is here only when a run showed its name: the pause menu's item
+ * panel with the count poked (2026-12-08), the TAS's pickup text boxes, or the live run's pickup
+ * (addresses.ts `items`). +0x09 to +0x0C are left out: poked, the panel never listed them.
  */
 
 export interface CvlodItem {
@@ -17,19 +16,50 @@ export interface CvlodItem {
     address: number;
 }
 
-/* each row's evidence is under addresses.ts `items` */
+const itemRow = (id: string, label: string, index: number): CvlodItem => ({ id, label, category: 'item', address: A.items + index });
+const keyRow = (id: string, label: string, index: number): CvlodItem => ({ id, label, category: 'key', address: A.items + index });
+
+/* each row's evidence is under addresses.ts `items`; the labels are the item panel's, or the pickup's */
 export const ITEMS: readonly CvlodItem[] = [
-    { id: 'roast-beef', label: 'Roast beef', category: 'item', address: A.items + 0x04 },
-    { id: 'sun-card', label: 'Sun card', category: 'item', address: A.items + 0x10 },
-    { id: 'moon-card', label: 'Moon card', category: 'item', address: A.items + 0x11 },
-    { id: 'winch-lever', label: 'Winch lever', category: 'item', address: A.items + 0x12 },
-    /* the live run (2026-12-07), not the TAS */
-    { id: 'deck-key', label: 'Deck Key', category: 'key', address: A.items + 0x1e },
-    { id: 'clocktower-key-d', label: 'Clocktower Key D', category: 'key', address: A.items + 0x22 },
-    { id: 'art-tower-key-2', label: 'Art Tower Key 2', category: 'key', address: A.items + 0x24 },
-    { id: 'control-room-key', label: 'Control Room Key', category: 'key', address: A.items + 0x25 },
-    { id: 'clocktower-key-e', label: 'Clocktower Key E', category: 'key', address: A.items + 0x27 },
-    { id: 'clocktower-key-b', label: 'Clocktower Key B', category: 'key', address: A.items + 0x29 },
+    itemRow('special-1', 'Special1', 0x00),
+    itemRow('special-2', 'Special2', 0x01),
+    itemRow('special-3', 'Special3', 0x02),
+    itemRow('roast-chicken', 'Roast chicken', 0x03),
+    itemRow('roast-beef', 'Roast beef', 0x04),
+    itemRow('healing-kit', 'Healing kit', 0x05),
+    itemRow('purifying', 'Purifying', 0x06),
+    itemRow('cure-ampoule', 'Cure ampoule', 0x07),
+    itemRow('powerup', 'PowerUp', 0x08),
+    itemRow('the-contract', 'The contract', 0x0d),
+    itemRow('magical-nitro', 'Magical nitro', 0x0e),
+    itemRow('mandragora', 'Mandragora', 0x0f),
+    itemRow('sun-card', 'Sun card', 0x10),
+    itemRow('moon-card', 'Moon card', 0x11),
+    itemRow('winch-lever', 'Winch lever', 0x12),
+    itemRow('oldreys-diary', 'Oldreys diary', 0x13),
+    itemRow('crest-half-a', 'Crest half A', 0x14),
+    itemRow('crest-half-b', 'Crest half B', 0x15),
+    itemRow('rose-brooch', 'Rose brooch', 0x16),
+    keyRow('archives-key', 'Archives key', 0x17),
+    keyRow('left-tower-key', 'Left Tower Key', 0x18),
+    keyRow('storeroom-key', 'Storeroom Key', 0x19),
+    keyRow('garden-key', 'Garden Key', 0x1a),
+    keyRow('copper-key', 'Copper Key', 0x1b),
+    keyRow('chamber-key', 'Chamber Key', 0x1c),
+    keyRow('execution-key', 'Execution Key', 0x1d),
+    /* the live run (2026-12-07), not a poke */
+    keyRow('deck-key', 'Deck Key', 0x1e),
+    keyRow('rose-garden-key', 'Rose Garden key', 0x1f),
+    keyRow('thorn-key', 'Thorn Key', 0x20),
+    keyRow('clocktower-key-c', 'Clocktower Key C', 0x21),
+    keyRow('clocktower-key-d', 'Clocktower Key D', 0x22),
+    keyRow('art-tower-key-1', 'Art Tower Key 1', 0x23),
+    keyRow('art-tower-key-2', 'Art Tower Key 2', 0x24),
+    keyRow('control-room-key', 'Control Room Key', 0x25),
+    keyRow('wall-key', 'Wall Key', 0x26),
+    keyRow('clocktower-key-e', 'Clocktower Key E', 0x27),
+    keyRow('clocktower-key-a', 'Clocktower Key A', 0x28),
+    keyRow('clocktower-key-b', 'Clocktower Key B', 0x29),
 ];
 
 /* the counter holding an item's count (its slot shows ×N) */

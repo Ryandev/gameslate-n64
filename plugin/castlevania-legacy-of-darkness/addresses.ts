@@ -114,7 +114,7 @@ export const ADDRESSES = {
     powerUp: 0x801cae27,
     /*
      * The pause menu's item counts, a u8 per item (GameShark "Item counts start here" 801CAB47).
-     * Replayed with `--watch` on the table (2026-12-06), each row named from the screen:
+     * Replayed with `--watch` on the table (2026-12-06), these rows named from the screen:
      * - +0x10, Sun card: 1 at 23638 as Castle Wall's boss fell, its "Sun card" text box at 23691;
      *   2 at 24081. Used at 46094 (the pause menu showed the red card, the clock 01:26) and 49308:
      *   both times the clock went to 6:00 (47274 read 06:20, 50894 6:30).
@@ -137,10 +137,26 @@ export const ADDRESSES = {
      * - +0x22, Clocktower Key D: 105493 to 105921, "Clocktower Key D" at 105553 and 105613.
      * - +0x27, Clocktower Key E: 107145 to 107826, "Clocktower Key E" at 107205 and 107265.
      * +0x28 held 1 from 99631 to 100379 (a key spent at a door), but its text box was queued
-     * behind "Red jewel(L)" (99691, 99751) and the replay never named it; it isn't read. Watched
-     * from frame 6000 to the movie's end, no other byte of +0x00 to +0x0C and +0x15 to +0x2C ever
-     * changed; +0x0D to +0x14, watched from 22908 to 59100 and read at every snapshot elsewhere,
-     * changed only as above.
+     * behind "Red jewel(L)" (99691, 99751); the poke run below names it. Watched from frame 6000
+     * to the movie's end, no other byte of +0x00 to +0x0C and +0x15 to +0x2C ever changed; +0x0D
+     * to +0x14, watched from 22908 to 59100 and read at every snapshot elsewhere, changed only as
+     * above.
+     * The rest, poked (2026-12-08, TAS 10360S resumed at 9000 on Forest of Silence in BizHawk
+     * 2.9.1, where Cornell carries nothing): each count written at 9010 to a value no other byte
+     * held, then Start, A on Item and D-pad down through the item panel, which lists each carried
+     * item's name with ×N:
+     * - `verify/castlevania-legacy-of-darkness-items.pokes` (+0x00 1, +0x01 2, +0x02 3, +0x03 4,
+     *   +0x05 5, +0x06 6): Roast chicken ×04, Healing kit ×05, Purifying ×06, Special1 ×01,
+     *   Special2 ×02 (9264 to 9512; the panel shows five rows and +0x02's was below them).
+     * - `-items-all.pokes` (each of +0x02, +0x07 to +0x0F, +0x13 to +0x1D, +0x1F to +0x21, +0x23,
+     *   +0x26, +0x28 and +0x2A to +0x2C set to its own index, the panel's ×N in decimal): Cure
+     *   ampoule ×07, PowerUp ×08, Special3 ×02, The contract ×13, Magical Nitro ×14, Mandragora
+     *   ×15, Oldreys Diary ×19, Crest Half A ×20, Crest Half B ×21, Rose Brooch ×22, Archives key
+     *   ×23, Left Tower Key ×24, Storeroom Key ×25, Garden Key ×26, Copper Key ×27, Chamber Key
+     *   ×28, Execution Key ×29, Rose Garden key ×31, Thorn Key ×32, Clocktower Key C ×33, Art Tower
+     *   Key 1 ×35, Wall Key ×38, Clocktower Key A ×40 (9268 to 10254, the cursor stopping on the
+     *   last). ×09 to ×12 and ×42 to ×44 were never listed: +0x09 to +0x0C and +0x2A to +0x2C name
+     *   nothing in the panel, and aren't read.
      */
     items: 0x801cab47,
     /*
