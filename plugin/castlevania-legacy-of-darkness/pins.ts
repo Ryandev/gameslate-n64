@@ -50,9 +50,10 @@ export const SAVE_FLAGS_SET = 'save-flags';
  * the replay's RAM; no instruction word committed, `pins.test.ts` checks the words that matter):
  * the interactable holds kind - 1 at its +0x38, and when taken (0x80187C78) reads that row of a
  * table of 0x14-byte rows at 0x80196778, whose u16 at +2 is the game's item id; the pickup routine
- * (0x8008F860) then adds item id i to the item count at `items` + i - 4, except ids 2 and 3 (5
- * and 10 red jewels), 0x0C (the power-up's own count, 0x801CAE22), 0x0D to 0x10 (sub-weapon i - 0x0C) and 0x2E to
- * 0x30 (500, 300 and 100 gold). The rows aren't in item order: kinds 0x0D to 0x10 give holy water,
+ * (0x8008F860) then adds item id i to the item count at `items` + i - 4, except ids 2 and 3
+ * (red jewels), 0x0C (the power-up's own count, 0x801CAE22), 0x0D to 0x10 (sub-weapon i - 0x0C)
+ * and 0x2E to 0x30 (gold); what each red jewel and gold pickup adds is the game's, read off the
+ * screen only (the pins' labels). The rows aren't in item order: kinds 0x0D to 0x10 give holy water,
  * the cross, the axe, then the knife, and kinds 0x1B to 0x1D the gold, so a kind sits 4 above its
  * count's byte up to the Moon card and 7 above from the keys on.
  * Every kind here was also seen taken (README, Feature checks): the TAS's own five pickups

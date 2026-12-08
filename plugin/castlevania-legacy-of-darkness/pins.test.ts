@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { evaluate, type Condition, type GameState } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
@@ -258,17 +259,23 @@ const SPAWNED = 0x8000;
  * The pickup code (pins.ts `ITEM_KINDS`) as the replay's RAM holds it, decoded as the gate's is: the
  * settings row read for the interactable's +0x38, and the pickup routine's cases.
  */
-const PICKUP_CODE: ReadonlyArray<readonly [number, string, number, string]> = [
+/* an immediate of undefined checks the opcode alone: what the case adds is the game's value, not committed */
+const PICKUP_CODE: ReadonlyArray<readonly [number, string, number | undefined, string]> = [
     [0x80187c84, 'lhu', 0x38, "the interactable's settings row (kind - 1)"],
     [0x80187c8c, 'lui', 0x8019, 'the settings table, high half'],
     [0x80187cb0, 'lhu', 0x677a, "the row's item id, at the table (0x80196778) + 2"],
-    [0x8008f900, 'addiu', 5, 'item 2: 5 red jewels'],
-    [0x8008f914, 'addiu', 10, 'item 3: 10 red jewels'],
+    [0x8008f8f4, 'addiu', 2, 'the case for item 2 (red jewels)'],
+    [0x8008f900, 'addiu', undefined, "item 2's jewels"],
+    [0x8008f90c, 'addiu', 3, 'the case for item 3 (red jewels)'],
+    [0x8008f914, 'addiu', undefined, "item 3's jewels"],
     [0x8008f994, 'addiu', 0x0c, 'item 0x0C: the power-up, a level of its own (no item count)'],
     [0x8008fa3c, 'addiu', 0xfff4, 'items 0x0D to 0x10: sub-weapon item - 0x0C'],
-    [0x8008fbe0, 'addiu', 500, 'item 0x2E: 500 gold'],
-    [0x8008fbcc, 'addiu', 300, 'item 0x2F: 300 gold'],
-    [0x8008fbb8, 'addiu', 100, 'item 0x30: 100 gold'],
+    [0x8008fb80, 'addiu', 0x2e, 'the case for item 0x2E (gold)'],
+    [0x8008fb8c, 'addiu', 0x2f, 'the case for item 0x2F (gold)'],
+    [0x8008fb98, 'addiu', 0x30, 'the case for item 0x30 (gold)'],
+    [0x8008fbe0, 'addiu', undefined, "item 0x2E's gold"],
+    [0x8008fbcc, 'addiu', undefined, "item 0x2F's gold"],
+    [0x8008fbb8, 'addiu', undefined, "item 0x30's gold"],
     [0x8008fc50, 'lb', 0x2883, 'any other item i: the count at `items` + i - 4 (0x801C82C0 + 0x2883 + i)'],
 ];
 const SETTINGS_TABLE = 0x80196778;
@@ -351,7 +358,10 @@ describe.runIf(ROM_PATH)('the item pins on a Legacy of Darkness US ROM', () => {
         const ram = new Uint8Array(fs.readFileSync(path.join(SNAPSHOTS ?? '', PICKUPS[0]?.frame ?? '', 'rdram.bin')));
         const view = new DataView(ram.buffer);
         const word = (address: number) => view.getUint32(address & 0x7fffff);
-        for (const [address, op, imm, what] of PICKUP_CODE) expect([opName(word(address)), decodeItype(word(address)).imm & 0xffff], what).toEqual([op, imm]);
+        for (const [address, op, imm, what] of PICKUP_CODE) {
+            expect(opName(word(address)), what).toBe(op);
+            if (imm !== undefined) expect(decodeItype(word(address)).imm & 0xffff, what).toBe(imm);
+        }
         const fromCode = [...ITEM_KINDS.keys()].map(kind => {
             const row = (SETTINGS_TABLE + (kind - 1) * SETTINGS_ROW_BYTES) & 0x7fffff;
             expect(view.getUint16(row), `kind 0x${kind.toString(16)}'s row type`).toBe(SETTINGS_ITEM);
@@ -366,75 +376,147 @@ describe.runIf(ROM_PATH)('the item pins on a Legacy of Darkness US ROM', () => {
  * The pickup poke runs of 2026-12-08 (nothing from them is committed): CVLOD_PICKUP_POKE_SNAPSHOTS=<the
  * folders of TAS 10360S replayed in BizHawk 2.9.1 by `gameslate drive tas --poke-file`, each run's
  * file `verify/castlevania-legacy-of-darkness-pickup-<name>.pokes` (its plan in the header), split by
- * the path delimiter, in the order of PICKUP_POKE_RUNS>. These frames are poked on purpose: the
+ * the path delimiter, in the order of PICKUP_POKE_RUNS (18, the plain `-powerup.pokes` run last)>. These frames are poked on purpose: the
  * interactable the TAS takes was given another kind just before it did, and the label is the
  * pickup's text box on BizHawk's screenshot at the seen frame.
  */
 const PICKUP_POKED = process.env.CVLOD_PICKUP_POKE_SNAPSHOTS;
 
-/* the Winch Lever's pickup (24467, Forest of Silence), and Art Tower Key 2's (48034) */
-const WINCH: [before: string, seen: string] = ['024451', '024520'];
-const ART_TOWER: [before: string, seen: string] = ['048001', '048094'];
+/* a pickup the runs gave another kind: the frames before the poke and with the text box up, and its interactable's +0x38 */
+interface PickupSite {
+    frames: [before: string, seen: string];
+    kindIndex: number;
+}
+/* the Winch Lever's pickup (24467, Forest of Silence, interactable 0x80323B80), and Art Tower Key 2's (48034, 0x80324E60) */
+const WINCH: PickupSite = { frames: ['024451', '024520'], kindIndex: 0x80323bb8 };
+const ART_TOWER: PickupSite = { frames: ['048001', '048094'], kindIndex: 0x80324e98 };
 /* counters that run on by themselves between the frames */
 const RUNNING = ['health', 'hour', 'minute'];
+/* the power-up pickup's own count, an s16 the pack doesn't send (pins.ts `ITEM_KINDS`); the runs read it from RAM */
+const POWER_UP_COUNT = 0x801cae22;
+/* an 8 MB rdram.bin */
+const RDRAM_BYTES = 0x800000;
 
-/* per run: its file's name, the kind held, the frames, the label seen, and every other counter that changed */
-const PICKUP_POKE_RUNS: [name: string, kind: number, frames: [string, string], label: string, changed: Record<string, [number, number]>][] = [
-    ['gold-100', 0x1d, WINCH, '100 GOLD', { gold: [0, 100] }],
-    ['knife', 0x10, WINCH, 'Knife', { subWeapon: [4, 1], powerUp: [2, 1] }],
-    ['art-tower-key-1', 0x2a, ART_TOWER, 'Art Tower Key 1', { 'art-tower-key-1-count': [0, 1] }],
-    ['red-jewel-s', 0x02, WINCH, 'Red jewel(S)', { jewels: [55, 60] }],
-    ['red-jewel-l', 0x03, WINCH, 'Red jewel(L)', { jewels: [55, 65] }],
-    ['roast-chicken', 0x07, WINCH, 'Roast chicken', { 'roast-chicken-count': [0, 1] }],
-    ['healing-kit', 0x09, WINCH, 'Healing kit', { 'healing-kit-count': [0, 1] }],
-    ['purifying', 0x0a, WINCH, 'Purifying', { 'purifying-count': [0, 1] }],
-    ['cure-ampoule', 0x0b, WINCH, 'Cure ampoule', { 'cure-ampoule-count': [0, 1] }],
-    /* the power-up's own count (0x801CAE22, poked from 2 to 0 in this run) is no counter the pack sends */
-    ['powerup-from-0', 0x0c, WINCH, 'PowerUp', {}],
-    ['holy-water', 0x0d, WINCH, 'Holy water', { subWeapon: [4, 2], powerUp: [2, 1] }],
-    ['cross', 0x0e, WINCH, 'Cross', { subWeapon: [4, 3], powerUp: [2, 1] }],
+interface PickupPokeRun {
+    name: string;
+    kind: number;
+    site: PickupSite;
+    /* the text box's label at the seen frame; null: no text box showed */
+    label: string | null;
+    /* every counter that changed, but those that run on */
+    changed: Record<string, [number, number]>;
+    /* the power-up's own count: as the run left it before the pickup (its poke, else its RAM), and at the seen frame */
+    powerUpCount?: [number, number];
+}
+
+const run = (name: string, kind: number, site: PickupSite, label: string | null, changed: PickupPokeRun['changed'], powerUpCount?: [number, number]): PickupPokeRun => ({
+    name,
+    kind,
+    site,
+    label,
+    changed,
+    ...(powerUpCount ? { powerUpCount } : {}),
+});
+
+/* per run, in the order of CVLOD_PICKUP_POKE_SNAPSHOTS */
+const PICKUP_POKE_RUNS: PickupPokeRun[] = [
+    run('gold-100', 0x1d, WINCH, '100 GOLD', { gold: [0, 100] }),
+    run('knife', 0x10, WINCH, 'Knife', { subWeapon: [4, 1], powerUp: [2, 1] }),
+    run('art-tower-key-1', 0x2a, ART_TOWER, 'Art Tower Key 1', { 'art-tower-key-1-count': [0, 1] }),
+    run('red-jewel-s', 0x02, WINCH, 'Red jewel(S)', { jewels: [55, 60] }),
+    run('red-jewel-l', 0x03, WINCH, 'Red jewel(L)', { jewels: [55, 65] }),
+    run('roast-chicken', 0x07, WINCH, 'Roast chicken', { 'roast-chicken-count': [0, 1] }),
+    run('healing-kit', 0x09, WINCH, 'Healing kit', { 'healing-kit-count': [0, 1] }),
+    run('purifying', 0x0a, WINCH, 'Purifying', { 'purifying-count': [0, 1] }),
+    run('cure-ampoule', 0x0b, WINCH, 'Cure ampoule', { 'cure-ampoule-count': [0, 1] }),
+    /* the power-up's own count poked to 0 first: the text box, and the count up by one */
+    run('powerup-from-0', 0x0c, WINCH, 'PowerUp', {}, [0, 1]),
+    run('holy-water', 0x0d, WINCH, 'Holy water', { subWeapon: [4, 2], powerUp: [2, 1] }),
+    run('cross', 0x0e, WINCH, 'Cross', { subWeapon: [4, 3], powerUp: [2, 1] }),
     /* the axe already in the box: the pickup powers it up */
-    ['axe', 0x0f, WINCH, 'Axe', { powerUp: [2, 3] }],
-    ['sun-card', 0x14, WINCH, 'Sun card', { 'sun-card-count': [2, 3] }],
-    ['moon-card', 0x15, WINCH, 'Moon card', { 'moon-card-count': [2, 3] }],
-    ['gold-500', 0x1b, WINCH, '500 GOLD', { gold: [0, 500] }],
-    ['gold-300', 0x1c, WINCH, '300 GOLD', { gold: [0, 300] }],
+    run('axe', 0x0f, WINCH, 'Axe', { powerUp: [2, 3] }),
+    run('sun-card', 0x14, WINCH, 'Sun card', { 'sun-card-count': [2, 3] }),
+    run('moon-card', 0x15, WINCH, 'Moon card', { 'moon-card-count': [2, 3] }),
+    run('gold-500', 0x1b, WINCH, '500 GOLD', { gold: [0, 500] }),
+    run('gold-300', 0x1c, WINCH, '300 GOLD', { gold: [0, 300] }),
+    /* the power-up's own count at its cap, as the TAS holds it: no text box, nothing changed */
+    run('powerup', 0x0c, WINCH, null, {}, [2, 2]),
 ];
 
 const POKE_LINE = /^(\d+):(u8|u16|u32)@(0x[0-9a-f]+)=(0x[0-9a-f]+|\d+)(:hold)?/;
 
+interface FiledPoke {
+    frame: number;
+    type: string;
+    address: string;
+    value: number;
+    hold: boolean;
+}
+
 /* the pokes a verify file writes, as `drive tas` files them in pokes.json */
-function pokesOf(name: string) {
+function pokesOf(name: string): FiledPoke[] {
     const text = fs.readFileSync(new URL(`../../verify/castlevania-legacy-of-darkness-pickup-${name}.pokes`, import.meta.url), 'utf8');
     return text.split('\n').flatMap(line => {
         const m = POKE_LINE.exec(line);
-        return m ? [{ frame: Number(m[1]), type: m[2], address: m[3], value: Number(m[4]), hold: m[5] !== undefined }] : [];
+        return m ? [{ frame: Number(m[1]), type: m[2] ?? '', address: m[3] ?? '', value: Number(m[4]), hold: m[5] !== undefined }] : [];
     });
 }
+
+const hexAddress = (address: number) => `0x${address.toString(16)}`;
+
+/* the pokes that hold an interactable's settings row (kind - 1): a held u16 at its +0x38 */
+const heldKindPokes = (pokes: readonly FiledPoke[], site: PickupSite, kind: number) =>
+    pokes.filter(p => p.type === 'u16' && p.address === hexAddress(site.kindIndex) && p.value === kind - 1 && p.hold);
+
+/* the counters the reader sends from a run's frame; a frame it reads no stage from is a wrong folder or frame */
+function countersAt(folder: string, frame: string): Record<string, number> {
+    const ram = new Uint8Array(fs.readFileSync(path.join(folder, frame, 'rdram.bin')));
+    const state = cvlodSource.createSession(rdramMemory(ram, 'ND4E.0'))?.poll();
+    if (!state || state.phase !== 'in_stage' || !state.counters) throw new Error(`${folder} ${frame}: no stage read (phase ${state?.phase ?? 'none'})`);
+    return state.counters;
+}
+
+describe('the pickup poke runs, as their files plan them', () => {
+    it.each(PICKUP_POKE_RUNS.map(r => [r.name, r] as const))('%s holds its kind on its pickup', (_name, r) => {
+        expect(heldKindPokes(pokesOf(r.name), r.site, r.kind)).toHaveLength(1);
+    });
+
+    it('takes only a held u16 at the interactable\'s +0x38 as the held kind', () => {
+        const held: FiledPoke = { frame: 24451, type: 'u16', address: '0x80323bb8', value: 0x1c, hold: true };
+        expect(heldKindPokes([held], WINCH, 0x1d)).toEqual([held]);
+        expect(heldKindPokes([{ ...held, type: 'u8' }, { ...held, address: '0x80324e98' }, { ...held, hold: false }], WINCH, 0x1d)).toEqual([]);
+    });
+
+    it('refuses a frame it reads no stage from, naming the folder and frame', () => {
+        const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'cvlod-pickup-'));
+        fs.mkdirSync(path.join(folder, '000001'));
+        fs.writeFileSync(path.join(folder, '000001', 'rdram.bin'), new Uint8Array(RDRAM_BYTES));
+        expect(() => countersAt(folder, '000001')).toThrow(`${folder} 000001: no stage read`);
+        fs.rmSync(folder, { recursive: true });
+    });
+});
 
 describe.runIf(PICKUP_POKED)('the pickup poke runs, against their snapshots', () => {
     const runs = (PICKUP_POKED ?? '').split(path.delimiter);
 
     it('has a folder per run, each poked by its own file', () => {
         expect(runs).toHaveLength(PICKUP_POKE_RUNS.length);
-        PICKUP_POKE_RUNS.forEach(([name], i) => {
+        PICKUP_POKE_RUNS.forEach(({ name }, i) => {
             const filed: unknown = JSON.parse(fs.readFileSync(path.join(runs[i] ?? '', 'pokes.json'), 'utf8'));
             expect(filed, name).toMatchObject({ pokes: pokesOf(name) });
         });
     });
 
-    it.each(PICKUP_POKE_RUNS.map(([name, kind, frames, label, changed], i) => ({ name, kind, frames, label, changed, folder: runs[i] ?? '' })))(
-        '$name: the pin names what the pickup gave',
-        ({ name, kind, frames: [before, seen], label, changed, folder }) => {
-        expect(pokesOf(name).filter(p => p.value === kind - 1 && p.hold), 'the held index').toHaveLength(1);
-        const counters = (frame: string) => {
-            const ram = new Uint8Array(fs.readFileSync(path.join(folder, frame, 'rdram.bin')));
-            return cvlodSource.createSession(rdramMemory(ram, 'ND4E.0'))?.poll()?.counters ?? {};
-        };
-        const [from, to] = [counters(before), counters(seen)];
+    it.each(PICKUP_POKE_RUNS.map((r, i) => ({ ...r, folder: runs[i] ?? '' })))('$name: the pin names what the pickup gave', r => {
+        const [before, seen] = r.site.frames;
+        const [from, to] = [countersAt(r.folder, before), countersAt(r.folder, seen)];
         const moved = Object.fromEntries(Object.keys(to).filter(k => !RUNNING.includes(k) && from[k] !== to[k]).map(k => [k, [from[k], to[k]]]));
-        expect(moved).toEqual(changed);
-        expect(itemPin(entry(0x0080, vars(0x42, 0x42, 0, kind)), 'x').label).toBe(label);
-        },
-    );
+        expect(moved).toEqual(r.changed);
+        if (r.powerUpCount) {
+            const countAt = (frame: string) => new DataView(new Uint8Array(fs.readFileSync(path.join(r.folder, frame, 'rdram.bin'))).buffer).getUint16(POWER_UP_COUNT & 0x7fffff);
+            const poked = pokesOf(r.name).find(p => p.address === hexAddress(POWER_UP_COUNT));
+            expect([poked ? poked.value : countAt(before), countAt(seen)], 'the power-up count').toEqual(r.powerUpCount);
+        }
+        if (r.label !== null) expect(itemPin(entry(0x0080, vars(0x42, 0x42, 0, r.kind)), 'x').label).toBe(r.label);
+    });
 });
