@@ -51,15 +51,14 @@ describe("Legacy of Darkness's breakables as pins", () => {
     it.each([
         { what: 'a key', row: { kind: KEY_KIND, flag: 0x123 }, label: 'Clocktower Key D', category: PIN_CATEGORIES.keys },
         { what: 'a red jewel', row: { kind: JEWEL_KIND, flag: 0x124 }, label: 'Red jewel(S)', category: PIN_CATEGORIES.items },
-        { what: 'a kind the table lacks', row: { kind: UNKNOWN_KIND, flag: 0x125 }, label: 'Item', category: PIN_CATEGORIES.unidentified },
     ])('names $what by its kind', ({ row, label, category }) => {
         const pin = dropPin(breakable(0, vars(0, 1)), row, 'drop-28-29');
         expect([pin.label, pin.category, pin.world]).toEqual([label, category, [1, 2, 3]]);
         expect(pin.context).toContain('In a candle, crate or lamp');
     });
 
-    it("says which item isn't known for a kind the table lacks", () => {
-        expect(dropPin(breakable(0, vars(0, 1)), { kind: UNKNOWN_KIND, flag: 1 }, 'x').context).toContain("Which item isn't known yet (item 0x7e).");
+    it('refuses a kind the table lacks: every US row drops a named one', () => {
+        expect(() => dropPin(breakable(0, vars(0, 1)), { kind: UNKNOWN_KIND, flag: 1 }, 'x')).toThrow(/drops kind 0x7e, which no pickup names/);
     });
 
     it("is taken once its row's flag is set", () => {
@@ -79,6 +78,7 @@ describe("Legacy of Darkness's breakables as pins", () => {
         { what: 'no gate', flags: 0x0000, first: 0, state: stateWith(HARD), hidden: undefined },
         { what: 'a Normal breakable on Normal', flags: 0x0200, first: 0, state: stateWith(NORMAL), hidden: 'unmet' },
         { what: 'a Normal breakable on Hard', flags: 0x0200, first: 0, state: stateWith(HARD), hidden: 'met' },
+        { what: 'gone once flagged with first variable 0: no flag, never hidden', flags: 0x0080, first: 0, state: stateWith(NORMAL, withFlag(0)), hidden: undefined },
         { what: 'gone once flagged, the flag unset', flags: 0x0080, first: 0x17d, state: stateWith(NORMAL), hidden: 'unmet' },
         { what: 'gone once flagged, the flag set', flags: 0x0080, first: 0x17d, state: stateWith(NORMAL, withFlag(0x17d)), hidden: 'met' },
         { what: "gone once flagged by the row's own flag: taken, not hidden", flags: 0x0080, first: 0x28d, state: stateWith(NORMAL, withFlag(0x28d)), hidden: undefined },
@@ -88,13 +88,20 @@ describe("Legacy of Darkness's breakables as pins", () => {
         expect(pin.hiddenWhen && evaluate(pin.hiddenWhen, state)).toBe(hidden);
     });
 
-    it('pins only breakables whose row drops something, by their place in the list', () => {
+    it("pins only breakables whose row drops something, each by its fourth variable's row, by its place in the list", () => {
+        /* rows differ from places, so reading a place's row instead would pin Key D at place 1 */
         const rows: DropRow[] = [
             { kind: 0, flag: 0 },
             { kind: KEY_KIND, flag: 0x28c },
+            { kind: JEWEL_KIND, flag: 0x28d },
         ];
-        const entries = [breakable(0, vars(0, 0)), breakable(0, vars(0, 1)), breakable(0, vars(0, 1), 0x27)];
-        expect(dropPins(entries, i => rows[i] ?? { kind: 0, flag: 0 }, 0x28).map(p => [p.id, p.label])).toEqual([['drop-28-1', 'Clocktower Key D']]);
+        const rowOf = (i: number) => {
+            const row = rows[i];
+            if (!row) throw new Error(`no row ${i}`);
+            return row;
+        };
+        const entries = [breakable(0, vars(0, 2)), breakable(0, vars(0, 0)), breakable(0, vars(0, 1), 0x27)];
+        expect(dropPins(entries, rowOf, 0x28).map(p => [p.id, p.label])).toEqual([['drop-28-0', 'Red jewel(S)']]);
     });
 
     it('refuses another actor, and a row that drops nothing', () => {
@@ -112,10 +119,15 @@ const romFile = (bytes: Uint8Array) => ({ name: 'cvlod.z64', size: bytes.length,
 /* the US ROM's breakables (2026-12-08): a new count means a reading to check */
 const BREAKABLES = 594;
 const DROPPING = 576;
-const DROPPING_NAMED = 576;
 const DROPPING_WITHOUT_FLAG = 2;
-/* breakables with 0x80 whose own flag isn't their row's: hidden once it is set */
+/* rows of a row's shape past the last a map's breakables name (drops.ts), across the maps */
+const SPARE_ROWS = 3;
+/* breakables with 0x80 whose own flag isn't their row's: hidden once it is set; all name Castle Keep's room event (drops.ts) */
 const GONE_BY_OWN_FLAG = 6;
+const GONE_BY_FLAG = 0x17d;
+/* the spawn gate's flags that set or clear an entry's first-variable flag as it spawns (0x8014233C, 0x8014236C) */
+const SETS_FLAG = 0x10;
+const CLEARS_FLAG = 0x40;
 
 /* the TAS's (and the live run's) items from breakables: map, entry, kind, the row's flag; the frame the count rose, and one with the flag set */
 const DROPS = [
@@ -130,6 +142,9 @@ const DECK_KEY = { map: 0x10, entry: 125, item: 'deck-key', flag: 0x27c };
  * init's read of the map's row table and the fourth variable, and its break's flag and kind tests.
  */
 const DROP_CODE: ReadonlyArray<readonly [number, string, number, string]> = [
+    [0x80142330, 'andi', 0x10, "the spawn gate: an entry's 0x10"],
+    [0x8014233c, 'addiu', 0x48c4, 'the flag set (0x800048C4) it calls for one'],
+    [0x80142340, 'lhu', 0x12, "on the entry's first variable"],
     [0x80160940, 'lh', 0xab90, 'the map id'],
     [0x80160948, 'lhu', 0x18, "the entry's fourth variable, the row"],
     [0x80160958, 'lw', 0x197c, "the map's row table (0x8019197C), the ROM's MAP_DROP_ROWS"],
@@ -138,6 +153,12 @@ const DROP_CODE: ReadonlyArray<readonly [number, string, number, string]> = [
     [0x801612c4, 'lhu', 0x2, "at the break, the row's kind (0: nothing)"],
     [0x801613b8, 'lhu', 0x2, 'the kind handed to the interactable it makes'],
 ];
+
+/* the breakable's init to its break routine's return, and the event flag routines it could call */
+const BREAKABLE_CODE = 0x80160928;
+const BREAKABLE_CODE_END = 0x80161420;
+const FLAG_TEST = 0x800048a0;
+const FLAG_SET = 0x800048c4;
 
 describe.runIf(ROM_PATH)('the drop pins on a Legacy of Darkness US ROM', () => {
     const rom = () => readRom(romFile(new Uint8Array(fs.readFileSync(ROM_PATH ?? ''))));
@@ -149,9 +170,32 @@ describe.runIf(ROM_PATH)('the drop pins on a Legacy of Darkness US ROM', () => {
         const pins = maps.flatMap(({ map, entries }) => dropPins(entries, i => readDropRow(r, map, i), map));
         expect(breakables).toHaveLength(BREAKABLES);
         expect(pins).toHaveLength(DROPPING);
-        expect(pins.filter(p => p.label !== 'Item')).toHaveLength(DROPPING_NAMED);
         expect(pins.filter(p => !p.collectedBy)).toHaveLength(DROPPING_WITHOUT_FLAG);
-        expect(breakables.filter(({ e, row }) => row.kind !== 0 && e.flags & 0x80 && e.variables[0] !== 0 && e.variables[0] !== row.flag)).toHaveLength(GONE_BY_OWN_FLAG);
+        const goneByOwn = breakables.filter(({ e, row }) => row.kind !== 0 && e.flags & 0x80 && e.variables[0] !== 0 && e.variables[0] !== row.flag);
+        expect(goneByOwn.map(({ e }) => e.variables[0])).toEqual(new Array<number>(GONE_BY_OWN_FLAG).fill(GONE_BY_FLAG));
+        /* no breakable has its flag set or cleared by the gate as it spawns */
+        expect(breakables.filter(({ e }) => e.flags & (SETS_FLAG | CLEARS_FLAG))).toEqual([]);
+    });
+
+    it("finds each map's rows from row 0 to the last its breakables name, then data no row is shaped as", () => {
+        const r = rom();
+        let spare = 0;
+        for (let map = 0; map < MAP_COUNT; map++) {
+            const used = readSpawns(r, map).filter(e => e.actor === BREAKABLE_ACTOR).map(e => e.variables[3]);
+            if (used.length === 0) continue;
+            let rows = 0;
+            for (; ; rows++) {
+                try {
+                    readDropRow(r, map, rows);
+                } catch {
+                    break;
+                }
+            }
+            expect(rows, `map ${map}`).toBeGreaterThan(Math.max(...used));
+            expect(() => readDropRow(r, map, rows), `map ${map}`).toThrow(/isn't shaped as every US row is/);
+            spare += rows - Math.max(...used) - 1;
+        }
+        expect(spare).toBe(SPARE_ROWS);
     });
 
     it("finds the TAS's two keys and the live run's Deck Key on their breakables", () => {
@@ -179,6 +223,9 @@ describe.runIf(ROM_PATH)('the drop pins on a Legacy of Darkness US ROM', () => {
             const word = view.getUint32(address & 0x7fffff);
             expect([opName(word), decodeItype(word).imm & 0xffff], what).toEqual([op, imm]);
         }
+        /* the breakable's code loads the flag test's address, never the flag set's */
+        const loads = Array.from({ length: (BREAKABLE_CODE_END - BREAKABLE_CODE) / 4 }, (_, i) => view.getUint32((BREAKABLE_CODE & 0x7fffff) + 4 * i)).filter(w => opName(w) === 'addiu').map(w => decodeItype(w).imm & 0xffff);
+        expect([loads.includes(FLAG_TEST & 0xffff), loads.includes(FLAG_SET & 0xffff)]).toEqual([true, false]);
     });
 });
 
@@ -225,8 +272,9 @@ const heldKinds = (name: string) =>
         });
 
 describe('the drop poke runs, as their files plan them', () => {
-    it.each(DROP_POKE_RUNS.map(r => [r.name, r] as const))("%s holds its kind on Key D's row", (_name, r) => {
+    it.each(DROP_POKE_RUNS.map(r => [r.name, r] as const))("%s holds its kind on Key D's row, and the pin names the kind as the run's text box did", (_name, r) => {
         expect(heldKinds(r.name)).toEqual([r.kind]);
+        expect(dropPin(breakable(0, vars(0, 1)), { kind: r.kind, flag: KEY_D_ROW_FLAG }, 'x').label).toBe(r.label);
     });
 });
 
@@ -251,6 +299,5 @@ describe.runIf(DROP_POKED)('the drop poke runs, against their snapshots', () => 
         const moved = Object.fromEntries(Object.keys(to.counters).filter(k => !['health', 'hour', 'minute'].includes(k) && from.counters[k] !== to.counters[k]).map(k => [k, [from.counters[k], to.counters[k]]]));
         expect(moved).toEqual(r.changed);
         expect([evaluate(eventFlagBit(KEY_D_ROW_FLAG), from.state), evaluate(eventFlagBit(KEY_D_ROW_FLAG), to.state)]).toEqual(['unmet', 'met']);
-        expect(dropPin(breakable(0, vars(0, 1)), { kind: r.kind, flag: KEY_D_ROW_FLAG }, 'x').label).toBe(r.label);
     });
 });

@@ -178,6 +178,16 @@ describe("Legacy of Darkness's enemy list", () => {
             expect(cvlodSource.createSession(memory)?.poll()).toBeNull();
         }
     });
+
+    it("polls nothing while a joint of Foggy Lake's boss can't be read", () => {
+        const c = consoleWith([{ state: ALIVE, type: LAKE_BOSS }]);
+        c.write(MODEL + MN.child, 4, JOINT_1);
+        c.write(JOINT_1 + MN.child, 4, JOINT_2);
+        for (const missing of [MODEL + MN.child, JOINT_1 + MN.child]) {
+            const memory = { ...c.memory, read: (address: bigint, n: number) => (address === BigInt(missing) ? null : c.memory.read(address, n)) };
+            expect(readEnemies(memory), `0x${missing.toString(16)}`).toBeUndefined();
+        }
+    });
 });
 
 /*

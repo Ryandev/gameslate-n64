@@ -83,6 +83,7 @@ export const ITEM_KINDS: ReadonlyMap<number, string> = new Map([
     /* this and the rest from 0x19 to 0x2F not marked otherwise: only breakables drop them, each seen taken in a drop poke run (drops.ts) */
     [0x19, 'crest-half-b'],
     [0x1a, 'rose-brooch'],
+    /* 0x1B to 0x1D: spawn entries place them too; seen taken in pickup poke runs (`pickup-gold-*.pokes`), not drop ones */
     [0x1b, 'gold-500'],
     [0x1c, 'gold-300'],
     [0x1d, 'gold-100'],
@@ -94,14 +95,16 @@ export const ITEM_KINDS: ReadonlyMap<number, string> = new Map([
     [0x25, 'deck-key'],
     [0x26, 'rose-garden-key'],
     [0x28, 'clocktower-key-c'],
-    /* 105493 and 107145, maps 0x28 and 0x29: from breakables (drops.ts) */
+    /* 105493, map 0x28: from a breakable (drops.ts) */
     [0x29, 'clocktower-key-d'],
+    /* spawn entries place it too; seen taken in a pickup poke run and a drop poke run */
     [0x2a, 'art-tower-key-1'],
     /* 48034, map 0x25 */
     [0x2b, 'art-tower-key-2'],
     /* 74635, map 0x22 */
     [0x2c, 'control-room-key'],
     [0x2d, 'wall-key'],
+    /* 107145, map 0x29: from a breakable (drops.ts) */
     [0x2e, 'clocktower-key-e'],
     [0x2f, 'clocktower-key-a'],
     /* 101324, map 0x17 */

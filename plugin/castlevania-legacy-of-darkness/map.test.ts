@@ -4,6 +4,7 @@ import zlib from 'node:zlib';
 import { AssetOutputSchema } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { cvlodExtractor, MAPS_WITHOUT_FLOORS, stagesWithMaps } from './assets.js';
+import { readDropRow } from './drops.js';
 import { IDENTITY, listTriangles, transform, type Triangle } from './dlist.js';
 import { bandOf, floorsOf, HEADING_OFFSET_DEG, HEADING_SIGN, layerId, normalY, project, stageToLocation, VIEW } from './map.js';
 import { rdramMemory } from '../rdram-memory.js';
@@ -19,8 +20,12 @@ const NI_TABLE = 0xb1b88;
 const OVERLAYS = 0xb39e8;
 const OVERLAY_VRAMS = 0xb3858;
 const MAP_DATA = 0x10d150;
+const MAP_DATA_BYTES = 16;
 const OVERLAY_AT = 0x110000;
 const ROOM_FILE_AT = 0x120000;
+const MAP_DROP_ROWS = 0x11222c;
+/* a second map's overlay, after MAP_DROP_ROWS */
+const TABLE_OVERLAY_AT = 0x113000;
 
 /* F3DEX2 commands */
 const vtx = (count: number, first: number, offset: number) => [0x01000000 | (count << 12) | ((first + count) * 2), 0x06000000 | offset];
@@ -139,6 +144,11 @@ const GRID_HEADER = 0x020;
 const ROOM_LISTS = 0x05c;
 const PIECES = 0x060;
 const LIST_ONE = 0x100;
+const DROP_ROWS = 0x3b4;
+const DROP_ROW_BYTES = 12;
+/* the drop row the breakable names: Clocktower Key D's kind, an invented flag */
+const KEY_D_KIND = 0x29;
+const KEY_D_FLAG = 0x28c;
 
 function spawn(o: Writer, at: number, flags: number, position: Vec3, actor: number, vars: number[]): void {
     o.halves(at, flags, 0);
@@ -165,9 +175,18 @@ function overlay(): Writer {
     spawn(o, LIST_ONE + 0x60, 0x8000, [0, 0, 0], 0xffff, []);
     /* list two: empty */
     o.halves(0x180, 0x8000);
-    /* the room's list: an item (Art Tower Key 2's kind), gone once flag 0x287 is set, Cornell's only */
+    /* the room's list: an item (Art Tower Key 2's kind), gone once flag 0x287 is set, Cornell's only; a breakable naming drop row 1 */
     spawn(o, 0x1a0, 0x2080, [1, 2, 3], 0x0027, [0x287, 0x287, 0, 0x2b]);
-    o.halves(0x1c0, 0x8000);
+    spawn(o, 0x1c0, 0, [7, 8, 9], 0x1d9, [0, 0, 0, 1]);
+    o.halves(0x1e0, 0x8000);
+    /* drop rows: 0 drops nothing, 1 the key; then data no row is shaped as (its last half set) */
+    o.halves(DROP_ROWS, 0, 0);
+    o.words(DROP_ROWS + 4, 0);
+    o.halves(DROP_ROWS + 8, 0x4001, 0);
+    o.halves(DROP_ROWS + DROP_ROW_BYTES, 0, KEY_D_KIND);
+    o.words(DROP_ROWS + DROP_ROW_BYTES + 4, KEY_D_FLAG);
+    o.halves(DROP_ROWS + DROP_ROW_BYTES + 8, 0x4001, 0);
+    o.halves(DROP_ROWS + 2 * DROP_ROW_BYTES + 10, 1);
     return o;
 }
 
@@ -186,7 +205,43 @@ function syntheticRom(): Uint8Array {
     rom.words(OVERLAYS, OVERLAY_AT, OVERLAY_AT + ovl.bytes.length);
     rom.words(OVERLAY_VRAMS, V, V + ovl.bytes.length);
     rom.words(MAP_DATA, V + PIECES, V + LIST_ONE, V + 0x180, V + ROOM_LISTS);
+    rom.words(MAP_DROP_ROWS, V + DROP_ROWS);
     return rom.bytes;
+}
+
+/* the room file's lists a table actor's entry can name: the one it should draw, and any other */
+const DRAWN_LIST = 0x06000300;
+const OTHER_LIST = 0x06000280;
+const TABLE_ENTRY_AT = 0x100;
+
+/*
+ * The synthetic ROM with the table actor's map added: an empty grid, the actor's one entry, and its
+ * table at the address it has in the US ROM, every list word OTHER_LIST but the one the entry's
+ * fourth variable and the table's list offset name.
+ */
+function withTableMap(actor: number, entry: { flags: number; variables: number[] }): Uint8Array {
+    const t = TABLE_ACTORS.get(actor);
+    if (!t) throw new Error(`no table for actor ${actor}`);
+    const bytes = syntheticRom();
+    const view = new DataView(bytes.buffer);
+    const o = new Writer(t.table - V + t.entries * t.entryBytes + 0x40);
+    o.words(GRID_HEADER, 1, V + 0x000);
+    o.halves(GRID_HEADER + 8, 1, 1, 1, 0);
+    spawn(o, TABLE_ENTRY_AT, entry.flags, [50, 10, -20], actor, entry.variables);
+    o.halves(TABLE_ENTRY_AT + 0x20, 0x8000);
+    for (let at = t.table - V; at < t.table - V + t.entries * t.entryBytes; at += 4) o.words(at, OTHER_LIST);
+    const index = entry.variables[3] ?? 0;
+    if (index < t.entries) o.words(t.table - V + index * t.entryBytes + t.listAt, DRAWN_LIST);
+    bytes.set(o.bytes, TABLE_OVERLAY_AT);
+    const file = NI_TABLE + 0x10 + (t.map + 2) * 8;
+    view.setUint32(file, view.getUint32(NI_TABLE + 0x10 + 2 * 8));
+    view.setUint32(file + 4, view.getUint32(NI_TABLE + 0x10 + 2 * 8 + 4));
+    view.setUint32(OVERLAYS + t.map * 8, TABLE_OVERLAY_AT);
+    view.setUint32(OVERLAYS + t.map * 8 + 4, TABLE_OVERLAY_AT + o.bytes.length);
+    view.setUint32(OVERLAY_VRAMS + t.map * 8, V);
+    view.setUint32(OVERLAY_VRAMS + t.map * 8 + 4, V + o.bytes.length);
+    [V + PIECES, V + TABLE_ENTRY_AT, V + TABLE_ENTRY_AT + 0x20, 0].forEach((w, i) => view.setUint32(MAP_DATA + t.map * MAP_DATA_BYTES + 4 * i, w));
+    return bytes;
 }
 
 const romFile = (bytes: Uint8Array, name = 'cvlod.z64') => ({ name, size: bytes.length, read: (offset: number, length: number) => bytes.subarray(offset, offset + length) });
@@ -232,6 +287,7 @@ describe('a Legacy of Darkness room from a ROM', () => {
             [0, 0x2018, [5, 0, 5], V + LIST_ONE + 0x20],
             [0, 0x225, [-100, 5, 30], V + LIST_ONE + 0x40],
             [0x2080, 0x0027, [1, 2, 3], V + 0x1a0],
+            [0, 0x1d9, [7, 8, 9], V + 0x1c0],
         ]);
     });
 
@@ -293,6 +349,56 @@ describe("a piece actor's matrix", () => {
     ])('puts actor $actor vertex $vertex at $world', ({ actor, vertex, world }) => {
         const [x = 0, y = 0, z = 0] = vertex;
         expect(round([transform(pieceMatrix(entry(actor)), [x, y, z])])).toEqual([world]);
+    });
+});
+
+describe("an actor drawing from its own table, in a ROM", () => {
+    /* pitch and yaw a quarter turn each, so a list drawn untransformed, or turned another way, is told apart */
+    const variables = (index: number) => [0, 0x4000, 0x4000, index];
+    const placed = (actor: number, index: number): SpawnEntry => ({ flags: 0, actor, position: [50, 10, -20], variables: [0, 0x4000, 0x4000, index, 0, 0, 0], address: 0 });
+    /* DRAWN_LIST's triangle (roomFile's 0x300) */
+    const DRAWN: Triangle = [
+        [0, 0, 0],
+        [0, 0, 1000],
+        [1000, 0, 1000],
+    ];
+
+    const tables = [...TABLE_ACTORS].map(([actor, t]) => ({ actor, name: `0x${actor.toString(16)}`, t }));
+    it.each(tables)("draws actor $name's list from the entry its fourth variable names, at the table's list offset, through the piece's matrix", ({ actor, t }) => {
+        const last = t.entries - 1;
+        const rom = readRom(romFile(withTableMap(actor, { flags: 0, variables: variables(last) })));
+        expect(readRoomTriangles(rom, t.map).map(round)).toEqual([round(DRAWN.map(v => transform(pieceMatrix(placed(actor, last)), v)))]);
+    });
+
+    it.each(tables)('refuses actor $name naming an entry past its table, or with flags', ({ actor, t }) => {
+        const past = readRom(romFile(withTableMap(actor, { flags: 0, variables: variables(t.entries) })));
+        expect(() => readRoomTriangles(past, t.map)).toThrow(new RegExp(`names entry ${t.entries} of a table map 0x${t.map.toString(16)} holds ${t.entries} of`));
+        const flagged = readRom(romFile(withTableMap(actor, { flags: 0x80, variables: variables(0) })));
+        expect(() => readRoomTriangles(flagged, t.map)).toThrow(new RegExp(`piece actor 0x${actor.toString(16)} at 50, 10, -20 has flags 0x80`));
+    });
+});
+
+describe("a breakable's drop row, in a ROM", () => {
+    const rowWord = (row: number, offset: number) => OVERLAY_AT + DROP_ROWS + row * DROP_ROW_BYTES + offset;
+
+    it('reads the kind and flag of the row its fourth variable names', () => {
+        expect(readDropRow(readRom(romFile(syntheticRom())), 0, 1)).toEqual({ kind: KEY_D_KIND, flag: KEY_D_FLAG });
+    });
+
+    const REFUSALS: Array<{ what: string; corrupt: (rom: DataView) => void; row: number; error: RegExp }> = [
+        { what: 'a map with no drop rows', corrupt: r => r.setUint32(MAP_DROP_ROWS, 0), row: 1, error: /map 0x0 has a breakable \(row 1\) but no drop rows/ },
+        { what: "a row past the map's rows", corrupt: () => undefined, row: 2, error: /map 0x0's drop row 2 \(look 0x0, setting 0x0, then 0x1\) isn't shaped as every US row is/ },
+        { what: 'a row with a look the init makes nothing of', corrupt: r => r.setUint16(rowWord(1, 0), 16), row: 1, error: /\(look 0x10, setting 0x4001, then 0x0\) isn't shaped/ },
+        { what: 'a row with a setting no US row has', corrupt: r => r.setUint16(rowWord(1, 8), 0x4002), row: 1, error: /\(look 0x0, setting 0x4002, then 0x0\) isn't shaped/ },
+        { what: 'a row with its last half set', corrupt: r => r.setUint16(rowWord(1, 10), 1), row: 1, error: /\(look 0x0, setting 0x4001, then 0x1\) isn't shaped/ },
+        { what: 'a kind no row drops', corrupt: r => r.setUint16(rowWord(1, 2), 0x7e), row: 1, error: /map 0x0's drop row 1 drops kind 0x7e, which no US row drops/ },
+        { what: 'a row outside the overlay', corrupt: r => r.setUint32(MAP_DROP_ROWS, V + 0x3fc), row: 1, error: /drop row 1 is 0x802e3f78, outside the map's overlay/ },
+    ];
+    it.each(REFUSALS)('refuses $what, and the extractor with it', ({ corrupt, row, error }) => {
+        const bytes = syntheticRom();
+        corrupt(new DataView(bytes.buffer));
+        expect(() => readDropRow(readRom(romFile(bytes)), 0, row)).toThrow(error);
+        if (row === 1) expect(() => cvlodExtractor().buildAsset('forest-of-silence', [romFile(bytes)])).toThrow(error);
     });
 });
 
@@ -364,13 +470,13 @@ describe("Legacy of Darkness's asset extractor", () => {
             ['location', 'forest-of-silence'],
         ]);
         for (const output of outputs) expect(AssetOutputSchema.safeParse(output).success).toBe(true);
-        /* the room list's item is pinned on its map's layer, beside the corners that make up three */
+        /* the room list's item and the breakable's drop are pinned on its map's layer, beside the corner that makes up three */
         const location = outputs.find(o => o.kind === 'location');
         const landmarks = location?.kind === 'location' ? location.location.map?.layers[0]?.landmarks : undefined;
         expect(landmarks?.map(l => [l.id, l.label, l.kind, l.world])).toEqual([
             ['item-00-3', 'Art Tower Key 2', 'poi', [1, 2, 3]],
+            ['drop-00-4', 'Clocktower Key D', 'poi', [7, 8, 9]],
             [`${layerId('forest-of-silence', 0)}.corner-0`, 'Map corner', 'calibration', expect.any(Array)],
-            [`${layerId('forest-of-silence', 0)}.corner-1`, 'Map corner', 'calibration', expect.any(Array)],
         ]);
         expect(() => extractor.buildAsset('scene', [romFile(syntheticRom())])).toThrow(/no stage map scene/);
     });
@@ -418,12 +524,21 @@ const STANDING_SLACK = 1;
 const PIECE_FLAGS_SEEN = [0];
 const PIECE_INDEX_MAX = 63;
 /* the fourth variable's high byte, not known: its values */
+const PIECE_HIGH_BYTES_SEEN = [0x04, 0x08, 0x09, 0x0b, 0x0c, 0x0d, 0x18, 0x19, 0x1c];
 /* where each map's overlay code loads an actor's table: 0x238's on map 0x1D, 0x279's on 0x29 */
 const TABLE_LOADS = new Map([
     [0x238, 0x802e3dc0],
     [0x279, 0x802e4ff8],
 ]);
-const PIECE_HIGH_BYTES_SEEN = [0x04, 0x08, 0x09, 0x0b, 0x0c, 0x0d, 0x18, 0x19, 0x1c];
+/*
+ * Each table actor's second and third variables (pitch and yaw, pieceMatrix) across its entries:
+ * the Tower of Sorcery's platforms turn by yaw alone, the Clock Tower's planks by pitch alone
+ * (the snapshots' nodes, rooms.ts).
+ */
+const TABLE_TURNS = new Map([
+    [0x238, { pitches: [0], yaws: [0, 0x1555, 0x4000, 0x5555, 0x8000, 0xc000, 0xd555, 0xf1c7] }],
+    [0x279, { pitches: [0xce39, 0xfdde], yaws: [0] }],
+]);
 
 type Exception = readonly [frame: string, locationId: string, map: number, why: string];
 const BOAT = 'moving: Foggy Lake’s boat, a node beside him that no spawn entry places (RAM)';
@@ -501,6 +616,9 @@ describe.runIf(ROM_PATH)('a Legacy of Darkness US ROM', () => {
             const placed = Array.from({ length: MAP_COUNT }, (_, map) => readSpawns(rom, map).filter(e => e.actor === actor).map(e => [map, e.flags]));
             expect(new Set(placed.flat().map(p => p.join())), `actor ${actor}`).toEqual(new Set([`${t.map},0`]));
             expect(Math.max(...readSpawns(rom, t.map).filter(e => e.actor === actor).map(e => e.variables[3]))).toBe(t.entries - 1);
+            const turns = readSpawns(rom, t.map).filter(e => e.actor === actor);
+            const sorted = (ns: number[]) => [...new Set(ns)].sort((a, b) => a - b);
+            expect({ pitches: sorted(turns.map(e => e.variables[1])), yaws: sorted(turns.map(e => e.variables[2])) }, `actor ${actor}`).toEqual(TABLE_TURNS.get(actor));
         }
         for (const [actor, load] of TABLE_LOADS) {
             const t = TABLE_ACTORS.get(actor);
