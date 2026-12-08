@@ -47,6 +47,9 @@ had no network pad, so its presses went nowhere). Instead:
    show proves nothing either way (a HUD may redraw only on an event: poke just before one the
    movie has). Poked snapshots file apart and carry `poked.json`; `drive find` and `codes` refuse
    them without `--poked allow` (docs/emulator-driving.md, "Poke and watch").
+   `--press <frame>:<button>[:<frames held>]` or `--steps "…" --steps-at <frame>` on `drive tas`
+   presses on top of the movie (to open a menu that shows the poked value), planned and blind too;
+   the recipe's span is quiet (the movie's pad at rest), so its cursor stays where the recipe puts it.
    To name a table of counts (an inventory) from a menu, poke every unnamed count in one run,
    each to its own byte's index (so the menu's ×N, in decimal, names the byte), then scroll the
    list with one `DPad D, wait 30f` per row: a press snapshots at its frame, so each row shows on
