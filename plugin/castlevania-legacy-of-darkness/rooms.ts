@@ -28,6 +28,13 @@ import type { Rom } from '../rom.js';
  *   entry 12 the same way, whatever its variables: in every play snapshot that built them
  *   (TAS 10360S, 6000 to 6410), each of the five had a node at its entry's position, a tenth
  *   scale and no turn, drawing that entry's display list.
+ * - Actor 0x238 (the Tower of Sorcery's platforms, map 0x1D only) draws from a table of its own
+ *   in that map's overlay, at 0x802E8B18 (the overlay's code loads it at 0x802E3DC0 and
+ *   0x802E3FDC): 16-byte entries of a top list, a colour, a base list and a colour, one for each
+ *   fourth-variable value (0 to 10). In every play snapshot that built them, each entry had two
+ *   nodes at its position, turned as a piece is, drawing entry v3's top and base. Only the base is
+ *   drawn here: entry 0's top draws vertices its base loaded. The base alone carries the floor
+ *   under the two frames the replay rode them (92452, 93000).
  */
 
 const NI_TABLE = 0xb1b88;
@@ -64,6 +71,19 @@ const POINTER_BYTES = 4;
 export const PIECE_ACTORS: ReadonlySet<number> = new Set([0x1b3, 0x1b6, 0x1b7]);
 /** Actors that draw one fixed entry of the piece table where they're placed: actor, entry. */
 export const FIXED_PIECE_ACTORS: ReadonlyMap<number, number> = new Map([[0x225, 12]]);
+
+/** An actor's own table of display lists in its map's overlay, indexed by the fourth variable. */
+export interface ActorTable {
+    map: number;
+    /* overlay address of entry 0 */
+    table: number;
+    entryBytes: number;
+    /* the byte offset of the drawn list in an entry */
+    listAt: number;
+    entries: number;
+}
+
+export const TABLE_ACTORS: ReadonlyMap<number, ActorTable> = new Map([[0x238, { map: 0x1d, table: 0x802e8b18, entryBytes: 16, listAt: 8, entries: 11 }]]);
 /* 0x1B3's second variable counts its pieces (0, 1, 2, ...): it turns by yaw alone */
 const YAW_ONLY_ACTOR = 0x1b3;
 /* a piece's vertices are in tenths of the world's units */
@@ -252,15 +272,29 @@ export const pieceIndex = (entry: SpawnEntry): number => entry.variables[3] & 0x
 /* every piece entry in the US ROM has flags 0; another value may gate it (a character, an event) */
 const PIECE_FLAGS = 0;
 
-/** The piece table entry's display list a piece actor draws, or undefined for an actor that draws none. */
-function pieceList(overlay: Uint8Array, pieces: number, entry: SpawnEntry): number | undefined {
+/* the list an actor with a table of its own draws */
+function tableList(overlay: Uint8Array, map: number, entry: SpawnEntry, t: ActorTable): number {
+    const index = entry.variables[3];
+    if (map !== t.map || index >= t.entries) throw new Error(`actor ${hex(entry.actor)} on map ${hex(map)} names entry ${index} of a table map ${hex(t.map)} holds ${t.entries} of`);
+    return viewOf(overlay).getUint32(overlayOffset(overlay, t.table + index * t.entryBytes + t.listAt, POINTER_BYTES, `actor ${hex(entry.actor)}'s entry ${index}`));
+}
+
+/** The display list a placed actor draws as part of the room, or undefined for an actor that draws none. */
+function pieceList(overlay: Uint8Array, map: number, pieces: number, entry: SpawnEntry): number | undefined {
+    const table = TABLE_ACTORS.get(entry.actor);
     const index = PIECE_ACTORS.has(entry.actor) ? pieceIndex(entry) : FIXED_PIECE_ACTORS.get(entry.actor);
+    if (table) return tableList(overlay, map, checkPieceFlags(entry), table);
     if (index === undefined) return undefined;
-    if (entry.flags !== PIECE_FLAGS) throw new Error(`piece actor ${hex(entry.actor)} at ${entry.position.join(', ')} has flags ${hex(entry.flags)}, not the ${PIECE_FLAGS} every US piece has`);
+    checkPieceFlags(entry);
     return viewOf(overlay).getUint32(overlayOffset(overlay, pieces + index * PIECE_ENTRY_BYTES, PIECE_ENTRY_BYTES, `piece ${index}`));
 }
 
-/** Every triangle of map `map` that stays where it's put: the grid's lists, the placed pieces and the fixed-piece actors. */
+function checkPieceFlags(entry: SpawnEntry): SpawnEntry {
+    if (entry.flags !== PIECE_FLAGS) throw new Error(`piece actor ${hex(entry.actor)} at ${entry.position.join(', ')} has flags ${hex(entry.flags)}, not the ${PIECE_FLAGS} every US piece has`);
+    return entry;
+}
+
+/** Every triangle of map `map` that stays where it's put: the grid's lists, the placed pieces and the actors that draw a piece or their own table's list. */
 export function readRoomTriangles(rom: Rom, map: number): Triangle[] {
     const overlay = readMapOverlay(rom, map);
     const file = readRoomFile(rom, map);
@@ -268,7 +302,7 @@ export function readRoomTriangles(rom: Rom, map: number): Triangle[] {
     const out: Triangle[] = [];
     for (const list of gridLists(overlay)) append(out, listTriangles(file, list));
     for (const entry of data.lists.flatMap(p => spawnList(overlay, p))) {
-        const list = pieceList(overlay, data.pieces, entry);
+        const list = pieceList(overlay, map, data.pieces, entry);
         if (list !== undefined) append(out, listTriangles(file, list, pieceMatrix(entry)));
     }
     return out;

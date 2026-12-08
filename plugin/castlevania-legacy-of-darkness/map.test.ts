@@ -7,7 +7,7 @@ import { cvlodExtractor, MAPS_WITHOUT_FLOORS, stagesWithMaps } from './assets.js
 import { IDENTITY, listTriangles, transform, type Triangle } from './dlist.js';
 import { bandOf, floorsOf, HEADING_OFFSET_DEG, HEADING_SIGN, layerId, normalY, project, stageToLocation, VIEW } from './map.js';
 import { rdramMemory } from '../rdram-memory.js';
-import { FIXED_PIECE_ACTORS, gridLists, MAP_COUNT, OVERLAY_VRAM, PIECE_ACTORS, pieceIndex, pieceMatrix, readMapOverlay, readRoomTriangles, readSpawns, type SpawnEntry } from './rooms.js';
+import { FIXED_PIECE_ACTORS, gridLists, MAP_COUNT, TABLE_ACTORS, OVERLAY_VRAM, PIECE_ACTORS, pieceIndex, pieceMatrix, readMapOverlay, readRoomTriangles, readSpawns, type SpawnEntry } from './rooms.js';
 import { cvlodSource } from './source.js';
 import { readRom } from '../rom.js';
 import type { Vec3 } from '../topdown.js';
@@ -263,6 +263,7 @@ describe('a Legacy of Darkness room from a ROM', () => {
         { what: "room lists that don't end at the piece table", corrupt: r => r.setUint32(MAP_DATA + 12, V + ROOM_LISTS + 2), error: /room lists \(0x802e3bce\) don't end at its piece table/ },
         { what: 'overlay ranges that disagree', corrupt: r => r.setUint32(OVERLAY_VRAMS + 4, V + 0x10), error: /not one overlay/ },
         { what: 'a piece entry with flags', corrupt: r => r.setUint16(OVERLAY_AT + LIST_ONE, 1), error: /piece actor 0x1b6 at 50, 10, -20 has flags 0x1/ },
+        { what: "an actor's own table on another map", corrupt: r => r.setUint16(OVERLAY_AT + LIST_ONE + 0x20 + 16, 0x238), error: /actor 0x238 on map 0x0 names entry 6 of a table map 0x1d holds 11 of/ },
     ];
     it.each(ROM_REFUSALS)('refuses $what', ({ corrupt, error }) => {
         const bytes = syntheticRom();
@@ -417,12 +418,13 @@ const STANDING_SLACK = 1;
 const PIECE_FLAGS_SEEN = [0];
 const PIECE_INDEX_MAX = 63;
 /* the fourth variable's high byte, not known: its values */
+/* where the Tower of Sorcery's overlay code loads actor 0x238's table */
+const SORCERY_TABLE_LOAD = 0x802e3dc0;
 const PIECE_HIGH_BYTES_SEEN = [0x04, 0x08, 0x09, 0x0b, 0x0c, 0x0d, 0x18, 0x19, 0x1c];
 
 type Exception = readonly [frame: string, locationId: string, map: number, why: string];
 const BOAT = 'moving: Foggy Lake’s boat, a node beside him that no spawn entry places (RAM)';
 const EXECUTION = 'moving: a platform (actor 0x1CA)';
-const SORCERY = 'moving: a platform (actor 0x238)';
 const LIFT = 'moving: a lift';
 const NOTHING_BUILT = 'no node the game built that frame drew under him either (RAM)';
 /*
@@ -437,8 +439,6 @@ const NOT_OVER_A_FLOOR: readonly Exception[] = [
     ['086154', 'tower-of-execution', 0x1f, EXECUTION],
     ['087329', 'tower-of-execution', 0x1e, EXECUTION],
     ['088048', 'tower-of-execution', 0x1f, EXECUTION],
-    ['092452', 'tower-of-sorcery', 0x1d, SORCERY],
-    ['093000', 'tower-of-sorcery', 0x1d, SORCERY],
     ['096000', 'tower-of-sorcery', 0x1d, NOTHING_BUILT],
     ['102000', 'clock-tower', 0x28, "origin: a room's first frame, his model still at (0, 0, 0)"],
     ['107145', 'clock-tower', 0x29, LIFT],
@@ -496,6 +496,16 @@ describe.runIf(ROM_PATH)('a Legacy of Darkness US ROM', () => {
         /* actor 0x225's entry 12 was seen only on Foggy Lake's map 0x12, unturned, flags 0 */
         const fixed = Array.from({ length: MAP_COUNT }, (_, map) => readSpawns(rom, map).filter(e => FIXED_PIECE_ACTORS.has(e.actor)).map(e => [map, e.flags, e.variables[1], e.variables[2]]));
         expect(fixed.flat()).toEqual(Array.from({ length: 5 }, () => [0x12, 0, 0, 0]));
+        /* actor 0x238 only on map 0x1D, flags 0, within its table; the overlay's code loads the table's address */
+        for (const [actor, t] of TABLE_ACTORS) {
+            const placed = Array.from({ length: MAP_COUNT }, (_, map) => readSpawns(rom, map).filter(e => e.actor === actor).map(e => [map, e.flags]));
+            expect(new Set(placed.flat().map(p => p.join())), `actor ${actor}`).toEqual(new Set([`${t.map},0`]));
+            expect(Math.max(...readSpawns(rom, t.map).filter(e => e.actor === actor).map(e => e.variables[3]))).toBe(t.entries - 1);
+        }
+        const sorcery = new DataView(readMapOverlay(rom, 0x1d).buffer, readMapOverlay(rom, 0x1d).byteOffset);
+        /* addiu at 0x802E3DC0 with the table's low half (its lui before it) */
+        expect(sorcery.getUint32(SORCERY_TABLE_LOAD - OVERLAY_VRAM) >>> 26).toBe(0x09);
+        expect(sorcery.getUint32(SORCERY_TABLE_LOAD - OVERLAY_VRAM) & 0xffff).toBe(0x8b18);
     });
 
     it.runIf(SNAPSHOTS)('puts every play snapshot on its room, on or over a drawn floor bar the frames named, with the heading he walks', () => {
@@ -560,7 +570,7 @@ describe.runIf(ROM_PATH)('a Legacy of Darkness US ROM', () => {
         expect(undrawn).toEqual(['118025', '120000', '123000', '126000']);
         /* in a stage with no position: a room change, the next map's id set while the old room is drawn (source.ts) */
         expect(changingRoom).toHaveLength(41);
-        expect([standing.length, above.length]).toEqual([88, 57]);
+        expect([standing.length, above.length]).toEqual([89, 58]);
         expect(standing.length + above.length + below.length + notOver.length + undrawn.length).toBe(168);
 
         for (const [from = '', to = ''] of WALKS) {
