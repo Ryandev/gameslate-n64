@@ -10,7 +10,7 @@ import { locationOf, MAP_MAX } from './places.js';
 /*
  * Castlevania: Legacy of Darkness, US (ROM header ND4E, version 0). Addresses from a TAS replay,
  * each with its evidence (addresses.ts): the game's state (play, the opening, the menus), the
- * stage, the character, health, red jewels, gold, the player's position and facing in the room he is in,
+ * stage, the character, health, the status, red jewels, gold, the player's position and facing in the room he is in,
  * and the save's event flags and difficulty bits the item pins read.
  */
 
@@ -68,6 +68,18 @@ export const POWER_UP_CHECKED: ReadonlySet<number> = new Set([4]);
 /* the box's corner digit runs 1 to 3; memory holds it less one (addresses.ts `powerUp`) */
 export const POWER_UP_MAX = 3;
 
+/*
+ * The status byte's bits the HUD names (addresses.ts `status`, poked in TAS 10360S): 0x08 poison,
+ * 0x04 vampirism. Held alone, 0x10 and 0x20 showed the HUD's good status, and the TAS set 0x10
+ * with the HUD good, so the other bits are masked off on the screen's word, not a guess. No run
+ * set both at once: the HUD's word for that is unseen.
+ */
+export const STATUS_POISON = 0x08;
+export const STATUS_VAMP = 0x04;
+
+/** The status counter: the byte's poison and vampirism bits, 0 when the HUD shows good. */
+export const statusOf = (byte: number): number => byte & (STATUS_POISON | STATUS_VAMP);
+
 /* the game's clock: hours 0-23, minutes 0-59 */
 const HOURS_PER_DAY = 24;
 const MINUTES_PER_HOUR = 60;
@@ -103,6 +115,8 @@ export interface CvlodRaw {
     minute: number;
     /* addresses.ts `character`: the character only in play */
     character: number;
+    /* addresses.ts `status`: the status byte, every bit */
+    status: number;
     /* items.ts's rows: how many of each are carried, by item id */
     items: Readonly<Record<string, number>>;
     /* addresses.ts `eventFlags`: the save's event flags, a byte each */
@@ -131,7 +145,7 @@ function positionOf(raw: CvlodRaw): Position3D | null {
 
 /* the HUD's: the corner digit only for a sub-weapon whose digit a run checked (`POWER_UP_CHECKED`) */
 function vitalsOf(raw: CvlodRaw): Record<string, number> {
-    const vitals = { health: raw.health, jewels: raw.jewels, gold: raw.gold, subWeapon: raw.subWeapon, hour: raw.hour, minute: raw.minute };
+    const vitals = { health: raw.health, jewels: raw.jewels, gold: raw.gold, subWeapon: raw.subWeapon, hour: raw.hour, minute: raw.minute, status: statusOf(raw.status) };
     const counts = Object.fromEntries(ITEMS.map(item => [countId(item), itemCount(raw, item.id)]));
     return POWER_UP_CHECKED.has(raw.subWeapon) ? { ...vitals, ...counts, powerUp: raw.powerUp + 1 } : { ...vitals, ...counts };
 }
@@ -259,6 +273,7 @@ function readRaw(memory: GameMemory): CvlodRaw | null {
     const powerUp = memory.read(BigInt(A.powerUp), 1);
     const clock = memory.read(BigInt(A.hour), 4);
     const character = memory.read(BigInt(A.character), 2);
+    const status = memory.read(BigInt(A.status), 1);
     const items = memory.read(BigInt(ITEM_READ_START), ITEM_READ_BYTES);
     const eventFlags = memory.read(BigInt(A.eventFlags), A.eventFlagBytes);
     const saveFlags = memory.read(BigInt(A.saveFlags), 1);
@@ -268,7 +283,7 @@ function readRaw(memory: GameMemory): CvlodRaw | null {
     const player = gameState === GAMEPLAY ? readPlayer(memory) : null;
     const enemies = gameState === GAMEPLAY ? readEnemies(memory) : [];
     if (enemies === undefined) return null;
-    if (!map || !currentMap || !health || !jewels || !gold || !subWeapon || !powerUp || !clock || !character || !items || !eventFlags || !saveFlags || player === undefined) return null;
+    if (!map || !currentMap || !health || !jewels || !gold || !subWeapon || !powerUp || !clock || !character || !status || !items || !eventFlags || !saveFlags || player === undefined) return null;
     return {
         gameState,
         map: map.readUInt8(0),
@@ -281,6 +296,7 @@ function readRaw(memory: GameMemory): CvlodRaw | null {
         hour: clock.readUInt16BE(0),
         minute: clock.readUInt16BE(A.minute - A.hour),
         character: character.readUInt16BE(0),
+        status: status.readUInt8(0),
         items: Object.fromEntries(ITEMS.map(item => [item.id, items.readUInt8(item.address - ITEM_READ_START)])),
         eventFlags: [...eventFlags.data],
         saveFlags: saveFlags.readUInt8(0),

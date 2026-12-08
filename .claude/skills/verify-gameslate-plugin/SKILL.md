@@ -199,6 +199,12 @@ Script the route per game as inputs plus checks, such as "Start until game state
   HUD update). On 2026-12-03 this settled Kirby 64's base abilities (1 Burning, 2 Stone, 3 Ice …)
   where the first table, written without it, had five of seven wrong. Never name values from
   memory or from a sibling game's order.
+- **A sibling game's decomp gives candidate fields, not bit meanings.** Its struct layout can put
+  you on the right byte, but the game may number the bits differently: Castlevania: Legacy of
+  Darkness keeps the player status where Castlevania 64's decomp does, yet poison is 0x08 and
+  vampirism 0x04, where Castlevania 64 has 0x10 and 0x08. Settle each bit on the HUD (poke and
+  hold it in a TAS replay, `drive tas --poke-file`), and test the bits the HUD ignores too
+  (gameslate-n64, 2026-12-08).
 - **A HUD clock's last digits may come from another field.** Wave Race 64's live HUD draws
   minutes, seconds and tenths from the rider's clock (`unk19C`, a tick behind) and the hundredths
   and thousandths from a tick counter (`unk16C`), so a running race always showed "…005"; only a

@@ -193,6 +193,18 @@ export const ADDRESSES = {
      * spawned and those with only 0x100 or 0x400 never did (TAS, 2026-12-07).
      */
     saveFlags: 0x801cab1b,
+    /*
+     * u8, the top byte of the save's u32 player status (0x801CAB84; the place is a lead from the
+     * Castlevania 64 decomp's save layout, k64ret/cv64, no licence, facts only; GameShark "Status"
+     * names the same byte). LoD's bits are not Castlevania 64's: there 0x10 is poison and 0x08
+     * vampirism. Here, poked and held in TAS 10360S on Foggy Lake (BizHawk 2.9.1, 2026-12-08, a
+     * poke-and-watch run): 0x08 from frame 1950, the HUD's status read poison at 1980 and 2100,
+     * health drained 9250 to 3700 and the s16 at 0x801CAB88 counted down; 0x04 from 2450, the HUD
+     * read vampirism at 2480 and 2570; 0x10 (1700) and 0x20 (2200), the HUD read good; 0 from
+     * 2700, good at 2730, 2820 and 2990. Unpoked, it read 0x10 from TAS frame 14926 to 19624 with
+     * the HUD good, and 0 through the live run (2026-12-07), where nothing poisoned or bit him.
+     */
+    status: 0x801cab84,
 } as const;
 
 /*

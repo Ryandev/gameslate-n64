@@ -3,10 +3,10 @@ import { CATALOGUE_ITEMS, countId, ITEMS } from './items.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { EVENT_FLAGS_SET, SAVE_FLAGS_SET } from './pins.js';
 import { PLACES, STAGES } from './places.js';
-import { CHARACTERS, characterName, GAME_ID, HEALTH_MAX, POWER_UP_CHECKED, POWER_UP_MAX } from './source.js';
+import { CHARACTERS, characterName, GAME_ID, HEALTH_MAX, POWER_UP_CHECKED, POWER_UP_MAX, STATUS_POISON, STATUS_VAMP } from './source.js';
 
 /*
- * What Castlevania: Legacy of Darkness means to GameSlate: the stage, the character, health, red jewels, gold, the
+ * What Castlevania: Legacy of Darkness means to GameSlate: the stage, the character, health, the status, red jewels, gold, the
  * sub-weapon and its power-up, the clock and the items the runs named (source.ts, items.ts). Every condition names an id this file declares.
  */
 
@@ -18,6 +18,17 @@ export function placeName(id: string): string {
 
 /* sub-weapon ids the HUD's box showed: the axe in the TAS, the knife live (addresses.ts `subWeapon`) */
 export const SUB_WEAPON_NAMES: Readonly<Record<string, string>> = { '0': 'None', '1': 'Knife', '4': 'Axe' };
+
+/*
+ * The Status line, by the status counter (source.ts `statusOf`), in our words. Both bits at once
+ * no run showed (source.ts), so that line names both rather than guess which the HUD shows.
+ */
+export const STATUS_NAMES: Readonly<Record<string, string>> = {
+    '0': 'Good',
+    [STATUS_POISON]: 'Poisoned',
+    [STATUS_VAMP]: 'Vampire bite',
+    [STATUS_POISON | STATUS_VAMP]: 'Poisoned, vampire bite',
+};
 
 /* the chip's threshold: a third of the bar */
 const LOW_HEALTH = Math.floor(HEALTH_MAX / 3);
@@ -33,6 +44,14 @@ function describeVitals(state: GameState): string {
     const { health, jewels, gold } = state.counters ?? {};
     if (health === undefined || jewels === undefined || gold === undefined) throw new Error('a stage has health, jewels and gold');
     return `health ${Math.round((health / HEALTH_MAX) * 100)}%, ${jewels} red jewels, ${gold} gold`;
+}
+
+function describeStatus(state: GameState): string {
+    const status = state.counters?.status;
+    if (status === undefined) throw new Error('a stage has its status read');
+    const name = STATUS_NAMES[String(status)];
+    if (name === undefined) throw new Error(`status ${status} is not one the pack names`);
+    return `status: ${name.toLowerCase()}`;
 }
 
 function describeClock(state: GameState): string {
@@ -73,6 +92,7 @@ export const cvlodPack: GamePack = {
         counters: [
             { id: 'character', label: 'Character', display: CHARACTERS },
             { id: 'health', label: 'Health', role: 'health', max: HEALTH_MAX, format: 'percent' },
+            { id: 'status', label: 'Status', display: STATUS_NAMES },
             { id: 'jewels', label: 'Red jewels' },
             { id: 'gold', label: 'Gold' },
             /* the runs held the knife and the axe; another sub-weapon shows its id until a run shows it */
@@ -84,7 +104,7 @@ export const cvlodPack: GamePack = {
         ],
         flagSets: [EVENT_FLAGS_SET, SAVE_FLAGS_SET],
         inventoryLayouts: [
-            { kind: 'counters', id: 'vitals', title: 'Vitals', counters: ['character', 'health', 'jewels', 'gold', 'subWeapon', 'powerUp'], hideMissing: true },
+            { kind: 'counters', id: 'vitals', title: 'Vitals', counters: ['character', 'health', 'status', 'jewels', 'gold', 'subWeapon', 'powerUp'], hideMissing: true },
             { kind: 'counters', id: 'clock', title: 'Clock', counters: ['hour', 'minute'], hideMissing: true },
             { kind: 'slotGrid', id: 'items', title: 'Items', columns: 4, slots: ITEMS.map(item => item.id) },
         ],
@@ -110,6 +130,20 @@ export const cvlodPack: GamePack = {
                 prompt: 'In Castlevania: Legacy of Darkness I am low on health in {location}. Where can I heal or buy healing items?',
                 when: { counter: 'health', lte: LOW_HEALTH },
             },
+            {
+                id: 'poisoned',
+                label: 'Cure poison?',
+                prompt: 'In Castlevania: Legacy of Darkness I am poisoned in {location}. What cures it, and where can I find it?',
+                /* the counter holds 8 or 12 with the poison bit (STATUS_NAMES) */
+                when: { counter: 'status', gte: STATUS_POISON },
+            },
+            {
+                id: 'vampire-bite',
+                label: 'Cure the bite?',
+                prompt: 'In Castlevania: Legacy of Darkness a vampire has bitten me in {location}. What cures it, and where can I find it?',
+                /* the counter holds 4 or 12 with the vampirism bit (STATUS_NAMES) */
+                when: { any: [{ counter: 'status', gte: STATUS_VAMP, lte: STATUS_VAMP }, { counter: 'status', gte: STATUS_POISON | STATUS_VAMP }] },
+            },
         ],
         pinRules: [],
         pinCategories: [
@@ -122,6 +156,6 @@ export const cvlodPack: GamePack = {
         const place = placeName(state.locationId);
         if (state.phase !== 'in_stage') return [place, ...describeCharacter(state)];
         if (state.counters?.character === undefined) throw new Error('a stage has its character read');
-        return [place, ...describeCharacter(state), describeVitals(state), describeSubWeapon(state), describeClock(state), describeItems(state)];
+        return [place, ...describeCharacter(state), describeVitals(state), describeSubWeapon(state), describeClock(state), describeItems(state), describeStatus(state)];
     },
 };

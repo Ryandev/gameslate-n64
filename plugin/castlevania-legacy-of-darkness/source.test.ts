@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { evaluate } from '@gameslate/sdk';
+import { evaluate, getActiveChips } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { ADDRESSES as A, GAME_STATE_MANAGER as GSM, PLAYER_MODEL as PM } from './addresses.js';
 import { ITEM_READ_BYTES, ITEM_READ_START, ITEMS } from './items.js';
-import { cvlodPack, placeName } from './pack.js';
+import { cvlodPack, placeName, STATUS_NAMES } from './pack.js';
 import { SCENES } from './places.js';
 import { rdramMemory } from '../rdram-memory.js';
 import { type CvlodRaw, cvlodSource, cvlodState, GOLD_MAX, locationOf } from './source.js';
@@ -15,7 +15,7 @@ const NO_ITEM_COUNTS = Object.fromEntries(ITEMS.map(item => [`${item.id}-count`,
 /* the save's id for Cornell, whom TAS 10360S plays (addresses.ts `character`) */
 const CORNELL = 2;
 /* the counters every stage sends besides health and jewels, at raw()'s defaults */
-const BASE = { character: CORNELL, gold: 0, subWeapon: 0, hour: 8, minute: 0, ...NO_ITEM_COUNTS };
+const BASE = { character: CORNELL, gold: 0, subWeapon: 0, hour: 8, minute: 0, status: 0, ...NO_ITEM_COUNTS };
 
 /* the save's event flags, none set, and its flags' low byte on Normal (addresses.ts `saveFlags`) */
 const NO_EVENT_FLAGS: readonly number[] = new Array<number>(A.eventFlagBytes).fill(0);
@@ -36,6 +36,7 @@ const raw = (over: Partial<CvlodRaw>): CvlodRaw => ({
     hour: 8,
     minute: 0,
     character: CORNELL,
+    status: 0,
     items: NO_ITEMS,
     eventFlags: NO_EVENT_FLAGS,
     saveFlags: NORMAL,
@@ -194,6 +195,7 @@ describe('Castlevania: Legacy of Darkness', () => {
         ['the sub-weapon', 'subWeapon', /a stage has a sub-weapon box/],
         ['the character', 'character', /a stage has its character read/],
         ['the gold', 'gold', /a stage has health, jewels and gold/],
+        ['the status', 'status', /a stage has its status read/],
     ])('refuses to describe a stage without %s', (_what, drop, error) => {
         const state = cvlodState(raw({ map: 0x02, subWeapon: 4, items: { ...NO_ITEMS, 'sun-card': 1 } }), 0);
         const counters = Object.fromEntries(Object.entries(state.counters ?? {}).filter(([id]) => id !== drop));
@@ -358,10 +360,11 @@ describe('Castlevania: Legacy of Darkness', () => {
         c.write(A.items + 0x11, 1, 1);
         c.write(A.items + 0x29, 1, 1);
         c.write(A.character, 2, 1);
+        c.write(A.status, 1, 0x18);
         expect(cvlodSource.createSession(c.memory)?.poll()).toMatchObject({
             locationId: 'tower-of-ruins',
             position: null,
-            counters: { character: 1, health: 6667, jewels: 59, gold: 70000, subWeapon: 4, powerUp: 3, hour: 11, minute: 8, 'sun-card-count': 2, 'moon-card-count': 1, 'deck-key-count': 1, 'clocktower-key-b-count': 1 },
+            counters: { character: 1, health: 6667, jewels: 59, gold: 70000, subWeapon: 4, powerUp: 3, hour: 11, minute: 8, status: 0x08, 'sun-card-count': 2, 'moon-card-count': 1, 'deck-key-count': 1, 'clocktower-key-b-count': 1 },
             inventory: ['sun-card', 'moon-card', 'deck-key', 'clocktower-key-b'],
         });
     });
@@ -525,7 +528,7 @@ describe('Castlevania: Legacy of Darkness', () => {
 
     it('names each character the runs showed in the Vitals panel', () => {
         expect(cvlodPack.catalogue.counters.find(c => c.id === 'character')?.display).toEqual({ '0': 'Reinhardt', '1': 'Carrie', '2': 'Cornell', '3': 'Henry' });
-        expect(cvlodPack.catalogue.inventoryLayouts.find(l => l.id === 'vitals')).toMatchObject({ counters: ['character', 'health', 'jewels', 'gold', 'subWeapon', 'powerUp'] });
+        expect(cvlodPack.catalogue.inventoryLayouts.find(l => l.id === 'vitals')).toMatchObject({ counters: ['character', 'health', 'status', 'jewels', 'gold', 'subWeapon', 'powerUp'] });
     });
 
     it('describes a stage for the AI', () => {
@@ -537,7 +540,34 @@ describe('Castlevania: Legacy of Darkness', () => {
             'no sub-weapon',
             'time of day 08:00',
             'carrying none of the items GameSlate reads',
+            'status: good',
         ]);
+    });
+
+    /*
+     * The status byte (addresses.ts `status`), one row per branch: the poked run's bits, and the
+     * bits the HUD showed as good (0x10, 0x20 held; 0x10 in the TAS). Both at once no run showed.
+     */
+    it.each([
+        [0x00, 0, 'Good', []],
+        [0x08, 8, 'Poisoned', ['poisoned']],
+        [0x04, 4, 'Vampire bite', ['vampire-bite']],
+        [0x0c, 12, 'Poisoned, vampire bite', ['poisoned', 'vampire-bite']],
+        [0x10, 0, 'Good', []],
+        [0x20, 0, 'Good', []],
+        [0x18, 8, 'Poisoned', ['poisoned']],
+    ])('reads the status byte %d (decimal) as %d, the Status line %s, its chips %o', (byte, status, label, chips) => {
+        const state = cvlodState(raw({ map: 0x10, status: byte }), 0);
+        expect(state.counters?.status).toBe(status);
+        expect(STATUS_NAMES[String(status)]).toBe(label);
+        expect(cvlodPack.describeState?.(state)?.at(-1)).toBe(`status: ${label.toLowerCase()}`);
+        expect(getActiveChips(cvlodPack.catalogue, state, { location: 'Foggy Lake' }).map(c => c.id)).toEqual(chips);
+    });
+
+    it('sends no status in a story scene, and refuses to describe one the pack does not name', () => {
+        expect(cvlodState(raw({ map: 0x2d, status: 0x08 }), 0).counters).not.toHaveProperty('status');
+        const state = cvlodState(raw({ map: 0x10 }), 0);
+        expect(() => cvlodPack.describeState?.({ ...state, counters: { ...state.counters, status: 16 } })).toThrow(/status 16 is not one the pack names/);
     });
 });
 
@@ -574,6 +604,9 @@ function expectManagers(all: [string, Uint8Array][]): void {
     }
 }
 
+/* what `gameslate drive tas --poke-file` leaves in a poked run's folder */
+const POKES_FILE = 'pokes.json';
+
 /* the folders' sizes (2026-12-07): an empty or partial folder fails rather than passes on nothing */
 const TAS_SNAPSHOTS = 229;
 /* of them, the frames the title byte and the stage read as play */
@@ -597,6 +630,8 @@ describe.runIf(TAS)('TAS 10360S, against its snapshots', () => {
     ]);
 
     it('reads every frame the title byte and the stage read as play as play still, bar boot and the end card', () => {
+        /* a poked run's folder sits beside the movie's: its frames are no evidence of the movie */
+        expect(fs.existsSync(path.join(TAS ?? '', POKES_FILE))).toBe(false);
         const all = snapshots(TAS ?? '');
         expect(all).toHaveLength(TAS_SNAPSHOTS);
         expectManagers(all);
@@ -611,6 +646,8 @@ describe.runIf(TAS)('TAS 10360S, against its snapshots', () => {
         for (const [frame, state] of played) expect(state?.counters?.character, frame).toBe(CORNELL);
         /* the run never picks gold up: the HUD showed 0 in every play frame (addresses.ts `gold`) */
         for (const [frame, state] of played) expect(state?.counters?.gold, frame).toBe(0);
+        /* the HUD's status read good in every play frame, 0x10 in the byte from 14926 to 19624 included (addresses.ts `status`) */
+        for (const [frame, state] of played) expect(state?.counters?.status, frame).toBe(0);
         expect([...read].filter(([, phase]) => phase === 'in_stage').map(([frame]) => frame)).toEqual(oldPlay.filter(frame => !NOT_PLAY.has(frame)));
     });
 });
@@ -718,5 +755,42 @@ describe.runIf(PICKS)('the save runs, against their snapshots', () => {
          */
         const cornell = [...(at[0] ?? new Map())].filter(([, [state]]) => state === GAMEPLAY).map(([, [, polled]]) => polled?.locationId);
         expect(new Set(cornell)).toEqual(new Set(['area-0x09', 'area-0x0a', 'area-0x0b', 'area-0x0c']));
+    });
+});
+
+/*
+ * The poke run of 2026-12-08 (nothing from it is committed): CVLOD_POKE_SNAPSHOTS=<the folder of
+ * TAS 10360S replayed in BizHawk 2.9.1 by `gameslate drive tas --poke-file`, on Foggy Lake>.
+ * The status byte (addresses.ts `status`) was set and held: 0x10 from 1700, 0x08 from 1950, 0x20
+ * from 2200, 0x04 from 2450, and 0 from 2700. These frames are poked on purpose: each is what the
+ * HUD's status showed on BizHawk's screenshot for the byte set.
+ */
+const POKED = process.env.CVLOD_POKE_SNAPSHOTS;
+const POKE_SNAPSHOTS = 22;
+
+describe.runIf(POKED)('the status poke run, against its snapshots', () => {
+    it("reads the status the HUD showed for each poked byte", () => {
+        const dir = POKED ?? '';
+        expect(fs.existsSync(path.join(dir, POKES_FILE)), dir).toBe(true);
+        const all = snapshots(dir);
+        expect(all).toHaveLength(POKE_SNAPSHOTS);
+        const at = new Map(all.map(([frame, ram]) => [frame, cvlodSource.createSession(rdramMemory(ram, 'ND4E.0'))?.poll()] as const));
+        const SEEN: [frame: string, byte: number, status: string][] = [
+            ['001820', 0x10, 'Good'] /* the HUD: good */,
+            ['001980', 0x08, 'Poisoned'] /* the HUD: poison, health draining */,
+            ['002100', 0x08, 'Poisoned'],
+            ['002320', 0x20, 'Good'] /* the HUD: good */,
+            ['002480', 0x04, 'Vampire bite'] /* the HUD: vampirism */,
+            ['002570', 0x04, 'Vampire bite'],
+            ['002730', 0x00, 'Good'] /* the HUD: good, the byte cleared */,
+        ];
+        const ram = new Map(all);
+        expect(
+            SEEN.map(([frame]) => {
+                const state = at.get(frame);
+                return [frame, ram.get(frame)?.[A.status & 0x1fffffff], STATUS_NAMES[String(state?.counters?.status)]];
+            }),
+        ).toEqual(SEEN);
+        for (const [frame, state] of at) expect(state?.phase, frame).toBe('in_stage');
     });
 });
