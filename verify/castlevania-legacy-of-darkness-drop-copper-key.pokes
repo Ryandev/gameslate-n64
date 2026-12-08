@@ -1,0 +1,6 @@
+# Castlevania: Legacy of Darkness (US 1.0, ND4E.0), TASVideos 10360S on BizHawk 2.9.1, resumed at 105000 on map 0x28, where the TAS
+# breaks the breakable of spawn entry 29 (actor 0x1D9, fourth variable 1) and takes Clocktower Key D from what it drops (by 105510).
+# The breakable's drop is row 1 of the map's drop rows (0x802E4300, 12 bytes a row; the u16 at +2 the kind it drops, read when it
+# breaks). That u16 (0x802E430E) is held at 0x22 from just after the resume, so the TAS's own pickup takes kind 0x22: the settings
+# table names item byte +0x1B (Copper Key in the item panel); the text box at 105510 should name it, not Clocktower Key D.
+105001:u16@0x802E430E=0x22:hold  kind 0x22

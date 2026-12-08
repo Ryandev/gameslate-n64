@@ -112,7 +112,7 @@ const romFile = (bytes: Uint8Array) => ({ name: 'cvlod.z64', size: bytes.length,
 /* the US ROM's breakables (2026-12-08): a new count means a reading to check */
 const BREAKABLES = 594;
 const DROPPING = 576;
-const DROPPING_NAMED = 566;
+const DROPPING_NAMED = 576;
 const DROPPING_WITHOUT_FLAG = 2;
 /* breakables with 0x80 whose own flag isn't their row's: hidden once it is set */
 const GONE_BY_OWN_FLAG = 6;
@@ -202,6 +202,16 @@ const DROP_POKE_RUNS = [
     { name: 'art-tower-key-1', kind: 0x2a, label: 'Art Tower Key 1', changed: { 'art-tower-key-1-count': [0, 1] } },
     { name: 'healing-kit', kind: 0x09, label: 'Healing kit', changed: { 'healing-kit-count': [0, 1] } },
     { name: 'red-jewel-l', kind: 0x03, label: 'Red jewel(L)', changed: { jewels: [27, 37] } },
+    { name: 'archives-key', kind: 0x1e, label: 'Archives key', changed: { 'archives-key-count': [0, 1] } },
+    { name: 'left-tower-key', kind: 0x1f, label: 'Left Tower Key', changed: { 'left-tower-key-count': [0, 1] } },
+    { name: 'storeroom-key', kind: 0x20, label: 'Storeroom Key', changed: { 'storeroom-key-count': [0, 1] } },
+    { name: 'copper-key', kind: 0x22, label: 'Copper Key', changed: { 'copper-key-count': [0, 1] } },
+    { name: 'rose-garden-key', kind: 0x26, label: 'Rose Garden key', changed: { 'rose-garden-key-count': [0, 1] } },
+    { name: 'clocktower-key-c', kind: 0x28, label: 'Clocktower Key C', changed: { 'clocktower-key-c-count': [0, 1] } },
+    { name: 'wall-key', kind: 0x2d, label: 'Wall Key', changed: { 'wall-key-count': [0, 1] } },
+    { name: 'clocktower-key-a', kind: 0x2f, label: 'Clocktower Key A', changed: { 'clocktower-key-a-count': [0, 1] } },
+    { name: 'crest-half-b', kind: 0x19, label: 'Crest Half B', changed: { 'crest-half-b-count': [0, 1] } },
+    { name: 'rose-brooch', kind: 0x1a, label: 'Rose Brooch', changed: { 'rose-brooch-count': [0, 1] } },
 ] as const;
 
 const POKE_LINE = /^(\d+):u16@(0x[0-9A-Fa-f]+)=(0x[0-9a-f]+):hold/;
