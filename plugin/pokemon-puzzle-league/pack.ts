@@ -1,6 +1,6 @@
 import type { GamePack, GameState } from '@gameslate/sdk';
 import { MODES, PLACES } from './places.js';
-import { DIFFICULTIES, GAME_ID } from './source.js';
+import { DIFFICULTIES, GAME_ID, isMatchPlace } from './source.js';
 
 /*
  * What Pokémon Puzzle League means to GameSlate: the round being played (score, speed level, the
@@ -29,6 +29,7 @@ function describeRound(state: GameState): string {
     const c = state.counters ?? {};
     const { score, speedLevel, timeSec } = c;
     if (score === undefined || timeSec === undefined) throw new Error('a Puzzle League round has a score and a clock');
+    if (speedLevel === undefined && !isMatchPlace(state.locationId)) throw new Error(`a Puzzle League ${state.locationId} round has a speed level`);
     const difficulty = c.difficulty === undefined ? '' : `${difficultyName(c.difficulty)}, `;
     const opponent = c.opponent === undefined ? '' : `opponent ${c.opponent}, `;
     const stage = c.stage !== undefined && c.stageStep !== undefined ? `stage ${c.stage}-${c.stageStep}, ` : '';
@@ -42,13 +43,21 @@ function difficultyName(value: number): string {
     return name;
 }
 
-function describeMatch(counters: Record<string, number>): string[] {
-    const { roundsWon, p2RoundsWon, roundsToWin, matchesWon, p2MatchesWon, p2Score, level, p2Level } = counters;
-    if (roundsWon === undefined) return [];
-    if (p2RoundsWon === undefined || roundsToWin === undefined) throw new Error('a Puzzle League match has both sides\' rounds and the rounds to win');
-    const matches = matchesWon !== undefined && p2MatchesWon !== undefined ? `, matches ${matchesWon}-${p2MatchesWon}` : '';
+/* "label a-b" when both sides are there, '' when neither is: one side alone is a broken read */
+function pairText(label: string, mine: number | undefined, theirs: number | undefined): string {
+    if (mine === undefined && theirs === undefined) return '';
+    if (mine === undefined || theirs === undefined) throw new Error(`a Puzzle League match has both sides' ${label} or neither`);
+    return `, ${label} ${mine}-${theirs}`;
+}
+
+function describeMatch(state: GameState): string[] {
+    if (!isMatchPlace(state.locationId)) return [];
+    const { roundsWon, p2RoundsWon, roundsToWin, matchesWon, p2MatchesWon, p2Score, level, p2Level } = state.counters ?? {};
+    if (roundsWon === undefined || p2RoundsWon === undefined || roundsToWin === undefined)
+        throw new Error('a Puzzle League match has both sides\' rounds and the rounds to win');
+    const matches = pairText('matches', matchesWon, p2MatchesWon);
     const rival = p2Score === undefined ? '' : `, player 2's score ${p2Score}`;
-    const levels = level !== undefined && p2Level !== undefined ? `, levels ${level}-${p2Level}` : '';
+    const levels = pairText('levels', level, p2Level);
     return [`rounds won ${roundsWon}-${p2RoundsWon} (first to ${roundsToWin})${matches}${levels}${rival}`];
 }
 
@@ -123,6 +132,6 @@ export const pplPack: GamePack = {
     },
     describeState: state => {
         if (state.locationId === 'menus') return [placeName(state.locationId)];
-        return [`${placeName(state.locationId)}, ${viewName(state.variant)}`, describeRound(state), ...describeMatch(state.counters ?? {})];
+        return [`${placeName(state.locationId)}, ${viewName(state.variant)}`, describeRound(state), ...describeMatch(state)];
     },
 };

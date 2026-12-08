@@ -106,7 +106,8 @@ describe('Pokémon Puzzle League', () => {
         ['Endless on Hard', withP1({ game: 3 }), { locationId: 'endless', counters: { difficulty: 3 } }],
         ['Time Attack', withP1({ game: 2 }, { selection: C.SELECTION_BE }), { locationId: 'time-attack', counters: { difficulty: 2, score: 610 } }],
         ['Puzzle', { selection: C.SELECTION_82 }, { locationId: 'puzzle', counters: { score: 610, speedLevel: 2, timeSec: 131, players: 1 } }],
-        ["a custom puzzle tried in the editor", { selection: C.SELECTION_78 }, { locationId: 'puzzle' }],
+        /* the launcher sets 0x78 as it opens the puzzle editor (GMAIN_EDITOR); a custom puzzle is played at 0x82 */
+        ["the puzzle editor's selection", { selection: C.SELECTION_78 }, { locationId: 'puzzle' }],
         [
             '1P VS',
             VS,
@@ -143,7 +144,7 @@ describe('Pokémon Puzzle League', () => {
             },
             { counters: { score: 883, timeSec: 28, players: 2, level: 5, p2Level: 5, roundsWon: 0, p2RoundsWon: 0, roundsToWin: 3, matchesWon: 0, p2MatchesWon: 0 } },
         ],
-        ['2-player Line Clear', { ...VS_2P, selection: C.SELECTION_B4 }, { locationId: '2p-line-clear', counters: { matchesWon: 1, p2MatchesWon: 1 } }],
+        ['2-player Line Clear', { ...VS_2P, selection: C.SELECTION_B4 }, { locationId: '2p-line-clear', counters: { matchesWon: 1, p2MatchesWon: 1, level: 5, p2Level: 3 } }],
         [
             '2-player Time Attack',
             { ...VS_2P, selection: C.SELECTION_C8 },
@@ -152,6 +153,10 @@ describe('Pokémon Puzzle League', () => {
         /* end.c: a match is won when a side's rounds reach the record */
         ['a match won', { ...VS_2P, main: 0x392, wells: [{ ...P1, game: 2, roundsWon: 3, speed: 5 }, { ...IDLE, speed: 3 }] }, { flags: { roundOver: true }, counters: { roundsWon: 3, matchesWon: 2 } }],
         ['a 1-round match', { ...VS_2P, status: 0x100 }, { counters: { roundsToWin: 1 } }],
+        /* only bits 8-11 are the win record: the bits around them don't change it */
+        ['the win record among other status bits', { ...VS, status: 0x03800300 }, { counters: { roundsToWin: 3 } }],
+        /* the 2D results don't raise 1P VS's menu.game (end.c, 0x394), so the difficulty stays */
+        ['a 2D 1P VS match won', { ...VS, main: C.GMAIN_392, wells: [{ ...P1, game: 3, stage: 5, roundsWon: 3 }, IDLE] }, { counters: { difficulty: 3 } }],
         ['an hour in', { hour: 1 }, { counters: { timeSec: 3731 } }],
         ['the top speed level', withP1({ speedLevel: 99 }), { counters: { speedLevel: 99 } }],
         ['the first speed level', withP1({ speedLevel: 1 }), { counters: { speedLevel: 1 } }],
@@ -160,6 +165,32 @@ describe('Pokémon Puzzle League', () => {
         const state = pplState({ ...RAW, ...change }, 0);
         if (expected === null) expect(state).toBeNull();
         else expect(state).toMatchObject(expected);
+    });
+
+    it('leaves out 1P VS difficulty once a 3D match win has raised it', () => {
+        /* review: DoGameOver3D's GMAIN_392 adds one to player 1's menu.game on a match win in every
+         * mode, so Ultra (5) reads 6 on the results */
+        const won = pplState({ ...RAW, ...VS, dimension: C.DIMENSION_3D, main: C.GMAIN_392, wells: [{ ...P1, game: 6, stage: 5, roundsWon: 3 }, IDLE] }, 0);
+        expect(won?.counters).toMatchObject({ roundsWon: 3, roundsToWin: 3, opponent: 5 });
+        expect(won?.counters).not.toHaveProperty('difficulty');
+        /* until the match is won, the difficulty is read as ever */
+        expect(pplState({ ...RAW, ...VS, dimension: C.DIMENSION_3D, main: C.GMAIN_392 }, 0)?.counters).toMatchObject({ difficulty: 3 });
+    });
+
+    it('gives the 2-player modes their levels and no speed level', () => {
+        expect(pplState({ ...RAW, ...VS_2P, selection: C.SELECTION_B4 }, 0)?.counters).toEqual({
+            score: 610,
+            timeSec: 131,
+            players: 2,
+            level: 5,
+            p2Level: 3,
+            roundsWon: 1,
+            p2RoundsWon: 0,
+            roundsToWin: 3,
+            matchesWon: 1,
+            p2MatchesWon: 1,
+        });
+        expect(pplState({ ...RAW, ...VS_2P, selection: C.SELECTION_C8 }, 0)?.counters).not.toHaveProperty('speedLevel');
     });
 
     it("shows Line Clear's stage only in Line Clear", () => {
@@ -192,6 +223,7 @@ describe('Pokémon Puzzle League', () => {
         expect(() => pplState({ ...RAW, ...VS_2P, wells: [{ ...P1, roundsWon: 4 }, { ...IDLE, speed: 1 }] }, 0)).toThrow(/rounds won 4 is not 0-3/);
         expect(() => pplState({ ...RAW, ...VS_2P, wells: [P1, { ...IDLE, roundsWon: -1, speed: 1 }] }, 0)).toThrow(/rounds won -1/);
         expect(() => pplState({ ...RAW, ...VS_2P, wells: [{ ...P1, game: 100 }, { ...IDLE, speed: 1 }] }, 0)).toThrow(/matches won 100 is not 0-99/);
+        expect(() => pplState({ ...RAW, ...VS_2P, wells: [{ ...P1, game: -1 }, { ...IDLE, speed: 1 }] }, 0)).toThrow(/matches won -1 is not 0-99/);
         expect(() => pplState({ ...RAW, ...VS_2P, wells: [P1, { ...IDLE, score: -1, speed: 1 }] }, 0)).toThrow(/player 2's score -1/);
         expect(() => pplState({ ...RAW, ...VS_2P, wells: [P1, IDLE] }, 0)).toThrow(/2p-vs level 0 is out of range/);
         expect(() => pplState({ ...RAW, ...VS_2P, wells: [{ ...P1, speed: 100 }, { ...IDLE, speed: 1 }] }, 0)).toThrow(/level 100/);
@@ -231,7 +263,15 @@ describe('Pokémon Puzzle League', () => {
         expect(() => pplPack.describeState?.({ ...state, variant: undefined })).toThrow(/2D or 3D/);
         expect(() => pplPack.describeState?.({ ...state, counters: {} })).toThrow(/a score and a clock/);
         expect(() => pplPack.describeState?.({ ...state, counters: { ...state.counters, difficulty: 9 } })).toThrow(/difficulty 9 has no name/);
-        expect(() => pplPack.describeState?.({ ...state, counters: { ...state.counters, roundsWon: 1 } })).toThrow(/both sides' rounds/);
+        const { speedLevel: _, ...noSpeed } = state.counters ?? {};
+        expect(() => pplPack.describeState?.({ ...state, counters: noSpeed })).toThrow(/endless round has a speed level/);
+        const match = pplState({ ...RAW, ...VS_2P }, 0);
+        if (!match) throw new Error('no state');
+        const without = (key: string) => ({ ...match, counters: Object.fromEntries(Object.entries(match.counters ?? {}).filter(([k]) => k !== key)) });
+        expect(() => pplPack.describeState?.(without('roundsWon'))).toThrow(/both sides' rounds/);
+        expect(() => pplPack.describeState?.(without('p2RoundsWon'))).toThrow(/both sides' rounds/);
+        expect(() => pplPack.describeState?.(without('matchesWon'))).toThrow(/both sides' matches or neither/);
+        expect(() => pplPack.describeState?.(without('p2Level'))).toThrow(/both sides' levels or neither/);
     });
 
     it("reads the console at the decomp's addresses", () => {

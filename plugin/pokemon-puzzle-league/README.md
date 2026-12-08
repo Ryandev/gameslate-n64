@@ -66,11 +66,11 @@ panels:
 
 ## Vitals, Inventory, Missions & Reference
 
-- **Place**: the mode being played, from `gSelection`: Endless (0x8C), Time Attack (0xBE), 1P VS against the computer (0x96), Line Clear (0xAA), Puzzle (0x82, and 0x78 for a custom puzzle tried in the editor), 2-player VS (0xA0), Time Attack (0xC8) and Line Clear (0xB4), How to Play (0x64) and Practice (0x6E for its demo and mimic pages, and 0x8C with no difficulty for its endless page). Outside a round, "Menus".
+- **Place**: the mode being played, from `gSelection`: Endless (0x8C), Time Attack (0xBE), 1P VS against the computer (0x96), Line Clear (0xAA), Puzzle (0x82, which is also how the editor plays a custom puzzle, with `menu.game` 0, `DrawEditor` in `editor.c`; and 0x78, which the launcher sets as it opens the puzzle editor at `GMAIN_EDITOR`), 2-player VS (0xA0), Time Attack (0xC8) and Line Clear (0xB4), How to Play (0x64) and Practice (0x6E for its demo and mimic pages, and 0x8C with no difficulty for its endless page). Outside a round, "Menus".
 - **Phase**, from `gMain`, the state `pon_main` switches on:
   - **Title**: the title (`GMAIN_TITLE`), and the attract demos, marked by `GAME_STATUS_FLAG_80` (the rules demos run as `GMAIN_TUTORIAL`, the endless ones as a round).
   - **Menu**: the menu loops (`GMAIN_258`, `28A`, `2BC`) and the puzzle editor.
-  - **Cutscene**: story scenes, a Line Clear stage's intro, and How to Play (at its own place whenever `geTypeMenu` says How to Play, as its screens pass through round values while they draw).
+  - **Cutscene**: story scenes, a Line Clear stage's intro, and How to Play (at its own place whenever `gSelection` is 0x64, as its screens pass through round values while they draw).
   - **In play**: the countdown (`GMAIN_384`), the round (`GMAIN_387`), mimic rounds and bonus stages. The round's end (`GMAIN_38E`) and the results screens after it (to 0x396, which `end.c` sets one past the enum) stay in play with the round's numbers and `roundOver` set.
   - **Paused**: `GMAIN_388`.
   - **Before boot**: no state, while `gMain` is still 0.
@@ -97,6 +97,7 @@ panels:
 - **Not shown:** the saved Story progress per difficulty (`kPLAYER1V_k*` in the loaded player record, which the launcher starts the next trainer from): only the trainer being fought is read.
 - **Can be wrong:** Time Attack, 1P VS, Puzzle, Practice and the 2-player Time Attack and Line Clear, the difficulty's Normal, and the rounds won past 0 are named from code only: no round of them has been seen (2-player VS was seen only as the attract demo, with every count at 0). `gSelection` itself hasn't been read live (Endless and Line Clear were seen by `geTypeMenu` 5 and 13, the values the launcher turns into 0x8C and 0xAA). A round whose `gSelection` is none the launcher sets is refused.
 - **Can be wrong:** the names of 1P VS's two hardest difficulties come from the save fields' identifiers, not from the screen.
+- **Can be wrong:** after player 1 wins a 3D 1P VS match, `DoGameOver3D` (`end.c`, `GMAIN_392`) adds one to their `menu.game`, the difficulty, with no mode check (the 2D results skip 1P VS). The results screens leave the difficulty out, but if the game carries the raised value into the next match, that match reads a level too hard, and after Ultra it is refused as difficulty 6.
 - **Can be wrong:** in Practice, the round can briefly read as over: Practice mostly runs as `GMAIN_MIMIC`, and the mimic screens set `GMAIN_38E` for a moment while they draw (`mimic.c`), so a poll there can briefly read `roundOver`.
 - **Not supported:** builds other than the US ROM (`NPNE.0`).
 

@@ -59,6 +59,7 @@ export const CONSTANTS = {
     GMAIN_387: 903,
     GMAIN_388: 904,
     GMAIN_38E: 910,
+    GMAIN_392: 914,
     GMAIN_395: 917,
     GAME_STATUS_FLAG_80: 128,
     DIMENSION_2D: 1,

@@ -1,6 +1,7 @@
 import type { Bytes, GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
+import type { PplSlug } from './places.js';
 
 /*
  * Pokémon Puzzle League, US (ROM header NPNE, version 0), the ROM the puzzleleague64 decomp
@@ -79,7 +80,7 @@ function screenOf(main: number, status: number): Screen {
 }
 
 /* every gSelection the launcher sets but Endless's (places.ts) */
-const SELECTION_MODES: ReadonlyMap<number, string> = new Map([
+const SELECTION_MODES: ReadonlyMap<number, PplSlug> = new Map<number, PplSlug>([
     [C.SELECTION_BE, 'time-attack'],
     [C.SELECTION_96, 'vs'],
     [C.SELECTION_AA, 'line-clear'],
@@ -96,7 +97,7 @@ const SELECTION_MODES: ReadonlyMap<number, string> = new Map([
 const PRACTICE_GAME = 0;
 
 /** The mode being played, from gSelection and player 1's menu.game. */
-export function getMode(selection: number, game: number): string {
+export function getMode(selection: number, game: number): PplSlug {
     if (selection === C.SELECTION_8C) return game === PRACTICE_GAME ? 'practice' : 'endless';
     const mode = SELECTION_MODES.get(selection);
     if (!mode) throw new Error(`Puzzle League gSelection ${selection} names no mode, in play`);
@@ -110,20 +111,23 @@ export function getMode(selection: number, game: number): string {
  * opponent from (player_t.h: kEASY, kNORMAL, kHARD, kSHARD, kULTRA).
  */
 export const DIFFICULTIES: Readonly<Record<number, string>> = { 1: 'Easy', 2: 'Normal', 3: 'Hard', 4: 'Super Hard', 5: 'Ultra' };
-const DIFFICULTY_COUNTS: Readonly<Record<string, number>> = { endless: 3, 'time-attack': 3, vs: 5 };
+const DIFFICULTY_COUNTS: Partial<Record<PplSlug, number>> = { endless: 3, 'time-attack': 3, vs: 5 };
 /* story.c lets the stage pick reach 16 opponents at most (on the two hardest) */
 const OPPONENTS_MAX = 16;
 /* end.c caps the 2-player match tally at 99 */
 const MATCHES_MAX = 99;
 /* the modes with an opponent's well: the launcher sets totalPlayer 2 for each */
-const TWO_WELL_MODES: readonly string[] = ['vs', '2p-vs', '2p-time-attack', '2p-line-clear'];
+const TWO_WELL_MODES: readonly PplSlug[] = ['vs', '2p-vs', '2p-time-attack', '2p-line-clear'];
+
+/** A place that is a match against an opponent: it has a match line and no speed level. */
+export const isMatchPlace = (locationId: string | undefined): boolean => TWO_WELL_MODES.some(mode => mode === locationId);
 /* the 2-player HUD draws each player's level from menu.speed, not the well's currLevel (text.c,
  * SELECTION_A0, B4 and C8; seen in the VS demo: LEVEL 5-5 while currLevel read 18) */
-const LEVEL_MODES: readonly string[] = ['2p-vs', '2p-time-attack', '2p-line-clear'];
+const LEVEL_MODES: readonly PplSlug[] = ['2p-vs', '2p-time-attack', '2p-line-clear'];
 /* the HUD draws each player's match wins in 2-player VS and Line Clear (text.c, SELECTION_A0 and B4) */
-const MATCH_TALLY_MODES: readonly string[] = ['2p-vs', '2p-line-clear'];
+const MATCH_TALLY_MODES: readonly PplSlug[] = ['2p-vs', '2p-line-clear'];
 
-function checkRound(raw: PplRaw, mode: string): void {
+function checkRound(raw: PplRaw, mode: PplSlug): void {
     const [p1] = raw.wells;
     if (raw.totalPlayer < 1 || raw.totalPlayer > PLAYERS_MAX) throw new Error(`Puzzle League totalPlayer ${raw.totalPlayer} is out of range`);
     if (raw.dimension !== C.DIMENSION_2D && raw.dimension !== C.DIMENSION_3D) throw new Error(`Puzzle League dimension ${raw.dimension} is neither 2D nor 3D`);
@@ -134,17 +138,35 @@ function checkRound(raw: PplRaw, mode: string): void {
     if (!TWO_WELL_MODES.includes(mode) && (p1.speedLevel < 1 || p1.speedLevel > SPEED_LEVEL_MAX)) throw new Error(`Puzzle League speed level ${p1.speedLevel} is out of range`);
 }
 
-function difficultyOf(mode: string, game: number): Record<string, number> {
+/* gGameStatus's win record (GAME_STATUS_GET_WIN_RECORD): the rounds that win a match (end.c) */
+const roundsToWinOf = (status: number) => Math.floor((status & (C.WIN_RECORD_MAX * C.WIN_RECORD_ONE)) / C.WIN_RECORD_ONE);
+
+/*
+ * At GMAIN_392 DoGameOver3D adds one to the match winner's menu.game with no gSelection guard
+ * (end.c), so after player 1 wins a 3D 1P VS match (the launcher starts 1P VS in 3D) the
+ * difficulty reads one too high, up to 6. The 2D path (0x394) skips 1P VS. From GMAIN_392 to the
+ * end of the results the difficulty is left out rather than shown wrong.
+ */
+function vsMatchWon(raw: PplRaw, mode: PplSlug): boolean {
+    return (
+        mode === 'vs' &&
+        raw.dimension === C.DIMENSION_3D &&
+        raw.main >= C.GMAIN_392 &&
+        raw.main <= GMAIN_LAST_END &&
+        raw.wells[0].roundsWon === roundsToWinOf(raw.status)
+    );
+}
+
+function difficultyOf(raw: PplRaw, mode: PplSlug): Record<string, number> {
     const count = DIFFICULTY_COUNTS[mode];
+    const game = raw.wells[0].game;
+    if (vsMatchWon(raw, mode)) return {};
     if (count === undefined) return {};
     if (game < 1 || game > count) throw new Error(`Puzzle League ${mode} difficulty (menu.game) ${game} is not 1-${count}`);
     return { difficulty: game };
 }
 
-/* gGameStatus's win record (GAME_STATUS_GET_WIN_RECORD): the rounds that win a match (end.c) */
-const roundsToWinOf = (status: number) => Math.floor((status & (C.WIN_RECORD_MAX * C.WIN_RECORD_ONE)) / C.WIN_RECORD_ONE);
-
-function matchCounters(raw: PplRaw, mode: string): Record<string, number> {
+function matchCounters(raw: PplRaw, mode: PplSlug): Record<string, number> {
     if (!TWO_WELL_MODES.includes(mode)) return {};
     const [p1, p2] = raw.wells;
     if (raw.totalPlayer !== 2) throw new Error(`Puzzle League ${mode} has ${raw.totalPlayer} players, not 2`);
@@ -172,7 +194,7 @@ function matchCounters(raw: PplRaw, mode: string): Record<string, number> {
     };
 }
 
-function roundCounters(raw: PplRaw, mode: string): Record<string, number> {
+function roundCounters(raw: PplRaw, mode: PplSlug): Record<string, number> {
     const [p1] = raw.wells;
     return {
         score: p1.score,
@@ -181,7 +203,7 @@ function roundCounters(raw: PplRaw, mode: string): Record<string, number> {
         timeSec: raw.hour * 3600 + raw.minute * 60 + raw.second,
         players: raw.totalPlayer,
         ...(mode === 'line-clear' && p1.game !== LINE_CLEAR_STAGELESS_GAME ? { stage: p1.stage, stageStep: p1.speed } : {}),
-        ...difficultyOf(mode, p1.game),
+        ...difficultyOf(raw, mode),
         ...matchCounters(raw, mode),
     };
 }
