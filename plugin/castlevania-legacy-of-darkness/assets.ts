@@ -18,8 +18,12 @@ export const CVLOD_US = 'ND4E.0';
 const CVLOD_CODE = /^ND4.\./;
 
 /*
- * Maps whose room lists draw no floor (the player's ROM, 2026-12-07): 0x16 draws one triangle, and
- * the final battle's arena (0x2E) is drawn by its own actor, not by the room file. They get no layer.
+ * Maps with no floor to draw (the player's ROM, 2026-12-07 and 08). They get no layer.
+ * - 0x16 has no spawn entries, and its one grid cell draws one triangle facing down at y -8451.
+ * - The final battle's arena (0x2E): its one grid cell draws four 10-unit squares facing down at
+ *   y -30 near its corners. In the replay's RAM (120000) the other nodes with display lists were
+ *   the player, the boss (44 jointed nodes from one asset file) and a few effects. The screen is a
+ *   black void with a ring under the player.
  */
 export const MAPS_WITHOUT_FLOORS: ReadonlySet<number> = new Set([0x16, 0x2e]);
 
