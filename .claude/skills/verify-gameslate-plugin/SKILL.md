@@ -104,8 +104,9 @@ had no network pad, so its presses went nowhere). Instead:
    run of a few frames between the TAS's snapshots takes under a minute. Poking an enemy list's
    state doesn't wake the creature when the list only mirrors the actor's own state (LoD's
    skeletons stayed under the floor), and a model's position may be a per-frame copy the game
-   rewrites (LoD's player): check the poked field reads back changed a few frames on before
-   reading the screen.
+   rewrites: LoD's player model (+0x50) is refreshed each frame from +0x1C of the struct the word
+   after `playerModel` (0x801CAC24) points to, and poking that source moves him, who carries on
+   from there. Check the poked field reads back changed a few frames on before reading the screen.
    A resumed run (`--resume <frame>`) names its log after the frame and overwrites an earlier
    one's, and window snapshots can land on the TAS folder's frames: pick window frames the folder
    doesn't have, and move window snapshots to their own folder right after the run.
