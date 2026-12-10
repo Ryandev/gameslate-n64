@@ -169,6 +169,20 @@ where the code came from. Derived from it:
   `mtxf_from_transform` builds it (`src/hasm/math_util.c`, matching `src/hasm/ido/math_util.s`).
 - `plugin/diddy-kong-racing/level.ts`: the level header's fields as `level_load` and `init_track`
   use them.
+- `plugin/diddy-kong-racing/hud-icons.ts`: the 2D texture header as `load_texture` reads it
+  (`include/structs.h`, `src/textures_sprites.c`), and undoing RENDER_LINE_SWAP as the asset
+  tool's `N64Image::interlace` does (`tools/dkr_assets_tool_src/helpers/imageHelper.cpp`).
+
+## sonicdcer/sf64
+
+The Star Fox 64 decompilation, <https://github.com/sonicdcer/sf64> (commit 65eacdc), by its
+contributors, dedicated to the public domain under CC0 1.0 Universal
+(<https://creativecommons.org/publicdomain/zero/1.0/>). No notice is required; this one records
+where the code came from. Derived from it:
+
+- `plugin/star-fox-64/hud-icons.ts`: which pictures the HUD draws (`src/engine/fox_hud.c`) and
+  where each sits in its file (`assets/yaml/us/rev1`), with the 16-colour palette load of
+  `Lib_TextureRect_CI4`.
 
 ## banjo.decomp/banjo-kazooie
 

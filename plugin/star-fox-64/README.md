@@ -61,6 +61,16 @@ panels:
 - **Supported Build (`NFXE.1`)**: US 1.1 N64 ROM (`md5 741a94ee…`), the build `sonicdcer/sf64` matches: the same fields at the decomp's own rev1 symbols (`linker_scripts/us/rev1`), a source of its own (`sf64Rev1Source`). Each 1.0 lead plus `0xA190` is checked against its rev1 symbol in `map.test.ts`.
 - **Asset Extraction (`gameslate extract-assets star-fox-64`)**: Reads the ROM DMA table (US 1.0 at `0xD9A90`, US 1.1 at `0xDE480`, from `tools/comptool.py`) and MIO0 blocks (`gLevelObjectInits`, `plugin/star-fox-64/level.ts`) to build every planet's on-rails strip, all-range arena, warp zone, and the Lylat system route chart.
 
+## Icons
+
+The HUD's own pictures, decoded from the player's ROM by the `hud-icons` asset (`hud-icons.ts`):
+the Arwing life icon, the bomb, the gold ring, and Fox, Falco, Peppy and Slippy's radio
+portraits. They head the Items and Missions tabs and go on the Lives, Bombs and Gold rings
+counters and each wingman's. Each is a texture `src/engine/fox_hud.c` draws, read at the offset
+the decomp's yaml gives within its file (`ast_common`, `ast_arwing`, decompressed as the game
+loads them). The offsets are US 1.1's (the decomp's build); all seven were decoded from a US 1.0
+dump and checked by eye.
+
 ## Map
 
 - **Geometry & Layers**: Mode-switched vector maps (`mode_switched`): bottom-to-top on-rails flight corridors (`trueZpos` with `Object_Load`'s +3000 offset, filled corridor deck + central flight lane + range grid compressed to `1000 × 2200`), filled all-range combat arenas (Corneria, Sector Y, Training, Katina, Sector Z, Bolse, Venom, Andross), Meteo/Sector X warp zones, and the Lylat route map on the map screen.

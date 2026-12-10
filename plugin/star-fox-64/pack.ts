@@ -85,7 +85,11 @@ const ROUTE_PLANETS = [...new Set(PATHS.map(([, from]) => from))];
 
 export const sf64Pack: GamePack = {
     /* space and the Arwing's silver */
-    theme: n64Theme({ base: '#00011e', accent: '#6fb4ff', page: ['#d8dde6', '#8a93a3'] }),
+    theme: {
+        ...n64Theme({ base: '#00011e', accent: '#6fb4ff', page: ['#d8dde6', '#8a93a3'] }),
+        /* the HUD's own pictures (hud-icons.ts); the app's stand in until the player's assets are built */
+        tabIcons: { inventory: 'arwing', missions: 'fox' },
+    },
     id: GAME_ID,
     title: 'Star Fox 64',
     world: { unitsPerMeter: 1 },
@@ -94,12 +98,12 @@ export const sf64Pack: GamePack = {
         counters: [
             { id: 'shields', label: 'Shield', role: 'health', max: 'shieldMax' },
             { id: 'shieldMax', label: 'Shield maximum' },
-            { id: 'lives', label: 'Lives' },
+            { id: 'lives', label: 'Lives', icon: 'arwing' },
             { id: 'hits', label: 'Hits' },
-            { id: 'bombs', label: 'Bombs' },
-            { id: 'goldRings', label: 'Gold rings' },
+            { id: 'bombs', label: 'Bombs', icon: 'bomb' },
+            { id: 'goldRings', label: 'Gold rings', icon: 'gold_ring' },
             { id: 'laser', label: 'Laser', display: LASERS },
-            ...WINGMEN.map(w => ({ id: w.id, label: w.name, max: 255 })),
+            ...WINGMEN.map(w => ({ id: w.id, label: w.name, max: 255, icon: w.id })),
             { id: 'stage', label: 'Stage', max: 7 },
             { id: 'runMedals', label: 'Medals this run', max: 7 },
             { id: 'medals', label: 'Medals', max: SAVE_SLOTS.length },

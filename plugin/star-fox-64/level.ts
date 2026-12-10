@@ -28,6 +28,8 @@ const MAX_FILES = 128;
 
 /** gDmaTable's order (US): each file's index */
 const FILE_INDEX = {
+    ast_common: 6,
+    ast_arwing: 9,
     ast_corneria: 18,
     ast_meteo: 19,
     ast_titania: 20,

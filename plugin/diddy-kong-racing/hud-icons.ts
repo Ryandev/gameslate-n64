@@ -1,4 +1,4 @@
-/*! Derived from DavidSM64/Diddy-Kong-Racing (CC0 1.0, its contributors) */
+/*! Derived from DavidSM64/Diddy-Kong-Racing (CC0 1.0, its contributors); see THIRD_PARTY_NOTICES.md */
 import type { AssetOutput } from '@gameslate/sdk';
 import { iconOutput, rgba16ToRgba, rgba32ToRgba } from '../n64-texture.js';
 import { assetSection, type AssetTable, offsetTable, tableItem, unzipAsset } from './asset-table.js';

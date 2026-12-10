@@ -2,6 +2,7 @@ import type { AssetList, AssetOutput, InputFile } from '@gameslate/sdk';
 import type { AssetExtractor } from '@gameslate/sdk/plugin';
 import { peekBuildId, readRom, type Rom } from '../rom.js';
 import { CHART_ID, chartLocations } from './chart.js';
+import { buildHudIcons } from './hud-icons.js';
 import { SAVE_SLOTS } from './data.js';
 import { allRangeWorld, hasDmaTable, LEVEL_MAPS, onRailsWorld, readList, type LevelMapFacts, type ListFacts, type ObjectInit } from './level.js';
 import { kindOf, levelToLocation, type ModeLayout } from './map.js';
@@ -12,6 +13,8 @@ import { kindOf, levelToLocation, type ModeLayout } from './map.js';
  */
 
 const isUsRom = (f: InputFile) => hasDmaTable(peekBuildId(f));
+/* the HUD's own pictures as the app's icons (hud-icons.ts) */
+export const HUD_ICON_ASSET = 'hud-icons';
 
 /* level names the save slots don't give */
 const LEVEL_NAMES: Readonly<Record<string, string>> = {
@@ -62,6 +65,7 @@ export function sf64Extractor(): AssetExtractor {
                       assets: [
                           { id: CHART_ID, label: 'Lylat route chart' },
                           ...Object.keys(LEVEL_MAPS).map(id => ({ id, label: `${nameOf(id)} map` })),
+                          { id: HUD_ICON_ASSET, label: 'Icons (bomb, gold ring, Arwing and the team)' },
                       ],
                       notes: [],
                   }
@@ -70,6 +74,7 @@ export function sf64Extractor(): AssetExtractor {
         buildAsset(id, inputs): AssetOutput[] {
             const rom = romOf(inputs);
             if (id === CHART_ID) return chartOutputs();
+            if (id === HUD_ICON_ASSET) return buildHudIcons(rom);
             const facts = LEVEL_MAPS[id];
             if (!facts) throw new Error(`no asset ${id}`);
             const { drawings, location } = levelToLocation({ id, name: nameOf(id) }, levelLayouts(facts, list => readList(rom, list)));
