@@ -55,6 +55,9 @@ Each manifest game has:
 - `id`, `title`, and optional `aliases` (short names a player may type);
 - optional `inputs[]`, only for asset extractors: a `label`, the `folders` under `~` where the
   player's files usually are, and `subfolders` whose files count too, such as a port's `mods/`.
+  Mark a location `partial: true` when it builds only some of the game's assets: a complete
+  build from any other location drops what it didn't build, so a cartridge source that makes
+  only icons would wipe the maps a port's archive made (caught in review, 2026-12-10).
   Hidden folders are refused except under `~/.var/app`, `~/.local/share` and `~/.steam`.
   Every game your assets module extracts needs them: the app offers Build only for a game with
   input folders. Super Mario 64, Diddy Kong Racing, Banjo-Kazooie, Conker and Donkey Kong 64 had
@@ -125,6 +128,42 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   `progress: { counter, target }`, steps per requirement).
 - **Reference and chips:** tables the game's code defines (cups, points, routes), in your own
   words; chips that ask about the current location.
+- **A guide (sdk >= 0.4.1):** a story game can carry a `walkthrough` (chapters of short steps,
+  shown at the top of Missions, the next step's title with its directions behind a Hint) and
+  Reference rows that name their `item` (its icon, a tick once held, greyed until then; the
+  inventory's tapped slot shows the same entry's summary and notes), a one-line `summary` and
+  details that open on tap
+  (where to find it, `needs`, a `pinId` for Show on map). Ship of Harkinian's
+  `catalogue/walkthrough.ts` and `catalogue/guide-reference.ts` are the worked example. What
+  that taught:
+  - Write a master walkthrough in your own words first, in the repo's git-ignored
+    `private/<game>/master.md`, from sources kept beside it in `private/<game>/sources/`; cut
+    the catalogue's short steps from it, and run `gameslate-plugin overlap` on both.
+  - Draft the text with the `guide-writer` agent (`.claude/agents/guide-writer.md`, on
+    Sonnet): it writes the master and the catalogue's titles, texts and summaries, passes the
+    overlap check, and hands back the steps that need wiring and the facts to check. Then wire
+    the conditions and pins yourself from the game's code, and check each listed fact against
+    it: rewording is cheap work, a wrong order or flag is what a player acts on (2026-12-09).
+  - Ref is for what the inventory can't show (songs, secrets, spells, how the game works). An
+    item already has a slot, and its slot's detail shows its Ref text, so don't give items a
+    Ref section too; a set worth a checklist (Pieces of Heart, bottles) gets a collectible set
+    whose counter opens it from the inventory.
+  - Where an item is comes from the game's data where there is any (SoH's randomizer location
+    table names every vanilla check's item, scene and chest flag), not from a guide or memory:
+    on 2026-12-08 it placed the Spirit Temple's Silver Gauntlets and Mirror Shield chests on the
+    Desert Colossus map (the statue's hands), which no walkthrough said.
+  - A step done by an item accepts its upgrades: a save shows only the newest (the Ocarina of
+    Time replaces the Fairy Ocarina, gauntlets the bracelet), and a shield can burn. Give such a
+    step `done: { any: [...] }`, or the next-step card sends an adult back to the forest.
+  - The next step is in the first chapter not yet behind the player, and a chapter is behind
+    once its **last tracked step** is done. So end each chapter on the step that proves it's
+    over (the boss's reward), and keep steps that can be done early out of a chapter's last
+    place. Chapters the game lets the player take in another order (OoT's temples) each stay
+    open until their own last step, so the card goes back for one skipped.
+  - A step's pin is looked up on its `locationId`'s map, the chapter's unless the step names
+    one: a dungeon's chest in a chapter named for the town outside needs its own.
+  - The guide describes the plain game: a run whose variant is `shuffled` (or undeclared) gets
+    a note in its place, so declare every variant the decoder emits.
 - **Facts come from the code that decides them.** A game can show one number and check another:
   Star Fox 64's HUD flags a medal at 200 hits on Macbeth, but the level's end checks 150, and
   that's what the save records. Read the function that writes the save.
@@ -769,6 +808,10 @@ bundles; a package without a licence file fails the build) and copies the repo's
   versions** that made it. A newer Pillow or numpy changes pixels on its own: Pillow 12 changed its
   resample order, and numpy's matmul differs per CPU.
 - **Every bug fix gets a test that fails without the fix.** Break the code, watch it fail, restore.
+- **Acceptance criteria:** what the maintainer asks of this game (a floor's name, a song's colour,
+  a count) goes in `docs/specs/<area>.md` as `- **AREA-NN** one checkable promise`, before it's
+  built, and the test that holds it names the id in its title (`it('BOTTLES-02: …')`).
+  `plugin/spec-trace.test.ts` (the core's, unchanged) fails on a criterion no test names.
 - **No game data in fixtures:** build synthetic ones (bytes you wrote) and record what the reference
   tool produced from them. A hand-made fixture's numbers are made up: never copy a position, value
   or text from your ROM census, a dump or the decomp into it, even beside a real flag id (ids
@@ -882,6 +925,13 @@ zip's sha256).
 game could repeat, add it here (in `@gameslate/sdk`'s `template/claude/skills`, then copy it into
 the plugin repos) in the same change as the fix. The next game should not have to find it again.
 
+- **Check a built map against the game's own list of checks, and read every played setup.**
+  Ship of Harkinian's map lacked 108 of the 265 chests and Gold Skulltulas its check notes listed
+  (2026-12-08, unnoticed since the pins were first built). Rooms were read only in their main
+  (child, day) setup, though OoT's alternate headers 1-3 (child night, adult day, adult night) hold
+  most overworld Skulltulas; and a chest whose item the label table didn't name got no pin at all,
+  though it is still a check. After a build, count the notes or checklist entries with no pin, and
+  list what stays unpinned (actors the game spawns at run time) in the README's Limitations.
 - **A decomp's object-type table is the best enemy filter.** Bomberman Hero's `gObjInfo` (a homing
   bomb target, hurts on touch, scores points) told enemies from blocks, switches, pickups and
   spawners where guessing from RAM bytes had failed (2026-12-08: 13 types became 26). Look for the
@@ -1972,8 +2022,11 @@ the plugin repos) in the same change as the fix. The next game should not have t
   split by difficulty (bomb, poster and golem counts, where the crystal is), so say which
   difficulty a fact holds for, or leave the number out. Drop `obj_N` ids from hint text: the
   player never sees them. Then compare the hints with the walkthrough texts and reword any run
-  of six or more words they share; keep the texts in a scratch folder, never in the repo
-  (TS2, 2026-12-05). Not in a worktree either: name the sources in the commit message only.
+  of six or more words they share: `gameslate-plugin overlap private/<game>/sources <files>`
+  lists each run with its line and source, and exits 1 while any is left. Keep the texts in the
+  repo's git-ignored `private/` (or a scratch folder), never anywhere else in the repo or a
+  worktree (TS2, 2026-12-05; `private/` decided 2026-12-08): name the sources in the commit
+  message only.
   `plugin/tracked-documents.test.ts` fails on a tracked PDF, HTML, Word, RTF, EPUB or TXT file
   outside licences and `fixtures/` (data-licensing rule, 2026-12-05).
 - **Pins need fact-checking as much as hints.** Seventeen TS2 pin labels named places the level
