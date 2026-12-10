@@ -6,8 +6,9 @@ import { ci4ToRgba, ci8ToRgba, iconOutput } from '../n64-texture.js';
  * Banjo-Kazooie's HUD pictures as the app's icons, decoded from the player's US 1.0 ROM on their
  * PC: they're the game's, so none is committed (data-licensing.md). The asset ids are the ones
  * the HUD draws (decomp src/core2/fx/: healthscore.c, honeycarrierscore.c, common2score.c,
- * jinjoscore.c, lifescore.c, commit 158b6e1). The note is an I4 sprite the game colours as it
- * draws it and the jiggy is a model, so those two keep the app's icons.
+ * jinjoscore.c, lifescore.c, commit 158b6e1). The note is a grey I4 sprite the HUD colours as it
+ * draws it, with a gradient set in its code (noteTint); the jiggy is a model, so it keeps the
+ * app's icon.
  */
 export const HUD_SPRITES = {
     honeycomb: 0x7dd /* ASSET_7DD_SPRITE_HEALTH */,
@@ -18,6 +19,7 @@ export const HUD_SPRITES = {
     mumbo_token: 0x41a /* ASSET_41A_SPRITE_MUMBO_TOKEN */,
     jinjo: 0x7df /* jinjoscore.c */,
     banjo: 0x7e0 /* lifescore.c, Banjo and Kazooie's own head */,
+    note: 0x7d9 /* ASSET_7D9_SPRITE_NOTE, common2score.c */,
 } as const;
 export type HudSprite = keyof typeof HUD_SPRITES;
 
@@ -34,11 +36,24 @@ const FRAME_HEADER = 0x14;
 const BLOCK_HEADER = 8;
 const TYPE_CI4 = 0x1;
 const TYPE_CI8 = 0x4;
+const TYPE_I4 = 0x20;
 const MAX_SIDE = 128;
 
 const align8 = (n: number) => (n + 7) & ~7;
 
-/** Frame 0 of a CI4 or CI8 sprite as a square RGBA picture, its blocks placed in it. */
+/* I4: two 4-bit intensities per byte, high first; the texel's alpha is its intensity (the RDP's I format) */
+function i4ToRgba(bytes: Uint8Array): Uint8Array {
+    const out = new Uint8Array(bytes.length * 8);
+    bytes.forEach((b, i) => {
+        for (const [n, v] of [(b >> 4) & 0xf, b & 0xf].entries()) {
+            const level = v * 0x11;
+            out.set([level, level, level, level], (i * 2 + n) * 4);
+        }
+    });
+    return out;
+}
+
+/** Frame 0 of a CI4, CI8 or I4 sprite as a square RGBA picture, its blocks placed in it. */
 export function spriteToRgba(bytes: Uint8Array, what: string): { size: number; rgba: Uint8Array } {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     const read16 = (at: number) => {
@@ -48,24 +63,25 @@ export function spriteToRgba(bytes: Uint8Array, what: string): { size: number; r
     const frames = read16(0);
     const type = read16(2);
     if (frames < 1) throw new Error(`${what} has ${frames} frames`);
-    if (type !== TYPE_CI4 && type !== TYPE_CI8) throw new Error(`${what} is sprite type 0x${type.toString(16)}, not CI4 or CI8`);
+    if (type !== TYPE_CI4 && type !== TYPE_CI8 && type !== TYPE_I4) throw new Error(`${what} is sprite type 0x${type.toString(16)}, not CI4, CI8 or I4`);
     const frame = SPRITE_HEADER + frames * 4 + view.getInt32(SPRITE_HEADER);
     const w = read16(frame + 4);
     const h = read16(frame + 6);
     const blocks = read16(frame + 8);
     if (w !== h || w < 1 || w > MAX_SIDE) throw new Error(`${what}'s first frame is ${w} × ${h}, not a square icon`);
-    const paletteBytes = type === TYPE_CI4 ? 32 : 512;
-    const paletteAt = align8(frame + FRAME_HEADER);
+    /* an I4 frame has no palette: its blocks follow the frame header (drawSprite_I4) */
+    const paletteBytes = type === TYPE_CI4 ? 32 : type === TYPE_CI8 ? 512 : 0;
+    const paletteAt = type === TYPE_I4 ? frame + FRAME_HEADER : align8(frame + FRAME_HEADER);
     const palette = bytes.subarray(paletteAt, paletteAt + paletteBytes);
     const rgba = new Uint8Array(w * h * 4);
     let at = paletteAt + paletteBytes;
     for (let b = 0; b < blocks; b++) {
         const [bx, by, bw, bh] = [read16(at), read16(at + 2), read16(at + 4), read16(at + 6)];
         const pixelsAt = align8(at + BLOCK_HEADER);
-        const size = type === TYPE_CI4 ? (bw * bh) / 2 : bw * bh;
+        const size = type === TYPE_CI8 ? bw * bh : (bw * bh) / 2;
         if (bw < 0 || bh < 0 || pixelsAt + size > bytes.length) throw new Error(`${what}'s block ${b} runs past the sprite`);
         const indices = bytes.subarray(pixelsAt, pixelsAt + size);
-        const block = type === TYPE_CI4 ? ci4ToRgba(indices, palette) : ci8ToRgba(indices, palette);
+        const block = type === TYPE_I4 ? i4ToRgba(indices) : type === TYPE_CI4 ? ci4ToRgba(indices, palette) : ci8ToRgba(indices, palette);
         for (let y = 0; y < bh; y++)
             for (let x = 0; x < bw; x++) {
                 const [fx, fy] = [bx + x, by + y];
@@ -77,10 +93,37 @@ export function spriteToRgba(bytes: Uint8Array, what: string): { size: number; r
     return { size: w, rgba };
 }
 
+/*
+ * The note's colour as the HUD draws it (common2score.c): G_CC_MODULATEIA multiplies the texture
+ * by the quad's vertex colours, yellow (255, 255, 0) across the top, (255, 200, 0) bottom left and
+ * (255, 100, 0) bottom right, shaded over gSP1Quadrangle(0, 1, 3, 2)'s two triangles, which meet
+ * on the top-left to bottom-right diagonal.
+ */
+const NOTE_TOP: Rgb = [255, 255, 0];
+const NOTE_BOTTOM_LEFT: Rgb = [255, 200, 0];
+const NOTE_BOTTOM_RIGHT: Rgb = [255, 100, 0];
+type Rgb = readonly [number, number, number];
+
+export function noteTint(rgba: Uint8Array, size: number): Uint8Array {
+    const out = rgba.slice();
+    for (let y = 0; y < size; y++)
+        for (let x = 0; x < size; x++) {
+            const [u, v] = [(x + 0.5) / size, (y + 0.5) / size];
+            /* barycentric weights: top-right triangle (TL, TR, BR) or bottom-left (TL, BR, BL) */
+            const [top, right, left] = u >= v ? [1 - v, v, 0] : [1 - v, u, v - u];
+            for (let c = 0; c < 3; c++) {
+                const shade = top * (NOTE_TOP[c] ?? 0) + right * (NOTE_BOTTOM_RIGHT[c] ?? 0) + left * (NOTE_BOTTOM_LEFT[c] ?? 0);
+                const i = (y * size + x) * 4 + c;
+                out[i] = Math.round(((rgba[i] ?? 0) * shade) / 255);
+            }
+        }
+    return out;
+}
+
 export function buildHudIcons(asset: (id: number) => Uint8Array): AssetOutput[] {
     return Object.entries(HUD_SPRITES).map(([id, assetId]): AssetOutput => {
         const what = `the ${id} sprite (asset 0x${assetId.toString(16)})`;
         const { size, rgba } = spriteToRgba(asset(assetId), what);
-        return iconOutput(id, rgba, size);
+        return iconOutput(id, id === 'note' ? noteTint(rgba, size) : rgba, size);
     });
 }

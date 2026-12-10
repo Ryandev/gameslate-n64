@@ -63,11 +63,12 @@ panels:
 
 The HUD's own pictures, decoded from the player's US 1.0 ROM by the `hud-icons` asset
 (`hud-icons.ts`): the full and empty honeycomb, the blue egg, both feathers, the Mumbo token, the
-Jinjo and Banjo and Kazooie's head. They head the Items and Missions tabs and the counters they
-belong to. Each is the asset the HUD itself draws (the decomp's `src/core2/fx/*score.c`), read
-as a sprite (`BKSprite`: frames, a palette, then blocks placed in the frame; only CI4 and CI8 are
-decoded) and checked on a real dump. The note is a greyscale sprite the game colours as it draws
-it and the HUD's jiggy is a model, so those keep the app's icons.
+Jinjo, the note and Banjo and Kazooie's head. They head the Items and Missions tabs and the
+counters they belong to. Each is the asset the HUD itself draws (the decomp's
+`src/core2/fx/*score.c`), read as a sprite (`BKSprite`: frames, a palette, then blocks placed in
+the frame; CI4, CI8 and I4 are decoded) and checked on a real dump. The note is a greyscale I4
+sprite: it gets the gradient the HUD's code multiplies over it (`common2score.c`: yellow across
+the top, orange towards the bottom right). The HUD's jiggy is a model, so it keeps the app's icon.
 
 ## Map
 

@@ -166,7 +166,7 @@ export const bkPack: GamePack = {
         items: MOVES.map(m => ({ id: m.id, label: m.label, category: 'moves', short: m.label.split(' ')[0] })),
         counters: [
             { id: 'jiggies', label: 'Jiggies', max: JIGGY_COUNT },
-            { id: 'notes', label: 'Notes (best per world)', max: NOTE_TOTAL },
+            { id: 'notes', label: 'Notes (best per world)', max: NOTE_TOTAL, icon: 'note' },
             { id: 'honeycombs', label: 'Empty honeycomb pieces', max: HONEYCOMB_COUNT, icon: 'empty_honeycomb' },
             { id: 'mumboTokensFound', label: 'Mumbo tokens found', max: MUMBO_TOKEN_COUNT, icon: 'mumbo_token' },
             { id: 'noteDoorsOpen', label: 'Note doors open', max: NOTE_DOORS.length },
@@ -174,7 +174,7 @@ export const bkPack: GamePack = {
             { id: 'worldsOpen', label: 'Worlds open', max: WORLD_ENTRANCES.length },
             ...PUZZLES.map(p => ({ id: puzzleCounter(p), label: `${p.name} puzzle`, max: p.pieces })),
             ...NOTE_LEVELS.map(l => ({ id: notesCounter(l.slug), label: `${l.name} notes`, max: NOTES_PER_LEVEL })),
-            { id: 'levelNotes', label: 'Notes this visit', max: NOTES_PER_LEVEL },
+            { id: 'levelNotes', label: 'Notes this visit', max: NOTES_PER_LEVEL, icon: 'note' },
             { id: 'health', label: 'Honeycombs', role: 'health', max: 'healthMax', icon: 'honeycomb' },
             { id: 'healthMax', label: 'Honeycomb health', max: HEALTH_CHEAT_MAX },
             { id: 'lives', label: 'Lives', icon: 'banjo' },
