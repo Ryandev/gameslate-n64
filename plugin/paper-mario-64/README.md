@@ -36,7 +36,7 @@ panels:
     items: full
     equipment: true
     counters: true
-    icons: none
+    icons: rom
   missions:
     main: true
     side: true
