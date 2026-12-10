@@ -8,6 +8,9 @@ have icons, and why the others don't, is in the core's `docs/game-skins.md`.
   for skins, start with the mockups, but we are just skinning here", then "Looks good")_
 - **SKIN-02** Every text in a theme reads at 4.5:1 or better, on a dark base: the app has no light
   mode. _(the maintainer, 2026-12-09: "default to a dark-mode anyhow (no light mode)")_
+- **SKIN-03** A game's support block says `icons: rom` exactly when it shows pictures read from the
+  ROM, so the support table doesn't understate or overstate a game. _(the review of the sdk 0.4.3
+  move, 2026-12-11: ten games had shipped ROM icons while still saying `icons: none`)_
 - **ICONS-01** Super Mario 64: the Power Star, coin and Mario's head, on their counters and tabs.
   _(the maintainer, 2026-12-10: pilot of step 2 of the skins plan)_
 - **ICONS-02** Paper Mario: the heart, flower, coin, Star Point, Star Piece, boots and hammer.
