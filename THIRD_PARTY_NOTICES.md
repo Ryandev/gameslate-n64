@@ -12,6 +12,9 @@ The Mario Golf decompilation, <https://github.com/monde-lointain/mariogolf64>. D
 - `plugin/mario-golf/hole.ts`: the hole reader, following `ReadHoleTriangles`
   (`src/course/hole_builder.c`), `ShrinkMiniGolfHole` and `ShrinkMiniGolfHolePoints`
   (`src/course/hole_loader.c`) and `ReadAssetFileBounds` (`src/system/asset.c`).
+- `plugin/mario-golf/golfer-faces.ts`: the encoded-asset decoder, ported from `DecodeByteRuns` and
+  `DecodeHalfwordRuns` (`src/system/asset.c`), and the face strip's layout (`src/menus/best_times.c`,
+  `include/system/asset.h`, `include/characters/character.h`).
 - `plugin/mario-golf/source.ts`: the live reader, following `GetCourseRecordIndex` and
   `GetHoleRecordIndex` (`src/course/course.c`), `GetFirstHoleIndex` and `GetLastHoleIndex`
   (`src/round/scoring.c`), `DrawScoresPage`'s holes (`src/round/scorecard_drawing.c`),

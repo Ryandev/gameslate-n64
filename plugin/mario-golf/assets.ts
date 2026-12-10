@@ -3,6 +3,7 @@ import type { AssetExtractor } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C } from './addresses.js';
 import { COURSES, courseRecordIndex } from './data.js';
 import { readHole, type Hole } from './hole.js';
+import { buildGolferFaces } from './golfer-faces.js';
 import { courseToLocation, MAIN_GROUND, MINI_GOLF_GROUND, type Ground } from './map.js';
 import { peekBuildId, readRom, type Rom } from '../rom.js';
 
@@ -14,6 +15,8 @@ import { peekBuildId, readRom, type Rom } from '../rom.js';
  */
 
 export const MG64_US = 'NMFE.0';
+/** the golfers' faces, built with the hole maps */
+export const FACE_ICON_ASSET = 'golfer-faces';
 /* Mario Golf's game code in any region (NMFE US, NMFP Europe, NMFJ Japan) */
 const MG64_CODE = /^NMF.\./;
 
@@ -52,7 +55,8 @@ export function mgExtractor(): AssetExtractor {
     return {
         listAssets(inputs): AssetList {
             const ids = inputs.map(f => ({ name: f.name, id: peekBuildId(f) }));
-            if (ids.some(f => f.id === MG64_US)) return { assets: COURSES.map(c => ({ id: c.id, label: `${c.name} hole maps` })), notes: [] };
+            if (ids.some(f => f.id === MG64_US))
+                return { assets: [...COURSES.map(c => ({ id: c.id, label: `${c.name} hole maps` })), { id: FACE_ICON_ASSET, label: "Icons (the golfers' faces)" }], notes: [] };
             const other = ids.find(f => f.id && MG64_CODE.test(f.id));
             return {
                 assets: [],
@@ -64,6 +68,7 @@ export function mgExtractor(): AssetExtractor {
             };
         },
         buildAsset(id, inputs): AssetOutput[] {
+            if (id === FACE_ICON_ASSET) return buildGolferFaces(romOf(inputs));
             const courseIndex = COURSES.findIndex(c => c.id === id);
             const course = COURSES[courseIndex];
             if (!course) throw new Error(`Mario Golf has no course ${id}`);

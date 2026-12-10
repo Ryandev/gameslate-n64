@@ -1,7 +1,7 @@
 import type { InputFile } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C } from './addresses.js';
-import { courseLayout, mgExtractor } from './assets.js';
+import { courseLayout, FACE_ICON_ASSET, mgExtractor } from './assets.js';
 import { COURSES } from './data.js';
 import { MAIN_GROUND, MINI_GOLF_GROUND } from './map.js';
 
@@ -22,7 +22,7 @@ const NOT_A_ROM: InputFile = { name: 'notes.txt', size: 0x40, read: (_, length) 
 describe("Mario Golf's asset extractor", () => {
     it('lists every course from the US ROM, among other files', () => {
         const listed = mgExtractor().listAssets([NOT_A_ROM, OTHER_GAME, US], 'files');
-        expect(listed.assets.map(a => a.id)).toEqual(COURSES.map(c => c.id));
+        expect(listed.assets.map(a => a.id)).toEqual([...COURSES.map(c => c.id), FACE_ICON_ASSET]);
         expect(listed.assets[0]?.label).toBe('Toad Highlands hole maps');
         expect(listed.notes).toEqual([]);
     });

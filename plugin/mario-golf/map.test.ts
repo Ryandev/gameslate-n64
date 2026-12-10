@@ -3,7 +3,7 @@ import path from 'node:path';
 import { AssetOutputSchema, LocationMetaSchema } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CONSTANTS as C, OFFSETS as O, SYMBOLS as S } from './addresses.js';
-import { mgExtractor, readCourseHoles } from './assets.js';
+import { FACE_ICON_ASSET, mgExtractor, readCourseHoles } from './assets.js';
 import { COURSES } from './data.js';
 import { readAsset, readHolePoints, UNDRAWN_KIND, type Hole, type HoleTriangle, type Vec3 } from './hole.js';
 import {
@@ -234,7 +234,7 @@ describe.skipIf(!ROM)("Mario Golf's hole maps, from the player's ROM", () => {
 
     it('builds every course, schema-valid, one floorplan a hole', () => {
         const extractor = mgExtractor();
-        const listed = extractor.listAssets([file()], 'files').assets;
+        const listed = extractor.listAssets([file()], 'files').assets.filter(a => a.id !== FACE_ICON_ASSET);
         expect(listed.map(a => a.id)).toEqual(COURSES.map(c => c.id));
         for (const { id } of listed) {
             const outputs = extractor.buildAsset(id, [file()]).map(o => AssetOutputSchema.parse(o));

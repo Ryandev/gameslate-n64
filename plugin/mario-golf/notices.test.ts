@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
  * and that file lists it beside the decomp's licence.
  */
 const ROOT = path.resolve(import.meta.dirname, '../..');
-const DERIVED = ['plugin/mario-golf/lz.ts', 'plugin/mario-golf/hole.ts'];
+const DERIVED = ['plugin/mario-golf/lz.ts', 'plugin/mario-golf/hole.ts', 'plugin/mario-golf/golfer-faces.ts'];
 const HEADER = '/*! Derived from monde-lointain/mariogolf64 (MIT, Copyright (c) 2023 monde-lointain); see THIRD_PARTY_NOTICES.md */';
 
 describe("Mario Golf's third-party notices", () => {
