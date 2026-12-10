@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { AssetOutputSchema, LocationMetaSchema, worldToMapPoint, type LocationMapConfig } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { hm64Extractor, TOOL_ICON_ASSET } from './assets.js';
+import { hm64Extractor, ITEM_ICON_ASSET } from './assets.js';
 import { HM64_EXITS } from './exits.js';
 import {
     HM64_PLAYABLE_MAPS,
@@ -148,7 +148,7 @@ describe.runIf(ROM_PATH)('Harvest Moon 64 US ROM', () => {
     it('builds all 47 playable locations with schema-valid floorplans and exits', () => {
         const extractor = hm64Extractor();
         const list = extractor.listAssets([file('hm64.z64', bytes)], 'files');
-        expect(list.assets.filter(a => a.id !== TOOL_ICON_ASSET)).toHaveLength(47);
+        expect(list.assets.filter(a => a.id !== ITEM_ICON_ASSET)).toHaveLength(47);
         for (const asset of list.assets) {
             const outputs = extractor.buildAsset(asset.id, [file('hm64.z64', bytes)]);
             for (const out of outputs) expect(AssetOutputSchema.safeParse(out).success).toBe(true);

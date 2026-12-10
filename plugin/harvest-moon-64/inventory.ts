@@ -26,12 +26,12 @@ const slug = (name: string) => name.toLowerCase().replace(/ /g, '-');
 export const itemId = (kind: Hm64ItemKind, name: string) => `${kind}-${slug(name)}`;
 
 function itemsOf(kind: Hm64ItemKind): CatalogueItem[] {
-    /* a tool's slot shows its picture from the ROM (tool-icons.ts), named by its own id */
+    /* a tool's or key item's slot shows its picture from the ROM (item-icons.ts), named by its own id */
     return Object.values(TABLES[kind]).map(name => ({
         id: itemId(kind, name),
         label: name,
         category: CATEGORY[kind],
-        ...(kind === 'tool' ? { icon: itemId(kind, name) } : {}),
+        ...(kind === 'item' ? {} : { icon: itemId(kind, name) }),
     }));
 }
 

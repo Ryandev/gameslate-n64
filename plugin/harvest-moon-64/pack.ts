@@ -29,7 +29,7 @@ export const hm64Pack: GamePack = {
     /* the town's paving and parchment */
     theme: {
         ...n64Theme({ base: '#1a1408', accent: '#e8c27a', page: ['#f0d9b0', '#c9a978'] }),
-        /* the pause screen's own tool picture (tool-icons.ts); the app's stands in until the player's assets are built */
+        /* the pause screen's own tool picture (item-icons.ts); the app's stands in until the player's assets are built */
         tabIcons: { inventory: 'tool-watering-can' },
     },
     id: GAME_ID,

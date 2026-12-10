@@ -340,8 +340,9 @@ where the facts came from. Taken from it, as addresses, sizes and table values o
 
 - `tools/hm64-addresses.json` and the reads in `plugin/harvest-moon-64/`: the structs and globals
   the plugin reads (`Player`, `Entity`, `npcInfo`, the map tables).
-- `plugin/harvest-moon-64/tool-icons.ts`: the tools sprite bank's ROM addresses
-  (`config/us/splat.us.yaml`), `toolAnimationIndices` (`src/game/overlayScreens.c`), and the
+- `plugin/harvest-moon-64/item-icons.ts`: the tools and holdable-items sprite banks' ROM addresses
+  (`config/us/splat.us.yaml`), `toolAnimationIndices` and `keyItemAnimationIndices`
+  (`src/game/overlayScreens.c`), and the
   sprite layouts `setBitmapFormat`, `setBitmapFormatAndSize`, `getPalettePtrType2` and
   `getAnimationFrameMetadataPtrFromFrame` read (`src/system/`).
 
