@@ -3,6 +3,7 @@ import type { AssetExtractor } from '@gameslate/sdk/plugin';
 import { HM64_PLAYABLE_MAPS, readMapGrid, readMapRomRanges } from './grid.js';
 import { gridToLocation } from './map.js';
 import { peekBuildId, readRom, type Rom } from '../rom.js';
+import { buildToolIcons } from './tool-icons.js';
 
 /*
  * Harvest Moon 64's maps, extracted from the player's US ROM (NYWE.0) on their PC: one floorplan
@@ -12,6 +13,8 @@ import { peekBuildId, readRom, type Rom } from '../rom.js';
  */
 
 export const HM64_US = 'NYWE.0';
+/* the pause screen's tool pictures as the app's icons (tool-icons.ts) */
+export const TOOL_ICON_ASSET = 'tool-icons';
 const HM64_CODE = /^NYW.\./;
 
 /** One extractor per run: caches the decoded ROM and loadMapAddresses table across all 47 maps. */
@@ -31,7 +34,7 @@ export function hm64Extractor(): AssetExtractor {
             const ids = inputs.map(f => ({ name: f.name, id: peekBuildId(f) }));
             if (ids.some(f => f.id === HM64_US)) {
                 return {
-                    assets: HM64_PLAYABLE_MAPS.map(m => ({ id: m.id, label: `${m.name} map` })),
+                    assets: [...HM64_PLAYABLE_MAPS.map(m => ({ id: m.id, label: `${m.name} map` })), { id: TOOL_ICON_ASSET, label: 'Icons (the tools)' }],
                     notes: [],
                 };
             }
@@ -46,6 +49,7 @@ export function hm64Extractor(): AssetExtractor {
             };
         },
         buildAsset(id, inputs): AssetOutput[] {
+            if (id === TOOL_ICON_ASSET) return buildToolIcons(romOf(inputs).rom.bytes);
             const spec = HM64_PLAYABLE_MAPS.find(m => m.id === id);
             if (!spec) throw new Error(`no map ${id}`);
             const { rom, ranges } = romOf(inputs);

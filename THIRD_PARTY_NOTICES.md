@@ -331,6 +331,20 @@ aren't used. No notice is required; this one records where the code came from. D
 - `plugin/donkey-kong-64/save.ts`: the per-level grids of `flagGridIndex` and the model bits of
   `eepromReadBitfield`.
 
+## harvestwhisperer/hm64-decomp
+
+The Harvest Moon 64 decompilation, <https://github.com/harvestwhisperer/hm64-decomp> (commit
+9824b88), by its contributors, dedicated to the public domain under CC0 1.0 Universal
+(<https://creativecommons.org/publicdomain/zero/1.0/>). No notice is required; this one records
+where the facts came from. Taken from it, as addresses, sizes and table values only, no code:
+
+- `tools/hm64-addresses.json` and the reads in `plugin/harvest-moon-64/`: the structs and globals
+  the plugin reads (`Player`, `Entity`, `npcInfo`, the map tables).
+- `plugin/harvest-moon-64/tool-icons.ts`: the tools sprite bank's ROM addresses
+  (`config/us/splat.us.yaml`), `toolAnimationIndices` (`src/game/overlayScreens.c`), and the
+  sprite layouts `setBitmapFormat`, `setBitmapFormatAndSize`, `getPalettePtrType2` and
+  `getAnimationFrameMetadataPtrFromFrame` read (`src/system/`).
+
 ## Isotarge/ScriptHawk
 
 ScriptHawk, <https://github.com/Isotarge/ScriptHawk> (commit 31b51aa). Its Donkey Kong 64 module
