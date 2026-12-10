@@ -17,17 +17,20 @@ export const HM64_US = 'NYWE.0';
 export const ITEM_ICON_ASSET = 'item-icons';
 const HM64_CODE = /^NYW.\./;
 
-/** One extractor per run: caches the decoded ROM and loadMapAddresses table across all 47 maps. */
+/** One extractor per run: caches the decoded ROM, and the loadMapAddresses table across all 47 maps. */
 export function hm64Extractor(): AssetExtractor {
-    let cached: { file: InputFile; rom: Rom; ranges: ReadonlyMap<number, readonly [number, number]> } | null = null;
+    let cached: { file: InputFile; rom: Rom; ranges?: ReadonlyMap<number, readonly [number, number]> } | null = null;
     const romOf = (inputs: readonly InputFile[]) => {
         const file = inputs.find(f => peekBuildId(f) === HM64_US);
         if (!file) throw new Error('no Harvest Moon 64 (US) ROM in the chosen files');
-        if (cached?.file !== file) {
-            const rom = readRom(file);
-            cached = { file, rom, ranges: readMapRomRanges(rom) };
-        }
+        if (cached?.file !== file) cached = { file, rom: readRom(file) };
         return cached;
+    };
+    /* the map table is read only for a map: the icons don't need it */
+    const mapRomOf = (inputs: readonly InputFile[]) => {
+        const c = romOf(inputs);
+        c.ranges ??= readMapRomRanges(c.rom);
+        return { rom: c.rom, ranges: c.ranges };
     };
     return {
         listAssets(inputs): AssetList {
@@ -52,7 +55,7 @@ export function hm64Extractor(): AssetExtractor {
             if (id === ITEM_ICON_ASSET) return buildItemIcons(romOf(inputs).rom.bytes);
             const spec = HM64_PLAYABLE_MAPS.find(m => m.id === id);
             if (!spec) throw new Error(`no map ${id}`);
-            const { rom, ranges } = romOf(inputs);
+            const { rom, ranges } = mapRomOf(inputs);
             const grid = readMapGrid(rom, spec.baseMap, spec.name, ranges);
             const { drawing, location } = gridToLocation({ id: spec.id, name: spec.name }, grid);
             return [

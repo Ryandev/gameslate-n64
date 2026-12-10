@@ -4,17 +4,17 @@ import type { AssetSegment } from './asset-table.js';
 import { buildHudIcons, DK64_ICONS } from './hud-icons.js';
 import { dk64Pack } from './pack.js';
 
-const RGBA16_WHITE = [0xff, 0xff];
 
 /*
- * An asset segment with two tables, 7 and 0x19, each long enough for the icons' ids: every icon's
- * picture starts with one opaque white pixel, table 0x19's gzipped as the game stores them.
+ * An asset segment with two tables, 7 and 0x19, each long enough for the icons' ids: icon i's
+ * picture starts with one opaque pixel whose red channel is i + 1, so a picture says which icon's
+ * asset it came from; table 0x19's are gzipped as the game stores them.
  */
 function segmentWith(picture: (id: string, bytes: Uint8Array) => Uint8Array): { rom: Uint8Array; segment: AssetSegment } {
     const byTable = new Map<number, Map<number, Uint8Array>>();
-    for (const [id, s] of Object.entries(DK64_ICONS)) {
+    for (const [i, [id, s]] of Object.entries(DK64_ICONS).entries()) {
         const pixels = new Uint8Array(s.width * s.height * 2);
-        pixels.set(RGBA16_WHITE);
+        new DataView(pixels.buffer).setUint16(0, ((i + 1) << 11) | 1);
         const stored = s.table === 0x19 ? new Uint8Array(zlib.gzipSync(pixels)) : pixels;
         const tableAssets = byTable.get(s.table) ?? new Map<number, Uint8Array>();
         tableAssets.set(s.asset, picture(id, stored));
@@ -55,11 +55,12 @@ describe('Donkey Kong 64 HUD icons', () => {
         const { rom, segment } = segmentWith((_, b) => b);
         const out = buildHudIcons(rom, segment);
         expect(out.map(o => o.id)).toEqual(Object.keys(DK64_ICONS));
-        const banana = out.find(o => o.id === 'golden_banana');
-        const film = out.find(o => o.id === 'film');
-        if (banana?.kind !== 'image' || film?.kind !== 'image') throw new Error('missing pictures');
-        expect([banana.width, banana.height, film.width, film.height]).toEqual([176, 176, 192, 168]);
-        expect([...banana.pixels.subarray(0, 4)]).toEqual([255, 255, 255, 255]);
+        const red = (k: number) => (k << 3) | (k >> 2);
+        out.forEach((o, i) => {
+            const s = DK64_ICONS[o.id];
+            if (o.kind !== 'image' || !s) throw new Error(`${o.id} is not a known picture`);
+            expect([o.id, o.width, o.height, ...o.pixels.subarray(0, 4)]).toEqual([o.id, s.width * 4, s.height * 4, red(i + 1), 0, 0, 255]);
+        });
     });
 
     it('refuses an empty picture, a missing asset, and one of the wrong size', () => {

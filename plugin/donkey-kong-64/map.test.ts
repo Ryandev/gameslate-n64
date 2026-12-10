@@ -1071,6 +1071,7 @@ describe('the Donkey Kong 64 extractor', () => {
         expect(extractor.listAssets([file('bk.z64', romWith(new Uint8Array(), 'NBKE'))], 'files').notes[0]).toMatch(/No Donkey Kong 64 ROM found/);
         expect(() => extractor.buildAsset('dk-rap', [romFor(mapTables())])).toThrow(/no Donkey Kong 64 place dk-rap/);
         expect(() => extractor.buildAsset('funkys-store', [pal])).toThrow(/no Donkey Kong 64 \(US\) ROM/);
+        expect(() => extractor.buildAsset(HUD_ICON_ASSET, [pal])).toThrow(/no Donkey Kong 64 \(US\) ROM/);
         expect(DK64_US).toBe('NDOE.0');
     });
 
@@ -1115,6 +1116,9 @@ const MAX_COLLECTIBLES_OVER_NOTHING = 10;
 /* most spawns stand on the ground; some drop in from above or start under water */
 const ON_GROUND = 20;
 
+/* an image leaves buildAsset as raw RGBA (the sandbox swaps in its binary reference), so its own rule holds it */
+const validOutput = (o: AssetOutput) => (o.kind === 'image' ? o.pixels.length === o.width * o.height * 4 : AssetOutputSchema.safeParse(o).success);
+
 describe.runIf(ROM_PATH)('a US ROM', () => {
     let built = new Map<string, AssetOutput[]>();
     let index: MapIndex = NO_INDEX;
@@ -1131,7 +1135,7 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         const data = readGlobalData(bytes);
         bossDoorKongs = BOSS_KONGS.map((_, world) => data.view.getUint8(S.gWorldRequiredKongs - data.base + world));
         const extractor = dk64ExtractorIndexedBy(() => index);
-        built = new Map(MAPPED_MAPS.map(m => [m.slug, extractor.buildAsset(m.slug, [file('dk64', rom)])]));
+        built = new Map([...MAPPED_MAPS.map(m => m.slug), HUD_ICON_ASSET].map(id => [id, extractor.buildAsset(id, [file('dk64', rom)])]));
         read = mapReader(bytes, US_ASSETS, () => index);
     }, 120_000);
 
@@ -1151,8 +1155,8 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         const firstMissing = errors.findIndex(e => e !== null);
         expect(firstMissing).toBeGreaterThan(Math.max(...MAPPED_MAPS.map(m => m.id)));
         errors.slice(firstMissing).forEach((e, i) => expect([firstMissing + i, e]).toEqual([firstMissing + i, expect.stringMatching(/has no map file/)]));
-        expect(built.size).toBe(MAPPED_MAPS.length);
-        for (const outputs of built.values()) for (const o of outputs) expect(AssetOutputSchema.safeParse(o).success).toBe(true);
+        expect(built.size).toBe(MAPPED_MAPS.length + 1);
+        for (const outputs of built.values()) for (const o of outputs) expect([o.id, validOutput(o)]).toEqual([o.id, true]);
         for (const wet of ['dk-isles', 'gloomy-galleon', 'training-grounds']) {
             const floorplan = built.get(wet)?.find(o => o.kind === 'floorplan');
             const fills = floorplan?.kind === 'floorplan' ? floorplan.drawing.layers.map(l => l.fill) : [];

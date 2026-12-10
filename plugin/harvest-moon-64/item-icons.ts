@@ -42,14 +42,15 @@ export const HELD_ITEMS_BANK: SpriteBank = {
     animationScripts: 0xf6e10,
 };
 
-/* toolAnimationIndices and keyItemAnimationIndices (overlayScreens.c), by item id; 0 is "none" */
+/* toolAnimationIndices and keyItemAnimationIndices (overlayScreens.c), by item id, 0xFFFF for "none"; the key table drops the source's two trailing 0s, padding past the last key item */
 export const TOOL_ANIMATION_INDICES: readonly number[] = [
     0xffff, 0, 3, 6, 9, 12, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38,
 ];
 export const KEY_ITEM_ANIMATION_INDICES: readonly number[] = [
-    0xffff, 53, 114, 115, 144, 145, 146, 50, 147, 148, 149, 150, 151, 152, 153, 154, 126, 127, 128, 129, 32, 232, 0, 0,
+    0xffff, 53, 114, 115, 144, 145, 146, 50, 147, 148, 149, 150, 151, 152, 153, 154, 126, 127, 128, 129, 32, 232,
 ];
 
+const NO_ANIMATION = 0xffff;
 const ANIMATION_MASK = 0x1fff;
 /* an animation: 4-byte magic, u16 LE frame count, u16; then frames of {objectCount, duration} and 8-byte bitmaps */
 const FIRST_BITMAP = 12;
@@ -74,7 +75,7 @@ function reader(rom: Uint8Array) {
 }
 
 /** One icon per item the pack lists of a kind, named by its catalogue id. */
-function buildBankIcons(
+export function buildBankIcons(
     rom: Uint8Array,
     bank: SpriteBank,
     kind: Hm64ItemKind,
@@ -87,10 +88,12 @@ function buildBankIcons(
     const animationTable = table(2, 'the animation table offset');
     const spriteToPalette = table(3, 'the sprite-to-palette table offset');
     const sheets = (bank.spritesheetIndexEnd - bank.spritesheetIndex) / 4;
+    /* the palette table is its own offsets, then the palettes: the first offset ends the list */
+    const palettes = r.be32(paletteTable, 'the palette table') / 4;
     return Object.entries(names).map(([item, name]) => {
         const what = `the ${name} picture`;
         const script = animationIndices[Number(item)];
-        if (script === undefined) throw new Error(`${kind} ${item} (${name}) has no animation index`);
+        if (script === undefined || script === NO_ANIMATION) throw new Error(`${kind} ${item} (${name}) has no animation index`);
         const animation = r.be16(bank.animationScripts + 2 * script, what) & ANIMATION_MASK;
         const frames = animationTable + r.be32(animationTable + 4 * animation, what);
         const sheet = r.le16(frames + FIRST_BITMAP, what);
@@ -100,7 +103,9 @@ function buildBankIcons(
         if (format !== FORMAT_CI4) throw new Error(`${what} has texture format ${format}, not CI4`);
         const width = r.le16(texture + 4, what);
         const height = r.le16(texture + 6, what);
-        const palette = paletteTable + r.be32(paletteTable + 4 * r.u8(spriteToPalette + SPRITE_TO_PALETTE_HEADER + sheet, what), what);
+        const slot = r.u8(spriteToPalette + SPRITE_TO_PALETTE_HEADER + sheet, what);
+        if (slot >= palettes) throw new Error(`${what} names palette ${slot}, past the bank's ${palettes}`);
+        const palette = paletteTable + r.be32(paletteTable + 4 * slot, what);
         const rgba = ci4ToRgba(r.bytes(texture + TEXTURE_HEADER, (width * height) / 2, what), r.bytes(palette + PALETTE_HEADER, CI4_PALETTE_BYTES, what));
         return iconOutput(itemId(kind, name), rgba, width, height);
     });

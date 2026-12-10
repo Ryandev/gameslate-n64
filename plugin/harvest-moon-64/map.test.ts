@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { AssetOutputSchema, LocationMetaSchema, worldToMapPoint, type LocationMapConfig } from '@gameslate/sdk';
+import { AssetOutputSchema, LocationMetaSchema, worldToMapPoint, type AssetOutput, type LocationMapConfig } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { hm64Extractor, ITEM_ICON_ASSET } from './assets.js';
 import { HM64_EXITS } from './exits.js';
@@ -136,6 +136,9 @@ const SPAWN_MAP_ROM = 0xefbc0;
 const SPAWN_COUNT = 114;
 const DUMMY_BASE_MAPS = new Set([8, 65, 68]);
 
+/* an image leaves buildAsset as raw RGBA (the sandbox swaps in its binary reference), so its own rule holds it */
+const validOutput = (o: AssetOutput) => (o.kind === 'image' ? o.pixels.length === o.width * o.height * 4 : AssetOutputSchema.safeParse(o).success);
+
 describe.runIf(ROM_PATH)('Harvest Moon 64 US ROM', () => {
     let rom: Rom | null = null;
     let bytes = new Uint8Array();
@@ -148,10 +151,11 @@ describe.runIf(ROM_PATH)('Harvest Moon 64 US ROM', () => {
     it('builds all 47 playable locations with schema-valid floorplans and exits', () => {
         const extractor = hm64Extractor();
         const list = extractor.listAssets([file('hm64.z64', bytes)], 'files');
-        expect(list.assets.filter(a => a.id !== ITEM_ICON_ASSET)).toHaveLength(47);
+        expect(list.assets.map(a => a.id).filter(id => id !== ITEM_ICON_ASSET)).toHaveLength(47);
+        expect(list.assets.map(a => a.id)).toContain(ITEM_ICON_ASSET);
         for (const asset of list.assets) {
             const outputs = extractor.buildAsset(asset.id, [file('hm64.z64', bytes)]);
-            for (const out of outputs) expect(AssetOutputSchema.safeParse(out).success).toBe(true);
+            for (const out of outputs) expect([out.id, validOutput(out)]).toEqual([out.id, true]);
         }
     });
 
