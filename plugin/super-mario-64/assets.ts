@@ -14,6 +14,7 @@ import { readActNames } from './act-names.js';
 import { readStarHomes, type StarHomes } from './star-givers.js';
 import { CONSTANTS as C } from './addresses.js';
 import { roomOf } from './levels.js';
+import { buildHudIcons } from './hud-icons.js';
 
 /*
  * Super Mario 64's maps, built from the player's own ROM on their PC: per place (a course, a
@@ -31,6 +32,8 @@ const LEVEL_NUMS: ReadonlySet<number> = new Set(SM64_LEVELS.map(l => l.num));
 /* the act stars' names, an asset of its own: a core before sdk 0.3.31 refuses a labels output,
  * and with it every other output of the same asset */
 export const STAR_NAMES = 'star-names';
+/* the HUD's star, coin and head as the app's icons (hud-icons.ts) */
+export const HUD_ICON_ASSET = 'hud-icons';
 
 /* a place is named after its first level: the course, or the castle level */
 function placeNameOf(id: string): string {
@@ -67,7 +70,7 @@ export function sm64Extractor(): AssetExtractor {
         listAssets(inputs): AssetList {
             const ids = inputs.map(f => ({ name: f.name, id: peekBuildId(f) }));
             if (ids.some(f => f.id === SM64_US)) {
-                return { assets: [...MAPPED_LOCATIONS.map(id => ({ id, label: `${placeNameOf(id)} map` })), { id: STAR_NAMES, label: 'Star names' }], notes: [] };
+                return { assets: [...MAPPED_LOCATIONS.map(id => ({ id, label: `${placeNameOf(id)} map` })), { id: STAR_NAMES, label: 'Star names' }, { id: HUD_ICON_ASSET, label: 'Icons (the HUD\'s star, coin and head)' }], notes: [] };
             }
             const other = ids.find(f => f.id && SM64_CODE.test(f.id));
             return {
@@ -80,6 +83,7 @@ export function sm64Extractor(): AssetExtractor {
             };
         },
         buildAsset(id, inputs): AssetOutput[] {
+            if (id === HUD_ICON_ASSET) return buildHudIcons(romOf(inputs).rom);
             if (id === STAR_NAMES) return [{ kind: 'labels', id, missions: actStarLabels(actNamesOf(romOf(inputs))) }];
             const levels = SM64_LEVELS.filter(l => l.location === id);
             if (levels.length === 0) throw new Error(`no Super Mario 64 place ${id}`);

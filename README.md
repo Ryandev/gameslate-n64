@@ -65,7 +65,8 @@ A game sets only those four seeds (`theme: n64Theme({...})` in its `pack.ts`); `
 derives the rest, so all 28 stay one design. Red and green are never an accent: in the app they
 mean danger and done. `plugin/n64-theme.test.ts` fails on a game without a theme, or on any text
 under 4.5:1 against what it sits on. No game art yet: icons and logos from the ROM come later,
-where a decomp maps them.
+where a decomp maps them: Super Mario 64 has its HUD's star, coin and head
+(`plugin/super-mario-64/hud-icons.ts`).
 
 ## Maps & Local Extraction
 

@@ -679,10 +679,10 @@ describe('the special-object preset table (special-presets.ts)', () => {
 });
 
 describe('the Super Mario 64 extractor', () => {
-    it('lists every place the reader can report a level for, and the star names', () => {
+    it('lists every place the reader can report a level for, the star names and the HUD icons', () => {
         const list = sm64Extractor().listAssets([file('sm64.z64', syntheticRom())], 'files');
-        expect(list.assets.map(a => a.id)).toEqual([...MAPPED_LOCATIONS, 'star-names']);
-        expect(list.assets).toHaveLength(28);
+        expect(list.assets.map(a => a.id)).toEqual([...MAPPED_LOCATIONS, 'star-names', 'hud-icons']);
+        expect(list.assets).toHaveLength(29);
     });
 
     it('says why it has nothing to build without the US ROM', () => {

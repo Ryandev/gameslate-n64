@@ -62,7 +62,11 @@ function actFact(act: number, slug: string, titleOf: (slug: string, bit: number)
 
 export const sm64Pack: GamePack = {
     /* the title's navy and the Power Star */
-    theme: n64Theme({ base: '#0b1230', accent: '#ffd23f', page: ['#ffd23f', '#c99a12'] }),
+    theme: {
+        ...n64Theme({ base: '#0b1230', accent: '#ffd23f', page: ['#ffd23f', '#c99a12'] }),
+        /* the HUD's own glyphs (hud-icons.ts); the app's stand in until the player's assets are built */
+        tabIcons: { missions: 'power_star', inventory: 'mario_head' },
+    },
     id: GAME_ID,
     title: 'Super Mario 64',
     world: { unitsPerMeter: 100 },
@@ -76,16 +80,17 @@ export const sm64Pack: GamePack = {
         ],
         counters: [
             { id: 'wedges', label: 'Power', max: MAX_WEDGES, role: 'health' },
-            { id: 'lives', label: 'Lives' },
-            { id: 'coins', label: 'Coins' },
-            { id: 'stars', label: 'Stars', max: TOTAL_STARS },
+            { id: 'lives', label: 'Lives', icon: 'mario_head' },
+            { id: 'coins', label: 'Coins', icon: 'coin' },
+            { id: 'stars', label: 'Stars', max: TOTAL_STARS, icon: 'power_star' },
             { id: 'savedStars', label: 'Stars saved', max: TOTAL_STARS },
             { id: 'act', label: 'Act', max: 6 },
             { id: 'coinScore', label: 'Best coins here' },
         ],
         flagSets: [],
         inventoryLayouts: [
-            { kind: 'counters', id: 'mario', title: 'Mario', counters: ['wedges', 'lives', 'coins', 'stars'] },
+            /* the power meter shows the wedges already (role 'health'): a counter of them would say it twice */
+            { kind: 'counters', id: 'mario', title: 'Mario', counters: ['lives', 'coins', 'stars'] },
             { kind: 'counters', id: 'course', title: 'This course', counters: ['act', 'coinScore'] },
             { kind: 'slotGrid', id: 'switches', title: 'Cap switches and keys', columns: 5, slots: ['wing-cap', 'metal-cap', 'vanish-cap', 'basement-key', 'upstairs-key'] },
         ],
