@@ -3,6 +3,7 @@ import type { AssetExtractor } from '@gameslate/sdk/plugin';
 import { COURSE_COUNT, readCourse } from './course.js';
 import { CUPS, COURSES } from './data.js';
 import { courseToLocation } from './map.js';
+import { buildHudIcons } from './hud-icons.js';
 import { peekBuildId, readRom, type Rom } from '../rom.js';
 
 /*
@@ -13,6 +14,8 @@ import { peekBuildId, readRom, type Rom } from '../rom.js';
 export const MK64_US = 'NKTE.0';
 /* Mario Kart 64's game code in any region (NKTE US, NKTP Europe, NKTJ Japan) */
 const MK64_CODE = /^NKT.\./;
+/* the item window's pictures and the drivers' portraits as the app's icons (hud-icons.ts) */
+export const HUD_ICON_ASSET = 'hud-icons';
 
 const cupOf = (courseId: number) => CUPS.find(cup => cup.courses.some(c => c === courseId))?.name ?? 'Battle';
 
@@ -30,7 +33,10 @@ export function mk64Extractor(): AssetExtractor {
             const ids = inputs.map(f => ({ name: f.name, id: peekBuildId(f) }));
             if (ids.some(f => f.id === MK64_US))
                 return {
-                    assets: COURSES.slice(0, COURSE_COUNT).map(c => ({ id: c.id, label: `${c.name} map` })),
+                    assets: [
+                        ...COURSES.slice(0, COURSE_COUNT).map(c => ({ id: c.id, label: `${c.name} map` })),
+                        { id: HUD_ICON_ASSET, label: 'Icons (the items and the drivers)' },
+                    ],
                     notes: [],
                 };
             const other = ids.find(f => f.id && MK64_CODE.test(f.id));
@@ -44,6 +50,7 @@ export function mk64Extractor(): AssetExtractor {
             };
         },
         buildAsset(id, inputs): AssetOutput[] {
+            if (id === HUD_ICON_ASSET) return buildHudIcons(romOf(inputs));
             const courseId = COURSES.findIndex(c => c.id === id);
             const course = COURSES[courseId];
             if (!course || courseId >= COURSE_COUNT) throw new Error(`no course ${id}`);

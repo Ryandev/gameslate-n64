@@ -57,6 +57,15 @@ panels:
 - **Supported Build (`NKTE.0`)**: US N64 ROM (`sha1 579c48e2…`), matched byte-for-byte by `n64decomp/mk64` (`tools/probe-mk64.c`).
 - **Asset Extraction (`gameslate extract-assets mario-kart-64`)**: Unpacks `gCourseTable` MIO0 segments and packed display lists (`displaylist_unpack`) to extract the exact collision mesh (`course_generate_collision_mesh`) for all 20 courses (16 Grand Prix + 4 Battle).
 
+## Icons
+
+The item window's pictures (all 15 items) and the drivers' portraits, decoded from the player's
+US ROM by the `hud-icons` asset (`hud-icons.ts`): they fill the Item and Driver slots and head
+the Items and Missions tabs. Each is a CI8 picture with its own palette in the common-textures
+MIO0 block at 0x132B50, at the offsets `n64decomp/mk64`'s `assets/item_window.json` and
+`assets/character_portraits.json` give (commit 58cfcb0); all 23 were decoded from a real dump and
+checked against their names.
+
 ## Map
 
 - **Geometry & Camera**: Top-down collision surfaces (`vector_surfaces`) filled by surface material (road, dirt, sand, grass, snow) and shaded lighter by elevation, with wall lines, racing splines, pan/zoom, and 2D rotation. Extra-mode mirrored courses render unmirrored with player/rival coordinates unmirrored to match.

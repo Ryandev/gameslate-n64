@@ -35,6 +35,16 @@ describe('N64 textures', () => {
         expect([...out.pixels.subarray(4 * 4, 4 * 4 + 4)]).toEqual([0, 0, 0, 0]);
     });
 
+    it('draws a wide icon at its own shape', () => {
+        const rgba = new Uint8Array(3 * 2 * 4);
+        rgba.set([255, 255, 255, 255], (1 * 3 + 2) * 4); /* the bottom-right pixel */
+        const out = iconOutput('wide', rgba, 3, 2);
+        if (out.kind !== 'image') throw new Error('not an image');
+        expect([out.width, out.height]).toEqual([12, 8]);
+        expect([...out.pixels.subarray((7 * 12 + 11) * 4, (7 * 12 + 11) * 4 + 4)]).toEqual([255, 255, 255, 255]);
+        expect([...out.pixels.subarray((7 * 12 + 7) * 4, (7 * 12 + 7) * 4 + 4)]).toEqual([0, 0, 0, 0]);
+    });
+
     it('refuses an empty or wrongly sized icon', () => {
         expect(() => iconOutput('x', new Uint8Array(16), 2)).toThrow(/empty/);
         expect(() => iconOutput('x', new Uint8Array(12), 2)).toThrow(/not 2 × 2/);

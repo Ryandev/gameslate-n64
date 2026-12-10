@@ -47,27 +47,27 @@ export function ci8ToRgba(indices: Uint8Array, palette: Uint8Array): Uint8Array 
     return out;
 }
 
-function scaleUp(pixels: Uint8Array, size: number, by: number): Uint8Array {
-    const out = new Uint8Array(size * by * size * by * 4);
-    for (let y = 0; y < size * by; y++)
-        for (let x = 0; x < size * by; x++) {
-            const from = (Math.floor(y / by) * size + Math.floor(x / by)) * 4;
-            out.set(pixels.subarray(from, from + 4), (y * size * by + x) * 4);
+function scaleUp(pixels: Uint8Array, width: number, height: number, by: number): Uint8Array {
+    const out = new Uint8Array(width * by * height * by * 4);
+    for (let y = 0; y < height * by; y++)
+        for (let x = 0; x < width * by; x++) {
+            const from = (Math.floor(y / by) * width + Math.floor(x / by)) * 4;
+            out.set(pixels.subarray(from, from + 4), (y * width * by + x) * 4);
         }
     return out;
 }
 
-/** A square RGBA picture as an icon output, refusing one with no opaque pixel (a wrong offset). */
-export function iconOutput(id: string, rgba: Uint8Array, size: number): AssetOutput {
-    if (rgba.length !== size * size * 4) throw new Error(`the ${id} icon is not ${size} × ${size}`);
+/** An RGBA picture (square unless a height is given) as an icon output, refusing one with no opaque pixel (a wrong offset). */
+export function iconOutput(id: string, rgba: Uint8Array, width: number, height = width): AssetOutput {
+    if (rgba.length !== width * height * 4) throw new Error(`the ${id} icon is not ${width} × ${height}`);
     if (!rgba.some((v, i) => i % 4 === 3 && v !== 0)) throw new Error(`the ${id} icon is empty`);
     return {
         kind: 'image',
         id,
         purpose: 'icon',
         encoding: { format: 'webp', lossless: true },
-        width: size * ICON_SCALE,
-        height: size * ICON_SCALE,
-        pixels: scaleUp(rgba, size, ICON_SCALE),
+        width: width * ICON_SCALE,
+        height: height * ICON_SCALE,
+        pixels: scaleUp(rgba, width, height, ICON_SCALE),
     };
 }

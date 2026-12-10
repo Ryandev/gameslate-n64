@@ -39,15 +39,20 @@ const missions = CLASSES.flatMap(cls =>
 
 export const mk64Pack: GamePack = {
     /* the title's blue and sky */
-    theme: n64Theme({ base: '#050a3a', accent: '#ffd23f', page: ['#cfe3ff', '#8ab8ff'] }),
+    theme: {
+        ...n64Theme({ base: '#050a3a', accent: '#ffd23f', page: ['#cfe3ff', '#8ab8ff'] }),
+        /* the item window's own pictures (hud-icons.ts); the app's stand in until the player's assets are built */
+        tabIcons: { inventory: 'item_mushroom', missions: 'item_star' },
+    },
     id: GAME_ID,
     title: 'Mario Kart 64',
     world: { unitsPerMeter: 1 },
     catalogue: {
         items: [
-            ...DRIVERS.map(d => ({ id: `driver_${d.id}`, label: d.name, category: 'Driver' })),
+            ...DRIVERS.map(d => ({ id: `driver_${d.id}`, label: d.name, category: 'Driver', icon: `driver_${d.id}` })),
             ...items.map(i => ({
                 id: `item_${i.id}`,
+                icon: `item_${i.id}`,
                 label: i.name,
                 category: 'Item',
                 source: 'Item boxes',
