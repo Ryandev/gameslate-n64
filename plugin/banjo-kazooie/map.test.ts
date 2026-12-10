@@ -951,9 +951,9 @@ describe('the Banjo-Kazooie map (map.ts)', () => {
 describe('the Banjo-Kazooie extractor', () => {
     const rom = () => file('bk.z64', syntheticRom({ full: true }).rom);
 
-    it('lists every place the game draws, and builds one from the ROM', () => {
+    it('lists every place the game draws and the HUD icons, and builds one from the ROM', () => {
         const extractor = bkExtractor();
-        expect(extractor.listAssets([rom()], 'files').assets.map(a => a.id)).toEqual(BK_LOCATIONS.map(p => p.slug));
+        expect(extractor.listAssets([rom()], 'files').assets.map(a => a.id)).toEqual([...BK_LOCATIONS.map(p => p.slug), 'hud-icons']);
         const outputs = extractor.buildAsset('sm-spiral-mountain', [rom()]);
         for (const o of outputs) expect(AssetOutputSchema.safeParse(o).success).toBe(true);
         expect(outputs.map(o => [o.kind, o.id])).toEqual([

@@ -1,7 +1,8 @@
 import type { AssetList, AssetOutput, InputFile } from '@gameslate/sdk';
 import type { AssetExtractor } from '@gameslate/sdk/plugin';
 import { peekBuildId, readRom } from '../rom.js';
-import { US_ASSETS } from './asset-table.js';
+import { assetReader, US_ASSETS } from './asset-table.js';
+import { buildHudIcons } from './hud-icons.js';
 import { mapReader, type BkMap } from './map-reader.js';
 import { mapToLocation } from './map.js';
 import { BK_LOCATIONS } from './maps.js';
@@ -15,6 +16,8 @@ import { BK_LOCATIONS } from './maps.js';
 export const BK_US = 'NBKE.0';
 /* Banjo-Kazooie's game code in any region and revision (NBKE US, NBKP Europe, NBKJ Japan) */
 const BK_CODE = /^NBK.\./;
+/* the HUD's own pictures as the app's icons (hud-icons.ts) */
+export const HUD_ICON_ASSET = 'hud-icons';
 
 /** One extractor per run: it keeps the ROM's asset table between places. */
 export function bkExtractor(): AssetExtractor {
@@ -28,7 +31,14 @@ export function bkExtractor(): AssetExtractor {
     return {
         listAssets(inputs): AssetList {
             const ids = inputs.map(f => ({ name: f.name, id: peekBuildId(f) }));
-            if (ids.some(f => f.id === BK_US)) return { assets: BK_LOCATIONS.map(p => ({ id: p.slug, label: `${p.name} map` })), notes: [] };
+            if (ids.some(f => f.id === BK_US))
+                return {
+                    assets: [
+                        ...BK_LOCATIONS.map(p => ({ id: p.slug, label: `${p.name} map` })),
+                        { id: HUD_ICON_ASSET, label: 'Icons (the HUD\'s honeycombs, eggs, feathers, token, Jinjo and head)' },
+                    ],
+                    notes: [],
+                };
             const other = ids.find(f => f.id && BK_CODE.test(f.id));
             return {
                 assets: [],
@@ -40,6 +50,11 @@ export function bkExtractor(): AssetExtractor {
             };
         },
         buildAsset(id, inputs): AssetOutput[] {
+            if (id === HUD_ICON_ASSET) {
+                const file = inputs.find(f => peekBuildId(f) === BK_US);
+                if (!file) throw new Error('no Banjo-Kazooie (US 1.0) ROM in the chosen files');
+                return buildHudIcons(assetReader(readRom(file).bytes, US_ASSETS));
+            }
             const place = BK_LOCATIONS.find(p => p.slug === id);
             if (!place) throw new Error(`no Banjo-Kazooie place ${id}`);
             const { drawing, location } = mapToLocation({ id, name: place.name }, mapOf(inputs)(place.mapId));

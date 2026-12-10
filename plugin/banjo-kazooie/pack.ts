@@ -2,6 +2,7 @@ import { n64Theme } from '../n64-theme.js';
 import type { CatalogueMission, GamePack } from '@gameslate/sdk';
 import { HONEYCOMBS, JIGGIES, MUMBO_TOKEN_SET } from './collectibles.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
+import type { HudSprite } from './hud-icons.js';
 import { CAULDRON_MISSIONS, LAIR, LAIR_ROUTE_MISSIONS } from './lair-missions.js';
 import { BK_PLACES, getLevel, NOTE_LEVELS } from './maps.js';
 import {
@@ -22,6 +23,7 @@ import {
     WORLD_ENTRANCES,
     worldOpenFlag,
 } from './progress.js';
+import type { BkCheatoCode } from './progress.js';
 import {
     GAME_ID,
     HONEYCOMB_COUNT,
@@ -146,9 +148,16 @@ export function placeName(locationId: string): string {
     return name;
 }
 
+/* each Cheato capacity's HUD picture (hud-icons.ts) */
+const CHEATO_ICONS: Record<BkCheatoCode['counter'], HudSprite> = { eggs: 'blue_egg', redFeathers: 'red_feather', goldFeathers: 'gold_feather' };
+
 export const bkPack: GamePack = {
     /* Spiral Mountain greens; the Jiggy and honeycomb gold */
-    theme: n64Theme({ base: '#0c1a0a', accent: '#f2b632', page: ['#f6c955', '#c98f1d'] }),
+    theme: {
+        ...n64Theme({ base: '#0c1a0a', accent: '#f2b632', page: ['#f6c955', '#c98f1d'] }),
+        /* the HUD's own pictures (hud-icons.ts); the app's stand in until the player's assets are built */
+        tabIcons: { inventory: 'banjo', missions: 'empty_honeycomb' },
+    },
     id: GAME_ID,
     title: 'Banjo-Kazooie',
     /* raw game units, as every N64 pack: no map scales them yet */
@@ -158,25 +167,25 @@ export const bkPack: GamePack = {
         counters: [
             { id: 'jiggies', label: 'Jiggies', max: JIGGY_COUNT },
             { id: 'notes', label: 'Notes (best per world)', max: NOTE_TOTAL },
-            { id: 'honeycombs', label: 'Empty honeycomb pieces', max: HONEYCOMB_COUNT },
-            { id: 'mumboTokensFound', label: 'Mumbo tokens found', max: MUMBO_TOKEN_COUNT },
+            { id: 'honeycombs', label: 'Empty honeycomb pieces', max: HONEYCOMB_COUNT, icon: 'empty_honeycomb' },
+            { id: 'mumboTokensFound', label: 'Mumbo tokens found', max: MUMBO_TOKEN_COUNT, icon: 'mumbo_token' },
             { id: 'noteDoorsOpen', label: 'Note doors open', max: NOTE_DOORS.length },
             { id: 'puzzlesDone', label: 'Puzzles finished', max: PUZZLES.length },
             { id: 'worldsOpen', label: 'Worlds open', max: WORLD_ENTRANCES.length },
             ...PUZZLES.map(p => ({ id: puzzleCounter(p), label: `${p.name} puzzle`, max: p.pieces })),
             ...NOTE_LEVELS.map(l => ({ id: notesCounter(l.slug), label: `${l.name} notes`, max: NOTES_PER_LEVEL })),
             { id: 'levelNotes', label: 'Notes this visit', max: NOTES_PER_LEVEL },
-            { id: 'health', label: 'Honeycombs', role: 'health', max: 'healthMax' },
+            { id: 'health', label: 'Honeycombs', role: 'health', max: 'healthMax', icon: 'honeycomb' },
             { id: 'healthMax', label: 'Honeycomb health', max: HEALTH_CHEAT_MAX },
-            { id: 'lives', label: 'Lives' },
+            { id: 'lives', label: 'Lives', icon: 'banjo' },
             ...CHEATO_CODES.flatMap(c => [
-                { id: c.counter, label: c.label, max: capacityCounter(c) },
+                { id: c.counter, label: c.label, max: capacityCounter(c), icon: CHEATO_ICONS[c.counter] },
                 { id: capacityCounter(c), label: c.capacityLabel },
             ]),
-            { id: 'jinjos', label: 'Jinjos', max: JINJOS_PER_LEVEL },
+            { id: 'jinjos', label: 'Jinjos', max: JINJOS_PER_LEVEL, icon: 'jinjo' },
             ...JINJO_COLOURS.map(j => ({ id: jinjoCounter(j.slug), label: j.label, max: 1 })),
             { id: 'air', label: 'Air' },
-            { id: 'mumboTokens', label: 'Mumbo tokens held' },
+            { id: 'mumboTokens', label: 'Mumbo tokens held', icon: 'mumbo_token' },
         ],
         flagSets: [MUMBO_TOKEN_SET],
         inventoryLayouts: [

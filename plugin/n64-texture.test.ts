@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ci4ToRgba, iconOutput, rgba16ToRgba } from './n64-texture.js';
+import { ci4ToRgba, ci8ToRgba, iconOutput, rgba16ToRgba } from './n64-texture.js';
 
 describe('N64 textures', () => {
     it('reads RGBA 5-5-5-1 as 8-bit, alpha from the low bit', () => {
@@ -12,6 +12,13 @@ describe('N64 textures', () => {
         palette.set([0xf8, 0x01], 1 * 2); /* colour 1: opaque red */
         palette.set([0x07, 0xc1], 2 * 2); /* colour 2: opaque green */
         expect([...ci4ToRgba(new Uint8Array([0x12]), palette)]).toEqual([255, 0, 0, 255, 0, 255, 0, 255]);
+    });
+
+    it('reads CI8 one index per byte through its palette', () => {
+        const palette = new Uint8Array(512);
+        palette.set([0xf8, 0x01], 200 * 2);
+        expect([...ci8ToRgba(new Uint8Array([200, 0]), palette)]).toEqual([255, 0, 0, 255, 0, 0, 0, 0]);
+        expect(() => ci8ToRgba(new Uint8Array(1), new Uint8Array(32))).toThrow(/512 bytes/);
     });
 
     it('refuses a palette that is not 16 colours', () => {

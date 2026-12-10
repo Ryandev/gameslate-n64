@@ -38,6 +38,15 @@ export function ci4ToRgba(indices: Uint8Array, palette: Uint8Array): Uint8Array 
     return out;
 }
 
+/** CI8: one palette index per byte into a 256-colour RGBA16 palette. */
+export function ci8ToRgba(indices: Uint8Array, palette: Uint8Array): Uint8Array {
+    if (palette.length !== 256 * RGBA16_BYTES) throw new Error(`a CI8 palette is 512 bytes, not ${palette.length}`);
+    const colours = rgba16ToRgba(palette);
+    const out = new Uint8Array(indices.length * 4);
+    indices.forEach((b, i) => out.set(colours.subarray(b * 4, b * 4 + 4), i * 4));
+    return out;
+}
+
 function scaleUp(pixels: Uint8Array, size: number, by: number): Uint8Array {
     const out = new Uint8Array(size * by * size * by * 4);
     for (let y = 0; y < size * by; y++)

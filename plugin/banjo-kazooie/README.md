@@ -59,6 +59,16 @@ panels:
   - The game-state structs are declared inside `.c` files, so clang can't `offsetof` them: each field is the one its accessor reads (`getGameMode`: `lw 4(sGameState)`; `gsworld_getMap`: `lw 4(sGsWorldData)`; `item_getCount`: a ×4 stride over `D_80385F30`).
 - **Asset Extraction**: `banjo-kazooie/assets.ts` builds the maps from the player's US 1.0 ROM (`.z64`, `.v64` or `.n64`; a file named `.v64` may hold either byte order, and the first word decides) on their PC: 104 places (every map but the cutscene ones and file select), one floorplan each. Nothing derived from the ROM is committed. The maps are read the way the game loads them: the assets segment (its place in the ROM from the build's linker map, `.assets` at 0x5E90, checked as it is read), each map's opaque and translucent models (`sMapModelDescriptions`, copied into `map-models.ts`) and its setup file (asset 0x71C + map id). The probe also takes the model, collision, node-prop and model-prop structs and their sizes (`tools/bk-addresses.json`). The decomp (banjo.decomp/banjo-kazooie) is CC0; the readers follow its `code_B3A80.c`, `mapModel.c`, `gsworld.c`, `gccube.c`, `code_A5BC0.c` and `mlmtx.c` (`THIRD_PARTY_NOTICES.md`).
 
+## Icons
+
+The HUD's own pictures, decoded from the player's US 1.0 ROM by the `hud-icons` asset
+(`hud-icons.ts`): the full and empty honeycomb, the blue egg, both feathers, the Mumbo token, the
+Jinjo and Banjo and Kazooie's head. They head the Items and Missions tabs and the counters they
+belong to. Each is the asset the HUD itself draws (the decomp's `src/core2/fx/*score.c`), read
+as a sprite (`BKSprite`: frames, a palette, then blocks placed in the frame; only CI4 and CI8 are
+decoded) and checked on a real dump. The note is a greyscale sprite the game colours as it draws
+it and the HUD's jiggy is a model, so those keep the app's icons.
+
 ## Map
 
 - **Geometry & Layers**: Each map's collision (`collision.ts`), from both its models, drawn from above (world x right, z down) in `sPlayerPosition`'s own units. A triangle spanning collision cells is stored once per cell and read once; triangles flagged 0x400000 are left out, since every one of the player's collision filters skips them (`baMarker_8028D694`). Water is the 0x1E0000 flags (`mapModel_getWaterSurfaceY`), drawn only where it faces up: the player's wall and ceiling queries pass through water, so its other faces are left out; two-sided triangles (0x10000) face whichever way is up. A face is floor when its unit normal's y is at least 0.432 (the slope Banjo is snapped to the floor on, `func_8029350C`), a ceiling as far the other way, and a wall between. Floors and water are shaded in four height bands by rank (water blue, under ground at the same height) and drawn low to high, walls drawn as lines, ceilings left out.
