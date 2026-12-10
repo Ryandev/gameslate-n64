@@ -57,7 +57,7 @@ describe('Donkey Kong 64 HUD icons', () => {
         expect(out.map(o => o.id)).toEqual(Object.keys(DK64_ICONS));
         const red = (k: number) => (k << 3) | (k >> 2);
         out.forEach((o, i) => {
-            const s = DK64_ICONS[o.id];
+            const s = Object.entries(DK64_ICONS).find(([id]) => id === o.id)?.[1];
             if (o.kind !== 'image' || !s) throw new Error(`${o.id} is not a known picture`);
             expect([o.id, o.width, o.height, ...o.pixels.subarray(0, 4)]).toEqual([o.id, s.width * 4, s.height * 4, red(i + 1), 0, 0, 255]);
         });

@@ -6,6 +6,7 @@ import { getWorld, ID_ONLY_PLACES, PLACES, WORLDS } from './maps.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { FILE_FLAG_SET, KONGS, SAVE_ITEMS, SAVE_TOTALS } from './save.js';
 import { GAME_ID } from './source.js';
+import type { Dk64IconId } from './hud-icons.js';
 
 /*
  * What Donkey Kong 64 means to GameSlate: where the kong is, which kong, the melons (health) and
@@ -54,7 +55,7 @@ export const dk64Pack: GamePack = {
     theme: {
         ...n64Theme({ base: '#1a0d03', accent: '#f5c518', page: ['#8a5a2a', '#5a3410'] }),
         /* the HUD's own pictures (hud-icons.ts); the app's stand in until the player's assets are built */
-        tabIcons: { inventory: 'melon', missions: 'golden_banana' },
+        tabIcons: { inventory: 'melon' satisfies Dk64IconId, missions: 'golden_banana' satisfies Dk64IconId },
     },
     id: GAME_ID,
     title: 'Donkey Kong 64',
@@ -68,13 +69,13 @@ export const dk64Pack: GamePack = {
             { id: 'level', label: 'Level', display: Object.fromEntries(WORLDS.filter(w => w.kind === 'world').map(w => [String(w.index), w.name])) },
             { id: 'health', label: 'Health', role: 'health', max: 'healthMax' },
             { id: 'healthMax', label: 'Most health' },
-            { id: 'melons', label: 'Melons', icon: 'melon' },
-            { id: 'coins', label: 'Coins', icon: 'banana_coin' },
+            { id: 'melons', label: 'Melons', icon: 'melon' satisfies Dk64IconId },
+            { id: 'coins', label: 'Coins', icon: 'banana_coin' satisfies Dk64IconId },
             { id: 'ammo', label: 'Ammo' },
-            { id: 'oranges', label: 'Oranges', icon: 'orange' },
-            { id: 'crystals', label: 'Crystal coconuts', icon: 'crystal_coconut' },
-            { id: 'film', label: 'Film', icon: 'film' },
-            { id: 'goldenBananas', label: 'Golden bananas', icon: 'golden_banana' },
+            { id: 'oranges', label: 'Oranges', icon: 'orange' satisfies Dk64IconId },
+            { id: 'crystals', label: 'Crystal coconuts', icon: 'crystal_coconut' satisfies Dk64IconId },
+            { id: 'film', label: 'Film', icon: 'film' satisfies Dk64IconId },
+            { id: 'goldenBananas', label: 'Golden bananas', icon: 'golden_banana' satisfies Dk64IconId },
             { id: 'keys', label: 'Boss keys', max: SAVE_TOTALS.keys },
             { id: 'crowns', label: 'Battle crowns', max: SAVE_TOTALS.crowns },
             { id: 'medals', label: 'Banana medals', max: SAVE_TOTALS.medals },

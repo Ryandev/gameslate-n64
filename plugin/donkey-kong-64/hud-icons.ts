@@ -24,7 +24,7 @@ interface Sprite {
 }
 
 /** icon id → the HUD sprite's frame (the decomp's sprite name in comments) */
-export const DK64_ICONS: Record<string, Sprite> = {
+export const DK64_ICONS = {
     film: { table: TEXTURES, asset: 433, width: 48, height: 42 } /* gEffectSpriteFilm, frame 2 */,
     orange: { table: TEXTURES, asset: 309, width: 32, height: 32 } /* gEffectSpriteOrange, frame 1 */,
     crystal_coconut: { table: TEXTURES, asset: 378, width: 40, height: 51 } /* gEffectSpriteCrystal, frame 3 */,
@@ -32,7 +32,10 @@ export const DK64_ICONS: Record<string, Sprite> = {
     /* the coin counter's sprite follows the kong; DK's yellow stands for them all */
     banana_coin: { table: TEXTURES, asset: 228, width: 48, height: 42 } /* gEffectSpriteCoinYellow, frame 4 */,
     melon: { table: GZIPPED_TEXTURES, asset: 5201, width: 32, height: 32 } /* gEffectSpriteMelonWobble, frame 6 */,
-};
+} as const satisfies Record<string, Sprite>;
+
+/** an icon this file builds: the pack names its icons with this type, so a misspelt one won't compile */
+export type Dk64IconId = keyof typeof DK64_ICONS;
 
 const RGBA16_BYTES = 2;
 
