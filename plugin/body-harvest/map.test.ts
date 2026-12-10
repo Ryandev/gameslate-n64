@@ -17,7 +17,7 @@ import { readMissionMap } from './missions.js';
 import { levelPins } from './pins.js';
 import { readRom } from '../rom.js';
 
-/* the topmost filled layer drawing the point, as row runs M u0 v0 H u1 V v1 H u0 Z; the background if none */
+/* the topmost filled layer drawing the point, as row runs M u0 v0 H u1 V v1 H u0 Z; undefined if none */
 function colourAt(drawing: FloorplanDrawing, [u, v]: [number, number]): string | undefined {
     /* undefined where no layer draws: a 0.4.3 core paints no backdrop (MAP-08) */
     let colour: string | undefined;

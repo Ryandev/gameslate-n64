@@ -5,7 +5,11 @@ import plugin from './live.js';
 
 interface Manifest {
     version: string;
-    games: { id: string; inputs?: { folders: string[] }[]; builds?: { id: string; name: string }[] }[];
+    games: {
+        id: string;
+        inputs?: { folders: string[]; extensions?: string[] }[];
+        builds?: { id: string; name: string }[];
+    }[];
 }
 const manifest: Manifest = JSON.parse(fs.readFileSync(new URL('./manifest.json', import.meta.url), 'utf8'));
 const pkg: { version: string } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
@@ -29,6 +33,14 @@ describe('plugin manifest', () => {
             expect(input.folders).toContain('~/.local/share/chimera/content/n64');
             expect(input.folders).not.toContain('~/.local/share/chimera/roms/n64');
         }
+    });
+
+    /* EmuDeck's ~/Emulation/roms/n64 holds only placeholder .txt files, and the PC offered it under
+     * the same name as the folder with the ROMs; naming the ROM types lets the core (sdk >= 0.4.3)
+     * offer only folders holding one (the maintainer, 2026-12-10) */
+    it('names the ROM file types every input takes', () => {
+        for (const input of manifest.games.flatMap(g => g.inputs ?? []))
+            expect(input.extensions).toEqual(['.z64', '.v64', '.n64']);
     });
 
     /* the app lists a game for Build only through its inputs' folders: SM64, Diddy Kong Racing,
