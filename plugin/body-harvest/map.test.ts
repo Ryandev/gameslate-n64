@@ -18,8 +18,9 @@ import { levelPins } from './pins.js';
 import { readRom } from '../rom.js';
 
 /* the topmost filled layer drawing the point, as row runs M u0 v0 H u1 V v1 H u0 Z; the background if none */
-function colourAt(drawing: FloorplanDrawing, [u, v]: [number, number]): string {
-    let colour = drawing.background;
+function colourAt(drawing: FloorplanDrawing, [u, v]: [number, number]): string | undefined {
+    /* undefined where no layer draws: a 0.4.3 core paints no backdrop (MAP-08) */
+    let colour: string | undefined;
     for (const layer of drawing.layers) {
         const runs = (layer.paths[0] ?? '').split('M').filter(Boolean);
         for (const run of runs) {
@@ -58,9 +59,9 @@ describe('a Body Harvest level map', () => {
         /* the next cell along is land again: the squares don't spill */
         expect(colourAt(drawing, centre(14, 20))).toBe(land);
         expect(colourAt(drawing, centre(10, 21))).toBe(land);
-        /* land of the lowest band is the background */
+        /* MAP-08: land of the lowest band is a layer of its own, since the core paints no backdrop */
         const low = groundDrawing(ground(flatLevel(5, 2)));
-        expect(colourAt(low, centre(0, 0))).toBe(low.background);
+        expect(colourAt(low, centre(0, 0))).toBe('#3d6b35');
         expect([drawing.width, drawing.height]).toEqual([DRAWING_SIZE, DRAWING_SIZE]);
     });
 

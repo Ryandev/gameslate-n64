@@ -27,7 +27,7 @@ const COLOURS = {
     water: '#2f6fbf',
     terrainObject: '#8c8c8c',
 };
-/* the lowest land is the background; each band above it starts BAND_STEPS higher */
+/* the lowest band is drawn under every land cell (the core paints no backdrop, MAP-08); each band above it starts BAND_STEPS higher */
 const LOWEST_LAND = '#3d6b35';
 const HIGHER_LAND = ['#4b7d3a', '#5b8f3f', '#6f9c45', '#87a64e', '#9c9f5c', '#a99470', '#b8ab98'];
 
@@ -80,6 +80,7 @@ export function cellKind(ground: LevelGround, column: number, row: number): Cell
 
 /** A level's drawing: land bands (each over the ones below it), then water and terrain objects. */
 export function groundDrawing(ground: LevelGround): FloorplanDrawing {
+    const lowest = { fill: LOWEST_LAND, paths: [cellsPath((c, r) => cellKind(ground, c, r) !== 'water')] };
     const bands = HIGHER_LAND.map((fill, i) => ({
         fill,
         paths: [cellsPath((c, r) => cellKind(ground, c, r) !== 'water' && heightAt(ground, c, r) >= (i + 1) * BAND_STEPS)],
@@ -87,8 +88,10 @@ export function groundDrawing(ground: LevelGround): FloorplanDrawing {
     return {
         width: DRAWING_SIZE,
         height: DRAWING_SIZE,
+        /* sdk 0.4.2 requires a backdrop; a 0.4.3 core ignores it, so the lowest band is drawn too */
         background: LOWEST_LAND,
         layers: [
+            lowest,
             ...bands,
             { fill: COLOURS.water, paths: [cellsPath((c, r) => cellKind(ground, c, r) === 'water')] },
             { fill: COLOURS.terrainObject, paths: [cellsPath((c, r) => cellKind(ground, c, r) === 'terrain-object')] },

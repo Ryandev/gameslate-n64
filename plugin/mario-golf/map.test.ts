@@ -36,6 +36,8 @@ function codeMap(...rects: Array<[number, Window]>): Uint8Array {
     return codes;
 }
 
+const OUT_OF_BOUNDS = '#34412f';
+
 const texelCentre = (g: Ground, c: number, r: number): Vec3 => [(c + 0.5 + g.shift) * g.texelX, -100000, (r + 0.5 + g.shift) * g.texelZ];
 const project = (f: Frame, p: Vec3): [number, number] => {
     const [a, b, tx, c, d, ty] = affineOf(f);
@@ -103,7 +105,7 @@ describe("Mario Golf's hole maps", () => {
         expect(more).toEqual([]);
         expect(loopPath(f, loop ?? [])).toBe(d);
         const drawing = holeDrawing(f, { codes, triangles: [], tee: texelCentre(MAIN_GROUND, 11, 21), cups: [] });
-        expect(drawing.layers.map(l => [l.fill, l.paths])).toEqual([['#6cc25a', [d]]]);
+        expect(drawing.layers.filter(l => l.fill !== OUT_OF_BOUNDS).map(l => [l.fill, l.paths])).toEqual([['#6cc25a', [d]]]);
     });
 
     it('draws a texel where the game reads it: the middle of the drawn square is texel (11, 21)', () => {
@@ -180,8 +182,10 @@ describe("Mario Golf's hole maps", () => {
         expect(water?.paths).toHaveLength(2);
         const walls = drawing.layers.find(l => l.stroke === '#5a3d2b');
         expect(walls?.paths).toHaveLength(1);
-        /* the fairway's outline and the green cut out of it, then the green's own */
-        expect(drawing.layers.filter(l => l.fillRule === 'evenodd').map(l => l.paths.map(d => d.match(/M/g)?.length))).toEqual([[2], [1]]);
+        /* MAP-08: out of bounds is drawn, lowest, as a layer (the core paints no backdrop), with the course cut out of it;
+         * then the fairway's outline and the green cut out of it, then the green's own */
+        expect(drawing.layers[0]?.fill).toBe(OUT_OF_BOUNDS);
+        expect(drawing.layers.filter(l => l.fillRule === 'evenodd').map(l => l.paths.map(d => d.match(/M/g)?.length))).toEqual([[2], [2], [1]]);
     });
 
     it('gives each hole a layer for its room, with pins at the tee and cups, padded to three with calibration corners', () => {

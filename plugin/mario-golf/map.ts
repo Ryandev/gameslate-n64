@@ -34,8 +34,9 @@ const COLOURS = {
     water: '#3a7bd5',
     wall: '#5a3d2b',
 };
-/* drawn bottom to top; out of bounds is the background */
+/* drawn bottom to top; out of bounds is a layer too, since a 0.4.3 core paints no backdrop (MAP-08) */
 const TERRAIN_COLOURS: ReadonlyArray<readonly [number, string]> = [
+    [C.TERRAIN_CODE_OUT_OF_BOUNDS, COLOURS.outOfBounds],
     [C.TERRAIN_CODE_DEEP_ROUGH, '#2f6b2f'],
     [C.TERRAIN_CODE_ROUGH, '#3f8a3a'],
     [C.TERRAIN_CODE_SEMI_ROUGH, '#4f9e45'],

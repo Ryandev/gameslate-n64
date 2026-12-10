@@ -22,8 +22,9 @@ function project(a: readonly number[], x: number, z: number): [number, number] {
 }
 
 /* the topmost filled layer drawing the point, from rectangles M u0 vTop H u1 V vBottom H u0 Z */
-function colourAt(drawing: FloorplanDrawing, [u, v]: [number, number]): string {
-    let colour = drawing.background;
+function colourAt(drawing: FloorplanDrawing, [u, v]: [number, number]): string | undefined {
+    /* undefined where no layer draws: a 0.4.3 core paints no backdrop (MAP-08) */
+    let colour: string | undefined;
     for (const layer of drawing.layers) {
         if (!layer.fill) continue;
         for (const path of layer.paths) {
@@ -65,6 +66,7 @@ describe('a Space Station Silicon Valley level map', () => {
         const ground = colour(0, 0);
         const water = colour(6, 7);
         const pit = colour(8, 5);
+        expect(ground).toBeDefined();
         expect(new Set([ground, water, pit]).size).toBe(3);
         expect(water).toBe('#2f6fa8');
         /* the cells next to them are ground again, or the slope round the pit: the rectangles don't spill */
