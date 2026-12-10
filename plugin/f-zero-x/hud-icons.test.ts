@@ -31,6 +31,7 @@ describe('F-Zero X pilot and place icons', () => {
         expect(() => buildHudIcons(romWith(new Uint8Array(0x1000)))).toThrow(/runs past/);
     });
 
+    /* ICONS-07 */
     it('has a picture for every pilot slot, and every icon the pack names', () => {
         const pilots = fzxPack.catalogue.items.filter(i => i.category === 'Pilot');
         const named = [

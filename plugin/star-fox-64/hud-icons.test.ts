@@ -5,6 +5,7 @@ import { sf64Pack } from './pack.js';
 const pixel = (rgba: Uint8Array, side: number, x: number, y: number) => [...rgba.subarray((y * side + x) * 4, (y * side + x) * 4 + 4)];
 
 describe('Star Fox 64 HUD textures', () => {
+    /* ICONS-06 */
     it('reads an RGBA16 picture at its offset within the file, past the segment byte', () => {
         const file = new Uint8Array(0x20 + 2 * 2 * 2);
         file.set([0xf8, 0x01, 0x07, 0xc1, 0x00, 0x3f, 0x00, 0x00], 0x20);

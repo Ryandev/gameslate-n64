@@ -29,6 +29,7 @@ function romWithSegment2(segment: Uint8Array): Rom {
 const GLYPH = 16 * 16 * 2;
 
 describe('Super Mario 64 HUD icons', () => {
+    /* ICONS-01 */
     it('builds the star, the coin and the head from segment 2, each four times as large', () => {
         const segment = new Uint8Array(0x4a00);
         /* an opaque white top-left pixel in each glyph, a different one per glyph */

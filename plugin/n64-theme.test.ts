@@ -18,11 +18,13 @@ const TEXT_PAIRS = [
 ] as const;
 
 describe('N64 themes', () => {
+    /* SKIN-01 */
     it('gives every game it ships a theme', () => {
         const bare = plugin.packs.filter(p => p.theme === undefined).map(p => p.id);
         expect(bare).toEqual([]);
     });
 
+    /* SKIN-02 */
     it.each(plugin.packs.map(p => [p.id, p] as const))('%s: every text reads at 4.5:1 or better, on a dark base', (_id, pack) => {
         const colors = pack.theme?.colors ?? {};
         expect(luminance(colors.appBg ?? '')).toBeLessThan(0.03);

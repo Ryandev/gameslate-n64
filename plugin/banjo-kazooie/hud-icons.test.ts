@@ -39,6 +39,7 @@ function sprite(type: number, side: number, blocks: Array<[number, number, numbe
 
 const at = (rgba: Uint8Array, side: number, x: number, y: number) => [...rgba.subarray((y * side + x) * 4, (y * side + x) * 4 + 4)];
 
+/* ICONS-03 */
 describe('Banjo-Kazooie HUD sprites', () => {
     it('places each CI4 block at its own spot in the frame', () => {
         /* a 4 × 4 frame: a red 2 × 1 block at (0, 0), a green 2 × 1 block at (2, 3) */

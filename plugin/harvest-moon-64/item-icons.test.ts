@@ -100,6 +100,7 @@ describe('Harvest Moon 64 tool and key item icons', () => {
         expect(() => buildBankIcons(romWith(), TOOLS_BANK, 'tool', { 30: 'Unlisted' }, TOOL_ANIMATION_INDICES)).toThrow(/tool 30 \(Unlisted\) has no animation index/);
     });
 
+    /* ICONS-09 */
     it("gives every tool and key item slot its own picture, and the tab's icon is one of them", () => {
         const built = new Set(buildItemIcons(romWith()).map(o => o.id));
         const slots = HM64_ITEMS.filter(i => i.category !== 'Rucksack');

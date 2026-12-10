@@ -71,6 +71,7 @@ describe('Donkey Kong 64 HUD icons', () => {
         expect(() => buildHudIcons(gone.rom, gone.segment)).toThrow(/crystal_coconut picture \(asset 378 in table 7\) is empty/);
     });
 
+    /* ICONS-08 */
     it('has a picture for every icon the pack names', () => {
         const named = [
             ...Object.values(dk64Pack.theme?.tabIcons ?? {}),

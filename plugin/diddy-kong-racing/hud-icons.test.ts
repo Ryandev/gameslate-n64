@@ -28,6 +28,7 @@ const RED16 = [0xf8, 0x01];
 const BLUE16 = [0x00, 0x3f];
 const pixel = (rgba: Uint8Array, width: number, x: number, y: number) => [...rgba.subarray((y * width + x) * 4, (y * width + x) * 4 + 4)];
 
+/* ICONS-05 */
 describe('Diddy Kong Racing HUD textures', () => {
     it('reads RGBA16 rows as they are without the line-swap flag', () => {
         /* 4 × 2: row 1 is red, red, blue, blue */

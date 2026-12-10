@@ -49,6 +49,7 @@ describe('Mario Kart 64 item and portrait icons', () => {
         expect(() => buildHudIcons(romWith(new Uint8Array(0x20000)))).toThrow(/runs past/);
     });
 
+    /* ICONS-04 */
     it('has a picture for every item and driver slot, and every icon the pack names', () => {
         const named = [
             ...Object.values(mk64Pack.theme?.tabIcons ?? {}),

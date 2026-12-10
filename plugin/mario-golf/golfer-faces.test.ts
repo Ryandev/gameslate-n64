@@ -79,6 +79,7 @@ describe("the golfers' faces", () => {
         expect(() => buildGolferFaces(romWithFaces({ paletteBytes: 32 }))).toThrow(/Plum's palette is 32 bytes/);
     });
 
+    /* ICONS-10 */
     it("gives every golfer slot the face it builds, and Mario's to the Items tab", () => {
         const built = new Set(buildGolferFaces(romWithFaces()).map(o => o.id));
         const icons = mgPack.catalogue.items.flatMap(i => (i.icon ? [i.icon] : []));

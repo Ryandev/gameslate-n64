@@ -15,6 +15,7 @@ function romWithIcons(): Rom {
 }
 
 describe('Paper Mario menu icons', () => {
+    /* ICONS-02 */
     it('builds each icon from its CI4 picture and palette', () => {
         const out = buildMenuIcons(romWithIcons());
         expect(out.map(o => o.id)).toEqual(Object.keys(MENU_ICONS));
