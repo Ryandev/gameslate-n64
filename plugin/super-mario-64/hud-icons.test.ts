@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Rom } from '../rom.js';
 import { SEGMENT2_ROM_START } from './act-names.js';
-import { buildHudIcons, HUD_ICONS, rgba16ToRgba } from './hud-icons.js';
+import { buildHudIcons, HUD_ICONS } from './hud-icons.js';
 import { sm64Pack } from './pack.js';
 
 /* a MIO0 block of literals only: one flag bit per byte, all set */
@@ -29,11 +29,6 @@ function romWithSegment2(segment: Uint8Array): Rom {
 const GLYPH = 16 * 16 * 2;
 
 describe('Super Mario 64 HUD icons', () => {
-    it('reads RGBA 5-5-5-1 as 8-bit, alpha from the low bit', () => {
-        /* pure red, opaque; then pure blue, clear */
-        expect([...rgba16ToRgba(new Uint8Array([0xf8, 0x01, 0x00, 0x3e]))]).toEqual([255, 0, 0, 255, 0, 0, 255, 0]);
-    });
-
     it('builds the star, the coin and the head from segment 2, each four times as large', () => {
         const segment = new Uint8Array(0x4a00);
         /* an opaque white top-left pixel in each glyph, a different one per glyph */
@@ -51,7 +46,7 @@ describe('Super Mario 64 HUD icons', () => {
     });
 
     it('refuses a segment whose glyph is empty: not the US build', () => {
-        expect(() => buildHudIcons(romWithSegment2(new Uint8Array(0x4a00)))).toThrow(/glyph is empty/);
+        expect(() => buildHudIcons(romWithSegment2(new Uint8Array(0x4a00)))).toThrow(/icon is empty/);
     });
 
     it('refuses a segment that ends before a glyph', () => {

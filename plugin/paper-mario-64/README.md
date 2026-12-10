@@ -57,6 +57,16 @@ panels:
 - **Supported Build (`NMQE.0`)**: US N64 ROM (`sha1 3837f44c…`), built byte-identically by `pmret/papermario` (`tools/pm64-addresses.json`, `tools/gen-pm64-items.mjs`).
 - **Asset Extraction (`gameslate extract-assets paper-mario-64`)**: Reads `gAreas` (`0x6E8F0`) and `ASSET_TABLE_FIRST_ENTRY` (`0x1E40020`), decompressing each room's Yay0 `<map>_hit` collision mesh (including all 19 `wMapHitName` overlay overrides) across all 25 playable areas (403 unique rooms).
 
+## Icons
+
+The game's own heart, flower, coin, Star Point, Star Piece, boots and hammer, decoded from the
+player's US ROM by the `menu-icons` asset (`menu-icons.ts`): they head the Items and Missions
+tabs and the HP, FP, Coins, Star Points, Star Pieces, Boots and Hammer counters. The icons sit
+back to back in one uncompressed block (decomp `ver/us/splat.yaml`, the `pm_icons` segment); each
+one's offset is the sum of the sizes before it in `tools/splat_ext/icon.yaml` (commit 222af07),
+whose total lands exactly on the block's end, and every one was decoded from a real dump and
+checked. Partners are sprites, not icons, so their slots keep their names.
+
 ## Map
 
 - **Geometry & Layers**: Per-room collision floorplans (`per_room`, keyed by `gGameStatus.mapID`): walkable triangles shaded in three elevation bands, wall spans, pan/zoom, and 2D rotation.

@@ -131,27 +131,31 @@ const badgeCollectibles = PM64_ITEMS.flatMap(([rawId, label, category, bp], idx)
 
 export const pm64Pack: GamePack = {
     /* the prologue's night sky and paper; Star Point orange */
-    theme: n64Theme({ base: '#121a3d', accent: '#ff9f1c', page: ['#fbf3dc', '#e7d6a8'] }),
+    theme: {
+        ...n64Theme({ base: '#121a3d', accent: '#ff9f1c', page: ['#fbf3dc', '#e7d6a8'] }),
+        /* the menus' own icons (menu-icons.ts); the app's stand in until the player's assets are built */
+        tabIcons: { missions: 'star_point', inventory: 'hammer' },
+    },
     id: GAME_ID,
     title: 'Paper Mario',
     world: { unitsPerMeter: 1 },
     catalogue: {
         items: [...PARTNERS.map(p => ({ id: `partner_${p.id}`, label: p.name, category: 'Partner' })), ...items],
         counters: [
-            { id: 'hp', label: 'HP', role: 'health', max: 'maxHp' },
+            { id: 'hp', label: 'HP', role: 'health', max: 'maxHp', icon: 'heart' },
             { id: 'maxHp', label: 'Max HP' },
-            { id: 'fp', label: 'FP', role: 'magic', max: 'maxFp' },
+            { id: 'fp', label: 'FP', role: 'magic', max: 'maxFp', icon: 'flower' },
             { id: 'maxFp', label: 'Max FP' },
             { id: 'bp', label: 'BP' },
             { id: 'bpUsed', label: 'BP used', max: 'bp' },
             { id: 'level', label: 'Level' },
-            { id: 'starPoints', label: 'Star Points', max: 100 },
-            { id: 'coins', label: 'Coins', max: 999 },
-            { id: 'starPieces', label: 'Star Pieces' },
+            { id: 'starPoints', label: 'Star Points', max: 100, icon: 'star_point' },
+            { id: 'coins', label: 'Coins', max: 999, icon: 'coin' },
+            { id: 'starPieces', label: 'Star Pieces', icon: 'star_piece' },
             { id: 'starSpirits', label: 'Star Spirits', max: 7 },
             { id: 'starPower', label: 'Star Power', max: 'starSpirits' },
-            { id: 'boots', label: 'Boots', display: GEAR.boots },
-            { id: 'hammer', label: 'Hammer', display: GEAR.hammer },
+            { id: 'boots', label: 'Boots', display: GEAR.boots, icon: 'boots' },
+            { id: 'hammer', label: 'Hammer', display: GEAR.hammer, icon: 'hammer' },
             { id: 'story', label: 'Story progress' },
             ...CHAPTERS.map((c, i) => ({
                 id: chapterCounter(i),

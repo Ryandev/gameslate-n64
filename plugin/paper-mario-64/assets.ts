@@ -2,6 +2,7 @@ import type { AssetList, AssetOutput, InputFile } from '@gameslate/sdk';
 import type { AssetExtractor } from '@gameslate/sdk/plugin';
 import { PLAYABLE_AREAS, readAreaRooms, readAssetOffsets } from './hit.js';
 import { areaToLocation } from './map.js';
+import { buildMenuIcons } from './menu-icons.js';
 import { peekBuildId, readRom, type Rom } from '../rom.js';
 
 /*
@@ -13,6 +14,8 @@ import { peekBuildId, readRom, type Rom } from '../rom.js';
 
 export const PM64_US = 'NMQE.0';
 const PM64_CODE = /^NMQ.\./;
+/* the game's own menu and HUD icons as the app's (menu-icons.ts) */
+export const MENU_ICON_ASSET = 'menu-icons';
 
 /** One extractor per run: caches the ROM and asset table across all 25 playable areas. */
 export function pm64Extractor(): AssetExtractor {
@@ -31,7 +34,10 @@ export function pm64Extractor(): AssetExtractor {
             const ids = inputs.map(f => ({ name: f.name, id: peekBuildId(f) }));
             if (ids.some(f => f.id === PM64_US)) {
                 return {
-                    assets: PLAYABLE_AREAS.map(a => ({ id: a.id, label: `${a.name} maps` })),
+                    assets: [
+                        ...PLAYABLE_AREAS.map(a => ({ id: a.id, label: `${a.name} maps` })),
+                        { id: MENU_ICON_ASSET, label: 'Icons (the menus\' heart, coin, stars and gear)' },
+                    ],
                     notes: [],
                 };
             }
@@ -46,6 +52,7 @@ export function pm64Extractor(): AssetExtractor {
             };
         },
         buildAsset(id, inputs): AssetOutput[] {
+            if (id === MENU_ICON_ASSET) return buildMenuIcons(romOf(inputs).rom);
             const area = PLAYABLE_AREAS.find(a => a.id === id);
             if (!area) throw new Error(`no Paper Mario area ${id}`);
             const { rom, assets } = romOf(inputs);
