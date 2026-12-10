@@ -80,7 +80,7 @@ their strokes, lie and club, their score card for the round, and the game mode.
 - **This shot** (Inventory): the lie (`Player.ballSurface`, named from `enum Surface`: "Rough (deep in the grass)" is `SURFACE_ROUGH_POOR_LIE`, "Teed up" `SURFACE_TEE_UP`) and the club (`g_CurrentShot.clubSlot` → `Player.clubs` → `g_Clubs[].type`, named from `enum ClubType`), the club only once the shot is the golfer's, as the map's heading is.
 - **Score card** (Inventory): the golfer's strokes on each hole the round has played (`Player.holes[].strokeCount`, labelled "Hole 1" and so on), "Total strokes" and "To par", over the holes `DrawScoresPage` shows: from the round's first (the 10th on the back nine, `GetFirstHoleIndex`) to the one before this, and this one once the golfer is done with it. Only stroke play, tournaments and speed golf keep one: a match's holes carry handicaps and the skins modes keep skins there. A hole on the card must hold 1 to par × 3 strokes (the stroke limit, `turn.c`) on a par 3 to 5 (every course record holds only those, mini golf's all 3s), and the strokes 0 to 99, or the read throws. At the round's end `HOLE_END` steps the hole past the last (the 19th, or the 10th after a nine) while the round's scene is still up: that reads as the last hole with every hole on the card. The AI is told that a match's, skins', club slots' or Ring Shot's card isn't tracked.
 - **Inventory**: the golfer on the tee (`Player.characterIndex`, the "On the tee" grid; it isn't a roster of unlocked golfers), and whether the computer plays them.
-- **Icons**: each golfer's face from the game's character strip (asset 0x8E9), on the "On the tee" grid and the Items tab, built from your US ROM with the hole maps ("Icons (the golfers' faces)").
+- **Icons**: each golfer's face as the round's HUD shows it, on the "On the tee" grid and the Items tab, built from your US ROM with the hole maps ("Icons (the golfers' faces)").
 - **Variants**: the game mode (stroke play, match game, training, get character, tournament, speed golf, ring shot, skins, club slots, replay).
 - **Reference & AI**: the courses; the round's facts; a "How do I play this hole?" chip.
 
@@ -91,7 +91,6 @@ their strokes, lie and club, their score card for the round, and the game mode.
 - **Not shown:** Ring Shot's rings and stars, tournament standings and the save's unlocked golfers aren't read. The "On the tee" grid is the golfer on the tee, not a roster of unlocked golfers.
 - **Not shown:** Ring Shot's rings, trees, slopes and the hole's height aren't drawn on the map.
 - **Not shown:** the map can't be rotated or tilted.
-- **Not shown:** Metal Mario's slot keeps his name, with no face: the game's face strip holds Bowser's face again in his place.
 - **Not shown:** no hints of our own or wayfinding: the chat answers from the live state and the "How do I play this hole?" chip.
 - **Can be wrong:** no Mario Golf movie exists (TASVideos 5998 is a ROM hack), so the only round played is a tournament's first two holes on Toad Highlands, from a blind boot recipe (below). Other modes and courses are tested against synthetic memory only.
     - Morning check: in a stroke-play round, after a hole, the "Score card" box should list that hole's strokes as the game's scorecard does, and "To par" should match the number under the stroke count beside the golfer's face.

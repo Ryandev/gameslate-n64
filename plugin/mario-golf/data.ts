@@ -30,9 +30,6 @@ export const COURSES = [
 ] as const;
 
 /** enum CharacterIndex, by value */
-/** the one golfer the game has no face picture of (golfer-faces.ts): his slot keeps its name */
-export const NO_FACE_GOLFER = 'metal-mario';
-
 export const GOLFERS = [
     { id: 'plum', name: 'Plum' },
     { id: 'charlie', name: 'Charlie' },

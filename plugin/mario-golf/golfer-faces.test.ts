@@ -1,9 +1,8 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { mgExtractor, FACE_ICON_ASSET } from './assets.js';
-import { GOLFERS, NO_FACE_GOLFER } from './data.js';
-import { buildGolferFaces, decodeAsset, FACE_INDEX, FACE_STRIP_ASSET, METAL_MARIO_SLOT } from './golfer-faces.js';
-import { readAsset } from './hole.js';
+import { GOLFERS } from './data.js';
+import { buildGolferFaces, CHARACTER_FACE_IMAGE_OFFSET, decodeAsset, FIRST_FACE_ASSETS, FIRST_PALETTE_FILES } from './golfer-faces.js';
 import { mgPack } from './pack.js';
 import { readRom, type Rom } from '../rom.js';
 
@@ -38,88 +37,88 @@ describe("Mario Golf's encoded assets", () => {
 });
 
 /*
- * A ROM whose archive holds only the face strip, stored as copied runs: face k's texels all name
- * palette colour k + 1, whose red channel is k + 1, so each icon says which face it came from.
+ * A ROM whose archive holds only the faces and palettes: golfer i's texels, encoded as repeated byte
+ * runs, all name colour i + 1, and only that colour of golfer i's palette is opaque, with red i + 1.
+ * A face read with another golfer's palette, or a palette with another's face, is empty and refused;
+ * each icon's red says whose it is. A face can be given another texel count, a palette another size.
  */
-function romWithStrip(width = 32, height = 24 * 18): Rom {
-    const image = new Uint8Array(8 + 512 + width * height);
-    const view = new DataView(image.buffer);
-    view.setUint16(2, width);
-    view.setUint16(4, height);
-    for (let k = 0; k < 18; k++) view.setUint16(8 + (k + 1) * 2, ((k + 1) << 11) | 1);
-    for (let i = 0; i < width * height; i++) image[520 + i] = Math.min(Math.floor(i / FACE_BYTES), 17) + 1;
-    const runs: number[] = [];
-    for (let at = 0; at < image.length; at += 128) {
-        const chunk = image.subarray(at, at + 128);
-        runs.push(-chunk.length, ...chunk);
-    }
-    const asset = encoded(1, image.length, runs);
+function romWithFaces({ faceBytes = FACE_BYTES, paletteBytes = 512 } = {}): Rom {
     const bytes = new Uint8Array(ARCHIVE_END);
-    const rom = new DataView(bytes.buffer);
-    const dataAt = FACE_STRIP_ASSET * 8 + 8;
-    rom.setInt32(ARCHIVE + FACE_STRIP_ASSET * 8, asset.length);
-    rom.setUint32(ARCHIVE + FACE_STRIP_ASSET * 8 + 4, dataAt);
-    bytes.set(asset, ARCHIVE + dataAt);
-    return { buildId: 'NMFE.0', bytes, view: rom };
+    const view = new DataView(bytes.buffer);
+    let dataAt = 0x1000 * 8;
+    const put = (id: number, data: Uint8Array) => {
+        view.setInt32(ARCHIVE + id * 8, data.length);
+        view.setUint32(ARCHIVE + id * 8 + 4, dataAt);
+        bytes.set(data, ARCHIVE + dataAt);
+        dataAt += data.length;
+    };
+    GOLFERS.forEach((_, i) => {
+        const runs: number[] = [];
+        for (let left = faceBytes; left > 0; left -= 127) runs.push(Math.min(127, left), i + 1);
+        put((FIRST_FACE_ASSETS[i] ?? 0) + CHARACTER_FACE_IMAGE_OFFSET, encoded(1, faceBytes, runs));
+        const palette = new Uint8Array(paletteBytes);
+        if (paletteBytes > (i + 1) * 2) new DataView(palette.buffer).setUint16((i + 1) * 2, ((i + 1) << 11) | 1);
+        put(FIRST_PALETTE_FILES[i] ?? 0, palette);
+    });
+    return { buildId: 'NMFE.0', bytes, view };
 }
 
 describe("the golfers' faces", () => {
-    it('gives every golfer but Metal Mario a face, each its own one of the strip', () => {
-        expect(Object.keys(FACE_INDEX).sort()).toEqual(GOLFERS.map(g => g.id).filter(id => id !== NO_FACE_GOLFER).sort());
-        expect(new Set(Object.values(FACE_INDEX)).size).toBe(17);
-        expect(Object.values(FACE_INDEX)).not.toContain(METAL_MARIO_SLOT);
-    });
-
-    it("builds each golfer's face from its own place in the strip", () => {
+    it("builds every golfer's face from their own face asset and palette", () => {
         const red = (k: number) => (k << 3) | (k >> 2);
-        const out = buildGolferFaces(romWithStrip());
-        expect(out.map(o => o.id)).toEqual(Object.keys(FACE_INDEX).map(id => `golfer_${id}`));
-        for (const o of out) {
-            const k = FACE_INDEX[o.id.slice('golfer_'.length)] ?? -1;
+        const out = buildGolferFaces(romWithFaces());
+        expect(out.map(o => o.id)).toEqual(GOLFERS.map(g => `golfer_${g.id}`));
+        out.forEach((o, i) => {
             if (o.kind !== 'image') throw new Error(`${o.id} is not a picture`);
-            expect([o.id, o.width, o.height, ...o.pixels.subarray(0, 4)]).toEqual([o.id, 128, 96, red(k + 1), 0, 0, 255]);
-        }
+            expect([o.id, o.width, o.height, ...o.pixels.subarray(0, 4)]).toEqual([o.id, 128, 96, red(i + 1), 0, 0, 255]);
+        });
     });
 
-    it('refuses a strip of another size', () => {
-        expect(() => buildGolferFaces(romWithStrip(32, 24 * 17))).toThrow(/32 × 408, not 32 × 432/);
+    it('refuses a face or a palette of another size', () => {
+        expect(() => buildGolferFaces(romWithFaces({ faceBytes: FACE_BYTES - 2 }))).toThrow(/Plum's face is 766 bytes/);
+        expect(() => buildGolferFaces(romWithFaces({ paletteBytes: 32 }))).toThrow(/Plum's palette is 32 bytes/);
     });
 
-    it("names only faces it builds, on the pack's golfer slots", () => {
-        const built = new Set(buildGolferFaces(romWithStrip()).map(o => o.id));
+    it("gives every golfer slot the face it builds, and Mario's to the Items tab", () => {
+        const built = new Set(buildGolferFaces(romWithFaces()).map(o => o.id));
         const icons = mgPack.catalogue.items.flatMap(i => (i.icon ? [i.icon] : []));
-        expect(icons.length).toBe(17);
+        expect(icons).toHaveLength(GOLFERS.length);
         for (const icon of icons) expect(built).toContain(icon);
         expect(mgPack.theme?.tabIcons?.inventory).toBe('golfer_mario');
         expect(built).toContain('golfer_mario');
     });
 
     it('is offered with the hole maps for a US ROM, and built from it', () => {
-        const rom = romWithStrip();
+        const rom = romWithFaces();
         rom.view.setUint32(0, 0x80371240);
         rom.bytes.set([...'NMFE'].map(c => c.charCodeAt(0)), 0x3b);
         const file = { name: 'mg.z64', size: rom.bytes.length, read: (o: number, n: number) => rom.bytes.subarray(o, o + n) };
         const extractor = mgExtractor();
         expect(extractor.listAssets([file], 'files').assets.map(a => a.id)).toContain(FACE_ICON_ASSET);
-        expect(extractor.buildAsset(FACE_ICON_ASSET, [file])).toHaveLength(17);
+        expect(extractor.buildAsset(FACE_ICON_ASSET, [file])).toHaveLength(GOLFERS.length);
     });
 });
 
 const ROM = process.env['MG64_ROM'];
 
 describe.skipIf(!ROM)("the golfers' faces, from the player's ROM", () => {
-    it("decodes the strip, and Metal Mario's slot holds a near copy of Bowser's face", () => {
+    /* the tables are halfwords in the game's code: each copied one occurs there once, in its order */
+    it('finds both copied tables in the ROM, once each', () => {
+        const bytes = new Uint8Array(fs.readFileSync(ROM ?? ''));
+        for (const table of [FIRST_FACE_ASSETS, FIRST_PALETTE_FILES]) {
+            const needle = new Uint8Array(table.flatMap(v => [v >> 8, v & 0xff]));
+            let found = 0;
+            for (let at = 0; at + needle.length <= bytes.length; at += 2) if (needle.every((b, k) => bytes[at + k] === b)) found++;
+            expect(found).toBe(1);
+        }
+    });
+
+    it('builds all 18, each a different picture', () => {
         const bytes = new Uint8Array(fs.readFileSync(ROM ?? ''));
         const rom = readRom({ name: 'mg.z64', size: bytes.length, read: (o, n) => bytes.subarray(o, o + n) });
         const out = buildGolferFaces(rom);
-        expect(out).toHaveLength(17);
-        for (const o of out) expect([o.id, o.kind === 'image' && o.pixels.length === o.width * o.height * 4]).toEqual([o.id, true]);
-        const strip = decodeAsset(readAsset(rom, FACE_STRIP_ASSET)).subarray(520);
-        const face = (k: number) => [...strip.subarray(k * FACE_BYTES, (k + 1) * FACE_BYTES)];
-        const bowser = face(FACE_INDEX['bowser'] ?? -1);
-        /* two texels of near-identical greens swapped: the same picture */
-        expect(face(METAL_MARIO_SLOT).filter((v, i) => v !== bowser[i])).toHaveLength(2);
-        const others = Object.values(FACE_INDEX).map(k => face(k).join());
-        expect(new Set(others).size).toBe(17);
+        expect(out).toHaveLength(18);
+        const pictures = out.map(o => (o.kind === 'image' ? o.pixels.join() : ''));
+        expect(new Set(pictures).size).toBe(18);
     });
 });
