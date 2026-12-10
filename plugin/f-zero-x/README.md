@@ -56,6 +56,7 @@ panels:
 
 - **Supported Build (`CFZE.0`)**: US N64 ROM (`md5 753437d0…`), built byte-identically by the `fzerox` decomp (`tools/fzx-addresses.json`, `Racer` `0x3A8`).
 - **Asset Extraction (`gameslate extract-assets f-zero-x`)**: Evaluates each course's cardinal spline control points, per-point tensions, left/right track radii, banking, and shape (`course.c`, `plugin/f-zero-x/course.ts`) across all 24 cup courses + Death Race.
+- **Icons (`hud-icons.ts`)**: the 30 pilots' portraits and the race HUD's "1st" marker, RGBA16 pictures at the offsets `fzerox`'s `assets/yaml/us/rev0/hud_gfx.yaml` gives in the uncompressed HUD block at `0x1B8550`. They show on the Pilot slots, the Items and Missions tabs and the Place counter; the app's own icons stand in until the player's assets are built. Checked on 2026-12-10 by decoding all 31 from the US ROM and comparing them by eye, then running the real sandboxed job (26 built, none failed).
 
 ## Map
 
@@ -77,7 +78,7 @@ panels:
 - **Not shown:** the X Cup's courses (`x-cup-1`..`6`) and the 64DD edit courses have no map: the X Cup's are generated per run and the edit courses live on a 64DD disk, so neither has a static ROM track to extract.
 - **Not shown:** the X Cup isn't a mission: its completion is not stored in `gCupNumDifficultiesCleared`.
 - **Not shown:** which pilots have won each cup (the machine select's cup marks): it lives only in the save (`CupSave.cupCompletion`) and in menu object buffers while a menu is open (`Save_UpdateCupSave`), never in fixed RAM, so it isn't read.
-- **Not shown:** the map is flat, seen from above (no 3D tilt), and pilots and machines have no icons.
+- **Not shown:** the map is flat, seen from above (no 3D tilt), and the machines have no icons: they're 3D models, not pictures.
 - **Not shown:** no hints of our own or wayfinding: the chat answers from the live state and the chips.
 - **Can be wrong:** a set Time Attack record has only been tested against synthetic memory; on a real save only the empty records (`MAX_TIMER`) have been read (Verification). Live check: set a record in Time Attack, then see it in Inventory's "Time Attack records".
 - **Not supported:** any build but the US ROM (`CFZE.0`).

@@ -51,18 +51,22 @@ function recordFacts(locationId: string, c: Readonly<Record<string, number>>): s
 
 export const fzxPack: GamePack = {
     /* the race HUD's gold and the purple track */
-    theme: n64Theme({ base: '#0d0a1a', accent: '#fad188', page: ['#e0a8dc', '#c07cbc'] }),
+    theme: {
+        ...n64Theme({ base: '#0d0a1a', accent: '#fad188', page: ['#e0a8dc', '#c07cbc'] }),
+        /* the HUD's own pictures (hud-icons.ts); the app's stand in until the player's assets are built */
+        tabIcons: { inventory: 'pilot_captain_falcon', missions: 'place_first' },
+    },
     id: GAME_ID,
     title: 'F-Zero X',
     world: { unitsPerMeter: 1 },
     catalogue: {
         items: [
-            ...PILOTS.map(p => ({ id: `pilot_${p.id}`, label: p.name, category: 'Pilot' })),
+            ...PILOTS.map(p => ({ id: `pilot_${p.id}`, label: p.name, category: 'Pilot', icon: `pilot_${p.id}` })),
             ...PILOTS.map(p => ({ id: `machine_${p.id}`, label: p.machine, category: 'Machine', source: p.name })),
             ...SUPER_MACHINES.map(m => ({ id: `machine_${m.id}`, label: m.name, category: 'Machine' })),
         ],
         counters: [
-            { id: 'place', label: 'Place', max: 30 },
+            { id: 'place', label: 'Place', max: 30, icon: 'place_first' },
             { id: 'lap', label: 'Lap', max: 'laps' },
             { id: 'laps', label: 'Laps' },
             { id: 'energy', label: 'Energy', role: 'health', max: 'maxEnergy' },

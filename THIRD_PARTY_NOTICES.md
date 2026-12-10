@@ -184,6 +184,17 @@ where the code came from. Derived from it:
   where each sits in its file (`assets/yaml/us/rev1`), with the 16-colour palette load of
   `Lib_TextureRect_CI4`.
 
+## inspectredc/fzerox
+
+The F-Zero X decompilation, <https://github.com/inspectredc/fzerox> (commit 4b00f36), by its
+contributors, dedicated to the public domain under CC0 1.0 Universal
+(<https://creativecommons.org/publicdomain/zero/1.0/>). No notice is required; this one records
+where the code came from. Derived from it:
+
+- `plugin/f-zero-x/hud-icons.ts`: where each pilot portrait and the "1st" marker sit in the race
+  HUD's block, and their format (`assets/yaml/us/rev0/hud_gfx.yaml`). Only positions are taken,
+  no code.
+
 ## banjo.decomp/banjo-kazooie
 
 The Banjo-Kazooie decompilation, <https://gitlab.com/banjo.decomp/banjo-kazooie> (commit

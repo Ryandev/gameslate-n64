@@ -329,9 +329,10 @@ function syntheticRom(): Uint8Array {
 }
 
 describe('the F-Zero X extractor', () => {
-    it('lists the 24 cup courses and Death Race, by the ids the reader reports', () => {
+    it('lists the 24 cup courses and Death Race, by the ids the reader reports, then the icons', () => {
         const list = fzxExtractor().listAssets([file('fzx.z64', syntheticRom())], 'files');
-        expect(list.assets).toHaveLength(25);
+        expect(list.assets).toHaveLength(26);
+        expect(list.assets[25]?.id).toBe('hud-icons');
         expect(list.assets[0]).toEqual({ id: 'mute-city', label: 'Mute City map' });
         expect(list.assets[23]?.id).toBe('big-hand');
         expect(list.assets[24]).toEqual({ id: 'death-race', label: 'Death Race map' });
