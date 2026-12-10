@@ -92,6 +92,7 @@ panels:
 
 ## Vitals, Inventory, Missions & Reference
 
+- **Icons**: the HUD's own counter pictures (melon, banana coin, orange, crystal coconut, film, golden banana), built from the player's US ROM (`hud-icons.ts`): the sprite `slotQueueGetSpriteAsset` draws for each counter, the frame with the most opaque pixels (a spinning coin face-on). The golden banana and the melon head the Missions and Items tabs.
 - **Place**: `gCurrentMap`.
   - **Every map has its own place**: `locationId` is the map's own slug.
   - **The 126 maps `enum MapId` names** keep the slugs they always had (`jungle-japes`, `big-bug-bash-1`), written as a player would say them.
@@ -147,7 +148,7 @@ panels:
 - **Not shown:** homing ammo: the pause menu shows plain ammo.
 - **Not shown:** in multiplayer only P1 is read.
 - **Not shown:** coins are left out while the kong is Rambi or Enguarde: the coin row isn't the kong's.
-- **Not shown:** the map is flat, seen from above (no 3D tilt), and items have no icons.
+- **Not shown:** the map is flat, seen from above (no 3D tilt). The ammo counter keeps the app's icon: the HUD's ammo picture follows the kong (peanut, coconut, feather, grape, pineapple), and the coins counter shows DK's yellow coin for every kong.
 - **Not shown:** no hints of our own or wayfinding: the chat answers from the live state and the chips.
 - **Can be wrong:** a handed-out item's pin is where the player gets it, not where it appears: a cutscene's golden banana at the model that starts the cutscene, a boss key at the boss's start (it drops where the boss falls), a minecart's at its goal node, the boulder's where it's placed (it appears where it breaks). A battle crown's pad is pinned even while a script hides it.
 - **Can be wrong:** the map has not been seen live: the drawings and spawn points are checked against the ROM only.

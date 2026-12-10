@@ -279,6 +279,10 @@ by its contributors, dedicated to the public domain under CC0 1.0 Universal
 (<https://creativecommons.org/publicdomain/zero/1.0/>); its libultra files, which are excluded,
 aren't used. No notice is required; this one records where the code came from. Derived from it:
 
+- `plugin/donkey-kong-64/hud-icons.ts` (no code, only ids and sizes): which sprite the HUD
+  draws for each counter (`slotQueueGetSpriteAsset`, `src/global/FCCD0_slot_queue.c`), each
+  sprite's frames as asset ids and cell sizes (`src/global/124780_effect_sprite_data.c`), and
+  the table they load from (`effectLoadFrameAssets`, `src/global/119370_effect_grid.c`).
 - `plugin/donkey-kong-64/asset-table.ts`: the asset tables as `assetInitTables`,
   `assetEnsureTableLoaded` and `assetResolveRomRange` read them
   (`src/global/6AD90_collision.c`). Its gzip header is read per RFC 1952 alone (FNAME only, as

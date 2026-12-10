@@ -3,6 +3,7 @@ import type { AssetExtractor } from '@gameslate/sdk/plugin';
 import { peekBuildId, readRom } from '../rom.js';
 import { CONSTANTS as C } from './addresses.js';
 import { US_ASSETS } from './asset-table.js';
+import { buildHudIcons } from './hud-icons.js';
 import { mapReader, readMapIndex, type DkMapData, type MapIndex } from './map-reader.js';
 import { mapToLocation } from './map.js';
 import { MAPS } from './maps.js';
@@ -43,6 +44,9 @@ const UNMAPPED: ReadonlySet<number> = new Set([
     0x00,
 ]);
 
+/* the HUD's counter pictures as the app's icons (hud-icons.ts) */
+export const HUD_ICON_ASSET = 'hud-icons';
+
 /** The places with a map: the maps the kong walks on. */
 export const MAPPED_MAPS = MAPS.filter(m => !UNMAPPED.has(m.id));
 
@@ -64,7 +68,15 @@ export function dk64ExtractorIndexedBy(indexOf: (rom: Uint8Array) => MapIndex): 
     return {
         listAssets(inputs): AssetList {
             const ids = inputs.map(f => ({ name: f.name, id: peekBuildId(f) }));
-            if (ids.some(f => f.id === DK64_US)) return { assets: MAPPED_MAPS.map(m => ({ id: m.slug, label: `Map: ${m.name}` })), notes: [] };
+            if (ids.some(f => f.id === DK64_US)) {
+                return {
+                    assets: [
+                        ...MAPPED_MAPS.map(m => ({ id: m.slug, label: `Map: ${m.name}` })),
+                        { id: HUD_ICON_ASSET, label: "Icons (the HUD's counters)" },
+                    ],
+                    notes: [],
+                };
+            }
             const other = ids.find(f => f.id && DK64_CODE.test(f.id));
             return {
                 assets: [],
@@ -76,6 +88,11 @@ export function dk64ExtractorIndexedBy(indexOf: (rom: Uint8Array) => MapIndex): 
             };
         },
         buildAsset(id, inputs): AssetOutput[] {
+            if (id === HUD_ICON_ASSET) {
+                const file = inputs.find(f => peekBuildId(f) === DK64_US);
+                if (!file) throw new Error('no Donkey Kong 64 (US) ROM in the chosen files');
+                return buildHudIcons(readRom(file).bytes, US_ASSETS);
+            }
             const place = MAPPED_MAPS.find(m => m.slug === id);
             if (!place) throw new Error(`no Donkey Kong 64 place ${id}`);
             const { drawing, location } = mapToLocation({ id, name: place.name }, mapOf(inputs)(place.id));

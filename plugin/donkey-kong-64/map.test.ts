@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { readRom } from '../rom.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { assetReader, gunzipAsset, US_ASSETS, type AssetSegment } from './asset-table.js';
-import { DK64_US, dk64ExtractorIndexedBy, MAPPED_MAPS } from './assets.js';
+import { DK64_US, dk64ExtractorIndexedBy, HUD_ICON_ASSET, MAPPED_MAPS } from './assets.js';
 import { floorKind, readFloors, readMapHeader, readSpawnPoints, readWalls, readWaterSurfaces, triangleOffsets, type Surface, type Vec3 } from './collision.js';
 import { collectibleWorld } from './collectibles.js';
 import { readGlobalData, readGlobalTables, type GlobalTables } from './global-data.js';
@@ -1028,7 +1028,7 @@ describe('the Donkey Kong 64 extractor', () => {
     it('lists every map the kong walks on, and builds one from the ROM', () => {
         const extractor = dk64ExtractorIndexedBy(() => NO_INDEX);
         const rom = romFor(mapTables());
-        expect(extractor.listAssets([rom], 'files').assets.map(a => a.id)).toEqual(MAPPED_MAPS.map(m => m.slug));
+        expect(extractor.listAssets([rom], 'files').assets.map(a => a.id)).toEqual([...MAPPED_MAPS.map(m => m.slug), HUD_ICON_ASSET]);
         const slugs = MAPPED_MAPS.map(m => m.slug);
         /* maps the enum doesn't name are drawn too; menus, cutscenes and flat screens aren't */
         expect(slugs).toEqual(expect.arrayContaining(['map-0c', 'map-14', 'map-03', 'map-ac', 'map-d0']));

@@ -51,7 +51,11 @@ export function kongName(character: number): string {
 
 export const dk64Pack: GamePack = {
     /* the DK Rap stage's wood; banana yellow */
-    theme: n64Theme({ base: '#1a0d03', accent: '#f5c518', page: ['#8a5a2a', '#5a3410'] }),
+    theme: {
+        ...n64Theme({ base: '#1a0d03', accent: '#f5c518', page: ['#8a5a2a', '#5a3410'] }),
+        /* the HUD's own pictures (hud-icons.ts); the app's stand in until the player's assets are built */
+        tabIcons: { inventory: 'melon', missions: 'golden_banana' },
+    },
     id: GAME_ID,
     title: 'Donkey Kong 64',
     /* raw game units, as every N64 pack: no map scales them yet */
@@ -64,13 +68,13 @@ export const dk64Pack: GamePack = {
             { id: 'level', label: 'Level', display: Object.fromEntries(WORLDS.filter(w => w.kind === 'world').map(w => [String(w.index), w.name])) },
             { id: 'health', label: 'Health', role: 'health', max: 'healthMax' },
             { id: 'healthMax', label: 'Most health' },
-            { id: 'melons', label: 'Melons' },
-            { id: 'coins', label: 'Coins' },
+            { id: 'melons', label: 'Melons', icon: 'melon' },
+            { id: 'coins', label: 'Coins', icon: 'banana_coin' },
             { id: 'ammo', label: 'Ammo' },
-            { id: 'oranges', label: 'Oranges' },
-            { id: 'crystals', label: 'Crystal coconuts' },
-            { id: 'film', label: 'Film' },
-            { id: 'goldenBananas', label: 'Golden bananas' },
+            { id: 'oranges', label: 'Oranges', icon: 'orange' },
+            { id: 'crystals', label: 'Crystal coconuts', icon: 'crystal_coconut' },
+            { id: 'film', label: 'Film', icon: 'film' },
+            { id: 'goldenBananas', label: 'Golden bananas', icon: 'golden_banana' },
             { id: 'keys', label: 'Boss keys', max: SAVE_TOTALS.keys },
             { id: 'crowns', label: 'Battle crowns', max: SAVE_TOTALS.crowns },
             { id: 'medals', label: 'Banana medals', max: SAVE_TOTALS.medals },
