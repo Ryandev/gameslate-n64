@@ -1,3 +1,4 @@
+import { n64Theme } from '../n64-theme.js';
 import { noLabelsContext, type CatalogueMission, type GamePack } from '@gameslate/sdk';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { GAME_ID, MAX_WEDGES, type Sm64SaveFlag } from './source.js';
@@ -60,6 +61,8 @@ function actFact(act: number, slug: string, titleOf: (slug: string, bit: number)
 }
 
 export const sm64Pack: GamePack = {
+    /* the title's navy and the Power Star */
+    theme: n64Theme({ base: '#0b1230', accent: '#ffd23f', page: ['#ffd23f', '#c99a12'] }),
     id: GAME_ID,
     title: 'Super Mario 64',
     world: { unitsPerMeter: 100 },

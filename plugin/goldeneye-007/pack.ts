@@ -1,3 +1,4 @@
+import { n64Theme } from '../n64-theme.js';
 import type { GamePack } from '@gameslate/sdk';
 import { GAME_ID } from './source.js';
 import { DIFFICULTIES, HELD_ITEMS, STAGES } from './data.js';
@@ -31,6 +32,8 @@ const missions = STAGES.map((stage, i) => ({
 const parts = [...new Set(STAGES.map(s => s.part))];
 
 export const gePack: GamePack = {
+    /* gunmetal, the logo gold and the briefing folder; not the opening's red, which means danger here */
+    theme: n64Theme({ base: '#0d0f10', accent: '#e0b64f', page: ['#dcc898', '#bfa56a'] }),
     id: GAME_ID,
     title: 'GoldenEye 007',
     world: { unitsPerMeter: 1 },

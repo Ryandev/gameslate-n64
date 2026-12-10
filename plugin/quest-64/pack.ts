@@ -1,3 +1,4 @@
+import { n64Theme } from '../n64-theme.js';
 import type { GamePack } from '@gameslate/sdk';
 import { bossFlag, bossTitle, Q64_BOSSES } from './bosses.js';
 import { heldCounter, Q64_ITEMS } from './items.js';
@@ -28,6 +29,8 @@ function describePouch(inventory: readonly string[], c: Readonly<Record<string, 
 }
 
 export const q64Pack: GamePack = {
+    /* its menus' brown leather (the demo shows only its pak prompt) */
+    theme: n64Theme({ base: '#1a1009', accent: '#e8c27a', page: ['#e3c4b9', '#b8876a'] }),
     id: GAME_ID,
     title: 'Quest 64',
     world: { unitsPerMeter: 1 },

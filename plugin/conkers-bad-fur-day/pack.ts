@@ -1,3 +1,4 @@
+import { n64Theme } from '../n64-theme.js';
 import type { CatalogueMission, Condition, GamePack, ReferenceEntry } from '@gameslate/sdk';
 import { CHAPTERS, SCENE_COUNT, taskDone, TASKS_FLAG_SET, type ChapterSlug, type ConkerChapter } from './chapters.js';
 import { getLevel, PLACES } from './levels.js';
@@ -63,6 +64,8 @@ const chapterReference: ReferenceEntry[] = CHAPTERS.map((ch, i) => {
 });
 
 export const conkerPack: GamePack = {
+    /* the intro's brown wood and Conker's orange */
+    theme: n64Theme({ base: '#1a0a03', accent: '#ff9a2e', page: ['#e8b87a', '#c08040'] }),
     id: GAME_ID,
     title: "Conker's Bad Fur Day",
     /* raw game units, as every N64 pack: no map scales them yet */

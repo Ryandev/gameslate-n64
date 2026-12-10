@@ -1,3 +1,4 @@
+import { n64Theme } from '../n64-theme.js';
 import type { GamePack } from '@gameslate/sdk';
 import { FIGHTERS, GAME_ID, SSB_UNLOCKS } from './data.js';
 import { RECORD_COUNTERS, RECORD_MISSIONS } from './records.js';
@@ -17,6 +18,8 @@ const fighterNames = Object.fromEntries(
 );
 
 export const ssbPack: GamePack = {
+    /* the intro's desk and paper */
+    theme: n64Theme({ base: '#1a1206', accent: '#ffbd5a', page: ['#fefeb4', '#e0c87a'] }),
     id: GAME_ID,
     title: 'Super Smash Bros.',
     world: { unitsPerMeter: 1 },

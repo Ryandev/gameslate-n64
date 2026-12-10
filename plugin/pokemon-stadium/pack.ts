@@ -1,3 +1,4 @@
+import { n64Theme } from '../n64-theme.js';
 import type { GamePack, GameState } from '@gameslate/sdk';
 import { PLACES, type PlaceId } from './places.js';
 import { STADIUM_REFERENCE } from './reference.js';
@@ -41,6 +42,8 @@ function describeSide(state: GameState, prefix: SidePrefix): string[] {
 }
 
 export const stadiumPack: GamePack = {
+    /* the title's blue, sky and logo yellow */
+    theme: n64Theme({ base: '#031a3d', accent: '#f3d205', page: ['#ccf6fc', '#6f95d1'] }),
     id: GAME_ID,
     title: 'Pokémon Stadium',
     world: { unitsPerMeter: 1 },

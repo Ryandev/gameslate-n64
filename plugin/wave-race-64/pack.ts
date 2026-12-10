@@ -1,3 +1,4 @@
+import { n64Theme } from '../n64-theme.js';
 import { formatDuration, type CatalogueMission, type GamePack } from '@gameslate/sdk';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { GAME_ID } from './source.js';
@@ -20,6 +21,8 @@ const missions: CatalogueMission[] = DIFFICULTIES.map(d => ({
 }));
 
 export const wr64Pack: GamePack = {
+    /* Sunny Beach's sea */
+    theme: n64Theme({ base: '#04202a', accent: '#33d7e4', page: ['#bfeaf7', '#5fb4d8'] }),
     id: GAME_ID,
     title: 'Wave Race 64',
     world: { unitsPerMeter: 1 },

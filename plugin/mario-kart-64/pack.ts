@@ -1,3 +1,4 @@
+import { n64Theme } from '../n64-theme.js';
 import type { GamePack } from '@gameslate/sdk';
 import { GAME_ID, trophyFlag } from './source.js';
 import { CLASSES, COURSES, CUPS, DRIVERS, ITEMS, MODES, TROPHIES } from './data.js';
@@ -37,6 +38,8 @@ const missions = CLASSES.flatMap(cls =>
 );
 
 export const mk64Pack: GamePack = {
+    /* the title's blue and sky */
+    theme: n64Theme({ base: '#050a3a', accent: '#ffd23f', page: ['#cfe3ff', '#8ab8ff'] }),
     id: GAME_ID,
     title: 'Mario Kart 64',
     world: { unitsPerMeter: 1 },

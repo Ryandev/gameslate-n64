@@ -1,3 +1,4 @@
+import { n64Theme } from '../n64-theme.js';
 import type { GamePack } from '@gameslate/sdk';
 import { CONSTANTS as C } from './addresses.js';
 import { GAME_ID, PLAYERS, STORY_CHARACTERS, STORY_RANK_COUNTERS } from './source.js';
@@ -60,6 +61,8 @@ const placeName = (id: string): string =>
     (id === 'tutorial-board' ? 'the tutorial board' : id.replace(/^duel-map-/, 'Duel map ').replace(/^board-/, 'Board '));
 
 export const mp3Pack: GamePack = {
+    /* the intro's star field and a Star's gold */
+    theme: n64Theme({ base: '#0b0c3a', accent: '#ffd23f', page: ['#b8baff', '#8587f4'] }),
     id: GAME_ID,
     title: 'Mario Party 3',
     world: { unitsPerMeter: 1 },

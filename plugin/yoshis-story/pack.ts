@@ -1,3 +1,4 @@
+import { n64Theme } from '../n64-theme.js';
 import type { GamePack } from '@gameslate/sdk';
 import { FRUITS_PER_LEVEL, LEVELS_PER_PAGE, PAGES, ROM_TABLES } from './addresses.js';
 import { FRUIT_NAMES, LUCKY_FRUIT_DISPLAY, YOSHI_COLOURS, YOSHI_DISPLAY, goneSet } from './courses.js';
@@ -10,6 +11,8 @@ import { GAME_ID } from './source.js';
  */
 
 export const ysPack: GamePack = {
+    /* the storybook's sky; Yoshi pink */
+    theme: n64Theme({ base: '#0a1a3a', accent: '#ff8fb3', page: ['#bff8f0', '#49c9d8'] }),
     id: GAME_ID,
     title: "Yoshi's Story",
     world: { unitsPerMeter: 1 },

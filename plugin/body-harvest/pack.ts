@@ -1,3 +1,4 @@
+import { n64Theme } from '../n64-theme.js';
 import { noLabelsContext, type GamePack, type GameState, type PackViewContext, type StatusStripView } from '@gameslate/sdk';
 import { CARRIED_GRID_SLOTS, CARRIED_ITEMS, carriedItemId, FUEL_REFILL, LEVEL_WEAPON_ITEMS } from './carried.js';
 import { LEVEL_MISSIONS, MISSION_COUNTS, missionId } from './level-missions.js';
@@ -86,6 +87,8 @@ export function statusStrip(state: GameState): StatusStripView | null {
 }
 
 export const bodyHarvestPack: GamePack = {
+    /* the intro's Earth orbit; steel pages, the logo's blue */
+    theme: n64Theme({ base: '#08101c', accent: '#4aa8ff', page: ['#b8c4d4', '#7d8ca3'] }),
     id: GAME_ID,
     title: 'Body Harvest',
     world: { unitsPerMeter: 1 },

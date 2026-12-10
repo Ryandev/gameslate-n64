@@ -57,6 +57,16 @@ are built from the player's own ROM.
 
 <!-- gameslate:support-table:end -->
 
+## Themes
+
+Every game has its own look in the app: a dark base, an accent for what is picked, and the
+colours of its pages, taken from the game's own screens (its attract demos on the dev machine).
+A game sets only those four seeds (`theme: n64Theme({...})` in its `pack.ts`); `plugin/n64-theme.ts`
+derives the rest, so all 28 stay one design. Red and green are never an accent: in the app they
+mean danger and done. `plugin/n64-theme.test.ts` fails on a game without a theme, or on any text
+under 4.5:1 against what it sits on. No game art yet: icons and logos from the ROM come later,
+where a decomp maps them.
+
 ## Maps & Local Extraction
 
 Map floorplans and location manifests are extracted on the player's PC from their own US ROMs (via

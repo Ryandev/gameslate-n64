@@ -1,3 +1,4 @@
+import { n64Theme } from '../n64-theme.js';
 import type { GamePack, GameState } from '@gameslate/sdk';
 import { cellsSet, OPEN_SET, PROGRESS_SET, tasksSet } from './flag-sets.js';
 import { LEVELS, PLACES } from './levels.js';
@@ -35,6 +36,8 @@ const CELLS_SAVED_MAX = CELL_LEVELS.length * CELLS_PER_LEVEL;
 const CRITICAL_ENERGY = 0x14;
 
 export const ssvPack: GamePack = {
+    /* the intro's white rooms and the title's gold */
+    theme: n64Theme({ base: '#120804', accent: '#cc9306', page: ['#d6d9de', '#8a9099'] }),
     id: GAME_ID,
     title: 'Space Station Silicon Valley',
     world: { unitsPerMeter: 1 },

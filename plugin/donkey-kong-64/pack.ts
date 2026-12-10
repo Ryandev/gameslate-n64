@@ -1,3 +1,4 @@
+import { n64Theme } from '../n64-theme.js';
 import type { GamePack } from '@gameslate/sdk';
 import { CONSTANTS as C } from './addresses.js';
 import { LEVEL_CHIPS, LEVEL_COUNTERS, LEVEL_LAYOUTS, LEVEL_MISSIONS, LEVEL_REFERENCE } from './levels.js';
@@ -49,6 +50,8 @@ export function kongName(character: number): string {
 }
 
 export const dk64Pack: GamePack = {
+    /* the DK Rap stage's wood; banana yellow */
+    theme: n64Theme({ base: '#1a0d03', accent: '#f5c518', page: ['#8a5a2a', '#5a3410'] }),
     id: GAME_ID,
     title: 'Donkey Kong 64',
     /* raw game units, as every N64 pack: no map scales them yet */

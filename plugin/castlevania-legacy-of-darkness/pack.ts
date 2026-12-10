@@ -1,3 +1,4 @@
+import { n64Theme } from '../n64-theme.js';
 import type { GamePack, GameState } from '@gameslate/sdk';
 import { CATALOGUE_ITEMS, countId, ITEMS, SUB_WEAPON_NAMES } from './items.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
@@ -89,6 +90,8 @@ function describeSubWeapon(state: GameState): string {
 }
 
 export const cvlodPack: GamePack = {
+    /* the menu's dark red and aged wood (the demo shows only its pak prompt) */
+    theme: n64Theme({ base: '#140605', accent: '#d9b46a', page: ['#c9a77a', '#a8875e'] }),
     id: GAME_ID,
     title: 'Castlevania: Legacy of Darkness',
     world: { unitsPerMeter: 1 },

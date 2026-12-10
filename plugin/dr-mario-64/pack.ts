@@ -1,3 +1,4 @@
+import { n64Theme } from '../n64-theme.js';
 import type { GamePack } from '@gameslate/sdk';
 import { GAME_ID, RIVALS, RULES, SPEEDS } from './source.js';
 
@@ -21,6 +22,8 @@ function describeRival(p: string, counters: Record<string, number>, flags: Recor
 }
 
 export const dm64Pack: GamePack = {
+    /* the title's sky and logo yellow */
+    theme: n64Theme({ base: '#0a1e3a', accent: '#ffd23f', page: ['#8fd0ff', '#4aa0e8'] }),
     id: GAME_ID,
     title: 'Dr. Mario 64',
     world: { unitsPerMeter: 1 },

@@ -1,3 +1,4 @@
+import { n64Theme } from '../n64-theme.js';
 import type { Condition, GamePack } from '@gameslate/sdk';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { GAME_ID, planetFlag } from './source.js';
@@ -83,6 +84,8 @@ const routesFrom = (planet: string) =>
 const ROUTE_PLANETS = [...new Set(PATHS.map(([, from]) => from))];
 
 export const sf64Pack: GamePack = {
+    /* space and the Arwing's silver */
+    theme: n64Theme({ base: '#00011e', accent: '#6fb4ff', page: ['#d8dde6', '#8a93a3'] }),
     id: GAME_ID,
     title: 'Star Fox 64',
     world: { unitsPerMeter: 1 },

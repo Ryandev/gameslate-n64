@@ -1,3 +1,4 @@
+import { n64Theme } from '../n64-theme.js';
 import type { GamePack, GameState } from '@gameslate/sdk';
 import { CONSTANTS as C } from './addresses.js';
 import { CLUBS, COURSES, GAME_ID, GOLFERS, holeStrokesId, LIES, MODES } from './data.js';
@@ -94,6 +95,8 @@ function describeRound(state: GameState): string[] {
 }
 
 export const mgPack: GamePack = {
+    /* the course's dark green and sky; a green page would read as done */
+    theme: n64Theme({ base: '#071a06', accent: '#ffd23f', page: ['#9cc0ff', '#4f7fe0'] }),
     id: GAME_ID,
     title: 'Mario Golf',
     world: { unitsPerMeter: 1 },

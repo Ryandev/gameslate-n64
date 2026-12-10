@@ -1,3 +1,4 @@
+import { n64Theme } from '../n64-theme.js';
 import { evaluate, type GamePack } from '@gameslate/sdk';
 import { BACHELORETTES, GAME_ID, UPGRADABLE_TOOLS, WEATHER } from './source.js';
 import { HM64_ITEMS, KEY_ITEM_IDS, ownedNamesOf, TOOL_IDS } from './inventory.js';
@@ -25,6 +26,8 @@ function describeOwned(inventory: readonly string[]): string[] {
 }
 
 export const hm64Pack: GamePack = {
+    /* the town's paving and parchment */
+    theme: n64Theme({ base: '#1a1408', accent: '#e8c27a', page: ['#f0d9b0', '#c9a978'] }),
     id: GAME_ID,
     title: 'Harvest Moon 64',
     world: { unitsPerMeter: 1 },

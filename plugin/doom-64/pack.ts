@@ -1,3 +1,4 @@
+import { n64Theme } from '../n64-theme.js';
 import type { CatalogueItem, GamePack, GameState } from '@gameslate/sdk';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { MAPS, PLACES } from './places.js';
@@ -95,6 +96,8 @@ function describeLevel(state: GameState): string[] {
 }
 
 export const d64Pack: GamePack = {
+    /* the demo's dark brick and torch light */
+    theme: n64Theme({ base: '#120605', accent: '#d98a3a', page: ['#6a5a4e', '#3e3028'] }),
     id: GAME_ID,
     title: 'Doom 64',
     world: { unitsPerMeter: 1 },

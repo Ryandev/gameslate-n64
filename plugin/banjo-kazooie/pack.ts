@@ -1,3 +1,4 @@
+import { n64Theme } from '../n64-theme.js';
 import type { CatalogueMission, GamePack } from '@gameslate/sdk';
 import { HONEYCOMBS, JIGGIES, MUMBO_TOKEN_SET } from './collectibles.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
@@ -146,6 +147,8 @@ export function placeName(locationId: string): string {
 }
 
 export const bkPack: GamePack = {
+    /* Spiral Mountain greens; the Jiggy and honeycomb gold */
+    theme: n64Theme({ base: '#0c1a0a', accent: '#f2b632', page: ['#f6c955', '#c98f1d'] }),
     id: GAME_ID,
     title: 'Banjo-Kazooie',
     /* raw game units, as every N64 pack: no map scales them yet */

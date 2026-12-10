@@ -1,3 +1,4 @@
+import { n64Theme } from '../n64-theme.js';
 import type { GamePack } from '@gameslate/sdk';
 import { ALL_MINIGAMES, BOARD_EVENT_NAMES, BOARDS, CHARACTERS } from './data.js';
 import { GAME_ID } from './source.js';
@@ -26,6 +27,8 @@ export function placeName(locationId: string): string {
 }
 
 export const mp1Pack: GamePack = {
+    /* the board's grass and sand */
+    theme: n64Theme({ base: '#0e1a02', accent: '#f4e879', page: ['#f8ee9a', '#d8c24a'] }),
     id: GAME_ID,
     title: 'Mario Party',
     /* the board maps' world units (`player_obj->coords`), as Mario Party 3's */

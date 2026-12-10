@@ -1,3 +1,4 @@
+import { n64Theme } from '../n64-theme.js';
 import type { GamePack, GameState } from '@gameslate/sdk';
 import { GOLD_BOMB_COUNT, GOLD_BOMB_SET, GOLD_BOMBS_SET, TREASURE_COUNT, TREASURE_SET, TREASURES_SET } from './collectibles.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
@@ -38,6 +39,8 @@ function describeProgress(state: GameState): string {
 }
 
 export const bhPack: GamePack = {
+    /* the title's deep blue and sky */
+    theme: n64Theme({ base: '#001a38', accent: '#ffcf4a', page: ['#c9d8ff', '#7d9ae8'] }),
     id: GAME_ID,
     title: 'Bomberman Hero',
     world: { unitsPerMeter: 1 },

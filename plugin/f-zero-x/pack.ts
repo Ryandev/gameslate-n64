@@ -1,3 +1,4 @@
+import { n64Theme } from '../n64-theme.js';
 import { formatDuration, type GamePack } from '@gameslate/sdk';
 import { GAME_ID } from './source.js';
 import { CLASSES, COURSES, CUPS, MODES, PILOTS, RACES_PER_CUP, SUPER_MACHINES } from './data.js';
@@ -49,6 +50,8 @@ function recordFacts(locationId: string, c: Readonly<Record<string, number>>): s
 }
 
 export const fzxPack: GamePack = {
+    /* the race HUD's gold and the purple track */
+    theme: n64Theme({ base: '#0d0a1a', accent: '#fad188', page: ['#e0a8dc', '#c07cbc'] }),
     id: GAME_ID,
     title: 'F-Zero X',
     world: { unitsPerMeter: 1 },

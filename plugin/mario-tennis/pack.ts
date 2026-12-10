@@ -1,3 +1,4 @@
+import { n64Theme } from '../n64-theme.js';
 import type { GamePack, GameState } from '@gameslate/sdk';
 import { CHARACTER_NAMES, characterName } from './characters.js';
 import { UNITS_PER_METRE } from './court.js';
@@ -67,6 +68,8 @@ function describeMatch(state: GameState): string[] {
 }
 
 export const mtPack: GamePack = {
+    /* the court's teal and clay */
+    theme: n64Theme({ base: '#0b1a14', accent: '#ffd23f', page: ['#c8b08a', '#a88a4e'] }),
     id: GAME_ID,
     title: 'Mario Tennis',
     world: { unitsPerMeter: UNITS_PER_METRE },

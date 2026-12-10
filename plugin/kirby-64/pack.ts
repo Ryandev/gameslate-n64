@@ -1,3 +1,4 @@
+import { n64Theme } from '../n64-theme.js';
 import type { GamePack } from '@gameslate/sdk';
 import { ABILITY_BY_ID, ABILITY_DISPLAY, abilityLabel, BASES, K64_ABILITIES } from './abilities.js';
 import { SHARD_SET } from './shards.js';
@@ -18,6 +19,8 @@ const SHARD_WORLDS = WORLDS.slice(0, -1).map((world, w) => ({
 const TOTAL_SHARDS = STAGES.length * SHARDS_PER_STAGE;
 
 export const kirby64Pack: GamePack = {
+    /* the storybook frame and night sky; Kirby pink */
+    theme: n64Theme({ base: '#0f1440', accent: '#ffb3d1', page: ['#efe2b4', '#cdb385'] }),
     id: GAME_ID,
     title: 'Kirby 64: The Crystal Shards',
     world: { unitsPerMeter: 1 },

@@ -1,3 +1,4 @@
+import { n64Theme } from '../n64-theme.js';
 import type { GamePack, GameState } from '@gameslate/sdk';
 import { MODES, PLACES } from './places.js';
 import { DIFFICULTIES, GAME_ID, isMatchPlace } from './source.js';
@@ -62,6 +63,8 @@ function describeMatch(state: GameState): string[] {
 }
 
 export const pplPack: GamePack = {
+    /* the series' blue and yellow (the demo showed no screens to sample) */
+    theme: n64Theme({ base: '#0a1430', accent: '#ffcb05', page: ['#8fb8ff', '#6a90e0'] }),
     id: GAME_ID,
     title: 'Pokémon Puzzle League',
     world: { unitsPerMeter: 1 },

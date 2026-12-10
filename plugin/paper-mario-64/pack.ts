@@ -1,3 +1,4 @@
+import { n64Theme } from '../n64-theme.js';
 import type { CatalogueMission, Condition, GamePack } from '@gameslate/sdk';
 import { chapterCounter, GAME_ID, itemId } from './source.js';
 import { AREAS, CHAPTERS, GEAR, PARTNERS } from './data.js';
@@ -129,6 +130,8 @@ const badgeCollectibles = PM64_ITEMS.flatMap(([rawId, label, category, bp], idx)
 });
 
 export const pm64Pack: GamePack = {
+    /* the prologue's night sky and paper; Star Point orange */
+    theme: n64Theme({ base: '#121a3d', accent: '#ff9f1c', page: ['#fbf3dc', '#e7d6a8'] }),
     id: GAME_ID,
     title: 'Paper Mario',
     world: { unitsPerMeter: 1 },

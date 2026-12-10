@@ -1,3 +1,4 @@
+import { n64Theme } from '../n64-theme.js';
 import type { CatalogueMission, GamePack } from '@gameslate/sdk';
 import {
     bossFlag,
@@ -99,6 +100,8 @@ export function placeName(locationId: string): string {
 }
 
 export const dkrPack: GamePack = {
+    /* Timber's Island sky; the balloon gold */
+    theme: n64Theme({ base: '#0c1a38', accent: '#f2c31a', page: ['#8ec2ff', '#4a7fe0'] }),
     id: GAME_ID,
     title: 'Diddy Kong Racing',
     world: { unitsPerMeter: 1 },
