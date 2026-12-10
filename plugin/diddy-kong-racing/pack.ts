@@ -101,20 +101,24 @@ export function placeName(locationId: string): string {
 
 export const dkrPack: GamePack = {
     /* Timber's Island sky; the balloon gold */
-    theme: n64Theme({ base: '#0c1a38', accent: '#f2c31a', page: ['#8ec2ff', '#4a7fe0'] }),
+    theme: {
+        ...n64Theme({ base: '#0c1a38', accent: '#f2c31a', page: ['#8ec2ff', '#4a7fe0'] }),
+        /* the HUD's and menus' own pictures (hud-icons.ts); the app's stand in until the player's assets are built */
+        tabIcons: { inventory: 'banana', missions: 'gold_balloon' },
+    },
     id: GAME_ID,
     title: 'Diddy Kong Racing',
     world: { unitsPerMeter: 1 },
     catalogue: {
-        items: DOOR_WORLDS.map(w => ({ id: `key-${w}`, label: `${WORLD_NAMES[w]} key`, category: 'keys', short: WORLD_NAMES[w].split(' ')[0], source: `Hidden in ${keyTrackName(w)}` })),
+        items: DOOR_WORLDS.map(w => ({ id: `key-${w}`, label: `${WORLD_NAMES[w]} key`, category: 'keys', icon: 'key', short: WORLD_NAMES[w].split(' ')[0], source: `Hidden in ${keyTrackName(w)}` })),
         counters: [
-            { id: 'balloons', label: 'Balloons', max: TOTAL_BALLOONS },
-            { id: 'worldBalloons', label: 'Balloons here', max: WORLD_BALLOONS },
-            { id: 'keys', label: 'Keys', max: DOOR_WORLDS.length, role: 'keys' },
-            { id: 'ttAmulet', label: 'T.T. amulet pieces', max: AMULET_PIECES },
-            { id: 'wizpigAmulet', label: 'Wizpig amulet pieces', max: AMULET_PIECES },
-            ...TROPHY_WORLDS.map(w => ({ id: trophyCounter(w), label: `${WORLD_NAMES[w]} trophy`, max: FIRST_PLACE })),
-            { id: 'bananas', label: 'Bananas' },
+            { id: 'balloons', label: 'Balloons', max: TOTAL_BALLOONS, icon: 'gold_balloon' },
+            { id: 'worldBalloons', label: 'Balloons here', max: WORLD_BALLOONS, icon: 'gold_balloon' },
+            { id: 'keys', label: 'Keys', max: DOOR_WORLDS.length, role: 'keys', icon: 'key' },
+            { id: 'ttAmulet', label: 'T.T. amulet pieces', max: AMULET_PIECES, icon: 'tt_amulet' },
+            { id: 'wizpigAmulet', label: 'Wizpig amulet pieces', max: AMULET_PIECES, icon: 'wizpig_amulet' },
+            ...TROPHY_WORLDS.map(w => ({ id: trophyCounter(w), label: `${WORLD_NAMES[w]} trophy`, max: FIRST_PLACE, icon: 'trophy' })),
+            { id: 'bananas', label: 'Bananas', icon: 'banana' },
             { id: 'lap', label: 'Lap', max: RACE_LAPS_MAX },
             { id: 'position', label: 'Place', max: RACERS_MAX },
         ],

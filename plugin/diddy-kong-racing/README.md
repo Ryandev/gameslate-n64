@@ -57,6 +57,16 @@ panels:
 - **Supported Build (`NDYE.1`)**: US N64 ROM 1.1 (`sha1 6d96743d…`), the ROM the triage `Diddy-Kong-Racing` decomp rebuilds byte for byte (`make REGION=us VERSION=v80`). Every address comes from that build's linker map (`build/dkr.us.v80.map`), and every offset, size and constant from a clang probe of the decomp's headers (`tools/dkr-addresses.json`, with the build's own `-D` flags; `Settings` is checked at 0x118). The map ids are the decomp's committed `ASSET_LEVEL_*` enum (`include/asset_enums.h`), so no level table is read from the ROM.
 - **Asset Extraction**: `diddy-kong-racing/assets.ts` builds the maps from the player's US 1.1 ROM (`.z64`, `.v64` or `.n64`) on their PC: 41 places (every level but the cutscene ones), one floorplan each. Nothing derived from the ROM is committed. The levels are read the way the game loads them: the asset lookup table (found by its shape, since no symbol names it), each level header (by map id) naming its model (`geometry`) and its two object maps (`unkBA` and `collectables`), all DEFLATE-packed, and the object headers and object models the maps' objects name. The decomp (DavidSM64/Diddy-Kong-Racing) is CC0; the readers follow its `asset_loading.c`, `tracks.c`, `objects.c`, `object_models.c` and `object_functions.c` (`THIRD_PARTY_NOTICES.md`).
 
+## Icons
+
+The HUD's and menus' own pictures, decoded from the player's US 1.1 ROM by the `hud-icons` asset
+(`hud-icons.ts`): the gold and silver balloons, the banana, the trophy, the key and both amulets.
+They head the Items and Missions tabs and go on the balloon, banana, key, trophy and amulet
+counters and the key slots. Each is a 2D texture (section 4, table 5); its index is where the
+texture the decomp's `tools/dkr_assets_tool_extract.json` names sits, found on a real dump by the
+sha1 the config gives for it (commit a5eb080). Textures marked RENDER_LINE_SWAP are stored with
+their odd rows' word pairs swapped and are put back as the decomp's tool does.
+
 ## Map
 
 - **Geometry & Layers**: Each level's model (`level-model.ts`), drawn from above (world x right, z down) from what a racer touches: ground from batches without `RENDER_NO_COLLISION` and triangles without `TRI_FLAG_80` (what `track_init_collision` builds collision from), and water as `get_wave_properties` counts it (calm or wavy water textures, and `RENDER_WATER` batches, which draw each segment's wave level). Calm water and `RENDER_WATER` batches are kept though most are flagged no-collision, as `get_level_segment_waves` finds them; `SURFACE_WATER_UNK_F` batches are left out, since racer.c only uses them to lower the height racers are held under (`gCurrentCourseHeight`). Faces are sorted by the game's own normal: floor and water (unit normal y above 0.5) are shaded in four height bands by rank (water blue, under ground at the same height) and drawn low to high, walls drawn as lines, ceilings left out. One layer per level (`single`).

@@ -68,8 +68,9 @@ under 4.5:1 against what it sits on. No game art yet: icons and logos from the R
 where a decomp maps them: Super Mario 64 has its HUD's star, coin and head
 (`plugin/super-mario-64/hud-icons.ts`) and Paper Mario its menus' heart, coin, stars and gear
 (`plugin/paper-mario-64/menu-icons.ts`) Banjo-Kazooie its HUD's pictures
-(`plugin/banjo-kazooie/hud-icons.ts`) and Mario Kart 64 its items and drivers
-(`plugin/mario-kart-64/hud-icons.ts`), all through the shared decoder `plugin/n64-texture.ts`.
+(`plugin/banjo-kazooie/hud-icons.ts`) Mario Kart 64 its items and drivers
+(`plugin/mario-kart-64/hud-icons.ts`) and Diddy Kong Racing its balloons, banana, trophy, key and
+amulets (`plugin/diddy-kong-racing/hud-icons.ts`), all through the shared decoder `plugin/n64-texture.ts`.
 
 ## Maps & Local Extraction
 

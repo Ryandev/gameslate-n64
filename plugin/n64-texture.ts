@@ -25,6 +25,9 @@ export function rgba16ToRgba(bytes: Uint8Array): Uint8Array {
     return out;
 }
 
+/** RGBA 8-8-8-8: already 8-bit RGBA, copied so the source stays untouched. */
+export const rgba32ToRgba = (bytes: Uint8Array): Uint8Array => bytes.slice();
+
 /** CI4: two 4-bit palette indices per byte, high nibble first, into a 16-colour RGBA16 palette. */
 export function ci4ToRgba(indices: Uint8Array, palette: Uint8Array): Uint8Array {
     if (palette.length !== CI4_PALETTE_COLOURS * RGBA16_BYTES)

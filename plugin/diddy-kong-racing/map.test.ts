@@ -526,10 +526,10 @@ describe('the Diddy Kong Racing map (map.ts)', () => {
 });
 
 describe('the Diddy Kong Racing extractor', () => {
-    it('lists every place the reader reports, and builds one from the ROM', () => {
+    it('lists every place the reader reports and the HUD icons, and builds one from the ROM', () => {
         const rom = file('dkr.z64', syntheticRom());
         const extractor = dkrExtractor();
-        expect(extractor.listAssets([rom], 'files').assets.map(a => a.id)).toEqual(MAPPED_PLACES.map(p => p.slug));
+        expect(extractor.listAssets([rom], 'files').assets.map(a => a.id)).toEqual([...MAPPED_PLACES.map(p => p.slug), 'hud-icons']);
         const outputs = extractor.buildAsset('ancient-lake', [rom]);
         for (const o of outputs) expect(AssetOutputSchema.safeParse(o).success).toBe(true);
         expect(outputs.map(o => [o.kind, o.id])).toEqual([
