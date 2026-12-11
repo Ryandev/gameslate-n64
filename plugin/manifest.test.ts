@@ -37,7 +37,7 @@ describe('plugin manifest', () => {
 
     /* EmuDeck's ~/Emulation/roms/n64 holds only placeholder .txt files, and the PC offered it under
      * the same name as the folder with the ROMs; naming the ROM types lets the core (sdk >= 0.4.3)
-     * offer only folders holding one (the maintainer, 2026-12-10) */
+     * offer only folders holding one (the maintainer, 2026-12-10; SOURCE-01) */
     it('names the ROM file types every input takes', () => {
         for (const input of manifest.games.flatMap(g => g.inputs ?? []))
             expect(input.extensions).toEqual(['.z64', '.v64', '.n64']);
