@@ -1,4 +1,5 @@
 import { decodeD64 } from './decompress.js';
+import { decodeSpriteLz } from './sprite-lz.js';
 
 /*
  * The WAD inside a Doom 64 ROM, read the way the game reads it (DOOM64-RE `w_wad.c`): a
@@ -87,6 +88,19 @@ export function lumpBytes(wad: Wad, index: number): Uint8Array {
     const next = wad.lumps[index + 1];
     if (!next || next.pos < lump.pos) throw new Error(`compressed lump ${lump.name} has no next lump to end it`);
     return decodeD64(wad.bytes.subarray(lump.pos, next.pos), lump.size);
+}
+
+/**
+ * A picture lump's bytes: those outside the levels are packed with the sprites' own scheme
+ * (`sprite-lz.ts`), not the levels' (textures and the demos aside, which use the levels').
+ */
+export function spriteLumpBytes(wad: Wad, index: number): Uint8Array {
+    const lump = wad.lumps[index];
+    if (!lump) throw new Error(`no lump ${index}`);
+    if (!lump.compressed) throw new Error(`sprite lump ${lump.name} isn't packed, as every sprite is`);
+    const next = wad.lumps[index + 1];
+    if (!next || next.pos < lump.pos) throw new Error(`compressed lump ${lump.name} has no next lump to end it`);
+    return decodeSpriteLz(wad.bytes.subarray(lump.pos, next.pos), lump.size);
 }
 
 /** The index of the lump named `name` (the first, as `W_CheckNumForName` finds it), or undefined. */

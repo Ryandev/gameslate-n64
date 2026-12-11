@@ -3,6 +3,7 @@ import type { CatalogueItem, GamePack, GameState } from '@gameslate/sdk';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { MAPS, PLACES } from './places.js';
 import { AMMO, ARMOR_MAX, CARDS, GAME_ID, HEALTH_MAX, SKILLS, WEAPONS } from './source.js';
+import { D64_ICON_SPRITES, type D64IconId } from './sprite.js';
 
 type Labelled = (typeof WEAPONS)[number] | (typeof CARDS)[number];
 
@@ -43,9 +44,13 @@ const label = (id: string) => {
     return LABELS[id];
 };
 
+const hasSprite = (id: string): id is D64IconId => id in D64_ICON_SPRITES;
+/* an item with a pickup sprite shows it, built from the player's ROM (assets.ts) */
+const withIcon = (item: CatalogueItem): CatalogueItem => (hasSprite(item.id) ? { ...item, icon: item.id } : item);
+
 const ITEMS: CatalogueItem[] = [
-    ...WEAPONS.map(w => ({ id: `weapon_${w}`, label: label(w), category: 'Weapons' })),
-    ...CARDS.map(k => ({ id: `key_${k}`, label: label(k), category: 'Keys' })),
+    ...WEAPONS.map(w => withIcon({ id: `weapon_${w}`, label: label(w), category: 'Weapons' })),
+    ...CARDS.map(k => withIcon({ id: `key_${k}`, label: label(k), category: 'Keys' })),
     ...[1, 2, 3].map(n => ({ id: `artifact_${n}`, label: `Artifact ${n}`, category: 'Artifacts' })),
     { id: 'backpack', label: 'Backpack', category: 'Gear' },
 ];
@@ -97,7 +102,10 @@ function describeLevel(state: GameState): string[] {
 
 export const d64Pack: GamePack = {
     /* the demo's dark brick and torch light */
-    theme: n64Theme({ base: '#120605', accent: '#d98a3a', page: ['#6a5a4e', '#3e3028'] }),
+    theme: {
+        ...n64Theme({ base: '#120605', accent: '#d98a3a', page: ['#6a5a4e', '#3e3028'] }),
+        tabIcons: { inventory: 'weapon_shotgun' satisfies D64IconId },
+    },
     id: GAME_ID,
     title: 'Doom 64',
     world: { unitsPerMeter: 1 },
