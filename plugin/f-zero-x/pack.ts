@@ -66,7 +66,8 @@ export const fzxPack: GamePack = {
             ...SUPER_MACHINES.map(m => ({ id: `machine_${m.id}`, label: m.name, category: 'Machine' })),
         ],
         counters: [
-            { id: 'place', label: 'Place', max: 30, icon: 'place_first' },
+            /* no picture: the HUD's "1ST" beside a read place of 3 would say two things (ICONS-11) */
+            { id: 'place', label: 'Place', max: 30 },
             { id: 'lap', label: 'Lap', max: 'laps' },
             { id: 'laps', label: 'Laps' },
             { id: 'energy', label: 'Energy', role: 'health', max: 'maxEnergy' },

@@ -28,3 +28,5 @@ have icons, and why the others don't, is in the core's `docs/game-skins.md`.
   screen draws it. _(the maintainer, 2026-12-10: the overnight plan's item 3)_
 - **ICONS-10** Mario Golf 64: every golfer slot shows the golfer's face, Metal Mario included.
   _(the maintainer, 2026-12-10: the overnight plan's item 3)_
+- **ICONS-11** F-Zero X: the HUD's "1ST" marker heads the Missions tab and no counter: on the Place
+  card it would read as a place beside the place actually read. _(UI review, 2026-12-11)_

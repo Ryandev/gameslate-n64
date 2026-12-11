@@ -43,4 +43,10 @@ describe('F-Zero X pilot and place icons', () => {
         expect(pilots.every(i => i.icon === i.id)).toBe(true);
         expect(named.filter(id => !(id in FZX_ICONS))).toEqual([]);
     });
+
+    /* ICONS-11 */
+    it('keeps the "1ST" marker for the Missions tab and off the Place card', () => {
+        expect(fzxPack.theme?.tabIcons?.missions).toBe('place_first');
+        expect(fzxPack.catalogue.counters.find(c => c.id === 'place')?.icon).toBeUndefined();
+    });
 });
