@@ -52,8 +52,12 @@ export function expandSpriteLz(tokens: readonly SpriteLzToken[]): Uint8Array {
         if (token.kind === 'end') break;
         if (token.kind === 'literal') out.push(token.value);
         else
-            for (let i = 0; i < token.length; i += 1)
-                out.push(out[out.length - token.distance] ?? Number.NaN);
+            for (let i = 0; i < token.length; i += 1) {
+                const byte = out[out.length - token.distance];
+                if (byte === undefined)
+                    throw new Error(`copy ${token.distance} back from ${out.length}`);
+                out.push(byte);
+            }
     }
     return Uint8Array.from(out);
 }

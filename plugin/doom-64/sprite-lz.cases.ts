@@ -10,6 +10,8 @@ export type SpriteLzOutcome = 'ok' | 'truncated' | 'beforeStart' | 'overrun' | '
 export interface SpriteLzCase {
     name: string;
     stream: Uint8Array;
+    /** what the stream encodes, for the expected bytes of a case that decodes */
+    tokens: readonly SpriteLzToken[];
     size: number;
     outcome: SpriteLzOutcome;
 }
@@ -32,7 +34,7 @@ function made(
     size: number,
     outcome: SpriteLzOutcome,
 ): SpriteLzCase {
-    return { name, stream: encodeSpriteLz(tokens), size, outcome };
+    return { name, stream: encodeSpriteLz(tokens), tokens, size, outcome };
 }
 
 function padded(c: SpriteLzCase, pad: number[]): SpriteLzCase {
@@ -80,10 +82,17 @@ export const SPRITE_LZ_CASES: readonly SpriteLzCase[] = [
         made('three pad bytes after the end marker', [lit(3), END], 1, 'ok'),
         [0xee, 0xee, 0xee],
     ),
-    { name: 'empty input', stream: new Uint8Array(0), size: 0, outcome: 'truncated' },
-    { name: 'flag byte with no item', stream: Uint8Array.of(0x00), size: 1, outcome: 'truncated' },
+    { name: 'empty input', stream: new Uint8Array(0), tokens: [], size: 0, outcome: 'truncated' },
+    {
+        name: 'flag byte with no item',
+        stream: Uint8Array.of(0x00),
+        tokens: [],
+        size: 1,
+        outcome: 'truncated',
+    },
     {
         name: 'copy cut after its first byte',
+        tokens: [],
         stream: Uint8Array.of(0x02, 0x41, 0x00),
         size: 3,
         outcome: 'truncated',
