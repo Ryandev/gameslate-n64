@@ -26,9 +26,9 @@ function describeOwned(inventory: readonly string[]): string[] {
 }
 
 export const hm64Pack: GamePack = {
-    /* the town's paving and parchment */
+    /* the opening's cherry blossom over the town's paving (its parchment matched Quest 64's) */
     theme: {
-        ...n64Theme({ base: '#1a1408', accent: '#e8c27a', page: ['#f0d9b0', '#c9a978'] }),
+        ...n64Theme({ base: '#1a1408', accent: '#f59ab8', page: ['#ffe3ec', '#f0b3c6'] }),
         /* the pause screen's own tool picture (item-icons.ts); the app's stands in until the player's assets are built */
         tabIcons: { inventory: 'tool-watering-can' },
     },

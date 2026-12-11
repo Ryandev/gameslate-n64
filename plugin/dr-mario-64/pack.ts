@@ -22,8 +22,8 @@ function describeRival(p: string, counters: Record<string, number>, flags: Recor
 }
 
 export const dm64Pack: GamePack = {
-    /* the title's sky and logo yellow */
-    theme: n64Theme({ base: '#0a1e3a', accent: '#ffd23f', page: ['#8fd0ff', '#4aa0e8'] }),
+    /* the title's sky, the logo's yellow and its red outline (navy matched Diddy Kong Racing's) */
+    theme: n64Theme({ base: '#2a0808', accent: '#ffd23f', page: ['#8fd0ff', '#4aa0e8'] }),
     id: GAME_ID,
     title: 'Dr. Mario 64',
     world: { unitsPerMeter: 1 },

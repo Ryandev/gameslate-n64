@@ -95,9 +95,9 @@ function describeRound(state: GameState): string[] {
 }
 
 export const mgPack: GamePack = {
-    /* the course's dark green and sky; a green page would read as done */
+    /* the course's dark green and its bright sky; a green page would read as done */
     theme: {
-        ...n64Theme({ base: '#071a06', accent: '#ffd23f', page: ['#9cc0ff', '#4f7fe0'] }),
+        ...n64Theme({ base: '#071a06', accent: '#ffd23f', page: ['#b8ecff', '#5cc4ec'] }),
         tabIcons: { inventory: 'golfer_mario' },
     },
     id: GAME_ID,

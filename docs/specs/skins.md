@@ -11,6 +11,10 @@ have icons, and why the others don't, is in the core's `docs/game-skins.md`.
 - **SKIN-03** A game's support block says `icons: rom` exactly when it shows pictures read from the
   ROM, so the support table doesn't understate or overstate a game. _(the review of the sdk 0.4.3
   move, 2026-12-11: ten games had shipped ROM icons while still saying `icons: none`)_
+- **SKIN-04** No two games look alike: their themes' base, accent and page colours differ by a
+  mean of 12 (CIELAB ΔE) or more, each seeded from the game's own screens, and no accent is the
+  green that means done. _(the maintainer,
+  2026-12-11, call (q): "accept, ideally assets/iconography would help differentiate")_
 - **ICONS-01** Super Mario 64: the Power Star, coin and Mario's head, on their counters and tabs.
   _(the maintainer, 2026-12-10: pilot of step 2 of the skins plan)_
 - **ICONS-02** Paper Mario: the heart, flower, coin, Star Point, Star Piece, boots and hammer.

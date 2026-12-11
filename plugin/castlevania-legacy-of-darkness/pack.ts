@@ -90,8 +90,8 @@ function describeSubWeapon(state: GameState): string {
 }
 
 export const cvlodPack: GamePack = {
-    /* the menu's dark red and aged wood (the demo shows only its pak prompt) */
-    theme: n64Theme({ base: '#140605', accent: '#d9b46a', page: ['#c9a77a', '#a8875e'] }),
+    /* the menu's dark red and the grey weathered wood of its pak prompt's plate */
+    theme: n64Theme({ base: '#140605', accent: '#d9b46a', page: ['#c2c4bc', '#90938a'] }),
     id: GAME_ID,
     title: 'Castlevania: Legacy of Darkness',
     world: { unitsPerMeter: 1 },

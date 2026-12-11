@@ -84,9 +84,9 @@ const routesFrom = (planet: string) =>
 const ROUTE_PLANETS = [...new Set(PATHS.map(([, from]) => from))];
 
 export const sf64Pack: GamePack = {
-    /* space and the Arwing's silver */
+    /* space, the Arwing's silver and its orange insignia (its blue sat beside Body Harvest's; green reads as done) */
     theme: {
-        ...n64Theme({ base: '#00011e', accent: '#6fb4ff', page: ['#d8dde6', '#8a93a3'] }),
+        ...n64Theme({ base: '#00011e', accent: '#ff8a3d', page: ['#d8dde6', '#8a93a3'] }),
         /* the HUD's own pictures (hud-icons.ts); the app's stand in until the player's assets are built */
         tabIcons: { inventory: 'arwing', missions: 'fox' },
     },

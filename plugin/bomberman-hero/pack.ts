@@ -39,8 +39,8 @@ function describeProgress(state: GameState): string {
 }
 
 export const bhPack: GamePack = {
-    /* the title's deep blue and sky */
-    theme: n64Theme({ base: '#001a38', accent: '#ffcf4a', page: ['#c9d8ff', '#7d9ae8'] }),
+    /* the intro's royal blue swirl, the snowfield and Bomberman's pink antenna ball */
+    theme: n64Theme({ base: '#04145c', accent: '#ff8fc8', page: ['#eef4ff', '#b4c8e8'] }),
     id: GAME_ID,
     title: 'Bomberman Hero',
     world: { unitsPerMeter: 1 },

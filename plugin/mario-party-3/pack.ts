@@ -61,8 +61,8 @@ const placeName = (id: string): string =>
     (id === 'tutorial-board' ? 'the tutorial board' : id.replace(/^duel-map-/, 'Duel map ').replace(/^board-/, 'Board '));
 
 export const mp3Pack: GamePack = {
-    /* the intro's star field and a Star's gold */
-    theme: n64Theme({ base: '#0b0c3a', accent: '#ffd23f', page: ['#b8baff', '#8587f4'] }),
+    /* the intro's purple space, its glowing star and the story's cream text boxes */
+    theme: n64Theme({ base: '#120a3c', accent: '#8fd8ff', page: ['#fbf3d0', '#e0cf93'] }),
     id: GAME_ID,
     title: 'Mario Party 3',
     world: { unitsPerMeter: 1 },
