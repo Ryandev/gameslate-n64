@@ -6,7 +6,7 @@ import { d64Extractor, ICON_ASSET } from './assets.js';
 import { IWAD_ROM_OFFSET, mapWad, readWad, romWad } from './wad.js';
 import { readLevel, type Level, type Line, type Sector, type Thing } from './level.js';
 import { floorFill, levelLandmarks, levelToLocation, lineGroup, type LineGroup } from './map.js';
-import { keyPin, pickupPin, secretPins } from './pins.js';
+import { keyPin } from './pins.js';
 import { MAPS } from './places.js';
 import { d64Source, d64State, type D64Mobj, type D64Raw } from './source.js';
 import { buildWad, roomLevel } from './synthetic-wad.js';

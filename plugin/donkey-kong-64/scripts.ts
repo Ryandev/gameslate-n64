@@ -43,8 +43,6 @@ const SEGMENT_LISTS = 0x18;
 const SEGMENTS_AT = 0x30;
 /* a point's two type bytes and two more before its payload (camCopyPathPayload copies from src + 4) */
 const POINT_HEAD = 4;
-/* a path step: the point's index and its frames, two s16 */
-const STEP_BYTES = 4;
 /* a command point's payload: three words */
 const COMMAND_BYTES = 0xc;
 /* the spline points' headers before their keys (camLoadPathData) */

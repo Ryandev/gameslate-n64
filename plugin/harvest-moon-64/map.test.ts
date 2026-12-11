@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { AssetOutputSchema, LocationMetaSchema, worldToMapPoint, type AssetOutput, type LocationMapConfig } from '@gameslate/sdk';
+import { AssetOutputSchema, LocationMetaSchema, worldToMapPoint, type LocationMapConfig } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { hm64Extractor, ITEM_ICON_ASSET } from './assets.js';
 import { HM64_EXITS } from './exits.js';

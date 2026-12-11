@@ -25,11 +25,6 @@ const FLOOR: Triangle = [
     [100, 0, 100],
 ];
 const reversed = (t: Triangle): Triangle => [t[0], t[2], t[1]];
-const raised = (t: Triangle, dy: number): Triangle => [
-    [t[0][0], t[0][1] + dy, t[0][2]],
-    [t[1][0], t[1][1] + dy, t[1][2]],
-    [t[2][0], t[2][1] + dy, t[2][2]],
-];
 
 describe('a Bomberman Hero map drawing', () => {
     it('keeps the triangles that face up, as the game winds its floors, and drops walls and ceilings', () => {

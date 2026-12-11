@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
-import zlib from 'node:zlib';
 import { AssetOutputSchema, extent, LocationMetaSchema, selectMapLayer, worldToMapPoint, type AssetOutput } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readRom } from '../rom.js';
@@ -13,7 +12,7 @@ import { LEVELS } from './levels.js';
 import { taskDone } from './chapters.js';
 import { levelSurfaces, levelToLocation, surfaceKind, type ConkerSurface } from './map.js';
 import { groupedDefaults, objectTriangles, type GroupedDefaults } from './objects.js';
-import { assetTree, fileEntries, US_BANK_COUNT, US_ROOT_TABLE, type AssetTree, type RomRead } from './rom-table.js';
+import { assetTree, fileEntries, US_BANK_COUNT, US_ROOT_TABLE, type AssetTree } from './rom-table.js';
 import { readObjectSpawns, type WaterSurface } from './water.js';
 import { concat, ENDDL, modelBytes, objectModelBytes, OTHER, readOf, rzip, tri1, tri2, u32s, vtx } from './model-bytes.js';
 import { OBJECT, objectBytes, ZONE, zoneBytes } from './water-bytes.js';

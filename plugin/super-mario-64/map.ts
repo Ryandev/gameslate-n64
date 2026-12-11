@@ -1,4 +1,4 @@
-import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import type { FloorplanDrawing, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import type { EnvironmentRegion, Surface, Vec3 } from './collision.js';
 import type { VisualTriangle } from './display-lists.js';
 import { floorLayers } from './floors.js';
