@@ -15,6 +15,7 @@ import { mapToLocation } from './map.js';
 import { ID_SLUG, LOBBY_MAPS, MAP_COUNT, MAPS } from './maps.js';
 import { isObjectFloor, objectFloors, placer, readModelCollision, readPlacements, type ModelCollision, type Placement } from './objects.js';
 import { CROWN_FLAGS, KEY_FLAGS } from './save.js';
+import { validOutput } from '../valid-output.js';
 
 /* ---------- hand-made bytes ---------- */
 
@@ -1115,9 +1116,6 @@ const MAX_COLLECTIBLES_OVER_NOTHING = 10;
 
 /* most spawns stand on the ground; some drop in from above or start under water */
 const ON_GROUND = 20;
-
-/* an image leaves buildAsset as raw RGBA (the sandbox swaps in its binary reference), so its own rule holds it */
-const validOutput = (o: AssetOutput) => (o.kind === 'image' ? o.pixels.length === o.width * o.height * 4 : AssetOutputSchema.safeParse(o).success);
 
 describe.runIf(ROM_PATH)('a US ROM', () => {
     let built = new Map<string, AssetOutput[]>();

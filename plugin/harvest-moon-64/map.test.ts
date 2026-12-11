@@ -12,6 +12,7 @@ import {
 } from './grid.js';
 import { gridToLocation } from './map.js';
 import { readRom, type Rom } from '../rom.js';
+import { validOutput } from '../valid-output.js';
 
 const file = (name: string, bytes: Uint8Array) => ({
     name,
@@ -135,9 +136,6 @@ const SPAWN_COORDS_ROM = 0xef050;
 const SPAWN_MAP_ROM = 0xefbc0;
 const SPAWN_COUNT = 114;
 const DUMMY_BASE_MAPS = new Set([8, 65, 68]);
-
-/* an image leaves buildAsset as raw RGBA (the sandbox swaps in its binary reference), so its own rule holds it */
-const validOutput = (o: AssetOutput) => (o.kind === 'image' ? o.pixels.length === o.width * o.height * 4 : AssetOutputSchema.safeParse(o).success);
 
 describe.runIf(ROM_PATH)('Harvest Moon 64 US ROM', () => {
     let rom: Rom | null = null;

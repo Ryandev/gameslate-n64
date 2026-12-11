@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import { AssetOutputSchema, LocationMetaSchema, selectMapLayer, worldToMapPoint, type LocationMapConfig } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { pm64Extractor } from './assets.js';
+import { MENU_ICON_ASSET, pm64Extractor } from './assets.js';
+import { validOutput } from '../valid-output.js';
 import { PLAYABLE_AREAS, readAreaRooms, readAssetOffsets, type Pm64Room } from './hit.js';
 import { areaToLocation } from './map.js';
 import { PM64_ITEMS, PM64_OBTAINABLE_BADGES } from './items.js';
@@ -123,10 +124,11 @@ describe.runIf(ROM_PATH)('Paper Mario US ROM', () => {
         rom = readRom(file('pm64.z64', bytes));
     });
 
-    it('builds all 25 playable areas with unique floorplan IDs and non-overlapping room layers', () => {
+    it('builds all 25 playable areas and the icons, with unique floorplan IDs and non-overlapping room layers', () => {
         const extractor = pm64Extractor();
         const list = extractor.listAssets([file('pm64.z64', bytes)], 'files');
-        expect(list.assets).toHaveLength(PLAYABLE_AREAS.length);
+        expect(list.assets).toHaveLength(PLAYABLE_AREAS.length + 1);
+        expect(list.assets.map(a => a.id)).toContain(MENU_ICON_ASSET);
         expect(list.assets.map(a => a.id)).not.toContain('ending');
         expect(list.assets.map(a => a.id)).not.toContain('game-over');
         expect(list.assets.map(a => a.id)).not.toContain('test-map');
@@ -134,7 +136,7 @@ describe.runIf(ROM_PATH)('Paper Mario US ROM', () => {
             const outputs = extractor.buildAsset(asset.id, [file('pm64.z64', bytes)]);
             const fpIds = outputs.filter(o => o.kind === 'floorplan').map(o => o.id);
             expect(new Set(fpIds).size, `${asset.id} duplicate floorplan id`).toBe(fpIds.length);
-            for (const out of outputs) expect(AssetOutputSchema.safeParse(out).success).toBe(true);
+            for (const out of outputs) expect([out.id, validOutput(out)]).toEqual([out.id, true]);
         }
     });
 

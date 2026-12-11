@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import { AssetOutputSchema, floorplanToSvg, LocationMetaSchema } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { mk64Extractor } from './assets.js';
+import { HUD_ICON_ASSET, mk64Extractor } from './assets.js';
+import { validOutput } from '../valid-output.js';
 import { collideList, COURSE_COUNT, normalY, readCourse, readSections, sectionKeeps, unpackDisplayLists, type CourseShape, type Triangle, type Vec3 } from './course.js';
 import { courseToLocation } from './map.js';
 import { readRom } from '../rom.js';
@@ -180,13 +181,14 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         rom = readRom(file('mk64.z64', bytes));
     });
 
-    it('builds every course', () => {
+    it('builds every course and the icons', () => {
         const extractor = mk64Extractor();
         const list = extractor.listAssets([file('mk64.z64', bytes)], 'files');
-        expect(list.assets).toHaveLength(COURSE_COUNT);
+        expect(list.assets).toHaveLength(COURSE_COUNT + 1);
+        expect(list.assets.at(-1)?.id).toBe(HUD_ICON_ASSET);
         for (const asset of list.assets)
             for (const output of extractor.buildAsset(asset.id, [file('mk64.z64', bytes)]))
-                expect(AssetOutputSchema.safeParse(output).success).toBe(true);
+                expect([output.id, validOutput(output)]).toEqual([output.id, true]);
     });
 
     /* Player 1's position read live in Gopher64 on 2026-11-30, racing Luigi Raceway's first straight */

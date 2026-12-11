@@ -5,7 +5,8 @@ import type { GameMemory } from '@gameslate/sdk/plugin';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readRom } from '../rom.js';
 import { classifyActors, type RawActor } from './actors.js';
-import { levelLayouts, sf64Extractor } from './assets.js';
+import { HUD_ICON_ASSET, levelLayouts, sf64Extractor } from './assets.js';
+import { validOutput } from '../valid-output.js';
 import { allRangeWorld, LEVEL_MAPS, onRailsWorld, readAssetFile, readList, readObjectInits, type ObjectInit } from './level.js';
 import { COLOURS, kindOf, layoutLandmarks, levelToLocation, type ModeLayout } from './map.js';
 import { sf64Pack } from './pack.js';
@@ -465,13 +466,15 @@ describe.runIf(ROM_PATH)('a Star Fox 64 US 1.0 ROM', () => {
         rom = readRom(file('sf64.z64', bytes));
     });
 
-    it('builds the chart and every level', () => {
+    it('builds the chart, every level and the icons', () => {
         const extractor = sf64Extractor();
         const assets = extractor.listAssets([file('sf64.z64', bytes)], 'files').assets;
-        expect(assets).toHaveLength(1 + Object.keys(LEVEL_MAPS).length);
+        /* the chart, every level and the icons */
+        expect(assets).toHaveLength(2 + Object.keys(LEVEL_MAPS).length);
+        expect(assets.map(a => a.id)).toContain(HUD_ICON_ASSET);
         for (const a of assets)
             for (const output of extractor.buildAsset(a.id, [file('sf64.z64', bytes)]))
-                expect(AssetOutputSchema.safeParse(output).success).toBe(true);
+                expect([output.id, validOutput(output)]).toEqual([output.id, true]);
     });
 
     it.runIf(SNAPSHOTS)('puts Fox on his level, near what it draws, in every snapshot taken mid-level', () => {

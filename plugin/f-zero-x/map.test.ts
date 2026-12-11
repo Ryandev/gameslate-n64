@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import { AssetOutputSchema, floorplanToSvg, LocationMetaSchema } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
-import { fzxExtractor } from './assets.js';
+import { fzxExtractor, HUD_ICON_ASSET } from './assets.js';
+import { validOutput } from '../valid-output.js';
 import {
     COURSE_TABLE_ENTRIES,
     courseAsRaced,
@@ -368,13 +369,14 @@ describe.runIf(ROM_PATH)('a US F-Zero X ROM', () => {
         bytes = new Uint8Array(fs.readFileSync(ROM_PATH ?? ''));
     });
 
-    it('builds every course', () => {
+    it('builds every course and the icons', () => {
         const extractor = fzxExtractor();
         const list = extractor.listAssets([file('fzx.z64', bytes)], 'files');
-        expect(list.assets).toHaveLength(COURSE_TABLE_ENTRIES.length);
+        expect(list.assets).toHaveLength(COURSE_TABLE_ENTRIES.length + 1);
+        expect(list.assets.at(-1)?.id).toBe(HUD_ICON_ASSET);
         for (const asset of list.assets)
             for (const output of extractor.buildAsset(asset.id, [file('fzx.z64', bytes)]))
-                expect(AssetOutputSchema.safeParse(output).success).toBe(true);
+                expect([output.id, validOutput(output)]).toEqual([output.id, true]);
     });
 
     /* the race's first segment, read from RAM (D_802C2020) in RetroArch on 2026-12-01 */

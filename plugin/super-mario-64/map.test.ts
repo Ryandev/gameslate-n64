@@ -1443,7 +1443,9 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         const table = new Uint8Array(SINE_TABLE.length * 4);
         const v = new DataView(table.buffer);
         SINE_TABLE.forEach((s, i) => v.setFloat32(i * 4, s));
-        expect(Buffer.from(bytes).indexOf(Buffer.from(table))).toBeGreaterThan(0);
+        /* in the game's own byte order: a .v64 or .n64 dump is swapped on disk */
+        const rom = readRom(file('sm64.z64', bytes));
+        expect(Buffer.from(rom.bytes).indexOf(Buffer.from(table))).toBeGreaterThan(0);
     });
 });
 
