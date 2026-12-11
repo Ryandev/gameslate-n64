@@ -63,8 +63,9 @@ function describeMatch(state: GameState): string[] {
 }
 
 export const pplPack: GamePack = {
-    /* the series' blue and yellow (the demo showed no screens to sample) */
-    theme: n64Theme({ base: '#0a1430', accent: '#ffcb05', page: ['#8fb8ff', '#6a90e0'] }),
+    /* the title's purple space and yellow logo, the puzzle board's purple frame (its screens come
+     * from RetroArch: BizHawk never plays the boot video) */
+    theme: n64Theme({ base: '#14082e', accent: '#ffcb05', page: ['#c4b4ff', '#8a70e8'] }),
     id: GAME_ID,
     title: 'Pokémon Puzzle League',
     world: { unitsPerMeter: 1 },

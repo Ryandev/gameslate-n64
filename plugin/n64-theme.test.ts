@@ -20,8 +20,6 @@ const TEXT_PAIRS = [
 /* SKIN-04: below this mean distance two games' shells read as one (Body Harvest and Star Fox 64
  * were 8.4 apart, both navy with a blue accent) */
 const MIN_THEME_DELTA_E = 12;
-/* pairs still alike because one game's demo showed nothing to sample: shrinks only */
-const AWAITING_SCREENS = new Set(['diddy-kong-racing / pokemon-puzzle-league']);
 
 /* sRGB → CIELAB (D65), for distances that match how different colours look */
 function cielab(hex: string): [number, number, number] {
@@ -63,7 +61,7 @@ describe('N64 themes', () => {
             seeds.slice(i + 1).flatMap(([b, cb]) => {
                 const mean = ca.reduce((sum, lab, k) => sum + deltaE(lab, cb[k] ?? lab), 0) / ca.length;
                 const pair = `${a} / ${b}`;
-                return mean < MIN_THEME_DELTA_E && !AWAITING_SCREENS.has(pair) ? [`${pair}: ${mean.toFixed(1)}`] : [];
+                return mean < MIN_THEME_DELTA_E ? [`${pair}: ${mean.toFixed(1)}`] : [];
             }),
         );
         expect(close).toEqual([]);
