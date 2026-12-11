@@ -158,6 +158,20 @@ had no network pad, so its presses went nowhere). Instead:
    menu may read only the stick (`Stick Down`: Bomberman Hero's file screen), and a shared pak
    the game calls abnormal may only need its ID block's check words rewritten (the doc has the
    sum). Trace the game's state id per snapshot to see which press moved it on.
+   **A PS1 disc** has no TAS route here (BizHawk's PS1 core needs a BIOS file, and none may be
+   downloaded): `drive attract <disc.cue|.m3u> <frames> --every <n> --retroarch <AppImage>
+   --core <pcsx_rearmed_libretro.so>` plays it in RetroArch on pcsx_rearmed's HLE BIOS with no
+   input and, at each sample, pauses it, reads the 2 MB RAM through `/proc` (the daemon's own
+   attach) and has RetroArch shoot that paused frame. Snapshots key on the build id
+   (`snapshots/<SERIAL>.<exe crc32>/attract-…/`), RAM little-endian (`ram.json` says so), and
+   `drive find`/`codes` read them as they are, PS1 GameShark lists included. Frames are counted
+   by the clock (a few frames late, ~3% ahead of the game's own vsync count): pick snapshots by
+   name, never read a frame number as exact. Never `--watch` a timer (the run refuses one that
+   changes at every poll): `--every` it. Check a first run's RAM is the console's: the boot PS-X
+   EXE's text at its load address (Vagrant Story: 91.8% equal at 0x80010000, 2026-12-11) and
+   `screen.png` showing the game (docs/emulator-driving.md, "PS1"). No PS1 address ships from
+   snapshots yet: the route is proposed, not decided (docs/platforms.md, "Proposed: verifying a
+   PS1 address"), and a PS1 run can't poke or press.
 2. **Attract demos on the PC:** launch the game with `gs-game`, send no input, and sample the
    daemon's state and position while the demos play. SM64's demos alone covered seven courses.
    Packs report a demo as `menu` or `cutscene` with no position, so read the same addresses
@@ -340,7 +354,7 @@ Script the route per game as inputs plus checks, such as "Start until game state
   boot load, before the file is entered), enter the file, and compare your count with the one
   the game computes from them (SM64's `numStars`, shown on the HUD). Two traps: mupen64plus-next
   answers `READ_CORE_MEMORY` and takes `WRITE_CORE_MEMORY` in host order (little-endian words),
-  so read and write aligned words and swap them (`retroarch-command.ts` does for reads); and in
+  so read and write aligned words and swap them (drive's `n64/core-memory.ts` does for reads); and in
   JavaScript `0x8033bac6 & ~3` is negative, so align with `(a & ~3) >>> 0`. A second Start on
   SM64's file select already enters file A: check the "in a level" pointer is still null before
   writing.
