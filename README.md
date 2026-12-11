@@ -27,7 +27,7 @@ are built from the player's own ROM.
 | Game | Builds | Map & Layers | Camera | Live on Map | Pins & Wayfind | Inventory & Missions | Ref & AI |
 |---|---|---|---|---|---|---|---|
 | [Mario Kart 64](plugin/mario-kart-64/README.md) | `NKTE.0` (live route) | 2D surfaces · single | pan/zoom, 2D rotate | player (heading), rivals/players | items, POIs, notes | items (full)+gear+game icons; missions (main) | ref (3), chips |
-| [Star Fox 64](plugin/star-fox-64/README.md) | `NFXE.0` (live route), `NFXE.1` (unit) | 2D surfaces · per-mode | pan/zoom, 2D rotate | player (heading+room), enemies (dots), NPCs (dots) | items, objectives, POIs, auto-hide, notes | game icons; missions (main+side) | ref (2), chips |
+| [Star Fox 64](plugin/star-fox-64/README.md) | `NFXE.0` (live route), `NFXE.1` (unit) | 2D surfaces · per-mode | pan/zoom, 2D rotate | player (heading+room), enemies (dots), NPCs (dots) | items, objectives, POIs, auto-hide, notes | counters+game icons; missions (main+side) | ref (2), chips |
 | [Paper Mario](plugin/paper-mario-64/README.md) | `NMQE.0` (live route) | 2D surfaces · per-room | pan/zoom, 2D rotate | player (heading+room), enemies (dots), NPCs (dots) | exits, items, notes | items (full)+gear+game icons; missions (main+side+collectibles) | ref (2), chips |
 | [Dr. Mario 64](plugin/dr-mario-64/README.md) | `NN6E.0` (live route) | puzzle (n/a) | — | — | — | counters; no missions | ref (1), chips |
 | [Super Smash Bros.](plugin/smash-bros-64/README.md) | `NALE.0` (live route) | 2D surfaces · per-room | pan/zoom | player (heading+room), enemies (dots), NPCs (dots) | POIs | counters; missions (main+side) | ref (1), chips |

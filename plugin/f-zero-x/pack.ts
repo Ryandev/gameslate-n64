@@ -89,6 +89,8 @@ export const fzxPack: GamePack = {
                 title: 'Pilot',
                 columns: 5,
                 slots: PILOTS.map(p => `pilot_${p.id}`),
+                /* the pilot racing, not a roster: no count, the others not greyed (the core's ITEMS-19) */
+                pick: 'one',
             },
             {
                 kind: 'counters',

@@ -129,7 +129,15 @@ export const mgPack: GamePack = {
                 counters: ['roundStrokes', 'roundToPar', ...HOLE_NUMBERS.map(holeStrokesId)],
                 hideMissing: true,
             },
-            { kind: 'slotGrid', id: 'golfer', title: 'On the tee', columns: 6, slots: GOLFERS.map(g => `golfer_${g.id}`) },
+            /* who's on the tee, not a roster: no count, the others not greyed (the core's ITEMS-19) */
+            {
+                kind: 'slotGrid',
+                id: 'golfer',
+                title: 'On the tee',
+                columns: 6,
+                slots: GOLFERS.map(g => `golfer_${g.id}`),
+                pick: 'one',
+            },
         ],
         missions: [],
         collectibles: [],
