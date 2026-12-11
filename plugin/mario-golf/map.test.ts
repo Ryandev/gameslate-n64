@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { CONSTANTS as C, OFFSETS as O, SYMBOLS as S } from './addresses.js';
 import { FACE_ICON_ASSET, mgExtractor, readCourseHoles } from './assets.js';
 import { COURSES } from './data.js';
-import { readAsset, readHolePoints, UNDRAWN_KIND, type Hole, type HoleTriangle, type Vec3 } from './hole.js';
+import { readAsset, readHolePoints, TERRAIN_CODES, UNDRAWN_KIND, type Hole, type HoleTriangle, type Vec3 } from './hole.js';
 import {
     affineOf,
     codeOutline,
@@ -17,6 +17,7 @@ import {
     loopPath,
     MAIN_GROUND,
     MINI_GOLF_GROUND,
+    TERRAIN_COLOURS,
     windowOf,
     worldOf,
     type Frame,
@@ -95,10 +96,10 @@ describe("Mario Golf's hole maps", () => {
         [C.TERRAIN_CODE_FAIRWAY, [12, 22, 13, 23]],
     ];
     it.each([
-        ['one texel', [[C.TERRAIN_CODE_FAIRWAY, SQUARE]] as Array<[number, Window]>, 'M12 4H8V8H12V4Z'],
+        ['one texel', [[C.TERRAIN_CODE_FAIRWAY, SQUARE]] as Array<[number, Window]>, 'M12 4H8V8H12V4Z', 'M16 0H0V16H16V0ZM8 4H12V8H8V4Z'],
         /* the bottom and left runs, two texels long, are one H and one V */
-        ['an L of three texels', L_SHAPE, 'M12 4H8V8H4V12H12V4Z'],
-    ])('outlines %s with exact corners, a straight run as one command', (_, rects, d) => {
+        ['an L of three texels', L_SHAPE, 'M12 4H8V8H4V12H12V4Z', 'M16 0H0V16H16V0ZM8 4H12V12H4V8H8V4Z'],
+    ])('outlines %s with exact corners, a straight run as one command', (_, rects, d, outOfBounds) => {
         const f = frameOf(MAIN_GROUND, [10, 20, 14, 24]);
         const codes = codeMap(...rects);
         const [loop, ...more] = codeOutline(codes, C.TERRAIN_CODE_FAIRWAY, f.window);
@@ -106,6 +107,8 @@ describe("Mario Golf's hole maps", () => {
         expect(loopPath(f, loop ?? [])).toBe(d);
         const drawing = holeDrawing(f, { codes, triangles: [], tee: texelCentre(MAIN_GROUND, 11, 21), cups: [] });
         expect(drawing.layers.filter(l => l.fill !== OUT_OF_BOUNDS).map(l => [l.fill, l.paths])).toEqual([['#6cc25a', [d]]]);
+        /* MAP-08: out of bounds fills the whole window around the course, under it */
+        expect(drawing.layers[0]).toMatchObject({ fill: OUT_OF_BOUNDS, paths: [outOfBounds] });
     });
 
     it('draws a texel where the game reads it: the middle of the drawn square is texel (11, 21)', () => {
@@ -172,6 +175,11 @@ describe("Mario Golf's hole maps", () => {
         const ring = triangle(C.HOLE_TRIANGLE_KIND_RING, texelCentre(MAIN_GROUND, 10, 10), texelCentre(MAIN_GROUND, 12, 10), texelCentre(MAIN_GROUND, 10, 12));
         expect(windowOf(MAIN_GROUND, [{ ...hole, triangles: [...hole.triangles, dot, ring] }])).toEqual(base);
         expect(() => windowOf(MAIN_GROUND, [])).toThrow(/no ground/);
+    });
+
+    /* MAP-08: with no backdrop, a code the parser accepts but no layer colours would be blank page */
+    it('colours every terrain code the parser accepts, and no other', () => {
+        expect(TERRAIN_COLOURS.map(([code]) => code).sort((x, y) => x - y)).toEqual([...TERRAIN_CODES].sort((x, y) => x - y));
     });
 
     it('draws the terrain, the water (flat and undrawn triangles), and the walls', () => {

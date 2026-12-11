@@ -62,7 +62,7 @@ export interface Hole {
     cups: Vec3[];
 }
 
-const TERRAIN_CODES: ReadonlySet<number> = new Set([
+export const TERRAIN_CODES: ReadonlySet<number> = new Set([
     C.TERRAIN_CODE_FAIRWAY,
     C.TERRAIN_CODE_ROUGH,
     C.TERRAIN_CODE_BUNKER,
