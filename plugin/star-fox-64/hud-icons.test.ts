@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { iconUse } from '../icon-use.js';
 import { HUD_TEXTURES, textureToRgba } from './hud-icons.js';
 import { sf64Pack } from './pack.js';
 
@@ -34,5 +35,11 @@ describe('Star Fox 64 HUD textures', () => {
         const named = [...Object.values(sf64Pack.theme?.tabIcons ?? {}), ...sf64Pack.catalogue.counters.flatMap(c => (c.icon === undefined ? [] : [c.icon]))];
         expect(named.length).toBeGreaterThan(0);
         expect(named.filter(id => !(id in HUD_TEXTURES))).toEqual([]);
+    });
+});
+
+describe('ICONS-06: which picture each tab and counter shows', () => {
+    it("the Arwing, bomb, gold ring and the team's portraits, each where the criterion puts it", () => {
+        expect(iconUse(sf64Pack)).toEqual({"tabs": {"inventory": "arwing", "missions": "fox"}, "counters": {"lives": "arwing", "bombs": "bomb", "goldRings": "gold_ring", "falco": "falco", "slippy": "slippy", "peppy": "peppy"}});
     });
 });

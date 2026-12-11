@@ -105,7 +105,9 @@ const ROM = process.env['MG64_ROM'];
 describe.skipIf(!ROM)("the golfers' faces, from the player's ROM", () => {
     /* the tables are halfwords in the game's code: each copied one occurs there once, in its order */
     it('finds both copied tables in the ROM, once each', () => {
-        const bytes = new Uint8Array(fs.readFileSync(ROM ?? ''));
+        /* in the ROM's own order, as the build reads it: a .v64 or .n64 dump's raw bytes are swapped */
+        const raw = new Uint8Array(fs.readFileSync(ROM ?? ''));
+        const { bytes } = readRom({ name: 'mg.z64', size: raw.length, read: (o, n) => raw.subarray(o, o + n) });
         for (const table of [FIRST_FACE_ASSETS, FIRST_PALETTE_FILES]) {
             const needle = new Uint8Array(table.flatMap(v => [v >> 8, v & 0xff]));
             let found = 0;

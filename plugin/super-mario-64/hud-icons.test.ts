@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { iconUse } from '../icon-use.js';
 import type { Rom } from '../rom.js';
 import { SEGMENT2_ROM_START } from './act-names.js';
 import { buildHudIcons, HUD_ICONS } from './hud-icons.js';
@@ -65,5 +66,11 @@ describe('Super Mario 64 HUD icons', () => {
 
     it('refuses a ROM without segment 2 there', () => {
         expect(() => buildHudIcons({ bytes: new Uint8Array(SEGMENT2_ROM_START + 64) } as Rom)).toThrow(/no MIO0 block/);
+    });
+});
+
+describe('ICONS-01: which picture each tab and counter shows', () => {
+    it("the Power Star, coin and Mario's head, each where the criterion puts it", () => {
+        expect(iconUse(sm64Pack)).toEqual({"tabs": {"missions": "power_star", "inventory": "mario_head"}, "counters": {"lives": "mario_head", "coins": "coin", "stars": "power_star"}});
     });
 });

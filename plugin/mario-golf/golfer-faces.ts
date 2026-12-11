@@ -32,6 +32,7 @@ export function decodeAsset(encoded: Uint8Array): Uint8Array {
     const view = new DataView(encoded.buffer, encoded.byteOffset, encoded.byteLength);
     if (encoded.length < 4) throw new Error('an encoded asset has no header');
     const header = view.getUint32(0);
+    /* as ReadEncodedAsset (src/system/asset.c): byte runs for that method, halfword runs for every other */
     const unit = header >>> 24 === ENCODING_BYTE_RUNS ? 1 : 2;
     const out = new Uint8Array(header & DECODED_SIZE_MASK);
     let at = 4;
@@ -61,11 +62,13 @@ export function decodeAsset(encoded: Uint8Array): Uint8Array {
 
 /** The golfers' faces, each as the icon `golfer_<id>` the pack's golfer slots name. */
 export function buildGolferFaces(rom: Rom): AssetOutput[] {
-    if (FIRST_FACE_ASSETS.length !== GOLFERS.length || FIRST_PALETTE_FILES.length !== GOLFERS.length)
-        throw new Error(`the face tables list ${FIRST_FACE_ASSETS.length} faces for ${GOLFERS.length} golfers`);
     return GOLFERS.map((g, i) => {
-        const texels = decodeAsset(readAsset(rom, (FIRST_FACE_ASSETS[i] ?? 0) + CHARACTER_FACE_IMAGE_OFFSET));
-        const palette = readAsset(rom, FIRST_PALETTE_FILES[i] ?? 0);
+        const face = FIRST_FACE_ASSETS[i];
+        const paletteFile = FIRST_PALETTE_FILES[i];
+        if (face === undefined || paletteFile === undefined)
+            throw new Error(`the face tables list ${FIRST_FACE_ASSETS.length} faces for ${GOLFERS.length} golfers`);
+        const texels = decodeAsset(readAsset(rom, face + CHARACTER_FACE_IMAGE_OFFSET));
+        const palette = readAsset(rom, paletteFile);
         if (texels.length !== FACE_WIDTH * FACE_HEIGHT) throw new Error(`${g.name}'s face is ${texels.length} bytes, not ${FACE_WIDTH} × ${FACE_HEIGHT}`);
         if (palette.length !== PALETTE_BYTES) throw new Error(`${g.name}'s palette is ${palette.length} bytes, not ${PALETTE_BYTES}`);
         return iconOutput(`golfer_${g.id}`, ci8ToRgba(texels, palette), FACE_WIDTH, FACE_HEIGHT);

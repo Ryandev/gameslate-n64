@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { iconUse } from '../icon-use.js';
 import { buildHudIcons, HUD_SPRITES, noteTint, spriteToRgba } from './hud-icons.js';
 import { bkPack } from './pack.js';
 
@@ -107,5 +108,11 @@ describe('Banjo-Kazooie HUD sprites', () => {
         ];
         expect(named.length).toBeGreaterThan(0);
         expect(named.filter(id => !(id in HUD_SPRITES))).toEqual([]);
+    });
+});
+
+describe('ICONS-03: which picture each tab and counter shows', () => {
+    it("the HUD's honeycombs, egg, feathers, Mumbo token, Jinjo, head and note, each where the criterion puts it", () => {
+        expect(iconUse(bkPack)).toEqual({"tabs": {"inventory": "banjo", "missions": "empty_honeycomb"}, "counters": {"notes": "note", "honeycombs": "empty_honeycomb", "mumboTokensFound": "mumbo_token", "levelNotes": "note", "health": "honeycomb", "lives": "banjo", "eggs": "blue_egg", "redFeathers": "red_feather", "goldFeathers": "gold_feather", "jinjos": "jinjo", "mumboTokens": "mumbo_token"}});
     });
 });

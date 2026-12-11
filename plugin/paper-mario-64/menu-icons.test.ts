@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { iconUse } from '../icon-use.js';
 import type { Rom } from '../rom.js';
 import { buildMenuIcons, ICON_BLOCK_END, ICON_BLOCK_START, MENU_ICONS } from './menu-icons.js';
 import { pm64Pack } from './pack.js';
@@ -45,5 +46,11 @@ describe('Paper Mario menu icons', () => {
         ];
         expect(named.length).toBeGreaterThan(0);
         expect(named.filter(id => !(id in MENU_ICONS))).toEqual([]);
+    });
+});
+
+describe('ICONS-02: which picture each tab and counter shows', () => {
+    it('the heart, flower, coin, Star Point, Star Piece, boots and hammer, each where the criterion puts it', () => {
+        expect(iconUse(pm64Pack)).toEqual({"tabs": {"missions": "star_point", "inventory": "hammer"}, "counters": {"hp": "heart", "fp": "flower", "starPoints": "star_point", "coins": "coin", "starPieces": "star_piece", "boots": "boots", "hammer": "hammer"}});
     });
 });

@@ -66,7 +66,8 @@ describe('a Space Station Silicon Valley level map', () => {
         const ground = colour(0, 0);
         const water = colour(6, 7);
         const pit = colour(8, 5);
-        expect(ground).toBeDefined();
+        /* the ground is the top height band's shade, the pit the lowest's */
+        expect([ground, pit]).toEqual(['#828985', '#2e3b33']);
         expect(new Set([ground, water, pit]).size).toBe(3);
         expect(water).toBe('#2f6fa8');
         /* the cells next to them are ground again, or the slope round the pit: the rectangles don't spill */
