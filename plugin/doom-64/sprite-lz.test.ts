@@ -64,9 +64,9 @@ describe('decodeSpriteLz on oracle-checked synthetic streams', () => {
     );
 
     it.each(SPRITE_LZ_CASES.filter(c => c.outcome === 'ok').map(c => [c.name, c] as const))(
-        '%s: decodes',
+        '%s: decodes to the bytes its items spell',
         (_n, c) => {
-            expect(decodeSpriteLz(c.stream, c.size)).toHaveLength(c.size);
+            expect(decodeSpriteLz(c.stream, c.size)).toEqual(expandSpriteLz(c.tokens));
         },
     );
 
@@ -81,7 +81,7 @@ describe('decodeSpriteLz on oracle-checked synthetic streams', () => {
 
 describe('decodeSpriteLz specifics', () => {
     it('reads flag bits least significant first and literals unchanged', () => {
-        /* Flag 0b10: a literal, then a copy of distance 1, length 3, then the end marker. */
+        /* Flag 0b110: a literal (bit 0), a copy of distance 1, length 3 (bit 1), the end marker (bit 2). */
         expect(decodeSpriteLz(Uint8Array.of(0b110, 0x41, 0x00, 0x02, 0x00, 0x00), 4)).toEqual(
             Uint8Array.of(0x41, 0x41, 0x41, 0x41),
         );

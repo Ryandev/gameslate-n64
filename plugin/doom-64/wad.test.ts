@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { pseudoRandomBytes } from './decompress.cases.js';
 import { encodeD64, tokenize } from './decompress.encode.js';
 import { buildWad, roomLevel } from './synthetic-wad.js';
-import { findLump, lumpBytes, mapWad, readWad, romWad } from './wad.js';
+import { findLump, lumpBytes, mapWad, readWad, romWad, spriteLumpBytes } from './wad.js';
+import { packedSpriteLump } from './synthetic-sprite.js';
 
 /* 30000 bytes of our own with repeats, packed by the test encoder: no game data */
 const SYNTHETIC_PLAIN = pseudoRandomBytes(7, 30000, 16);
@@ -32,6 +33,18 @@ describe('a Doom 64 WAD', () => {
     it('reads a plain lump as stored and unpacks a packed one up to the next lump', () => {
         expect(lumpBytes(wad, 0)).toEqual(plain);
         expect(lumpBytes(wad, 1)).toEqual(SYNTHETIC_PLAIN);
+    });
+
+    it("unpacks a sprite lump with the sprites' scheme, up to the next lump", () => {
+        const { plain, ...sprite } = packedSpriteLump('SHOTA0', 0xf801);
+        const end = { name: 'ENDOFWAD', data: new Uint8Array(0) };
+        expect(spriteLumpBytes(readWad(buildWad([sprite, end]), 'test'), 0)).toEqual(plain);
+    });
+
+    it('refuses a sprite lump stored unpacked, or with no lump after it', () => {
+        expect(() => spriteLumpBytes(wad, 0)).toThrow(/isn't packed/);
+        const last = readWad(buildWad([packedSpriteLump('SHOTA0', 0xf801)]), 'test');
+        expect(() => spriteLumpBytes(last, 0)).toThrow(/no next lump/);
     });
 
     it('refuses a packed lump with no lump after it to end it', () => {

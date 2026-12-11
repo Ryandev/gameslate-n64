@@ -44,7 +44,7 @@ const label = (id: string) => {
     return LABELS[id];
 };
 
-const hasSprite = (id: string): id is D64IconId => id in D64_ICON_SPRITES;
+const hasSprite = (id: string): id is D64IconId => Object.hasOwn(D64_ICON_SPRITES, id);
 /* an item with a pickup sprite shows it, built from the player's ROM (assets.ts) */
 const withIcon = (item: CatalogueItem): CatalogueItem => (hasSprite(item.id) ? { ...item, icon: item.id } : item);
 
