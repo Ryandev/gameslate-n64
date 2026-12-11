@@ -1,5 +1,6 @@
 import { deflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { iconUse } from '../icon-use.js';
 import type { AssetTable } from './asset-table.js';
 import { buildHudIcons, HUD_TEXTURES, textureToRgba, TEXTURES_2D, TEXTURES_2D_TABLE } from './hud-icons.js';
 import { dkrPack } from './pack.js';
@@ -97,5 +98,11 @@ describe('Diddy Kong Racing HUD textures', () => {
         ];
         expect(named.length).toBeGreaterThan(0);
         expect(named.filter(id => !(id in HUD_TEXTURES))).toEqual([]);
+    });
+});
+
+describe('ICONS-05: which picture each tab and counter shows', () => {
+    it('the balloons, banana, trophy, key and amulets, each where the criterion puts it', () => {
+        expect(iconUse(dkrPack)).toEqual({"tabs": {"inventory": "banana", "missions": "gold_balloon"}, "counters": {"balloons": "gold_balloon", "worldBalloons": "gold_balloon", "keys": "key", "ttAmulet": "tt_amulet", "wizpigAmulet": "wizpig_amulet", "trophy_dino": "trophy", "trophy_sherbet": "trophy", "trophy_snowflake": "trophy", "trophy_dragon": "trophy", "trophy_future": "trophy", "bananas": "banana"}});
     });
 });

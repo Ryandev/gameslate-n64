@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import type { GamePack } from '@gameslate/sdk';
 import assets from './assets.js';
 import plugin from './live.js';
 
@@ -22,6 +23,10 @@ const REQUIRED_HEADINGS = [
     '## Limitations',
     '## Verification',
 ];
+
+const showsRomPictures = (pack: GamePack) =>
+    pack.theme?.tabIcons !== undefined ||
+    [...pack.catalogue.counters, ...pack.catalogue.items].some(c => c.icon !== undefined);
 
 describe('plugin manifest', () => {
     /* ChimeraOS keeps ROMs in content/<platform> (/usr/libexec/chimera/launcher's CONTENT_DIR);
@@ -93,11 +98,13 @@ describe('plugin manifest', () => {
                 expect(hasMapCap, `${game.id} source declares map_2d`).toBe(true);
             }
 
-            /* SKIN-03: tab icons are always the game's own pictures, built from the ROM, so a pack that
-             * sets them builds icons, and its support block must say so (and only then) */
+            /* SKIN-03: a tab, counter or item icon is always the game's own picture, built from the ROM
+             * (map pins draw the sdk's glyphs, set apart), so a pack naming one builds icons, and its
+             * support block must say so (and only then) */
             const icons = /^\s*icons:\s*(\S+)\s*$/m.exec(fm)?.[1];
             const pack = plugin.packs.find(p => p.id === game.id);
-            expect(icons, `${relPath} icons`).toBe(pack?.theme?.tabIcons === undefined ? 'none' : 'rom');
+            expect(pack, `${game.id} has a pack`).toBeDefined();
+            expect(icons, `${relPath} icons`).toBe(pack && showsRomPictures(pack) ? 'rom' : 'none');
 
             let lastPos = -1;
             for (const heading of REQUIRED_HEADINGS) {

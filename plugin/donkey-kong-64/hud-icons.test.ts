@@ -1,5 +1,6 @@
 import zlib from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { iconUse } from '../icon-use.js';
 import type { AssetSegment } from './asset-table.js';
 import { buildHudIcons, DK64_ICONS } from './hud-icons.js';
 import { dk64Pack } from './pack.js';
@@ -79,5 +80,11 @@ describe('Donkey Kong 64 HUD icons', () => {
         ];
         expect(named.length).toBeGreaterThan(0);
         expect(named.filter(id => !(id in DK64_ICONS))).toEqual([]);
+    });
+});
+
+describe('ICONS-08: which picture each tab and counter shows', () => {
+    it('the melon, banana coin, orange, crystal coconut, film and golden banana, each where the criterion puts it', () => {
+        expect(iconUse(dk64Pack)).toEqual({"tabs": {"inventory": "melon", "missions": "golden_banana"}, "counters": {"melons": "melon", "coins": "banana_coin", "oranges": "orange", "crystals": "crystal_coconut", "film": "film", "goldenBananas": "golden_banana"}});
     });
 });
