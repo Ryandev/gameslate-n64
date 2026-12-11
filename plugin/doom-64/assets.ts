@@ -3,7 +3,9 @@ import type { AssetExtractor } from '@gameslate/sdk/plugin';
 import { readLevel } from './level.js';
 import { levelToLocation } from './map.js';
 import { MAPS, mapId, PLACES } from './places.js';
-import { mapLumpName, mapWad, romWad, type Wad } from './wad.js';
+import { D64_ICON_SPRITES, spriteToRgba } from './sprite.js';
+import { findLump, mapLumpName, mapWad, romWad, spriteLumpBytes, type Wad } from './wad.js';
+import { iconOutput } from '../n64-texture.js';
 import { peekBuildId, readRom } from '../rom.js';
 
 /*
@@ -12,6 +14,17 @@ import { peekBuildId, readRom } from '../rom.js';
  */
 
 export const D64_US = 'NDME.0';
+export const ICON_ASSET = 'icons';
+
+/** The weapon pickups' and keys' sprites, each as the icon of the pack item it stands for. */
+export function buildIcons(wad: Wad): AssetOutput[] {
+    return Object.entries(D64_ICON_SPRITES).map(([id, name]) => {
+        const index = findLump(wad, name);
+        if (index === undefined) throw new Error(`the ROM's WAD has no sprite ${name} for ${id}`);
+        const { width, height, rgba } = spriteToRgba(spriteLumpBytes(wad, index));
+        return iconOutput(id, rgba, width, height);
+    });
+}
 /* Doom 64's game code in any region and revision */
 const D64_CODE = /^NDM.\./;
 
@@ -28,7 +41,13 @@ export function d64Extractor(): AssetExtractor {
         listAssets(inputs): AssetList {
             const ids = inputs.map(f => ({ name: f.name, id: peekBuildId(f) }));
             if (ids.some(f => f.id === D64_US))
-                return { assets: MAPS.map((name, i) => ({ id: mapId(i + 1), label: `${name} map` })), notes: [] };
+                return {
+                    assets: [
+                        ...MAPS.map((name, i) => ({ id: mapId(i + 1), label: `${name} map` })),
+                        { id: ICON_ASSET, label: 'Icons (the weapon pickups and keys)' },
+                    ],
+                    notes: [],
+                };
             const other = ids.find(f => f.id && D64_CODE.test(f.id));
             return {
                 assets: [],
@@ -40,6 +59,7 @@ export function d64Extractor(): AssetExtractor {
             };
         },
         buildAsset(id, inputs): AssetOutput[] {
+            if (id === ICON_ASSET) return buildIcons(wadOf(inputs));
             const map = MAPS.findIndex((_, i) => mapId(i + 1) === id) + 1;
             const name = PLACES.get(id);
             if (map < 1 || !name) throw new Error(`no level ${id}`);

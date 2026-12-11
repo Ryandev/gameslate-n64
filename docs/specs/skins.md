@@ -33,3 +33,6 @@ have icons, and why the others don't, is in the core's `docs/game-skins.md`.
   _(the maintainer, 2026-12-10: the overnight plan's item 3)_
 - **ICONS-11** F-Zero X: the HUD's "1ST" marker heads the Missions tab and no counter: on the Place
   card it would read as a place beside the place actually read. _(UI review, 2026-12-11)_
+- **ICONS-12** Doom 64: every weapon and key slot with a pickup sprite in the game shows it (the
+  fist and pistol have none), and the Items tab shows the shotgun. _(the overnight plan's refill,
+  2026-12-11: Doom 64 had neither icons nor a recorded reason)_

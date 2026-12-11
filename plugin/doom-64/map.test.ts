@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { AssetOutputSchema, evaluate, LocationMetaSchema } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { d64Extractor } from './assets.js';
+import { d64Extractor, ICON_ASSET } from './assets.js';
 import { IWAD_ROM_OFFSET, mapWad, readWad, romWad } from './wad.js';
 import { readLevel, type Level, type Line, type Sector, type Thing } from './level.js';
 import { floorFill, levelLandmarks, levelToLocation, lineGroup, type LineGroup } from './map.js';
@@ -300,8 +300,10 @@ describe('the extractor', () => {
         const extractor = d64Extractor();
         const inputs = [file('doom64.z64', syntheticRom())];
         const assets = extractor.listAssets(inputs, 'files').assets;
-        expect(assets).toHaveLength(32);
+        /* the 32 levels, then the icons (ICONS-12, icons.test.ts) */
+        expect(assets).toHaveLength(33);
         expect(assets[0]).toEqual({ id: 'map-01', label: 'Staging Area map' });
+        expect(assets[32]?.id).toBe(ICON_ASSET);
         const outputs = extractor.buildAsset('map-01', inputs);
         expect(outputs.map(o => [o.kind, o.id])).toEqual([
             ['floorplan', 'map-01'],
@@ -334,8 +336,9 @@ describe.runIf(ROM_PATH)('a Doom 64 US 1.0 ROM', () => {
         const extractor = d64Extractor();
         const inputs = [file('doom64.z64', bytes)];
         const assets = extractor.listAssets(inputs, 'files').assets;
-        expect(assets).toHaveLength(MAPS.length);
-        for (const a of assets)
+        const levels = assets.filter(a => a.id !== ICON_ASSET);
+        expect(levels).toHaveLength(MAPS.length);
+        for (const a of levels)
             for (const output of extractor.buildAsset(a.id, inputs)) expect(AssetOutputSchema.safeParse(output).success, a.id).toBe(true);
     });
 
