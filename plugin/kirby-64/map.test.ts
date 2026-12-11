@@ -145,7 +145,7 @@ describe('Kirby 64 2.5D path unwrapping, room floorplans & live SOA actors', () 
         };
         const spec = K64_STAGE_SPECS.find(s => s.id === 'rock-star-3')!;
         const map = stageToLocation(spec, [room]).location.map as LocationMapConfig;
-        const shardPins = map.layers[0]!.landmarks!.filter(p => p.label.startsWith('Crystal Shard'));
+        const shardPins = map.layers[0]!.landmarks.filter(p => p.label.startsWith('Crystal Shard'));
         expect(shardPins.map(p => [p.id, p.label, p.collectedBy])).toEqual([
             ['shard-1-0', 'Crystal Shard 1', { bit: { set: SHARD_SET, index: 6, mask: 0b001 } }],
             ['shard-3-1', 'Crystal Shard 3', { bit: { set: SHARD_SET, index: 6, mask: 0b100 } }],
@@ -182,7 +182,7 @@ describe('Kirby 64 2.5D path unwrapping, room floorplans & live SOA actors', () 
         };
         const spec = K64_STAGE_SPECS.find(s => s.id === 'rock-star-1')!;
         const map = stageToLocation(spec, [room]).location.map as LocationMapConfig;
-        const pins = map.layers[0]!.landmarks!.filter(p => p.label.startsWith('Crystal Shard'));
+        const pins = map.layers[0]!.landmarks.filter(p => p.label.startsWith('Crystal Shard'));
         expect(pins.map(p => [p.label, p.world, p.collectedBy])).toEqual([
             ['Crystal Shard 2 (beat the enemy waves)', [100, 60, -60], { bit: { set: SHARD_SET, index: 4, mask: 0b010 } }],
             ['Crystal Shard 1 (miniboss)', [50, 20, -20], { bit: { set: SHARD_SET, index: 4, mask: 0b001 } }],

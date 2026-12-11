@@ -101,6 +101,6 @@ export const isAbilityValue = (v: number) => v === 0 || ABILITY_BY_ID.has(v);
 export const abilityLabel = (a: K64Ability) => a.name;
 
 export const ABILITY_DISPLAY: Readonly<Record<string, string>> = Object.fromEntries([
-    ['0', 'None'],
-    ...K64_ABILITIES.map(a => [String(a.id), abilityLabel(a)]),
+    ['0', 'None'] as const,
+    ...K64_ABILITIES.map(a => [String(a.id), abilityLabel(a)] as const),
 ]);

@@ -183,7 +183,7 @@ function shardCounters(shards: readonly number[]): Record<string, number> {
     const perWorld = WORLDS.slice(0, -1).map((world, w) => [
         `shards_${world.id}`,
         perStage.filter((_, i) => STAGES[i]?.world === w).reduce((sum, [, n]) => sum + n, 0),
-    ]);
+    ] as const);
     return {
         ...Object.fromEntries(perStage),
         ...Object.fromEntries(perWorld),

@@ -1,0 +1,14 @@
+{
+  ".": {
+    "errors": 0,
+    "warnings": 0
+  },
+  "plugin": {
+    "errors": 5,
+    "warnings": 7
+  },
+  "tools": {
+    "errors": 1,
+    "warnings": 0
+  }
+}

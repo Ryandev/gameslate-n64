@@ -145,8 +145,7 @@ export function recordsTaken(behaviour: number, param2: number): boolean {
     switch (behaviour) {
         case S.bhvRedCoin:
         case S.bhvHiddenStarTrigger:
-        /* bhv_1up_init deactivates a Bowser 1-up before its key is held: pins.ts adds the key */
-        case S.bhv1Up:
+        case S.bhv1Up: /* bhv_1up_init deactivates a Bowser 1-up before its key is held: pins.ts adds the key */
             return true;
         case S.bhvExclamationBox:
             return TAKEN_BOXES.has(param2);

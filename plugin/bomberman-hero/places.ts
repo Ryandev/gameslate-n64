@@ -20,6 +20,6 @@ export const TITLE_LOCATION = 'title';
 
 /** Every map's location id and its name by number, and the start-up screens'. */
 export const PLACES: Readonly<Record<string, string>> = Object.fromEntries([
-    ...Array.from({ length: MAP_COUNT }, (_, index) => [mapLocationId(index), `Map ${index.toString(HEX).toUpperCase().padStart(2, '0')}`]),
-    [TITLE_LOCATION, 'Start-up screens'],
+    ...Array.from({ length: MAP_COUNT }, (_, index) => [mapLocationId(index), `Map ${index.toString(HEX).toUpperCase().padStart(2, '0')}`] as const),
+    [TITLE_LOCATION, 'Start-up screens'] as const,
 ]);

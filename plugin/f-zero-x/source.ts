@@ -1,7 +1,8 @@
 import type { GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
-import { CLASSES, COURSES, CUPS, MODES, PILOTS, SUPER_MACHINES } from './data.js';
+import { CLASSES, COURSES, CUPS, PILOTS, SUPER_MACHINES } from './data.js';
+import type { MODES } from './data.js';
 import type { Vec3 } from '../topdown.js';
 import { isComplete } from '../leads.js';
 import { loadedRecords, recordCounters, type FzxRecord } from './records.js';

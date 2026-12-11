@@ -1,6 +1,6 @@
 import type { Rom } from '../rom.js';
 import { SIZES, OFFSETS as O, SYMBOLS as S } from './addresses.js';
-import { DIFFICULTIES } from './data.js';
+import type { DIFFICULTIES } from './data.js';
 
 /*
  * A Wave Race 64 course's buoy layouts, read from the player's ROM the way the game loads them

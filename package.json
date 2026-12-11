@@ -6,11 +6,12 @@
   "license": "MIT",
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "lint:caps": "node tools/lint-caps.mjs",
     "test": "vitest run",
     "build": "gameslate-plugin build plugin --out dist/n64 --tested-with 2.3.0",
     "validate": "gameslate-plugin validate dist/n64",
     "support": "gameslate-plugin support plugin --built dist/n64",
-    "check": "yarn typecheck && yarn test && yarn build && yarn validate && yarn support",
+    "check": "yarn typecheck && yarn lint:caps && yarn test && yarn build && yarn validate && yarn support",
     "check-and-commit": "node tools/check-and-commit.mjs",
     "postinstall": "git config core.hooksPath .githooks || true"
   },
@@ -18,9 +19,12 @@
     "@gameslate/sdk": "^0.4.4"
   },
   "devDependencies": {
+    "@eslint/js": "^9",
     "@types/node": "^22.10.0",
     "@vitest/coverage-v8": "2.1.9",
+    "eslint": "^9",
     "typescript": "~5.7.0",
+    "typescript-eslint": "^8",
     "vitest": "~2.1.8",
     "zod": "^3.24.1"
   },

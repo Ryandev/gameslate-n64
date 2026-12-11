@@ -49,9 +49,14 @@ function fromMap(map: ReadonlyMap<number, readonly [string, string]>): Locations
     return out;
 }
 
-function named(places: ReadonlyMap<string, string> | Readonly<Record<string, string>>): Locations {
-    const entries = places instanceof Map ? [...places] : Object.entries(places);
-    return Object.fromEntries(entries.map(([id, name]) => [id, { name }]));
+type Places = ReadonlyMap<string, string> | Readonly<Record<string, string>>;
+
+/* `instanceof Map` alone narrows to Map<any, any> */
+const isPlaceMap = (places: Places): places is ReadonlyMap<string, string> => places instanceof Map;
+
+function named(places: Places): Locations {
+    const entries = isPlaceMap(places) ? [...places] : Object.entries(places);
+    return Object.fromEntries(entries.map(([id, name]) => [id, { name }] as const));
 }
 
 function kirbyLocations(): Locations {

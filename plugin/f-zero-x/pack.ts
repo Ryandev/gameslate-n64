@@ -15,8 +15,8 @@ const cupCourses = (cup: number) => COURSES.slice(cup * RACES_PER_CUP, (cup + 1)
 /* gCupNumDifficultiesCleared keeps only the hardest class won + 1 per cup (common.c), so a step
  * reads "this class or a harder one". The X Cup isn't in it, so it isn't a mission. */
 const CLEARED_DISPLAY = Object.fromEntries([
-    ['0', 'None'],
-    ...CLASSES.map((cls, i) => [String(i + 1), cls.name]),
+    ['0', 'None'] as const,
+    ...CLASSES.map((cls, i) => [String(i + 1), cls.name] as const),
 ]);
 
 const missions = CUPS.map((cup, c) => ({

@@ -313,7 +313,10 @@ describe.skipIf(!romPath)('Quest 64 US ROM item names', () => {
         for (let b = rom[o]; b !== 0xff; b = rom[++o]) {
             if (b === undefined) throw new Error('name runs off the ROM');
             if (b === 0x81) out += String.fromCharCode(A + (rom[++o] ?? 0)).toUpperCase();
-            else if (b === 0x82 && rom[o + 1] === 0x1a) (out += "'", o++);
+            else if (b === 0x82 && rom[o + 1] === 0x1a) {
+                out += "'";
+                o++;
+            }
             else if (b === 0x7f) out += ' ';
             else if (b < 26) out += String.fromCharCode(A + b);
             else throw new Error(`unexpected text byte ${b.toString(16)}`);
