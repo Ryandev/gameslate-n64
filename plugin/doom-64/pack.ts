@@ -100,10 +100,16 @@ function describeLevel(state: GameState): string[] {
     ];
 }
 
+/* the demo's dark brick and torch light */
+const D64_BASE = '#120605';
+const SEEDED_THEME = n64Theme({ base: D64_BASE, accent: '#d98a3a', page: ['#6a5a4e', '#3e3028'] });
+
 export const d64Pack: GamePack = {
-    /* the demo's dark brick and torch light */
     theme: {
-        ...n64Theme({ base: '#120605', accent: '#d98a3a', page: ['#6a5a4e', '#3e3028'] }),
+        /* the bar sits flush on the base, not 3% lighter: the current tab's plate, 13% of this dim
+         * page's top, stood only 1.03:1 off a lifted bar, where the core's SHELL-16 wants 1.08 */
+        ...SEEDED_THEME,
+        colors: { ...SEEDED_THEME.colors, panelBg: D64_BASE },
         tabIcons: { inventory: 'weapon_shotgun' satisfies D64IconId },
     },
     id: GAME_ID,

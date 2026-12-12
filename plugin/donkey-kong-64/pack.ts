@@ -18,6 +18,9 @@ import type { Dk64IconId } from './hud-icons.js';
 
 const LOW_HEALTH = 1;
 
+const DK64_BASE = '#1a0d03';
+const SEEDED_THEME = n64Theme({ base: DK64_BASE, accent: '#f5c518', page: ['#8a5a2a', '#5a3410'] });
+
 const KONG_NAMES: Readonly<Record<string, string>> = {
     [C.CHARACTER_DONKEY]: 'Donkey Kong',
     [C.CHARACTER_DIDDY]: 'Diddy Kong',
@@ -53,7 +56,10 @@ export function kongName(character: number): string {
 export const dk64Pack: GamePack = {
     /* the DK Rap stage's wood; banana yellow */
     theme: {
-        ...n64Theme({ base: '#1a0d03', accent: '#f5c518', page: ['#8a5a2a', '#5a3410'] }),
+        /* the bar sits flush on the base, not 3% lighter: the current tab's plate, 13% of this dim
+         * page's top, stood only 1.04:1 off a lifted bar, where the core's SHELL-16 wants 1.08 */
+        ...SEEDED_THEME,
+        colors: { ...SEEDED_THEME.colors, panelBg: DK64_BASE },
         /* the HUD's own pictures (hud-icons.ts); the app's stand in until the player's assets are built */
         tabIcons: { inventory: 'melon' satisfies Dk64IconId, missions: 'golden_banana' satisfies Dk64IconId },
     },
