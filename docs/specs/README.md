@@ -13,3 +13,4 @@ to these games is here.
 |---|---|
 | `sources.md` | Which folders a map build is offered |
 | `skins.md` | Every game's theme, and the icons read from the player's ROM |
+| `missions.md` | What these games' missions say |

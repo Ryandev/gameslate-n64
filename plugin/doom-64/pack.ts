@@ -126,7 +126,9 @@ export const d64Pack: GamePack = {
         flagSets: [],
         inventoryLayouts: [
             { kind: 'counters', id: 'status', title: 'Status bar', counters: ['health', 'armor', ...AMMO] },
-            { kind: 'slotGrid', id: 'weapons', title: 'Weapons', columns: 5, slots: WEAPONS.map(w => `weapon_${w}`) },
+            /* four columns, which the app draws as wide rounded cards: the weapon pictures are wide
+             * and sat small in round slots (ICONS-14) */
+            { kind: 'slotGrid', id: 'weapons', title: 'Weapons', columns: 4, slots: WEAPONS.map(w => `weapon_${w}`) },
             {
                 kind: 'slotGrid',
                 id: 'keys',

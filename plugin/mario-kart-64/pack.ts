@@ -16,8 +16,9 @@ const items = ITEMS.flatMap(item => (item ? [item] : []));
 const RACE_COURSES = CUPS.flatMap(cup => cup.courses.flatMap(id => COURSES[id] ?? []));
 
 /* Extra (mirror mode) opens with a 150cc gold trophy in every cup (has_unlocked_extra_mode in the
- * decomp). Its cups are listed from the start, with that rule in their detail: hidden until
- * unlocked, a player looking for mirror mode couldn't find it (2026-12-01). */
+ * decomp). Its cups are listed from the start, with that rule as their section's note: hidden
+ * until unlocked, a player looking for mirror mode couldn't find it (2026-12-01). */
+const EXTRA_SECTION = 'Extra (Mirror) Grand Prix';
 const EXTRA_UNLOCK_RULE = 'Mirror mode: unlocks with a gold trophy in every 150cc cup.';
 
 const missions = CLASSES.flatMap(cls =>
@@ -25,8 +26,8 @@ const missions = CLASSES.flatMap(cls =>
         id: `gp_${cls.id}_${cup.id}`,
         title: `${cup.name}, ${cls.name}`,
         group: 'main' as const,
-        section: cls.id === 'extra' ? 'Extra (Mirror) Grand Prix' : `${cls.name} Grand Prix`,
-        detail: [cup.courses.map(courseName).join(', '), ...(cls.id === 'extra' ? [EXTRA_UNLOCK_RULE] : [])].join('. '),
+        section: cls.id === 'extra' ? EXTRA_SECTION : `${cls.name} Grand Prix`,
+        detail: cup.courses.map(courseName).join(', '),
         done: { flag: trophyFlag(cls.id, cup.id, 'gold') },
         steps: TROPHIES.map(trophy => ({
             id: trophy.id,
@@ -100,6 +101,8 @@ export const mk64Pack: GamePack = {
             },
         ],
         missions,
+        /* said once, under the section's title, not on each of its cups (SECTIONS-01) */
+        missionSections: [{ section: EXTRA_SECTION, note: EXTRA_UNLOCK_RULE }],
         collectibles: [],
         reference: [
             {

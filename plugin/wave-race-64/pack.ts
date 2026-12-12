@@ -15,7 +15,6 @@ const missions: CatalogueMission[] = DIFFICULTIES.map(d => ({
     title: `${d.name} Championship`,
     group: 'main',
     section: 'Championship',
-    detail: `Win the Championship on ${d.name}: qualify in every race of the cup to reach the award ceremony.`,
     done: { flag: `won_${d.id}` },
     ask: `How do I win the ${d.name} Championship in Wave Race 64?`,
 }));
@@ -40,6 +39,10 @@ export const wr64Pack: GamePack = {
             { kind: 'slotGrid', id: 'rider', title: 'Rider', columns: 4, slots: RIDERS.map(r => `rider_${r.id}`) },
         ],
         missions,
+        /* true of every difficulty: said once, under the section's title */
+        missionSections: [
+            { section: 'Championship', note: 'Qualify in every race of the cup to reach the award ceremony.' },
+        ],
         collectibles: [],
         reference: [
             {

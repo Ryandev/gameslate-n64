@@ -105,12 +105,16 @@ describe('Mario Kart 64', () => {
     });
 
     it('lists the Extra (mirror) cups from the start, with their unlock rule', () => {
-        /* 2026-12-01: mirror mode (Extra) is listed from the start, its unlock rule in the detail */
+        /* 2026-12-01: mirror mode (Extra) is listed from the start, its unlock rule said with it:
+         * since 2026-12-12 once, as its section's note (SECTIONS-01), not on each cup */
         const extra = mk64Pack.catalogue.missions.find(m => m.id === 'gp_extra_star');
         expect(extra?.availableWhen).toBeUndefined();
         expect(extra?.section).toBe('Extra (Mirror) Grand Prix');
-        expect(extra?.detail).toMatch(/Mirror mode: unlocks with a gold trophy in every 150cc cup/);
-        expect(mk64Pack.catalogue.missions.find(m => m.id === 'gp_150cc_star')?.detail).not.toMatch(/Mirror/);
+        const notes = mk64Pack.catalogue.missionSections ?? [];
+        expect(notes.find(s => s.section === extra?.section)?.note).toMatch(
+            /Mirror mode: unlocks with a gold trophy in every 150cc cup/,
+        );
+        expect(notes.filter(s => /Mirror/.test(s.note)).map(s => s.section)).toEqual(['Extra (Mirror) Grand Prix']);
     });
 
     it.each([

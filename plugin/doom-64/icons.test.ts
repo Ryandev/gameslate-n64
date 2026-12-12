@@ -8,6 +8,18 @@ import { d64Pack } from './pack.js';
 import { D64_ICON_SPRITES } from './sprite.js';
 import { validOutput } from '../valid-output.js';
 
+/* ICONS-14: the core draws a grid of four columns or fewer as wide rounded cards */
+const WIDE_CARD_COLUMNS = 4;
+
+it('ICONS-14: the weapons are four columns of wide cards, as the keys and artifacts are', () => {
+    const grids = d64Pack.catalogue.inventoryLayouts.flatMap(l => (l.kind === 'slotGrid' ? [l] : []));
+    expect(grids.map(g => [g.id, g.columns])).toEqual([
+        ['weapons', 4],
+        ['keys', 3],
+    ]);
+    expect(grids.every(g => g.columns <= WIDE_CARD_COLUMNS)).toBe(true);
+});
+
 /* ICONS-12 */
 describe('ICONS-12: which picture each weapon and key slot shows', () => {
     it('every pickup and key with a sprite shows it, and the Items tab the shotgun', () => {

@@ -40,3 +40,9 @@ have icons, and why the others don't, is in the core's `docs/game-skins.md`.
 - **ICONS-12** Doom 64: every weapon and key slot with a pickup sprite in the game shows it (the
   fist and pistol have none), and the Items tab shows the shotgun. _(the overnight plan's refill,
   2026-12-11: Doom 64 had neither icons nor a recorded reason)_
+- **ICONS-13** F-Zero X: a pilot's portrait shows without the game's thin white frame, everywhere
+  it appears (the tab bar, Items' Pilot grid): in the app the frame read as a white box round the
+  pilot. _(the maintainer, 2026-12-12, design call (p): "cut it off")_
+- **ICONS-14** Doom 64: the weapons on Items sit in four columns, which the app draws as wide
+  rounded cards, as it does the keys and artifacts below: the wide weapon pictures sat small in
+  round slots. _(the maintainer, 2026-12-12, design call (x): "four columns")_

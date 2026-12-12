@@ -24,7 +24,7 @@ const missions = CUPS.map((cup, c) => ({
     title: cup.name,
     group: 'main' as const,
     section: 'Grand Prix',
-    detail: `${cupCourses(c).map(course => course.name).join(', ')}. The save keeps the hardest class won, so winning a harder class ticks the easier ones too.`,
+    detail: `${cupCourses(c).map(course => course.name).join(', ')}.`,
     done: { counter: `cleared_${cup.id}`, gte: CLASSES.length },
     steps: CLASSES.map((cls, i) => ({
         id: cls.id,
@@ -108,6 +108,13 @@ export const fzxPack: GamePack = {
             },
         ],
         missions,
+        /* true of every cup: said once, under the section's title */
+        missionSections: [
+            {
+                section: 'Grand Prix',
+                note: 'The save keeps the hardest class won, so winning a harder class ticks the easier ones too.',
+            },
+        ],
         collectibles: [],
         reference: [
             {

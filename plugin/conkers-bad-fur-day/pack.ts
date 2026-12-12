@@ -31,7 +31,6 @@ const chapterMissions: CatalogueMission[] = CHAPTERS.map(ch => ({
     section: 'Chapters',
     /* the chapter's own level, its first: the war's first scene starts back at the windmill */
     location: getLevel(ch.levels[0]).name,
-    detail: `Done once the Chapters menu lists all ${ch.scenes.length} of its scenes: a scene is listed when Conker reaches it.`,
     done: { all: sceneDone(ch) },
     steps: ch.scenes.map((s, i) => ({ id: `scene-${ch.slug}-${i + 1}`, label: `Scene ${i + 1}: ${getLevel(s.level).name}`, done: taskDone(s.task) })),
 }));
@@ -85,6 +84,13 @@ export const conkerPack: GamePack = {
             { kind: 'counters', id: 'progress', title: 'Save slot', counters: ['chaptersReached', 'scenesReached'], hideMissing: true },
         ],
         missions: chapterMissions,
+        /* true of every chapter: said once, under the section's title; each lists its scenes */
+        missionSections: [
+            {
+                section: 'Chapters',
+                note: 'A chapter is done once the Chapters menu lists all its scenes: a scene is listed when Conker reaches it.',
+            },
+        ],
         collectibles: [],
         reference: [{ id: 'chapters', title: 'Chapters', entries: chapterReference }],
         chips: [

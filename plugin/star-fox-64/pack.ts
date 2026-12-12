@@ -33,7 +33,7 @@ const planetMissions = SAVE_SLOTS.flatMap(slot => [
         title: slot.name,
         group: 'main' as const,
         section: 'Planets',
-        detail: `Medal: ${slot.medalHits} hits with Falco, Slippy and Peppy still flying.`,
+        detail: `Medal: ${slot.medalHits} hits.`,
         done: { flag: planetFlag(slot.id, 'normalMedal') },
         steps: [
             { id: 'clear', label: 'Cleared', done: { flag: planetFlag(slot.id, 'normalClear') } },
@@ -122,6 +122,8 @@ export const sf64Pack: GamePack = {
             { kind: 'counters', id: 'medals', title: 'Medals', counters: ['medals', 'expertMedals'] },
         ],
         missions: [...medalRunMissions, ...planetMissions],
+        /* true of every planet's medal: said once, under the section's title */
+        missionSections: [{ section: 'Planets', note: 'A medal needs its hits with Falco, Slippy and Peppy still flying.' }],
         collectibles: [],
         reference: [
             {
