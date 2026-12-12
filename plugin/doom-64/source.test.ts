@@ -435,7 +435,9 @@ describe('Doom 64', () => {
 
     it('refuses a ring that leaves RAM', () => {
         const c = console64('NDME.0');
-        writeLevelThings(c, 0x00150000);
+        writeLevelThings(c);
+        /* the body's next points below KSEG0: the core reads null there, as the fake does */
+        c.write(BODY_AT + M.next, 4, 0x00150000);
         c.write(A.drawerStatus, 4, 1);
         c.write(A.gameMap, 4, 1);
         c.write(A.player + P.health, 4, 100);

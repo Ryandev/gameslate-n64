@@ -293,7 +293,7 @@ const REV1_DELTA = 0xa190;
 /* writes to the game's globals land 0xA190 higher in US 1.1; the heap (Fox's Player at 0x80200000) doesn't move */
 const HEAP = 0x80200000;
 const asRev1 = (c: ReturnType<typeof console64>): ReturnType<typeof console64> => ({
-    memory: c.memory,
+    ...c,
     write: (guest, size, value) => c.write(guest < HEAP ? guest + REV1_DELTA : guest, size, value),
     writeFloat: (guest, value) => c.writeFloat(guest < HEAP ? guest + REV1_DELTA : guest, value),
 });
