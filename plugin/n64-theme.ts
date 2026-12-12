@@ -5,7 +5,7 @@ import type { PackTheme } from '@gameslate/sdk';
  * in the core): a dark base (the app is dark only), an accent for what is picked, and the two
  * ends of its pages' gradient. Surfaces, borders, muted text, the page's rim and its lettering
  * are worked out here rather than picked per game, so no game can pair two colours that don't
- * read; n64-theme.test.ts holds every game's pairs to 4.5:1.
+ * read; theme.test.ts holds every game to the sdk's rules (4.5:1 text among them).
  */
 export interface N64ThemeSeed {
     /** the page behind everything: a dark colour from the game's own screens */

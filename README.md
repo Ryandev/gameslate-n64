@@ -63,7 +63,7 @@ Every game has its own look in the app: a dark base, an accent for what is picke
 colours of its pages, taken from the game's own screens (its attract demos on the dev machine).
 A game sets only those four seeds (`theme: n64Theme({...})` in its `pack.ts`); `plugin/n64-theme.ts`
 derives the rest, so all 28 stay one design. Red and green are never an accent: in the app they
-mean danger and done. `plugin/n64-theme.test.ts` fails on a game without a theme, or on any text
+mean danger and done. `plugin/theme.test.ts` (the sdk's rules) fails on a game without a theme, on any text
 under 4.5:1 against what it sits on. No game art yet: icons and logos from the ROM come later,
 where a decomp maps them: Super Mario 64 has its HUD's star, coin and head
 (`plugin/super-mario-64/hud-icons.ts`) and Paper Mario its menus' heart, coin, stars and gear
@@ -115,3 +115,15 @@ export N64_ROMS=/path/to/your/roms
 GAMESLATE_PLUGINS_DIR=$PWD/dist node "$GAMESLATE" &
 yarn dlx -p @gameslate/sdk gameslate-plugin verify verify/mk64-gp-start.json
 ```
+
+The variables (and every other machine path the repo's tests and tools read: each game's
+`<GAME>_ROM`, its snapshot folders) are listed in `.env.local.example`; copy it to `.env.local`
+and fill in what you have. `verify/README.md` describes the route files.
+
+## Release
+
+Bump the version in `package.json` and `plugin/manifest.json`, then push a `vX.Y.Z` tag. The release
+workflow runs the whole check, then uploads `n64-X.Y.Z.zip`, its `.sha256` and `manifest.json`.
+Players add the plugin in GameSlate's settings (the cog, "Add plugin") with
+`https://github.com/Ryandev/gameslate-n64/releases/latest/download/manifest.json`, and GameSlate
+checks that URL for updates.
