@@ -1,4 +1,4 @@
-import { n64Theme } from '../n64-theme.js';
+import { mix, n64Theme } from '../n64-theme.js';
 import type { CatalogueItem, GamePack, GameState } from '@gameslate/sdk';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { MAPS, PLACES } from './places.js';
@@ -102,14 +102,20 @@ function describeLevel(state: GameState): string[] {
 
 /* the demo's dark brick and torch light */
 const D64_BASE = '#120605';
-const SEEDED_THEME = n64Theme({ base: D64_BASE, accent: '#d98a3a', page: ['#6a5a4e', '#3e3028'] });
+const D64_PAGE_TOP = '#6a5a4e';
+const SEEDED_THEME = n64Theme({ base: D64_BASE, accent: '#d98a3a', page: [D64_PAGE_TOP, '#3e3028'] });
+/* the weapon and key sprites are dark (icons.test.ts measures them), and were lost on the dark
+ * surface: their slots (and the bar's chip behind the shotgun tab icon) are the page's stone lit
+ * 40% of the way to white, the darkest that keeps a missing item's greyed name at 4.5:1; the names
+ * on them are the base */
+const D64_SLOT_BG = mix(D64_PAGE_TOP, '#ffffff', 0.4);
 
 export const d64Pack: GamePack = {
     theme: {
         /* the bar sits flush on the base, not 3% lighter: the current tab's plate, 13% of this dim
          * page's top, stood only 1.03:1 off a lifted bar, where the core's SHELL-16 wants 1.08 */
         ...SEEDED_THEME,
-        colors: { ...SEEDED_THEME.colors, panelBg: D64_BASE },
+        colors: { ...SEEDED_THEME.colors, panelBg: D64_BASE, slotBg: D64_SLOT_BG, slotInk: D64_BASE },
         tabIcons: { inventory: 'weapon_shotgun' satisfies D64IconId },
     },
     id: GAME_ID,

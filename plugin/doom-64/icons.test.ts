@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { MIN_ICON_CONTRAST, slotIconContrast, type AssetOutput } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { buildIcons, d64Extractor, ICON_ASSET } from './assets.js';
 import { packedSpriteLump } from './synthetic-sprite.js';
@@ -79,6 +80,50 @@ describe('ICONS-12: building the icons from a WAD', () => {
     });
 });
 
+/* the 14 pictures' mean WCAG luminance over their opaque pixels, measured from the US ROM by the
+ * test below: dark gun-metal and keys */
+const D64_ICON_LUMINANCE = 0.022;
+/* the Items tab's icon, the shotgun, the darkest of them */
+const D64_TAB_ICON_LUMINANCE = 0.0058;
+
+/* the mean luminance of every opaque pixel in the pictures */
+function meanIconLuminance(icons: readonly AssetOutput[]): number {
+    const lin = (v: number) => {
+        const s = v / 255;
+        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    };
+    let sum = 0;
+    let count = 0;
+    for (const icon of icons) {
+        if (icon.kind !== 'image') throw new Error(`${icon.id} isn't a picture`);
+        const px = icon.pixels;
+        for (let i = 0; i + 3 < px.length; i += 4) {
+            if ((px[i + 3] ?? 0) < 128) continue;
+            sum += 0.2126 * lin(px[i] ?? 0) + 0.7152 * lin(px[i + 1] ?? 0) + 0.0722 * lin(px[i + 2] ?? 0);
+            count += 1;
+        }
+    }
+    return sum / count;
+}
+
+/* THEME-08 (the core): the maintainer, 2026-12-12: "the iconography is dark against a dark theme.
+ * Lighter tiles to show the icons over it would work better". On the theme's surface they stood
+ * 1.13:1 */
+it('THEME-08: the weapons and keys stand at 3:1 or better off their slots', () => {
+    expect(slotIconContrast(d64Pack.theme ?? {}, D64_ICON_LUMINANCE)).toBeGreaterThanOrEqual(
+        MIN_ICON_CONTRAST,
+    );
+});
+
+/* THEME-08: the bar puts the game's own tab icons on a chip of the slots' colour (the maintainer,
+ * 2026-12-12: the dark shotgun was lost on the dark bar) */
+it('THEME-08: the Items tab icon stands at 3:1 or better off its chip in the bar', () => {
+    expect(d64Pack.theme?.tabIcons?.inventory).toBe('weapon_shotgun');
+    expect(slotIconContrast(d64Pack.theme ?? {}, D64_TAB_ICON_LUMINANCE)).toBeGreaterThanOrEqual(
+        MIN_ICON_CONTRAST,
+    );
+});
+
 const ROM_PATH = process.env.D64_ROM;
 
 describe.runIf(ROM_PATH)("ICONS-12: the pickups' and keys' icons, from the player's ROM", () => {
@@ -96,6 +141,12 @@ describe.runIf(ROM_PATH)("ICONS-12: the pickups' and keys' icons, from the playe
         expect(out.filter(o => !validOutput(o)).map(o => o.id)).toEqual([]);
         expect(new Set(out.map(o => (o.kind === 'image' ? o.pixels.join() : ''))).size).toBe(
             out.length,
+        );
+        /* the figure the slots' test pins */
+        expect(meanIconLuminance(out)).toBeCloseTo(D64_ICON_LUMINANCE, 3);
+        expect(meanIconLuminance(out.filter(o => o.id === 'weapon_shotgun'))).toBeCloseTo(
+            D64_TAB_ICON_LUMINANCE,
+            3,
         );
     });
 });
