@@ -1,13 +1,17 @@
-node_modules/
+# no trailing slash: a linked node_modules is a file to git
+node_modules
 dist/
-.env
-.env.*
-verify/*.png
-.pnp.*
-.yarn/install-state.gz
 coverage/
 # yarn build --release release: the zip and published manifest the release workflow uploads
 release/
-
-# guides, sources and drafts: never committed (data-licensing.md)
+# this machine's paths and secrets (.env.local); the example lists the variables, values made up
+.env
+.env.*
+!.env.local.example
+# Yarn's generated install files (Plug'n'Play)
+.pnp.*
+.yarn/install-state.gz
+# frames from gameslate-plugin verify: game-derived, keep them local
+verify/*.png
+# guides and saves read for fact-checking, and drafts built from them: local only (data-licensing.md)
 private/

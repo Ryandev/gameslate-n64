@@ -7,11 +7,12 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: corepack enable
+      # the committed yarn.lock, as checked in: a dependency that moved fails here, not later
       - run: yarn install --immutable
-      # `yarn run`: under Yarn 1, plain `yarn check` is a built-in lockfile check that runs no tests
+      # `yarn run`: under Yarn 1 (no packageManager pin) `yarn check` is a lockfile check that runs no tests
       - run: yarn run check
