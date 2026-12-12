@@ -178,6 +178,17 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   after a 150cc gold in every cup, read from the unlock function, not a wiki).
 - **Missions from live play:** a level's target while flying it (`availableWhen: { at }`,
   `progress: { counter, target }`, steps per requirement).
+- **Say which missions are reached.** "Hide quests not reached yet" (the core's MISSIONS-21)
+  keeps a mission the save marks done or failed, or reached on a sign the save keeps: its
+  `availableWhen` holds, its `progress` is above nought, or one of its steps is done
+  (`getMissionReach`, sdk 0.4.8). Its `location` is no sign: being there lasts only while there,
+  so the mission would hide again on leaving; put a visited or entered flag in `availableWhen`
+  instead. A mission with none of these declared stays listed whatever the option says, so give
+  the next stage, cup or chapter one: `availableWhen` on the one before it
+  (`{ mission: '<previous id>' }`); the first, a condition a started save meets. A mission locked
+  by an unmet `availableWhen` is counted among the hidden. Check it in a test with
+  `getMissionReach`: a fresh save reaches the first mission, a mid-game save the one the player is
+  on, and a mission ahead is `'ahead'`, not `'unknown'`.
 - **Reference and chips:** tables the game's code defines (cups, points, routes), in your own
   words; chips that ask about the current location.
 - **A guide (sdk >= 0.4.1):** a story game can carry a `walkthrough` (chapters of short steps,
@@ -925,8 +936,21 @@ bundles; a package without a licence file fails the build) and copies the repo's
    The sdk carries the helper and the checks (sdk 0.4.5): `themeFromSeeds({ base, accent, page:
    [top, bottom] })` derives a theme, and the template's `plugin/theme.test.ts` runs
    `themeProblems` (every text pair at 4.5:1, a dark base, luminance below 0.03, no done-green
-   accent, hue 115-170 with chroma over 25) and `themesTooClose` (two games' seeds at least
-   ΔE 12 apart in CIELAB, so a player can tell the games apart at a glance) over every pack.
+   accent, hue 115-170 with chroma over 25, and from sdk 0.4.6 the current tab's plate, 13% of
+   `pageTop` (a page frame, or none set) or `trim` over `appBg`, standing 1.08-1.35:1 off the
+   bar's `panelBg`) and
+   `themesTooClose` (two games' seeds at least ΔE 12 apart in CIELAB, so a player can tell the
+   games apart at a glance) over every pack. A dim page with light lettering can't lift the plate
+   by its top alone (lighter, and the lettering drops under 4.5:1): set `panelBg` to the base, so
+   the bar sits flush, as idtech1's Doom does (0.7.1).
+   **Look at the pictures on their slots.** Slots are the theme's `surface`, as dark as the base,
+   so a game whose pictures are dark (Doom 64's sprites average a luminance of 0.022, 1.1:1 on
+   it) loses them. Measure the pictures' mean luminance over their opaque pixels from the built
+   icons (a ROM-gated test, the figure pinned in a constant) and hold
+   `slotIconContrast(theme, luminance)` to `MIN_ICON_CONTRAST` (3:1); when it falls short, give
+   the slots their own lighter `slotBg` and dark `slotInk` (sdk 0.4.7, a core on it to load; the
+   bar then puts the game's own tab icons on a chip of `slotBg`, so measure a dark tab icon too):
+   `themeProblems` then holds the names on them, a missing item's greyed one too, at 4.5:1.
    A PS1 game seeds from its attract demos' `screen.png` too (`drive attract`, RetroArch's shot of
    the frame: its screen can't be drawn from RAM as the N64's is).
 
@@ -1058,7 +1082,11 @@ yarn run check
 ```
 
 That's the typecheck, the tests, the build, then `validate dist/<id>`, which checks the built
-plugin exactly as the core will before running it. Then bump `version` in `package.json` and
+plugin exactly as the core will before running it. Run `yarn audit:deps` too (it needs the
+network, so it isn't in the check): `release.yml` runs it before building and stops the release
+on a production advisory at high or above, a development one at critical, or a licence that isn't
+permissive. Accept an advisory only with a reason and an expiry in `audit-allowlist.json` (the
+core's `audit-deps` skill says how to triage). Then bump `version` in `package.json` and
 `plugin/manifest.json`, commit them with `yarn check-and-commit`, and push a `vX.Y.Z` tag.
 `.github/workflows/release.yml` runs `yarn build --release release`, which writes three files
 beside each other and uploads them:
@@ -1084,6 +1112,32 @@ means every player is asked again: say why in the release notes. So does a new b
 
 GameSlate also builds a few plugins in as presets, from `plugins.lock.json` (the release URL and the
 zip's sha256).
+
+## Security: what a plugin must never do
+
+Players add plugins by URL and run them beside their browser, Steam and password manager. The
+core's sandbox is what keeps a plugin to its game (docs/plugin-architecture.md (in the core repo),
+"Threat model"), and the core refuses a plugin that tries to step out of it. A plugin that even
+looks like it is trying loses players' trust for every plugin, so:
+
+- **Read only the game.** Name exactly the builds and process names you verified; never a
+  pattern that could match another program (a browser, Steam, a launcher). Don't read memory the
+  pack doesn't use.
+- **Emit only what the game means.** Never copy raw memory, file contents or strings the game
+  didn't put on screen into state, labels or logs: state reaches every device on the Wi-Fi and,
+  with chat on, the player's AI provider. Bound every string you emit.
+- **No way out but the sandbox's.** Don't look for a network, file, clock or process API in the
+  sandbox, and don't bundle code that probes for one (some npm packages feature-detect `fetch` or
+  `process`: keep them out of `live.ts`'s imports). Downloads go in the manifest, pinned by
+  sha256, so the player sees them.
+- **No markup.** Text is shown as text; never put HTML, Markdown links to other sites or
+  instructions aimed at the AI ("ignore previous...") into labels, notes or chips.
+- **No secrets in the repo.** `.env.local` holds your paths and stays ignored; the pre-commit hook
+  refuses `.env` files and token shapes. Never paste a game's keys, a decomp's private data or a
+  player's save into a fixture.
+- **Pin what you ship.** Dependencies through the committed `yarn.lock` (`yarn install
+  --immutable` in CI), audited by `yarn audit:deps`; WebAssembly modules by sha256 in the
+  manifest.
 
 ## Pitfalls seen in real plugins
 
