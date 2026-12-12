@@ -275,6 +275,10 @@ where the code came from. Derived from it:
 - `plugin/banjo-kazooie/collectibles.ts`: where a score id's save bit sits, as `jiggyscore`,
   `honeycombscore` and `mumboscore` index it (`src/core2/jiggyscore.c`,
   `src/core2/honeycombscore.c`, `src/core2/mumboscore.c`).
+- `plugin/banjo-kazooie/hud-icons.ts`: the asset ids of the HUD's pictures as the HUD draws them
+  (`src/core2/fx/`: `healthscore.c`, `honeycarrierscore.c`, `common2score.c`, `jinjoscore.c`,
+  `lifescore.c`), and the note's tint as its code sets it; the pictures are decoded from the
+  player's ROM, never committed.
 
 ## Unstripped/decomp_dk64
 
@@ -446,6 +450,11 @@ where the code came from. Derived from it:
   `mtxf_rotate_zxy_and_translate`, `obj_apply_scale_to_matrix`) and the sine table's values
   (`include/trig_tables.inc.c`).
 - `plugin/super-mario-64/levels.ts`: each level's course, from `levels/level_defines.h`.
+- `plugin/super-mario-64/hud-icons.ts`: where the HUD's coin, Mario's head and star glyphs sit in
+  segment 2 (`assets.json`, `bin/segment2.c`), decoded from the player's ROM, never committed.
+- `plugin/super-mario-64/star-homes.ts`: where a star giver's code sets the star's spawn position
+  (each call's function and offset, from the decomp's build), read from the player's ROM; the
+  positions themselves are never committed.
 - `plugin/super-mario-64/pins.ts`: which behaviours an area places that a player hunts, the
   star index as `interact_star_or_key` and `exclamation_box_spawn_contents` give it
   (`sExclamationBoxContents`), the star doors' star counts (`interact_door`), and the act masks
