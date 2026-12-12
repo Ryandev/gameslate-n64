@@ -481,9 +481,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@gameslate/sdk@npm:^0.4.7":
-  version: 0.4.7
-  resolution: "@gameslate/sdk@npm:0.4.7"
+"@gameslate/sdk@npm:^0.4.8":
+  version: 0.4.8
+  resolution: "@gameslate/sdk@npm:0.4.8"
   dependencies:
     "@jitl/quickjs-wasmfile-release-sync": "npm:0.31.0"
     esbuild: "npm:^0.24.0"
@@ -492,7 +492,7 @@ __metadata:
     zod: "npm:^3.24.1"
   bin:
     gameslate-plugin: ./bin/gameslate-plugin.mjs
-  checksum: 10c0/4bb77b2597b66a209628e8c894fb7fb8fac37d6ad88763240eb84396465490f0b47307802210e1b742beb159dd202ef2123ddec16c200deef7b2ba204ddb44c7
+  checksum: 10c0/45f08c10e8f151e1238773077272f3d96989406c2ae80c8110eb1491a2a7877b6c6deaaabafb558a19db34f84c2a2474cbffd66531b2b7011b9aabaf7a83de4d
   languageName: node
   linkType: hard
 
@@ -1782,7 +1782,7 @@ __metadata:
   resolution: "gameslate-n64@workspace:."
   dependencies:
     "@eslint/js": "npm:^9"
-    "@gameslate/sdk": "npm:^0.4.7"
+    "@gameslate/sdk": "npm:^0.4.8"
     "@types/node": "npm:^22.10.0"
     "@vitest/coverage-v8": "npm:2.1.9"
     eslint: "npm:^9"
