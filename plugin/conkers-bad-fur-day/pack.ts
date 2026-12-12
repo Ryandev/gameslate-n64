@@ -31,6 +31,7 @@ const chapterMissions: CatalogueMission[] = CHAPTERS.map(ch => ({
     section: 'Chapters',
     /* the chapter's own level, its first: the war's first scene starts back at the windmill */
     location: getLevel(ch.levels[0]).name,
+    detail: `${ch.scenes.length} scenes.`,
     done: { all: sceneDone(ch) },
     steps: ch.scenes.map((s, i) => ({ id: `scene-${ch.slug}-${i + 1}`, label: `Scene ${i + 1}: ${getLevel(s.level).name}`, done: taskDone(s.task) })),
 }));

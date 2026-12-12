@@ -8,16 +8,14 @@ import { d64Pack } from './pack.js';
 import { D64_ICON_SPRITES } from './sprite.js';
 import { validOutput } from '../valid-output.js';
 
-/* ICONS-14: the core draws a grid of four columns or fewer as wide rounded cards */
-const WIDE_CARD_COLUMNS = 4;
-
+/* ICONS-14: the core's own check owns how a grid of this width is drawn (wide cards); this
+ * holds only the widths the pack asks for */
 it('ICONS-14: the weapons are four columns of wide cards, as the keys and artifacts are', () => {
     const grids = d64Pack.catalogue.inventoryLayouts.flatMap(l => (l.kind === 'slotGrid' ? [l] : []));
     expect(grids.map(g => [g.id, g.columns])).toEqual([
         ['weapons', 4],
         ['keys', 3],
     ]);
-    expect(grids.every(g => g.columns <= WIDE_CARD_COLUMNS)).toBe(true);
 });
 
 /* ICONS-12 */

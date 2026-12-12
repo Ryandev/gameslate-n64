@@ -30,11 +30,15 @@ describe('SECTIONS-01: a sentence shared by a whole section is said once', () =>
     it.each([
         ['f-zero-x', 'Grand Prix', /hardest class won/],
         ['star-fox-64', 'Planets', /Falco, Slippy and Peppy still flying/],
-        ['conkers-bad-fur-day', 'Chapters', /Chapters menu lists all its scenes/],
+        ['conkers-bad-fur-day', 'Chapters', /Chapters menu lists all/],
         ['wave-race-64', 'Championship', /qualify in every race/i],
         ['mario-kart-64', 'Extra (Mirror) Grand Prix', /gold trophy in every 150cc cup/],
-    ])('%s says it under "%s"', (gameId, section, note) => {
-        const sections = plugin.packs.find(p => p.id === gameId)?.catalogue.missionSections ?? [];
-        expect(sections.find(s => s.section === section)?.note).toMatch(note);
+    ])('%s says it under "%s", and no mission there says it again', (gameId, section, note) => {
+        const catalogue = plugin.packs.find(p => p.id === gameId)?.catalogue;
+        expect(catalogue?.missionSections?.find(s => s.section === section)?.note).toMatch(note);
+        /* a detail that varies by mission (hit counts, scene counts) slips past the repeat test */
+        const inSection = catalogue?.missions.filter(m => m.section === section) ?? [];
+        expect(inSection.length).toBeGreaterThan(1);
+        expect(inSection.filter(m => note.test(m.detail ?? '')).map(m => m.id)).toEqual([]);
     });
 });
