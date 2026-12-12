@@ -1,7 +1,7 @@
 {
   "id": "n64",
   "name": "N64 (emulator)",
-  "version": "0.156.0",
+  "version": "0.157.0",
   "sdkApi": 4,
   "games": [
     {
