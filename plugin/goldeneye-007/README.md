@@ -54,7 +54,7 @@ panels:
 
 ## Builds & Asset Extraction
 
-- **Supported Build (`NGEE.0`)**: US N64 ROM (`sha1 abe01e4a…`), built byte-identically by `n64decomp/007` (`tools/ge-addresses.json`, `struct player` `0x2A80`, `saves` verified by the game's own checksum).
+- **Supported Build (`NGEE.0`)**: US N64 ROM (`sha1 abe01e4aeb033b6c0836819f549c791b26cfde83`, from `gameslate drive sha1` on the local ROM, 2026-12-13), built byte-identically by `n64decomp/007` (`tools/ge-addresses.json`, `struct player` `0x2A80`, `saves` verified by the game's own checksum).
 - **Asset Extraction (`gameslate extract-assets goldeneye-007`)**: Inflates `0x1172` DEFLATE data (`plugin/inflate.ts`), reads `levelinfotable`, `setup_text_pointers`, and `file_resource_table`, and extracts both walkable stand-tile (`stan`) meshes (`plugin/goldeneye-007/stan.ts`) and stage setup (`Usetup*Z`) landmarks (`plugin/goldeneye-007/setup.ts`) for all 20 solo missions, with each stage's objectives under the watch's own line for them, read from the ROM's text banks (`LnameX_lookuptable`, `plugin/goldeneye-007/lang.ts`) and kept on the player's PC.
 
 ## Map

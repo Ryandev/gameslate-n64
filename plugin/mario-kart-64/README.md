@@ -54,7 +54,7 @@ panels:
 
 ## Builds & Asset Extraction
 
-- **Supported Build (`NKTE.0`)**: US N64 ROM (`sha1 579c48e2…`), matched byte-for-byte by `n64decomp/mk64` (`tools/probe-mk64.c`).
+- **Supported Build (`NKTE.0`)**: US N64 ROM (`sha1 579c48e211ae952530ffc8738709f078d5dd215e`, from `gameslate drive sha1` on the local ROM, 2026-12-13), matched byte-for-byte by `n64decomp/mk64` (`tools/probe-mk64.c`).
 - **Asset Extraction (`gameslate extract-assets mario-kart-64`)**: Unpacks `gCourseTable` MIO0 segments and packed display lists (`displaylist_unpack`) to extract the exact collision mesh (`course_generate_collision_mesh`) for all 20 courses (16 Grand Prix + 4 Battle).
 
 ## Icons

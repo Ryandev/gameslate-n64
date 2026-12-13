@@ -59,7 +59,7 @@ pinned.
 
 ## Builds & Asset Extraction
 
-- **Supported Build (`NDME.0`)**: the US N64 ROM, version 1.0 (`sha1 799a588d…`).
+- **Supported Build (`NDME.0`)**: the US N64 ROM, version 1.0 (`sha1 799a588d73da3fcce8031026a8187da92b91c817`, from `gameslate drive sha1` on the local ROM, 2026-12-13).
   - **Addresses** come from Erick194's DOOM64-RE, the reverse-engineered source for this ROM, which notes each global's address (`gameskill`, `gamemap`, `players[]`, `demoplayback`). The RE is GPL-3.0: only facts come from it (addresses, struct offsets, level names, the four base ammo limits), no code. The `player_t` offsets are `offsetof` on its struct. The ROM's own code agrees: `P_Start` reads `gamemap` and `players[0].cheats` at those addresses and sets `DrawerStatus` (0x8005A470, which the RE leaves unaddressed). The GameShark leads name the low byte of each word (`addresses.ts`).
   - **The level totals and sectors** come from the ROM's code, as the RE's addresses for them read 0 in a level: `P_SpawnMobj` (0x80018A20) adds 1 to `totalkills` (0x80063398) and `totalitems` (0x800633A0), `P_SpawnMapThing` and `P_SpawnSpecials` to `totalsecret` (0x8006339C); `P_SpawnSpecials` walks `numsectors` (0x800A5EE8) sectors of 0x78 bytes from `sectors` (0x800A5E88), flags at +0x40 (the RE's `sector_t`, compiled 32-bit, agrees: sizeof 0x78, flags at 0x40), and `P_PlayerInSpecialSector` (0x80022B1C) clears `MS_SECRET` there as it counts a secret. `end_time` (0x80063394), which `P_Stop` (0x80021D58) sets as each level instance ends, tells one instance from the next.
   - **Version 1.1** (`NDME.1`) moves the player block by +0xB0 (the leads' V1.1 list); it isn't supported yet.

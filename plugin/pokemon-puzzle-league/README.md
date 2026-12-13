@@ -54,7 +54,7 @@ panels:
 
 ## Builds & Asset Extraction
 
-- **Supported Build (`NPNE.0`)**: US N64 ROM (`md5 e722576a…`), the ROM the puzzleleague64 decompilation rebuilds byte for byte.
+- **Supported Build (`NPNE.0`)**: US N64 ROM (`sha1 8173866fc8c7652abd44c48efcab85441c6806a1`, from `gameslate drive sha1` on the local ROM, 2026-12-13; `md5 e722576a…`), the ROM the puzzleleague64 decompilation rebuilds byte for byte.
   - **Addresses** come from its `config/usa/symbol_addrs/symbol_addrs_main.txt`.
   - **Offsets, sizes and constants** come from a clang probe of `the_game.h`, `main_variables.h`, `unknown_structs.h`, `game_status.h` and `dimension.h` (`tools/ppl-addresses.json`), with `expectSizes` pinning `Game` (0xDA28), `tetWell` (0x4430) and `menu_t` (0x10).
   - **The modes** come from `gSelection` (`selection.h`), the mode the round code switches on. Which menu sets which value is read from the menu's game launcher, `func_80017E18_usa`, which the decomp has only as asm (split from the ROM with the decomp's own splat config), and from the menu table `gaMenuData`, which names each menu type's screen. The decomp's `enum_TypeMenu` names in `menu.c` don't match that table (its type 9 is Time Attack's level screen, 37 is the options page, and there is no 4-player menu), so the pack no longer reads `geTypeMenu`.

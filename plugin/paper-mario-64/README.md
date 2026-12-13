@@ -54,7 +54,7 @@ panels:
 
 ## Builds & Asset Extraction
 
-- **Supported Build (`NMQE.0`)**: US N64 ROM (`sha1 3837f44c…`), built byte-identically by `pmret/papermario` (`tools/pm64-addresses.json`, `tools/gen-pm64-items.mjs`).
+- **Supported Build (`NMQE.0`)**: US N64 ROM (`sha1 3837f44cda784b466c9a2d99df70d77c322b97a0`, from `gameslate drive sha1` on the local ROM, 2026-12-13), built byte-identically by `pmret/papermario` (`tools/pm64-addresses.json`, `tools/gen-pm64-items.mjs`).
 - **Asset Extraction (`gameslate extract-assets paper-mario-64`)**: Reads `gAreas` (`0x6E8F0`) and `ASSET_TABLE_FIRST_ENTRY` (`0x1E40020`), decompressing each room's Yay0 `<map>_hit` collision mesh (including all 19 `wMapHitName` overlay overrides) across all 25 playable areas (403 unique rooms).
 
 ## Icons

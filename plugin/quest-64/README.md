@@ -54,7 +54,7 @@ panels:
 
 ## Builds & Asset Extraction
 
-- **Supported Build (`NETE.0`)**: US N64 ROM (`sha1 91b96e93…`), matched by `Rainchus/Quest64-Decomp` (`tools/q64-addresses.json`, `PlayerMainData` `0x4C`).
+- **Supported Build (`NETE.0`)**: US N64 ROM (`sha1 91b96e938c6d91699057fad91d726ee5a23ce33a`, from `gameslate drive sha1` on the local ROM, 2026-12-13), matched by `Rainchus/Quest64-Decomp` (`tools/q64-addresses.json`, `PlayerMainData` `0x4C`).
 - **Asset Extraction (`gameslate extract-assets quest-64`)**: Walks `MapData` (`0x80054F10`), `MapData.unk2C` (`func_8000FCBC`), and `unkSubmapData.unk4`/`unk8` (`func_8000FDE0`) to build collision wall polylines and doorway pins across all 36 maps (258 submaps).
 
 ## Map

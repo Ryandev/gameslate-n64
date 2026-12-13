@@ -54,7 +54,7 @@ panels:
 
 ## Builds & Asset Extraction
 
-- **Supported Build (`NALE.0`)**: US N64 ROM (`sha1 e2929e10…`), matched by `VetriTheRetri/ssb-decomp-re` (`tools/ssb64-addresses.json`, C89 probe verified against symbol table spacing).
+- **Supported Build (`NALE.0`)**: US N64 ROM (`sha1 e2929e10fccc0aa84e5776227e798abc07cedabf`, from `gameslate drive sha1` on the local ROM, 2026-12-13), matched by `VetriTheRetri/ssb-decomp-re` (`tools/ssb64-addresses.json`, C89 probe verified against symbol table spacing).
 - **Asset Extraction**: `plugin/smash-bros-64/assets.ts` builds all 41 `GRKind` stages from the player's US ROM (19 locations: 17 stages, plus Break the Targets and Board the Platforms with a map per fighter). It reads the ROM's `lbreloc` file table (decompressing `vpk0`), `MPGroundData` and `MPGeometryData`, as `src/mp/mpcollision.c` does.
 - **Clean-room decoder** (`vpk0.ts`): a prose spec of the format was written from the decomp's `syDmaDecodeVpk0`, and a separate agent that never saw the source implemented it from that spec. On 2026-12-05 it matched the original routine, run as a black box on the dev machine and never committed, byte for byte on every compressed file the plugin reads from the ROM (the 83 stage files), and agreed with it on fuzzed (corrupted, cut short) input too. Its tests use synthetic streams from a test-only encoder written from the same spec (`vpk0.encode.ts`); no ROM bytes are committed.
 

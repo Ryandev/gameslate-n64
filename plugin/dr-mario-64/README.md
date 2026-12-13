@@ -54,7 +54,7 @@ panels:
 
 ## Builds & Asset Extraction
 
-- **Supported Build (`NN6E.0`)**: US N64 ROM (`md5 1a793636…`), matched by `AngheloAlf/drmario64` (`tools/dm64-addresses.json`, C89 probe verified against `0x3C4` player struct stride).
+- **Supported Build (`NN6E.0`)**: US N64 ROM (`sha1 a130d3622ce40e0158db2da4247101f6e92206fc`, from `gameslate drive sha1` on the local ROM, 2026-12-13; `md5 1a793636…`), matched by `AngheloAlf/drmario64` (`tools/dm64-addresses.json`, C89 probe verified against `0x3C4` player struct stride).
 - **Asset Extraction**: None required — Dr. Mario 64 is a single-screen falling-capsule puzzle game with no spatial world to extract.
 
 ## Map

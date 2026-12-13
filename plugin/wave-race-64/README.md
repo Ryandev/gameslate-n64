@@ -54,7 +54,7 @@ panels:
 
 ## Builds & Asset Extraction
 
-- **Supported Build (`NWRE.1`)**: US Rev 1 N64 ROM (`sha1 508dfc2d…`), built byte-identically by `triage-Wave-Race-64` (`tools/wr64-addresses.json`, `RiderStruct` `0x378`).
+- **Supported Build (`NWRE.1`)**: US Rev 1 N64 ROM (`sha1 508dfc2d4caa42b6f6de5263d0aed5e44ac7966a`, from `gameslate drive sha1` on the local ROM, 2026-12-13), built byte-identically by `triage-Wave-Race-64` (`tools/wr64-addresses.json`, `RiderStruct` `0x378`).
 - **Asset Extraction (`gameslate extract-assets wave-race-64`)**: Reads the course files copied by `D_800DC698` (`0x80306800`) and the Normal / Hard / Expert node & buoy lists selected by `func_80071E70` (`plugin/wave-race-64/course.ts`) across all 9 courses.
 
 ## Map

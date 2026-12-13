@@ -60,7 +60,7 @@ Gold, the knife and the Deck Key, which the replay never showed, were checked in
 
 ## Builds & Asset Extraction
 
-- **Supported Build (`ND4E.0`)**: the US N64 ROM (`sha1 879ead98…`), the one TASVideos 10360S was made on.
+- **Supported Build (`ND4E.0`)**: the US N64 ROM (`sha1 879ead98f197fd05edda867655da5b1ce25aa5b8`, from `gameslate drive sha1` on the local ROM, 2026-12-13), the one TASVideos 10360S was made on.
   - Decomp search (2026-12-07): none for Legacy of Darkness (GitHub and the awesome-game-decompilations list); fliperama86/cvlod_recomp is a static recompilation, not a decomp; Castlevania 64's (k64ret/cv64, no licence) names the shared engine and is used for facts only.
   - **No decompilation** covers this game, so the addresses were found from a TAS replay (the main repo's `.claude/rules/memory-offsets.md`, "addresses found from TAS runs"). `addresses.ts` gives each one's evidence: the frames checked and what the screen showed.
   - **Leads**: the GameShark codes at almarsguides.com (URL in `addresses.ts`), read across the replay's snapshots with `gameslate drive codes`.

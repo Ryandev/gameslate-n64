@@ -54,7 +54,7 @@ panels:
 
 ## Builds & Asset Extraction
 
-- **Supported Build (`NYWE.0`)**: US N64 ROM (`sha1 90631460…`), matched by `harvestwhisperer/hm64-decomp` (`tools/hm64-addresses.json`, `Player` `0x78`, `Entity` `0x6C`, `npcInfo` `0x28`).
+- **Supported Build (`NYWE.0`)**: US N64 ROM (`sha1 90631460f1876a14849df0541d534012b410a34c`, from `gameslate drive sha1` on the local ROM, 2026-12-13), matched by `harvestwhisperer/hm64-decomp` (`tools/hm64-addresses.json`, `Player` `0x78`, `Entity` `0x6C`, `npcInfo` `0x28`).
 - **Asset Extraction (`gameslate extract-assets harvest-moon-64`)**: Decodes `loadMapAddresses` (`0x8002CFD4`) and reads uncompressed `MapGrid`, mesh `yOffset`/`fallbackHeight`, `TerrainQuad` heights, and `gridToLevelInteractionIndex` across all 47 playable locations.
 
 ## Map

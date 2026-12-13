@@ -54,7 +54,7 @@ panels:
 
 ## Builds & Asset Extraction
 
-- **Supported Build (`NYSE.0`)**: US N64 ROM (`sha1 b13072fe…`), built byte-identically by `triage-yoshis-story`; RAM addresses verified against an in-sync 100% TAS replay in BizHawk and cross-checked in disassembly (`plugin/yoshis-story/addresses.ts`).
+- **Supported Build (`NYSE.0`)**: US N64 ROM (`sha1 b13072fef6c6df48c07d8822c01e5bc59036f6da`, from `gameslate drive sha1` on the local ROM, 2026-12-13), built byte-identically by `triage-yoshis-story`; RAM addresses verified against an in-sync 100% TAS replay in BizHawk and cross-checked in disassembly (`plugin/yoshis-story/addresses.ts`).
 - **Asset Extraction (`local_rom`)**: `ysExtractor` (`plugin/yoshis-story/assets.ts`) decompresses `CMPR` LZSS segmented assets (the format `func_8006F560` unpacks) via `D_800A6DD4`, `D_800A78A0`, and `D_800A1090` (`castDB`) across all 24 storybook courses (`p1-1` … `p6-4`, `120` playable area rooms).
 - **Clean-room decoder** (`cmpr.ts`): a prose spec of the format was written from the decomp's `func_8006F560`, and a separate agent that never saw the source implemented it from that spec. On 2026-12-05 it matched the original routine, run as a black box on the dev machine and never committed, byte for byte on every compressed file the plugin reads from the ROM (its 116 files), and agreed with it on fuzzed (corrupted, cut short) input too. Its tests use synthetic streams from a test-only encoder written from the same spec (`cmpr.encode.ts`); no ROM bytes are committed.
 

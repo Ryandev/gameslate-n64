@@ -54,7 +54,7 @@ panels:
 
 ## Builds & Asset Extraction
 
-- **Supported Build (`NDOE.0`)**: US N64 ROM (`sha1 cf806ff2…`), the ROM the Unstripped/decomp_dk64 decompilation rebuilds byte for byte.
+- **Supported Build (`NDOE.0`)**: US N64 ROM (`sha1 cf806ff2603640a748fca5026ded28802f1f4a50`, from `gameslate drive sha1` on the local ROM, 2026-12-13), the ROM the Unstripped/decomp_dk64 decompilation rebuilds byte for byte.
   - **Addresses** come from its `symbol_addrs.us.txt`.
   - **Offsets, sizes, the map ids and the kong ids** come from a clang probe of `common.h` and `actor.h` (`tools/dk64-addresses.json`), with `expectSizes` pinning `Actor` (0x178), `PlayerInventory` (0x306) and `KongInventory` (0x5E).
   - **`MENU_MODE_DEMO`** (3) is declared in `src/global/117190_menu_transition.c`, which the header probe can't reach, so `source.ts` names it with that citation.

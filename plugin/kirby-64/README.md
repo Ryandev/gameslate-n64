@@ -54,7 +54,7 @@ panels:
 
 ## Builds & Asset Extraction
 
-- **Supported Build (`NK4E.0`)**: US N64 ROM (`sha1 6cea2d46…`), built byte-identically by `farisawan-2000/kirby64` (`tools/k64-addresses.json` + SOA track globals cited in `plugin/kirby-64/source.ts`).
+- **Supported Build (`NK4E.0`)**: US N64 ROM (`sha1 6cea2d46b929a3bb347b060a77fccc83526fb855`, from `gameslate drive sha1` on the local ROM, 2026-12-13), built byte-identically by `farisawan-2000/kirby64` (`tools/k64-addresses.json` + SOA track globals cited in `plugin/kirby-64/source.ts`).
 - **Asset Extraction (`local_rom`)**: `k64Extractor` (`plugin/kirby-64/assets.ts`) reads all 29 playable stages and bosses (`174` rooms total) directly from Bank 7's uncompressed `LevelHeader` blocks via `D_800D1F98[9][12]` and `gFileTable[7]`.
 
 ## Map

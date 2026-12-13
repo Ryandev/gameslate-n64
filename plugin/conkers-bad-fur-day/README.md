@@ -54,7 +54,7 @@ panels:
 
 ## Builds & Asset Extraction
 
-- **Supported Build (`NFUE.0`)**: US N64 ROM (`sha1 4cbadd3c…`), the ROM the sholdee/conker-decomp decompilation rebuilds byte for byte.
+- **Supported Build (`NFUE.0`)**: US N64 ROM (`sha1 4cbadd3c4e0729dec46af64ad018050eada4f47a`, from `gameslate drive sha1` on the local ROM, 2026-12-13), the ROM the sholdee/conker-decomp decompilation rebuilds byte for byte.
   - **Addresses** come from its `symbol_addrs.us.txt`.
   - **Offsets, sizes and the 69 level ids** come from a clang probe of its headers with `-DVERSION=VERSION_US` (`tools/conker-addresses.json`). The US `Actor` is 0x32C bytes: it gained `ceilingY` over the debug build.
   - **Level names** are Rare's own (`enum LevelId`, taken from the debug build's level table), written as a player would say them.
