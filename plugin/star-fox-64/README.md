@@ -6,7 +6,7 @@ builds:
     label: US 1.0 N64 ROM (md5 caf9a78d…)
     verification: live_route
   - id: NFXE.1
-    label: US 1.1 N64 ROM (md5 741a94ee…, the decomp's build)
+    label: US 1.1 N64 ROM (sha1 09f0d105…, md5 741a94ee…, the decomp's build)
     verification: unit_only
 map:
   status: done
@@ -58,7 +58,7 @@ panels:
 ## Builds & Asset Extraction
 
 - **Supported Build (`NFXE.0`)**: US 1.0 N64 ROM (`md5 caf9a78d…`), verified from `sonicdcer/sf64` US 1.1 symbols shifted by `-0xA190` (`tools/probe-sf64.c`) and corroborated by `Save_Checksum` live.
-- **Supported Build (`NFXE.1`)**: US 1.1 N64 ROM (`md5 741a94ee…`), the build `sonicdcer/sf64` matches: the same fields at the decomp's own rev1 symbols (`linker_scripts/us/rev1`), a source of its own (`sf64Rev1Source`). Each 1.0 lead plus `0xA190` is checked against its rev1 symbol in `map.test.ts`.
+- **Supported Build (`NFXE.1`)**: US 1.1 N64 ROM (`sha1 09f0d105f476b00efa5303a3ebc42e60a7753b7a`, from `gameslate drive sha1` on a maintainer-supplied ROM, 2026-12-13; its `md5 741a94ee…` matches the decomp's build), the build `sonicdcer/sf64` matches: the same fields at the decomp's own rev1 symbols (`linker_scripts/us/rev1`), a source of its own (`sf64Rev1Source`). Each 1.0 lead plus `0xA190` is checked against its rev1 symbol in `map.test.ts`.
 - **Asset Extraction (`gameslate extract-assets star-fox-64`)**: Reads the ROM DMA table (US 1.0 at `0xD9A90`, US 1.1 at `0xDE480`, from `tools/comptool.py`) and MIO0 blocks (`gLevelObjectInits`, `plugin/star-fox-64/level.ts`) to build every planet's on-rails strip, all-range arena, warp zone, and the Lylat system route chart.
 
 ## Icons
