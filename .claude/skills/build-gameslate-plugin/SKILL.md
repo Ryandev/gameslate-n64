@@ -10,6 +10,20 @@ network, no Node APIs) and gets only what the core hands it: a game's memory (`G
 state (plus `memory.log?.(...)` for session-deduplicated diagnostic lines), and the player's own files (`InputFile`s) for assets. Work through the steps in order. Don't
 skip verification: a wrong address that looks plausible is worse than no address.
 
+## Before every release
+
+1. **Review** everything since the last tag: `/review v<last>..HEAD` (`.claude/commands/review.md`;
+   without slash commands, apply each `.claude/agents/review-*.md` yourself). Fix every high
+   finding: committed game text, traced positions or table values, unknown shown as 0, an
+   untraced address.
+2. **`yarn audit:deps`**, and accept nothing without a reason and an expiry (§8).
+3. **Pins traced**: every `image` build's `sha1` is from `gameslate drive sha1` (or a run's
+   `run.json` `dataTrackSha1`), named in full in the game's README on a line saying so (§4, "Pin
+   the build"; `plugin/pin-provenance.test.ts` checks the line).
+4. **Labels match the evidence**: each build's `verification` is the run the README's
+   `## Verification` names, as `memory-offsets.md` requires for that console (§7); nothing for
+   the PS1 above `attract_only` until its route is decided.
+
 ## 1. Pick the state source
 
 Decide before writing code, and write the decision in the README.
@@ -1894,6 +1908,10 @@ the plugin repos) in the same change as the fix. The next game should not have t
   delta (Star Fox 64: US 1.1 = US 1.0 + 0xA190), and add a test pinning each lead plus the delta
   to the decomp's own symbol. Give the extractor each build's ROM table offset, not one
   hard-coded.
+- **A revision can move level data, not just code.** When a second build's map is built at the
+  other revision's offsets, compare its object lists, list by list, against the first build's,
+  and name every difference in the test: Star Fox 64 US 1.1 moved three of Venom 1's objects,
+  which a "same shift everywhere" check would have drawn in 1.0's places (2026-12-13).
 - **"Racing" is more than one state.** Wave Race 64 runs the race in its race state, then in five
   more after the finish line, a retire or a quit, until the results (0x29-0x2D): reading only the
   named race state dropped the final place as it was decided. Find the function that dispatches
