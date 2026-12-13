@@ -7,7 +7,7 @@ builds:
     verification: live_route
   - id: NFXE.1
     label: US 1.1 N64 ROM (sha1 09f0d105…, md5 741a94ee…, the decomp's build)
-    verification: unit_only
+    verification: attract_only
 map:
   status: done
   assetSource: local_rom
@@ -88,9 +88,13 @@ dump and checked by eye.
 - **Not tracked:** the ring, power-up and checkpoint pins (gold and silver rings, silver stars, laser upgrades, bombs, 1UPs, wing repairs, checkpoints) never show as collected: only the Lylat planets' pins are marked.
 - **Not tracked:** Expert medals on the Lylat chart: a planet's pin is marked collected by its Normal medal only (the Expert medals are tracked as missions).
 - **Can be wrong:** in the on-rails boss chases (Area 6's Gorgon, Andross), Fox flies on past the last placed level object, off the top of the strip.
-- **Can be wrong:** US 1.1 (`NFXE.1`) is unit-tested only: no 1.1 ROM has been run live or through its extractor yet. A different table there fails loud (the DMA table's self-entry and the strict ObjectInit parse).
+- **Can be wrong:** US 1.1 (`NFXE.1`) is checked against its ROM's maps and attract loop only (Verification): nothing in flight (level, Fox's position, the HUD's hits, lives and bombs, wingmen, actors, the save's medals) has been read from a 1.1 ROM in play, since the attract loop has no gameplay demo and the TAS movies here are 1.0's. Those reads are the 1.0 ones at the decomp's rev1 symbols (`map.test.ts`). A different DMA table or object list fails loud (the table's self-entry and the strict ObjectInit parse).
 - **Not supported:** builds other than the US 1.0 (`NFXE.0`) and 1.1 (`NFXE.1`) ROMs.
 
 ## Verification
 
 - Verified live via `verify/sf64-corneria-start.json` and 15 mid-level TAS 7190 frames across Corneria (rails & all-range), Meteo, Katina, Sector X + warp, Sector Z, Area 6, and Venom (`map.test.ts`).
+- **US 1.1 (`NFXE.1`), 2026-12-13, on a maintainer-supplied ROM (sha1 `09f0d105…`), beside the US 1.0 ROM:**
+  - **Maps:** the extractor builds the same 20 assets from both (chart, every level, icons), each schema-valid. Every object list is the same but Venom 1's, where the revision itself moved three objects (ObjectInit ids 1097-1099, zPos1 about 145620 in 1.0 and 144210.5 in 1.1; both lists 1664 long). `map.test.ts` holds both with `SF64_ROM` and `SF64_REV1_ROM` set.
+  - **Attract loop** (`gameslate drive attract`, BizHawk 2.9.1, no input), frames 300-12000 every 300 on each build: the boot logo, the opening cutscene, the title and the ranking, twice round; no gameplay demo. Both builds' screens and reads match at all 40 frames: phase title, no position. `gGameState` at 1.1's own address (`0x80177834`, 1.0's plus `0xA190`) changes with the screen in a second run that snapshots each change: 100-105 (the decomp's boot states) behind "1997 Nintendo presents" at frames 29-150, 1 at 151, 2 (title) from 175, frame for frame as 1.0's at its address; 1.0's address reads 0 in a 1.1 run. `map.test.ts` holds it with `SF64_ATTRACT_SNAPSHOTS` / `SF64_REV1_ATTRACT_SNAPSHOTS` set.
+  - **Not verified on 1.1:** everything read in flight (Limitations).

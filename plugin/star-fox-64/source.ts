@@ -317,4 +317,4 @@ function sf64SourceFor(buildId: string, region: string, delta: number): GamePlug
 }
 
 export const sf64Source = sf64SourceFor(SF64_US_1_0, 'sf64-us-1.0 (leads and decomp; verified live 2026-11-30)', 0);
-export const sf64Rev1Source = sf64SourceFor(SF64_US_1_1, 'sf64-us-1.1 (the decomp\'s own symbols; not yet seen live)', REV1_DELTA);
+export const sf64Rev1Source = sf64SourceFor(SF64_US_1_1, 'sf64-us-1.1 (the decomp\'s own symbols; seen in its attract loop only, 2026-12-13)', REV1_DELTA);

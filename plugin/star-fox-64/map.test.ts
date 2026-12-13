@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { AssetOutputSchema, Bytes, floorplanToSvg, LocationMetaSchema, type GameState } from '@gameslate/sdk';
-import type { GameMemory } from '@gameslate/sdk/plugin';
+import { AssetOutputSchema, floorplanToSvg, LocationMetaSchema, type GameState } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readRom } from '../rom.js';
 import { classifyActors, type RawActor } from './actors.js';
@@ -13,6 +12,7 @@ import { sf64Pack } from './pack.js';
 import { LEVELS } from './data.js';
 import { SF64_LEADS, sf64Rev1Source, sf64Source } from './source.js';
 import { console64 } from '../fake-console.js';
+import { rdramMemory } from '../rdram-memory.js';
 
 /* US 1.0 addresses: rev1 symbols less 0xA190 (plugin/star-fox-64/source.ts) */
 const PLAYER = 0x8016e0f0;
@@ -430,94 +430,148 @@ describe('Fox on the map, read live', () => {
     });
 });
 
-/* An rdram.bin snapshot as the console's memory (big-endian, guest 0x80000000 + offset). */
-function rdramMemory(bytes: Uint8Array): GameMemory {
-    const at = (guest: number) => guest & 0x1fffffff;
-    return {
-        buildId: 'NFXE.0',
-        commandLine: [],
-        moduleBase: 0n,
-        read: (address, n) => {
-            const i = at(Number(address));
-            return i + n <= bytes.length ? new Bytes(bytes.slice(i, i + n)) : null;
-        },
-        isValidRange: (address, n) => at(Number(address)) + n <= bytes.length,
-        resolveSymbol: () => null,
-        refreshMappings: () => {},
-    };
-}
-
 /*
- * Against the player's own ROM and a TAS replay's snapshots, when given: SF64_ROM=<US 1.0 .z64>,
- * SF64_SNAPSHOTS=<a `gameslate drive tas` snapshot folder>. Nothing from either is committed.
- * Every level's map builds from the ROM, and Fox, read from each snapshot taken mid-level by the
- * plugin's own reader, lands on his level's map within reach of the objects it draws.
+ * Against the player's own ROMs and a replay's snapshots, when given: SF64_ROM=<US 1.0 .z64>,
+ * SF64_SNAPSHOTS=<a `gameslate drive tas` or `drive attract` snapshot folder of it>, and for US 1.1
+ * SF64_REV1_ROM and SF64_REV1_SNAPSHOTS. Nothing from any of them is committed. Every level's map
+ * builds from the ROM, and Fox, read from each snapshot taken mid-level by the build's own reader,
+ * lands on his level's map within reach of the objects it draws.
  */
-const ROM_PATH = process.env.SF64_ROM;
-const SNAPSHOTS = process.env.SF64_SNAPSHOTS;
+const ROMS = [
+    { build: 'US 1.0', buildId: 'NFXE.0', romPath: process.env.SF64_ROM, snapshots: process.env.SF64_SNAPSHOTS, source: sf64Source },
+    { build: 'US 1.1', buildId: 'NFXE.1', romPath: process.env.SF64_REV1_ROM, snapshots: process.env.SF64_REV1_SNAPSHOTS, source: sf64Rev1Source },
+] as const;
 /* how near a placed object Fox must be: the game spawns on-rails objects 3000 units ahead */
 const NEAR_OBJECT = 3000;
 
-describe.runIf(ROM_PATH)('a Star Fox 64 US 1.0 ROM', () => {
-    let rom: ReturnType<typeof readRom> | null = null;
-    let bytes = new Uint8Array();
-    beforeAll(() => {
-        bytes = new Uint8Array(fs.readFileSync(ROM_PATH ?? ''));
-        rom = readRom(file('sf64.z64', bytes));
+const romFile = (romPath: string) => file('sf64.z64', new Uint8Array(fs.readFileSync(romPath)));
+
+/* every asset the extractor builds from a ROM, by asset id: its outputs as built */
+function buildAll(romPath: string) {
+    const extractor = sf64Extractor();
+    const rom = romFile(romPath);
+    const assets = extractor.listAssets([rom], 'files').assets;
+    return new Map(assets.map(a => [a.id, extractor.buildAsset(a.id, [rom])]));
+}
+
+for (const { build, buildId, romPath, snapshots, source } of ROMS) {
+    describe.runIf(romPath)(`a Star Fox 64 ${build} ROM`, () => {
+        let rom: ReturnType<typeof readRom> | null = null;
+        beforeAll(() => {
+            rom = readRom(romFile(romPath ?? ''));
+        });
+
+        it('builds the chart, every level and the icons', () => {
+            const built = buildAll(romPath ?? '');
+            /* the chart, every level and the icons */
+            expect(built.size).toBe(2 + Object.keys(LEVEL_MAPS).length);
+            expect([...built.keys()]).toContain(HUD_ICON_ASSET);
+            for (const outputs of built.values())
+                for (const output of outputs) expect([output.id, validOutput(output)]).toEqual([output.id, true]);
+        });
+
+        it.runIf(snapshots)('puts Fox on his level, near what it draws, in every snapshot taken mid-level', () => {
+            const romRead = rom;
+            if (!romRead) throw new Error('no ROM read');
+            const frames = fs.readdirSync(snapshots ?? '').filter(f => fs.existsSync(path.join(snapshots ?? '', f, 'rdram.bin')));
+            const landed: string[] = [];
+            let bossChases = 0;
+            for (const frame of frames) {
+                const ram = new Uint8Array(fs.readFileSync(path.join(snapshots ?? '', frame, 'rdram.bin')));
+                const state = source.createSession(rdramMemory(ram, buildId))?.poll();
+                const pos = state?.position;
+                const facts = state ? LEVEL_MAPS[state.locationId] : undefined;
+                if (!state || !pos || !facts) continue;
+                const layouts = levelLayouts(facts, list => readList(romRead, list));
+                const layout = layouts.find(l => l.mode === pos.roomId);
+                const map = levelToLocation({ id: state.locationId, name: '' }, layouts).location.map;
+                const layer = map?.layers.find(l => l.rooms.includes(pos.roomId ?? -1));
+                if (!layout || !layer || !map) throw new Error(`${frame}: no layer for room ${pos.roomId}`);
+                const label = `${frame} (${state.locationId}, room ${pos.roomId})`;
+                /* An on-rails boss fight keeps the path running past the level's last object (Area 6's
+                 * Gorgon at z -567176, the list ending near -274000): Fox leaves the strip's top, and
+                 * only the boss he's fighting is there to show it. */
+                const end = Math.min(...layout.placed.map(o => o.world[2]));
+                if (layout.bound === undefined && pos.z < end - NEAR_OBJECT) {
+                    expect(state.enemies?.some(e => e.id.startsWith('boss-')), `${label}: past the end without a boss`).toBe(true);
+                    bossChases++;
+                    continue;
+                }
+                const [a, b, tx, c, d, ty] = layer.affine;
+                const [u, v] = [a * pos.x + b * pos.z + tx, c * pos.x + d * pos.z + ty];
+                expect(u, `${label} across`).toBeGreaterThanOrEqual(0);
+                expect(u, `${label} across`).toBeLessThanOrEqual(map.viewBox[0]);
+                expect(v, `${label} down`).toBeGreaterThanOrEqual(0);
+                expect(v, `${label} down`).toBeLessThanOrEqual(map.viewBox[1]);
+                /* on rails, objects line the way every few hundred units; an all-range arena is open */
+                if (layout.bound === undefined) {
+                    const nearest = Math.min(...layout.placed.map(o => Math.hypot(o.world[0] - pos.x, o.world[2] - pos.z)));
+                    expect(nearest, label).toBeLessThan(NEAR_OBJECT);
+                }
+                landed.push(label);
+            }
+            console.log(`${build}: landed on the map: ${landed.join(', ')}; on-rails boss chases past the strip: ${bossChases}`);
+            expect(landed.length).toBeGreaterThan(0);
+        });
+    });
+}
+
+/*
+ * SF64_ATTRACT_SNAPSHOTS / SF64_REV1_ATTRACT_SNAPSHOTS=<a `gameslate drive attract` folder of that ROM,
+ * no input>: the attract loop (boot logo, opening, title, ranking) has no gameplay demo, so every
+ * snapshot reads as the title with no position, and gGameState, at the build's own address, holds
+ * the decomp's boot states (GSTATE_BOOT 100 to GSTATE_SHOW_LOGO 105 behind "Nintendo presents"),
+ * GSTATE_INIT (1) or GSTATE_TITLE (2). On 2026-12-13 both builds read the same at frames 300-12000
+ * (every 300) and at each gGameState change (frames 28/29-175).
+ */
+const ATTRACT_RUNS = [
+    { ...ROMS[0], snapshots: process.env.SF64_ATTRACT_SNAPSHOTS, delta: 0 },
+    { ...ROMS[1], snapshots: process.env.SF64_REV1_ATTRACT_SNAPSHOTS, delta: REV1_DELTA },
+];
+const NOT_PLAYING = [1, 2, 100, 101, 102, 103, 104, 105];
+for (const { build, buildId, snapshots, source, delta } of ATTRACT_RUNS)
+    describe.runIf(snapshots)(`Star Fox 64 ${build}'s attract loop`, () => {
+        it('reads as the title, with Fox nowhere, and gGameState at its own address', () => {
+            const frames = fs.readdirSync(snapshots ?? '').filter(f => fs.existsSync(path.join(snapshots ?? '', f, 'rdram.bin')));
+            expect(frames.length).toBeGreaterThan(0);
+            const gameStates = new Set<number>();
+            for (const frame of frames) {
+                const ram = new Uint8Array(fs.readFileSync(path.join(snapshots ?? '', frame, 'rdram.bin')));
+                const state = source.createSession(rdramMemory(ram, buildId))?.poll();
+                const gameState = new DataView(ram.buffer).getInt32((SF64_LEADS.gameState.guest + delta) & 0x1fffffff);
+                expect([frame, state?.phase, state?.position, NOT_PLAYING.includes(gameState)]).toEqual([frame, 'title', null, true]);
+                gameStates.add(gameState);
+            }
+            expect(gameStates.has(2)).toBe(true);
+        });
     });
 
-    it('builds the chart, every level and the icons', () => {
-        const extractor = sf64Extractor();
-        const assets = extractor.listAssets([file('sf64.z64', bytes)], 'files').assets;
-        /* the chart, every level and the icons */
-        expect(assets).toHaveLength(2 + Object.keys(LEVEL_MAPS).length);
-        expect(assets.map(a => a.id)).toContain(HUD_ICON_ASSET);
-        for (const a of assets)
-            for (const output of extractor.buildAsset(a.id, [file('sf64.z64', bytes)]))
-                expect([output.id, validOutput(output)]).toEqual([output.id, true]);
+/*
+ * US 1.1 is read at rev1's DMA table (0xDE480) but lists the same files in the same order: its maps
+ * are 1.0's, output for output, but for Venom 1, where the revision itself moved three objects
+ * (ObjectInit ids 1097-1099: zPos1 about 145620 in US 1.0, 144210.5 in US 1.1; both lists 1664
+ * long, sorted and terminated). Found on the two ROMs on 2026-12-13.
+ */
+const MOVED_IN_REV1: Readonly<Record<string, readonly number[]>> = { 'venom-1': [1097, 1098, 1099] };
+
+describe.runIf(ROMS.every(r => r.romPath))('Star Fox 64 US 1.1 and US 1.0 ROMs side by side', () => {
+    it('build the same maps, chart and icons, but for the objects the revision moved', () => {
+        const [v10, v11] = ROMS.map(r => buildAll(r.romPath ?? ''));
+        expect([...(v11?.keys() ?? [])]).toEqual([...(v10?.keys() ?? [])]);
+        for (const [id, outputs] of v10 ?? []) if (!MOVED_IN_REV1[id]) expect(v11?.get(id), id).toEqual(outputs);
     });
 
-    it.runIf(SNAPSHOTS)('puts Fox on his level, near what it draws, in every snapshot taken mid-level', () => {
-        const romRead = rom;
-        if (!romRead) throw new Error('no ROM read');
-        const frames = fs.readdirSync(SNAPSHOTS ?? '').filter(f => fs.existsSync(path.join(SNAPSHOTS ?? '', f, 'rdram.bin')));
-        const landed: string[] = [];
-        let bossChases = 0;
-        for (const frame of frames) {
-            const ram = new Uint8Array(fs.readFileSync(path.join(SNAPSHOTS ?? '', frame, 'rdram.bin')));
-            const state = sf64Source.createSession(rdramMemory(ram))?.poll();
-            const pos = state?.position;
-            const facts = state ? LEVEL_MAPS[state.locationId] : undefined;
-            if (!state || !pos || !facts) continue;
-            const layouts = levelLayouts(facts, list => readList(romRead, list));
-            const layout = layouts.find(l => l.mode === pos.roomId);
-            const map = levelToLocation({ id: state.locationId, name: '' }, layouts).location.map;
-            const layer = map?.layers.find(l => l.rooms.includes(pos.roomId ?? -1));
-            if (!layout || !layer || !map) throw new Error(`${frame}: no layer for room ${pos.roomId}`);
-            const label = `${frame} (${state.locationId}, room ${pos.roomId})`;
-            /* An on-rails boss fight keeps the path running past the level's last object (Area 6's
-             * Gorgon at z -567176, the list ending near -274000): Fox leaves the strip's top, and
-             * only the boss he's fighting is there to show it. */
-            const end = Math.min(...layout.placed.map(o => o.world[2]));
-            if (layout.bound === undefined && pos.z < end - NEAR_OBJECT) {
-                expect(state.enemies?.some(e => e.id.startsWith('boss-')), `${label}: past the end without a boss`).toBe(true);
-                bossChases++;
-                continue;
+    it('read the same object lists, but for the objects the revision moved', () => {
+        const [r10, r11] = ROMS.map(r => readRom(romFile(r.romPath ?? '')));
+        if (!r10 || !r11) throw new Error('no ROMs read');
+        for (const [id, facts] of Object.entries(LEVEL_MAPS))
+            for (const list of [facts.onRails, facts.warpZone, facts.allRange?.list]) {
+                if (!list) continue;
+                const [a, b] = [readList(r10, list), readList(r11, list)];
+                expect(b.length, id).toBe(a.length);
+                const inA = new Set(a.map(o => JSON.stringify(o)));
+                const moved = b.filter(o => !inA.has(JSON.stringify(o))).map(o => o.id);
+                expect(moved.sort((x, y) => x - y), id).toEqual(MOVED_IN_REV1[id] ?? []);
             }
-            const [a, b, tx, c, d, ty] = layer.affine;
-            const [u, v] = [a * pos.x + b * pos.z + tx, c * pos.x + d * pos.z + ty];
-            expect(u, `${label} across`).toBeGreaterThanOrEqual(0);
-            expect(u, `${label} across`).toBeLessThanOrEqual(map.viewBox[0]);
-            expect(v, `${label} down`).toBeGreaterThanOrEqual(0);
-            expect(v, `${label} down`).toBeLessThanOrEqual(map.viewBox[1]);
-            /* on rails, objects line the way every few hundred units; an all-range arena is open */
-            if (layout.bound === undefined) {
-                const nearest = Math.min(...layout.placed.map(o => Math.hypot(o.world[0] - pos.x, o.world[2] - pos.z)));
-                expect(nearest, label).toBeLessThan(NEAR_OBJECT);
-            }
-            landed.push(label);
-        }
-        console.log(`landed on the map: ${landed.join(', ')}; on-rails boss chases past the strip: ${bossChases}`);
-        expect(landed.length).toBeGreaterThan(0);
     });
 });
