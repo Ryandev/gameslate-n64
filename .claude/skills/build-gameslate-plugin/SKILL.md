@@ -194,6 +194,20 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
 - The Inventory panel's top row of key and token counts is the catalogue's `counterRow` (sdk
   0.3.36): `count` cells name a counter, `held` cells a condition (a boss key's flag), shown
   Yes / No (sdk 0.3.38; a dash before). Nothing shows there unless the pack declares it.
+- A checklist row tells the player how to get it: give each entry a `where` sentence, its
+  `needItems` (catalogue ids, shown held or not) and, where the player's assets can build one, an
+  `icon` (greyed until collected) (sdk 0.5.14, ITEMS-27/28). A row with none of them reads "No
+  requirement data for this one", which the maintainer called unhelpful (The Wind Waker's
+  figurines, 2026-12-15). Pieces of Heart and other "where is it" sets follow Ocarina of Time:
+  a checklist opened from their counter, each entry with its place, needs and map pin.
+  A row's `pinId` and `collectedBy` come from the same function the map's pin builder uses
+  (gameslate-gamecube's `pin-ids.ts`), and a gated test on the player's files checks each row's
+  pin exists with the same condition and every pin of that kind has a row. Where the files can't
+  say which pin is which (The Wind Waker's two submarines share one stage, and nothing on the
+  disc ties a sea sector to its room), leave both rows unpinned and untracked and name the pins
+  the test expects to stay unmatched, rather than guess a pairing. A quest item's slot (each
+  Triforce Shard) gets an item-guide entry too: `where`, `rows` for the steps (its chart, who
+  reads it) and `needs`, so a tap answers where it is without a trip to Ref (2026-12-15).
 - Show each count once on the Inventory tab. The vitals bar already draws the health and magic
   counters, so a `counters` layout leaves them out; a counter goes in the counter row or a
   layout, not both; and no count card sits over a slot grid of the same things (a "Triforce 3"
@@ -811,6 +825,18 @@ In the sandbox:
     Look at a contact sheet of every candidate on the PC before choosing.
   - A disc's archive names keep their own case (`res/Object/Bk.arc` for the code's "Bk", `AM.arc`):
     match them case-insensitively.
+  - A checklist entry's picture (sdk 0.5.14's `icon`) can be the same renderer with `purpose:
+    'icon'` and the entry's id (The Wind Waker's gallery figurines, `figurine-<n>`). When code
+    loads a model by resource id (`dComIfG_getObjectIDRes`), read the name from the decomp's
+    generated resource headers (`assets/<build>/res/Object/<arc>.h`, the `dRes_ID_` enum): the
+    ids aren't in file order. Read every picture in a contact sheet at full size and at 32 px. The
+    tokens' shoulders-up framing crops a figure with a tall prop (a staff, a pole, a puppet's
+    strings) to the prop alone, so leave those out by name, with why, and pin the names in a test.
+  - Time a batch of renders in the asset sandbox (`AssetSandbox` from `@gameslate/sdk/host`, on
+    the PC), not in vitest: QuickJS ran 134 figurines in 179 s against V8's 6 s, past the 120 s
+    an asset gets, so split them (an asset a hall) and keep the slowest well under. A gated test's
+    "lit" floor that suits creatures fails a subject dark in the game itself (Ganondorf's robes):
+    name those few with a lower floor rather than lowering it for all.
 - **Data licensing:** ship the extractor, never its output. Textures, models and renders are
   built on the player's machine and never committed.
 
