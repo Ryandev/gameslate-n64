@@ -44,6 +44,40 @@ had no network pad, so its presses went nowhere). Instead:
    `shot <label>`), in the headless emulator profiles, never the player's; a PS3 save goes in with
    `gs-game save-import <folder>` (docs/emulator-driving.md (in the core repo), "Headless runs on
    the gaming PC").
+   PS3 lessons (Demon's Souls, 2026-12-14): a shared save is often PFD-encrypted and from another
+   region. Decrypt its data files with the game's secure file id (save editors list it), rename
+   the folder to the pinned disc's title id with the `PARAM.SFO`'s directory name to match, and
+   drop `PARAM.PFD`: RPCS3 keeps saves in plaintext and loads it. `save-import` refuses only
+   while headless RPCS3 itself runs. The sticks are `Stick Up` … `Right Stick Right` in
+   `gs-game press`. To snapshot memory beside the screen,
+   a probe started as the game's parent (gamescope → probe → `gameslate run` → rpcs3) may read it
+   under `ptrace_scope=1`; keep its reads inside the guest's 4 GiB, past which lies RPCS3's own
+   memory (gameslate-ps3 `tools/ps3-headless/`). RPCS3's real process is `AppRun.wrapped`, not
+   the AppImage. A paused emulator can't be screenshotted: read memory just before and just
+   after the shot instead. Wait on a PID, never `pgrep -f '<pattern>'` in a loop: the loop's own
+   command line matches and it never ends (twice on 2026-12-15).
+   GameCube lessons (The Wind Waker, 2026-12-14): a headless game reports to the daemon at
+   `GAMESLATE_SOCK` with the plugins in `GAMESLATE_PLUGINS_DIR`, so launch it (`gs-game headless`)
+   with your scratch daemon's values; launched without them it reports to the PC's daemon, and
+   yours logs only menus. To back a position read, put each screen's read position on the map
+   the plugin built from the player's disc: the pin against the screen and the game's own
+   mini-map, and each stick walk's direction against the heading read at its end
+   (gameslate-gamecube `verify/wind-waker-walk-*.steps`). Note the run, never the numbers.
+   To walk a 3D game to a spot blind (Wind Waker's pot, 2026-12-15), steer with the camera: a
+   held `Stick Up` runs the camera's way in a straight line, and `Right Stick Left 0.43s` at rest
+   turns the camera (and so the next run) by about the same amount each replay (a few degrees apart
+   across runs: aim a leg so that still ends on the target); a sideways push
+   instead curves as the camera swings after Link. Measure each turn and leg from the state's
+   position log, plan the next run's numbers from it, and end a leg by walking into the thing
+   (a pot stops Link, facing it). Plan the route on the room's ground drawn from the player's own
+   files, with the pot and the spawn from the room's actor list.
+   To catch the memory behind a state change you can't time (a stage or place switching as a
+   walk crosses a doorway), have the script that tails your scratch daemon's state log run
+   `gameslate drive ram <pid> <out>` the moment the read value first changes. The dump then holds the
+   bytes the read came from, and the screenshot nearest it shows what the game showed
+   (gameslate-gamecube runs ww46 and ww47, 2026-12-15). Give the watcher the emulator's PID
+   from the run, not a process name: ww45's dumps never happened because its watcher looked
+   for the wrong name.
    To confirm an address rather than only read it, **poke and watch** (the maintainer, 2026-12-08):
    `--poke <frame>:<u8|u16|u32|f32>@0x80xxxxxx=<value>[:hold]` or `--poke-file` on `drive tas` or
    `drive attract` writes the value at that frame (`:hold` until the next poke of the field) and

@@ -140,6 +140,10 @@ README's `## Verification` lists, with its date, on the console's route:
   show (where the row makes attract the route's run, the addresses confirmed on them).
 - `tas_verified`: a TAS replay checked against the screen (every address confirmed on it, or on
   the decomp route).
+- `shared_save`: runs of saves shared online, on a console whose row makes them the route
+  (GameCube, PS3, Dreamcast, Xbox 360). It vouches for the addresses its runs confirm as the row says (three snapshots
+  from at least two saves, one a change the game made itself); the README names each save, where
+  it was found and its sha1. Its presses only load a save and make that change.
 - `live_route`: then a recorded live run of the route (`verify/*.json`). Attract run folders
   (RetroArch's or any other) don't count.
 - `live_played`: played live on the PC.
@@ -147,6 +151,9 @@ README's `## Verification` lists, with its date, on the console's route:
 A game with no TAS movie for its build stays at `attract_only` however many addresses its attract
 runs confirm, until a live run lifts it to `live_route` (decided by the maintainer, 2026-12-13):
 an attract run can't poke or press, so it never reaches what the player does.
+Likewise a game whose runs are shared saves stays at `shared_save` until a live run lifts it to
+`live_route`. Why: until 2026-12-14 no label named shared-save runs, and The Wind Waker's v0.1.0
+borrowed `attract_only` for runs that pressed buttons.
 
 ## Each console's row
 
@@ -230,6 +237,7 @@ Guest addresses are `0x80…` cached, big-endian, 32-bit pointers, in MEM1's 24 
   last-resort rule.
 - **The evidence names** the saves (where each was found and its sha1, kept in the scratchpad or
   `private/`, never committed), the snapshot folders, and the run's image sha1 matching the pin.
+- **The label** these runs earn is `shared_save`.
 
 ### PS3
 
@@ -254,6 +262,53 @@ Guest addresses are 32-bit, big-endian, in RPCS3's guest memory, found by the ga
   PS1's last-resort rule above.
 - **The evidence names** the saves (where each was found and its sha1, kept in the scratchpad or
   `private/`, never committed) and the snapshot folders, and the run's EBOOT sha1 matches the pin.
+- **The label** these runs earn is `shared_save`.
+
+### Dreamcast
+
+Guest addresses are `0x8C…` (P1, cached), little-endian, 32-bit pointers, in main RAM's 16 MiB
+(`packages/sources/src/platforms/dreamcast/`), read in RetroArch's Flycast core.
+**Decided (the maintainer, 2026-12-14): the PS3 and GameCube pattern.**
+
+- **The id** is IP.BIN's product number and version (`T-00001.V1.002`; `.d2` for a game's later
+  disc), and the sha1 pinned beside it is the `.gdi`'s high-density data tracks', one after
+  another.
+- **The best source there is**: a decomp if the game has one (its build compared with the disc's
+  boot file, its probe compiled for SH-4 little-endian), else community leads (RAM maps,
+  RetroAchievements code notes, Action Replay and CodeBreaker codes, a PC port's symbols where they
+  name the same field). All are leads, each confirmed on the screen as below.
+- **Attract demos and shared saves.** An attract run (`gs-game headless`, no input) is a run;
+  so are VMU saves shared online, loaded in a headless-only save folder (never the player's),
+  with presses only to load a save. An address counts when its value matches the game's own
+  screen in three snapshots, from at least two saves or demos, one a change the game made itself.
+  Pokes follow PS1's last-resort rule.
+- **The evidence names** the runs' snapshot folders, the saves (where each was found and its
+  sha1, kept in the scratchpad or `private/`, never committed), and the run's image sha1 matching
+  the pin.
+- **The label** attract runs alone earn is `attract_only`; shared-save runs earn `shared_save`.
+
+### Xbox 360
+
+Guest addresses are 32-bit, big-endian, in Xenia's views of the guest, found by the executable's
+PE image (`packages/sources/src/platforms/xbox360/`), read in Xenia Canary under Proton.
+**Decided (the maintainer, 2026-12-14): the PS3 and GameCube pattern.**
+
+- **The id** is the disc's `default.xex`: its title id and the disc's media id
+  (`53450812.77A0CF1B`), and the sha1 pinned beside it is the whole `.iso`'s. A title update
+  Xenia applies runs other code, so it is refused until that build is pinned.
+- **The best source there is**: no decomp exists; a recompilation's reverse-engineered symbols
+  and headers (Sonic Unleashed: Unleashed Recompiled) and community cheat tables are leads, as
+  are a PC port's symbols where they name the same field. Each is confirmed on the screen as
+  below.
+- **Shared saves and attract demos.** Saves shared online, loaded in the headless Xenia
+  profile's own content folder (never the player's), with presses only to load a save; an
+  attract run (`gs-game headless`, no input) is a run too. An address counts when its value
+  matches the game's own screen in three snapshots, from at least two saves or demos, one a
+  change the game made itself. Pokes follow PS1's last-resort rule.
+- **The evidence names** the runs' snapshot folders, the saves (where each was found and its
+  sha1, kept in the scratchpad or `private/`, never committed), and the run's image sha1
+  matching the pin.
+- **The label** attract runs alone earn is `attract_only`; shared-save runs earn `shared_save`.
 
 ## A new console
 
