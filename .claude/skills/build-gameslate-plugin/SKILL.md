@@ -213,7 +213,8 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   (the golfer on the tee, the pilot racing) is `pick: 'one'` (sdk 0.4.4): no "1/18" count, the
   others drawn plain in full colour rather than greyed as missing, the chosen one marked. Use it
   wherever the slots are a roster, not a collection (the core's ITEMS-19, the maintainer,
-  2026-12-11). A shield or HP gets `role: 'health'`
+  2026-12-11). Items that replace each other in one place of the menu are one
+  `{ chain: [...] }` slot (sdk 0.5.12, ITEMS-23). A shield or HP gets `role: 'health'`
   and `max` naming another counter when its maximum changes (`shieldMax`).
 - **Missions from the save:** one per thing the save records (a cup's trophy per class, a planet's
   medal), with steps for each tier, and `availableWhen` for what the game unlocks later (Extra
@@ -636,7 +637,9 @@ README, in one change. gameslate-ps1 is the worked example.
   submenus, a deployment screen) or a flag stays out with it. Leave the phase at what the backed
   reads say (a load, a cutscene), never at a stale field or a default like `in_stage`.
 - **`inventory` is all or nothing**: emit it only when every group feeding it is tracked, or a
-  `has` reads "not done" for an item never read. Leave it out on loading and title screens too.
+  `has` reads "not done" for an item never read; or emit it with the items of a group still off
+  in `inventoryUnread` (sdk >= 0.5.12), which read unknown. Leave it out on loading and title
+  screens too.
 - **Tests decode with every group on** (a `decodeAll` helper): a test of what a decoder leaves
   out can't fail while the shipped set is empty. One test pins the shipped set and checks an
   untracked value is absent in a shipped poll; a table turns on each group **alone** and checks
@@ -745,7 +748,7 @@ In the sandbox:
   of named values.
 - **Measure the sandbox on the PC, not in vitest.** `GAMESLATE_PLUGINS_DIR=<dist parent>
   GAMESLATE_LOCAL_ASSETS_DIR=<scratch> gameslate extract-assets <game> --input <file>` runs a
-  local build in QuickJS without touching the player's assets (The Wind Waker's 145 textured maps
+  local build in QuickJS without touching the player's assets (The Wind Waker's whole set of textured maps
   took minutes in all, against under a second each in V8).
 - Inputs are named relative to the folder the player picked (`mods/pack.o2r`). The core also hands
   in the game's registry manifest as `registry/manifest.json` when there is one, so renders line up
@@ -775,6 +778,25 @@ In the sandbox:
   setting the baker doesn't evaluate instead of treating it as an add: on the US disc two
   places' materials used comparison stages (Jabun's Cave, Mother and Child Isles), found only by
   a whole-disc run. Run the gated disc test over every listed asset on the PC before landing.
+- **Actor tokens from a game's own models** (OoT's `zelda/tools/token.ts` in
+  gameslate-shipofharkinian, The Wind Waker's `wind-waker/tools/token.ts` in gameslate-gamecube):
+  an image asset with `purpose: 'actor'` and the id the app makes from the pin's label
+  (`actorLabelToSlug` in the core's `packages/web/src/actorSlug.ts`; a plugin copies it and holds
+  the copy to the core's test rows). Draw the bind pose, framed to the model's bounds, lit as
+  the game lights an actor, and read the light from the game's code, not by eye:
+  - TWW's actor palette is Pale's first six bytes (`mActor_C0`, `mActor_K0`), not a background
+    model's. Its toon materials look up a ramp texture by the lit colour (GX_TG_SRTG from
+    GX_TG_COLOR0): that stage's map is no surface's texture, so never pick it as the main one
+    (the whole model came out white), and a token reads the ramp's lit end. TEV colour 3's alpha
+    names the point light's stage (`setLightTevColorType_sub`): cut it and those after when no
+    point light reaches the actor (left in, K1 washed every enemy yellow).
+  - Map only what the decomp's actor code loads: many TWW actor files are unmatched stubs (every
+    Korok, most of Windfall), so their model can't be read off the code. Leave out an actor drawn
+    in parts (a separate head, arms, mask or armour; a boss whose head and hands are one kind), a
+    label for several looks, and a model whose colour an animation sets (white or magenta alone).
+    Look at a contact sheet of every candidate on the PC before choosing.
+  - A disc's archive names keep their own case (`res/Object/Bk.arc` for the code's "Bk", `AM.arc`):
+    match them case-insensitively.
 - **Data licensing:** ship the extractor, never its output. Textures, models and renders are
   built on the player's machine and never committed.
 
@@ -1063,15 +1085,22 @@ bundles; a package without a licence file fails the build) and copies the repo's
    pin the groups that share one: water and forest water are one picture in two files, and a
    wrong read shows as many ids on one picture. Its mean luminance is pinned there, beside the
    ungated contrast test, so a theme change is still checked without the disc.
-   **An item the evidence never showed both ways, in an inventory that ships.** The sdk has no
-   unknown for one id: leave it off the inventory and give its slot a `when` on a flag the
-   decoder never sets (`wind-waker.unread`), so the grid draws it not tracked rather than missing;
-   tie that to the evidence group that would ship it, so turning the group on tracks it. A chain
-   whose later stage is left off (the bow, then the Light Arrows) draws its last read stage, held,
-   not tracked, never as the answer. The AI still reads a left-off id as not held: say so in the
-   README. An upgrade chain whose inventory is unread draws every stage (at the title, and on
-   every stage load, a bottle's eleven): have the decoder set a flag saying it read the inventory
-   and gate each later stage on it; a place check (`not at menus`) missed the loads.
+   **An item the evidence never showed both ways, in an inventory that ships.** List its id in
+   the state's `inventoryUnread` (sdk >= 0.5.12) and leave it out of `inventory`: `{ has }` on it
+   reads unknown and its slot "Not tracked", not missing (an id in both lists is refused). Tie the
+   list to the evidence group that would ship it, so turning the group on tracks it. Before
+   0.5.12 Wind Waker faked this with a slot `when` on a flag the decoder never set
+   (`wind-waker.unread`): don't. The core keeps it out of the grid's count and tells the AI it
+   may be held; an id simply left off reads as not held everywhere.
+   **An upgrade chain** (Picto Box then Deluxe Picto Box, a sword's stages, a wallet's sizes) is
+   one slot, `{ chain: [first, ..., last] }` (sdk >= 0.5.12), counted once: the core draws the
+   latest stage held, the first missing when none is, and the first not tracked while the
+   inventory is unread. A held stage before one in `inventoryUnread` (the bow, then the Light
+   Arrows) is drawn not tracked, never as the answer, and counted held. Don't build it from one `{ id, when }` slot per stage: while
+   the inventory is unread every `when` is unknown and every stage is drawn (a bottle's eleven at
+   the title and on every stage load), which Wind Waker papered over with an "inventory read"
+   flag. A plugin using either requires `@gameslate/sdk` ^0.5.12: an older core refuses a `chain`
+   slot and drops `inventoryUnread`.
    **GameCube textures:** CMPR's middle colours are 5:3 blends (`(5a + 3b) >> 3`), not DXT1's
    thirds; with the ends not in order, index 3 is the midpoint made clear; I4 and I8 take their
    intensity as alpha too (facts as Dolphin decodes them; take no code from it, GPL).
