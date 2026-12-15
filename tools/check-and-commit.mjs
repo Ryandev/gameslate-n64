@@ -61,6 +61,13 @@ export function checkAndCommit({ message, paths }, run, readTree, onDisk) {
     const check = run('yarn', ['run', 'check'], { [COMMIT_PATHS_ENV]: paths.join('\n') });
     if (check !== 0)
         return { committed: false, reason: `yarn run check exited ${check}: nothing committed` };
+    /* a file edited while the check ran would go in unchecked: the core's hook doesn't run the
+     * check again (2026-12-15, 9165325 took an edit made during its check) */
+    if (tree !== undefined && readTree(paths) !== tree)
+        return {
+            committed: false,
+            reason: 'the named files changed during the check: nothing committed',
+        };
     /*
      * New files need adding; a deleted one can't be (git add fails on a removal already staged,
      * 2026-12-07), and `git commit -- <path>` records its removal from HEAD anyway
@@ -99,8 +106,9 @@ export function inheritedRunner(spawn) {
 }
 
 /**
- * The tree `git commit -- <paths>` would make now: HEAD plus the paths as they are on disk,
- * built in a throwaway index so the real one is untouched. Undefined when any step fails.
+ * The tree `git commit -- <paths>` would make now: HEAD (none before the first commit) plus the
+ * paths as they are on disk, built in a throwaway index so the real one is untouched. Undefined
+ * when any step fails.
  */
 export function readCommitTree(paths, spawn) {
     const dir = mkdtempSync(join(tmpdir(), 'check-and-commit-'));
@@ -108,8 +116,11 @@ export function readCommitTree(paths, spawn) {
     const git = args =>
         spawn('git', args, { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', env });
     try {
+        /* a repository's first commit has no HEAD: it starts from the empty tree */
+        const hasHead = exitStatus(git(['rev-parse', '--verify', '-q', 'HEAD'])) === 0;
+        const base = hasHead ? ['HEAD'] : ['--empty'];
         for (const args of [
-            ['read-tree', 'HEAD'],
+            ['read-tree', ...base],
             ['add', '--', ...paths],
         ])
             if (exitStatus(git(args)) !== 0) return undefined;

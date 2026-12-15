@@ -244,6 +244,10 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   - Write a master walkthrough in your own words first, in the repo's git-ignored
     `private/<game>/master.md`, from sources kept beside it in `private/<game>/sources/`; cut
     the catalogue's short steps from it, and run `gameslate-plugin overlap` on both.
+  - Gather sources from at least three independent sites (`private/<game>/sources/<site>/`
+    or `<site>-<page>.txt`): `gameslate-plugin overlap` fails with fewer. Why: on 2026-12-15
+    The Wind Waker's guide was written from 113 pages of one wiki, and a fact the review
+    doubted had nothing to be checked against.
   - Draft the text with the `guide-writer` agent (`.claude/agents/guide-writer.md`, on
     Sonnet): it writes the master and the catalogue's titles, texts and summaries, passes the
     overlap check, and hands back the steps that need wiring and the facts to check. Then wire
@@ -728,6 +732,21 @@ In the sandbox:
   hand.
 - **One asset per unit of work** (per map, per actor): each gets its own time budget (10 minutes)
   and its own up-to-date stamp, and jobs build assets across several threads.
+- **One asset writes at most 256 MB, counted raw** (RGBA before encoding): a 1200 px render is
+  about 5.5 MB and a 2048 px atlas up to 16 MB, so a place of dozens of layers passes it. Split
+  it into an asset per layer (The Wind Waker's Savage Labyrinth builds a textured asset a room,
+  2026-12-15: "this asset is over its output quota").
+- **A layer's atlas, mesh and render share the layer's id; write the atlas first.** The writer
+  takes the first image of a mesh's atlas id as the atlas and refuses a `map` image there ("its
+  atlas X is an map image"): output `atlas`, `mesh`, then `map`, as OoT's `buildLayer` does
+  (every Wind Waker textured map failed on its first PC run, 2026-12-15).
+- **No spread of a long array** (`out.push(...tris)`, `Math.max(...xs)`): the build refuses it,
+  as the sandbox can't call with more than 65535 arguments. Append in a loop, or take `Math.max`
+  of named values.
+- **Measure the sandbox on the PC, not in vitest.** `GAMESLATE_PLUGINS_DIR=<dist parent>
+  GAMESLATE_LOCAL_ASSETS_DIR=<scratch> gameslate extract-assets <game> --input <file>` runs a
+  local build in QuickJS without touching the player's assets (The Wind Waker's 145 textured maps
+  took minutes in all, against under a second each in V8).
 - Inputs are named relative to the folder the player picked (`mods/pack.o2r`). The core also hands
   in the game's registry manifest as `registry/manifest.json` when there is one, so renders line up
   with the registry's maps, and each download as `downloads/<id>`. Code that reads every picked
@@ -742,6 +761,20 @@ In the sandbox:
   11 MB `.tar.gz` (97 MB of tar) gunzips with `fflate/browser`'s streaming `Gunzip` in about 10 s.
   Read the input in chunks and keep only the members you need. A plugin with no assets code can't
   declare downloads.
+- **GameCube models (J3D) look right only through their TEV.** A room's floor texture is often
+  multiplied by a register the game loads at run time (The Wind Waker's C0 and K0 come from the
+  stage's light palette, not the file: drawn with the file's own registers whole dungeons came
+  out black), so read the material's TEV stages, load the registers the game loads, and bake
+  each material's texture through them at full light, leaving each corner the share of that
+  light its colour lets through (gameslate-gamecube's `tev.ts`, `scenery.ts`). Place each room's
+  models where the stage puts them (TWW's MULT: sea islands and some dungeon rooms are modelled
+  about their own origin), and cut a top-down render to the floor's collision: a ceiling more
+  than a step over the ground hides the room.
+  Take J3D's own defaults for an unset index (a constant colour is white, a channel takes the
+  material colour: J3DMaterialFactory), take alpha from its own channel entry, and refuse a TEV
+  setting the baker doesn't evaluate instead of treating it as an add: on the US disc two
+  places' materials used comparison stages (Jabun's Cave, Mother and Child Isles), found only by
+  a whole-disc run. Run the gated disc test over every listed asset on the PC before landing.
 - **Data licensing:** ship the extractor, never its output. Textures, models and renders are
   built on the player's machine and never committed.
 
@@ -1019,6 +1052,29 @@ bundles; a package without a licence file fails the build) and copies the repo's
    you read: Mario Golf's menu strip has Bowser's face in Metal Mario's place, but the round's HUD
    loads a face of his own (2026-12-10). Prefer the table in the pack's own order to a reordering
    you copy by hand, and pin each copied table in the ROM-gated test.
+   **A disc's archives (The Wind Waker in gameslate-gamecube, 2026-12-15).** A GameCube game's
+   menu pictures are BTI files in a RARC archive (`res/Msg/itemicon.arc`); the decomp's tables
+   name each file (`d_item_data.cpp`'s `item_texture_tbl`, `d_menu_collect.cpp`'s `triTex`), so
+   commit the names, find each by its name in the archive (exactly one match, or throw) and decode
+   with the shared GX texture code in `plugin/gamecube/`. Read the pause menu's own draw code for
+   which picture a slot shows: Quest Status draws the Master Sword with its first picture and
+   every song with the baton, and a get-item picture like `get_rupy` is a grey shape the game
+   tints, so leave it to the app. In the disc-gated test, group the outputs by their pixels and
+   pin the groups that share one: water and forest water are one picture in two files, and a
+   wrong read shows as many ids on one picture. Its mean luminance is pinned there, beside the
+   ungated contrast test, so a theme change is still checked without the disc.
+   **An item the evidence never showed both ways, in an inventory that ships.** The sdk has no
+   unknown for one id: leave it off the inventory and give its slot a `when` on a flag the
+   decoder never sets (`wind-waker.unread`), so the grid draws it not tracked rather than missing;
+   tie that to the evidence group that would ship it, so turning the group on tracks it. A chain
+   whose later stage is left off (the bow, then the Light Arrows) draws its last read stage, held,
+   not tracked, never as the answer. The AI still reads a left-off id as not held: say so in the
+   README. An upgrade chain whose inventory is unread draws every stage (at the title, and on
+   every stage load, a bottle's eleven): have the decoder set a flag saying it read the inventory
+   and gate each later stage on it; a place check (`not at menus`) missed the loads.
+   **GameCube textures:** CMPR's middle colours are 5:3 blends (`(5a + 3b) >> 3`), not DXT1's
+   thirds; with the ends not in order, index 3 is the midpoint made clear; I4 and I8 take their
+   intensity as alpha too (facts as Dolphin decodes them; take no code from it, GPL).
 20. **A theme from the game's own screens.** Run its attract demos (`gameslate drive attract`)
    and sample the screens' main colours; a game whose demo shows only a pak prompt gets the
    series' colours, said so in its comment. Give a game four seeds (a dark base, an accent, its
