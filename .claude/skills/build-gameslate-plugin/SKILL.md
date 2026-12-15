@@ -194,6 +194,13 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
 - The Inventory panel's top row of key and token counts is the catalogue's `counterRow` (sdk
   0.3.36): `count` cells name a counter, `held` cells a condition (a boss key's flag), shown
   Yes / No (sdk 0.3.38; a dash before). Nothing shows there unless the pack declares it.
+- Show each count once on the Inventory tab. The vitals bar already draws the health and magic
+  counters, so a `counters` layout leaves them out; a counter goes in the counter row or a
+  layout, not both; and no count card sits over a slot grid of the same things (a "Triforce 3"
+  card over the eight shard slots, which count themselves). `validate` warns on the first two
+  (sdk 0.5.13, ITEMS-26); the third only a look at the panel finds. Why: The Wind Waker showed its
+  Triforce three times (a card, the grid, a checklist of "First shard" names behind the card)
+  and its hearts and magic twice, and 22 other packs repeated a count (2026-12-15).
 - A counter's `display` text is what the player reads: say "None" for a tier the player hasn't
   got (the state says so), never a bare dash, which reads as "not read". An unread counter shows
   "Not tracked" by itself (sdk 0.3.38).
@@ -666,7 +673,14 @@ Anything with a place to move through, a track or a board still gets one.
 
 `assets.ts` exports an extractor per game:
 
-- `listAssets(inputs, pick)` must be cheap: name what can be built.
+- `listAssets(inputs, pick)` must be cheap: name what can be built. An asset you know can't
+  build from these inputs (what it needs isn't in the files) is left off the list, with a note
+  naming it and why, never listed to fail: the core records a build's asset code only when the
+  whole run is done with nothing failed (SETTINGS-46), so one asset that always fails keeps the
+  cog's "built with an older version" notice up after every Build. Decide it with the build's
+  own read (a predicate sharing the walk that throws), not a copy, and keep the build throwing.
+  Why: on 2026-12-15 The Wind Waker listed a cave's textured map whose light runs past its stage
+  file's end; every Build failed on it and the notice never cleared.
 - `buildAsset(id, inputs)` returns outputs in the SDK's shapes: floorplan, location, nav, mesh
   (GS3D), image, notes (the text of one JSON object, written as `notes/<id>.json` for a
   pack's `localSource`, e.g. `{ file: 'notes/check-notes.json', key: 'collectibleSets.gs' }`),
