@@ -41,7 +41,7 @@ panels:
     main: true
     side: true
     collectibles: true
-  reference: [side_quests, partners, areas]
+  reference: [partners, areas]
   timelines: false
   ai:
     stateFacts: true
@@ -82,8 +82,8 @@ partner picture.
 
 - **Vitals**: HP/maxHP, FP/maxFP, BP + BP used by equipped badges, level, Star Points, coins, Star Pieces, Star Spirits, and Star Power.
 - **Inventory**: Joined partners (with active partner `equipped`), consumable items, key items, all owned/equipped badges (`item_table.yaml`), and Boots/Hammer tiers.
-- **Missions & Collectibles**: Split **Main Quests** (Prologue + Chapters 1–8 from `GB_StoryProgress`) and **Side Quests** (Toad Town Dojo, Koopa Koot's Playroom Credits, Ultra Stone, Boots & Hammer upgrades: a mission's detail says only where, and its steps only what to do), plus a **Badges** checklist across all 80 obtainable badges in `src/world`, and a **Star Pieces found (63 of 160 tracked)** checklist of the 63 Star Pieces the game keeps a flag for (`star-pieces.ts`: each row is "Star Piece N", numbered in its area, with its spot on the Where line, is grouped by area, shows the Star Piece picture, links to its map pin and is collected by its game flag; the committed copy holds only flag ids, room ids and holders, checked against the ROM by `map.test.ts`).
-- **Reference & AI**: Side quests (the Dojo, Koopa Koot's favors and the Ultra Stone, each on labelled Where, Needs and Reward lines, the Dojo's cards a tier a win), partner roster, area list, chapter/gear state facts, and situational prompt chips.
+- **Missions & Collectibles**: Split **Main Quests** (Prologue + Chapters 1–8 from `GB_StoryProgress`) and **Side Quests** (Toad Town Dojo, Koopa Koot's Playroom Credits, Ultra Stone, Boots & Hammer upgrades: a mission gives its Where, Needs and Reward on labelled lines, the Dojo's cards a tier a win, and its steps only what to do), plus a **Badges** checklist across all 80 obtainable badges in `src/world`, and a **Star Pieces found (63 of 160 tracked)** checklist of the 63 Star Pieces the game keeps a flag for (`star-pieces.ts`: each row is "Star Piece N", numbered in its area, with its spot on the Where line, is grouped by area, shows the Star Piece picture, links to its map pin and is collected by its game flag; the committed copy holds only flag ids, room ids and holders, checked against the ROM by `map.test.ts`).
+- **Reference & AI**: Partner roster, area list, chapter/gear state facts, and situational prompt chips.
 
 ## Limitations
 

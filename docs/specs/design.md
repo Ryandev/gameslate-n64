@@ -8,8 +8,8 @@ all comments")_
   numbered in its area), with its spot on the Where line and no room code anywhere in it.
 - **DESIGN-02** Paper Mario: the Star Pieces checklist and the Items tab's counter have different
   names, and the checklist's title says it lists 63 of the game's 160.
-- **DESIGN-03** Paper Mario: a side quest's mission says where it is and what to do, never what it
-  gives in the same sentence; Ref's Side quests gives Where, Needs and Reward on their own lines,
+- **DESIGN-03** Paper Mario: a side quest's mission gives Where, Needs and Reward on its own lines
+  (MISSIONS-23), its steps only what to do, with no Ref copy of the same facts,
   the Dojo's cards a tier a win.
 - **DESIGN-04** Paper Mario: the README doesn't say badges have no checklist entry: all 80 are
   listed.

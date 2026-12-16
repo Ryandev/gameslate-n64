@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { ReferenceSectionSchema } from '@gameslate/sdk';
+import { checkCatalogue } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { pm64Pack } from './pack.js';
 
@@ -10,33 +10,9 @@ const mission = (id: string) => {
 };
 
 describe('DESIGN-03: Paper Mario side quests keep Where, Needs and Reward apart', () => {
-    const ref = pm64Pack.catalogue.reference?.find(s => s.id === 'side_quests');
-
-    it('gives each side quest a mission detail of where it is only, and steps of what to do only', () => {
-        expect(mission('dojo').detail).toBe('Toad Town');
-        expect(mission('dojo').steps?.map(s => s.label)).toEqual([
-            'Beat Chan',
-            'Beat Lee',
-            'Beat The Master (1st form)',
-            'Beat The Master (2nd form)',
-            'Beat The Master (final form)',
-        ]);
-        expect(mission('koopa_koot_credits').detail).toBe('Koopa Village');
-        expect(mission('koopa_koot_credits').steps?.map(s => s.label)).toEqual(['Silver Credit', 'Gold Credit']);
-        expect(mission('ultra_stone').detail).toBe('Lavalava Island, from Raphael the Raven');
-        /* the steps already say where each upgrade is */
-        expect(mission('boots_upgrades').detail).toBeUndefined();
-        expect(mission('hammer_upgrades').detail).toBeUndefined();
-        for (const m of pm64Pack.catalogue.missions.filter(x => x.group === 'side'))
-            for (const text of [m.detail ?? '', ...(m.steps ?? []).map(s => s.label)]) expect(text).not.toMatch(/ for the |→|unlocks/);
-    });
-
-    it("puts what each one takes and gives on Ref's labelled lines, the Dojo's cards a tier a win, named as Items names them", () => {
-        expect(ReferenceSectionSchema.safeParse(ref).success).toBe(true);
-        const entry = (id: string) => ref?.entries.find(e => e.id === id);
-        expect(entry('dojo')).toMatchObject({
+    it("gives each side quest's Where, Needs and Reward on the mission's own lines, the Dojo's cards a tier a win, named as Items names them", () => {
+        expect(mission('dojo')).toMatchObject({
             where: 'Toad Town',
-            needsText: 'Beat Chan, then Lee, then The Master in each of his three forms',
             reward: [
                 { count: 1, text: 'First Degree Card' },
                 { count: 2, text: 'Second Degree Card' },
@@ -45,8 +21,30 @@ describe('DESIGN-03: Paper Mario side quests keep Where, Needs and Reward apart'
                 { count: 5, text: 'Diploma' },
             ],
         });
-        expect(entry('koopa_koot')).toMatchObject({ where: 'Koopa Village', reward: 'The Silver Credit, then the Gold Credit, for the Toad Town Playroom' });
-        expect(entry('ultra_stone')).toMatchObject({ item: 'item_UltraStone', where: 'Lavalava Island, from Raphael the Raven', reward: 'Super Blocks can raise a partner to Ultra rank' });
+        expect(mission('koopa_koot_credits')).toMatchObject({
+            where: 'Koopa Village',
+            needsText: "Koopa Koot's favors",
+            reward: 'The Silver Credit, then the Gold Credit, for the Toad Town Playroom',
+        });
+        expect(mission('ultra_stone')).toMatchObject({ where: 'Lavalava Island, from Raphael the Raven', reward: 'Super Blocks can raise a partner to Ultra rank' });
+        expect(checkCatalogue(pm64Pack.catalogue)).toEqual([]);
+    });
+
+    it('keeps steps to what to do, and no detail or Ref copy of the same facts', () => {
+        expect(mission('dojo').steps?.map(s => s.label)).toEqual([
+            'Beat Chan',
+            'Beat Lee',
+            'Beat The Master (1st form)',
+            'Beat The Master (2nd form)',
+            'Beat The Master (final form)',
+        ]);
+        expect(mission('koopa_koot_credits').steps?.map(s => s.label)).toEqual(['Silver Credit', 'Gold Credit']);
+        for (const m of pm64Pack.catalogue.missions.filter(x => x.group === 'side')) {
+            /* the place was the detail before missions had a Where line */
+            expect(m.detail).toBeUndefined();
+            for (const step of m.steps ?? []) expect(step.label).not.toMatch(/ for the |→|unlocks/);
+        }
+        expect(pm64Pack.catalogue.reference.map(s => s.id)).not.toContain('side_quests');
     });
 });
 

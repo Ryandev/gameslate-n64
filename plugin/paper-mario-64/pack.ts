@@ -1,5 +1,5 @@
 import { n64Theme } from '../n64-theme.js';
-import type { CatalogueMission, Condition, GamePack, ReferenceSection } from '@gameslate/sdk';
+import type { CatalogueMission, Condition, GamePack } from '@gameslate/sdk';
 import { chapterCounter, GAME_ID, itemId } from './source.js';
 import { AREAS, CHAPTERS, GEAR, PARTNERS } from './data.js';
 import { PM64_ITEMS, PM64_OBTAINABLE_BADGES } from './items.js';
@@ -34,7 +34,7 @@ const items = PM64_ITEMS.flatMap(([rawId, name, category], id) => {
 
 const joining = PARTNERS.filter(p => p.joins);
 
-/* a step is what to do; the card it gives is on Ref's Dojo entry (design rule 10) */
+/* a step is what to do; the card it gives is on the Dojo's Reward line (design rule 10) */
 const DOJO_CARDS = [
     { item: 'item_FirstDegreeCard', label: 'Beat Chan' },
     { item: 'item_SecondDegreeCard', label: 'Beat Lee' },
@@ -47,13 +47,23 @@ const dojoCardOrHigher = (idx: number): Condition => ({
     any: DOJO_CARDS.slice(idx).map(c => ({ has: c.item })),
 });
 
+function getItemLabel(id: string): string {
+    const item = items.find(i => i.id === id);
+    if (!item) throw new Error(`no Paper Mario item ${id}`);
+    return item.label;
+}
+
+/* a side quest's Where, Needs and Reward on their own lines (design rule 10, MISSIONS-23); its
+ * steps only what to do, ticked by the save */
 const sideMissions: CatalogueMission[] = [
     {
         id: 'dojo',
         title: 'Toad Town Dojo',
         group: 'side',
         section: 'Side Quests',
-        detail: 'Toad Town',
+        where: 'Toad Town',
+        /* a tier a win, named as Items names the card; the steps say who to beat */
+        reward: DOJO_CARDS.map((c, i) => ({ count: i + 1, text: getItemLabel(c.item) })),
         done: { has: 'item_Diploma' },
         steps: DOJO_CARDS.map((c, i) => ({
             id: `dojo_${i + 1}`,
@@ -67,7 +77,9 @@ const sideMissions: CatalogueMission[] = [
         title: "Koopa Koot's Favors & Playroom",
         group: 'side',
         section: 'Side Quests',
-        detail: 'Koopa Village',
+        where: 'Koopa Village',
+        needsText: "Koopa Koot's favors",
+        reward: `The ${getItemLabel('item_SilverCredit')}, then the ${getItemLabel('item_GoldCredit')}, for the Toad Town Playroom`,
         done: { has: 'item_GoldCredit' },
         steps: [
             {
@@ -88,7 +100,8 @@ const sideMissions: CatalogueMission[] = [
         title: 'Ultra Stone (Partner Ultra Rank)',
         group: 'side',
         section: 'Gear & Upgrades',
-        detail: 'Lavalava Island, from Raphael the Raven',
+        where: 'Lavalava Island, from Raphael the Raven',
+        reward: 'Super Blocks can raise a partner to Ultra rank',
         done: { has: 'item_UltraStone' },
         ask: 'Where do I get the Ultra Stone so Super Blocks can upgrade partners twice?',
     },
@@ -132,45 +145,6 @@ const badgeCollectibles = PM64_ITEMS.flatMap(([rawId, label, category, bp], idx)
         },
     ];
 });
-
-function getItemLabel(id: string): string {
-    const item = items.find(i => i.id === id);
-    if (!item) throw new Error(`no Paper Mario item ${id}`);
-    return item.label;
-}
-
-/* each side quest's Where, Needs and Reward on their own lines (design rule 10); the missions
- * above keep only the steps the save ticks */
-const sideQuestReference: ReferenceSection = {
-    id: 'side_quests',
-    title: 'Side quests',
-    entries: [
-        {
-            id: 'dojo',
-            title: 'Toad Town Dojo',
-            done: { has: 'item_Diploma' },
-            where: 'Toad Town',
-            needsText: 'Beat Chan, then Lee, then The Master in each of his three forms',
-            /* a tier a win, named as Items names the card */
-            reward: DOJO_CARDS.map((c, i) => ({ count: i + 1, text: getItemLabel(c.item) })),
-        },
-        {
-            id: 'koopa_koot',
-            title: "Koopa Koot's favors",
-            done: { has: 'item_GoldCredit' },
-            where: 'Koopa Village',
-            needsText: "Koopa Koot's favors",
-            reward: `The ${getItemLabel('item_SilverCredit')}, then the ${getItemLabel('item_GoldCredit')}, for the Toad Town Playroom`,
-        },
-        {
-            id: 'ultra_stone',
-            title: 'Ultra Stone',
-            item: 'item_UltraStone',
-            where: 'Lavalava Island, from Raphael the Raven',
-            reward: 'Super Blocks can raise a partner to Ultra rank',
-        },
-    ],
-};
 
 export const pm64Pack: GamePack = {
     /* the prologue's night sky and paper; Star Point orange */
@@ -249,7 +223,6 @@ export const pm64Pack: GamePack = {
             },
         ],
         reference: [
-            sideQuestReference,
             {
                 id: 'partners',
                 title: 'Partners',
