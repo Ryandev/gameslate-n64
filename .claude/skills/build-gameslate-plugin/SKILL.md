@@ -196,9 +196,13 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   Yes / No (sdk 0.3.38; a dash before). Nothing shows there unless the pack declares it.
 - A checklist row tells the player how to get it: give each entry a `where` sentence, its
   `needItems` (catalogue ids, shown held or not) and, where the player's assets can build one, an
-  `icon` (greyed until collected) (sdk 0.5.14, ITEMS-27/28). A row with none of them reads "No
-  requirement data for this one", which the maintainer called unhelpful (The Wind Waker's
-  figurines, 2026-12-15). Pieces of Heart and other "where is it" sets follow Ocarina of Time:
+  `icon` (greyed until collected) (sdk 0.5.14, ITEMS-27/28). Fill `where`, `needItems` and
+  `reward` separately (sdk 0.5.15, ITEMS-32, design rule 10): the row draws them as labelled
+  lines, Where, Needs, Reward. `where` says only where it is and how to get in; what it gives
+  beyond the thing itself (a fairy's bigger quiver, a chart's sunken treasure, a payment) is
+  `reward`, never the where sentence's last clause; leave `reward` out where the thing is its
+  own prize. A row with none of them shows nothing when opened, which the maintainer called
+  unhelpful (The Wind Waker's figurines, 2026-12-15), so give every row its where. Pieces of Heart and other "where is it" sets follow Ocarina of Time:
   a checklist opened from their counter, each entry with its place, needs and map pin.
   A row's `pinId` and `collectedBy` come from the same function the map's pin builder uses
   (gameslate-gamecube's `pin-ids.ts`), and a gated test on the player's files checks each row's
@@ -3022,3 +3026,17 @@ the plugin repos) in the same change as the fix. The next game should not have t
   minute, and wrote stale screenshots; its snapshots landed in the movie's folder and would have
   changed counts a gated test pins. Snapshot every 30+ frames, about 20 at a time, and move a
   window's snapshots to their own folder.
+- **A layer several locations share is built by one asset.** The core's writer takes a layer's
+  drawing only from a floorplan the same asset built, so a whole-world layer every sector opens on
+  (The Wind Waker's Great Sea, priority 1 in each sector's room beside its island at 2) makes the
+  world and all its sectors one asset, with one location per sector and the shared drawing once.
+  Measure it in the sandbox on the real files before shipping: the 49 sectors built in under a
+  second there (gameslate-gamecube, 2026-12-16).
+- **Tell an actor's kind by what its own files do, not by its name.** Five ship names share
+  `daObj_Ikada_c`, which picks its collision by a params field; the submarines are the kind whose
+  collision on the disc carries the exit the decomp sends into the submarine stage
+  (`dStage_changeSceneExitId`). The disc check found exactly the game's seven. A place reached only
+  through another stage (Outset's fairy fountain, through the Fairy Woods) has no doorway on the
+  world map: leave its pin out, name it in the gated disc test and the README's Limitations,
+  never pin it at a guessed spot
+  (gameslate-gamecube, 2026-12-16).
