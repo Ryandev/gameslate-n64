@@ -2,7 +2,7 @@ import { n64Theme } from '../n64-theme.js';
 import type { CatalogueMission, GamePack } from '@gameslate/sdk';
 import { HONEYCOMBS, JIGGIES, MUMBO_TOKEN_SET } from './collectibles.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
-import type { HudSprite } from './hud-icons.js';
+import { JINJO_ICONS, type HudSprite, type JinjoIcon } from './hud-icons.js';
 import { CAULDRON_MISSIONS, LAIR, LAIR_ROUTE_MISSIONS } from './lair-missions.js';
 import { BK_PLACES, getLevel, NOTE_LEVELS } from './maps.js';
 import {
@@ -151,6 +151,12 @@ export function placeName(locationId: string): string {
 /* each Cheato capacity's HUD picture (hud-icons.ts) */
 const CHEATO_ICONS: Record<BkCheatoCode['counter'], HudSprite> = { eggs: 'blue_egg', redFeathers: 'red_feather', goldFeathers: 'gold_feather' };
 
+function getJinjoIcon(bit: number): JinjoIcon {
+    const icon = JINJO_ICONS[bit];
+    if (!icon) throw new Error(`no Jinjo head for bit ${bit}`);
+    return icon;
+}
+
 export const bkPack: GamePack = {
     /* Spiral Mountain greens; the Jiggy and honeycomb gold */
     theme: {
@@ -163,7 +169,7 @@ export const bkPack: GamePack = {
     /* raw game units, as every N64 pack: no map scales them yet */
     world: { unitsPerMeter: 1 },
     catalogue: {
-        items: MOVES.map(m => ({ id: m.id, label: m.label, category: 'moves', short: m.label.split(' ')[0] })),
+        items: MOVES.map(m => ({ id: m.id, label: m.label, category: 'moves', short: m.short })),
         counters: [
             { id: 'jiggies', label: 'Jiggies', max: JIGGY_COUNT },
             { id: 'notes', label: 'Notes (best per world)', max: NOTE_TOTAL, icon: 'note' },
@@ -183,7 +189,8 @@ export const bkPack: GamePack = {
                 { id: capacityCounter(c), label: c.capacityLabel },
             ]),
             { id: 'jinjos', label: 'Jinjos', max: JINJOS_PER_LEVEL, icon: 'jinjo' },
-            ...JINJO_COLOURS.map(j => ({ id: jinjoCounter(j.slug), label: j.label, max: 1 })),
+            /* each colour's head as the HUD colours it, by its bit in the Jinjo item (hud-icons.ts) */
+            ...JINJO_COLOURS.map(j => ({ id: jinjoCounter(j.slug), label: j.label, max: 1, icon: getJinjoIcon(j.bit) })),
             { id: 'air', label: 'Air' },
             { id: 'mumboTokens', label: 'Mumbo tokens held', icon: 'mumbo_token' },
         ],
@@ -204,12 +211,17 @@ export const bkPack: GamePack = {
                 id: 'honeycombs',
                 title: 'Empty honeycombs',
                 entries: [
+                    /* a tier each six pieces, the health it brings Banjo to (design rule 10) */
                     {
                         id: 'health',
-                        title: `${PIECES_PER_HEALTH} pieces`,
-                        notes: [`Each six add a unit of health to the ${HEALTH_BASE} Banjo starts with, up to ${HEALTH_MAX}.`],
+                        title: 'Health',
+                        reward: Array.from({ length: HEALTH_MAX - HEALTH_BASE }, (_, i) => ({
+                            count: PIECES_PER_HEALTH * (i + 1),
+                            text: `A unit of health more: ${HEALTH_BASE + i + 1}${HEALTH_BASE + i + 1 === HEALTH_MAX ? ', the most' : ''}`,
+                        })),
+                        notes: [`Banjo starts with ${HEALTH_BASE}.`],
                     },
-                    { id: 'all', title: `${HONEYCOMB_COUNT} pieces`, notes: ['Six are in Spiral Mountain, two in each world.'] },
+                    { id: 'all', title: `${HONEYCOMB_COUNT} pieces`, where: 'Six in Spiral Mountain, two in each world' },
                 ],
             },
         ],

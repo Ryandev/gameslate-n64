@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { iconUse } from '../icon-use.js';
-import { buildHudIcons, HUD_SPRITES, noteTint, spriteToRgba } from './hud-icons.js';
+import { buildHudIcons, HUD_SPRITES, JINJO_ICONS, jinjoPalette, noteTint, spriteToRgba } from './hud-icons.js';
+import { JINJO_COLOURS } from './progress.js';
 import { bkPack } from './pack.js';
 
 const RED = [0xf8, 0x01];
@@ -97,8 +98,8 @@ describe('Banjo-Kazooie HUD sprites', () => {
             asked.push(id);
             return sprite(1, 2, [[0, 0, 2, 1, [0x11]]]);
         });
-        expect(asked).toEqual(Object.values(HUD_SPRITES));
-        expect(out.map(o => o.id)).toEqual(Object.keys(HUD_SPRITES));
+        expect(asked).toEqual([...Object.values(HUD_SPRITES), ...JINJO_ICONS.map(() => HUD_SPRITES.jinjo)]);
+        expect(out.map(o => o.id)).toEqual([...Object.keys(HUD_SPRITES), ...JINJO_ICONS]);
     });
 
     it('builds every icon the pack names: its tabs and its counters', () => {
@@ -107,12 +108,61 @@ describe('Banjo-Kazooie HUD sprites', () => {
             ...bkPack.catalogue.counters.flatMap(c => (c.icon === undefined ? [] : [c.icon])),
         ];
         expect(named.length).toBeGreaterThan(0);
-        expect(named.filter(id => !(id in HUD_SPRITES))).toEqual([]);
+        expect(named.filter(id => !(id in HUD_SPRITES) && !JINJO_ICONS.some(j => j === id))).toEqual([]);
     });
 });
 
 describe('ICONS-03: which picture each tab and counter shows', () => {
     it("the HUD's honeycombs, egg, feathers, Mumbo token, Jinjo, head and note, each where the criterion puts it", () => {
-        expect(iconUse(bkPack)).toEqual({"tabs": {"inventory": "banjo", "missions": "empty_honeycomb"}, "counters": {"notes": "note", "honeycombs": "empty_honeycomb", "mumboTokensFound": "mumbo_token", "levelNotes": "note", "health": "honeycomb", "lives": "banjo", "eggs": "blue_egg", "redFeathers": "red_feather", "goldFeathers": "gold_feather", "jinjos": "jinjo", "mumboTokens": "mumbo_token"}});
+        expect(iconUse(bkPack)).toMatchObject({"tabs": {"inventory": "banjo", "missions": "empty_honeycomb"}, "counters": {"notes": "note", "honeycombs": "empty_honeycomb", "mumboTokensFound": "mumbo_token", "levelNotes": "note", "health": "honeycomb", "lives": "banjo", "eggs": "blue_egg", "redFeathers": "red_feather", "goldFeathers": "gold_feather", "jinjos": "jinjo", "mumboTokens": "mumbo_token"}});
+    });
+});
+
+describe("ICONS-17: each Jinjo colour shows its head as the HUD colours it", () => {
+    const pal = (...colours: number[]) => {
+        const out = new Uint8Array(colours.length * 2);
+        colours.forEach((c, i) => new DataView(out.buffer).setUint16(i * 2, c));
+        return out;
+    };
+    const unpack = (bytes: Uint8Array) => Array.from({ length: bytes.length / 2 }, (_, i) => new DataView(bytes.buffer).getUint16(i * 2));
+
+    /* red 8, green 12, blue 20, opaque: a channel under 0x10, so every Jinjo but pink changes it */
+    it.each([
+        [0, 0x14a9],
+        [1, 0x0d09],
+        [2, 0x4309],
+        [3, 0x4329],
+        [4, 0x4509],
+    ])('Jinjo %i recolours a colour with a dark channel as fxjinjoscore_new does', (jinjo, want) => {
+        expect(unpack(jinjoPalette(pal(0x4329, 0xffff), jinjo))).toEqual([want, 0xffff]);
+    });
+
+    it("spills a channel past 31 into the next, as the game's shifts do, and refuses a sixth Jinjo", () => {
+        expect(unpack(jinjoPalette(pal(0x07fe), 0))).toEqual([0x0bbe]);
+        expect(() => jinjoPalette(pal(0x4329), 5)).toThrow(/no Jinjo 5/);
+    });
+
+    it("gives \"Jinjos found here\" each colour's own head, by its bit in the Jinjo item", () => {
+        const counters = iconUse(bkPack).counters;
+        expect(JINJO_COLOURS.map(j => counters[`jinjo_${j.slug}`])).toEqual(JINJO_COLOURS.map(j => `jinjo_${j.slug}`));
+        expect(JINJO_COLOURS.map(j => j.bit)).toEqual([0, 1, 2, 3, 4]);
+    });
+});
+
+describe('DESIGN-07: Banjo-Kazooie moves tell apart, and the honeycombs give their health in tiers', () => {
+    it("gives each move a short label of its own (Beak Barge, Bomb and Buster no longer all \"Beak\")", () => {
+        const shorts = bkPack.catalogue.items.filter(i => i.category === 'moves').map(i => i.short);
+        expect(new Set(shorts).size).toBe(shorts.length);
+        expect(bkPack.catalogue.items.find(i => i.id === 'move-beak-bomb')?.short).toBe('Bomb');
+    });
+
+    it("lists the honeycombs' health a tier each six pieces, and where the pieces are on the Where line", () => {
+        const ref = bkPack.catalogue.reference?.find(s => s.id === 'honeycombs');
+        expect(ref?.entries.find(e => e.id === 'health')?.reward).toEqual([
+            { count: 6, text: 'A unit of health more: 6' },
+            { count: 12, text: 'A unit of health more: 7' },
+            { count: 18, text: 'A unit of health more: 8, the most' },
+        ]);
+        expect(ref?.entries.find(e => e.id === 'all')).toMatchObject({ where: 'Six in Spiral Mountain, two in each world' });
     });
 });

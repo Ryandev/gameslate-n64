@@ -73,25 +73,26 @@ const PROGRESS_BYTES = 0x25;
 
 /** Abilities the player learns, by item id: ability_e less camera control (known from the start)
  * and the first note door (a tutorial marker, not a move). */
-export const MOVES: ReadonlyArray<{ id: string; label: string; ability: number }> = [
-    { id: 'move-barge', label: 'Beak Barge', ability: C.ABILITY_0_BARGE },
-    { id: 'move-beak-bomb', label: 'Beak Bomb', ability: C.ABILITY_1_BEAK_BOMB },
-    { id: 'move-beak-buster', label: 'Beak Buster', ability: C.ABILITY_2_BEAK_BUSTER },
-    { id: 'move-claw-swipe', label: 'Claw Swipe', ability: C.ABILITY_4_CLAW_SWIPE },
-    { id: 'move-climb', label: 'Climb', ability: C.ABILITY_5_CLIMB },
-    { id: 'move-eggs', label: 'Egg Firing', ability: C.ABILITY_6_EGGS },
-    { id: 'move-feathery-flap', label: 'Feathery Flap', ability: C.ABILITY_7_FEATHERY_FLAP },
-    { id: 'move-flap-flip', label: 'Flap Flip', ability: C.ABILITY_8_FLAP_FLIP },
-    { id: 'move-flight', label: 'Flight', ability: C.ABILITY_9_FLIGHT },
-    { id: 'move-jump-higher', label: 'Higher jump', ability: C.ABILITY_A_HOLD_A_JUMP_HIGHER },
-    { id: 'move-rat-a-tat-rap', label: 'Rat-a-tat Rap', ability: C.ABILITY_B_RATATAT_RAP },
-    { id: 'move-roll', label: 'Forward Roll', ability: C.ABILITY_C_ROLL },
-    { id: 'move-shock-jump', label: 'Shock Spring Jump', ability: C.ABILITY_D_SHOCK_JUMP },
-    { id: 'move-wading-boots', label: 'Wading Boots', ability: C.ABILITY_E_WADING_BOOTS },
-    { id: 'move-dive', label: 'Dive', ability: C.ABILITY_F_DIVE },
-    { id: 'move-talon-trot', label: 'Talon Trot', ability: C.ABILITY_10_TALON_TROT },
-    { id: 'move-turbo-talon', label: 'Turbo Talon Trainers', ability: C.ABILITY_11_TURBO_TALON },
-    { id: 'move-wonderwing', label: 'Wonderwing', ability: C.ABILITY_12_WONDERWING },
+/** each move, with the word that tells it apart for its slot (Beak Barge, Bomb and Buster all start "Beak") */
+export const MOVES: ReadonlyArray<{ id: string; label: string; short: string; ability: number }> = [
+    { id: 'move-barge', label: 'Beak Barge', short: 'Barge', ability: C.ABILITY_0_BARGE },
+    { id: 'move-beak-bomb', label: 'Beak Bomb', short: 'Bomb', ability: C.ABILITY_1_BEAK_BOMB },
+    { id: 'move-beak-buster', label: 'Beak Buster', short: 'Buster', ability: C.ABILITY_2_BEAK_BUSTER },
+    { id: 'move-claw-swipe', label: 'Claw Swipe', short: 'Swipe', ability: C.ABILITY_4_CLAW_SWIPE },
+    { id: 'move-climb', label: 'Climb', short: 'Climb', ability: C.ABILITY_5_CLIMB },
+    { id: 'move-eggs', label: 'Egg Firing', short: 'Eggs', ability: C.ABILITY_6_EGGS },
+    { id: 'move-feathery-flap', label: 'Feathery Flap', short: 'Flap', ability: C.ABILITY_7_FEATHERY_FLAP },
+    { id: 'move-flap-flip', label: 'Flap Flip', short: 'Flip', ability: C.ABILITY_8_FLAP_FLIP },
+    { id: 'move-flight', label: 'Flight', short: 'Flight', ability: C.ABILITY_9_FLIGHT },
+    { id: 'move-jump-higher', label: 'Higher jump', short: 'Jump', ability: C.ABILITY_A_HOLD_A_JUMP_HIGHER },
+    { id: 'move-rat-a-tat-rap', label: 'Rat-a-tat Rap', short: 'Rap', ability: C.ABILITY_B_RATATAT_RAP },
+    { id: 'move-roll', label: 'Forward Roll', short: 'Roll', ability: C.ABILITY_C_ROLL },
+    { id: 'move-shock-jump', label: 'Shock Spring Jump', short: 'Shock', ability: C.ABILITY_D_SHOCK_JUMP },
+    { id: 'move-wading-boots', label: 'Wading Boots', short: 'Wading', ability: C.ABILITY_E_WADING_BOOTS },
+    { id: 'move-dive', label: 'Dive', short: 'Dive', ability: C.ABILITY_F_DIVE },
+    { id: 'move-talon-trot', label: 'Talon Trot', short: 'Trot', ability: C.ABILITY_10_TALON_TROT },
+    { id: 'move-turbo-talon', label: 'Turbo Talon Trainers', short: 'Turbo', ability: C.ABILITY_11_TURBO_TALON },
+    { id: 'move-wonderwing', label: 'Wonderwing', short: 'Wonder', ability: C.ABILITY_12_WONDERWING },
 ];
 
 export { honeycombFlag, jiggyFlag };

@@ -53,8 +53,9 @@ function i4ToRgba(bytes: Uint8Array): Uint8Array {
     return out;
 }
 
-/** Frame 0 of a CI4, CI8 or I4 sprite as a square RGBA picture, its blocks placed in it. */
-export function spriteToRgba(bytes: Uint8Array, what: string): { size: number; rgba: Uint8Array } {
+/** Frame 0 of a CI4, CI8 or I4 sprite as a square RGBA picture, its blocks placed in it; `recolour`
+ * replaces a CI sprite's palette (RGBA16, as stored) before it is drawn. */
+export function spriteToRgba(bytes: Uint8Array, what: string, recolour?: (palette: Uint8Array) => Uint8Array): { size: number; rgba: Uint8Array } {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     const read16 = (at: number) => {
         if (at + 2 > bytes.length) throw new Error(`${what} ends at ${bytes.length}, before ${at}`);
@@ -72,7 +73,8 @@ export function spriteToRgba(bytes: Uint8Array, what: string): { size: number; r
     /* an I4 frame has no palette: its blocks follow the frame header (drawSprite_I4) */
     const paletteBytes = type === TYPE_CI4 ? 32 : type === TYPE_CI8 ? 512 : 0;
     const paletteAt = type === TYPE_I4 ? frame + FRAME_HEADER : align8(frame + FRAME_HEADER);
-    const palette = bytes.subarray(paletteAt, paletteAt + paletteBytes);
+    const stored = bytes.subarray(paletteAt, paletteAt + paletteBytes);
+    const palette = recolour && type !== TYPE_I4 ? recolour(stored) : stored;
     const rgba = new Uint8Array(w * h * 4);
     let at = paletteAt + paletteBytes;
     for (let b = 0; b < blocks; b++) {
@@ -120,10 +122,48 @@ export function noteTint(rgba: Uint8Array, size: number): Uint8Array {
     return out;
 }
 
+/*
+ * Each Jinjo's colour as the HUD draws its head (fxjinjoscore_new, jinjoscore.c): the sprite's own
+ * palette (its table D_8036A070 is the sprite's frame palettes, checked on a real dump), each
+ * colour with a channel under 0x10 changed by the Jinjo's index in the Jinjo item (blue 0 to
+ * yellow 4, progress.ts), and packed back as the game packs it, a channel past 31 spilling into
+ * the next as its shifts do.
+ */
+export const JINJO_ICONS = ['jinjo_blue', 'jinjo_green', 'jinjo_orange', 'jinjo_pink', 'jinjo_yellow'] as const;
+export type JinjoIcon = (typeof JINJO_ICONS)[number];
+
+export function jinjoPalette(palette: Uint8Array, jinjo: number): Uint8Array {
+    const out = new Uint8Array(palette.length);
+    const view = new DataView(palette.buffer, palette.byteOffset, palette.byteLength);
+    const write = new DataView(out.buffer);
+    for (let at = 0; at + 1 < palette.length; at += 2) {
+        const rgba = view.getUint16(at);
+        const alpha = rgba & 1;
+        let red = (rgba >> 11) & 0x1f;
+        let green = (rgba >> 6) & 0x1f;
+        let blue = (rgba >> 1) & 0x1f;
+        const tmpGreen = green;
+        if (red < 0x10 || green < 0x10 || blue < 0x10) {
+            if (jinjo === 0) [red, green] = [Math.trunc(red * 0.25), Math.trunc(tmpGreen * 1.5)];
+            else if (jinjo === 1) [red, green, blue] = [Math.trunc(red * 0.2), blue, Math.trunc(blue * 0.2)];
+            else if (jinjo === 2) [green, blue] = [Math.trunc(blue * 0.6), Math.trunc(tmpGreen * 0.4)];
+            else if (jinjo === 4) [green, blue] = [blue, Math.trunc(tmpGreen * 0.4)];
+            else if (jinjo !== 3) throw new Error(`no Jinjo ${jinjo}`);
+        }
+        write.setUint16(at, ((red << 11) | (green << 6) | (blue << 1) | alpha) & 0xffff);
+    }
+    return out;
+}
+
 export function buildHudIcons(asset: (id: number) => Uint8Array): AssetOutput[] {
-    return Object.entries(HUD_SPRITES).map(([id, assetId]): AssetOutput => {
+    const icons = Object.entries(HUD_SPRITES).map(([id, assetId]): AssetOutput => {
         const what = `the ${id} sprite (asset 0x${assetId.toString(16)})`;
         const { size, rgba } = spriteToRgba(asset(assetId), what);
         return iconOutput(id, id === 'note' ? noteTint(rgba, size) : rgba, size);
     });
+    const jinjos = JINJO_ICONS.map((id, jinjo): AssetOutput => {
+        const { size, rgba } = spriteToRgba(asset(HUD_SPRITES.jinjo), `the ${id} sprite`, p => jinjoPalette(p, jinjo));
+        return iconOutput(id, rgba, size);
+    });
+    return [...icons, ...jinjos];
 }

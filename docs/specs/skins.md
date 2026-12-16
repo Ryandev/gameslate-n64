@@ -55,3 +55,6 @@ have icons, and why the others don't, is in the core's `docs/game-skins.md`.
   the Nintendo and Rareware coins their own, every medal slot the medal, and each blueprint slot
   (held and turned in) its kong's coloured blueprint. The freed kongs keep their names. _(design
   audit, 2026-12-16, rules 1, 5 and 7)_
+- **ICONS-17** Banjo-Kazooie: each of "Jinjos found here"'s five counters shows its colour's
+  Jinjo head, coloured as the HUD's code colours it, never a guessed tint. _(design audit,
+  2026-12-16, rule 7)_

@@ -68,7 +68,15 @@ counters they belong to. Each is the asset the HUD itself draws (the decomp's
 `src/core2/fx/*score.c`), read as a sprite (`BKSprite`: frames, a palette, then blocks placed in
 the frame; CI4, CI8 and I4 are decoded) and checked on a real dump. The note is a greyscale I4
 sprite: it gets the gradient the HUD's code multiplies over it (`common2score.c`: yellow across
-the top, orange towards the bottom right). The HUD's jiggy is a model, so it keeps the app's icon.
+the top, orange towards the bottom right). Each of "Jinjos found here"'s five counters shows its
+colour's head as the HUD colours it (`fxjinjoscore_new`, `jinjoscore.c`): the Jinjo sprite's own
+palette (the code's table is the sprite's frame palettes, checked on a real dump), recoloured by
+the colour's bit in the Jinjo item. The HUD's jiggy is a model, so it keeps the app's icon.
+
+The Moves grid has no pictures (the game draws none for a move): each slot's short label is the
+word that tells the move apart ("Barge", "Bomb", "Buster", not "Beak" three times). Ref's Empty
+honeycombs gives the health they bring a tier each six pieces, and where the pieces are on its
+Where line.
 
 ## Map
 
