@@ -104,11 +104,23 @@ export const LEVEL_COUNTERS = [
     ]),
 ];
 
+/*
+ * A level shows once the player is into it: one of its golden bananas found, Hideout Helm once
+ * Creepy Castle's key is won. The first level and DK Isles show from the start. Its mission,
+ * its Items layout and its Ref entry are held back alike, so none gives the others away.
+ */
+function revealOf(level: string): { revealWhen?: Condition } {
+    if (level === 'jungle-japes' || level === 'dk-isles') return {};
+    if (level === 'hideout-helm') return { revealWhen: held(`key-${LEVELS.length}`) };
+    return { revealWhen: { counter: `gb-${level}`, gte: 1 } };
+}
+
 /** One counters layout a level: its golden bananas per kong, then its coloured bananas per kong. */
 export const LEVEL_LAYOUTS = BANANA_LEVELS.map(level => ({
     kind: 'counters' as const,
     id: `level-${level.id}`,
     title: level.name,
+    ...revealOf(level.id),
     counters: [
         `gb-${level.id}`,
         ...KONGS.map(k => `gb-${level.id}-${k.id}`),
@@ -139,6 +151,7 @@ export const LEVEL_MISSIONS: CatalogueMission[] = [
             done: { all: steps.map(s => s.done) },
             progress: { counter: `gb-${level.id}`, target: goldenTotal(level.id) },
             steps,
+            ...revealOf(level.id),
         };
     }),
     {
@@ -147,6 +160,7 @@ export const LEVEL_MISSIONS: CatalogueMission[] = [
         group: 'main',
         section: 'Levels',
         location: placeOf('hideout-helm'),
+        ...revealOf('hideout-helm'),
         done: { all: [...KONGS.map(kong => held(`medal-hideout-helm-${kong.id}`)), held(`key-${KEY_FLAGS.length}`)] },
         steps: [
             ...KONGS.map(kong => ({ id: `medal-${kong.id}`, label: `${kong.name}'s banana medal`, done: held(`medal-hideout-helm-${kong.id}`) })),
@@ -164,16 +178,6 @@ export const LEVEL_MISSIONS: CatalogueMission[] = [
 ];
 
 const LEVEL_ORDER = [...BANANA_LEVELS.slice(0, LEVELS.length), { id: 'hideout-helm', name: 'Hideout Helm' }, ...BANANA_LEVELS.slice(LEVELS.length)];
-
-/*
- * A level shows once the player is into it: one of its golden bananas found, Hideout Helm once
- * Creepy Castle's key is won. The first level and DK Isles show from the start.
- */
-function revealOf(level: string): { revealWhen?: Condition } {
-    if (level === 'jungle-japes' || level === 'dk-isles') return {};
-    if (level === 'hideout-helm') return { revealWhen: held(`key-${LEVELS.length}`) };
-    return { revealWhen: { counter: `gb-${level}`, gte: 1 } };
-}
 
 /* what Snide gives and what he takes on rows of their own (design rule 10) */
 const SNIDE_ROWS = [

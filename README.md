@@ -11,7 +11,7 @@ yarn run check # typecheck, tests (in the core's own sandbox), build, validate
 yarn check-and-commit -m "type(scope): description" <path>...   # the check, then a commit of only those paths, on exit 0
 ```
 
-Built against `@gameslate/sdk` ^0.3.34.
+Built against `@gameslate/sdk` ^0.6.0.
 
 Each game's registry entry (title, capabilities, location and item names, hints) is committed in
 `plugin/registry/games/<game-id>/` and ships in the build; the core serves it at

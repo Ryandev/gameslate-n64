@@ -1,7 +1,7 @@
 # Design rules
 
 How these games' entries read under the app's design rules (`gameslate/docs/game-skins.md`, design
-rules 1-10), from the design audit of 2026-12-16. _(the maintainer, 2026-12-16: "just go address
+rules 1-11), from the design audit of 2026-12-16. _(the maintainer, 2026-12-16: "just go address
 all comments")_
 
 - **DESIGN-01** Paper Mario: a Star Pieces checklist row is named for the thing ("Star Piece 2",
@@ -33,3 +33,7 @@ all comments")_
   the Where line; Gossick Star has its own Ref entry, what opens it on the Needs line.
 - **DESIGN-12** Body Harvest: Ref's "how a level is laid out" is a part an entry, places on
   Where lines and what they give on Reward lines, all three crystals or artifacts as a tier.
+- **DESIGN-13** Every game: `spoilerProblems` finds no always-drawn text naming what a pack holds back
+  with `revealWhen` (design rule 11); Donkey Kong 64's level missions and Items layouts, and
+  Conker's chapter missions, are held back as their Ref entries are. What's left for a later pass
+  is listed in the test, with why, and the list only shrinks.

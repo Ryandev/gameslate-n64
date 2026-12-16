@@ -24,7 +24,13 @@ const sceneDone = (ch: ConkerChapter): Condition[] => ch.scenes.map(s => taskDon
 /* the menu always lists the first chapter (save_updateListPage) */
 const chapterReached = (ch: ConkerChapter, i: number): Condition | undefined => (i === 0 ? undefined : { any: sceneDone(ch) });
 
-const chapterMissions: CatalogueMission[] = CHAPTERS.map(ch => ({
+/* a chapter's title is held back as its Ref entry is, until the menu lists one of its scenes */
+const chapterReveal = (ch: ConkerChapter, i: number): { revealWhen?: Condition } => {
+    const when = chapterReached(ch, i);
+    return when ? { revealWhen: when } : {};
+};
+
+const chapterMissions: CatalogueMission[] = CHAPTERS.map((ch, i) => ({
     id: `chapter-${ch.slug}`,
     title: ch.title,
     group: 'main',
@@ -34,6 +40,7 @@ const chapterMissions: CatalogueMission[] = CHAPTERS.map(ch => ({
     detail: `${ch.scenes.length} scenes.`,
     done: { all: sceneDone(ch) },
     steps: ch.scenes.map((s, i) => ({ id: `scene-${ch.slug}-${i + 1}`, label: `Scene ${i + 1}: ${getLevel(s.level).name}`, done: taskDone(s.task) })),
+    ...chapterReveal(ch, i),
 }));
 
 /* our own words, checked against two sources each (the commit names them) */
@@ -49,19 +56,16 @@ const CHAPTER_NOTES: Readonly<Record<ChapterSlug, readonly string[]>> = {
     heist: ['The bank job with Berri and Don Weaso, ending in the end arena, where Heinrich is the last boss.'],
 };
 
-const chapterReference: ReferenceEntry[] = CHAPTERS.map((ch, i) => {
-    const when = chapterReached(ch, i);
-    return {
-        id: `chapter-${ch.slug}`,
-        title: ch.title,
-        badge: `${ch.scenes.length} scenes`,
-        notes: [...CHAPTER_NOTES[ch.slug]],
-        rows: [
-            { label: 'Places', detail: ch.levels.map(l => getLevel(l).name).join(', ') },
-        ],
-        ...(when ? { revealWhen: when } : {}),
-    };
-});
+const chapterReference: ReferenceEntry[] = CHAPTERS.map((ch, i) => ({
+    id: `chapter-${ch.slug}`,
+    title: ch.title,
+    badge: `${ch.scenes.length} scenes`,
+    notes: [...CHAPTER_NOTES[ch.slug]],
+    rows: [
+        { label: 'Places', detail: ch.levels.map(l => getLevel(l).name).join(', ') },
+    ],
+    ...chapterReveal(ch, i),
+}));
 
 export const conkerPack: GamePack = {
     /* the intro's brown wood and Conker's orange */
