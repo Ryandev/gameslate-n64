@@ -58,3 +58,5 @@ have icons, and why the others don't, is in the core's `docs/game-skins.md`.
 - **ICONS-17** Banjo-Kazooie: each of "Jinjos found here"'s five counters shows its colour's
   Jinjo head, coloured as the HUD's code colours it, never a guessed tint. _(design audit,
   2026-12-16, rule 7)_
+- **ICONS-18** Doom 64: the three artifacts and the backpack show their pickup sprites from the
+  player's ROM, like the weapons and keys. _(design audit, 2026-12-16)_

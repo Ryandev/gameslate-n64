@@ -51,8 +51,8 @@ const withIcon = (item: CatalogueItem): CatalogueItem => (hasSprite(item.id) ? {
 const ITEMS: CatalogueItem[] = [
     ...WEAPONS.map(w => withIcon({ id: `weapon_${w}`, label: label(w), category: 'Weapons' })),
     ...CARDS.map(k => withIcon({ id: `key_${k}`, label: label(k), category: 'Keys' })),
-    ...[1, 2, 3].map(n => ({ id: `artifact_${n}`, label: `Artifact ${n}`, category: 'Artifacts' })),
-    { id: 'backpack', label: 'Backpack', category: 'Gear' },
+    ...[1, 2, 3].map(n => withIcon({ id: `artifact_${n}`, label: `Artifact ${n}`, category: 'Artifacts' })),
+    withIcon({ id: 'backpack', label: 'Backpack', category: 'Gear' }),
 ];
 
 export function placeName(id: string): string {

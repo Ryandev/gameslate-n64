@@ -142,7 +142,7 @@ describe('D64_ICON_SPRITES', () => {
     it('names the plasma pickup PLSMA0, not the held rifle PLASA0', () => {
         expect(D64_ICON_SPRITES.weapon_plasma_rifle).toBe('PLSMA0');
         expect(Object.values(D64_ICON_SPRITES)).not.toContain('PLASA0');
-        expect(new Set(Object.values(D64_ICON_SPRITES)).size).toBe(14);
+        expect(new Set(Object.values(D64_ICON_SPRITES)).size).toBe(18);
     });
 });
 

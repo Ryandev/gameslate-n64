@@ -5,7 +5,7 @@
  * Only the 16-colour kind with its own palette is read; it is what every pickup and key uses.
  */
 
-/** Each pickup's and key's sprite, by the pack's item id, which its icon takes (the fist and pistol have no pickup). */
+/** Each pickup's, key's, artifact's and the backpack's sprite, by the pack's item id, which its icon takes (the fist and pistol have no pickup). */
 export const D64_ICON_SPRITES = {
     weapon_shotgun: 'SHOTA0',
     weapon_super_shotgun: 'SGN2A0',
@@ -22,6 +22,11 @@ export const D64_ICON_SPRITES = {
     key_red_skull: 'RSKUA0',
     key_yellow_skull: 'YSKUA0',
     key_blue_skull: 'BSKUA0',
+    /* the artifacts' first frame (each pickup cycles A to E) */
+    artifact_1: 'ART1A0',
+    artifact_2: 'ART2A0',
+    artifact_3: 'ART3A0',
+    backpack: 'BPAKA0',
 } as const;
 export type D64IconId = keyof typeof D64_ICON_SPRITES;
 

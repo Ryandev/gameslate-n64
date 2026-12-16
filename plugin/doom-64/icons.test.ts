@@ -21,7 +21,7 @@ it('ICONS-14: the weapons are four columns of wide cards, as the keys and artifa
 
 /* ICONS-12 */
 describe('ICONS-12: which picture each weapon and key slot shows', () => {
-    it('every pickup and key with a sprite shows it, and the Items tab the shotgun', () => {
+    it('ICONS-18: every pickup, key, artifact and the backpack with a sprite shows it, and the Items tab the shotgun', () => {
         const shown = Object.fromEntries(
             d64Pack.catalogue.items.flatMap(i => (i.icon === undefined ? [] : [[i.id, i.icon]])),
         );
@@ -40,6 +40,10 @@ describe('ICONS-12: which picture each weapon and key slot shows', () => {
             'key_blue_skull',
             'key_yellow_skull',
             'key_red_skull',
+            'artifact_1',
+            'artifact_2',
+            'artifact_3',
+            'backpack',
         ];
         expect(shown).toEqual(Object.fromEntries(withPickups.map(id => [id, id])));
         const bare = d64Pack.catalogue.items.filter(
@@ -80,9 +84,9 @@ describe('ICONS-12: building the icons from a WAD', () => {
     });
 });
 
-/* the 14 pictures' mean WCAG luminance over their opaque pixels, measured from the US ROM by the
- * test below: dark gun-metal and keys */
-const D64_ICON_LUMINANCE = 0.022;
+/* the 18 pictures' mean WCAG luminance over their opaque pixels, measured from the US ROM by the
+ * test below: dark gun-metal, keys, artifacts and the backpack */
+const D64_ICON_LUMINANCE = 0.0189;
 /* the Items tab's icon, the shotgun, the darkest of them */
 const D64_TAB_ICON_LUMINANCE = 0.0058;
 
@@ -127,7 +131,7 @@ it('THEME-08: the Items tab icon stands at 3:1 or better off its chip in the bar
 const ROM_PATH = process.env.D64_ROM;
 
 describe.runIf(ROM_PATH)("ICONS-12: the pickups' and keys' icons, from the player's ROM", () => {
-    it('builds all 14, each one the core takes and a different picture', () => {
+    it('builds all 18, each one the core takes and a different picture', () => {
         const bytes = new Uint8Array(fs.readFileSync(ROM_PATH ?? ''));
         const file = {
             name: 'd64.z64',
