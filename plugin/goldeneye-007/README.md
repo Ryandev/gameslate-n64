@@ -72,6 +72,18 @@ panels:
 - **Missions**: All 20 solo missions with Agent / Secret Agent / 00 Agent save-folder completion steps, plus the stage's objectives at the active difficulty (the watch's list, in its order), each Complete, Incomplete or Failed as the watch shows it, under the watch's own line once the maps are built.
 - **Reference & AI**: Mission dossiers & difficulty rules, live Bond/dual-wield/objective facts, wayfind nudges, and stage prompt chips.
 
+## Caveats
+
+What ships with a known gap, in a line or two each. [Limitations](#limitations) has the detail,
+and [Verification](#verification) what each was checked by.
+
+- **The stage's objectives in Missions and their map pins (untested):** read from the game's own
+  status array and records, at offsets the probe gave and the compiled `objective_status.o` and
+  `propobj.o` confirm, but no run has shown a row or pin turn on screen.
+- **Collected pickups on the map (untested):** read from the weapon records' flags at offsets the
+  compiled `propobj.o` confirms; no run has watched a pin turn collected.
+- **17 objective pins** turn done only with their whole objective, as their cards say.
+
 ## Limitations
 
 - **Not tracked:** a pickup freed by `weaponCreate` for reuse before the reader saw it taken has no flag, so its pin reads unknown. With its 30 weapon slots busy (thrown knives, dropped guns), `weaponCreate` takes a setup weapon record (`setupFindObjForReuse`, `loadobjectmodel.c`), one Bond already took or else an unheld one lying offscreen, which it frees first, and writes a new weapon over it. The reader tells a reused record by its model number and pad changing (a dropped weapon gets pad 1, a guard's gets his chr number; flags2, zeroed too, is already 0 on nearly every placed weapon, and the new prop is usually the old one, as freed props are reused last-in first-out), and keeps a pickup it saw taken taken.

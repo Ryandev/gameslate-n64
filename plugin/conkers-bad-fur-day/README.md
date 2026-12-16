@@ -124,6 +124,22 @@ panels:
 - **Reference**: a Chapters section, an entry per chapter in our own words: what happens there and its places. Each is revealed once one of its scenes is reached; the first always.
 - **AI**: chips for a hint in this level, for what's left in the save's chapters (with its progress counts), for what the B pads here do, and for low chocolate. The state facts carry the save's progress.
 
+## Caveats
+
+What ships with a known gap, in a line or two each. [Limitations](#limitations) has the detail,
+and [Verification](#verification) what each was checked by.
+
+- **Missions and the Save slot panel (untested):** a scene step ticks, and Chapters reached and
+  Scenes reached count, from the save's task bits (`gTaskDoneBits`, the bit the scene's resource
+  entry names, as `script_areResourceDepsLoaded` tests it). The table is checked against the ROM,
+  but no run has had a save slot in play, so no tick has been seen to match the Chapters menu.
+  The Chapters section's note says so in the app.
+- **Chocolate, Squirrel tails and Cash (untested):** read as the HUD's code draws them
+  (`Actor.energy`, the stored lives less the one in use, `hud_drawSinglePlayerHud`'s cash). Only a
+  new game's opening has shown them, in a driven run that counts as no check.
+- **Map and map pins:** checked against the game's own positions in four levels' openings only;
+  the other drawings and every pin kind are checked against the ROM only.
+
 ## Limitations
 
 - **Not tracked:** 17 of the 49 cash pins show no taken state. At 15, the 19 records are brought out by a cutscene or a character's animation, not by a task's script, so nothing in the save marks them (at a spot where one record has no task, the whole spot is untracked). At the barn's and the lava race's two, the tasks that bring the cash out don't pay it (the barn's 0x40-0x42, the lava race's 0x82/0x83), so their done bits don't prove a pickup. The other 32 read taken from the save's task bits. What each wad pays isn't shown: payouts are gameplay values in the task scripts, which stay on the player's PC.

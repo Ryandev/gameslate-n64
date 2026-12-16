@@ -102,6 +102,22 @@ Gold, the knife and the Deck Key, which the replay never showed, were checked in
 - **Reference**: the stages GameSlate names.
 - **AI**: the stage, the character, vitals and gold, sub-weapon and power-up, time of day (day or night), the items carried and the status as facts; a chip asking where to heal when health is under a third, and one asking for a cure while poisoned (`Cure poison?`) or bitten (`Cure the bite?`).
 
+## Caveats
+
+What ships with a known gap, in a line or two each. [Limitations](#limitations) has the detail,
+and [Verification](#verification) what each was checked by.
+
+- **Exit, item and drop pins for Reinhardt, Carrie and Henry, or on Easy or Hard (untested):**
+  shown by the same spawn gate as Cornell's on Normal, decoded from the game's code; no run played
+  them past the intros.
+- **Castle Keep's six drop pins hiding (untested):** hidden once event flag 0x17D is set, as the
+  gate's code reads it; no run set the flag, and what sets it isn't known.
+- **Your position in the final battle's arena and the ending:** the read and the model differ
+  there, and which one the screen follows wasn't checked (the arena has no map layer).
+- **Options (untested):** read as a menu by the state id's name only; never seen.
+- **Reference: Stages, and the `Healing nearby?`, `Cure poison?` and `Cure the bite?` chips
+  (untested):** checked by unit tests only.
+
 ## Limitations
 
 - **Not shown:** what actors draw, other than Foggy Lake's walkway (0x225), the Tower of Sorcery's platforms (0x238) and the Clock Tower's planks (0x279), each at its spawn entry: Foggy Lake's boat, the Tower of Execution's platforms (0x1CA), doors, and the final battle's arena (map 0x2E, no layer). The player rides them off the drawn floors (`## Map`, Checked). The drawing is the same for every frame of a room, and the sdk's map has no shapes that move, so a moving actor could only be drawn at its spawn entry or along its path. Neither is drawn yet for the rest: which piece entry 0x1CA draws isn't settled, and no path was read. 0x238's and 0x279's nodes sat at their entries' positions and turns in every snapshot that built them, so they are drawn there; they may move or tilt in play (0x279's planks are pitched 3° and 70°), which the replay's snapshots didn't catch. The arena has no floor to draw (2026-12-08). Its room file's one grid cell draws four 10-unit squares at y −30 near its corners (±480), all facing down. In RAM at 120000, every node with display lists was the player's, the final boss's, or a few small effects. The boss is 44 nodes from one asset file, a jointed body with posed angles, not a floor. The screen shows a black void, with a ring under Cornell and the final boss beside him. The replay stands him at y 0 there, on nothing that is drawn.

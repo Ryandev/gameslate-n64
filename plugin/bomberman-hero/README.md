@@ -93,6 +93,18 @@ points and medals, and the pickups.
 - **Reference** (`reference.ts`): the planets in order with their areas' stage counts; clear points, planet medals and what opens the secret planet; what each pickup does. In our own words; the pickups' effects are read from the game's pickup code (0x80022B54), the medal rule from its medal check (0x800697F0), and planets 2 and 3's names from their planet screens.
 - **AI**: where the player is, the HUD, the stages cleared, clear points and gold bombs as facts, and a chip when one health segment is left.
 
+## Caveats
+
+What ships with a known gap, in a line or two each. [Limitations](#limitations) has the detail,
+and [Verification](#verification) what each was checked by.
+
+- **Checked against a TAS replay only:** nothing has been checked on the gaming PC
+  (`tas_verified`).
+- **Gold bombs (untested):** read from the save's bits as the game's pickup code sets them; the
+  replay set them one at a time on the stage each belongs to, but no screen showing them (the gold
+  bomb screen) was reached.
+- **Treasures:** never seen placed, so their checklist reads not tracked.
+
 ## Limitations
 
 - **Not shown:** enemies of types outside the id table. The decomp's type table marks 109 types as enemies; 83 of them no snapshot confirms, so they stay out until one does. Seen in the replay but never moving off their placement (or moving in only one sighting): 0x72, 0x8E, 0x8F, 0x93, 0xA0, 0xA1, 0xA9, 0xAD, 0xB3, 0xB6, 0xB7, 0xC1, 0xCB, 0xD6, 0xDB, 0xEE, 0xF0, 0xFE, 0x10A, 0x110, 0x111, 0x117, 0x118, 0x124, 0x13B, 0x145, 0x149, 0x14D, 0x154, 0x158, 0x15B, 0x15C, 0x15F (skull bombs that sit still), 0x160, 0x174. Moving, but not where a screen showed a creature (out of view, or nothing drawn there): 0x79, 0x7E, 0x80, 0x98, 0xA3, 0xAB, 0xB9, 0xE9, 0x127, 0x166, 0x16D. Never seen: 0x70, 0x73, 0x75, 0x86, 0x87, 0x95, 0x9C, 0x9E, 0xA4, 0xA5, 0xA6, 0xBB, 0xBF, 0xC0, 0xD0, 0xD1, 0xDC, 0xDD, 0xDE, 0xE1, 0xE3, 0xE4, 0xEC, 0x12B, 0x130, 0x137, 0x142, 0x151, 0x15E, 0x162, 0x16E, 0x178, 0x17C, 0x17E, 0x17F, 0x180, 0x181 (some are likely bosses). Next: runs with close snapshots on their stages, each type to its screen.

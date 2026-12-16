@@ -89,7 +89,8 @@ export const conkerPack: GamePack = {
         missionSections: [
             {
                 section: 'Chapters',
-                note: 'A chapter is done once the Chapters menu lists all its scenes: a scene is listed when Conker reaches it.',
+                /* the README's Caveats: no run has had a save slot in play */
+                note: 'A chapter is done once the Chapters menu lists all its scenes: a scene is listed when Conker reaches it. Untested: not yet seen against the game\'s own menu.',
             },
         ],
         collectibles: [],

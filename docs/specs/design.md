@@ -13,3 +13,8 @@ all comments")_
   the Dojo's cards a tier a win.
 - **DESIGN-04** Paper Mario: the README doesn't say badges have no checklist entry: all 80 are
   listed.
+- **DESIGN-05** Every game README with a feature not checked, or a read unverified, has a
+  `## Caveats` section before Limitations, linking to it, a line a gap, "(untested)" on each value
+  the decomp names that no screen has shown (Conker's Missions, Save slot, Chocolate, Squirrel
+  tails and Cash; GoldenEye's objectives and pickups; Castlevania's other characters' pins;
+  Bomberman Hero's gold bombs). Conker's Chapters note tells the player too.
