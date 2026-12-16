@@ -72,7 +72,7 @@ export function dk64ExtractorIndexedBy(indexOf: (rom: Uint8Array) => MapIndex): 
                 return {
                     assets: [
                         ...MAPPED_MAPS.map(m => ({ id: m.slug, label: `Map: ${m.name}` })),
-                        { id: HUD_ICON_ASSET, label: "Icons (the HUD's counters)" },
+                        { id: HUD_ICON_ASSET, label: "Icons (the HUD's and the pause menu's)" },
                     ],
                     notes: [],
                 };

@@ -92,7 +92,7 @@ panels:
 
 ## Vitals, Inventory, Missions & Reference
 
-- **Icons**: the HUD's own counter pictures (melon, banana coin, orange, crystal coconut, film, golden banana), built from the player's US ROM (`hud-icons.ts`): the sprite `slotQueueGetSpriteAsset` draws for each counter, the frame with the most opaque pixels (a spinning coin face-on). The golden banana and the melon head the Missions and Items tabs.
+- **Icons**: the HUD's own counter pictures (melon, banana coin, orange, crystal coconut, film, golden banana, banana medal, and a blueprint in each kong's colour), and the pause menu's totals page's (boss key, battle crown, Banana Fairy, the Nintendo and Rareware coins), built from the player's US ROM (`hud-icons.ts`): the sprite `slotQueueGetSpriteAsset` or `sTotalsPageIcons` (`ACDC0_pause_menu.c`) draws, the frame with the most opaque pixels (a spinning coin face-on), but the boss key's first frame (its fullest is its back, the "DK" backwards). The golden banana and the melon head the Missions and Items tabs; Progress's counters show the key, crown, medal, fairy and DK's yellow blueprint (the five kongs' together); every Boss keys slot the key, the coins slots their coins, every Banana medals slot the medal, and the Blueprints held and turned in slots their kong's blueprint. The freed kongs keep their names: the kong heads didn't assemble into a face from their cells.
 - **Place**: `gCurrentMap`.
   - **Every map has its own place**: `locationId` is the map's own slug.
   - **The 126 maps `enum MapId` names** keep the slugs they always had (`jungle-japes`, `big-bug-bash-1`), written as a player would say them.

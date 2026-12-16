@@ -1,6 +1,6 @@
 import { createEvaluationContext, getActiveChips, getMissionStatus, getReferenceVisibility, type GameState } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { goldenFor, goldenTotal, LEVEL_MISSIONS } from './levels.js';
+import { goldenFor, goldenTotal, LEVEL_MISSIONS, LEVEL_REFERENCE } from './levels.js';
 import { dk64Pack } from './pack.js';
 import { fileFlagBit, SAVE_ITEMS } from './save.js';
 
@@ -112,6 +112,21 @@ describe('the levels (levels.ts)', () => {
         expect([...LEVELS, 'dk-isles'].filter(id => snide(id).length !== 1)).toEqual([]);
         expect(snide('hideout-helm')).toEqual([]);
         /* the boss door's kong, by name */
-        expect(entry('angry-aztec').rows).toContainEqual({ label: 'Boss', detail: 'Dogadon, fought as Diddy Kong, once Scoff has been fed enough coloured bananas' });
+        expect(entry('angry-aztec').rows).toContainEqual({ label: 'Boss', detail: 'Dogadon, fought as Diddy Kong' });
+    });
+
+    it('DESIGN-06: gives what Snide and the boss give and what they take on rows of their own, never one sentence', () => {
+        const section = LEVEL_REFERENCE;
+        const rowsOf = (id: string) => section.entries.find(e => e.id === id)?.rows ?? [];
+        expect(rowsOf('angry-aztec')).toEqual(
+            expect.arrayContaining([
+                { label: 'From Snide', detail: 'One golden banana a kong, with no map pin' },
+                { label: 'Snide needs', detail: "That kong's blueprint from this level, turned in at Snide's HQ" },
+                { label: 'Boss', detail: 'Dogadon, fought as Diddy Kong' },
+                { label: 'Boss needs', detail: 'Scoff fed enough coloured bananas' },
+            ]),
+        );
+        const details = section.entries.flatMap(e => (e.rows ?? []).map(r => r.detail));
+        expect(details.filter(d => /turn in .* at |once Scoff/.test(d))).toEqual([]);
     });
 });

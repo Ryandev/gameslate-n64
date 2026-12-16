@@ -18,3 +18,5 @@ all comments")_
   the decomp names that no screen has shown (Conker's Missions, Save slot, Chocolate, Squirrel
   tails and Cash; GoldenEye's objectives and pickups; Castlevania's other characters' pins;
   Bomberman Hero's gold bombs). Conker's Chapters note tells the player too.
+- **DESIGN-06** Donkey Kong 64: Ref's Levels give what Snide gives and what he takes, and the boss
+  and what opens its door, on rows of their own, never one sentence.

@@ -50,3 +50,8 @@ have icons, and why the others don't, is in the core's `docs/game-skins.md`.
   picture the game's menus draw for it, the same picture in both; a Star Pieces checklist row shows
   the Star Piece. Partners keep their names: the game draws them as sprites. _(design audit,
   2026-12-16, rules 1, 5 and 7)_
+- **ICONS-16** Donkey Kong 64: Progress's Boss keys, Battle crowns, Banana medals, Banana fairies
+  and Blueprints turned in show the pause menu's or HUD's picture; every Boss keys slot the key,
+  the Nintendo and Rareware coins their own, every medal slot the medal, and each blueprint slot
+  (held and turned in) its kong's coloured blueprint. The freed kongs keep their names. _(design
+  audit, 2026-12-16, rules 1, 5 and 7)_

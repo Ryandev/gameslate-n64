@@ -32,7 +32,32 @@ const KONG_NAMES: Readonly<Record<string, string>> = {
     [C.CHARACTER_ENGUARDE]: 'Enguarde',
 };
 
-const ITEMS = SAVE_ITEMS.map(({ flag: _flag, ...item }) => item);
+/* a slot's picture: the HUD's or the pause menu's (hud-icons.ts); a blueprint is its kong's
+ * colour, as the HUD draws it. A freed kong keeps its name: the kong heads didn't assemble. */
+const BLUEPRINT_ICONS: Readonly<Record<(typeof KONGS)[number]['id'], Dk64IconId>> = {
+    dk: 'blueprint_dk',
+    diddy: 'blueprint_diddy',
+    lanky: 'blueprint_lanky',
+    tiny: 'blueprint_tiny',
+    chunky: 'blueprint_chunky',
+};
+function findItemIcon(item: { id: string; category: string }): Dk64IconId | undefined {
+    if (item.category === 'keys') return 'boss_key';
+    if (item.category === 'medals') return 'banana_medal';
+    if (item.id === 'nintendo-coin') return 'nintendo_coin';
+    if (item.id === 'rareware-coin') return 'rareware_coin';
+    if (item.category === 'blueprints' || item.category === 'blueprints turned in') {
+        const kong = KONGS.find(k => item.id.endsWith(`-${k.id}`));
+        if (!kong) throw new Error(`DK64 blueprint ${item.id} names no kong`);
+        return BLUEPRINT_ICONS[kong.id];
+    }
+    return undefined;
+}
+
+const ITEMS = SAVE_ITEMS.map(({ flag: _flag, ...item }) => {
+    const icon = findItemIcon(item);
+    return icon ? { ...item, icon } : item;
+});
 const idsIn = (category: string) => ITEMS.filter(i => i.category === category).map(i => i.id);
 
 export function placeName(locationId: string): string {
@@ -82,11 +107,12 @@ export const dk64Pack: GamePack = {
             { id: 'crystals', label: 'Crystal coconuts', icon: 'crystal_coconut' satisfies Dk64IconId },
             { id: 'film', label: 'Film', icon: 'film' satisfies Dk64IconId },
             { id: 'goldenBananas', label: 'Golden bananas', icon: 'golden_banana' satisfies Dk64IconId },
-            { id: 'keys', label: 'Boss keys', max: SAVE_TOTALS.keys },
-            { id: 'crowns', label: 'Battle crowns', max: SAVE_TOTALS.crowns },
-            { id: 'medals', label: 'Banana medals', max: SAVE_TOTALS.medals },
-            { id: 'fairies', label: 'Banana fairies', max: SAVE_TOTALS.fairies },
-            { id: 'blueprints', label: 'Blueprints turned in', max: SAVE_TOTALS.blueprints },
+            { id: 'keys', label: 'Boss keys', max: SAVE_TOTALS.keys, icon: 'boss_key' satisfies Dk64IconId },
+            { id: 'crowns', label: 'Battle crowns', max: SAVE_TOTALS.crowns, icon: 'battle_crown' satisfies Dk64IconId },
+            { id: 'medals', label: 'Banana medals', max: SAVE_TOTALS.medals, icon: 'banana_medal' satisfies Dk64IconId },
+            { id: 'fairies', label: 'Banana fairies', max: SAVE_TOTALS.fairies, icon: 'banana_fairy' satisfies Dk64IconId },
+            /* all five kongs' together: DK's yellow stands for them, as for the coins */
+            { id: 'blueprints', label: 'Blueprints turned in', max: SAVE_TOTALS.blueprints, icon: 'blueprint_dk' satisfies Dk64IconId },
             ...LEVEL_COUNTERS,
         ],
         flagSets: [FILE_FLAG_SET],
