@@ -111,7 +111,7 @@ describe("Body Harvest's carried list", () => {
     });
 
     it('lays every item out in the slot grid, each once', () => {
-        expect(CARRIED_GRID_SLOTS.map(slot => (typeof slot === 'string' ? slot : slot.id))).toEqual(CARRIED_ITEMS.map(i => i.id));
+        expect(CARRIED_GRID_SLOTS.map(slot => (typeof slot === 'string' ? slot : 'id' in slot ? slot.id : slot.chain))).toEqual(CARRIED_ITEMS.map(i => i.id));
     });
 });
 
