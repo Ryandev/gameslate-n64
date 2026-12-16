@@ -37,3 +37,5 @@ all comments")_
   with `revealWhen` (design rule 11); Donkey Kong 64's level missions and Items layouts, and
   Conker's chapter missions, are held back as their Ref entries are. What's left for a later pass
   is listed in the test, with why, and the list only shrinks.
+- **DESIGN-14** Conker's Bad Fur Day: a chapter's mission gives the levels its scenes start in on
+  its Where line (MISSIONS-23), its own level first, and each step only says which scene to reach.

@@ -30,16 +30,27 @@ const chapterReveal = (ch: ConkerChapter, i: number): { revealWhen?: Condition }
     return when ? { revealWhen: when } : {};
 };
 
+/*
+ * Where a chapter's scenes start: its own level first (the war's first scene starts back at the
+ * windmill, but the war is the harbour's), then the others in scene order, each once. A step only
+ * says which scene to reach (design rule 10); the map's Scene starts pins say where each one is.
+ */
+function chapterWhere(ch: ConkerChapter): string {
+    const own = ch.levels[0];
+    if (own === undefined) throw new Error(`Conker chapter ${ch.slug} has no level`);
+    const levels = [own, ...ch.scenes.map(s => s.level)];
+    return [...new Set(levels)].map(l => getLevel(l).name).join(', ');
+}
+
 const chapterMissions: CatalogueMission[] = CHAPTERS.map((ch, i) => ({
     id: `chapter-${ch.slug}`,
     title: ch.title,
     group: 'main',
     section: 'Chapters',
-    /* the chapter's own level, its first: the war's first scene starts back at the windmill */
-    location: getLevel(ch.levels[0]).name,
+    where: chapterWhere(ch),
     detail: `${ch.scenes.length} scenes.`,
     done: { all: sceneDone(ch) },
-    steps: ch.scenes.map((s, i) => ({ id: `scene-${ch.slug}-${i + 1}`, label: `Scene ${i + 1}: ${getLevel(s.level).name}`, done: taskDone(s.task) })),
+    steps: ch.scenes.map((s, i) => ({ id: `scene-${ch.slug}-${i + 1}`, label: `Reach scene ${i + 1}`, done: taskDone(s.task) })),
     ...chapterReveal(ch, i),
 }));
 

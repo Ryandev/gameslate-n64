@@ -5,7 +5,7 @@ import { readRom } from '../rom.js';
 import { CONSTANTS as C, SIZES, SYMBOLS } from './addresses.js';
 import { CHAPTERS, chapterOfLevel, SCENE_COUNT, TASK_BYTES } from './chapters.js';
 import { levelReader, type ConkerLevelData } from './level-reader.js';
-import { LEVELS } from './levels.js';
+import { getLevel, LEVELS } from './levels.js';
 import { levelSurfaces } from './map.js';
 import { readOf } from './model-bytes.js';
 import { groupedDefaults, readGameData } from './objects.js';
@@ -48,7 +48,7 @@ describe('the chapters as missions and reference', () => {
         const windy = chapter('windy');
         const [first, second] = windy.steps ?? [];
         if (!first || !second) throw new Error('no steps');
-        expect(first.label).toBe('Scene 1: the windmill');
+        expect(first.label).toBe('Reach scene 1');
         expect(evaluate(first.done, stateWith(bitsWith(0x0a)))).toBe('met');
         expect(evaluate(second.done, stateWith(bitsWith(0x0a)))).toBe('unmet');
         expect(evaluate(windy.done, stateWith(bitsWith(0x0a, 0x75)))).toBe('unmet');
@@ -56,10 +56,17 @@ describe('the chapters as missions and reference', () => {
         expect(evaluate(windy.done, stateWith(null))).toBe('unknown');
     });
 
-    it("puts a chapter's mission at its own level, not its first scene's", () => {
-        /* the war's first scene starts back at the windmill */
-        expect(chapter('war').location).toBe('the harbour');
-        expect(chapter('windy').location).toBe('the windmill');
+    it("DESIGN-14: gives a chapter's places on its Where line, its own level first, and steps that only say which scene to reach", () => {
+        /* the war's first scene starts back at the windmill: the harbour still leads */
+        expect(chapter('war').where).toBe('the harbour, the windmill, outside the molehole, the lab, the canyon, the tank factory, the war boss');
+        expect(chapter('windy').where).toBe('the windmill, the poo cabin, the bull paddock');
+        for (const ch of CHAPTERS) {
+            const m = chapter(ch.slug);
+            expect(m.location).toBeUndefined();
+            /* every scene's place is on the Where line, so none is lost from the steps */
+            for (const s of ch.scenes) expect(m.where?.split(', ')).toContain(getLevel(s.level).name);
+            expect(m.steps?.map(s => s.label)).toEqual(ch.scenes.map((_, i) => `Reach scene ${i + 1}`));
+        }
     });
 
     it('reveals a chapter once one of its scenes is reached, the first always, with its places', () => {
