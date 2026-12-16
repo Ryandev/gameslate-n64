@@ -63,11 +63,15 @@ export const REFERENCE: ReferenceSection[] = [
             },
             {
                 id: 'medals',
-                title: 'Planet medals and the secret planet',
-                notes: [
-                    "Each planet's total earns one of five medals: red, blue, bronze, silver or gold. Gold needs every stage of that planet rated 5.",
-                    `Gossick Star opens only with all ${GOLD_BOMBS} gold (Adok) bombs collected and a gold medal on each of the first five planets.`,
-                ],
+                title: 'Planet medals',
+                /* not tiers: the lower medals' totals aren't given (see above), only gold's rule */
+                notes: ["Each planet's total earns one of five medals: red, blue, bronze, silver or gold."],
+                needsText: 'For gold, every stage of that planet rated 5',
+            },
+            {
+                id: 'secret-planet',
+                title: 'Gossick Star, the secret planet',
+                needsText: `All ${GOLD_BOMBS} gold (Adok) bombs, and a gold medal on each of the first five planets`,
             },
         ],
     },

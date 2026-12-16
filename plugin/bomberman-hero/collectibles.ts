@@ -89,7 +89,9 @@ export const GOLD_BOMB_SET: CollectibleSet = {
     counter: 'goldBombs',
     entries: GOLD_BOMBS.map((place, n) => ({
         id: `gold-bomb-${pad(n + 1)}`,
-        name: stageName(place),
+        /* named for the thing, its stage on the Where line (design rule 10) */
+        name: `Gold bomb ${n + 1}`,
+        where: stageName(place),
         locationId: mapLocationId(place.map),
         locationName: stageName(place),
         collectedBy: goldBombTaken(n),
@@ -104,7 +106,8 @@ export const TREASURE_SET: CollectibleSet = {
     entries: TREASURES.flatMap((set, k) =>
         set.map((place, n) => ({
             id: `treasure-${k + 1}-${n + 1}`,
-            name: `Set ${k + 1}: ${stageName(place)}`,
+            name: `Treasure ${n + 1} of set ${k + 1}`,
+            where: stageName(place),
             locationId: mapLocationId(place.map),
             locationName: stageName(place),
             collectedBy: treasureTaken(k, n),

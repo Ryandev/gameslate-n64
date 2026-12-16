@@ -74,16 +74,40 @@ const levels: ReferenceSection = {
             title: 'The five levels, in order',
             rows: LEVEL_IDS.map(level => ({ label: PLACES[level], detail: LEVEL_SUMMARIES[level] })),
         },
+        /* how a level is laid out, a part an entry: each one's Where and Reward on their own lines (design rule 10) */
         {
             id: 'structure',
-            title: 'How a level is laid out',
-            notes: [
-                "Each of the first four levels is cut into stages by the aliens' blue shield walls. The map screen can show the stages and their numbers.",
-                "A stage's missions lead to its alien processor. Destroying it opens a gap in the wall to the next stage and gives Adam a status beacon.",
-                'A beacon saves the game, and can be used again later to save more progress or to beam to Alpha Command or to another beacon.',
-                "After the last stage, the level's boss is fought from the Alpha 1, a heavily armed hovercraft tank. Every limb has a health bar of its own and must go before the body can be hurt.",
-                "Each of the first four levels hides three weapon crystals and three alien artifacts in chests inside buildings. All three crystals give a powerful alien weapon for use on foot in that level; all three artifacts unlock a rematch with its boss from the save's options.",
-            ],
+            title: 'Stages and shield walls',
+            notes: ["Each of the first four levels is cut into stages by the aliens' blue shield walls. The map screen can show the stages and their numbers."],
+        },
+        {
+            id: 'processor',
+            title: 'Alien processors',
+            where: "One at the end of each stage's missions",
+            reward: 'Destroyed: a gap in the wall to the next stage, and a status beacon for Adam',
+        },
+        {
+            id: 'beacons',
+            title: 'Status beacons',
+            notes: ['A beacon saves the game, and can be used again later to save more progress or to beam to Alpha Command or to another beacon.'],
+        },
+        {
+            id: 'boss',
+            title: "The level's boss",
+            where: 'After the last stage, fought from the Alpha 1, a heavily armed hovercraft tank',
+            notes: ['Every limb has a health bar of its own and must go before the body can be hurt.'],
+        },
+        {
+            id: 'crystals',
+            title: 'Weapon crystals',
+            where: 'Three in each of the first four levels, in chests inside buildings',
+            reward: [{ count: 3, text: 'A powerful alien weapon for use on foot in that level' }],
+        },
+        {
+            id: 'artifacts',
+            title: 'Alien artifacts',
+            where: 'Three in each of the first four levels, in chests inside buildings',
+            reward: [{ count: 3, text: "A rematch with that level's boss, from the save's options" }],
         },
         ...LEVEL_IDS.map(levelEntry),
     ],

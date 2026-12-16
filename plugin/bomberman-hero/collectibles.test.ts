@@ -30,10 +30,10 @@ describe('Bomberman Hero gold bombs and treasures', () => {
         expect(new Set(TREASURE_SET.entries?.map(e => e.id)).size).toBe(24);
     });
 
-    it('names each by its stage', () => {
-        expect(GOLD_BOMB_SET.entries?.[0]).toMatchObject({ id: 'gold-bomb-01', name: 'Planet 1, area 1, stage 4', locationId: 'map-04' });
-        expect(GOLD_BOMB_SET.entries?.[1]).toMatchObject({ id: 'gold-bomb-02', name: 'Planet 1, area 1, stage 5', locationId: 'map-05' });
-        expect(TREASURE_SET.entries?.[18]).toMatchObject({ id: 'treasure-3-3', name: 'Set 3: Planet 2, area 1, stage 1', locationId: 'map-68' });
+    it('names each by its number, the stage on its Where line', () => {
+        expect(GOLD_BOMB_SET.entries?.[0]).toMatchObject({ id: 'gold-bomb-01', where: 'Planet 1, area 1, stage 4', locationId: 'map-04' });
+        expect(GOLD_BOMB_SET.entries?.[1]).toMatchObject({ id: 'gold-bomb-02', where: 'Planet 1, area 1, stage 5', locationId: 'map-05' });
+        expect(TREASURE_SET.entries?.[18]).toMatchObject({ id: 'treasure-3-3', name: 'Treasure 3 of set 3', where: 'Planet 2, area 1, stage 1', locationId: 'map-68' });
     });
 
     it.runIf(ROM_PATH)("copies the bit tables from the ROM's placement lists", () => {
@@ -99,5 +99,13 @@ describe('Bomberman Hero gold bombs and treasures', () => {
         expect(bitsSeen).toEqual([1, 2, 3, 4, 5, 6, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20]);
         expect(seen).toHaveLength(24);
         expect(risen.map(r => Number(r.split('@')[0]))).toEqual(Array.from({ length: 21 }, (_, n) => n));
+    });
+});
+
+describe('DESIGN-11: Bomberman Hero rows named for the thing, the stage on the Where line', () => {
+    it('names gold bombs and treasures by number, with the stage apart', () => {
+        expect(GOLD_BOMB_SET.entries?.[0]).toMatchObject({ name: 'Gold bomb 1', where: 'Planet 1, area 1, stage 4' });
+        expect(TREASURE_SET.entries?.[0]).toMatchObject({ name: 'Treasure 1 of set 1', where: expect.stringMatching(/^Planet \d, area \d, stage \d$/) });
+        expect([...(GOLD_BOMB_SET.entries ?? []), ...(TREASURE_SET.entries ?? [])].filter(e => /Planet/.test(e.name))).toEqual([]);
     });
 });

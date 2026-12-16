@@ -29,3 +29,7 @@ all comments")_
   takes on the Needs line, and says once that a door stays unlocked.
 - **DESIGN-10** Diddy Kong Racing: Ref's Balloon doors titles the boss doors by the race they
   open, what it takes on the Needs line.
+- **DESIGN-11** Bomberman Hero: gold bombs and treasures are named for themselves, the stage on
+  the Where line; Gossick Star has its own Ref entry, what opens it on the Needs line.
+- **DESIGN-12** Body Harvest: Ref's "how a level is laid out" is a part an entry, places on
+  Where lines and what they give on Reward lines, all three crystals or artifacts as a tier.

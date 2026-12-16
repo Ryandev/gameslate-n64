@@ -32,3 +32,12 @@ describe('Bomberman Hero reference', () => {
         expect(top).toEqual(STAGE_COUNTS.map(areas => areas.reduce((a, b) => a + b, 0) * STAGE_STATE.maxPoints));
     });
 });
+
+describe("DESIGN-11: the secret planet's needs on a Needs line of their own", () => {
+    it('gives Gossick Star its own entry, what opens it on the Needs line, and gold its rule', () => {
+        const entries = REFERENCE.find(s => s.id === 'scoring')?.entries ?? [];
+        expect(entries.find(e => e.id === 'secret-planet')).toMatchObject({ title: 'Gossick Star, the secret planet', needsText: 'All 24 gold (Adok) bombs, and a gold medal on each of the first five planets' });
+        expect(entries.find(e => e.id === 'medals')).toMatchObject({ needsText: 'For gold, every stage of that planet rated 5' });
+        expect(entries.flatMap(e => e.notes ?? []).filter(n => /Gossick|needs/.test(n))).toEqual([]);
+    });
+});
