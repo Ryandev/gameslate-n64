@@ -36,7 +36,7 @@ export function pm64Extractor(): AssetExtractor {
                 return {
                     assets: [
                         ...PLAYABLE_AREAS.map(a => ({ id: a.id, label: `${a.name} maps` })),
-                        { id: MENU_ICON_ASSET, label: 'Icons (the menus\' heart, coin, stars and gear)' },
+                        { id: MENU_ICON_ASSET, label: 'Icons (the menus\' heart, coin, stars, gear, items and badges)' },
                     ],
                     notes: [],
                 };

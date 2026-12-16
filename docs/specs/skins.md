@@ -46,3 +46,7 @@ have icons, and why the others don't, is in the core's `docs/game-skins.md`.
 - **ICONS-14** Doom 64: the weapons on Items sit in four columns, which the app draws as wide
   rounded cards, as it does the keys and artifacts below: the wide weapon pictures sat small in
   round slots. _(the maintainer, 2026-12-12, design call (x): "four columns")_
+- **ICONS-15** Paper Mario: every item in Items and every badge in the Badges checklist shows the
+  picture the game's menus draw for it, the same picture in both; a Star Pieces checklist row shows
+  the Star Piece. Partners keep their names: the game draws them as sprites. _(design audit,
+  2026-12-16, rules 1, 5 and 7)_

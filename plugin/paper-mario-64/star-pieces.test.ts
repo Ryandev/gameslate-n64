@@ -27,15 +27,23 @@ describe('Paper Mario Star Pieces checklist', () => {
         for (const e of entries) expect(CollectibleEntrySchema.safeParse(e).success).toBe(true);
     });
 
-    it('names an entry by its room and holder, groups it by area, and links it to the pin the map draws for its flag', () => {
+    it('DESIGN-01: names a row for the thing, numbered in its area, with the spot in Where and no room code anywhere', () => {
         const tree = entries.find(e => e.id === 'star_piece_gf302');
         const [pin] = itemPins([{ holder: 'tree', item: STAR_PIECE, x: 0, y: 0, z: 0, flag: 302 }]);
-        expect(tree).toMatchObject({ name: 'mac_01: Star Piece (in a tree)', locationId: 'toad-town', locationName: 'Toad Town', pinId: pin?.id });
+        /* Toad Town's third: mac_00's panel (295) and field piece (301) come before it */
+        expect(tree).toMatchObject({ name: 'Star Piece 3', where: 'In a tree', icon: 'star_piece', locationId: 'toad-town', locationName: 'Toad Town', pinId: pin?.id });
         expect(tree?.collectedBy).toEqual(pin?.collectedBy);
+        expect(entries.find(e => e.id === 'star_piece_gf86')).toMatchObject({ name: 'Star Piece 1', where: 'Under a hidden panel', locationName: 'Goomba Region' });
+        for (const e of entries) expect(`${e.name} ${e.where ?? ''}`).not.toMatch(/[a-z]{3}_\d\d/);
+        expect(entries.filter(e => e.locationId === 'shy-guys-toy-box').map(e => e.name)).toEqual(
+            Array.from({ length: 7 }, (_, i) => `Star Piece ${i + 1}`),
+        );
     });
 
-    it('numbers two Star Pieces in one spot of one room (omo_04 has two in the open)', () => {
-        expect(entries.filter(e => e.name.startsWith('omo_04:')).map(e => e.name)).toEqual(['omo_04: Star Piece (1 of 2)', 'omo_04: Star Piece (2 of 2)']);
+    it("DESIGN-02: names the checklist apart from the Items tab's counter, and says how many of the game's it lists", () => {
+        const set = pm64Pack.catalogue.collectibles.find(c => c.id === 'star_pieces');
+        expect(set?.title).toBe('Star Pieces found (63 of 160 tracked)');
+        expect(pm64Pack.catalogue.counters.find(c => c.id === 'starPieces')?.label).toBe('Star Pieces held');
     });
 
     it("reads collected once the save's flag is set, not while it's clear, and unknown when the flags aren't streamed", () => {

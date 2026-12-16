@@ -1,11 +1,12 @@
 import { n64Theme } from '../n64-theme.js';
-import type { CatalogueMission, Condition, GamePack } from '@gameslate/sdk';
+import type { CatalogueMission, Condition, GamePack, ReferenceSection } from '@gameslate/sdk';
 import { chapterCounter, GAME_ID, itemId } from './source.js';
 import { AREAS, CHAPTERS, GEAR, PARTNERS } from './data.js';
 import { PM64_ITEMS, PM64_OBTAINABLE_BADGES } from './items.js';
 import { PM64_STORY } from './story.js';
 import { GAME_FLAGS_SET, PIN_CATEGORIES } from './pin-categories.js';
-import { starPieceCollectibles } from './star-pieces.js';
+import { PM64_FLAGGED_STAR_PIECES, PM64_STAR_PIECES_IN_GAME, starPieceCollectibles } from './star-pieces.js';
+import { findItemIconId } from './menu-icons.js';
 
 /*
  * What Paper Mario means to GameSlate: Mario's stats and gear, partners, the items, key items
@@ -23,20 +24,23 @@ const CATEGORY_LABELS: Readonly<Record<string, string>> = {
     GEAR: 'Gear',
 };
 
-const items = PM64_ITEMS.flatMap(([, name, category], id) => {
+/* each item with the picture the game's menus draw for it (menu-icons.ts) */
+const items = PM64_ITEMS.flatMap(([rawId, name, category], id) => {
     const label = CATEGORY_LABELS[category];
     const inventoryId = itemId(id);
-    return label && inventoryId ? [{ id: inventoryId, label: name, category: label }] : [];
+    const icon = findItemIconId(rawId);
+    return label && inventoryId ? [{ id: inventoryId, label: name, category: label, ...(icon ? { icon } : {}) }] : [];
 });
 
 const joining = PARTNERS.filter(p => p.joins);
 
+/* a step is what to do; the card it gives is on Ref's Dojo entry (design rule 10) */
 const DOJO_CARDS = [
-    { item: 'item_FirstDegreeCard', label: 'Defeat Chan for the First-Degree Card' },
-    { item: 'item_SecondDegreeCard', label: 'Defeat Lee for the Second-Degree Card' },
-    { item: 'item_ThirdDegreeCard', label: 'Defeat The Master (1st form) for the Third-Degree Card' },
-    { item: 'item_FourthDegreeCard', label: 'Defeat The Master (2nd form) for the Fourth-Degree Card' },
-    { item: 'item_Diploma', label: 'Defeat The Master (final form) for the Dojo Diploma' },
+    { item: 'item_FirstDegreeCard', label: 'Beat Chan' },
+    { item: 'item_SecondDegreeCard', label: 'Beat Lee' },
+    { item: 'item_ThirdDegreeCard', label: 'Beat The Master (1st form)' },
+    { item: 'item_FourthDegreeCard', label: 'Beat The Master (2nd form)' },
+    { item: 'item_Diploma', label: 'Beat The Master (final form)' },
 ] as const;
 
 const dojoCardOrHigher = (idx: number): Condition => ({
@@ -49,7 +53,7 @@ const sideMissions: CatalogueMission[] = [
         title: 'Toad Town Dojo',
         group: 'side',
         section: 'Side Quests',
-        detail: 'Challenge Chan, Lee, and The Master in Toad Town',
+        detail: 'Toad Town',
         done: { has: 'item_Diploma' },
         steps: DOJO_CARDS.map((c, i) => ({
             id: `dojo_${i + 1}`,
@@ -63,17 +67,17 @@ const sideMissions: CatalogueMission[] = [
         title: "Koopa Koot's Favors & Playroom",
         group: 'side',
         section: 'Side Quests',
-        detail: 'Koopa Village favors for Silver & Gold Playroom Credits',
+        detail: 'Koopa Village',
         done: { has: 'item_GoldCredit' },
         steps: [
             {
                 id: 'silver_credit',
-                label: 'Complete Koopa Koot favors through the Silver Credit',
+                label: 'Silver Credit',
                 done: { any: [{ has: 'item_SilverCredit' }, { has: 'item_GoldCredit' }] },
             },
             {
                 id: 'gold_credit',
-                label: 'Complete Koopa Koot favors through the Gold Credit',
+                label: 'Gold Credit',
                 done: { has: 'item_GoldCredit' },
             },
         ],
@@ -84,7 +88,7 @@ const sideMissions: CatalogueMission[] = [
         title: 'Ultra Stone (Partner Ultra Rank)',
         group: 'side',
         section: 'Gear & Upgrades',
-        detail: 'Raphael the Raven on Lavalava Island unlocks Ultra-Rank Super Blocks',
+        detail: 'Lavalava Island, from Raphael the Raven',
         done: { has: 'item_UltraStone' },
         ask: 'Where do I get the Ultra Stone so Super Blocks can upgrade partners twice?',
     },
@@ -93,7 +97,6 @@ const sideMissions: CatalogueMission[] = [
         title: 'Boots Upgrades',
         group: 'side',
         section: 'Gear & Upgrades',
-        detail: "Boo's Mansion (Super Boots) → Toad Town Tunnels (Ultra Boots)",
         done: { counter: 'boots', gte: 2 },
         steps: [
             { id: 'super_boots', label: "Find the Super Boots in Boo's Mansion", done: { counter: 'boots', gte: 1 } },
@@ -106,7 +109,6 @@ const sideMissions: CatalogueMission[] = [
         title: 'Hammer Upgrades',
         group: 'side',
         section: 'Gear & Upgrades',
-        detail: 'Goomba Village → Dry Dry Ruins → Mt. Lavalava',
         done: { counter: 'hammer', gte: 2 },
         steps: [
             { id: 'base_hammer', label: 'Find the Hammer in Goomba Village', done: { counter: 'hammer', gte: 0 } },
@@ -120,14 +122,55 @@ const sideMissions: CatalogueMission[] = [
 const badgeCollectibles = PM64_ITEMS.flatMap(([rawId, label, category, bp], idx) => {
     const invId = itemId(idx);
     if (category !== 'BADGE' || !invId || !PM64_OBTAINABLE_BADGES.has(rawId)) return [];
+    const icon = findItemIconId(rawId);
     return [
         {
             id: `badge_${rawId}`,
             name: `${label} (${bp} BP)`,
             collectedBy: { has: invId },
+            ...(icon ? { icon } : {}),
         },
     ];
 });
+
+function getItemLabel(id: string): string {
+    const item = items.find(i => i.id === id);
+    if (!item) throw new Error(`no Paper Mario item ${id}`);
+    return item.label;
+}
+
+/* each side quest's Where, Needs and Reward on their own lines (design rule 10); the missions
+ * above keep only the steps the save ticks */
+const sideQuestReference: ReferenceSection = {
+    id: 'side_quests',
+    title: 'Side quests',
+    entries: [
+        {
+            id: 'dojo',
+            title: 'Toad Town Dojo',
+            done: { has: 'item_Diploma' },
+            where: 'Toad Town',
+            needsText: 'Beat Chan, then Lee, then The Master in each of his three forms',
+            /* a tier a win, named as Items names the card */
+            reward: DOJO_CARDS.map((c, i) => ({ count: i + 1, text: getItemLabel(c.item) })),
+        },
+        {
+            id: 'koopa_koot',
+            title: "Koopa Koot's favors",
+            done: { has: 'item_GoldCredit' },
+            where: 'Koopa Village',
+            needsText: "Koopa Koot's favors",
+            reward: `The ${getItemLabel('item_SilverCredit')}, then the ${getItemLabel('item_GoldCredit')}, for the Toad Town Playroom`,
+        },
+        {
+            id: 'ultra_stone',
+            title: 'Ultra Stone',
+            item: 'item_UltraStone',
+            where: 'Lavalava Island, from Raphael the Raven',
+            reward: 'Super Blocks can raise a partner to Ultra rank',
+        },
+    ],
+};
 
 export const pm64Pack: GamePack = {
     /* the prologue's night sky and paper; Star Point orange */
@@ -151,7 +194,7 @@ export const pm64Pack: GamePack = {
             { id: 'level', label: 'Level' },
             { id: 'starPoints', label: 'Star Points', max: 100, icon: 'star_point' },
             { id: 'coins', label: 'Coins', max: 999, icon: 'coin' },
-            { id: 'starPieces', label: 'Star Pieces', icon: 'star_piece' },
+            { id: 'starPieces', label: 'Star Pieces held', icon: 'star_piece' },
             { id: 'starSpirits', label: 'Star Spirits', max: 7 },
             { id: 'starPower', label: 'Star Power', max: 'starSpirits' },
             { id: 'boots', label: 'Boots', display: GEAR.boots, icon: 'boots' },
@@ -199,12 +242,14 @@ export const pm64Pack: GamePack = {
             },
             {
                 id: 'star_pieces',
-                title: 'Star Pieces',
+                /* not the counter's number: it counts those held, which Merlow's spending lowers */
+                title: `Star Pieces found (${PM64_FLAGGED_STAR_PIECES.length} of ${PM64_STAR_PIECES_IN_GAME} tracked)`,
                 noun: 'Star Piece',
                 entries: starPieceCollectibles(),
             },
         ],
         reference: [
+            sideQuestReference,
             {
                 id: 'partners',
                 title: 'Partners',

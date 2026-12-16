@@ -1,7 +1,7 @@
 import type { CollectibleEntry } from '@gameslate/sdk';
 import { AREAS } from './data.js';
 import { GAME_FLAGS_SET } from './pin-categories.js';
-import { itemPinId, placementLabel } from './pins.js';
+import { itemPinId } from './pins.js';
 import { gameFlagBit, STAR_PIECE, type Pm64ItemHolder } from './placements.js';
 
 /*
@@ -85,17 +85,37 @@ export function getAreaOfRoom(room: string): { id: string; name: string } {
     return area;
 }
 
-/** The Star Pieces checklist: one entry per flagged Star Piece, collected by its game flag, linked to its map pin. */
+/* where a Star Piece sits, as a sentence (the pin's label says the same in brackets) */
+const WHERE_SENTENCE: Readonly<Partial<Record<Pm64ItemHolder, string>>> = {
+    field: 'In the open',
+    panel: 'Under a hidden panel',
+    crate: 'In a crate',
+    tree: 'In a tree',
+};
+
+/** The game's Star Pieces, of which the save keeps a flag for PM64_FLAGGED_STAR_PIECES only */
+export const PM64_STAR_PIECES_IN_GAME = 160;
+
+/**
+ * The Star Pieces checklist: one entry per flagged Star Piece, collected by its game flag, linked
+ * to its map pin. A row is named for the thing, numbered in its area ("Star Piece 2"), with the
+ * spot in `where`; the area is the group it sits under, and the room is the pin's (design rule 10:
+ * no room code in a name).
+ */
 export function starPieceCollectibles(): CollectibleEntry[] {
-    const sameSpot = (room: string, holder: Pm64ItemHolder) => PM64_FLAGGED_STAR_PIECES.filter(([, r, h]) => r === room && h === holder);
+    const seen = new Map<string, number>();
     return PM64_FLAGGED_STAR_PIECES.map(([flag, room, holder]) => {
         const area = getAreaOfRoom(room);
-        const twins = sameSpot(room, holder);
-        const nth = twins.length > 1 ? ` (${twins.findIndex(([f]) => f === flag) + 1} of ${twins.length})` : '';
+        const nth = (seen.get(area.id) ?? 0) + 1;
+        seen.set(area.id, nth);
+        const where = WHERE_SENTENCE[holder];
+        if (!where) throw new Error(`no words for a Star Piece ${holder} (${room})`);
         const bit = gameFlagBit(flag);
         return {
             id: `star_piece_gf${flag}`,
-            name: `${room}: ${placementLabel(STAR_PIECE, holder)}${nth}`,
+            name: `Star Piece ${nth}`,
+            where,
+            icon: 'star_piece',
             locationId: area.id,
             locationName: area.name,
             collectedBy: { bit: { set: GAME_FLAGS_SET, index: bit.index, mask: bit.mask } },

@@ -41,7 +41,7 @@ panels:
     main: true
     side: true
     collectibles: true
-  reference: [partners, areas]
+  reference: [side_quests, partners, areas]
   timelines: false
   ai:
     stateFacts: true
@@ -59,13 +59,18 @@ panels:
 
 ## Icons
 
-The game's own heart, flower, coin, Star Point, Star Piece, boots and hammer, decoded from the
-player's US ROM by the `menu-icons` asset (`menu-icons.ts`): they head the Items and Missions
-tabs and the HP, FP, Coins, Star Points, Star Pieces, Boots and Hammer counters. The icons sit
-back to back in one uncompressed block (decomp `ver/us/splat.yaml`, the `pm_icons` segment); each
-one's offset is the sum of the sizes before it in `tools/splat_ext/icon.yaml` (commit 222af07),
-whose total lands exactly on the block's end, and every one was decoded from a real dump and
-checked. Partners are sprites, not icons, so their slots keep their names.
+The game's own heart, flower, coin, Star Point, Star Piece, boots and hammer, and the menu picture
+of every item and badge, decoded from the player's US ROM by the `menu-icons` asset
+(`menu-icons.ts`): they head the Items and Missions tabs, the HP, FP, Coins, Star Points, Star
+Pieces held, Boots and Hammer counters, every item in Items, every badge in the Badges checklist,
+and every row of the Star Pieces checklist. The icons sit back to back in one uncompressed block
+(decomp `ver/us/splat.yaml`, the `pm_icons` segment); each one's offset is the sum of the sizes
+before it in `tools/splat_ext/icon.yaml` (commit 222af07), whose total lands exactly on the
+block's end, and an item's picture is its `icon` in `src/item_table.yaml`
+(`tools/gen-pm64-icons.mjs` writes both into `icon-table.ts`). One picture has one id: the Boots
+item and the Boots counter share theirs. Partners keep their names: the pause menu's party page
+draws each partner's animated world sprite (`src/pause/pause_partners.c`), and `pm_icons` has no
+partner picture.
 
 ## Map
 
@@ -77,18 +82,18 @@ checked. Partners are sprites, not icons, so their slots keep their names.
 
 - **Vitals**: HP/maxHP, FP/maxFP, BP + BP used by equipped badges, level, Star Points, coins, Star Pieces, Star Spirits, and Star Power.
 - **Inventory**: Joined partners (with active partner `equipped`), consumable items, key items, all owned/equipped badges (`item_table.yaml`), and Boots/Hammer tiers.
-- **Missions & Collectibles**: Split **Main Quests** (Prologue + Chapters 1–8 from `GB_StoryProgress`) and **Side Quests** (Toad Town Dojo, Koopa Koot's Playroom Credits, Ultra Stone, Boots & Hammer upgrades), plus a **Badges** checklist across all 80 obtainable badges in `src/world`, and a **Star Pieces** checklist of the 63 Star Pieces the game keeps a flag for (`star-pieces.ts`: each entry names its room and holder, is grouped by area, links to its map pin and is collected by its game flag; the committed copy holds only flag ids, room ids and holders, checked against the ROM by `map.test.ts`).
-- **Reference & AI**: Partner roster, area list, chapter/gear state facts, and situational prompt chips.
+- **Missions & Collectibles**: Split **Main Quests** (Prologue + Chapters 1–8 from `GB_StoryProgress`) and **Side Quests** (Toad Town Dojo, Koopa Koot's Playroom Credits, Ultra Stone, Boots & Hammer upgrades: a mission's detail says only where, and its steps only what to do), plus a **Badges** checklist across all 80 obtainable badges in `src/world`, and a **Star Pieces found (63 of 160 tracked)** checklist of the 63 Star Pieces the game keeps a flag for (`star-pieces.ts`: each row is "Star Piece N", numbered in its area, with its spot on the Where line, is grouped by area, shows the Star Piece picture, links to its map pin and is collected by its game flag; the committed copy holds only flag ids, room ids and holders, checked against the ROM by `map.test.ts`).
+- **Reference & AI**: Side quests (the Dojo, Koopa Koot's favors and the Ultra Stone, each on labelled Where, Needs and Reward lines, the Dojo's cards a tier a win), partner roster, area list, chapter/gear state facts, and situational prompt chips.
 
 ## Limitations
 
-- **Not shown:** 36 of the 80 badges and the Star Pieces beyond the 63 pinned (of 160) have no pin and no checklist entry: those given (shops, trades, Chuck Quizmo, Koopa Koot's favors, NPCs' rewards, Merlow's), and those a script places from a variable, whose item or position is only known at run time. The census counts 207 unread: those calls, plus 4 crates and chests holding an item with no flag call after them, so nothing says what records them (the Toad Town test room's two hammer chests and Boo's Mansion's two apple crates in `obk_05`). Every tree and bush bind is read (none unread): 81 drops, matching the decomp's drop lists room for room.
+- **Not shown:** 36 of the 80 badges have no map pin (the Badges checklist lists all 80), and the Star Pieces beyond the 63 pinned (of 160) have no pin and no checklist row: those given (shops, trades, Chuck Quizmo, Koopa Koot's favors, NPCs' rewards, Merlow's), and those a script places from a variable, whose item or position is only known at run time. The census counts 207 unread: those calls, plus 4 crates and chests holding an item with no flag call after them, so nothing says what records them (the Toad Town test room's two hammer chests and Boo's Mansion's two apple crates in `obk_05`). Every tree and bush bind is read (none unread): 81 drops, matching the decomp's drop lists room for room.
 - **Not shown:** tree and bush drops with no pickup flag (20: berries, coconuts, an egg and a Strange Leaf) have no pin: the save doesn't record them; at most an area or map spawn flag the script checks first stops them dropping again until it resets.
 - **Not shown:** coins and hearts aren't pinned, though most placed coins have a flag (105: 57 loose, 48 in blocks), and so do 44 coins trees and bushes drop. Items with no flag aren't pinned either: the game keeps no record of them (a block with no `AssignBlockFlag` refills on every visit; props and cutscene items).
-- **Not shown:** the Star Pieces checklist lists only the 63 with a flag; the counter (Star Pieces held) falls when Merlow takes them, so it is not the checklist's total.
+- **Not shown:** the Star Pieces checklist lists only the 63 with a flag, and its title says so; the Items tab's "Star Pieces held" counter falls when Merlow takes them, so it is not the checklist's total.
 - **Can be wrong:** the item pins haven't been seen live. The game-flag offset is from the probe, the bit order from `get_global_flag` (unit-tested), and the ROM census matches the decomp's placements (`map.test.ts`); a pin turning collected hasn't been watched in a running game.
     - Live check: in Map, turn on "Star Pieces", go to the Toad Town room whose layer is "Toad Town (mac_00)", find the pin "Star Piece (under a hidden panel)", flip the panel and pick up the Star Piece, and see the pin turn collected.
-    - Live check: in the room whose layer is "Toad Town (mac_01)", find the pin "Star Piece (in a tree)", hammer the tree and pick up the Star Piece; the pin turns collected, and in Missions the Star Pieces checklist's "mac_01: Star Piece (in a tree)" (under Toad Town) ticks.
+    - Live check: in the room whose layer is "Toad Town (mac_01)", find the pin "Star Piece (in a tree)", hammer the tree and pick up the Star Piece; the pin turns collected, and in Missions the Star Pieces checklist's "Star Piece 3" under Toad Town (Where: "In a tree") ticks.
 - **Can be wrong:** water, lava and spikes that a room's scripts switch on at runtime (`ModifyColliderFlags` in Evt scripts) are shaded as regular floor height bands.
 - **Not supported:** builds other than the US ROM (`NMQE.0`).
 

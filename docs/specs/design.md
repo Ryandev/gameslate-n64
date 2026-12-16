@@ -1,0 +1,15 @@
+# Design rules
+
+How these games' entries read under the app's design rules (`gameslate/docs/game-skins.md`, design
+rules 1-10), from the design audit of 2026-12-16. _(the maintainer, 2026-12-16: "just go address
+all comments")_
+
+- **DESIGN-01** Paper Mario: a Star Pieces checklist row is named for the thing ("Star Piece 2",
+  numbered in its area), with its spot on the Where line and no room code anywhere in it.
+- **DESIGN-02** Paper Mario: the Star Pieces checklist and the Items tab's counter have different
+  names, and the checklist's title says it lists 63 of the game's 160.
+- **DESIGN-03** Paper Mario: a side quest's mission says where it is and what to do, never what it
+  gives in the same sentence; Ref's Side quests gives Where, Needs and Reward on their own lines,
+  the Dojo's cards a tier a win.
+- **DESIGN-04** Paper Mario: the README doesn't say badges have no checklist entry: all 80 are
+  listed.
