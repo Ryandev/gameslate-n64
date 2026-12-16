@@ -80,7 +80,7 @@ their odd rows' word pairs swapped and are put back as the decomp's tool does.
 - **Race**: The lap (`Object_Racer.lap + 1`, as the HUD shows it) and place (`racePosition`) in races and boss races, and bananas everywhere. The rivals are `gRacersByPort[1..gNumRacers)`, labelled by character, by the boss in a boss race, or as Taj on his carpet (he races as the player's character). The list is read only in a loaded level: `spawn_racers` sets the count before it fills the list, so a half-filled list is no state yet.
 - **Adventure**: From `gSettingsPtr`, only in an adventure's level: Tracks mode merges every save into the settings (`menu.c`), and on the menus no file is chosen yet, so the save is left out (untracked, not "none") there, and Tracks mode shows as a flag. It reads the balloons (`balloonsPtr[0]` in all, and this world's), the keys, the amulet pieces, each world's trophy place, and whether the adventure is Adventure Two.
 - **Missions**: Each of the 20 tracks' win and silver-coin challenge (`courseFlagsPtr` by map id); each door world's boss, rematch and key; the trophy race in all five worlds past Central Area (Future Fun Land's included); both Wizpig races; and Taj's three challenges.
-- **Reference & AI**: The balloon doors, and chips for a tip on the track being raced and for the balloons left in this world.
+- **Reference & AI**: The balloon doors, each titled by the race it opens with what it takes on the Needs line, and chips for a tip on the track being raced and for the balloons left in this world.
 
 ## Limitations
 

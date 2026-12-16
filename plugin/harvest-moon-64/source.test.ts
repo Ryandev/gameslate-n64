@@ -112,6 +112,15 @@ describe('Harvest Moon 64', () => {
         });
     });
 
+    it("DESIGN-08: marks the tool in hand in Tools owned, as the one in use, and names it in no Tools counter", () => {
+        const state = hm64State({ ...RAW, tool: 2, toolSlots: slots(9, 0, 0, 0, 0, 0, 0, 0, 0, 2) }, 0);
+        expect(state.equipped).toBe('tool-hoe');
+        expect(state.inventory).toContain('tool-hoe');
+        expect(hm64State(RAW, 0).equipped).toBeUndefined();
+        expect(hm64Pack.catalogue.inventoryLayouts.find(l => l.id === 'tools')).toMatchObject({ counters: expect.not.arrayContaining(['tool']) });
+        expect(() => hm64State({ ...RAW, tool: 23 }, 0)).toThrow(/tool 23/);
+    });
+
     it('leaves out the tool and held item when the hands are empty', () => {
         const counters = hm64State(RAW, 0).counters;
         expect(counters).not.toHaveProperty('tool');

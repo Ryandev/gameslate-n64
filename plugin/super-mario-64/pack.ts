@@ -100,10 +100,13 @@ export const sm64Pack: GamePack = {
             {
                 id: 'star-doors',
                 title: 'Star doors',
+                /* said once, not on every door; the endless stairs, which keep no flag, say theirs */
+                intro: 'A door stays unlocked once Mario opens it with enough stars.',
                 entries: DOORS.map(d => ({
                     id: `door-${d.id}`,
-                    title: `${d.stars} ${d.stars === 1 ? 'star' : 'stars'}: ${d.opens}`,
-                    notes: [d.flag ? 'Unlocked once Mario opens it with enough stars.' : 'Mario can climb them only with this many stars.'],
+                    title: d.opens,
+                    needsText: `${d.stars} ${d.stars === 1 ? 'star' : 'stars'}`,
+                    ...(d.flag ? {} : { notes: ['Mario can climb them only with this many stars, every time.'] }),
                 })),
             },
             {

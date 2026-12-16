@@ -155,6 +155,8 @@ export function hm64State(raw: Hm64Raw, asOf: number): GameState {
         ...(inGame
             ? { inventory: [...new Set([...ownedOf('tool', [...raw.toolSlots, ...raw.toolbox]), ...ownedOf('key', raw.keyItems), ...ownedOf('item', raw.rucksack)])] }
             : {}),
+        /* the tool in hand, marked in Tools owned as the tool in use (design rule 7: one picture, not its name in a counter) */
+        ...(inGame && raw.tool !== 0 ? { equipped: ownedOf('tool', [raw.tool])[0] } : {}),
         objectives: {},
         flags: inGame ? milestoneFlags(raw.lifeEvents) : {},
         counters: inGame

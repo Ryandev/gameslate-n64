@@ -134,9 +134,10 @@ export const dkrPack: GamePack = {
             {
                 id: 'balloon-doors',
                 title: 'Balloon doors',
+                /* each door by what it opens, with what it takes on the Needs line (design rule 10) */
                 entries: [
-                    { id: 'boss', title: 'Four races won in a world', notes: ["Opens the first race against that world's boss."] },
-                    { id: 'rematch', title: `${WORLD_BALLOONS} balloons in a world`, notes: ['With the silver coin balloons as well, the boss races you a second time.'] },
+                    { id: 'boss', title: "The world's boss race", needsText: 'Four races won in that world' },
+                    { id: 'rematch', title: "The boss's second race", needsText: `${WORLD_BALLOONS} balloons in that world, the silver coin balloons with them` },
                     { id: 'all', title: `${TOTAL_BALLOONS} balloons`, notes: ['Every balloon in the adventure.'] },
                 ],
             },

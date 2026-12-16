@@ -59,7 +59,8 @@ export const hm64Pack: GamePack = {
                 kind: 'counters',
                 id: 'tools',
                 title: 'Tools',
-                counters: ['tool', 'heldItem', ...UPGRADABLE_TOOLS.map(t => `toolLevel_${t}`)],
+                /* the tool in hand is marked in Tools owned (state.equipped), not named here */
+                counters: ['heldItem', ...UPGRADABLE_TOOLS.map(t => `toolLevel_${t}`)],
             },
             { kind: 'slotGrid', id: 'owned-tools', title: 'Tools owned (rucksack and toolbox)', columns: 6, slots: TOOL_IDS },
             { kind: 'slotGrid', id: 'key-items', title: 'Key items', columns: 6, slots: KEY_ITEM_IDS },

@@ -23,3 +23,9 @@ all comments")_
 - **DESIGN-07** Banjo-Kazooie: each move's slot is labelled by the word that tells it apart, and
   Ref's Empty honeycombs gives the health a tier each six pieces, the pieces' places on the Where
   line.
+- **DESIGN-08** Harvest Moon 64: the tool in hand is marked in Tools owned as the one in use,
+  not named in a "Tool in hand" counter.
+- **DESIGN-09** Super Mario 64: Ref's Star doors titles each door by what it opens, the stars it
+  takes on the Needs line, and says once that a door stays unlocked.
+- **DESIGN-10** Diddy Kong Racing: Ref's Balloon doors titles the boss doors by the race they
+  open, what it takes on the Needs line.
