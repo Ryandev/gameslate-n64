@@ -87,6 +87,16 @@ describe('the levels (levels.ts)', () => {
         expect(getActiveChips(dk64Pack.catalogue, stateWith({ ...isles, level: 8 }), { location: 'Hideout Helm' }).filter(c => c.id.startsWith('level-'))).toEqual([]);
     });
 
+    it("holds a level's chip back with the level's mission (SPOILERS-26): it names the level", () => {
+        const missionReveal = (level: string) => LEVEL_MISSIONS.find(m => m.id === `level-${level}`)?.revealWhen;
+        for (const level of LEVELS) {
+            const chip = dk64Pack.catalogue.chips.find(c => c.id === `level-${level}`);
+            expect(chip).toBeDefined();
+            expect(chip?.revealWhen).toEqual(missionReveal(level));
+        }
+        expect(dk64Pack.catalogue.chips.find(c => c.id === 'level-angry-aztec')?.revealWhen).toEqual({ counter: 'gb-angry-aztec', gte: 1 });
+    });
+
     it('shows a level in the reference once one of its golden bananas is found, Helm once Castle\'s key is won', () => {
         const section = dk64Pack.catalogue.reference.find(r => r.id === 'levels');
         const entry = (id: string) => {

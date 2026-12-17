@@ -36,7 +36,7 @@ export const kirby64Pack: GamePack = {
             { id: 'lives', label: 'Lives' },
             { id: 'stars', label: 'Stars' },
             { id: 'ability', label: 'Copy Ability', display: ABILITY_DISPLAY },
-            { id: 'percent', label: 'File complete %', max: 100 },
+            { id: 'percent', label: 'File complete', max: 100, format: 'percent' },
             { id: 'shards', label: 'Crystal Shards', max: TOTAL_SHARDS },
             ...SHARD_WORLDS.map(w => ({ id: `shards_${w.id}`, label: w.name, max: w.stages.length * SHARDS_PER_STAGE })),
             ...STAGES.map(s => ({ id: `shards_${s.id}`, label: s.name, max: SHARDS_PER_STAGE })),

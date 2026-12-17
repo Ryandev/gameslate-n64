@@ -222,5 +222,7 @@ export const LEVEL_CHIPS: CatalogueChip[] = BANANA_LEVELS.map((level, world) => 
         label: `What's left in ${level.name}?`,
         prompt: `In Donkey Kong 64 I have {counter:gb-${level.id}} of ${level.name}'s ${goldenTotal(level.id)} golden bananas (${kongs}).${feed} Which kong should I play next here, and what should they look for? Keep it to hints.`,
         when: { counter: 'level', gte: world, lte: world },
+        /* it names its level, so below spoiler level 3 it waits for the level's own reveal (SPOILERS-26) */
+        ...revealOf(level.id),
     };
 });

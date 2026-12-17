@@ -1,5 +1,5 @@
 import { n64Theme } from '../n64-theme.js';
-import { noLabelsContext, type CatalogueMission, type GamePack } from '@gameslate/sdk';
+import { noLabelsContext, type CatalogueItem, type CatalogueMission, type GamePack } from '@gameslate/sdk';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { GAME_ID, MAX_WEDGES, type Sm64SaveFlag } from './source.js';
 import { ACTS_PER_COURSE, CASTLE_STARS, castleStarFlag, MAIN_COURSE_COUNT, SM64_COURSES, starFlag, TOTAL_STARS } from './stars.js';
@@ -11,16 +11,44 @@ import { ACTS_PER_COURSE, CASTLE_STARS, castleStarFlag, MAIN_COURSE_COUNT, SM64_
  * source.ts declares.
  */
 
-const courseMissions: CatalogueMission[] = SM64_COURSES.flatMap(course =>
-    course.stars.map((title, bit) => ({
+const ITEMS: CatalogueItem[] = [
+    { id: 'wing-cap', label: 'Wing Cap switch', category: 'caps', short: 'Wing', source: 'Tower of the Wing Cap' },
+    { id: 'metal-cap', label: 'Metal Cap switch', category: 'caps', short: 'Metal', source: 'Cavern of the Metal Cap' },
+    { id: 'vanish-cap', label: 'Vanish Cap switch', category: 'caps', short: 'Vanish', source: 'Vanish Cap under the Moat' },
+    { id: 'basement-key', label: 'Basement key', category: 'keys', short: 'Key 1', source: 'Bowser in the Dark World' },
+    { id: 'upstairs-key', label: 'Upstairs key', category: 'keys', short: 'Key 2', source: 'Bowser in the Fire Sea' },
+];
+
+/** The heading over the three courses named for a cap: a course's own name would give its cap away. */
+export const CAP_COURSES_SECTION = 'Cap switch courses';
+
+/*
+ * A course named for its cap holds its star back with the cap's Ref entry, on the cap switch
+ * (the item whose source it is), and sits under a heading naming no cap: a section heading is
+ * drawn whatever its quests keep back (SPOILERS-17).
+ */
+const courseMissions: CatalogueMission[] = SM64_COURSES.flatMap(course => {
+    const cap = ITEMS.find(i => i.category === 'caps' && i.source === course.name);
+    if (cap) {
+        return course.stars.map((_, bit) => ({
+            id: starFlag(course.slug, bit),
+            title: course.name,
+            group: 'side' as const,
+            section: CAP_COURSES_SECTION,
+            location: course.slug,
+            done: { flag: starFlag(course.slug, bit) },
+            revealWhen: { has: cap.id },
+        }));
+    }
+    return course.stars.map((title, bit) => ({
         id: starFlag(course.slug, bit),
         title,
         group: course.num <= MAIN_COURSE_COUNT ? ('main' as const) : ('side' as const),
         section: course.num <= MAIN_COURSE_COUNT ? `${course.num}. ${course.name}` : course.name,
         location: course.slug,
         done: { flag: starFlag(course.slug, bit) },
-    })),
-);
+    }));
+});
 
 const castleMissions: CatalogueMission[] = CASTLE_STARS.map((title, bit) => ({
     id: castleStarFlag(bit),
@@ -71,13 +99,7 @@ export const sm64Pack: GamePack = {
     title: 'Super Mario 64',
     world: { unitsPerMeter: 100 },
     catalogue: {
-        items: [
-            { id: 'wing-cap', label: 'Wing Cap switch', category: 'caps', short: 'Wing', source: 'Tower of the Wing Cap' },
-            { id: 'metal-cap', label: 'Metal Cap switch', category: 'caps', short: 'Metal', source: 'Cavern of the Metal Cap' },
-            { id: 'vanish-cap', label: 'Vanish Cap switch', category: 'caps', short: 'Vanish', source: 'Vanish Cap under the Moat' },
-            { id: 'basement-key', label: 'Basement key', category: 'keys', short: 'Key 1', source: 'Bowser in the Dark World' },
-            { id: 'upstairs-key', label: 'Upstairs key', category: 'keys', short: 'Key 2', source: 'Bowser in the Fire Sea' },
-        ],
+        items: ITEMS,
         counters: [
             { id: 'wedges', label: 'Power', max: MAX_WEDGES, role: 'health' },
             { id: 'lives', label: 'Lives', icon: 'mario_head' },
