@@ -143,7 +143,12 @@ Each manifest game has:
   `plugin/manifest.test.ts` walks `assets.extractors` and catches it.
   Give an input the file types it takes (`extensions`, sdk 0.4.3; a core older than that refuses
   the key): a folder holding none of them (an emulator front-end's placeholder folder) isn't
-  offered while another folder holds some. Per console:
+  offered while another folder holds some, and only a location that declares them gets files
+  over 4 GiB (up to 64 GiB: a port's HD texture pack; a 22.6 GiB pack refused a whole Majora's
+  Mask build, 2026-12-16). List every type the extractor reads, its settings file too
+  (`.json`): an undeclared type never reaches it. Read each file once per sandbox and keep what
+  you parse: a sandbox reads a file at most 3 times its size plus 64 MB (SETTINGS-64). Per
+  console:
 
   | Console | Folders | `extensions` |
   |---|---|---|
@@ -187,7 +192,9 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   `GameStateSchema`), so pin the plugin only in a core that has the change.
 - Give counters a `role` (`health`, `magic`, `armor`, `keys`) so shared UI finds them.
 - Use `format: 'percent'` with a `max` for meters. A chip's `{counter:id}` fills it as the card
-  shows it (`25%`, sdk >= 0.3.35), so don't write the raw value or your own `%` around it.
+  shows it (`25%`, sdk >= 0.3.35), so don't write the raw value or your own `%` around it. A
+  percentage the game shows with a decimal takes `decimals` (sdk 0.7.0): Symphony of the Night's
+  200.6% is a value of 2006, a `max` of 1000 and `decimals: 1`.
 - Use `format: 'duration'` for times kept in milliseconds (shown as 1'23"456), give an item
   `count` (a counter id) when the player holds several, and set `hideMissing` on a `counters`
   layout whose counters exist only in some modes (Dr. Mario's other bottles). Needs sdk 0.3.13.
@@ -212,6 +219,12 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   `needsText` and `reward`, drawn before its `detail` (MISSIONS-22): never `detail: "${reward}.
   ${summary}"` (the Bombers' Notebook until sdk 0.5.17); a plugin using them requires
   `@gameslate/sdk` ^0.5.17.
+  A catalogue mission takes them too (MISSIONS-23, sdk 0.5.18): its place goes in `where`
+  (the older `location` is drawn as Where only when `where` is absent, and was drawn nowhere
+  before 0.5.18, so a mission naming both is refused), its reward in `reward`, never run into
+  `detail`. A Ref entry that isn't a catalogue item (Gold Skulltulas, Pieces of Heart) names
+  its picture as `icon` (QUEST-08); an `item`'s picture wins over it. A plugin using either
+  requires `@gameslate/sdk` ^0.5.18: the schemas are strict, so an older core refuses its packs.
   A row with none of them shows nothing when opened, which the maintainer called
   unhelpful (The Wind Waker's figurines, 2026-12-15), so give every row its where. Pieces of Heart and other "where is it" sets follow Ocarina of Time:
   a checklist opened from their counter, each entry with its place, needs and map pin.
@@ -237,6 +250,17 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   ("Btl") only while it has no picture (`docs/game-skins.md` (in the core repo), "Design rules
   (every game)", the maintainer, 2026-12-15: "use an icon when you have one"). Several slots of
   one kind (bottles) share one picture rather than none.
+  - **Only the game's own files.** Build pictures from the game itself, never from mods or
+    add-ons beside it: gameslate-idtech1 reads IWADs only, so a PWAD can't redraw the game's
+    pictures. A sprite one edition lacks is an expected gap the asset list's notes explain, not a
+    build failure (Doom's Super Shotgun without Doom II).
+  - **Test every icon name against the game's own table.** Keep a pack test that every icon its
+    items, counters and sets name is in that game's icon table: Majora's Mask's Wallet and Bomb
+    Bag named Ocarina-only icons and nothing caught it (gameslate-shipofharkinian `b02a7f4`,
+    MM-12).
+  - **Read the HUD's palette code before writing "one picture for all" or "untinted".**
+    Banjo-Kazooie's `jinjoscore.c` builds a separate palette per Jinjo, so one picture would draw
+    every Jinjo the same colour (gameslate-n64 `932e1cd`).
 - Show each count once on the Inventory tab. The vitals bar already draws the health and magic
   counters, so a `counters` layout leaves them out; a counter goes in the counter row or a
   layout, not both; and no count card sits over a slot grid of the same things (a "Triforce 3"
@@ -271,17 +295,53 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   after a 150cc gold in every cup, read from the unlock function, not a wiki).
 - **Missions from live play:** a level's target while flying it (`availableWhen: { at }`,
   `progress: { counter, target }`, steps per requirement).
-- **Say which missions are reached.** "Hide quests not reached yet" (the core's MISSIONS-21)
+- **Say which missions are reached.** The core's spoiler level 1 (MISSIONS-21, SPOILERS-10)
   keeps a mission the save marks done or failed, or reached on a sign the save keeps: its
   `availableWhen` holds, its `progress` is above nought, or one of its steps is done
   (`getMissionReach`, sdk 0.4.8). Its `location` is no sign: being there lasts only while there,
   so the mission would hide again on leaving; put a visited or entered flag in `availableWhen`
-  instead. A mission with none of these declared stays listed whatever the option says, so give
+  instead. A mission with none of these declared stays listed at every level, so give
   the next stage, cup or chapter one: `availableWhen` on the one before it
   (`{ mission: '<previous id>' }`); the first, a condition a started save meets. A mission locked
   by an unmet `availableWhen` is counted among the hidden. Check it in a test with
   `getMissionReach`: a fresh save reaches the first mission, a mid-game save the one the player is
   on, and a mission ahead is `'ahead'`, not `'unknown'`.
+- **Mark spoilers (sdk 0.6.0).** The player picks one spoiler level per game in the core
+  (design rule 11): "Only what I've found", "What's left, not what it is" (the default) or
+  "Everything", and every page, the map and the chat draw by it. Found and reached things are
+  always drawn. What the pack adds:
+  - `revealWhen` on anything whose name alone gives the game away before the player meets it:
+    a boss's mission, a late chapter, a song or pearl in Ref, a figurine, a layout or counter
+    that names a late collection (a Triforce grid, a Pearls counter). Use the game's own "met"
+    or "seen" flag, not "beaten". While it doesn't hold, level 2 draws a "?" with a Reveal
+    button and level 1 leaves it out.
+  - A pin's `area` (the location id it is in or leads to): its label is held back until the
+    player has been there. `contextRevealWhen` holds back what a chest holds apart from the pin.
+    `storyLayer` on a pin, matched by a pin rule's `match.storyLayer` with `hiddenWhen` on the
+    pack's live read of the layer, shows only the current layer's characters.
+  - **Always-shown text names places, not bosses or twists.** A chapter title, a step that
+    isn't gated, a chip, a section note and a counter label are drawn at every level: "The
+    temple in the volcano", never the boss inside it. A name that names a gated thing is held
+    back with it, so a title that gives a boss away hides itself at levels 1 and 2.
+  - The template's pack test asserts `spoilerProblems(catalogue)` is empty: it lists always-drawn
+    text naming a gated item, mission, chapter, step, Ref entry or checklist entry. Since sdk
+    0.7.0 it reads mission section headings and section notes (always drawn), a set's and a
+    layout's title as drawn under its own `revealWhen`, and a chip under its `when`. A chip that
+    names a gated thing takes that thing's condition as its `revealWhen` (offered below level 3
+    only once it holds), or a `when` equal to it. Keep a
+    reveal-word test beside the guide as well, listing the boss and twist words that must not
+    appear in always-shown text before their reveal (gameslate-gamecube's TWW-48 in
+    `plugin/wind-waker/guide.test.ts` is the worked example).
+  - **A step that repeats its quest's title is flagged unless it carries the same reveal.**
+    `spoilerProblems` reads a walkthrough step as drawn under its chapter's and its own
+    `revealWhen`, so "Beat Volvagia" under an ungated chapter names the gated "Beat Volvagia"
+    mission. Give each step its place's reveal (the condition its mission or chapter carries),
+    or word it by the place ("Climb to the volcano's peak") (gameslate-ps1 `abe1473`, 2026-12-16).
+  - **A progress counter at 1 reads the quest reached.** `getMissionReach` takes progress above
+    nought as a sign the quest has begun, and a reached quest is drawn whatever its
+    `revealWhen`. A counter that fills before the quest starts (Wind Waker's pearls, before the
+    Master Sword quest) shows it early: give the quest its real start as `availableWhen`, which
+    keeps it out until it holds (SPOILERS-23; gameslate-gamecube `2318b9d`, 2026-12-16).
 - **Reference and chips:** tables the game's code defines (cups, points, routes), in your own
   words; chips that ask about the current location.
 - **A guide (sdk >= 0.4.1):** a story game can carry a `walkthrough` (chapters of short steps,
@@ -737,6 +797,12 @@ Anything with a place to move through, a track or a board still gets one.
   and name them in a note. Before calling bytes past a file's end unknowable, find what the game
   has loaded there: JKRMemArchive holds a whole archive, so past one file lies the archive's next;
   only past its last file is it the heap (2026-12-16).
+- `buildAsset(id, inputs)` runs in a fresh sandbox (each builder thread its own) that never ran
+  `listAssets`, and isn't told the pick: work out from the inputs and the id alone what to read,
+  and read a file as your format only once its header says so. A picked folder holds more than
+  game files (a re-release's zips, DLLs, logs). Why: on 2026-12-16 every Doom asset failed on the
+  PC with "Common.kpf: not a WAD": a builder defaulted to "files picked one by one" and opened the
+  KEX folder's every file as a WAD; the tests passed because they listed first in one instance.
 - `buildAsset(id, inputs)` returns outputs in the SDK's shapes: floorplan, location, nav, mesh
   (GS3D), image, notes (the text of one JSON object, written as `notes/<id>.json` for a
   pack's `localSource`, e.g. `{ file: 'notes/check-notes.json', key: 'collectibleSets.gs' }`),
@@ -745,6 +811,19 @@ Anything with a place to move through, a track or a board still gets one.
   (`name` is the spot card's whole title; `needs`, alternatives of requirements). So a pin the
   notes describe needs an id both builders can compute from the game's own data (SoH:
   `chest_<flag>`, `gs_<byte>_<mask>`), not an index into an actor list (sdk 0.4.0).
+- **Enemy and actor facts (sdk 0.7.0):** a notes file the catalogue names as
+  `actorNotes: { file }` is what the game's own data says of each kind of enemy or actor:
+  `{ actors: { <key>: { hp?, stats?, weakTo?, resists?, immuneTo?, absorbs?, drops? } } }`
+  (`ActorNotesFileSchema`; a drop is `{ item, chance? }`, the chance a share of one). The key is
+  `actorLabelToSlug(label)` of the label its live dot or pin carries, the same key as its
+  `actors/<key>` picture: import it from the sdk, never spell your own. The core draws the facts
+  on the pin's card and sends none to the chat; read them from the player's files at extraction,
+  never commit them (`data-licensing.md`).
+- **Hide what the player hasn't explored (sdk 0.7.0):** a floorplan layer's `cells` names the cell
+  each path draws (one id a path), and the map layer's `exploredWhen` gives each cell id its
+  explored condition, a bit of the game's own map memory where it keeps one (Symphony of the
+  Night's `g_CastleMap`). Below spoiler level 3 an unexplored cell is an outline or not drawn;
+  an unread one is drawn. A cell with no condition is always drawn.
 - **A nav graph is one map floor's** (`{ kind: 'nav', id: <layerId>, graph }`, written as
   `navs/<layerId>.json`). Stairs or a door to another floor is a link with `toLayer: <layerId>`:
   `to` is then an area of that floor's graph and `dest` where the player arrives there (the top
