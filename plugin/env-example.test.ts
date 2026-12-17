@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
 import { describe, expect, it } from 'vitest';
@@ -34,11 +35,24 @@ export function envReads(text: string, file = 'the code'): string[] {
     return READS.flatMap(re => [...text.matchAll(re)].flatMap(m => (m[1] ? [m[1]] : [])));
 }
 
-function trackedCode(): string[] {
+/* a temporary repo's git calls take none of the GIT_* a pre-commit hook sets, which name the outer
+ * repo (secret-check.test.ts: on 2026-12-14 a check run inside a commit's hook failed on them) */
+const outsideGit = Object.fromEntries(
+    Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
+);
+
+/* tracked code and new code git doesn't ignore: a file is tracked only once it's committed, so the
+ * core's `git ls-files` checks passed two commits CI then failed (2026-12-16) */
+function codeFiles(root: string, env: NodeJS.ProcessEnv = process.env): string[] {
     return (
-        execFileSync('git', ['ls-files', 'plugin', 'tools'], { cwd: ROOT, encoding: 'utf8' })
-            .split('\n')
+        execFileSync(
+            'git',
+            ['ls-files', '-z', '--cached', '--others', '--exclude-standard', 'plugin', 'tools'],
+            { cwd: root, encoding: 'utf8', env },
+        )
+            .split('\0')
             .filter(f => /\.(ts|mts|mjs|js)$/.test(f) && !f.endsWith('.d.mts'))
+            .filter(f => fs.existsSync(path.join(root, f)))
             /* this file's own examples aren't reads */
             .filter(f => f !== 'plugin/env-example.test.ts')
     );
@@ -69,9 +83,27 @@ describe('.env.local.example', () => {
         );
     });
 
-    it('lists every variable the tracked code reads', () => {
+    it('reads the new code git does not ignore, as well as the tracked code', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-env-example-'));
+        try {
+            execFileSync('git', ['init', '-q'], { cwd: dir, env: outsideGit });
+            fs.mkdirSync(path.join(dir, 'plugin'));
+            for (const name of ['tracked.ts', 'new.ts', 'ignored.ts'])
+                fs.writeFileSync(path.join(dir, 'plugin', name), '');
+            fs.writeFileSync(path.join(dir, '.gitignore'), 'plugin/ignored.ts\n');
+            execFileSync('git', ['add', 'plugin/tracked.ts'], { cwd: dir, env: outsideGit });
+            expect(codeFiles(dir, outsideGit).sort()).toEqual([
+                'plugin/new.ts',
+                'plugin/tracked.ts',
+            ]);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    it('lists every variable the tracked or new code reads', () => {
         const listed = parseEnv(fs.readFileSync(path.join(ROOT, '.env.local.example'), 'utf8'));
-        const unlisted = trackedCode().flatMap(file =>
+        const unlisted = codeFiles(ROOT).flatMap(file =>
             envReads(fs.readFileSync(path.join(ROOT, file), 'utf8'), file)
                 .filter(name => !NOT_MACHINE_SETTINGS.has(name) && !(name in listed))
                 .map(name => `${file}: ${name}`),
