@@ -123,17 +123,20 @@ export const mp1Pack: GamePack = {
             if (value === undefined) throw new Error(`Mario Party state on ${state.locationId} has no counter ${id}`);
             return value;
         };
+        /* the source leaves a character past the six, and a turn past the four players, out (source.ts) */
         const players = PLAYERS.map(p => {
-            const name = CHARACTER_NAMES[String(get(`p${p}Character`))];
-            if (name === undefined) throw new Error(`Mario Party P${p} character is not one of the six`);
+            const character = state.counters?.[`p${p}Character`];
+            const name = character === undefined ? undefined : CHARACTER_NAMES[String(character)];
+            if (character !== undefined && name === undefined) throw new Error(`Mario Party P${p} character is not one of the six`);
             const cpu = state.flags[`p${p}Cpu`] ? ' (CPU)' : '';
-            return `P${p} ${name}${cpu}: ${get(`p${p}Stars`)} stars, ${get(`p${p}Coins`)} coins`;
+            return `P${p}${name === undefined ? '' : ` ${name}`}${cpu}: ${get(`p${p}Stars`)} stars, ${get(`p${p}Coins`)} coins`;
         });
         /* the source sends boardEvent only for a named call */
         const event = state.counters?.['boardEvent'];
         const eventName = event === undefined ? undefined : EVENT_NAMES[String(event)];
         if (event !== undefined && eventName === undefined) throw new Error(`Mario Party board event ${event} has no name`);
         const now = eventName === undefined ? [] : [`now: ${eventName}`];
-        return [`${place}, turn ${get('turn')} of ${get('maxTurns')}, player ${get('currentPlayer')} to go`, ...now, ...players];
+        const whose = state.counters?.['currentPlayer'];
+        return [`${place}, turn ${get('turn')} of ${get('maxTurns')}${whose === undefined ? '' : `, player ${whose} to go`}`, ...now, ...players];
     },
 };

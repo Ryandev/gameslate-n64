@@ -307,16 +307,25 @@ describe('Mario Golf', () => {
         expect(mgPack.describeState?.(mgState(round({ currentPlayer: 1, shot: { player: 0, heading: 0, clubSlot: 0 }, club: null }), 0))?.[2]).toBe('the ball lies: rough; wind 8 m');
     });
 
+    /* a hacked round is shown as the game holds it (fail-loud.md, "The game's own value", decided 2026-12-17) */
     it.each([
-        ['a finished hole with no strokes', round({ players: [{ ...MARIO, holes: cardOf(4, 0, 3) }] }), /0 strokes on hole 2, par 4/],
-        ['a finished hole past the stroke limit', round({ players: [{ ...MARIO, holes: cardOf(4, 13, 3) }] }), /13 strokes on hole 2, par 4/],
-        ['a par past the course pars', round({ pars: [4, 6, ...KOOPA_PARS.slice(2)] }), /hole 2 has par 6/],
+        ['a finished hole with no strokes', round({ players: [{ ...MARIO, holes: cardOf(4, 0, 3) }] }), { hole2Strokes: 0 }],
+        ['a finished hole past the stroke limit', round({ players: [{ ...MARIO, holes: cardOf(4, 13, 3) }] }), { hole2Strokes: 13 }],
+        ['a par past the course pars', round({ pars: [4, 9, ...KOOPA_PARS.slice(2)] }), { roundToPar: -3 }],
+        ['strokes past the count', round({ players: [{ ...MARIO, strokes: 100 }] }), { strokes: 100 }],
+        ['negative strokes', round({ players: [{ ...MARIO, strokes: -1 }] }), { strokes: -1 }],
+        ['a wind past the strongest', round({ windSpeed: 0x99cf1 * 4 }), { wind: 86 }],
+        ['a negative wind', round({ windSpeed: -10000 }), { wind: -1 }],
+    ])('shows %s as the game holds it', (_, raw, counters) => {
+        const state = mgState({ ...raw, round: raw.round && { ...raw.round, playerCount: raw.round.players.length } }, 0);
+        expect(state).not.toBeNull();
+        expect(state.phase).toBe('in_stage');
+        expect(state.counters).toMatchObject(counters);
+    });
+
+    it.each([
         ['a hole before the round starts', round({ firstHole: 9 }), /hole 4, before the round's first, 10/],
-        ['strokes past the count', round({ players: [{ ...MARIO, strokes: 100 }] }), /taken 100 strokes/],
-        ['negative strokes', round({ players: [{ ...MARIO, strokes: -1 }] }), /taken -1 strokes/],
         ['a surface past the enum', round({ players: [{ ...MARIO, lie: C.SURFACE_COUNT }] }), /surface 27/],
-        ['a wind past the strongest', round({ windSpeed: 0x99cf1 }), /wind speed is 630001/],
-        ['a negative wind', round({ windSpeed: -10000 }), /wind speed is -10000/],
     ])('refuses %s', (_, raw, message) => {
         expect(() => mgState({ ...raw, round: raw.round && { ...raw.round, playerCount: raw.round.players.length } }, 0)).toThrow(message);
     });
@@ -413,11 +422,23 @@ describe("Mario Golf's console", () => {
         });
     });
 
+    /* a table key past its table: that field alone is left out (fail-loud.md, "The game's own value") */
     it.each([
-        ['a bag slot past the sixteen', (c: ReturnType<typeof console64>) => c.write(S.g_CurrentShot + O['CurrentShot.clubSlot'], 4, 16), /bag slot 16/],
-        ['an empty bag slot', (c: ReturnType<typeof console64>) => c.write(bagSlotAt(0, 3), 2, -1), /holds club -1/],
-        ['a club past the sets', (c: ReturnType<typeof console64>) => c.write(bagSlotAt(0, 3), 2, C.CLUB_COUNT), new RegExp(`holds club ${C.CLUB_COUNT}`)],
-        ['a club type past the enum', (c: ReturnType<typeof console64>) => c.write(clubTypeAt(4 * 14 + 3), 2, 14), /type 14/],
+        ['a bag slot past the sixteen', (c: ReturnType<typeof console64>) => c.write(S.g_CurrentShot + O['CurrentShot.clubSlot'], 4, 16), 'club'],
+        ['an empty bag slot', (c: ReturnType<typeof console64>) => c.write(bagSlotAt(0, 3), 2, -1), 'club'],
+        ['a club past the sets', (c: ReturnType<typeof console64>) => c.write(bagSlotAt(0, 3), 2, C.CLUB_COUNT), 'club'],
+        ['a club type past the enum', (c: ReturnType<typeof console64>) => c.write(clubTypeAt(4 * 14 + 3), 2, 14), 'club'],
+        ['a next cup past the four slots', (c: ReturnType<typeof console64>) => c.write(S.g_HoleSetup + O['HoleSetup.nextCupIndex'], 1, 4), 'cupPosition'],
+    ])('leaves only the field out for %s', (_, spoil, field) => {
+        const c = backNine();
+        spoil(c);
+        const state = poll(c);
+        expect(state).not.toBeNull();
+        expect(state?.counters).not.toHaveProperty(field);
+        expect(state?.counters).toMatchObject({ hole: 12, par: 3, wind: 16, roundStrokes: 8 });
+    });
+
+    it.each([
         ['a hole selection past the enum', (c: ReturnType<typeof console64>) => c.write(g + O['GameState.holeSelection'], 4, 1), /hole selection 1/],
         ['a turn past the golfers', (c: ReturnType<typeof console64>) => c.write(g + O['GameState.currentPlayerIndex'], 4, 1), /player 1 of 1/],
     ])('refuses %s', (_, spoil, message) => {
@@ -472,13 +493,40 @@ describe("Mario Golf's console", () => {
         expect(counters['roundToPar']).toBe(0);
     });
 
+    /* a hacked save's holeIndex is an index past the game's tables: only what the hole decides is left
+     * out (fail-loud.md, "The game's own value", decided 2026-12-17) */
+    const ringShotEntry = (course: number, stage: number) => S.f_RingShotHoles + (course * C.RING_SHOT_HOLE_COUNT + stage) * SIZES.RingShotHole;
     it.each([
-        ['18 holes', C.HOLE_SELECTION_ALL, 19, /hole 20, past the round's last, 18/],
-        ['the front nine', C.HOLE_SELECTION_FRONT_NINE, 10, /hole 11, past the round's last, 9/],
-    ])('refuses a hole past the end of %s', (_, selection, holeIndex, message) => {
-        const c = inRound(C.GAME_MODE_STROKE, 1, holeIndex, 1);
+        ['past the end of 18 holes', C.GAME_MODE_STROKE, 1, 19, C.HOLE_SELECTION_ALL],
+        ['past the end of the front nine', C.GAME_MODE_STROKE, 1, 10, C.HOLE_SELECTION_FRONT_NINE],
+        ['before the back nine', C.GAME_MODE_STROKE, 1, 3, C.HOLE_SELECTION_BACK_NINE],
+        ['before the course', C.GAME_MODE_STROKE, 0, -1, C.HOLE_SELECTION_ALL],
+        /* training wraps holeIndex (play.c), so 18 there is no round's end */
+        ['past the course in training', C.GAME_MODE_TRAINING, 0, 18, C.HOLE_SELECTION_ALL],
+        ['a Ring Shot stage past the six', C.GAME_MODE_RING_SHOT, 0, 6, C.HOLE_SELECTION_ALL],
+        ['a Ring Shot course past the six', C.GAME_MODE_RING_SHOT, 6, 0, C.HOLE_SELECTION_ALL],
+    ])('keeps the round with a hole %s, leaving out the hole, par, card, cup and room', (_, mode, course, holeIndex, selection) => {
+        const c = inRound(mode, course, holeIndex, 1);
         c.write(g + O['GameState.holeSelection'], 4, selection);
-        expect(() => poll(c)).toThrow(message);
+        c.write(player(0) + O['Player.strokeCount'], 1, 7);
+        c.write(S.g_HoleSetup + O['HoleSetup.nextCupIndex'], 1, 2);
+        const state = poll(c);
+        expect(state).not.toBeNull();
+        expect(state?.phase).toBe('in_stage');
+        expect(state?.position).toBeNull();
+        expect(state).not.toHaveProperty('enemies');
+        expect(state?.counters).toMatchObject({ strokes: 7, players: 1, lie: C.SURFACE_OUT_OF_BOUNDS });
+        for (const id of ['hole', 'par', 'cupPosition', 'roundStrokes', 'roundToPar']) expect(state?.counters).not.toHaveProperty(id);
+    });
+
+    it("keeps the round when Ring Shot's table maps a stage to a hole past the course records", () => {
+        const c = inRound(C.GAME_MODE_RING_SHOT, 0, 1, 1);
+        c.write(ringShotEntry(0, 1) + O['RingShotHole.courseRecordIndex'], 1, 0);
+        c.write(ringShotEntry(0, 1) + O['RingShotHole.holeIndex'], 1, 40);
+        c.write(player(0) + O['Player.strokeCount'], 1, 3);
+        const state = poll(c);
+        expect(state).toMatchObject({ phase: 'in_stage', variant: 'ring-shot', position: null, counters: { strokes: 3 } });
+        expect(state?.counters).not.toHaveProperty('hole');
     });
 
     it("reads a mini-golf hole's par from its shared record", () => {
@@ -517,14 +565,8 @@ describe("Mario Golf's console", () => {
     it.each([
         ['more golfers than a round holds', inRound(C.GAME_MODE_STROKE, 0, 0, 5), /5 players/],
         ['no golfers', inRound(C.GAME_MODE_STROKE, 0, 0, 0), /0 players/],
-        /* training wraps holeIndex (play.c), so 18 there is no round's end */
-        ['a hole past the course', inRound(C.GAME_MODE_TRAINING, 0, 18, 1), /hole 19 of 18/],
-        ['a hole before the course', inRound(C.GAME_MODE_STROKE, 0, -1, 1), /hole 0 of 18/],
-        ['a Ring Shot stage past the six', inRound(C.GAME_MODE_RING_SHOT, 0, 6, 1), /Ring Shot course 0, stage 7/],
-        ['a Ring Shot course past the six', inRound(C.GAME_MODE_RING_SHOT, 6, 0, 1), /Ring Shot course 6/],
         ['a hole status past the enum', withByte(inRound(C.GAME_MODE_STROKE, 0, 0, 1), player(0) + O['Player.holeStatus'], 4), /hole status 4/],
         ['a negative hole status', withByte(inRound(C.GAME_MODE_STROKE, 0, 0, 1), player(0) + O['Player.holeStatus'], -1), /hole status -1/],
-        ['a next cup past the four slots', withByte(inRound(C.GAME_MODE_STROKE, 0, 0, 1), S.g_HoleSetup + O['HoleSetup.nextCupIndex'], 4), /next cup is slot 4/],
     ])('refuses %s', (_, c, message) => {
         expect(() => poll(c)).toThrow(message);
     });

@@ -148,11 +148,10 @@ function phaseOf(raw: Sm64Raw): GameState['phase'] {
     return raw.playMode === PLAY_MODE_PAUSED ? 'paused' : 'in_stage';
 }
 
-/* update_mario_health (mario.c) keeps health in 0xFF..0x880, so anything else is a bad read */
+/* update_mario_health (mario.c) keeps health in 0xFF..0x880 in play; a hacked file's past that is
+   shown as the game holds it (fail-loud.md, "The game's own value") */
 function wedgesOf(health: number): number {
-    const wedges = health >> HEALTH_WEDGE_SHIFT;
-    if (wedges < 0 || wedges > MAX_WEDGES) throw new Error(`Super Mario 64 health 0x${health.toString(16)} is outside the power meter`);
-    return wedges;
+    return health >> HEALTH_WEDGE_SHIFT;
 }
 
 /** Every star's flag, from the save. */

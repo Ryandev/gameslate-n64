@@ -36,11 +36,11 @@ export function loadedRecords(records: readonly FzxRecord[]): readonly FzxRecord
     return undefined;
 }
 
-function recordMs(ms: number, what: string, course: string): number | undefined {
-    if (ms === C.MAX_TIMER) return undefined;
-    if (ms <= 0 || ms > C.MAX_TIMER) throw new Error(`F-Zero X's ${what} on ${course} reads ${ms} ms, which no time can be`);
-    return ms;
-}
+/*
+ * MAX_TIMER is the game's own "no record". Any other time is shown as the save holds it, a hacked
+ * one (0 ms, past the timer) too: the pinned build rules out a wrong read (decided 2026-12-17).
+ */
+const recordMs = (ms: number): number | undefined => (ms === C.MAX_TIMER ? undefined : ms);
 
 /** A counter per record set, and how many courses have one; none before the save has loaded. */
 export function recordCounters(records: readonly FzxRecord[] | undefined): Record<string, number> {
@@ -51,8 +51,8 @@ export function recordCounters(records: readonly FzxRecord[] | undefined): Recor
     records.forEach((r, i) => {
         const course = COURSES[i];
         if (!course) throw new Error(`F-Zero X has no course ${i}`);
-        const race = recordMs(r.raceMs, 'record', course.name);
-        const lap = recordMs(r.lapMs, 'best lap', course.name);
+        const race = recordMs(r.raceMs);
+        const lap = recordMs(r.lapMs);
         if (race !== undefined) {
             counters[raceRecordCounter(course.id)] = race;
             set++;

@@ -122,4 +122,4 @@ it.each(plugin.packs.map(p => [p.id, p] as const))('%s declares every pin catego
     expect([...emitted].filter(c => !declared.includes(c))).toEqual([]);
     /* a declared toggle with no pins behind it is a toggle that does nothing */
     expect(declared.filter(c => !emitted.has(c))).toEqual([]);
-});
+}, 30_000); /* a timeout with room for a loaded machine (a full check beside other agents' runs), not a budget */

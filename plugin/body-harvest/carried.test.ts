@@ -23,9 +23,9 @@ describe("Body Harvest's carried list", () => {
         expect(readCarried(bytes)).toEqual(ids);
     });
 
-    it('refuses an id past the last the game gives, as the read is wrong', () => {
-        expect(() => readCarried(slots(2, 18, 0, 0, 0, 0, 0))).toThrow(/weaponSlots\[1\] is 18/);
-        expect(() => readCarried(slots(0, 0, 0, 0, 0, 0, 0xff))).toThrow(/weaponSlots\[6\] is 255/);
+    it('reads an id past the last the game gives (a hacked save) as it is', () => {
+        expect(readCarried(slots(2, 18, 0, 0, 0, 0, 0))).toEqual([2, 18]);
+        expect(readCarried(slots(0, 0, 0, 0, 0, 0, 0xff))).toEqual([0xff]);
     });
 
     it.each([

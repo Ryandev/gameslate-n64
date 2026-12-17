@@ -83,15 +83,14 @@ describe('Bomberman Hero', () => {
         expect(bhState({ ...RAW, fade: 3, player: { x: 0, y: 30, z: 0, yaw: Number.NaN } }, 0).position).toBeNull();
     });
 
-    it('refuses health past the bar, and bombs or fire past one digit', () => {
-        expect(() => bhState({ ...RAW, health: 5 }, 0)).toThrow(/isn't a health bar/);
-        /* the bar is 4 to 8 segments once a game sets it (0 is the start-up screens, below) */
-        expect(() => bhState({ ...RAW, health: 3, healthMax: 3 }, 0)).toThrow(/isn't a health bar/);
-        expect(() => bhState({ ...RAW, health: 9, healthMax: 9 }, 0)).toThrow(/isn't a health bar/);
+    /* decided 2026-12-17: a hacked save's values are shown as the game holds them (fail-loud.md) */
+    it('shows a hacked health bar, bombs and fire as the game holds them, past the bar of 8 and one digit', () => {
         expect(bhState({ ...RAW, health: 8, healthMax: 8 }, 0).counters).toMatchObject({ health: 8, healthMax: 8 });
-        expect(() => bhState({ ...RAW, bombs: 9 }, 0)).toThrow(/past the HUD's 9/);
-        expect(() => bhState({ ...RAW, fire: 9 }, 0)).toThrow(/past the HUD's 9/);
-        expect(bhState({ ...RAW, bombs: 8, fire: 8 }, 0).counters).toMatchObject({ bombs: 9, fire: 9 });
+        const hacked = bhState({ ...RAW, health: 12, healthMax: 3, bombs: 40, fire: 98 }, 0);
+        expect(hacked).not.toBeNull();
+        expect(hacked.phase).toBe('in_stage');
+        expect(hacked.counters).toMatchObject({ health: 12, healthMax: 3, bombs: 41, fire: 99 });
+        expect(bhState({ ...RAW, health: 30, healthMax: 30 }, 0).counters).toMatchObject({ health: 30, healthMax: 30 });
     });
 
     it('reads a bar of 0 as the start-up screens, with nothing but the phase', () => {
@@ -186,10 +185,10 @@ describe('Bomberman Hero', () => {
         });
     });
 
-    it("refuses a score on a stage map outside the game's 0 to 9999 tenths (Score_Update's cap there)", () => {
+    it("shows a hacked score on a stage map past Score_Update's 9999 tenths, and a negative one, as read", () => {
         expect(bhState({ ...RAW, scoreTenths: 9999 }, 0).counters?.score).toBe(99990);
-        expect(() => bhState({ ...RAW, scoreTenths: 10000 }, 0)).toThrow(/outside the game's 0 to 99990/);
-        expect(() => bhState({ ...RAW, scoreTenths: -1 }, 0)).toThrow(/outside the game's 0 to 99990/);
+        expect(bhState({ ...RAW, scoreTenths: 20000 }, 0).counters?.score).toBe(200000);
+        expect(bhState({ ...RAW, scoreTenths: -1 }, 0).counters?.score).toBe(-10);
     });
 
     /* frames 62500 (a boss map, the HUD at 08590) and 175000 (a bonus map, 09850): gScore is a timer counting down from 1000 there */
@@ -203,9 +202,9 @@ describe('Bomberman Hero', () => {
         expect(bhPack.describeState?.(state)?.[1]).toBe('health 4/4, 3 bombs, fire 2, 26 gems');
     });
 
-    it('refuses gems past 199: the pickup code takes 200 off once they reach 200', () => {
+    it('shows hacked gems past the 199 normal play holds (the pickup code takes 200 off at 200)', () => {
         expect(bhState({ ...RAW, gems: 199 }, 0).counters?.gems).toBe(199);
-        expect(() => bhState({ ...RAW, gems: 200 }, 0)).toThrow(/gems 200 are past 199/);
+        expect(bhState({ ...RAW, gems: 250 }, 0).counters?.gems).toBe(250);
     });
 
     /* TAS 8700S, frame 15000: 4 of 4, bombs 4 and fire 3 on the HUD, 57 gems, score 01350, on map
@@ -250,10 +249,10 @@ describe('Bomberman Hero', () => {
         expect(bhSource.createSession(fading.memory)?.poll()?.phase).toBe('loading');
     });
 
-    it('reads the score signed, as the game keeps it (s16), so a negative one is refused', () => {
+    it('reads the score signed, as the game keeps it (s16), and shows a negative one as read', () => {
         const c = frame15000();
         c.write(A.scoreTenths, 2, 0xffff);
-        expect(() => bhSource.createSession(c.memory)?.poll()).toThrow(/score -10 is outside/);
+        expect(bhSource.createSession(c.memory)?.poll()?.counters?.score).toBe(-10);
     });
 
     it("refuses a map index past the tables and a record pointer outside the game's data", () => {

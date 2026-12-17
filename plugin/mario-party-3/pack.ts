@@ -29,19 +29,20 @@ const STORY_RECORDS = Array.from({ length: STORY_CHARACTERS }, (_, chr) => chr);
 const recordName = (chr: number) => `${CHARACTERS[String(chr)] ?? `Character ${chr}`}'s kept story`;
 const rankList = (c: Readonly<Record<string, number>>, prefix: string) =>
     STORY_RANK_COUNTERS.flatMap(r => (c[`${prefix}${r}`] ? [`${c[`${prefix}${r}`]} ${RANK_LABELS[r]}`] : []));
-/* the source emits a difficulty only from 0..3, so another value is a broken read */
-function difficultyName(d: number | undefined): string {
-    const name = d === undefined ? undefined : DIFFICULTIES[String(d)];
+/* the source emits a difficulty only from 0..3 and leaves one past the labels out, so another value is a broken read */
+function difficultyName(d: number): string {
+    const name = DIFFICULTIES[String(d)];
     if (name === undefined) throw new Error(`Mario Party 3 Story Mode difficulty ${d} has no name`);
     return name;
 }
+const onDifficulty = (d: number | undefined): string => (d === undefined ? '' : ` on ${difficultyName(d)}`);
 /** Story Mode's progress for the AI: whose story, on what difficulty, the stages cleared and the ranks won */
 function describeStory(c: Readonly<Record<string, number>>): string[] {
     const chr = c.storyCharacter;
     if (chr === undefined) return [];
     const ranks = rankList(c, 'storyRanks');
     return [
-        `Story Mode as ${CHARACTERS[String(chr)] ?? '?'} on ${difficultyName(c.storyDifficulty)}: ${c.storyStages ?? '?'} of ${c.storyStagesTotal ?? '?'} stages cleared${ranks.length ? `, ranked ${ranks.join(', ')}` : ''}`,
+        `Story Mode as ${CHARACTERS[String(chr)] ?? '?'}${onDifficulty(c.storyDifficulty)}: ${c.storyStages ?? '?'} of ${c.storyStagesTotal ?? '?'} stages cleared${ranks.length ? `, ranked ${ranks.join(', ')}` : ''}`,
     ];
 }
 /** each character's kept story, for the AI on the menus */
@@ -49,9 +50,9 @@ function describeRecords(c: Readonly<Record<string, number>>): string[] {
     if (c.storyRecords === undefined) return ['Story Mode records not read'];
     if (c.storyRecords === 0) return ['No character has a kept Story Mode story'];
     return STORY_RECORDS.flatMap(chr => {
-        const difficulty = c[`storyRecord${chr}Difficulty`];
-        if (difficulty === undefined) return [];
-        return [`${recordName(chr)}: cleared on ${difficultyName(difficulty)}, ranked ${rankList(c, `storyRecord${chr}Ranks`).join(', ')}`];
+        /* every kept story has its rank tallies; its difficulty is left out past the labels */
+        if (c[`storyRecord${chr}RanksS`] === undefined) return [];
+        return [`${recordName(chr)}: cleared${onDifficulty(c[`storyRecord${chr}Difficulty`])}, ranked ${rankList(c, `storyRecord${chr}Ranks`).join(', ')}`];
     });
 }
 const placeName = (id: string): string =>

@@ -118,8 +118,13 @@ describe('Mario Party', () => {
         expect(state.flags).toEqual({ p1Cpu: false, p2Cpu: true, p3Cpu: true, p4Cpu: true });
     });
 
-    it('refuses a player index past P4, as the read is wrong', () => {
-        expect(() => mp1State({ ...RAW, currentPlayer: 4 }, 0)).toThrow(/player index 4 is past P4/);
+    /* a table key past its table leaves that field alone out (fail-loud.md, "The game's own value", decided 2026-12-17) */
+    it('leaves only the turn out for a player index past P4', () => {
+        const state = mp1State({ ...RAW, currentPlayer: 4 }, 0);
+        expect(state.phase).toBe('in_stage');
+        expect(state.counters).not.toHaveProperty('currentPlayer');
+        expect(state.counters).toMatchObject({ p1Coins: 14, p2Stars: 1 });
+        expect(mp1Pack.describeState?.(state)?.[0]).not.toMatch(/to go/);
     });
 
     it('refuses to describe a board whose state lacks a party counter', () => {
@@ -128,9 +133,13 @@ describe('Mario Party', () => {
         expect(() => mp1Pack.describeState?.({ ...state, counters })).toThrow(/no counter p2Coins/);
     });
 
-    it('refuses a character past DK, as the read is wrong', () => {
+    it("leaves only that player's character out for one past DK", () => {
         const raw = { ...RAW, players: [player({ character: 6 }), ...RAW.players.slice(1)] };
-        expect(() => mp1State(raw, 0)).toThrow(/character 6 is past M_DK/);
+        const state = mp1State(raw, 0);
+        expect(state.phase).toBe('in_stage');
+        expect(state.counters).not.toHaveProperty('p1Character');
+        expect(state.counters).toMatchObject({ p1Coins: 10, p2Character: RAW.players[1]?.character });
+        expect(mp1Pack.describeState?.(state)).toContain('P1: 0 stars, 10 coins');
     });
 
     it('places P1 facing the way they walk, and the rivals that are placed', () => {

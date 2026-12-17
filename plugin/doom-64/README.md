@@ -79,9 +79,9 @@ pinned.
 - **Phase**: the title screen and the attract demos (both play as demos, `demoplayback`) read as the title; `DrawerStatus` tells a level (1) from the menus (0) and the story text or finale (2, 3). The pause and options menus inside a level keep it at 1, so they read as the level.
 - **Place**: the level, by the game's own name and number (Staging Area (MAP01) … Hectic (MAP32)).
 - **Skill**: Be Gentle!, Bring it on!, I own Doom!, Watch me die!
-- **Status bar**: health and armor (0–200), and the four ammo types with what can be carried (doubled by the backpack). A value outside the game's limits throws.
+- **Status bar**: health and armor (0–200 in normal play), and the four ammo types with what can be carried (doubled by the backpack). A hacked save's values past those limits (or a carry limit the backpack doesn't explain) are shown as the game holds them (decided 2026-12-17).
 - **Inventory**: the weapons, the six keys, the three artifacts and the backpack.
-- **This level**: kills, items and secrets found, each as a percentage of the level's total so far (`totalkills`, `totalitems`, `totalsecret`: a monster or item spawned later adds to its total as it appears, as the game's own tally does). A poll is dropped when the level ends or reloads while it's read (`DrawerStatus` or `end_time` changed by the last read) or once when a count reads over its total (a load tearing the read); over its total on two polls running in one instance throws.
+- **This level**: kills, items and secrets found, each as a percentage of the level's total so far (`totalkills`, `totalitems`, `totalsecret`: a monster or item spawned later adds to its total as it appears, as the game's own tally does). A poll is dropped when the level ends or reloads while it's read (`DrawerStatus` or `end_time` changed by the last read) or once when a count reads over its total (a load tearing the read); over its total on two polls running in one instance, it is the game's own count (a hacked save) and is shown.
 - **Reference**: the levels by number.
 - **AI**: the level, skill, status bar and keys as facts; a chip at 25 health or less, one medikit's worth, while alive, and one asking where the level's secrets are.
 
@@ -98,7 +98,7 @@ pinned.
 - **Can be wrong:** the stats screen after a level reads as the menus (`DrawerStatus` is 0 there).
 - **Can be wrong:** the kills, items and secrets counts' offsets rest on `offsetof` and on `P_SpawnPlayer` clearing them (0x80063310/14/18); the HUD never shows them, and on MAP01 the replay read only 0–3.
 - **Can be wrong:** a found secret and a picked-up pickup are checked on MAP01's replay only in part: the replay never found a secret, so the cleared flag rests on the ROM's code; pickups were seen taken (1–4 at a time) and every tracked pickup pin of the skill played was seen in the ring.
-- **Can be wrong:** copying a secret sector's flags onto another sector (action 220 from a secret sector) would make a secret the total doesn't count, and the count over its total would throw. A probe of the US ROM's macros (2026-12-06) found none; no test checks that direction.
+- **Can be wrong:** copying a secret sector's flags onto another sector (action 220 from a secret sector) would make a secret the total doesn't count, and the count would show over its total. A probe of the US ROM's macros (2026-12-06) found none; no test checks that direction.
 - **Can be wrong:** everything is checked on MAP01 only: the replay desynced (Verification), so the other levels' numbers rest on the source, not the screen. The other 31 levels' maps unpack, parse and draw, but no snapshot stood in them.
 - **Can be wrong:** the title and attract demos are unchecked on screen: no snapshot caught `demoplayback` at 1 (frame 501 was still loading the title), so the title phase rests on the RE's address.
 - **Can be wrong:** not confirmed live: confirmed against a TAS replay only (`tas_verified`). A live run on the PC makes it `live_route`.

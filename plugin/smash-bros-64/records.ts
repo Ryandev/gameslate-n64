@@ -29,11 +29,6 @@ export const clearedFlag = (fighter: Fighter) => `cleared1p_${slug(fighter)}`;
 export const targetsCounter = (fighter: Fighter) => `targets_${slug(fighter)}`;
 export const platformsCounter = (fighter: Fighter) => `platforms_${slug(fighter)}`;
 
-function taskCount(count: number, what: string, fighter: Fighter): number {
-    if (count > C.SCBATTLE_BONUSGAME_TASK_MAX) throw new Error(`Smash 64's save has ${count} ${what} for ${fighter}, past the ${C.SCBATTLE_BONUSGAME_TASK_MAX} there are`);
-    return count;
-}
-
 /** The records as flags and counters; none before the save has loaded (unknown is not false). */
 export function recordState(records: readonly SsbRecord[] | undefined): { flags: Record<string, boolean>; counters: Record<string, number> } {
     if (!records) return { flags: {}, counters: {} };
@@ -44,8 +39,9 @@ export function recordState(records: readonly SsbRecord[] | undefined): { flags:
         const fighter = FIGHTERS[i];
         if (fighter === undefined) throw new Error(`Smash 64 has no fighter ${i}`);
         flags[clearedFlag(fighter)] = r.complete;
-        counters[targetsCounter(fighter)] = taskCount(r.targets, 'targets', fighter);
-        counters[platformsCounter(fighter)] = taskCount(r.platforms, 'platforms', fighter);
+        /* shown as the save holds them, past the 10 a stage has too (a hacked save; decided 2026-12-17) */
+        counters[targetsCounter(fighter)] = r.targets;
+        counters[platformsCounter(fighter)] = r.platforms;
     });
     return { flags, counters };
 }

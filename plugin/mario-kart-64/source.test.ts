@@ -33,13 +33,16 @@ describe('Mario Kart 64', () => {
         expect(mk64State(raw, null, 0)).toMatchObject(expected);
     });
 
+    /* a key past its table leaves that one entry out (fail-loud.md, "The game's own value", decided 2026-12-17) */
     it.each([
-        ['a driver past the eight', { driver: 8 }, /driver is 8, not one of the 8/],
-        ['a negative driver (s8)', { driver: -1 }, /driver is -1/],
-        ['an item past the table', { item: 16 }, /item is 16, past the 15 items/],
-        ['a negative item (s16)', { item: -1 }, /item is -1/],
-    ])('refuses %s while racing, a wrong read', (_, change, message) => {
-        expect(() => mk64State({ ...MK64_RACING, ...change }, null, 0)).toThrow(message);
+        ['a driver past the eight', { driver: 8, item: 5 }, ['item_red_shell']],
+        ['a negative driver (s8)', { driver: -1, item: 5 }, ['item_red_shell']],
+        ['an item past the table', { driver: 7, item: 16 }, ['driver_bowser']],
+        ['a negative item (s16)', { driver: 7, item: -1 }, ['driver_bowser']],
+    ])('leaves only that entry out for %s while racing', (_, change, inventory) => {
+        const state = mk64State({ ...MK64_RACING, ...change }, null, 0);
+        expect(state).toMatchObject({ phase: 'in_stage', locationId: 'rainbow-road', counters: { place: 1, lap: 3 } });
+        expect(state.inventory).toEqual(inventory);
         /* the menus don't read them, so junk there doesn't matter */
         expect(mk64State({ ...MK64_RACING, ...change, gameState: 1 }, null, 0)).not.toHaveProperty('inventory');
     });

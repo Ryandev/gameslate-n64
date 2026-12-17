@@ -145,10 +145,16 @@ describe('Diddy Kong Racing state', () => {
         expect(dkrState({ ...RAW, gameMode: C.GAMEMODE_MENU }, 0).flags).toEqual({});
     });
 
-    it('refuses an unknown game mode, map id or character', () => {
+    it('refuses an unknown game mode or map id', () => {
         expect(() => dkrState({ ...RAW, gameMode: 4 }, 0)).toThrow(/game mode 4/);
         expect(() => dkrState({ ...RAW, mapId: LEVELS }, 0)).toThrow(/map id 65/);
-        expect(() => dkrState({ ...RAW, rivals: [{ ...PIPSY, characterId: 12 }] }, 0)).toThrow(/character id 12/);
+    });
+
+    it('names a rival whose character is past the racers by its raw id, and keeps the rest of the state', () => {
+        const state = dkrState({ ...RAW, rivals: [{ ...PIPSY, characterId: 12 }] }, 0);
+        expect(state).not.toBeNull();
+        expect(state.enemies?.map(e => e.label)).toEqual(['Racer 12']);
+        expect(state.counters).toEqual(dkrState(RAW, 0).counters);
     });
 });
 

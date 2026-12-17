@@ -207,28 +207,46 @@ describe('Pokémon Puzzle League', () => {
         expect(() => pplState({ ...RAW, totalPlayer: 0 }, 0)).toThrow(/totalPlayer 0/);
         expect(() => pplState({ ...RAW, totalPlayer: 3 }, 0)).toThrow(/totalPlayer 3/);
         expect(() => pplState({ ...RAW, dimension: 0 }, 0)).toThrow(/dimension 0/);
-        expect(() => pplState({ ...RAW, second: 60 }, 0)).toThrow(/clock 2:60/);
-        expect(() => pplState({ ...RAW, minute: -1 }, 0)).toThrow(/clock -1:11/);
-        expect(() => pplState({ ...RAW, hour: -1 }, 0)).toThrow(/hour -1/);
-        expect(() => pplState({ ...RAW, ...withP1({ score: -5 }) }, 0)).toThrow(/score -5/);
-        expect(() => pplState({ ...RAW, ...withP1({ speedLevel: 0 }) }, 0)).toThrow(/speed level 0/);
-        expect(() => pplState({ ...RAW, ...withP1({ speedLevel: 100 }) }, 0)).toThrow(/speed level 100/);
-        expect(() => pplState({ ...RAW, ...withP1({ game: 4 }) }, 0)).toThrow(/endless difficulty \(menu.game\) 4 is not 1-3/);
-        expect(() => pplState({ ...RAW, ...withP1({ game: 0 }, { selection: C.SELECTION_BE }) }, 0)).toThrow(/time-attack difficulty \(menu.game\) 0/);
-        expect(() => pplState({ ...RAW, ...VS, wells: [{ ...P1, game: 6, stage: 1 }, IDLE] }, 0)).toThrow(/vs difficulty \(menu.game\) 6 is not 1-5/);
-        expect(() => pplState({ ...RAW, ...VS, wells: [{ ...P1, game: 1, stage: 0 }, IDLE] }, 0)).toThrow(/opponent 0 is not 1-16/);
-        expect(() => pplState({ ...RAW, ...VS, wells: [{ ...P1, game: 1, stage: 17 }, IDLE] }, 0)).toThrow(/opponent 17/);
         expect(() => pplState({ ...RAW, ...VS, totalPlayer: 1 }, 0)).toThrow(/vs has 1 players, not 2/);
-        expect(() => pplState({ ...RAW, ...VS_2P, status: 0 }, 0)).toThrow(/needs 0 rounds to win/);
-        expect(() => pplState({ ...RAW, ...VS_2P, wells: [{ ...P1, roundsWon: 4 }, { ...IDLE, speed: 1 }] }, 0)).toThrow(/rounds won 4 is not 0-3/);
-        expect(() => pplState({ ...RAW, ...VS_2P, wells: [P1, { ...IDLE, roundsWon: -1, speed: 1 }] }, 0)).toThrow(/rounds won -1/);
-        expect(() => pplState({ ...RAW, ...VS_2P, wells: [{ ...P1, game: 100 }, { ...IDLE, speed: 1 }] }, 0)).toThrow(/matches won 100 is not 0-99/);
-        expect(() => pplState({ ...RAW, ...VS_2P, wells: [{ ...P1, game: -1 }, { ...IDLE, speed: 1 }] }, 0)).toThrow(/matches won -1 is not 0-99/);
-        expect(() => pplState({ ...RAW, ...VS_2P, wells: [P1, { ...IDLE, score: -1, speed: 1 }] }, 0)).toThrow(/player 2's score -1/);
-        expect(() => pplState({ ...RAW, ...VS_2P, wells: [P1, IDLE] }, 0)).toThrow(/2p-vs level 0 is out of range/);
-        expect(() => pplState({ ...RAW, ...VS_2P, wells: [{ ...P1, speed: 100 }, { ...IDLE, speed: 1 }] }, 0)).toThrow(/level 100/);
         /* a menu's values are not checked: they hold the last round's */
         expect(pplState({ ...RAW, main: C.GMAIN_258, selection: 0, dimension: 0, ...withP1({ speedLevel: 0 }) }, 0)?.phase).toBe('menu');
+    });
+
+    /* a hacked round is shown as the game holds it (fail-loud.md, "The game's own value", decided 2026-12-17) */
+    const P2 = { ...IDLE, speed: 1 };
+    it.each<[string, Partial<PplRaw>, Record<string, number>]>([
+        ['a clock past 59 seconds', { second: 60 }, { timeSec: 180 }],
+        ['a negative clock', { minute: -1 }, { timeSec: -49 }],
+        ['a negative hour', { hour: -1 }, { timeSec: -3469 }],
+        ['a negative score', withP1({ score: -5 }), { score: -5 }],
+        ['speed level 0', withP1({ speedLevel: 0 }), { speedLevel: 0 }],
+        ['speed level 100', withP1({ speedLevel: 100 }), { speedLevel: 100 }],
+        ['opponent 0', { ...VS, wells: [{ ...P1, game: 1, stage: 0 }, IDLE] }, { opponent: 0 }],
+        ['opponent 17', { ...VS, wells: [{ ...P1, game: 1, stage: 17 }, IDLE] }, { opponent: 17 }],
+        ['no rounds to win', { ...VS_2P, status: 0 }, { roundsToWin: 0 }],
+        ['4 rounds won of 3', { ...VS_2P, wells: [{ ...P1, roundsWon: 4 }, P2] }, { roundsWon: 4 }],
+        ['-1 rounds won', { ...VS_2P, wells: [P1, { ...P2, roundsWon: -1 }] }, { p2RoundsWon: -1 }],
+        ['100 matches won', { ...VS_2P, wells: [{ ...P1, game: 100 }, P2] }, { matchesWon: 100 }],
+        ['-1 matches won', { ...VS_2P, wells: [{ ...P1, game: -1 }, P2] }, { matchesWon: -1 }],
+        ["a negative player 2's score", { selection: C.SELECTION_C8, totalPlayer: 2, wells: [P1, { ...P2, score: -1 }] }, { p2Score: -1 }],
+        ['level 0', { ...VS_2P, wells: [P1, IDLE] }, { p2Level: 0 }],
+        ['level 100', { ...VS_2P, wells: [{ ...P1, speed: 100 }, P2] }, { level: 100 }],
+    ])('shows %s as the game holds it', (_, change, counters) => {
+        const state = pplState({ ...RAW, ...change }, 0);
+        expect(state).not.toBeNull();
+        expect(state?.phase).toBe('in_stage');
+        expect(state?.counters).toMatchObject(counters);
+    });
+
+    it.each<[string, Partial<PplRaw>]>([
+        ['Endless difficulty 4', withP1({ game: 4 })],
+        ['Time Attack difficulty 0', withP1({ game: 0 }, { selection: C.SELECTION_BE })],
+        ['1P VS difficulty 6', { ...VS, wells: [{ ...P1, game: 6, stage: 1 }, IDLE] }],
+    ])('leaves only the difficulty out past its names: %s', (_, change) => {
+        const state = pplState({ ...RAW, ...change }, 0);
+        expect(state?.phase).toBe('in_stage');
+        expect(state?.counters).not.toHaveProperty('difficulty');
+        expect(state?.counters).toMatchObject({ score: 610 });
     });
 
     it('names a mode for every gSelection the launcher sets, and only those', () => {

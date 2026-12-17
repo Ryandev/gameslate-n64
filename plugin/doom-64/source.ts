@@ -14,13 +14,11 @@ import { MAPS, mapId } from './places.js';
 
 export const GAME_ID = 'doom-64';
 
-/* soul and mega spheres stop at 200 (p_inter.c), damage at 0 */
+/* soul and mega spheres stop at 200 (p_inter.c): the status bar's scale, not a bound on the read */
 export const HEALTH_MAX = 200;
 export const ARMOR_MAX = 200;
 export const AMMO = ['bullets', 'shells', 'cells', 'rockets'] as const;
 export type Ammo = (typeof AMMO)[number];
-/* maxammo[] before a backpack doubles it (p_inter.c) */
-const BASE_MAX_AMMO = { bullets: 200, shells: 50, cells: 300, rockets: 50 } as const satisfies Record<Ammo, number>;
 export const SKILLS = ['be-gentle', 'bring-it-on', 'i-own-doom', 'watch-me-die'] as const;
 export const CARDS = ['blue_card', 'yellow_card', 'red_card', 'blue_skull', 'yellow_skull', 'red_skull'] as const;
 export const WEAPONS = [
@@ -35,7 +33,6 @@ export const WEAPONS = [
     'bfg_9000',
     'unmaker',
 ] as const;
-const ARTIFACT_COUNT = 3;
 
 /* the monsters, by mobjtype_t (doominfo.h, MT_DEMON1 .. MT_RESURRECTOR: the types spawned with
  * MF_COUNTKILL in doominfo.c) */
@@ -142,30 +139,22 @@ function boolOf(value: number, what: string): boolean {
     return value === 1;
 }
 
+/*
+ * Health, armor, ammo, the maxima and the level's counts are shown as the game holds them, past
+ * normal play's 200, its maxammo[] and the level's totals too: a hacked save's values are the
+ * game's own (decided 2026-12-17, fail-loud.md). Only the backpack, a flag, must be one.
+ */
 function checkPlayer(p: D64Player): void {
-    if (p.health < 0 || p.health > HEALTH_MAX) throw new Error(`health ${p.health} is outside 0..${HEALTH_MAX}`);
-    if (p.armor < 0 || p.armor > ARMOR_MAX) throw new Error(`armor ${p.armor} is outside 0..${ARMOR_MAX}`);
-    const doubled = boolOf(p.backpack, 'the backpack') ? 2 : 1;
-    for (const name of AMMO) {
-        const max = BASE_MAX_AMMO[name] * doubled;
-        if (p.maxAmmo[name] !== max) throw new Error(`max ${name} ${p.maxAmmo[name]} isn't ${max}`);
-        const ammo = p.ammo[name];
-        if (ammo < 0 || ammo > max) throw new Error(`${name} ${ammo} is outside 0..${max}`);
-    }
-    if (p.artifacts >>> ARTIFACT_COUNT !== 0) throw new Error(`artifact bits ${p.artifacts} past the three`);
-    if (p.kills < 0 || p.items < 0 || p.secrets < 0) throw new Error('a level count is negative');
+    boolOf(p.backpack, 'the backpack');
 }
 
 const LEVEL_COUNTS = ['kills', 'items', 'secrets'] as const;
 
-/** Whether a count reads more than its total: a torn read once, a wrong read if it persists. */
+/** Whether a count reads more than its total: a read torn by a load once, the game's own count if it persists. */
 export const countOverTotal = (p: D64Player, totals: D64Totals | null): boolean => totals !== null && LEVEL_COUNTS.some(name => p[name] > totals[name]);
 
-/* every count within its total: a thing counts towards a total as it spawns, a secret as the level loads */
-function checkTotals(p: D64Player, totals: D64Totals | null): D64Totals {
+function checkTotals(totals: D64Totals | null): D64Totals {
     if (!totals) throw new Error('a level without its totals');
-    for (const name of LEVEL_COUNTS)
-        if (p[name] > totals[name]) throw new Error(`${p[name]} ${name} is more than the level's total of ${totals[name]}`);
     return totals;
 }
 
@@ -176,6 +165,7 @@ function inventoryOf(p: D64Player): string[] {
     return [
         ...owned(WEAPONS, p.weapons, 'weapon').map(w => `weapon_${w}`),
         ...owned(CARDS, p.cards, 'key').map(k => `key_${k}`),
+        /* a bit past the three names no artifact: left out, the rest of the state kept */
         ...[1, 2, 3].filter(n => (p.artifacts >> (n - 1)) & 1).map(n => `artifact_${n}`),
         ...(p.backpack === 1 ? ['backpack'] : []),
     ];
@@ -239,7 +229,7 @@ function levelState(raw: D64Raw, asOf: number): GameState {
     if (skill === undefined) throw new Error(`gameskill ${raw.skill} is not one of the four skills`);
     const p = raw.player;
     checkPlayer(p);
-    const totals = checkTotals(p, raw.totals);
+    const totals = checkTotals(raw.totals);
     const counters: Record<string, number> = {
         health: p.health,
         armor: p.armor,
@@ -448,12 +438,12 @@ function d64Session(memory: GameMemory) {
             const { raw } = read;
             const instance = `${raw.map}:${read.endTime}`;
             if (instance !== seen.instance) seen = { instance, items: new Set() };
-            /* once is a read torn by a load; twice running in one instance throws (d64State) */
-            if (countOverTotal(raw.player, raw.totals) && overTotalIn !== instance) {
+            /* once is a read torn by a load, dropped; still over on the next poll in that instance, it is the game's count, shown */
+            if (!countOverTotal(raw.player, raw.totals)) overTotalIn = '';
+            else if (overTotalIn !== instance) {
                 overTotalIn = instance;
                 return null;
             }
-            overTotalIn = '';
             for (const key of presentItems(raw.things, mapId(raw.map))) seen.items.add(key);
             return d64State({ ...raw, itemsSeen: [...seen.items] }, Date.now());
         },

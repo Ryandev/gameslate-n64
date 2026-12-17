@@ -26,6 +26,9 @@ import { OFFSETS as O, SIZES as Z, SYMBOLS } from './addresses.js';
  *   func_84308164 returns it for the faint checks (`== 0`) in fragment62_309ED0.c;
  * - unk_24: the level (func_80022338 passes it as CalculateStatValue's level);
  * - unk_26: the maximum HP (CalculateStatValue(STAT_HP, …)), which the game caps at 999.
+ * Play keeps levels to 1-100 and stats to 999, but a hacked party's level and HP are shown as the game
+ * holds them (fail-loud.md, "The game's own value", decided 2026-12-17). The species is a key into the
+ * 151 names: one past them leaves only the species out.
  */
 
 /* fragment62 links at 0x84300000 (build/pokestadium-us.map: fragment62_TEXT_START = .); its slot
@@ -64,14 +67,12 @@ export function setupDone(flag: number): boolean {
     throw new Error(`Pokémon Stadium: the battle's setup flag reads 0x${(flag >>> 0).toString(16)}, which fragment62 never writes`);
 }
 
-/* the game's own limits: 151 species, levels 1-100, CalculateStatValue caps stats at 999 */
+/* the national dex numbers the game names */
 const SPECIES_MAX = 151;
-const LEVEL_MAX = 100;
-const STAT_MAX = 999;
 
 export interface BattlePokemon {
-    /** national dex number */
-    species: number;
+    /** national dex number; null past the 151 the game names */
+    species: number | null;
     hp: number;
     maxHp: number;
     level: number;
@@ -102,19 +103,14 @@ export function partyMemberAt(pointer: number): { trainer: number; slot: number 
     return { trainer, slot };
 }
 
-function inRange(what: string, value: number, min: number, max: number): number {
-    if (value < min || value > max) throw new Error(`Pokémon Stadium: a battle Pokémon's ${what} is ${value}, outside ${min}-${max}`);
-    return value;
-}
-
-/** A party member's bytes (unk_func_80026268_arg0) as a battle Pokémon, bounded by the game's limits. */
+/** A party member's bytes (unk_func_80026268_arg0) as a battle Pokémon, as the game holds them. */
 export function pokemonFromBytes(bytes: Bytes): BattlePokemon {
-    const maxHp = inRange('maximum HP', bytes.readUInt16BE(O['unk_func_80026268_arg0.unk_26']), 1, STAT_MAX);
+    const species = bytes.readUInt8(O['unk_func_80026268_arg0.unk_00.unk_00']);
     return {
-        species: inRange('species', bytes.readUInt8(O['unk_func_80026268_arg0.unk_00.unk_00']), 1, SPECIES_MAX),
-        hp: inRange('HP', bytes.readUInt16BE(O['unk_func_80026268_arg0.unk_02']), 0, maxHp),
-        maxHp,
-        level: inRange('level', bytes.readUInt8(O['unk_func_80026268_arg0.unk_24']), 1, LEVEL_MAX),
+        species: species >= 1 && species <= SPECIES_MAX ? species : null,
+        hp: bytes.readUInt16BE(O['unk_func_80026268_arg0.unk_02']),
+        maxHp: bytes.readUInt16BE(O['unk_func_80026268_arg0.unk_26']),
+        level: bytes.readUInt8(O['unk_func_80026268_arg0.unk_24']),
     };
 }
 

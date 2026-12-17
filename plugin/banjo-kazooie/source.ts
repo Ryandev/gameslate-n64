@@ -17,9 +17,8 @@ import {
     lairRouteFlag,
     formFlag,
     FORMS,
-    getForm,
+    findForm,
     JINJO_COLOURS,
-    ALL_JINJOS_MASK,
     jinjoCounter,
     NOTE_DOORS,
     noteDoorFlag,
@@ -233,15 +232,17 @@ function heldCounters(raw: BkRaw): Record<string, number> {
 
 /** Banjo's form: one flag per form, the current one set. */
 function formFlags(raw: BkRaw): Record<string, boolean> {
-    const current = getForm(raw.transformation);
+    /* a transformation_e past the table names no form: the form alone is left out (unknown), the
+       rest of the state kept (fail-loud.md, "The game's own value") */
+    const current = findForm(raw.transformation);
+    if (!current) return {};
     return Object.fromEntries(FORMS.map(f => [formFlag(f.slug), f === current]));
 }
 
 /** The Jinjos found this visit: a counter per colour (0 or 1) and their count, from the mask. */
 function jinjoCounters(raw: BkRaw): Record<string, number> {
+    /* bits past the five name no colour (only a hacked save sets them): each colour reads its own bit */
     const mask = itemCount(raw, C.ITEM_12_JINJOS);
-    /* one Jinjo of each colour a world (map.test.ts's ROM census), so no visit adds past all five */
-    if (mask < 0 || mask > ALL_JINJOS_MASK) throw new Error(`Banjo-Kazooie Jinjo mask ${mask} is past all five colours`);
     const found = JINJO_COLOURS.map(j => [jinjoCounter(j.slug), (mask >>> j.bit) & 1] as const);
     return { ...Object.fromEntries(found), jinjos: found.filter(([, f]) => f === 1).length };
 }

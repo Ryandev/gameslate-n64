@@ -145,11 +145,16 @@ describe('Kirby 64 copy abilities', () => {
         expect(state).not.toHaveProperty('inventory');
     });
 
-    it.each([36, -1, 0x3f800000])('refuses an ability word of %s: the address is wrong', value => {
+    it.each([36, -1])('shows a hacked ability word of %s raw, leaving only the ability out of the inventory (decided 2026-12-17)', value => {
         const c = console64('NK4E.0');
         c.write(A.gGameState, 4, STATE.LEVEL);
+        c.write(A.gKirbyStars, 4, 12);
         c.write(A.gKirbyAbility, 4, value);
-        expect(() => kirby64Source.createSession(c.memory)?.poll()).toThrow(/copy ability .* is not 0\.\.35/);
+        const state = kirby64Source.createSession(c.memory)?.poll();
+        if (!state) throw new Error('no state');
+        expect(state.counters).toMatchObject({ ability: value, stars: 12 });
+        expect(state).not.toHaveProperty('inventory');
+        expect(kirby64Pack.describeState?.(state)[0]).toContain(`, power #${value}`);
     });
 });
 

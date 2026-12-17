@@ -84,11 +84,10 @@ export const PUZZLES: readonly BkPuzzle[] = [
     puzzle('double-health', 'Double health', 4, 3, C.FILEPROG_7F_DOUBLE_HEALTH_PUZZLE_PIECES_PLACED, { bonus: true }),
 ];
 
-/** Pieces placed in a picture; more than it takes is no state the podium leaves. */
+/** Pieces placed in a picture, as the save holds them: more than it takes is a hacked save's,
+    shown as it is (fail-loud.md, "The game's own value"). */
 export function puzzlePiecesPlaced(bytes: Uint8Array, p: BkPuzzle): number {
-    const placed = progressBits(bytes, p.progressFlag, p.widthBits);
-    if (placed > p.pieces) throw new Error(`Banjo-Kazooie ${p.name} puzzle holds ${placed} of ${p.pieces} pieces`);
-    return placed;
+    return progressBits(bytes, p.progressFlag, p.widthBits);
 }
 
 /*
@@ -217,9 +216,6 @@ export const CAULDRON_PAIRS: ReadonlyArray<{ slug: string; progressFlags: readon
     { slug: 'pair-4', progressFlags: [C.FILEPROG_51_YELLOW_CAULDRON_1_ACTIVE, C.FILEPROG_52_YELLOW_CAULDRON_2_ACTIVE] },
 ];
 
-/* the colours' mask when all five are found (jinjo.c tests for it) */
-export const ALL_JINJOS_MASK = 0x1f;
-
 /*
  * A Jinjo adds `1 << (marker id + 6)` to the Jinjo item, and the compiled shift (sllv) keeps the
  * low five bits of the amount, so blue (marker 0x5A) is bit 0 and yellow (0x5E) bit 4
@@ -251,8 +247,10 @@ export const FORMS: ReadonlyArray<{ slug: string; label: string; id: number }> =
 
 export const isTransformed = (form: { id: number }) => form.id !== C.TRANSFORM_1_BANJO;
 
+export const findForm = (id: number) => FORMS.find(f => f.id === id);
+
 export function getForm(id: number) {
-    const form = FORMS.find(f => f.id === id);
+    const form = findForm(id);
     if (!form) throw new Error(`Banjo-Kazooie transformation ${id} is not a form`);
     return form;
 }

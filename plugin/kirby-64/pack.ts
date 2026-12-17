@@ -132,7 +132,9 @@ export const kirby64Pack: GamePack = {
             ? `, power: ${abilityLabel(abilityDef)}`
             : c.ability === 0
               ? ', power: None'
-              : '';
+              : c.ability !== undefined
+                ? `, power #${c.ability}`
+                : '';
         return [
             `in ${level}: health ${c.hp ?? '?'} of ${MAX_HP}, ${c.lives ?? '?'} lives, ${c.stars ?? '?'} stars${abilityNote}`,
             `${c.shards ?? '?'} of ${TOTAL_SHARDS} crystal shards`,

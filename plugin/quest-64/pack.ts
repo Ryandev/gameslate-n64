@@ -1,7 +1,7 @@
 import { n64Theme } from '../n64-theme.js';
 import type { GamePack } from '@gameslate/sdk';
 import { bossFlag, bossTitle, Q64_BOSSES } from './bosses.js';
-import { heldCounter, Q64_ITEMS } from './items.js';
+import { getItemLabel, heldCounter, Q64_ITEMS } from './items.js';
 import { Q64_MAPS } from './maps.js';
 import { GAME_ID } from './source.js';
 
@@ -10,17 +10,11 @@ import { GAME_ID } from './source.js';
  * total, what his pouch holds, where he is and the day. Every condition names an id this file declares.
  */
 
-const itemLabel = (id: string) => {
-    const item = Q64_ITEMS.find(i => i.id === id);
-    if (!item) throw new Error(`Quest 64's inventory names an unknown item "${id}"`);
-    return item.label;
-};
-
 const placeName = (id: string) => [...Q64_MAPS.values()].find(([slug]) => slug === id)?.[1] ?? id;
 
 function describePouch(inventory: readonly string[], c: Readonly<Record<string, number>>): string {
     const pouch = inventory.map(id => {
-        const label = itemLabel(id);
+        const label = getItemLabel(id);
         const held = c[heldCounter(id)];
         if (held === undefined) throw new Error(`Quest 64's pouch holds ${id} but not how many`);
         return held > 1 ? `${label} ×${held}` : label;

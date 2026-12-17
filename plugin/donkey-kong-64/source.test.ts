@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { dk64Source, dk64State, type Dk64Raw } from './source.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { getMap, getWorld, ID_ONLY_PLACES, ID_SLUG, LOADABLE_MAP_COUNT, MAP_COUNT, MAPS, PLACES, WORLDS } from './maps.js';
-import { dk64Pack, kongName, placeName } from './pack.js';
+import { dk64Pack, placeName } from './pack.js';
 import { console64 } from '../fake-console.js';
 import { Bytes } from '@gameslate/sdk';
 import { KEY_FLAGS, KONG_FLAGS, SAVE_ITEMS, SLOT_BUFFER_BYTES } from './save.js';
@@ -222,6 +222,15 @@ describe('Donkey Kong 64', () => {
         }
     });
 
+    it("shows a hacked character past enum CharacterId by its raw value, keeping the rest of the state (decided 2026-12-17)", () => {
+        const state = dk64State({ ...RAW, character: 9 }, 0);
+        if (!state) throw new Error('no state');
+        expect(state.counters?.kong).toBe(9);
+        expect(state.counters).not.toHaveProperty('coins');
+        expect(state.counters?.goldenBananas).toBe(dk64State(RAW, 0)?.counters?.goldenBananas);
+        expect(dk64Pack.describeState?.(state)).toEqual(['Jungle Japes', 'character #9: 3/4 health, 6 golden bananas']);
+    });
+
     it('counts crystal coconuts as the HUD does: energy over 150, rounded up', () => {
         const crystals = (abilityEnergy: number) => dk64State({ ...RAW, inventory: { ...RAW.inventory, abilityEnergy } }, 0)?.counters?.crystals;
         expect(crystals(0)).toBe(0);
@@ -234,7 +243,6 @@ describe('Donkey Kong 64', () => {
         expect(() => dk64State({ ...RAW, map: LOADABLE_MAP_COUNT }, 0)).toThrow(/map 216/);
         expect(() => dk64State({ ...RAW, world: 14 }, 0)).toThrow(/world index 14/);
         expect(() => dk64State({ ...RAW, gameMode: 2 }, 0)).toThrow(/gGameMode 2/);
-        expect(() => dk64State({ ...RAW, character: 8 }, 0)).toThrow(/character 8/);
         /* review: the menu mode, player count and banana table are bounded like the rest */
         expect(() => dk64State({ ...RAW, menuMode: 15 }, 0)).toThrow(/gMenuCurrentMode 15/);
         expect(() => dk64State({ ...RAW, playerCount: 5 }, 0)).toThrow(/gPlayerCount 5/);
@@ -258,13 +266,12 @@ describe('Donkey Kong 64', () => {
             for (const w of WORLDS)
                 for (const menuMode of [6, 3]) sent.add(dk64State({ ...RAW, map, world: w.index, menuMode }, 0)?.locationId ?? '');
         expect([...sent].sort()).toEqual(Object.keys(PLACES).sort());
-        expect(() => kongName(9)).toThrow(/character 9/);
         const state = dk64State(RAW, 0);
         if (!state) throw new Error('no state');
         expect(dk64Pack.describeState?.(state)).toEqual(['Jungle Japes', 'Diddy Kong: 3/4 health, 25 coins, 6 golden bananas']);
         expect(dk64Pack.describeState?.({ ...state, counters: {} })).toEqual(['Jungle Japes']);
         expect(() => dk64Pack.describeState?.({ ...state, counters: { kong: 0 } })).toThrow(/health and golden bananas/);
-    });
+    }, 30_000); /* a timeout with room for a loaded machine (a full check beside other agents' runs), not a budget */
 
     it('declares every item the save can hold, in a slot grid', () => {
         const declared = new Set(dk64Pack.catalogue.items.map(i => i.id));

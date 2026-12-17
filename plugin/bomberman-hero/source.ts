@@ -1,6 +1,6 @@
 import type { EnemyActor, GamePhase, GameState, Position3D } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
-import { ADDRESSES as A, DATA_RAM_END, DATA_RAM_START, GEMS_MAX, MAP_COUNT, MAP_KIND, MAP_RECORD, OBJECT, OBJECT_TYPE, SAVE_SLOT, SAVE_SLOTS_WRITTEN, SCORE_TENTHS_MAX, TREASURE_MODE_MAX, type MapRecord } from './addresses.js';
+import { ADDRESSES as A, DATA_RAM_END, DATA_RAM_START, MAP_COUNT, MAP_KIND, MAP_RECORD, OBJECT, OBJECT_TYPE, SAVE_SLOT, SAVE_SLOTS_WRITTEN, TREASURE_MODE_MAX, type MapRecord } from './addresses.js';
 import { countBits, GOLD_BOMBS_SET, TREASURES_PLACED, TREASURES_SET } from './collectibles.js';
 import { mapLocationId, TITLE_LOCATION } from './places.js';
 import { CLEARED, STAGE_NIBBLE, STAGE_TABLE_BYTES, STAGES, STAGES_CLEARED, stageIndex, stageResult } from './stages.js';
@@ -21,12 +21,12 @@ export const GAME_ID = 'bomberman-hero';
 const HUD_BASE = 1;
 /* the score is kept in tens */
 const SCORE_UNIT = 10;
-/* the HUD draws bombs and fire as one digit beside their icons */
-const LEVEL_MAX = 9;
-/* the bar starts at 4 segments and grows by one to 8 (addresses.ts, healthMax) */
-const BAR_START = 4;
-const BAR_LONGEST = 8;
-/* the bar's length before any game sets it: RAM as the boot clears it */
+/*
+ * the bar's length before any game sets it: RAM as the boot clears it. No title or mode byte has
+ * been found, so this is the one bound on a player's value kept: it is how cleared memory is told
+ * from play (a hacked bar of 0 would read as the start-up screens). Replace it with the game's own
+ * mode byte once one is found (fail-loud.md, "The game's own value").
+ */
 const NO_BAR = 0;
 /* the maps' vertices are s16: a position past them is off every map */
 const WORLD_LIMIT = 0x8000;
@@ -110,10 +110,8 @@ function stageProgress(nibbles: readonly number[]): { cleared: number[]; counter
     return { cleared, counters: { stagesCleared: cleared.filter(c => c === CLEARED).length, clearPoints: points } };
 }
 
+/* shown as the game holds them, past normal play's bar of 8, one digit and 199 gems too (a hacked save) */
 function hudCounters(raw: BhRaw): Record<string, number> {
-    if (raw.healthMax < BAR_START || raw.healthMax > BAR_LONGEST || raw.health > raw.healthMax) throw new Error(`health ${raw.health} of ${raw.healthMax} isn't a health bar`);
-    if (raw.bombs + HUD_BASE > LEVEL_MAX || raw.fire + HUD_BASE > LEVEL_MAX) throw new Error(`bombs ${raw.bombs} and fire ${raw.fire} are past the HUD's ${LEVEL_MAX}`);
-    if (raw.gems > GEMS_MAX) throw new Error(`gems ${raw.gems} are past ${GEMS_MAX}: the game takes 200 off at 200`);
     return {
         health: raw.health,
         healthMax: raw.healthMax,
@@ -127,7 +125,6 @@ function hudCounters(raw: BhRaw): Record<string, number> {
 /* the score on a stage map; on the other kinds the HUD's number is a timer (addresses.ts), left out */
 function scoreCounter(raw: BhRaw): Record<string, number> {
     if (raw.map.kind !== MAP_KIND.stage) return {};
-    if (raw.scoreTenths < 0 || raw.scoreTenths > SCORE_TENTHS_MAX) throw new Error(`score ${raw.scoreTenths * SCORE_UNIT} is outside the game's 0 to ${SCORE_TENTHS_MAX * SCORE_UNIT}`);
     return { score: raw.scoreTenths * SCORE_UNIT };
 }
 
@@ -161,6 +158,8 @@ function enemiesOf(objects: readonly BhObject[]): EnemyActor[] {
  * screens (frames 200 to 600). The map and the stage table aren't the player's yet (the map index
  * and its record pointer may not be set), so they aren't read, and only the phase is reported. The
  * HUD's values read 0 at all three frames: any other is a wrong address, not a start-up screen.
+ * Kept under the hacked-values rule (2026-12-17) only because no mode byte tells cleared memory
+ * from play yet (NO_BAR): it checks the memory is cleared, not that a value is in range.
  */
 function startUpState(hud: BhHud, asOf: number): GameState {
     const set = (['health', 'bombs', 'fire', 'gems', 'scoreTenths'] as const).filter(k => hud[k] !== 0);

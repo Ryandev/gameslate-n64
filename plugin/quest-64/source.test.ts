@@ -203,8 +203,13 @@ describe('Quest 64', () => {
     });
 
     /* codes 26..31 point at the name table's empty strings; nothing past 31 has a name at all */
-    it.each([26, 31, 32, 0xfe])('refuses pouch code %i, which names no item', code => {
-        expect(() => q64State({ ...RAW, pouch: pouchWith(code) }, 0)).toThrow(`holds item ${code}, which names no item`);
+    /* decided 2026-12-17: a hacked save's code past the items is sent raw, for that slot alone (fail-loud.md) */
+    it.each([26, 31, 32, 0xfe])('sends pouch code %i, which names no item, raw and keeps the rest of the state', code => {
+        const state = q64State({ ...RAW, pouch: pouchWith(code) }, 0);
+        expect(state).not.toBeNull();
+        expect(state.inventory).toContain(`item-${code}`);
+        expect(state.counters).toMatchObject({ [`held_item-${code}`]: 1, hp: RAW.hp });
+        expect(q64Pack.describeState?.(state)?.join(' ')).toContain(`item #${code}`);
     });
 
     /* the pause menu is where the player opens the pouch */

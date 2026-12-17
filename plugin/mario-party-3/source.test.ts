@@ -184,9 +184,13 @@ describe('Mario Party 3', () => {
         ]);
     });
 
-    it('refuses a partner id that enum PARTNERS does not have', () => {
+    /* a hacked value is shown as the game holds it (fail-loud.md, "The game's own value", decided 2026-12-17) */
+    it('shows a partner id that enum PARTNERS does not have, raw', () => {
         const raw = { ...DUEL, players: DUEL.players.map((p, i) => (i === 0 ? { ...p, partners: { ...NO_PARTNERS, back: { id: 20, hp: 1, power: 1, cost: 1 } } } : p)) };
-        expect(() => mp3State(raw, 0)).toThrow(/P1 back partner 20 is not in enum PARTNERS/);
+        const state = mp3State(raw, 0);
+        expect(state.phase).toBe('in_stage');
+        expect(state.counters).toMatchObject({ p1BackPartner: 20, p1BackPartnerHp: 1 });
+        expect(mp3Pack.describeState?.(state)?.[1]).toMatch(/back \? \(1 HP\)/);
     });
 
     /* the partner fields share a union with the board's prize stats, so a board shows none */
@@ -290,16 +294,32 @@ describe('Mario Party 3', () => {
         expect(counter?.display?.[String(difficulty)]).toBe(name);
     });
 
-    it('refuses Story Mode values the game never writes, as the read is wrong', () => {
+    it('refuses Story Mode ranks it read short', () => {
         const at = (story: Mp3Story) => () => mp3State({ ...STORY_RAW, overlay: ovl('modesel'), story }, 0);
-        expect(at({ ...STORY, stagesCleared: 13 })).toThrow(/stage 13 is past its 12/);
-        /* review: Story Mode's per-character records hold six, so Waluigi and Daisy aren't Story characters */
-        expect(at({ ...STORY, character: 6 })).toThrow(/character 6 is not one of its 6/);
-        expect(at({ ...STORY, stageRanks: [5, ...STORY.stageRanks.slice(1)] })).toThrow(/rank 5/);
-        expect(at({ ...STORY, stageRanks: [0, ...STORY.stageRanks.slice(1)] })).toThrow(/rank 0 for a cleared stage/);
         expect(at({ ...STORY, stageRanks: STORY.stageRanks.slice(1) })).toThrow(/stage ranks must be 12/);
-        expect(at({ ...STORY, difficulty: 4 })).toThrow(/difficulty 4 is not one of 0..3/);
         expect(mp3State({ ...STORY_RAW, overlay: ovl('modesel'), story: { ...STORY, character: 5 } }, 0).counters).toMatchObject({ storyCharacter: 5 });
+    });
+
+    /* a hacked story is shown as the game holds it; a key past its table leaves only its own field out */
+    it.each<[string, Partial<Mp3Story>, Record<string, number>, readonly string[]]>([
+        ['a character past the six with stories', { character: 6 }, { storyCharacter: 6, storyStages: 13 }, []],
+        ['a rank past S', { stageRanks: [5, ...STORY.stageRanks.slice(1)] }, { storyStages: 13, storyRanksS: 7, storyRanksA: 5 }, []],
+        ['rank 0 on a cleared stage', { stageRanks: [0, ...STORY.stageRanks.slice(1)] }, { storyStages: 13, storyRanksA: 5 }, []],
+        ['a difficulty past the four', { difficulty: 4 }, { storyCharacter: 1, storyStages: 13 }, ['storyDifficulty']],
+        ['stages cleared past the tables', { stagesCleared: 13 }, { storyCharacter: 1, storyDifficulty: 3 }, ['storyStages', 'storyRanksS']],
+    ])('shows Story Mode with %s', (_, change, counters, leftOut) => {
+        const state = mp3State({ ...STORY_RAW, overlay: ovl('modesel'), story: { ...STORY, ...change } }, 0);
+        expect(state.phase).toBe('menu');
+        expect(state.counters).toMatchObject(counters);
+        for (const id of leftOut) expect(state.counters).not.toHaveProperty(id);
+        expect(mp3Pack.describeState?.(state)?.[0]).toMatch(/^Story Mode as /);
+    });
+
+    it('leaves Story progress out on a board when the stages cleared are past the tables', () => {
+        const state = mp3State({ ...STORY_RAW, overlay: ovl('ChillyWaters'), playMode: 5, board: 0, story: { ...STORY, stagesCleared: 13 } }, 0);
+        expect(state.phase).toBe('in_stage');
+        expect(state.counters).not.toHaveProperty('storyStages');
+        expect(state.counters).toHaveProperty('turn');
     });
 
     /*
@@ -340,13 +360,15 @@ describe('Mario Party 3', () => {
         expect(mp3State({ ...RAW, overlay: ovl('msetup'), story: STORY }, 0).counters).toEqual({ storyRecords: 0 });
     });
 
-    it('refuses a kept story the game never writes, as the read is wrong', () => {
-        const at = (record: typeof NO_RECORD) => () => mp3State({ ...RAW, overlay: ovl('msetup'), story: { ...STORY, records: withLuigi(record) } }, 0);
-        /* the game copies a whole cleared story, so a gap in one is a wrong read */
-        expect(at({ ...LUIGI_RECORD, finalRank: 0 })).toThrow(/rank 0/);
-        expect(at({ ...LUIGI_RECORD, stageRanks: [5, ...LUIGI_RECORD.stageRanks.slice(1)] })).toThrow(/rank 5/);
-        expect(at({ ...LUIGI_RECORD, difficulty: 4 })).toThrow(/character 1's Story Mode record difficulty 4/);
-        expect(at({ ...NO_RECORD, difficulty: 2 })).toThrow(/rank 0/);
+    it.each<[string, typeof NO_RECORD, Record<string, number>, string]>([
+        ['a gap in its ranks', { ...LUIGI_RECORD, finalRank: 0 }, { storyRecord1RanksS: 11, storyRecord1RanksA: 1 }, "Luigi's kept story: cleared on Hard, ranked 11 S, 1 A"],
+        ['a rank past S', { ...LUIGI_RECORD, stageRanks: [5, ...LUIGI_RECORD.stageRanks.slice(1)] }, { storyRecord1RanksS: 11 }, "Luigi's kept story: cleared on Hard, ranked 11 S, 1 A"],
+        ['a difficulty past the four', { ...LUIGI_RECORD, difficulty: 4 }, { storyRecord1RanksS: 12 }, "Luigi's kept story: cleared, ranked 12 S, 1 A"],
+        ['a difficulty and no ranks', { ...NO_RECORD, difficulty: 2 }, { storyRecord1Difficulty: 2, storyRecord1RanksS: 0 }, "Luigi's kept story: cleared on Hard, ranked "],
+    ])('shows a kept story with %s as the game holds it', (_, record, counters, line) => {
+        const state = mp3State({ ...RAW, overlay: ovl('msetup'), story: { ...STORY, records: withLuigi(record) } }, 0);
+        expect(state.counters).toMatchObject({ storyRecords: 1, ...counters });
+        expect(mp3Pack.describeState?.(state)).toContain(line);
     });
 
     it('describes Story Mode progress for the AI, between stages, on a board and in a minigame', () => {

@@ -50,14 +50,15 @@ export function getHm64Item(id: string): CatalogueItem {
 export const ownedNamesOf = (kind: Hm64ItemKind, inventory: readonly string[]) =>
     inventory.map(getHm64Item).filter(item => item.id.startsWith(`${kind}-`)).map(item => item.label);
 
-/** The ids a kind's slots hold, each once, in slot order; an id items.h doesn't name throws. */
+/*
+ * The ids a kind's slots hold, each once, in slot order. A code items.h doesn't name (a hacked
+ * save) names no catalogue item, so that one slot is left out and the rest still show (decided
+ * 2026-12-17).
+ */
 export function ownedOf(kind: Hm64ItemKind, slots: readonly number[]): string[] {
-    const ids = slots
-        .filter(code => code !== EMPTY)
-        .map(code => {
-            const name = TABLES[kind][String(code)];
-            if (!name) throw new Error(`Harvest Moon 64 has ${kind} ${code} in a slot, which items.h doesn't name`);
-            return itemId(kind, name);
-        });
+    const ids = slots.flatMap(code => {
+        const name = code === EMPTY ? undefined : TABLES[kind][String(code)];
+        return name ? [itemId(kind, name)] : [];
+    });
     return [...new Set(ids)];
 }

@@ -133,27 +133,19 @@ function phaseOf(raw: Wr64Raw): GameState['phase'] {
 
 const onCourse = (raw: Pick<Wr64Raw, 'gameState'>) => RACE_STATES.has(raw.gameState) || RESULTS_STATES.has(raw.gameState);
 
-/* func_801F25E0 and func_80077F5C clamp the clock to 599999 ms (9'59"999) */
-export const RACE_TIME_MAX_MS = 599_999;
-
-/* the race clock: a value past what the game clamps it to is a wrong read */
-function raceTimeOf(ms: number): number {
-    if (!Number.isInteger(ms) || ms < 0 || ms > RACE_TIME_MAX_MS) {
-        throw new Error(`Wave Race 64's race clock reads ${ms} ms, outside 0..${RACE_TIME_MAX_MS}`);
-    }
-    return ms;
-}
-
 /* Place against other riders (Championship, 2P VS), laps and the clock (not Stunt Mode, which
  * runs one and whose clock isn't checked, nor the warm-up) */
 function raceCounters(raw: Wr64Raw, mode: ModeId): Record<string, number> {
     const counters: Record<string, number> = {};
     if (mode === 'championship' || mode === 'vs') counters.place = raw.rider.position + 1;
     if (mode !== 'warm_up' && mode !== 'stunt') {
-        /* lapCount is 0 until the start line is first crossed */
-        counters.lap = Math.max(1, Math.min(raw.totalLaps, raw.rider.lap));
+        /* lapCount is 0 until the start line is first crossed, and the HUD draws lap 1 then. The game
+         * never takes it past the total (func_8007687C adds a lap only while lapCount < the total), so
+         * any other value, a hacked one too, is shown as the game holds it (decided 2026-12-17). */
+        counters.lap = raw.rider.lap === 0 ? 1 : raw.rider.lap;
         counters.laps = raw.totalLaps;
-        counters.raceTime = raceTimeOf(raw.rider.raceTimeMs);
+        /* shown as the game holds it, past the 9'59"999 play clamps it to too (a hacked save; decided 2026-12-17) */
+        counters.raceTime = raw.rider.raceTimeMs;
     }
     return counters;
 }
@@ -192,11 +184,11 @@ function riderActor(rider: Wr64Rider, mode: ModeId) {
     };
 }
 
-/* the player's rider on a course: an id past the four is a wrong read */
-function riderOf(riderId: number): (typeof RIDERS)[number] {
+/* the player's rider on a course: an id past the four (a hacked save) names no rider, so the slot
+ * alone is left empty and the rest of the state shows (decided 2026-12-17) */
+function riderItems(riderId: number): string[] {
     const rider = RIDERS[riderId];
-    if (!rider) throw new Error(`Wave Race 64's rider is ${riderId}, not one of the ${RIDERS.length}`);
-    return rider;
+    return rider ? [`rider_${rider.id}`] : [];
 }
 
 /** Raw values in, a GameState out (pure: the tests drive it). */
@@ -217,7 +209,7 @@ export function wr64State(raw: Wr64Raw, asOf: number): GameState {
         position: p1 ? placeOf(p1) : null,
         ...(mode && raw.riders ? { enemies: others.map(r => riderActor(r, mode)) } : {}),
         /* the rider, on a course only: left out at the menus (not tracked) */
-        ...(mode ? { inventory: [`rider_${riderOf(raw.rider.riderId).id}`] } : {}),
+        ...(mode ? { inventory: riderItems(raw.rider.riderId) } : {}),
         objectives: {},
         flags: { ...wonFlags(raw), ...(mode ? { results: RESULTS_STATES.has(raw.gameState) } : {}) },
         counters: mode ? raceCounters(raw, mode) : {},

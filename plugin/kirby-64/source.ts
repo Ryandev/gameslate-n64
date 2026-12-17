@@ -226,15 +226,20 @@ function buildStageEntities(live: Kirby64LiveRoom | undefined): Pick<GameState, 
     };
 }
 
+function abilityInventory(ability: number): string[] {
+    const def = ABILITY_BY_ID.get(ability);
+    return def ? [`ability_${def.slug}`] : [];
+}
+
 /** Raw values in, a GameState out (pure: the tests drive it). */
 export function kirby64State(raw: Kirby64Raw, asOf: number): GameState {
     const phase = phaseOf(raw.state, raw.liveRoom?.paused ?? false);
     const playing = phase === 'in_stage' || phase === 'paused';
     const level = playing ? levelId(raw.world, raw.level) : null;
     const entities = playing ? buildStageEntities(raw.liveRoom) : { position: null };
-    const abilityDef = playing ? ABILITY_BY_ID.get(raw.ability) : undefined;
-    /* the ability, in play only: none there is a known none, elsewhere left out (not tracked) */
-    const inventory = playing ? { inventory: abilityDef ? [`ability_${abilityDef.slug}`] : [] } : {};
+    /* the ability, in play only: none there is a known none, elsewhere left out (not tracked); a
+     * value past the combo matrix (a hacked game's) is left out of the inventory, its counter raw */
+    const inventory = playing && isAbilityValue(raw.ability) ? { inventory: abilityInventory(raw.ability) } : {};
     const counters: Record<string, number> = {};
     if (playing) {
         counters.lives = raw.lives - HUD_LIVES_OFFSET;
@@ -489,8 +494,6 @@ function readRaw(
     const [stateBuf, worldBuf, levelBuf, lives, stars, percent] = words;
     if (!stateBuf || !worldBuf || !levelBuf || !lives || !stars || !percent || !hp || !shards || !abilityBuf) return null;
     const ability = abilityBuf.readInt32BE(0);
-    /* the combo matrix holds 0..35 and nothing else writes the word: anything else is a wrong address */
-    if (!isAbilityValue(ability)) throw new Error(`Kirby 64 copy ability ${ability} is not 0..35`);
 
     const state = stateBuf.readInt32BE(0);
     let world = worldBuf.readInt32BE(0);

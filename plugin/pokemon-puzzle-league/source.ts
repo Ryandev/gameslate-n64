@@ -15,9 +15,12 @@ export const GAME_ID = 'pokemon-puzzle-league';
 
 /* end.c sets gMain to 0x396, one past the enum's last value, for the last end-of-round screen */
 const GMAIN_LAST_END = C.GMAIN_395 + 1;
-const MINUTES_MAX = 59;
-/* UpdateNextLevel caps the speed level at 0x63 (src/main/update.c) */
-const SPEED_LEVEL_MAX = 99;
+/*
+ * Play keeps the clock's minutes and seconds to 0-59, the speed level to 1-99 (UpdateNextLevel caps it at
+ * 0x63, src/main/update.c), the 2-player tally to 99 (end.c) and 1P VS to 16 opponents (story.c). None of
+ * these bound what is shown: a hacked round's numbers are shown as the game holds them (fail-loud.md, "The
+ * game's own value", decided 2026-12-17).
+ */
 /* the launcher, the rules and the practice pages set totalPlayer to 1 or 2 (Game holds GAME_BUFFER_LEN wells) */
 const PLAYERS_MAX = C.GAME_BUFFER_LEN;
 
@@ -112,10 +115,6 @@ export function getMode(selection: number, game: number): PplSlug {
  */
 export const DIFFICULTIES: Readonly<Record<number, string>> = { 1: 'Easy', 2: 'Normal', 3: 'Hard', 4: 'Super Hard', 5: 'Ultra' };
 const DIFFICULTY_COUNTS: Partial<Record<PplSlug, number>> = { endless: 3, 'time-attack': 3, vs: 5 };
-/* story.c lets the stage pick reach 16 opponents at most (on the two hardest) */
-const OPPONENTS_MAX = 16;
-/* end.c caps the 2-player match tally at 99 */
-const MATCHES_MAX = 99;
 /* the modes with an opponent's well: the launcher sets totalPlayer 2 for each */
 const TWO_WELL_MODES: readonly PplSlug[] = ['vs', '2p-vs', '2p-time-attack', '2p-line-clear'];
 
@@ -127,15 +126,9 @@ const LEVEL_MODES: readonly PplSlug[] = ['2p-vs', '2p-time-attack', '2p-line-cle
 /* the HUD draws each player's match wins in 2-player VS and Line Clear (text.c, SELECTION_A0 and B4) */
 const MATCH_TALLY_MODES: readonly PplSlug[] = ['2p-vs', '2p-line-clear'];
 
-function checkRound(raw: PplRaw, mode: PplSlug): void {
-    const [p1] = raw.wells;
+function checkRound(raw: PplRaw): void {
     if (raw.totalPlayer < 1 || raw.totalPlayer > PLAYERS_MAX) throw new Error(`Puzzle League totalPlayer ${raw.totalPlayer} is out of range`);
     if (raw.dimension !== C.DIMENSION_2D && raw.dimension !== C.DIMENSION_3D) throw new Error(`Puzzle League dimension ${raw.dimension} is neither 2D nor 3D`);
-    if (raw.hour < 0) throw new Error(`Puzzle League clock hour ${raw.hour} is negative`);
-    if (p1.score < 0) throw new Error(`Puzzle League score ${p1.score} is negative`);
-    if (raw.minute < 0 || raw.minute > MINUTES_MAX || raw.second < 0 || raw.second > MINUTES_MAX)
-        throw new Error(`Puzzle League clock ${raw.minute}:${raw.second} is not a time`);
-    if (!TWO_WELL_MODES.includes(mode) && (p1.speedLevel < 1 || p1.speedLevel > SPEED_LEVEL_MAX)) throw new Error(`Puzzle League speed level ${p1.speedLevel} is out of range`);
 }
 
 /* gGameStatus's win record (GAME_STATUS_GET_WIN_RECORD): the rounds that win a match (end.c) */
@@ -162,7 +155,8 @@ function difficultyOf(raw: PplRaw, mode: PplSlug): Record<string, number> {
     const game = raw.wells[0].game;
     if (vsMatchWon(raw, mode)) return {};
     if (count === undefined) return {};
-    if (game < 1 || game > count) throw new Error(`Puzzle League ${mode} difficulty (menu.game) ${game} is not 1-${count}`);
+    /* a key into the difficulties' names: one past them leaves this field out, not the round */
+    if (game < 1 || game > count) return {};
     return { difficulty: game };
 }
 
@@ -171,16 +165,8 @@ function matchCounters(raw: PplRaw, mode: PplSlug): Record<string, number> {
     const [p1, p2] = raw.wells;
     if (raw.totalPlayer !== 2) throw new Error(`Puzzle League ${mode} has ${raw.totalPlayer} players, not 2`);
     const roundsToWin = roundsToWinOf(raw.status);
-    if (roundsToWin < 1) throw new Error(`Puzzle League ${mode} needs ${roundsToWin} rounds to win`);
-    for (const won of [p1.roundsWon, p2.roundsWon])
-        if (won < 0 || won > roundsToWin) throw new Error(`Puzzle League rounds won ${won} is not 0-${roundsToWin}`);
     const tally: Record<string, number> = MATCH_TALLY_MODES.includes(mode) ? { matchesWon: p1.game, p2MatchesWon: p2.game } : {};
-    for (const won of Object.values(tally)) if (won < 0 || won > MATCHES_MAX) throw new Error(`Puzzle League matches won ${won} is not 0-${MATCHES_MAX}`);
-    if (mode === 'vs' && (p1.stage < 1 || p1.stage > OPPONENTS_MAX)) throw new Error(`Puzzle League 1P VS opponent ${p1.stage} is not 1-${OPPONENTS_MAX}`);
-    if (p2.score < 0) throw new Error(`Puzzle League player 2's score ${p2.score} is negative`);
     const levels: Record<string, number> = LEVEL_MODES.includes(mode) ? { level: p1.speed, p2Level: p2.speed } : {};
-    for (const level of Object.values(levels))
-        if (level < 1 || level > SPEED_LEVEL_MAX) throw new Error(`Puzzle League ${mode} level ${level} is out of range`);
     return {
         ...levels,
         roundsWon: p1.roundsWon,
@@ -226,7 +212,7 @@ export function pplState(raw: PplRaw, asOf: number): GameState | null {
     const mode = getMode(raw.selection, raw.wells[0].game);
     /* How to Play is Professor Oak's lesson: GMAIN_TUTORIAL, and round or results values as its screens draw */
     if (mode === 'how-to-play') return { ...base, phase: 'cutscene', locationId: mode, flags: {}, counters: {} };
-    checkRound(raw, mode);
+    checkRound(raw);
     return {
         ...base,
         locationId: mode,

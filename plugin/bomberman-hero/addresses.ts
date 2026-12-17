@@ -47,7 +47,8 @@ export const ADDRESSES = {
      * (75000), 195 (100000), 76 (125000), 24 (150000), 118 (175000), 193 (200000), 39 (220000),
      * 88 (230000), 147 (240000). GameShark "Gems" 80165241. Decomp: gGemCount (u8). Its pickup case
      * (func_80022B54) adds 1 or 5 and takes 200 off once the count reaches 200 (a segment or a
-     * life), so it holds 0 to GEMS_MAX between pickups.
+     * life), so it holds 0 to 199 between pickups in normal play
+     * (a hacked save's count is shown as read).
      */
     gems: 0x80165241,
     /*
@@ -60,7 +61,7 @@ export const ADDRESSES = {
      * 175000 above are such frames (a boss and a bonus map). In the replay D_801779E0 (u8) read its
      * map's kind in every frame in play (0 in 82, 1 at 50000 and 175000, 2 at 62500, 125000 and
      * 210000), so the pack reads the kind and not the copy. On a stage map Score_Update holds it to 0
-     * to SCORE_TENTHS_MAX (the HUD's 99990).
+     * to 9999 (the HUD's 99990); a hacked one past it is shown as read.
      */
     scoreTenths: 0x80177608,
     /*
@@ -196,9 +197,6 @@ export const ADDRESSES = {
 
 /** A save slot in saveArea, and its gold bomb and treasure sets. */
 export const SAVE_SLOT = { stride: 0x78, goldBombs: 0x45, treasures: 0x48, setBytes: 3 } as const;
-/* the gems between pickups (gems), and the score's tenths on a stage map (Score_Update's cap; elsewhere it is a timer) */
-export const GEMS_MAX = 199;
-export const SCORE_TENTHS_MAX = 9999;
 /* the only values the code stores in saveSlot */
 export const SAVE_SLOTS_WRITTEN: readonly number[] = [0, 3];
 /* treasureMode's stores: 0 to 4 */

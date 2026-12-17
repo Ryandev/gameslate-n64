@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { evaluate } from '@gameslate/sdk';
-import { modeOf, RACE_TIME_MAX_MS, wr64Source, wr64State, type Wr64Raw, type Wr64Rider } from './source.js';
+import { modeOf, wr64Source, wr64State, type Wr64Raw, type Wr64Rider } from './source.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { console64 } from '../fake-console.js';
 import { wr64Pack } from './pack.js';
@@ -69,8 +69,11 @@ describe('Wave Race 64', () => {
         expect(wr64State(raw, 0)).not.toHaveProperty('inventory');
     });
 
-    it('refuses an unknown rider on a course, a wrong read, and ignores it off one', () => {
-        expect(() => wr64State({ ...RACING, rider: { ...RACING.rider, riderId: 4 } }, 0)).toThrow(/rider is 4, not one of the 4/);
+    it('leaves only the rider out for an id past the four on a course (a hacked save), and ignores it off one', () => {
+        const state = wr64State({ ...RACING, rider: { ...RACING.rider, riderId: 4 } }, 0);
+        expect(state).not.toBeNull();
+        expect(state.inventory).toEqual([]);
+        expect(state.counters).toEqual({ place: 2, lap: 2, laps: 3, raceTime: 83_456 });
         expect(wr64State({ ...RACING, gameState: C.GAME_STATE_TITLE_SCREEN, rider: { ...RACING.rider, riderId: 4 } }, 0)).not.toHaveProperty('inventory');
     });
 
@@ -78,16 +81,20 @@ describe('Wave Race 64', () => {
         expect(wr64State(RACING, 0).counters).toEqual({ place: 2, lap: 2, laps: 3, raceTime: 83_456 });
     });
 
-    it('reads the race clock in whole milliseconds, up to the 9\'59"999 the game clamps it to', () => {
-        const at = (raceTimeMs: number) => wr64State({ ...RACING, rider: { ...RACING.rider, raceTimeMs } }, 0).counters?.raceTime;
+    it('reads the race clock in whole milliseconds, past the 9\'59"999 play clamps it to as well (a hacked save)', () => {
+        const at = (raceTimeMs: number) => {
+            const state = wr64State({ ...RACING, rider: { ...RACING.rider, raceTimeMs } }, 0);
+            expect(state.inventory).toEqual(['rider_ryota_hayami']);
+            return state.counters?.raceTime;
+        };
         expect(at(0)).toBe(0);
-        expect(at(RACE_TIME_MAX_MS)).toBe(599_999);
-        expect(() => at(RACE_TIME_MAX_MS + 1)).toThrow(/race clock reads 600000 ms, outside 0..599999/);
-        expect(() => at(-1)).toThrow(/race clock reads -1 ms/);
+        expect(at(599_999)).toBe(599_999);
+        expect(at(600_000)).toBe(600_000);
+        expect(at(-1)).toBe(-1);
     });
 
     it('keeps the clock out of Stunt Mode and the warm-up, and off the course', () => {
-        /* a wrong clock off the course isn't read, so it can't throw */
+        /* a clock off the course isn't read */
         const wild = { ...RACING.rider, raceTimeMs: -5 };
         expect(wr64State({ ...RACING, gameMode: C.GMODE_STUNT, rider: wild }, 0).counters).not.toHaveProperty('raceTime');
         expect(wr64State({ ...RACING, course: C.DOLPHIN_PARK, rider: wild }, 0).counters).not.toHaveProperty('raceTime');
@@ -131,10 +138,13 @@ describe('Wave Race 64', () => {
         expect(wr64State({ ...RACING, course: C.DOLPHIN_PARK }, 0).counters).toEqual({});
     });
 
+    /* lapCount is 0 before the start line; the game never takes it past the total, so a hacked
+     * save's 4 or -2 is shown as held */
     it.each([
         [0, 1],
         [3, 3],
-        [4, 3],
+        [4, 4],
+        [-2, -2],
     ])('shows lap %i as %i', (lap, shown) => {
         expect(wr64State({ ...RACING, rider: { ...RACING.rider, lap } }, 0).counters).toMatchObject({ lap: shown });
     });

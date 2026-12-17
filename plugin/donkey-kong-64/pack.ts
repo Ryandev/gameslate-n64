@@ -72,11 +72,8 @@ function worldOf(index: number | undefined): string {
     return getWorld(index).name;
 }
 
-export function kongName(character: number): string {
-    const name = KONG_NAMES[String(character)];
-    if (name === undefined) throw new Error(`DK64 character ${character} has no name`);
-    return name;
-}
+/* a character past enum CharacterId (only a hacked game holds one) is named by its raw value */
+const kongLabel = (character: number): string => KONG_NAMES[String(character)] ?? `character #${character}`;
 
 export const dk64Pack: GamePack = {
     /* the DK Rap stage's wood; banana yellow */
@@ -169,7 +166,7 @@ export const dk64Pack: GamePack = {
         }
         return [
             place,
-            `${kongName(c.kong)}: ${c.health}/${c.healthMax} health${c.coins === undefined ? '' : `, ${c.coins} coins`}, ${c.goldenBananas} golden bananas`,
+            `${kongLabel(c.kong)}: ${c.health}/${c.healthMax} health${c.coins === undefined ? '' : `, ${c.coins} coins`}, ${c.goldenBananas} golden bananas`,
         ];
     },
 };

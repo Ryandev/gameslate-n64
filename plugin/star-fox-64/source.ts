@@ -228,7 +228,9 @@ export function sf64State(raw: Sf64Raw, asOf: number): GameState {
 
 /* Fox's shield through gPlayer; nothing while it doesn't point into RAM (outside a level), or
  * while it points at something that isn't Fox yet: at a stage start the shield read 1122722366
- * (a TAS replay, 2026-12-01), so only a shield the game can hold (0..383) counts. */
+ * (a TAS replay, 2026-12-01), so only a shield the game can hold (0..383) counts. Kept against the
+ * hacked-save rule (fail-loud.md, "The game's own value") until a TAS run shows what Fox's own state
+ * (PLAYER_STATE, as readFlight tests) holds at that moment: it costs only this field, never the state. */
 function readShields(memory: GameMemory, a: Sf64Addresses): number | undefined {
     const pointer = memory.read(BigInt(a.playerPointer), 4)?.readUInt32BE(0);
     if (pointer === undefined || pointer < RAM_START || pointer >= RAM_END) return undefined;

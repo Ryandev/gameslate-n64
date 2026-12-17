@@ -84,13 +84,17 @@ describe("F-Zero X's Time Attack records", () => {
         expect(() => loadedRecords(blank().map((r, i) => (i === 3 ? UNLOADED : r)))).toThrow(/course 3 as not yet loaded but 20 after it as loaded/);
     });
 
+    /* decided 2026-12-17: a hacked save's times are shown as the game holds them */
     it.each([
-        ['a negative time', withRecord(0, { raceMs: -5, lapMs: C.MAX_TIMER }), /record on Mute City reads -5 ms/],
-        ['a zero race time', withRecord(0, { raceMs: 0, lapMs: C.MAX_TIMER }), /record on Mute City reads 0 ms/],
-        ['a lap past the timer', withRecord(1, { raceMs: C.MAX_TIMER, lapMs: C.MAX_TIMER + 1 }), /best lap on Silence reads 3600000 ms/],
-        ['too few courses', blank().slice(1), /23 course records for 24 courses/],
-    ])('refuses %s', (_, records, message) => {
-        expect(() => recordCounters(records)).toThrow(message);
+        ['a negative time', withRecord(0, { raceMs: -5, lapMs: C.MAX_TIMER }), { [RECORDS_SET]: 1, 'record_mute-city': -5 }],
+        ['a zero race time', withRecord(0, { raceMs: 0, lapMs: C.MAX_TIMER }), { [RECORDS_SET]: 1, 'record_mute-city': 0 }],
+        ['a lap past the timer', withRecord(SILENCE, { raceMs: C.MAX_TIMER, lapMs: C.MAX_TIMER + 1 }), { [RECORDS_SET]: 0, best_lap_silence: C.MAX_TIMER + 1 }],
+    ])('shows %s from a hacked save as it reads', (_, records, expected) => {
+        expect(recordCounters(records)).toEqual(expected);
+    });
+
+    it('refuses too few courses', () => {
+        expect(() => recordCounters(blank().slice(1))).toThrow(/23 course records for 24 courses/);
     });
 });
 

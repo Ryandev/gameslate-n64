@@ -37,9 +37,14 @@ describe("Yoshi's Story", () => {
         expect(ysState(raw, 0)).not.toHaveProperty('inventory');
     });
 
-    it('lists the Yoshi in a level, and refuses a colour past the table: a level always has one', () => {
+    it('lists the Yoshi in a level, and sends a colour past the table (a hacked save) raw, with no Yoshi, keeping the rest', () => {
         expect(ysState(RAW, 0)?.inventory).toHaveLength(1);
-        expect(() => ysState({ ...RAW, currentYoshi: 99 }, 0)).toThrow(/current Yoshi is 99/);
+        const past = ysState({ ...RAW, currentYoshi: 99, petals: undefined }, 0);
+        expect(past).not.toBeNull();
+        expect(past?.phase).toBe('in_stage');
+        expect(past).not.toHaveProperty('inventory');
+        expect(past?.counters).toMatchObject({ yoshiColour: 99, fruit: RAW.fruitCount });
+        expect(past?.counters).not.toHaveProperty('petals');
     });
 
     it("gives no state for a scene it hasn't seen", () => {
@@ -93,9 +98,11 @@ describe("Yoshi's Story", () => {
         });
     });
 
-    it('reads nothing while the game struct is unset (boot noise outside 0-30 fruit)', () => {
+    it('tells boot noise by the scene byte, not by the fruit count: an unknown scene reads nothing, the storybook sends no fruit', () => {
         const c = console64('NYSE.0');
         c.write(YS.fruitCount, 4, -559038737);
+        expect(ysSource.createSession(c.memory)?.poll()?.counters).toEqual({ levelsCleared: 0 });
+        c.write(YS.scene, 1, 0xde);
         expect(ysSource.createSession(c.memory)?.poll()).toBeNull();
     });
 
@@ -122,15 +129,27 @@ describe("Yoshi's Story: states it doesn't know", () => {
         expect(ysState({ ...RAW, clearedLevels: 0x7fffffff }, 0)?.counters).toMatchObject({ levelsCleared: 24 });
     });
 
-    it.each([
-        ['a Yoshi past the eight', 8, 10],
-        ['a fruit count past thirty', 0, 31],
-    ])('gives no state while %s reads (boot)', (_, currentYoshi, fruitCount) => {
+    /* decided 2026-12-17: a hacked save's values are shown as the game holds them (fail-loud.md) */
+    it('shows a fruit count past thirty and Special Hearts past three as the game holds them', () => {
         const c = console64('NYSE.0');
         c.write(YS.scene, 1, SCENES.LEVEL);
-        c.write(YS.currentYoshi, 4, currentYoshi);
-        c.write(YS.fruitCount, 4, fruitCount);
-        expect(ysSource.createSession(c.memory)?.poll()).toBeNull();
+        c.write(YS.fruitCount, 4, 31);
+        c.write(YS.specialHearts, 4, 9);
+        const state = ysSource.createSession(c.memory)?.poll();
+        expect(state?.phase).toBe('in_stage');
+        expect(state?.counters).toMatchObject({ fruit: 31, specialHearts: 9 });
+        expect(state?.flags).toMatchObject({ allFruit: true });
+    });
+
+    it('polls a Yoshi past the eight raw, without the petals its slot would index, keeping the rest', () => {
+        const c = console64('NYSE.0');
+        c.write(YS.scene, 1, SCENES.LEVEL);
+        c.write(YS.currentYoshi, 4, 8);
+        c.write(YS.fruitCount, 4, 4);
+        const state = ysSource.createSession(c.memory)?.poll();
+        expect(state?.phase).toBe('in_stage');
+        expect(state?.counters).toMatchObject({ yoshiColour: 8, fruit: 4 });
+        expect(state?.counters).not.toHaveProperty('petals');
     });
 });
 

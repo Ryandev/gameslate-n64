@@ -52,11 +52,21 @@ export const EMPTY_SLOT = 0xff;
 
 const BY_CODE = new Map(Q64_ITEMS.map(item => [item.code, item]));
 
-/** The item a pouch byte holds; a byte that names no item means the read is wrong, so it throws. */
-export function getItem(code: number): Q64Item {
-    const item = BY_CODE.get(code);
-    if (!item) throw new Error(`Quest 64's pouch holds item ${code}, which names no item`);
-    return item;
+const UNKNOWN_ITEM = /^item-(\d+)$/;
+
+/*
+ * The id a pouch byte streams as. A code past the 26 items (a hacked save's) names no item: it is
+ * sent raw, as `item-<code>`, and that slot alone has no name (decided 2026-12-17, fail-loud.md).
+ */
+export const pouchItemId = (code: number): string => BY_CODE.get(code)?.id ?? `item-${code}`;
+
+/** The label of an id the pouch streams: an item's own, "item #<code>" for a raw code; any other id throws. */
+export function getItemLabel(id: string): string {
+    const item = Q64_ITEMS.find(i => i.id === id);
+    if (item) return item.label;
+    const raw = UNKNOWN_ITEM.exec(id);
+    if (!raw) throw new Error(`Quest 64's inventory names an unknown item "${id}"`);
+    return `item #${raw[1]}`;
 }
 
 /** the counter that says how many of an item the pouch holds (a slot each, as potions stack by slot) */
@@ -65,6 +75,6 @@ export const heldCounter = (id: string): string => `held_${id}`;
 /** How many slots hold each held item (an item the pouch lacks has no count, so the AI isn't told
  * 26 zeros; its slot is unlit anyway). */
 export function pouchCounts(slots: readonly number[]): Record<string, number> {
-    const held = slots.filter(code => code !== EMPTY_SLOT).map(code => getItem(code).id);
+    const held = slots.filter(code => code !== EMPTY_SLOT).map(pouchItemId);
     return Object.fromEntries([...new Set(held)].map(id => [heldCounter(id), held.filter(h => h === id).length]));
 }

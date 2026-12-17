@@ -68,11 +68,14 @@ describe('F-Zero X', () => {
         });
     });
 
-    /* lap is 0 before the line is first crossed and gTotalLapCount + 1 at the finish (racer.c) */
+    /* lap is 0 before the line is first crossed and gTotalLapCount + 1 at the finish (racer.c);
+     * anything else, a hacked save's 7 or -2 too, is shown as the game holds it */
     it.each([
         [0, 1],
         [3, 3],
         [4, 3],
+        [7, 7],
+        [-2, -2],
     ])('shows lap %i as %i', (lap, shown) => {
         expect(fzxState(racer({ lap }), 0).counters).toMatchObject({ lap: shown });
     });
@@ -87,8 +90,12 @@ describe('F-Zero X', () => {
         expect(fzxState({ ...RACING, gameMode: C.GAMEMODE_TIME_ATTACK }, 0)).not.toHaveProperty('difficulty');
     });
 
-    it('refuses a racer character past the pilots in a race, a wrong read, and ignores it in the menus', () => {
-        expect(() => fzxState(racer({ character: 30 }), 0)).toThrow(/character is 30, not one of the 30 pilots/);
+    it('leaves out only the pilot of a character past the pilots in a race (a hacked save), and ignores it in the menus', () => {
+        const state = fzxState(racer({ character: 30 }), 0);
+        expect(state).not.toBeNull();
+        expect(state.inventory).toEqual([]);
+        expect(state.counters).toMatchObject({ place: 5, lap: 2 });
+        expect(state.position).not.toBeNull();
         expect(fzxState({ ...RACING, gameMode: 8, racer: { ...RACING.racer, character: 30 } }, 0)).not.toHaveProperty('inventory');
     });
 

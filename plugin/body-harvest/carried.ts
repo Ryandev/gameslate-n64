@@ -110,8 +110,7 @@ export function readCarried(bytes: Bytes): number[] {
     for (let slot = 0; slot < CARRIED_SLOTS; slot++) {
         const id = bytes.readUInt8(slot);
         if (id === 0) continue;
-        /* past every id the game gives: a wrong address, not an item */
-        if (id > LAST_ID) throw new Error(`Body Harvest's weaponSlots[${slot}] is ${id}, past the last item id the game gives (${LAST_ID})`);
+        /* an id past the last the game gives (a hacked save) is streamed raw, as carried_<id>: only its name is unknown */
         ids.push(id);
     }
     return ids;

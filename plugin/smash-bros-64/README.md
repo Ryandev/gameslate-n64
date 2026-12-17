@@ -67,7 +67,7 @@ panels:
 
 - **Vitals & Counters**: Active battle mode (VS, 1P Game, Bonus Stage, Training), current stage, match timer (when timed), and for all 4 ports: fighter (including 1P-only Polygon/Master Hand/Giant DK fighters), damage %, stocks (in stock modes), falls, KOs, and Human vs CPU status.
 - **Missions**: the save's seven unlocks (`LBBackupData.unlock_mask`, `LBBackupUnlock` in `src/lb/lbdef.h`): Luigi, Ness, Captain Falcon, Jigglypuff, Mushroom Kingdom, Sound Test and Item Switch, each with its condition as the game checks it (`sc1pmanager.c`, `sc1pbonusstage.c`, `mnvsresults.c`). Untracked until the save has loaded (its signature reads 666).
-- **1P records (side missions)**: per fighter, from `LBBackupData.spgame_records` (`LBBackup1PRecord`, 0x20 bytes each, in `FTKind` order): the 1P Game cleared (`is_spgame_complete`), and the targets broken and platforms boarded (`bonus1_task_count`, `bonus2_task_count`, out of `SCBATTLE_BONUSGAME_TASK_MAX` = 10, shown as progress). 36 missions in three sections. A count past 10 throws.
+- **1P records (side missions)**: per fighter, from `LBBackupData.spgame_records` (`LBBackup1PRecord`, 0x20 bytes each, in `FTKind` order): the 1P Game cleared (`is_spgame_complete`), and the targets broken and platforms boarded (`bonus1_task_count`, `bonus2_task_count`, out of `SCBATTLE_BONUSGAME_TASK_MAX` = 10, shown as progress). 36 missions in three sections. A count past 10 (a hacked save) is shown as the save holds it.
 - **Reference & AI**: Playable fighter roster, live matchup/stock/damage facts, and matchup prompt chips.
 
 ## Limitations

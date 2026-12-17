@@ -61,7 +61,7 @@ export type SidePrefix = (typeof SIDE_PREFIXES)[number];
 function sideCounters(prefix: SidePrefix, pokemon: BattlePokemon | null): Record<string, number> {
     if (!pokemon) return {};
     return {
-        [`${prefix}Species`]: pokemon.species,
+        ...(pokemon.species === null ? {} : { [`${prefix}Species`]: pokemon.species }),
         [`${prefix}Hp`]: pokemon.hp,
         [`${prefix}MaxHp`]: pokemon.maxHp,
         [`${prefix}Level`]: pokemon.level,

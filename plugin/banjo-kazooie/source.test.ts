@@ -258,8 +258,11 @@ describe('Banjo-Kazooie lair progress', () => {
         expect(saveCounters(raw)).toMatchObject({ noteDoorsOpen: 2, puzzlesDone: 2, puzzle_mm: 1, puzzle_ttc: 2 });
     });
 
-    it('refuses a puzzle holding more pieces than it takes', () => {
-        expect(() => bkState({ ...RAW, progressFlags: withProgress([0x61, 0x62]) }, 0)).toThrow(/holds 6 of 5 pieces/);
+    it("shows a hacked puzzle holding more pieces than it takes as the save holds it (decided 2026-12-17)", () => {
+        const state = bkState({ ...RAW, progressFlags: withProgress([0x61, 0x62]) }, 0);
+        expect(state).not.toBeNull();
+        expect(state.counters?.puzzle_cc).toBe(6);
+        expect(state.locationId).toBe(bkState(RAW, 0).locationId);
     });
 
     it.each([
@@ -319,9 +322,14 @@ describe('Banjo-Kazooie form and Jinjos', () => {
         expect(Object.keys(bkState({ ...RAW, transformation: id }, 0).flags ?? {}).filter(k => k.startsWith('form_'))).toHaveLength(7);
     });
 
-    it('refuses a transformation that is no form while playing', () => {
-        expect(() => bkState({ ...RAW, transformation: 0 }, 0)).toThrow(/transformation 0 is not a form/);
-        expect(() => bkState({ ...RAW, transformation: 8 }, 0)).toThrow(/transformation 8/);
+    it.each([0, 8])('leaves only the form out (unknown) for transformation %i, which names no form, and keeps the rest (decided 2026-12-17)', id => {
+        const state = bkState({ ...RAW, transformation: id }, 0);
+        expect(state).not.toBeNull();
+        expect(Object.keys(state.flags ?? {}).filter(k => k.startsWith('form_'))).toEqual([]);
+        expect(state.counters).toMatchObject(bkState(RAW, 0).counters ?? {});
+        expect(state.position).toEqual(bkState(RAW, 0).position);
+        const chip = bkPack.catalogue.chips.find(c => c.id === 'transformed');
+        expect(chip?.when && evaluate(chip.when, state)).toBe('unknown');
     });
 
     it.each([
@@ -367,8 +375,10 @@ describe('Banjo-Kazooie form and Jinjos', () => {
         expect(layout?.kind === 'counters' && layout.hideMissing).toBeFalsy();
     });
 
-    it('refuses a Jinjo mask past all five colours', () => {
-        expect(() => bkState({ ...RAW, items: items({ [C.ITEM_12_JINJOS]: 0x20 }) }, 0)).toThrow(/Jinjo mask 32 is past all five/);
+    it("reads a hacked Jinjo mask past all five colours colour by colour, keeping the state (decided 2026-12-17)", () => {
+        const state = bkState({ ...RAW, items: items({ [C.ITEM_12_JINJOS]: 0x21 }) }, 0);
+        expect(state).not.toBeNull();
+        expect(state.counters).toMatchObject({ jinjo_blue: 1, jinjo_green: 0, jinjos: 1 });
     });
 
     it('tells the AI the form, the note doors and the puzzles', () => {

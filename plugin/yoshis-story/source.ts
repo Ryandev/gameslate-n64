@@ -79,7 +79,8 @@ export interface YsRaw {
     melons: number;
     score: number;
     currentYoshi: number;
-    petals: number;
+    /** the current Yoshi's petals: read only for a Yoshi in the table (YOSHIS), whose slot it indexes */
+    petals?: number;
     luckyFruit?: number;
     specialHearts?: number;
     liveRoom?: YsLiveRoom;
@@ -138,9 +139,8 @@ export function ysState(raw: YsRaw, asOf: number): GameState | null {
     if (inLevel && (raw.page >= PAGES || raw.level >= LEVELS_PER_PAGE)) return null;
     const cleared = popcount((raw.clearedLevels & STORYBOOK_MASK) >>> 0);
     const entities = phase === 'in_stage' ? buildLiveEntities(raw.liveRoom) : { position: null };
+    /* a colour past the table (a hacked save's) names no Yoshi: its colour is sent raw, with no Yoshi and no petals, the rest kept */
     const yoshiDef = inLevel ? YOSHI_COLOURS[raw.currentYoshi] : undefined;
-    /* a level always has a Yoshi: a colour past the table is a wrong read */
-    if (inLevel && !yoshiDef) throw new Error(`Yoshi's Story's current Yoshi is ${raw.currentYoshi}, not one of the ${YOSHI_COLOURS.length} colours`);
     /* the Yoshi in a level; on the storybook it's left out (not tracked) */
     const inventory = yoshiDef ? { inventory: [`yoshi_${yoshiDef.slug}`] } : {};
     const counters: Record<string, number> = { levelsCleared: cleared };
@@ -148,14 +148,14 @@ export function ysState(raw: YsRaw, asOf: number): GameState | null {
         counters.yoshiColour = raw.currentYoshi;
         counters.fruit = raw.fruitCount;
         counters.melons = raw.melons;
-        counters.petals = raw.petals;
+        if (raw.petals !== undefined) counters.petals = raw.petals;
         counters.score = raw.score;
+        /* the Lucky Fruit is a fruit kind (0-4): one past them names none, so that field alone is left out */
         if (raw.luckyFruit !== undefined && raw.luckyFruit >= 0 && raw.luckyFruit <= 4) {
             counters.luckyFruit = raw.luckyFruit;
         }
-        if (raw.specialHearts !== undefined && raw.specialHearts >= 0 && raw.specialHearts <= 3) {
-            counters.specialHearts = raw.specialHearts;
-        }
+        /* fruit, melons, petals, score and Special Hearts as the game holds them, past 30 and 3 too (decided 2026-12-17) */
+        if (raw.specialHearts !== undefined) counters.specialHearts = raw.specialHearts;
     }
     return {
         phase,
@@ -389,14 +389,14 @@ function readRaw(memory: GameMemory): YsRaw | null {
     const specialBuf = memory.read(at(YS.specialHearts), 4);
     const yoshi = memory.read(at(YS.currentYoshi), 4 + YOSHIS * 4);
     if (!scene || !choice || !cleared || !fruit || !melons || !score || !yoshi) return null;
+    /* boot memory is told from play by the scene byte (phaseOf), never by these values' range */
     const fruitCount = fruit.readInt32BE(0);
     const current = yoshi.readInt32BE(0);
-    if (fruitCount < 0 || fruitCount > FRUITS_PER_LEVEL || current < 0 || current >= YOSHIS) return null;
+    const petalsKnown = current >= 0 && current < YOSHIS;
 
     const rawLucky = luckyBuf?.readInt32BE(0);
     const luckyFruit = rawLucky !== undefined && rawLucky >= 0 && rawLucky <= 4 ? rawLucky : undefined;
-    const rawSpecial = specialBuf?.readInt32BE(0);
-    const specialHearts = rawSpecial !== undefined && rawSpecial >= 0 && rawSpecial <= 3 ? rawSpecial : undefined;
+    const specialHearts = specialBuf?.readInt32BE(0);
 
     const sceneNum = scene.readUInt8(0);
     const inLevel = sceneNum === SCENES.LEVEL;
@@ -413,7 +413,7 @@ function readRaw(memory: GameMemory): YsRaw | null {
         melons: melons.readInt32BE(0),
         score: score.readInt32BE(0),
         currentYoshi: current,
-        petals: yoshi.readInt32BE(4 + current * 4),
+        ...(petalsKnown ? { petals: yoshi.readInt32BE(4 + current * 4) } : {}),
         ...(luckyFruit !== undefined ? { luckyFruit } : {}),
         ...(specialHearts !== undefined ? { specialHearts } : {}),
         ...(liveRoom ? { liveRoom } : {}),

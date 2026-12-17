@@ -197,9 +197,12 @@ describe('Body Harvest', () => {
         /* a dead alien keeps its hit points: the flag word is read whole */
         c.write(slot(2) + OFFSETS['AlienInstance.flags'], 4, C.ALIEN_FLAG_DEAD);
         expect(bodyHarvestSource.createSession(c.memory)?.poll()?.enemies).toEqual([]);
-        /* a type past alienTypes is a wrong read */
+        /* a type past alienTypes names no kind: that dot is labelled as an unnamed type, the rest of the state kept */
         c.write(slot(7) + OFFSETS['AlienInstance.typeIndex'], 1, ALIEN_TYPE_COUNT);
-        expect(() => bodyHarvestSource.createSession(c.memory)?.poll()).toThrow(/alien slot 7 has type 48/);
+        c.write(slot(7) + OFFSETS['AlienInstance.hitPoints'], 2, 30);
+        const past = bodyHarvestSource.createSession(c.memory)?.poll();
+        expect(past?.position).toEqual({ x: -5273, y: 620, z: -7936, headingDeg: 90 });
+        expect(past?.enemies).toContainEqual(expect.objectContaining({ id: 'alien-7', label: 'Alien' }));
     });
 
     it('refuses a vehicle pointer it cannot follow, as the read is wrong', () => {
@@ -349,11 +352,14 @@ describe('Body Harvest', () => {
         expect(layoutCounterIds(adam, bodyHarvestState(raw(), 0))).toEqual(['onFoot', 'hitPoints']);
     });
 
-    it('refuses fuel below empty, as the read is wrong', () => {
-        expect(() => bodyHarvestState(raw({ vehicle: { ...SOMEWHERE, typeIndex: 1, hitPoints: 100, fuel: -1 } }), 0)).toThrow(/fuel is -1, below empty/);
-        /* the gauge's full mark is the most the game fills it to; one past it is a wrong read */
+    /* decided 2026-12-17: a hacked save's values are shown as the game holds them (fail-loud.md) */
+    it("shows fuel below empty or past the gauge's full mark (a hacked save) as the game holds it", () => {
+        const below = bodyHarvestState(raw({ vehicle: { ...SOMEWHERE, typeIndex: 1, hitPoints: 100, fuel: -1 } }), 0);
+        expect(below).not.toBeNull();
+        expect(below.counters).toMatchObject({ fuel: -1, hitPoints: 100 });
+        /* the gauge's full mark is the most the game fills it to */
         expect(bodyHarvestState(raw({ vehicle: { ...SOMEWHERE, typeIndex: 1, hitPoints: 100, fuel: 20224 } }), 0).counters?.fuel).toBe(20224);
-        expect(() => bodyHarvestState(raw({ vehicle: { ...SOMEWHERE, typeIndex: 1, hitPoints: 100, fuel: 20225 } }), 0)).toThrow(/fuel is 20225, past the gauge's full 20224/);
+        expect(bodyHarvestState(raw({ vehicle: { ...SOMEWHERE, typeIndex: 1, hitPoints: 100, fuel: 30000 } }), 0).counters?.fuel).toBe(30000);
         /* on foot it isn't read, so whatever Adam's slot holds doesn't matter */
         expect(bodyHarvestState(raw({ vehicle: { ...ADAM, fuel: -1 } }), 0).counters).toEqual({ hitPoints: 600, onFoot: 1 });
     });
@@ -404,14 +410,16 @@ describe('Body Harvest', () => {
         expect(() => bodyHarvestSource.createSession(c.memory)?.poll()).toThrow(/gameplayMode is 17/);
     });
 
-    it("refuses weaponSlots that don't read, or hold an id past the last the game gives", () => {
+    it("refuses weaponSlots that don't read, and streams an id past the last the game gives raw (a hacked save), keeping the state", () => {
         const c = console64('NBHE.0');
         c.write(SYMBOLS.gameplayMode, 4, C.GAMEPLAY_MODE_LOADING_LEVEL);
         c.write(SYMBOLS.currentLevel, 4, C.LEVEL_GREECE);
         const memory = { ...c.memory, read: (address: bigint, n: number) => (address === BigInt(SYMBOLS.weaponSlots) ? null : c.memory.read(address, n)) };
         expect(() => bodyHarvestSource.createSession(memory)?.poll()).toThrow(/weaponSlots at 0x80048138 doesn't read/);
         c.write(SYMBOLS.weaponSlots + 2, 1, 18);
-        expect(() => bodyHarvestSource.createSession(c.memory)?.poll()).toThrow(/weaponSlots\[2\] is 18/);
+        const state = bodyHarvestSource.createSession(c.memory)?.poll();
+        expect(state).not.toBeNull();
+        expect(state?.inventory).toContain('carried_18');
     });
 
     it('tells the AI the fuel and what Adam carries, by the names the items page gives', () => {

@@ -7,7 +7,7 @@ import { ITEM_READ_BYTES, ITEM_READ_START, ITEMS, SUB_WEAPON_NAMES } from './ite
 import { cvlodPack, placeName, STATUS_NAMES } from './pack.js';
 import { SCENES } from './places.js';
 import { rdramMemory } from '../rdram-memory.js';
-import { type CvlodRaw, cvlodSource, cvlodState, GOLD_MAX, locationOf, STATUS_GOOD_BITS, STATUS_POISON, STATUS_VAMP } from './source.js';
+import { type CvlodRaw, cvlodSource, cvlodState, locationOf, STATUS_GOOD_BITS, STATUS_POISON, STATUS_VAMP } from './source.js';
 import { console64 } from '../fake-console.js';
 
 const NO_ITEMS: Record<string, number> = Object.fromEntries(ITEMS.map(item => [item.id, 0]));
@@ -229,10 +229,10 @@ describe('Castlevania: Legacy of Darkness', () => {
         expect(() => cvlodPack.describeState?.({ ...state, counters })).toThrow(error);
     });
 
-    it('refuses to describe a character past the four, on a stage or in a scene', () => {
+    it('describes a character past the four by its number (a hacked save), on a stage or in a scene', () => {
         for (const map of [0x03, 0x2c]) {
             const state = cvlodState(raw({ map }), 0);
-            expect(() => cvlodPack.describeState?.({ ...state, counters: { ...state.counters, character: 4 } })).toThrow(/none of the four/);
+            expect(cvlodPack.describeState?.({ ...state, counters: { ...state.counters, character: 4 } })).toContain('playing as character #4');
         }
     });
 
@@ -260,9 +260,12 @@ describe('Castlevania: Legacy of Darkness', () => {
         expect(() => cvlodPack.describeState?.(state)).toThrow(/items read/);
     });
 
-    it('refuses a clock past 23:59', () => {
-        expect(() => cvlodState(raw({ hour: 24 }), 0)).toThrow(/no time of day/);
-        expect(() => cvlodState(raw({ minute: 60 }), 0)).toThrow(/no time of day/);
+    /* decided 2026-12-17: a hacked save's values are shown as the game holds them (fail-loud.md) */
+    it('shows a clock past 23:59 as the game holds it', () => {
+        const state = cvlodState(raw({ hour: 24, minute: 75 }), 0);
+        expect(state).not.toBeNull();
+        expect(state.phase).toBe('in_stage');
+        expect(state.counters).toMatchObject({ hour: 24, minute: 75 });
     });
 
     it('pins the item read to the named rows: first to last, in one read', () => {
@@ -359,9 +362,11 @@ describe('Castlevania: Legacy of Darkness', () => {
         expect(cvlodPack.describeState?.(state)?.[2]).toBe(`health 90%, 21 red jewels, ${gold} gold`);
     });
 
-    it("refuses gold past the HUD's five digits, but not in a story scene, which sends none", () => {
-        expect(() => cvlodState(raw({ gold: GOLD_MAX + 1 }), 0)).toThrow(/gold 100000 is past the HUD's five digits/);
-        expect(cvlodState(raw({ gold: GOLD_MAX }), 0).counters).toMatchObject({ gold: GOLD_MAX });
+    it("shows gold past the HUD's five digits (a hacked save) as the game holds it; a story scene sends none", () => {
+        const state = cvlodState(raw({ gold: 100000 }), 0);
+        expect(state.phase).toBe('in_stage');
+        expect(state.counters).toMatchObject({ gold: 100000 });
+        expect(cvlodState(raw({ gold: 99999 }), 0).counters).toMatchObject({ gold: 99999 });
         expect(cvlodState(raw({ map: 0x2d, gold: 0xffffffff }), 0).counters).toEqual({ character: CORNELL });
     });
 
@@ -373,10 +378,13 @@ describe('Castlevania: Legacy of Darkness', () => {
         expect(cvlodPack.describeState?.(state)?.[5]).toBe('carrying Deck Key ×1');
     });
 
-    it('refuses a sub-weapon past the fourth and a power-up past the box\'s 3', () => {
-        expect(() => cvlodState(raw({ subWeapon: 5 }), 0)).toThrow(/past the last/);
-        expect(() => cvlodState(raw({ subWeapon: 4, powerUp: 3 }), 0)).toThrow(/past the box/);
-        expect(() => cvlodState(raw({ subWeapon: 1, powerUp: 0xff }), 0)).toThrow(/past the box/);
+    it("shows a power-up past the box's 3 as the game holds it, and a sub-weapon past the fourth raw, named by its number", () => {
+        expect(cvlodState(raw({ subWeapon: 4, powerUp: 3 }), 0).counters).toMatchObject({ subWeapon: 4, powerUp: 4 });
+        expect(cvlodState(raw({ subWeapon: 1, powerUp: 0xff }), 0).counters).toMatchObject({ subWeapon: 1, powerUp: 0x100 });
+        const past = cvlodState(raw({ subWeapon: 5, powerUp: 0 }), 0);
+        expect(past.phase).toBe('in_stage');
+        expect(past.counters).toMatchObject({ subWeapon: 5, powerUp: 1 });
+        expect(cvlodPack.describeState?.(past)).toContain('sub-weapon: sub-weapon #5, power-up 1 of 3');
     });
 
     it.each([
@@ -417,9 +425,9 @@ describe('Castlevania: Legacy of Darkness', () => {
         expect(cvlodPack.describeState?.(state)).toEqual(['A story scene', 'playing as Cornell']);
     });
 
-    it('refuses a map id past the last stage, and health over a full bar', () => {
+    it('refuses a map id past the last stage, and shows health over a full bar (a hacked save)', () => {
         expect(() => locationOf(0x2f)).toThrow(/past the last stage/);
-        expect(() => cvlodState(raw({ map: 0x00, health: 10001, jewels: 0 }), 0)).toThrow(/over 10000/);
+        expect(cvlodState(raw({ map: 0x00, health: 10001, jewels: 0 }), 0).counters).toMatchObject({ health: 10001 });
         expect(() => placeName('dracula-castle')).toThrow(/not a Legacy of Darkness place/);
     });
 
@@ -589,9 +597,12 @@ describe('Castlevania: Legacy of Darkness', () => {
         expect(cvlodPack.describeState?.(intro)).toEqual(['A story scene', `playing as ${name}`]);
     });
 
-    it.each([4, 0xffff])('refuses character %s in play, on a stage or in a scene', character => {
-        expect(() => cvlodState(raw({ map: 0x03, character }), 0)).toThrow(/character \d+ is none of the four/);
-        expect(() => cvlodState(raw({ map: 0x2c, character }), 0)).toThrow(/none of the four/);
+    it.each([4, 0xffff])('sends character %s raw in play, on a stage or in a scene, and keeps the rest of the state', character => {
+        const stage = cvlodState(raw({ map: 0x03, character }), 0);
+        expect(stage.phase).toBe('in_stage');
+        expect(stage.counters).toMatchObject({ character, health: expect.any(Number) });
+        expect(cvlodState(raw({ map: 0x2c, character }), 0).counters).toEqual({ character });
+        expect(cvlodPack.describeState?.(stage)?.[1]).toBe(`playing as character #${character}`);
     });
 
     /*

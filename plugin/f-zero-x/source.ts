@@ -130,12 +130,20 @@ export function machineId(character: number, customType: number): string | undef
     return PILOTS[character]?.id;
 }
 
+/* The lap the HUD draws. In play the game holds 0 before the line is first crossed and
+ * gTotalLapCount + 1 once the last lap is done (racer.c's lap++ up to gTotalLapCount + 1), and the
+ * HUD draws those as lap 1 and the last lap. Any other value, a hacked one past the total too, is
+ * shown as the game holds it (decided 2026-12-17). */
+function shownLap(lap: number, totalLaps: number): number {
+    if (lap === 0) return 1;
+    return lap === totalLaps + 1 ? totalLaps : lap;
+}
+
 /* Place, lap, energy and time while a race runs (or shows its results). */
 function raceCounters(raw: FzxRaw, variant: string): Record<string, number> {
     const r = raw.racer;
     /* Death Race has no laps: its HUD draws none and the lap count wraps (racer.c) */
-    const laps: Record<string, number> =
-        variant === 'death_race' ? {} : { lap: Math.max(1, Math.min(raw.totalLaps, r.lap)), laps: raw.totalLaps };
+    const laps: Record<string, number> = variant === 'death_race' ? {} : { lap: shownLap(r.lap, raw.totalLaps), laps: raw.totalLaps };
     return {
         place: r.position,
         ...laps,
@@ -172,9 +180,8 @@ function rivalActor(rival: FzxRival, players: number) {
 export function fzxState(raw: FzxRaw, asOf: number): GameState {
     const phase = phaseOf(raw);
     const variant = phase === 'title' || phase === 'loading' ? undefined : MODE_VARIANTS[modeOf(raw)];
+    /* a character past the pilots (a hacked save) names no pilot: that slot alone is left out (decided 2026-12-17) */
     const pilot = PILOTS[raw.racer.character]?.id;
-    /* in a race the racer is read: a character past the pilots is a wrong read, not "no pilot" */
-    if (variant && !pilot) throw new Error(`F-Zero X's racer character is ${raw.racer.character}, not one of the ${PILOTS.length} pilots`);
     const machine = machineId(raw.racer.character, raw.racer.customType);
     return {
         phase,

@@ -5,7 +5,7 @@ import { ANIMALS } from './animals.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './decomp.js';
 import { CELL_SLOTS, cellFingerprint, cellsSet, OPEN_SET, placementSlot, PROGRESS_SET, tasksSet, wordToBytes } from './flag-sets.js';
 import { LEVELS, levelId } from './levels.js';
-import { CELL_LEVELS, CELLS_PER_LEVEL, PROGRESS_COMPLETED, TASKS_PER_LEVEL } from './missions.js';
+import { CELL_LEVELS, PROGRESS_COMPLETED, TASKS_PER_LEVEL } from './missions.js';
 
 /*
  * Space Station Silicon Valley, US (ROM header NSVE, version 0). The level, the score and the
@@ -54,7 +54,7 @@ export interface SsvAnimal {
     y: number;
     yRotation: number;
     movementMode: number;
-    /** Info.health, 0..ENERGY_MAX */
+    /** Info.health, 0..ENERGY_MAX in play (a hacked save's as read) */
     health: number;
 }
 
@@ -103,10 +103,9 @@ function place(a: SsvAnimal): { x: number; y: number; z: number; headingDeg: num
     return { x: a.x, y: a.y, z: a.z, headingDeg: ((a.yRotation & ROTATION_MASK) * 360) / ROTATION_STEPS };
 }
 
+/* a type the game doesn't define names that one animal by its number; the rest of the state is kept */
 function animalName(type: number): string {
-    const name = ANIMALS.get(type);
-    if (name === undefined) throw new Error(`animal type ${type} isn't one the game defines`);
-    return name;
+    return ANIMALS.get(type) ?? `animal #${type}`;
 }
 
 /** Every animal but Evo's, skipping those the game's own draw loop (func_802C8878) skips. */
@@ -125,10 +124,8 @@ function actors(raw: SsvRaw): { position: Position3D | null; npcs?: NpcActor[] }
     if (!raw.animals) return null;
     const evo = raw.animals[raw.current];
     if (!evo) throw new Error(`Evo's slot ${raw.current} holds no animal (${raw.animals.length} in the level)`);
-    animalName(evo.type);
     /* the slot isn't the animal Evo is in there, so the one he is in would show as an npc */
     if (raw.level === EVOS_ESCAPE) return { position: null };
-    if (evo.health < 0 || evo.health > ENERGY_MAX) throw new Error(`Evo's energy ${evo.health} is outside 0..${ENERGY_MAX}`);
     return { position: place(evo), npcs: others(raw.animals, raw.current) };
 }
 
@@ -143,7 +140,7 @@ export function ssvState(raw: SsvRaw, asOf: number): GameState {
     if ((raw.animals || raw.cells) && !levelRunning(raw)) throw new Error('level objects read while the level is not running');
     if (raw.cells && raw.cells.length !== CELL_SLOTS) throw new Error(`${raw.cells.length} object slots, not ${CELL_SLOTS}`);
     if (raw.visit && !levelRunning(raw)) throw new Error('the visit read while the level is not running');
-    if (raw.visit) checkVisit(raw.level, raw.visit);
+    if (raw.visit) checkVisit(raw.level);
     if (raw.progress.length !== LEVELS.size) throw new Error(`${raw.progress.length} progress bytes, not ${LEVELS.size}`);
     return {
         ...base(asOf),
@@ -160,12 +157,13 @@ export function ssvState(raw: SsvRaw, asOf: number): GameState {
     };
 }
 
-/* gTasksCompleted only sets the brief's task bits, and powercells counts at most a level's 15 cells */
-function checkVisit(level: number, visit: { tasks: number; powerCells: number }): void {
-    const tasks = TASKS_PER_LEVEL.get(level);
-    if (tasks === undefined) throw new Error(`level ${level} has no task count`);
-    if (visit.tasks >>> tasks !== 0) throw new Error(`gTasksCompleted 0x${visit.tasks.toString(16)} sets a bit past level ${level}'s ${tasks} tasks`);
-    if (visit.powerCells < 0 || visit.powerCells > CELLS_PER_LEVEL) throw new Error(`${visit.powerCells} power cells this visit, outside 0..${CELLS_PER_LEVEL}`);
+/*
+ * Every level has a task count. The cells this visit (at most a level's 15 in play) and the task
+ * bits (the brief's, in play) are sent as the game holds them: a hacked save's are the game's own
+ * (decided 2026-12-17, fail-loud.md); a task bit past the brief names no task, so no mission reads it.
+ */
+function checkVisit(level: number): void {
+    if (!TASKS_PER_LEVEL.has(level)) throw new Error(`level ${level} has no task count`);
 }
 
 /* the Progress byte's high nibble: the most cells taken in one visit */

@@ -170,16 +170,24 @@ describe("Pokémon Stadium's battles", () => {
         expect(() => poll(c)).toThrow(/0x80400000 isn't a party member/);
     });
 
+    /* a hacked party is shown as the game holds it (fail-loud.md, "The game's own value", decided 2026-12-17) */
     it.each([
-        ['species', { ...MAGNEMITE, species: 0 }],
-        ['species', { ...MAGNEMITE, species: 152 }],
-        ['level', { ...MAGNEMITE, level: 0 }],
-        ['level', { ...MAGNEMITE, level: 101 }],
-        ['maximum HP', { ...MAGNEMITE, maxHp: 0 }],
-        ['maximum HP', { ...MAGNEMITE, maxHp: 1000 }],
-        ['HP', { ...MAGNEMITE, hp: 77 }],
-    ])('bounds %s by what the game holds', (what, mon) => {
-        expect(() => poll(inBattle(C.STATE_GYM_LEADER_CASTLE, [mon, CATERPIE]))).toThrow(new RegExp(`'s ${what} is`));
+        ['level 0', { ...MAGNEMITE, level: 0 }, { p1Level: 0 }],
+        ['level 101', { ...MAGNEMITE, level: 101 }, { p1Level: 101 }],
+        ['maximum HP 0', { ...MAGNEMITE, hp: 0, maxHp: 0 }, { p1MaxHp: 0 }],
+        ['maximum HP 1000', { ...MAGNEMITE, hp: 1000, maxHp: 1000 }, { p1Hp: 1000, p1MaxHp: 1000 }],
+        ['HP past the maximum', { ...MAGNEMITE, hp: 77 }, { p1Hp: 77, p1MaxHp: 76 }],
+    ])('shows %s as the game holds it', (_, mon, counters) => {
+        const state = poll(inBattle(C.STATE_GYM_LEADER_CASTLE, [mon, CATERPIE]));
+        expect(state?.phase).toBe('in_stage');
+        expect(state?.counters).toMatchObject({ ...counters, p1Species: 81, p2Species: 10 });
+    });
+
+    it.each([0, 152])('leaves only the species out past the 151 names: %i', species => {
+        const state = poll(inBattle(C.STATE_GYM_LEADER_CASTLE, [{ ...MAGNEMITE, species }, CATERPIE]));
+        expect(state?.phase).toBe('in_stage');
+        expect(state?.counters).not.toHaveProperty('p1Species');
+        expect(state?.counters).toMatchObject({ p1Hp: 76, p1MaxHp: 76, p1Level: 30, p2Species: 10 });
     });
 
     it('reads a fainted Pokémon (0 HP) and the limits themselves', () => {

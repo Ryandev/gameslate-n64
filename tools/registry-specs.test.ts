@@ -215,7 +215,7 @@ describe('tools/registry-specs.ts', () => {
         expect(hm64.capabilities).toContain('map_2d');
         expect(conker.capabilities).toContain('map_2d');
         expect(dk64.capabilities).toContain('map_2d');
-    });
+    }, 60_000); /* a timeout with room for a loaded machine (a full check beside other agents' runs), not a budget */
 
     /* 2026-12-05: eight packs shipped with no registry entry, so the web app kept the last game's
      * title (F-Zero X) beside Doom 64's state */

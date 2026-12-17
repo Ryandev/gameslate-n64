@@ -1,7 +1,7 @@
 import type { GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
-import { BOARDS, CHARACTERS, MINIGAME_NAMES, OVERLAYS, PARTNERS } from './data.js';
+import { BOARDS, CHARACTERS, MINIGAME_NAMES, OVERLAYS } from './data.js';
 
 /*
  * Mario Party 3, US (ROM header NMVE, version 0). The mariopartyrd/marioparty3 decompilation
@@ -266,8 +266,7 @@ function partnerCounters(n: number, partners: Mp3Player['partners']): Record<str
     const counters: Record<string, number> = {};
     for (const [slot, partner] of [['Front', partners.front], ['Back', partners.back]] as const) {
         if (partner.id === C.PARTNER_NONE) continue;
-        /* enum PARTNERS ends at 11: any other id is not a partner, so the read is wrong */
-        if (PARTNERS[String(partner.id)] === undefined) throw new Error(`Mario Party 3 P${n} ${slot.toLowerCase()} partner ${partner.id} is not in enum PARTNERS`);
+        /* enum PARTNERS ends at 11: another id is shown raw (fail-loud.md, "The game's own value") */
         const id = `p${n}${slot}Partner`;
         counters[id] = partner.id;
         counters[`${id}Hp`] = partner.hp;
@@ -414,24 +413,27 @@ function storyShown(raw: Mp3Raw, story: Mp3Story, kind: OverlayKind): boolean {
     if ((raw.playMode & PLAY_MODE_STORY) === 0) return false;
     if (STORY_GATES[kind] === 'bit') return true;
     const stage = story.stagesCleared;
-    if (stage > STORY_STAGES) throw new Error(`Mario Party 3 Story Mode stage ${stage} is past its ${STORY_STAGES}`);
+    /* a key into the stage tables: one past them leaves the story's progress out, not the state */
+    if (stage > STORY_STAGES) return false;
     const playBit = STORY_STAGE_KINDS[stage] === STAGE_KIND_DUEL ? PLAY_MODE_DUEL : PLAY_MODE_BOARD;
     return STORY_STAGE_MAPS[stage] === raw.board && (raw.playMode & (PLAY_MODE_BOARD | PLAY_MODE_DUEL)) === playBit;
 }
 
-/** S, A and below-A tallies of the ranks given, each from zero */
+/** S, A and below-A tallies of the ranks given, each from zero; a rank that is none of the letters
+ * (0 or past S, a hacked save's) is in no tally */
 function rankTally(ranks: readonly number[], prefix: string): Record<string, number> {
     const counters: Record<string, number> = { [`${prefix}S`]: 0, [`${prefix}A`]: 0, [`${prefix}BelowA`]: 0 };
     for (const rank of ranks) {
-        if (rank < 1 || rank > RANK_S) throw new Error(`Mario Party 3 Story Mode rank ${rank} for a cleared stage is not one of 1..${RANK_S}`);
+        if (rank < 1 || rank > RANK_S) continue;
         const id = `${prefix}${rank === RANK_S ? 'S' : rank === RANK_A ? 'A' : 'BelowA'}`;
         counters[id] = (counters[id] ?? 0) + 1;
     }
     return counters;
 }
 
-function checkDifficulty(difficulty: number, whose: string): void {
-    if (difficulty > STORY_DIFFICULTY_MAX) throw new Error(`Mario Party 3 ${whose} difficulty ${difficulty} is not one of 0..${STORY_DIFFICULTY_MAX}`);
+/* a key into the four difficulty labels: one past them leaves that field alone out (fail-loud.md, "The game's own value") */
+function difficultyCounter(id: string, difficulty: number): Record<string, number> {
+    return difficulty >= 0 && difficulty <= STORY_DIFFICULTY_MAX ? { [id]: difficulty } : {};
 }
 
 /* storyRecords counts the characters with a kept story, so "none kept" differs from "not read" */
@@ -442,29 +444,24 @@ function recordCounters(records: readonly Mp3StoryRecord[]): Record<string, numb
         if (record.stageRanks.length !== STORY_STAGES) throw new Error(`Mario Party 3 Story Mode record ranks must be ${STORY_STAGES}, read ${record.stageRanks.length}`);
         const ranks = [...record.stageRanks, record.finalRank];
         if (ranks.every(r => r === 0) && record.difficulty === 0) return;
-        /* the game copies a whole cleared story here, so a part-filled record is a wrong read */
-        checkDifficulty(record.difficulty, `character ${chr}'s Story Mode record`);
-        Object.assign(counters, { [`storyRecord${chr}Difficulty`]: record.difficulty }, rankTally(ranks, `storyRecord${chr}Ranks`));
+        Object.assign(counters, difficultyCounter(`storyRecord${chr}Difficulty`, record.difficulty), rankTally(ranks, `storyRecord${chr}Ranks`));
         counters.storyRecords = (counters.storyRecords ?? 0) + 1;
     });
     return counters;
 }
 
 function storyCounters(story: Mp3Story): Record<string, number> {
-    /* the game writes nothing else here: anything else is a wrong read */
-    if (story.stagesCleared > STORY_STAGES) throw new Error(`Mario Party 3 Story Mode stage ${story.stagesCleared} is past its ${STORY_STAGES}`);
-    if (story.character >= STORY_CHARACTERS) throw new Error(`Mario Party 3 Story Mode character ${story.character} is not one of its ${STORY_CHARACTERS}`);
     if (story.stageRanks.length !== STORY_STAGES) throw new Error(`Mario Party 3 Story Mode stage ranks must be ${STORY_STAGES}, read ${story.stageRanks.length}`);
-    checkDifficulty(story.difficulty, 'Story Mode');
-    /* only the stages cleared so far count, so an earlier story's bytes past them can't */
+    /* only the stages cleared so far count, so an earlier story's bytes past them can't; a count past
+     * the stage tables (a hacked save's) leaves the stages and ranks out, and the rest is shown */
     const finalCleared = story.stagesCleared === STORY_STAGES && story.finalRank !== 0;
     const ranks = [...story.stageRanks.slice(0, story.stagesCleared), ...(finalCleared ? [story.finalRank] : [])];
+    const stages = story.stagesCleared > STORY_STAGES ? {} : { storyStages: ranks.length, ...rankTally(ranks, 'storyRanks') };
     return {
         storyCharacter: story.character,
-        storyDifficulty: story.difficulty,
-        storyStages: ranks.length,
+        ...difficultyCounter('storyDifficulty', story.difficulty),
+        ...stages,
         storyStagesTotal: STORY_STAGES + 1,
-        ...rankTally(ranks, 'storyRanks'),
     };
 }
 

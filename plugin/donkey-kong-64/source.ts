@@ -94,14 +94,6 @@ const KONG_COUNTERS: Readonly<Record<number, true>> = {
     [C.CHARACTER_KRUSHA]: true,
 };
 
-/** the character P1 plays; throws past enum CharacterId, as the read is wrong */
-function checkCharacter(character: number): number {
-    if (!Number.isInteger(character) || character < C.CHARACTER_DONKEY || character > C.CHARACTER_ENGUARDE) {
-        throw new Error(`DK64 character ${character} is not in enum CharacterId`);
-    }
-    return character;
-}
-
 /** the game mode; throws on a value the game never sets (2, 5, past 6), as the read is wrong */
 function checkGameMode(mode: number): number {
     const known: readonly number[] = [C.GAME_MODE_PLAY, C.GAME_MODE_CAM_PATH, C.GAME_MODE_ARCADE, C.GAME_MODE_JETPAC, C.GAME_MODE_TRANSITION];
@@ -181,7 +173,6 @@ export function dk64State(raw: Dk64Raw, asOf: number): GameState | null {
     getMap(raw.map);
     const world = getWorld(raw.world);
     checkGameMode(raw.gameMode);
-    checkCharacter(raw.character);
     checkRanges(raw);
     const multiplayer = raw.playerCount >= 2;
     const phase = phaseOf(raw, world);

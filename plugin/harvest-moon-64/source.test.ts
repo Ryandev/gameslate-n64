@@ -118,7 +118,10 @@ describe('Harvest Moon 64', () => {
         expect(state.inventory).toContain('tool-hoe');
         expect(hm64State(RAW, 0).equipped).toBeUndefined();
         expect(hm64Pack.catalogue.inventoryLayouts.find(l => l.id === 'tools')).toMatchObject({ counters: expect.not.arrayContaining(['tool']) });
-        expect(() => hm64State({ ...RAW, tool: 23 }, 0)).toThrow(/tool 23/);
+        /* a code items.h doesn't name (a hacked save): nothing marked, the counter holds it raw */
+        const hacked = hm64State({ ...RAW, tool: 23 }, 0);
+        expect(hacked).not.toHaveProperty('equipped');
+        expect(hacked.counters).toMatchObject({ tool: 23, gold: RAW.gold });
     });
 
     it('leaves out the tool and held item when the hands are empty', () => {
@@ -140,13 +143,17 @@ describe('Harvest Moon 64', () => {
         expect(hm64State(raw, 0).inventory).toEqual(inventory);
     });
 
+    /* decided 2026-12-17: a hacked save's unnamed code leaves that one slot out, never the state */
     it.each([
-        ['tool', { toolSlots: slots(9, 23) }, /tool 23/],
-        ['key', { keyItems: slots(C.MAX_KEY_ITEMS, 22) }, /key 22/],
+        ['tool', { toolSlots: slots(9, 23, 2) }, ['tool-hoe']],
+        ['key', { toolSlots: slots(9), keyItems: slots(C.MAX_KEY_ITEMS, 22, 1) }, ['key-ocarina']],
         /* the rucksack holds only ITEM_RUCKSACK_STORABLE goods (1..57 in items.c's itemFlags) */
-        ['item', { rucksack: slots(8, 255) }, /item 255/],
-    ])('refuses a %s id items.h does not name', (_kind, over, message) => {
-        expect(() => hm64State({ ...RAW, ...over }, 0)).toThrow(message);
+        ['item', { toolSlots: slots(9), rucksack: slots(8, 255, 13) }, ['item-turnip']],
+    ])('leaves out only a %s id items.h does not name', (_kind, over, inventory) => {
+        const state = hm64State({ ...RAW, ...over }, 0);
+        expect(state).not.toBeNull();
+        expect(state.inventory).toEqual(inventory);
+        expect(state.counters).toMatchObject({ gold: RAW.gold });
     });
 
     /* review 2026-12-04: heldItem was read as a ninth rucksack slot, and the tavern's beer (122,

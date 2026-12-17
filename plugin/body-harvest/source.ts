@@ -157,9 +157,7 @@ function placeOf(raw: BodyHarvestRaw): PlaceId {
 /* a vehicle's fuel, where the HUD draws its gauge: not on foot, nor in the one type without one */
 function fuelOf(vehicle: BodyHarvestVehicle): { fuel: number } | Record<string, never> {
     if (vehicle.typeIndex === C.VEHICLE_TYPE_ON_FOOT || vehicle.typeIndex === VEHICLE_TYPE_WITHOUT_FUEL) return {};
-    /* the game stops it at 0 and fills it to the gauge's mark: past either is a wrong read */
-    if (vehicle.fuel < 0) throw new Error(`Body Harvest's vehicle fuel is ${vehicle.fuel}, below empty`);
-    if (vehicle.fuel > FUEL_GAUGE_FULL) throw new Error(`Body Harvest's vehicle fuel is ${vehicle.fuel}, past the gauge's full ${FUEL_GAUGE_FULL}`);
+    /* the game stops it at 0 and fills it to the gauge's mark; a hacked save's past either is the game's own, shown as read (decided 2026-12-17) */
     return { fuel: vehicle.fuel };
 }
 
@@ -284,7 +282,7 @@ function readAliens(bytes: Bytes): BodyHarvestAlien[] {
         const at = slot * SIZES.AlienInstance;
         const typeIndex = bytes.readUInt8(at + OFFSETS['AlienInstance.typeIndex']);
         if (typeIndex === C.ALIEN_TYPE_NOTHING) continue;
-        if (typeIndex >= ALIEN_TYPE_COUNT) throw new Error(`Body Harvest's alien slot ${slot} has type ${typeIndex}, past alienTypes' ${ALIEN_TYPE_COUNT}`);
+        /* a type past alienTypes names no kind: the dot is kept, labelled as an unnamed type is (actorsOf), the rest of the state with it */
         aliens.push({
             slot,
             typeIndex,

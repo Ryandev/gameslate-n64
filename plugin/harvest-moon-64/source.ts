@@ -130,6 +130,12 @@ function phaseOf(raw: Hm64Raw): GameState['phase'] {
     return phase;
 }
 
+/* a tool code items.h doesn't name (a hacked save) marks nothing; the tool counter still holds it raw */
+function equippedOf(inGame: boolean, tool: number): { equipped?: string } {
+    const id = inGame && tool !== 0 ? ownedOf('tool', [tool])[0] : undefined;
+    return id ? { equipped: id } : {};
+}
+
 /** Raw values in, a GameState out (pure: the tests drive it). */
 export function hm64State(raw: Hm64Raw, asOf: number): GameState {
     const phase = phaseOf(raw);
@@ -156,7 +162,7 @@ export function hm64State(raw: Hm64Raw, asOf: number): GameState {
             ? { inventory: [...new Set([...ownedOf('tool', [...raw.toolSlots, ...raw.toolbox]), ...ownedOf('key', raw.keyItems), ...ownedOf('item', raw.rucksack)])] }
             : {}),
         /* the tool in hand, marked in Tools owned as the tool in use (design rule 7: one picture, not its name in a counter) */
-        ...(inGame && raw.tool !== 0 ? { equipped: ownedOf('tool', [raw.tool])[0] } : {}),
+        ...equippedOf(inGame, raw.tool),
         objectives: {},
         flags: inGame ? milestoneFlags(raw.lifeEvents) : {},
         counters: inGame

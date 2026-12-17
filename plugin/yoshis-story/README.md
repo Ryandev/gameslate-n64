@@ -67,7 +67,7 @@ panels:
 
 ## Vitals, Inventory, Missions & Reference
 
-- **Vitals, Team & Counters**: Active Yoshi colour (`Green`, `Red`, `Yellow`, `Blue`, `Light Blue`, `Pink`, `White`, `Black`, highlighted in the Yoshi Team grid), Smile Meter petals (`0..8`), fruit eaten (`0..30`), melons among them, Special Hearts (`0..3`), active Lucky Fruit (`Apple`, `Banana`, `Watermelon`, `Grapes`, `Melon`), stage/run score, and number of levels cleared.
+- **Vitals, Team & Counters**: Active Yoshi colour (`Green`, `Red`, `Yellow`, `Blue`, `Light Blue`, `Pink`, `White`, `Black`, highlighted in the Yoshi Team grid), Smile Meter petals (`0..8`), fruit eaten (`0..30`), melons among them, Special Hearts (`0..3`), active Lucky Fruit (`Apple`, `Banana`, `Watermelon`, `Grapes`, `Melon`), stage/run score, and number of levels cleared. A hacked save's counts past those ranges are shown as the game holds them (decided 2026-12-17); a Yoshi colour past the eight is sent raw with no Yoshi or petals, and a Lucky Fruit past the five is left out. Boot memory is told from play by the scene byte.
 - **Reference & AI**: Yoshi colour favorite-fruit bonuses, Melon & Special Heart rules, live fruit/melon/petal/heart facts, and Melon & Special Heart prompt chips.
 
 ## Limitations

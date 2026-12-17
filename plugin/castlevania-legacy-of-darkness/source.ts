@@ -41,26 +41,11 @@ const SCREENS: ReadonlyMap<number, Extract<GamePhase, 'title' | 'menu' | 'cutsce
     [12, 'title'] /* the Expansion Pak screen */,
 ]);
 
-/*
- * The last sub-weapon id: the box showed 0 empty, 1 the knife (live), 2 holy water and 3 the cross
- * (poked) and 4 the axe (the TAS), the game's four (addresses.ts `subWeapon`), so an id past 4 is
- * a wrong read.
- */
-export const SUB_WEAPON_MAX = 4;
-
 /* the empty box: no sub-weapon, and no corner digit */
 export const NO_SUB_WEAPON = 0;
 
 /** The character in play, by the save's id (addresses.ts `character`); each one checked on screen. */
 export const CHARACTERS: Readonly<Record<string, string>> = { '0': 'Reinhardt', '1': 'Carrie', '2': 'Cornell', '3': 'Henry' };
-
-/*
- * The most the HUD can show: it draws gold in five digits ("00000" in TAS 10360S's play frames,
- * BizHawk's screenshots at 12000 and 15000). The game's own cap wasn't found (the
- * sister game's decomp, k64ret/cv64, leaves its gold routine undecompiled, and no run has filled
- * the count), so this is the HUD's bound: a read past it is a wrong address.
- */
-export const GOLD_MAX = 99999;
 
 /* the box's corner digit runs 1 to 3; memory holds it less one (addresses.ts `powerUp`) */
 export const POWER_UP_MAX = 3;
@@ -82,10 +67,6 @@ export const STATUS_GOOD_BITS = 0x01 | 0x02 | 0x10 | 0x20 | 0x40 | 0x80;
 
 /** The status counter: the byte less the bits the HUD shows as good; 0 when it shows good. */
 export const statusOf = (byte: number): number => byte & ~STATUS_GOOD_BITS;
-
-/* the game's clock: hours 0-23, minutes 0-59 */
-const HOURS_PER_DAY = 24;
-const MINUTES_PER_HOUR = 60;
 
 /* a full turn of the model's u16 yaw */
 const YAW_TURN = 65536;
@@ -146,7 +127,12 @@ function positionOf(raw: CvlodRaw): Position3D | null {
     return { x, y, z, headingDeg: (yaw / YAW_TURN) * 360, roomId: raw.currentMap };
 }
 
-/* the HUD's: the corner digit only with a sub-weapon in the box (an empty box draws none) */
+/*
+ * The HUD's: the corner digit only with a sub-weapon in the box (an empty box draws none). Each is
+ * sent as the game holds it, past the bar's 10000, the HUD's five gold digits, the box's 3 and the
+ * clock's 23:59 too: a hacked save's values are the game's own (decided 2026-12-17, fail-loud.md).
+ * A sub-weapon id past the four is sent raw; only its name is unknown (pack.ts).
+ */
 function vitalsOf(raw: CvlodRaw): Record<string, number> {
     const vitals = { health: raw.health, jewels: raw.jewels, gold: raw.gold, subWeapon: raw.subWeapon, hour: raw.hour, minute: raw.minute, status: statusOf(raw.status) };
     const counts = Object.fromEntries(ITEMS.map(item => [countId(item), itemCount(raw, item.id)]));
@@ -161,16 +147,6 @@ function itemCount(raw: CvlodRaw, id: string): number {
 
 /* the items carried: every named row with a count above 0 */
 const carried = (raw: CvlodRaw) => ITEMS.filter(item => itemCount(raw, item.id) > 0).map(item => item.id);
-
-/* bound each value a stage sends by what the game can hold, so a wrong address throws */
-function checkVitals(raw: CvlodRaw): void {
-    if (raw.health > HEALTH_MAX) throw new Error(`health ${raw.health} is over ${HEALTH_MAX}`);
-    if (raw.gold > GOLD_MAX) throw new Error(`gold ${raw.gold} is past the HUD's five digits (${GOLD_MAX})`);
-    if (raw.subWeapon > SUB_WEAPON_MAX) throw new Error(`sub-weapon ${raw.subWeapon} is past the last (${SUB_WEAPON_MAX})`);
-    /* the digit is sent only with a sub-weapon in the box (vitalsOf) */
-    if (raw.subWeapon !== NO_SUB_WEAPON && raw.powerUp >= POWER_UP_MAX) throw new Error(`power-up ${raw.powerUp} is past the box's 3`);
-    if (raw.hour >= HOURS_PER_DAY || raw.minute >= MINUTES_PER_HOUR) throw new Error(`clock ${raw.hour}:${raw.minute} is no time of day`);
-}
 
 /* a screen with no stage: no vitals, no position */
 function offStage(phase: GamePhase, locationId: string, asOf: number): GameState {
@@ -200,17 +176,9 @@ function placeOf(gameState: number | null): string {
     return gameState !== null && SCREENS.get(Math.abs(gameState)) === 'cutscene' ? 'scene' : 'menus';
 }
 
-/** A character's name by the save's id; an id past the four is a wrong read. */
+/** A character's name by the save's id; an id past the four is named by its number, and the rest of the state kept. */
 export function characterName(character: number): string {
-    const name = CHARACTERS[String(character)];
-    if (name === undefined) throw new Error(`character ${character} is none of the four`);
-    return name;
-}
-
-/* the character in play, checked */
-function characterOf(raw: CvlodRaw): number {
-    characterName(raw.character);
-    return raw.character;
+    return CHARACTERS[String(character)] ?? `character #${character}`;
 }
 
 /** Raw values in, a GameState out (pure: the tests drive it). */
@@ -222,9 +190,7 @@ export function cvlodState(raw: CvlodRaw, asOf: number): GameState {
     const locationId = locationOf(raw.map);
     const scene = locationId === 'scene';
     /* the character is read in play's story scenes too: each one's intro is on a scene map */
-    const character = characterOf(raw);
-    /* a scene sends no vitals, so the bytes it doesn't use aren't checked */
-    if (!scene) checkVitals(raw);
+    const character = raw.character;
     const position = scene ? null : positionOf(raw);
     return {
         phase: scene ? 'cutscene' : 'in_stage',

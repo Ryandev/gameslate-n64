@@ -156,36 +156,38 @@ describe('Doom 64', () => {
     });
 
     it.each([
-        ['health past 200', { health: 201 }, /health 201/],
-        ['negative health', { health: -1 }, /health -1/],
-        ['armor past 200', { armor: 201 }, /armor 201/],
-        ['negative armor', { armor: -1 }, /armor -1/],
-        ['ammo past its max', { ammo: { ...PLAYER.ammo, bullets: 201 } }, /bullets 201/],
-        ['negative ammo', { ammo: { ...PLAYER.ammo, rockets: -1 } }, /rockets -1/],
-        ['a max that is neither base nor doubled', { maxAmmo: { ...PLAYER.maxAmmo, cells: 400 } }, /max cells 400/],
-        [
-            'a doubled max without the backpack',
-            { maxAmmo: { bullets: 400, shells: 100, cells: 600, rockets: 100 } },
-            /max bullets 400/,
-        ],
         ['a backpack that is not a boolean', { backpack: 2 }, /the backpack is 2/],
         ['a key that is not a boolean', { cards: [2, 0, 0, 0, 0, 0] }, /key blue_card is 2/],
         ['a weapon that is not a boolean', { weapons: [0, 1, 1, 0, 0, 0, 0, 0, 0, 7] }, /weapon unmaker is 7/],
-        ['an artifact bit past the three', { artifacts: 0b1000 }, /artifact bits 8/],
-        ['negative artifact bits', { artifacts: -1 }, /artifact bits -1/],
-        ['negative kills', { kills: -1 }, /negative/],
-        ['negative items', { items: -1 }, /negative/],
-        ['negative secrets', { secrets: -1 }, /negative/],
     ])('refuses %s', (_, change, message) => {
         expect(() => d64State({ ...LEVEL, player: { ...PLAYER, ...change } }, 0)).toThrow(message);
     });
 
+    /* decided 2026-12-17: a hacked save's values are shown as the game holds them (fail-loud.md) */
     it.each([
-        ['kills', { kills: 56 }, /56 kills is more than the level's total of 55/],
-        ['items', { items: 34 }, /34 items is more than the level's total of 33/],
-        ['secrets', { secrets: 5 }, /5 secrets is more than the level's total of 4/],
-    ])('refuses more %s than the level holds', (_, change, message) => {
-        expect(() => d64State({ ...LEVEL, player: { ...PLAYER, ...change } }, 0)).toThrow(message);
+        ['health past 200', { health: 999 }, { health: 999 }],
+        ['negative health', { health: -1 }, { health: -1 }],
+        ['armor past 200', { armor: 500 }, { armor: 500 }],
+        ['negative armor', { armor: -1 }, { armor: -1 }],
+        ['ammo past its max', { ammo: { ...PLAYER.ammo, bullets: 9999 } }, { bullets: 9999, bulletsMax: 200 }],
+        ['negative ammo', { ammo: { ...PLAYER.ammo, rockets: -1 } }, { rockets: -1 }],
+        ['a max that is neither base nor doubled', { maxAmmo: { ...PLAYER.maxAmmo, cells: 999 } }, { cellsMax: 999 }],
+        ['a doubled max without the backpack', { maxAmmo: { bullets: 400, shells: 100, cells: 600, rockets: 100 } }, { bulletsMax: 400 }],
+        ['negative kills', { kills: -1 }, { kills: -1 }],
+        ['more kills than the level holds', { kills: 900 }, { kills: 900, killsTotal: 55 }],
+        ['more items than the level holds', { items: 34 }, { items: 34, itemsTotal: 33 }],
+        ['more secrets than the level holds', { secrets: 5 }, { secrets: 5, secretsTotal: 4 }],
+    ])('shows a hacked save with %s as the game holds it', (_, change, counters) => {
+        const state = d64State({ ...LEVEL, player: { ...PLAYER, ...change } }, 0);
+        expect(state).not.toBeNull();
+        expect(state.phase).toBe('in_stage');
+        expect(state.counters).toMatchObject(counters);
+    });
+
+    it('leaves an artifact bit past the three out of the inventory and keeps the rest of the state', () => {
+        const state = d64State({ ...LEVEL, player: { ...PLAYER, artifacts: 0b1001 } }, 0);
+        expect(state.phase).toBe('in_stage');
+        expect(state.inventory).toEqual(['weapon_fist', 'weapon_pistol', 'artifact_1']);
     });
 
     it('takes a count equal to its total', () => {
@@ -392,12 +394,13 @@ describe('Doom 64', () => {
         expect(session?.poll()).toBeNull();
     });
 
-    it('polls nothing for a read that reads a count over its total once (a load tearing it), and throws twice running', () => {
+    it("polls nothing for a read that reads a count over its total once (a load tearing it), and shows it from the second poll running: the game's own count", () => {
         const c = levelWithShells();
         c.write(A.player + P.killCount, 4, 56);
         const session = d64Source.createSession(c.memory);
         expect(session?.poll()).toBeNull();
-        expect(() => session?.poll()).toThrow(/56 kills is more than the level's total of 55/);
+        expect(session?.poll()?.counters).toMatchObject({ kills: 56, killsTotal: 55 });
+        expect(session?.poll()?.counters).toMatchObject({ kills: 56, killsTotal: 55 });
     });
 
     it('polls again after one read over its total once the counts are back within it', () => {

@@ -78,12 +78,19 @@ describe('Space Station Silicon Valley', () => {
         ['Evo off the terrain grid', { animals: [RAM, { ...DOG, x: -1 }] }, /\(-1, 2470.25\) is off the terrain grid/],
         ['Evo past the grid', { animals: [RAM, { ...DOG, z: 128 * 64 }] }, /off the terrain grid/],
         ['an animal past the grid', { animals: [{ ...RAM, x: 72 * 64 }, DOG] }, /off the terrain grid/],
-        ['an animal type the game has not', { animals: [{ ...RAM, type: 68 }, DOG] }, /animal type 68/],
-        ['Evo as an animal type the game has not', { animals: [RAM, { ...DOG, type: 68 }] }, /animal type 68/],
         ['animals while the level is loading', { loadedLevel: 0x02 }, /not running/],
         ['animals before the level is ready', { ready: 0 }, /not running/],
     ])('refuses %s', (_, change, message) => {
         expect(() => ssvState({ ...RUNNING, ...change }, 0)).toThrow(message);
+    });
+
+    it('names an animal type the game has not by its number, for that animal only, Evo in one included', () => {
+        const other = ssvState({ ...RUNNING, animals: [{ ...RAM, type: 68 }, DOG] }, 0);
+        expect(other.phase).toBe('in_stage');
+        expect(other.npcs).toEqual([expect.objectContaining({ id: 'animal-0', label: 'animal #68' })]);
+        const evo = ssvState({ ...RUNNING, animals: [RAM, { ...DOG, type: 68 }] }, 0);
+        expect(evo.position).not.toBeNull();
+        expect(evo.counters).toMatchObject({ energy: 97 });
     });
 
     it.each([
@@ -373,13 +380,21 @@ describe('Space Station Silicon Valley', () => {
         it.each([
             ['the visit while the level is not running', { ...LEVEL, ready: 0, visit: { tasks: 0, powerCells: 0 } }, /visit read while/],
             ['a short progress table', { ...LEVEL, progress: [0, 0] }, /2 progress bytes/],
-            ['16 cells in a visit', { ...RUNNING, visit: { tasks: 0, powerCells: 16 } }, /16 power cells this visit, outside 0..15/],
-            ['a negative cell count', { ...RUNNING, visit: { tasks: 0, powerCells: -1 } }, /-1 power cells/],
-            ["a task past Smashing Start's two", { ...RUNNING, visit: { tasks: 0b100, powerCells: 0 } }, /0x4 sets a bit past level 1's 2 tasks/],
-            ['a task in a bonus level', { ...RUNNING, level: 0x0a, loadedLevel: 0x0a, visit: { tasks: 1, powerCells: 0 } }, /past level 10's 0 tasks/],
-            ['a task bit at 31', { ...RUNNING, visit: { tasks: 0x80000000, powerCells: 0 } }, /past level 1/],
         ])('refuses %s', (_, raw, message) => {
             expect(() => ssvState(raw, 0)).toThrow(message);
+        });
+
+        /* decided 2026-12-17: a hacked save's values are shown as the game holds them (fail-loud.md) */
+        it.each([
+            ['16 cells in a visit', { ...RUNNING, visit: { tasks: 0, powerCells: 16 } }, { counters: { powerCells: 16 } }],
+            ['a negative cell count', { ...RUNNING, visit: { tasks: 0, powerCells: -1 } }, { counters: { powerCells: -1 } }],
+            ["a task past Smashing Start's two", { ...RUNNING, visit: { tasks: 0b100, powerCells: 0 } }, { flagSets: { 'tasks-level-01': [4, 0, 0, 0] } }],
+            ['a task in a bonus level', { ...RUNNING, level: 0x0a, loadedLevel: 0x0a, visit: { tasks: 1, powerCells: 0 } }, { flagSets: { 'tasks-level-10': [1, 0, 0, 0] } }],
+            ['a task bit at 31', { ...RUNNING, visit: { tasks: 0x80000000, powerCells: 0 } }, { flagSets: { 'tasks-level-01': [0, 0, 0, 0x80] } }],
+        ])('shows %s as the game holds it', (_, raw, expected) => {
+            const state = ssvState(raw, 0);
+            expect(state.phase).toBe('in_stage');
+            expect(state).toMatchObject(expected);
         });
 
         it('polls the save, the tasks and the cells this visit', () => {
@@ -408,8 +423,10 @@ describe('Space Station Silicon Valley', () => {
             expect(ssvPack.describeState?.(ssvState(RUNNING, 0))).toContain('energy 76%');
         });
 
-        it.each([128, -1])('refuses energy %s', health => {
-            expect(() => ssvState({ ...RUNNING, animals: [RAM, { ...DOG, health }] }, 0)).toThrow(/outside 0..127/);
+        it.each([128, -1])('shows energy %s (a hacked save) as the game holds it', health => {
+            const state = ssvState({ ...RUNNING, animals: [RAM, { ...DOG, health }] }, 0);
+            expect(state.phase).toBe('in_stage');
+            expect(state.counters?.energy).toBe(health);
         });
 
         it.each([

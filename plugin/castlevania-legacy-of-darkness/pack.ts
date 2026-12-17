@@ -83,8 +83,8 @@ function describeSubWeapon(state: GameState): string {
     const { subWeapon, powerUp } = state.counters ?? {};
     if (subWeapon === undefined) throw new Error('a stage has a sub-weapon box');
     if (subWeapon === NO_SUB_WEAPON) return 'no sub-weapon';
-    const name = SUB_WEAPON_NAMES[String(subWeapon)];
-    if (name === undefined) throw new Error(`sub-weapon ${subWeapon} is not one the pack names`);
+    /* an id past the four is the game's own (a hacked save): named by its number */
+    const name = SUB_WEAPON_NAMES[String(subWeapon)] ?? `sub-weapon #${subWeapon}`;
     if (powerUp === undefined) throw new Error('a sub-weapon has a power-up digit');
     return `sub-weapon: ${name}, power-up ${powerUp} of ${POWER_UP_MAX}`;
 }

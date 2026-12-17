@@ -14,8 +14,10 @@ import { CONSTANTS as SM64_C, OFFSETS as SM64_O, SIZES as SM64_SIZES, SYMBOLS as
  * Building the bundle of every pack and loading it in QuickJS takes 2.5-3.2 s alone and
  * 4.1-4.4 s at a load average of 30-50; it ran past vitest's 5 s default twice at a load
  * of about 27 (2026-12-06), so this test gets room for its own work, not a raised global default.
+ * On 2026-12-17 it took 31.7-38.8 s alone (HEAD's copy too) at a load of 44 with swap full, while
+ * several agents' checks ran: the room is for that, not a budget.
  */
-const BUILD_AND_SANDBOX_TIMEOUT_MS = 30_000;
+const BUILD_AND_SANDBOX_TIMEOUT_MS = 120_000;
 
 /* The plugin as the core runs it: built, checked and loaded in the core's own sandbox. */
 it('builds, passes the core checks, and reads a race in the sandbox', async () => {

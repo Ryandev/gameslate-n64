@@ -186,9 +186,8 @@ function racerLabel(racer: DkrRacer, place: DkrPlace | undefined): string {
     /* Taj races on his carpet as the player's own character (mode_init_taj_race, objects.c) */
     if (racer.vehicleId === C.VEHICLE_CARPET) return 'Taj';
     if (racer.vehicleId >= C.VEHICLE_BOSSES && place && (place.kind === 'boss' || place.kind === 'rematch')) return place.name.replace(/ \(.*\)$/, '');
-    const name = CHARACTERS.get(racer.characterId);
-    if (!name) throw new Error(`Diddy Kong Racing character id ${racer.characterId} is not a racer`);
-    return name;
+    /* an id past the characters (a hacked save) is shown raw on this one label (decided 2026-12-17) */
+    return CHARACTERS.get(racer.characterId) ?? `Racer ${racer.characterId}`;
 }
 
 const rivalActor = (racer: DkrRacer, i: number, place: DkrPlace | undefined): EnemyActor => ({

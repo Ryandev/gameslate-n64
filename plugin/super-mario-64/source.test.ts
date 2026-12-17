@@ -116,8 +116,11 @@ describe('Super Mario 64 state', () => {
         expect(() => sm64State({ ...RAW, courseNum: C.COURSE_NONE, levelNum: LEVEL_UNKNOWN_1 }, 0)).toThrow(/level 1 has no course/);
     });
 
-    it('refuses a health word outside the power meter', () => {
-        expect(() => sm64State({ ...RAW, mario: { ...RAW.mario, health: 0x900 } }, 0)).toThrow(/health 0x900/);
+    it("shows a hacked health word past the power meter as the game holds it (decided 2026-12-17)", () => {
+        const state = sm64State({ ...RAW, mario: { ...RAW.mario, health: 0x7fff } }, 0);
+        expect(state).not.toBeNull();
+        expect(state.counters?.wedges).toBe(0x7f);
+        expect(state.locationId).toBe(sm64State(RAW, 0).locationId);
     });
 
     it('puts the cap switches and keys in the inventory, a used key included', () => {

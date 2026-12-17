@@ -69,11 +69,11 @@ describe('Banjo-Kazooie lair tables', () => {
         expect(PUZZLES.map(p => p.pieces)).toEqual([1, 2, 5, 7, 8, 9, 10, 12, 15, 25, 4]);
     });
 
-    it('reads pieces placed, and refuses more than a picture takes', () => {
+    it("reads pieces placed, a hacked save's more than a picture takes as it holds them (decided 2026-12-17)", () => {
         const cc = PUZZLES.find(p => p.slug === 'cc');
         if (!cc) throw new Error('no CC puzzle');
         expect(puzzlePiecesPlaced(withProgress([0x60, 0x62]), cc)).toBe(5);
-        expect(() => puzzlePiecesPlaced(withProgress([0x61, 0x62]), cc)).toThrow(/Clanker's Cavern puzzle holds 6 of 5 pieces/);
+        expect(puzzlePiecesPlaced(withProgress([0x61, 0x62]), cc)).toBe(6);
     });
 
     it("opens each world's entrance with the bit after the last, in its picture's order", () => {

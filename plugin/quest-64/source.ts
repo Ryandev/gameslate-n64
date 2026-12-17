@@ -2,7 +2,7 @@ import type { EnemyActor, GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { BOSSES_BEATEN, bossFlag, Q64_BOSSES } from './bosses.js';
-import { EMPTY_SLOT, getItem, pouchCounts } from './items.js';
+import { EMPTY_SLOT, pouchCounts, pouchItemId } from './items.js';
 import { Q64_MAPS } from './maps.js';
 
 /*
@@ -82,7 +82,7 @@ export interface Q64Raw {
 
 /** The pouch's items, each once, in the order the menu lists them (first slot first). */
 export function pouchOf(slots: readonly number[]): string[] {
-    const ids = slots.filter(code => code !== EMPTY_SLOT).map(code => getItem(code).id);
+    const ids = slots.filter(code => code !== EMPTY_SLOT).map(pouchItemId);
     return [...new Set(ids)];
 }
 

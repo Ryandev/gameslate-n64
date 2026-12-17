@@ -125,16 +125,13 @@ function locationOf(kind: OverlayKind, raw: Mp1Raw): string {
     return 'menus';
 }
 
-function characterName(character: number): string {
-    const name = CHARACTERS[character];
-    if (name === undefined) throw new Error(`Mario Party character ${character} is past M_DK`);
-    return name;
-}
+/* a character id is a key into M_MARIO..M_DK: one past them leaves only that player's name out
+ * (fail-loud.md, "The game's own value") */
+const findCharacterName = (character: number): string | undefined => CHARACTERS[character];
 
-/** a character id the game can have (M_MARIO..M_DK); throws on any other, as the read is wrong */
-function characterId(character: number): number {
-    characterName(character);
-    return character;
+function nameSuffix(character: number): string {
+    const name = findCharacterName(character);
+    return name === undefined ? '' : ` ${name}`;
 }
 
 /* the facing vector points the way the player walks; 0° is up the map (-z), as Mario Party 3's */
@@ -148,7 +145,7 @@ function boardEntities(raw: Mp1Raw): Pick<GameState, 'position' | 'npcs'> {
             ? [
                   {
                       id: `p${i + 2}`,
-                      label: `P${i + 2} ${characterName(p.character)}${raw.currentPlayer === i + 1 ? ' (turn)' : ''}`,
+                      label: `P${i + 2}${nameSuffix(p.character)}${raw.currentPlayer === i + 1 ? ' (turn)' : ''}`,
                       x: p.place.x,
                       y: p.place.y,
                       z: p.place.z,
@@ -162,22 +159,21 @@ function boardEntities(raw: Mp1Raw): Pick<GameState, 'position' | 'npcs'> {
     };
 }
 
-/** curPlayerIndex is only ever 0..3 (57330.c, ovl_3E): any other value is a wrong read */
-function playerNumber(index: number): number {
-    if (!Number.isInteger(index) || index < 0 || index >= PLAYERS) throw new Error(`Mario Party player index ${index} is past P${PLAYERS}`);
-    return index + 1;
+/* curPlayerIndex is a key into the four players (57330.c, ovl_3E): one past them leaves only the turn's player out */
+function playerNumberCounter(index: number): Record<string, number> {
+    return Number.isInteger(index) && index >= 0 && index < PLAYERS ? { currentPlayer: index + 1 } : {};
 }
 
 function partyCounters(raw: Mp1Raw): Record<string, number> {
     const counters: Record<string, number> = {
         turn: raw.turn,
         maxTurns: raw.maxTurns,
-        currentPlayer: playerNumber(raw.currentPlayer),
+        ...playerNumberCounter(raw.currentPlayer),
         ...(BOARD_EVENT_NAMES.has(raw.overlay) ? { boardEvent: raw.overlay } : {}),
     };
     raw.players.forEach((p, i) => {
         const n = i + 1;
-        counters[`p${n}Character`] = characterId(p.character);
+        if (findCharacterName(p.character) !== undefined) counters[`p${n}Character`] = p.character;
         counters[`p${n}Coins`] = p.coins;
         counters[`p${n}Stars`] = p.stars;
         counters[`p${n}MinigameCoins`] = p.minigameCoins;

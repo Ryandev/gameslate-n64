@@ -38,12 +38,18 @@ describe("Smash 64's 1P records", () => {
         expect(recordState(undefined)).toEqual({ flags: {}, counters: {} });
     });
 
+    /* decided 2026-12-17: a hacked save's counts are shown as the game holds them */
     it.each([
-        ['more targets than a stage has', withRecord(0, { complete: false, targets: 11, platforms: 0 }), /11 targets for Mario/],
-        ['more platforms than a stage has', withRecord(1, { complete: false, targets: 0, platforms: 11 }), /11 platforms for Fox/],
-        ['too few records', blank().slice(1), /11 1P records for 12 fighters/],
-    ])('refuses %s', (_, records, message) => {
-        expect(() => recordState(records)).toThrow(message);
+        ['more targets than a stage has', withRecord(0, { complete: false, targets: 11, platforms: 0 }), { targets_mario: 11 }],
+        ['more platforms than a stage has', withRecord(1, { complete: false, targets: 0, platforms: 200 }), { platforms_fox: 200 }],
+    ])('shows %s (a hacked save) as it reads', (_, records, counters) => {
+        const state = recordState(records);
+        expect(state.counters).toMatchObject(counters);
+        expect(Object.keys(state.flags)).toHaveLength(FIGHTERS.length);
+    });
+
+    it('refuses too few records', () => {
+        expect(() => recordState(blank().slice(1))).toThrow(/11 1P records for 12 fighters/);
     });
 
     it('has a mission per fighter for the 1P game and each bonus stage, done by the records', () => {
