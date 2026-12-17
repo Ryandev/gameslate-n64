@@ -27,6 +27,10 @@ export const CAP_COURSES_SECTION = 'Cap switch courses';
  * (the item whose source it is), and sits under a heading naming no cap: a section heading is
  * drawn whatever its quests keep back (SPOILERS-17).
  */
+for (const cap of ITEMS.filter(i => i.category === 'caps')) {
+    if (!SM64_COURSES.some(c => c.name === cap.source)) throw new Error(`Super Mario 64: no course is ${cap.id}'s source "${cap.source}"`);
+}
+
 const courseMissions: CatalogueMission[] = SM64_COURSES.flatMap(course => {
     const cap = ITEMS.find(i => i.category === 'caps' && i.source === course.name);
     if (cap) {

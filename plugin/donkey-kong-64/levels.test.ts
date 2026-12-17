@@ -88,12 +88,17 @@ describe('the levels (levels.ts)', () => {
     });
 
     it("holds a level's chip back with the level's mission (SPOILERS-26): it names the level", () => {
-        const missionReveal = (level: string) => LEVEL_MISSIONS.find(m => m.id === `level-${level}`)?.revealWhen;
+        let gated = 0;
         for (const level of LEVELS) {
+            const mission = LEVEL_MISSIONS.find(m => m.id === `level-${level}`);
             const chip = dk64Pack.catalogue.chips.find(c => c.id === `level-${level}`);
+            expect(mission).toBeDefined();
             expect(chip).toBeDefined();
-            expect(chip?.revealWhen).toEqual(missionReveal(level));
+            expect(chip?.revealWhen).toEqual(mission?.revealWhen);
+            if (chip?.revealWhen) gated++;
         }
+        /* Jungle Japes shows from the start; the other six wait */
+        expect(gated).toBe(LEVELS.length - 1);
         expect(dk64Pack.catalogue.chips.find(c => c.id === 'level-angry-aztec')?.revealWhen).toEqual({ counter: 'gb-angry-aztec', gte: 1 });
     });
 
