@@ -188,6 +188,10 @@ describe("Pokémon Stadium's battles", () => {
         expect(state?.phase).toBe('in_stage');
         expect(state?.counters).not.toHaveProperty('p1Species');
         expect(state?.counters).toMatchObject({ p1Hp: 76, p1MaxHp: 76, p1Level: 30, p2Species: 10 });
+        /* the AI still hears the side's level and HP */
+        expect(state && stadiumPack.describeState?.(state)).toContain(
+            'Player 1: a species the game has no name for, level 30, 76/76 HP',
+        );
     });
 
     it('reads a fainted Pokémon (0 HP) and the limits themselves', () => {

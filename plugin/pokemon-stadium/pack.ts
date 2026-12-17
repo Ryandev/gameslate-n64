@@ -30,15 +30,16 @@ export function speciesName(dex: number): string {
 /** A side's Pokémon for the AI: "Player 1: Magnemite, level 30, 76/76 HP". */
 function describeSide(state: GameState, prefix: SidePrefix): string[] {
     const c = state.counters ?? {};
-    const species = c[`${prefix}Species`];
-    if (species === undefined) return [];
-    /* the source sends a side's four counters together, or none */
+    if (c[`${prefix}Level`] === undefined) return [];
+    /* the source sends a side's level and HP together, or none; the species only when it has a name */
     const get = (id: string) => {
         const value = c[`${prefix}${id}`];
-        if (value === undefined) throw new Error(`Pokémon Stadium: ${prefix}Species without ${prefix}${id}`);
+        if (value === undefined) throw new Error(`Pokémon Stadium: ${prefix}Level without ${prefix}${id}`);
         return value;
     };
-    return [`${SIDE_TITLES[prefix]}: ${speciesName(species)}, level ${get('Level')}, ${get('Hp')}/${get('MaxHp')} HP`];
+    const species = c[`${prefix}Species`];
+    const name = species === undefined ? 'a species the game has no name for' : speciesName(species);
+    return [`${SIDE_TITLES[prefix]}: ${name}, level ${get('Level')}, ${get('Hp')}/${get('MaxHp')} HP`];
 }
 
 export const stadiumPack: GamePack = {
