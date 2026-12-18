@@ -110,7 +110,8 @@ export const sm64Pack: GamePack = {
             { id: 'coins', label: 'Coins', icon: 'coin' },
             { id: 'stars', label: 'Stars', max: TOTAL_STARS, icon: 'power_star' },
             { id: 'savedStars', label: 'Stars saved', max: TOTAL_STARS },
-            { id: 'act', label: 'Act', max: 6 },
+            /* where the player stands now, not progress toward a whole: there is nothing to list (design rule 12) */
+            { id: 'act', label: 'Act', max: 6, amount: true },
             { id: 'coinScore', label: 'Best coins here' },
         ],
         flagSets: [],

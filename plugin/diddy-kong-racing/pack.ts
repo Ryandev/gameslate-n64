@@ -119,8 +119,9 @@ export const dkrPack: GamePack = {
             { id: 'wizpigAmulet', label: 'Wizpig amulet pieces', max: AMULET_PIECES, icon: 'wizpig_amulet' },
             ...TROPHY_WORLDS.map(w => ({ id: trophyCounter(w), label: `${WORLD_NAMES[w]} trophy`, max: FIRST_PLACE, icon: 'trophy' })),
             { id: 'bananas', label: 'Bananas', icon: 'banana' },
-            { id: 'lap', label: 'Lap', max: RACE_LAPS_MAX },
-            { id: 'position', label: 'Place', max: RACERS_MAX },
+            /* where the player stands now, not progress toward a whole: there is nothing to list (design rule 12) */
+            { id: 'lap', label: 'Lap', max: RACE_LAPS_MAX, amount: true },
+            { id: 'position', label: 'Place', max: RACERS_MAX, amount: true },
         ],
         flagSets: [],
         inventoryLayouts: [

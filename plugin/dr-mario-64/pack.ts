@@ -35,7 +35,8 @@ export const dm64Pack: GamePack = {
             { id: 'score', label: 'Score' },
             { id: 'viruses', label: 'Viruses left' },
             /* Classic keeps going past level 20, up to 99 (dm_game_main.c) */
-            { id: 'level', label: 'Virus level', max: 99 },
+            /* a quantity held (health, ammo, money, a level), not progress toward a whole (design rule 12) */
+            { id: 'level', label: 'Virus level', max: 99, amount: true },
             { id: 'speed', label: 'Speed', display: SPEEDS },
             ...RIVALS.flatMap(p => [
                 { id: `${p}Viruses`, label: `${p.toUpperCase()} viruses left` },

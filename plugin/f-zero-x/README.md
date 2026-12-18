@@ -80,6 +80,7 @@ panels:
 - **Not shown:** which pilots have won each cup (the machine select's cup marks): it lives only in the save (`CupSave.cupCompletion`) and in menu object buffers while a menu is open (`Save_UpdateCupSave`), never in fixed RAM, so it isn't read.
 - **Not shown:** the map is flat, seen from above (no 3D tilt), and the machines have no icons: they're 3D models, not pictures.
 - **Not shown:** no hints of our own or wayfinding: the chat answers from the live state and the chips.
+- **Not shown:** Courses with a Time Attack record (of 24) on Items open no checklist of what's left (design rule 12): the pack has no checklist for them yet (`plugin/live.test.ts` names them; the list only shrinks).
 - **Can be wrong:** a set Time Attack record has only been tested against synthetic memory; on a real save only the empty records (`MAX_TIMER`) have been read (Verification). Live check: set a record in Time Attack, then see it in Inventory's "Time Attack records".
 - **Not supported:** any build but the US ROM (`CFZE.0`).
 

@@ -68,8 +68,9 @@ export const fzxPack: GamePack = {
         ],
         counters: [
             /* no picture: the HUD's "1ST" beside a read place of 3 would say two things (ICONS-11) */
-            { id: 'place', label: 'Place', max: 30 },
-            { id: 'lap', label: 'Lap', max: 'laps' },
+            /* where the player stands now, not progress toward a whole: there is nothing to list (design rule 12) */
+            { id: 'place', label: 'Place', max: 30, amount: true },
+            { id: 'lap', label: 'Lap', max: 'laps', amount: true },
             { id: 'laps', label: 'Laps' },
             { id: 'energy', label: 'Energy', role: 'health', max: 'maxEnergy' },
             { id: 'maxEnergy', label: 'Max energy' },

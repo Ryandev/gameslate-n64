@@ -92,6 +92,7 @@ their odd rows' word pairs swapped and are put back as the decomp's tool does.
 - **Not shown:** Bluey's two races and Darkwater Beach have no start pin: they have no setup points for player 1 in their first object map.
 - **Not shown:** the map is flat, seen from above (no 3D tilt), and items have no icons.
 - **Not shown:** no hints of our own or wayfinding: the chat answers from the live state and the chips.
+- **Not shown:** Balloons, Balloons here and the T.T. and Wizpig amulet pieces on Items open no checklist of what's left (design rule 12): the pack has no checklist for them yet (`plugin/live.test.ts` names them; the list only shrinks).
 - **Can be wrong:** the map has been seen live only in the title's attract races (Verification), which read as `menu`, so the app showed no position there. The solid objects (Boulder Canyon's bridge and logs, Dino Domain's doors) haven't been crossed live: the attract races never drove over them.
 - **Can be wrong:** a mirrored race (Adventure Two, the mirror code) is shown on the course as built, as Mario Kart 64 does: the screen is mirrored, the map isn't.
 - **Can be wrong:** objects that move are drawn where they spawn: doors closed (they swing or rise once their balloons are in), the bridge down, the whale and logs at rest, and the rolling and flying hazards (snowballs, boulders, haystacks, asteroids, pillars, windmill sails) at the start of their path.

@@ -87,6 +87,7 @@ dump and checked by eye.
 
 - **Not tracked:** the ring, power-up and checkpoint pins (gold and silver rings, silver stars, laser upgrades, bombs, 1UPs, wing repairs, checkpoints) never show as collected: only the Lylat planets' pins are marked.
 - **Not tracked:** Expert medals on the Lylat chart: a planet's pin is marked collected by its Normal medal only (the Expert medals are tracked as missions).
+- **Not shown:** Medals this run, Medals and Expert medals on Items open no checklist of what's left (design rule 12): the pack has no checklist for them yet (`plugin/live.test.ts` names them; the list only shrinks).
 - **Can be wrong:** in the on-rails boss chases (Area 6's Gorgon, Andross), Fox flies on past the last placed level object, off the top of the strip.
 - **Can be wrong:** US 1.1 (`NFXE.1`) is checked against its ROM's maps and attract loop only (Verification): nothing in flight (level, Fox's position, the HUD's hits, lives and bombs, wingmen, actors, the save's medals) has been read from a 1.1 ROM in play, since the attract loop has no gameplay demo and the TAS movies here are 1.0's. Those reads are the 1.0 ones at the decomp's rev1 symbols (`map.test.ts`). A different DMA table or object list fails loud (the table's self-entry and the strict ObjectInit parse).
 - **Not supported:** builds other than the US 1.0 (`NFXE.0`) and 1.1 (`NFXE.1`) ROMs.

@@ -150,6 +150,7 @@ panels:
 - **Not shown:** coins are left out while the kong is Rambi or Enguarde: the coin row isn't the kong's.
 - **Not shown:** the map is flat, seen from above (no 3D tilt). The ammo counter keeps the app's icon: the HUD's ammo picture follows the kong (peanut, coconut, feather, grape, pineapple), and the coins counter shows DK's yellow coin for every kong.
 - **Not shown:** no hints of our own or wayfinding: the chat answers from the live state and the chips.
+- **Not shown:** Boss keys, Battle crowns, Banana medals, Banana fairies, Blueprints turned in and the golden bananas (each level's and each Kong's) on Items open no checklist of what's left (design rule 12): the pack has no checklist for them yet (`plugin/live.test.ts` names them; the list only shrinks).
 - **Can be wrong:** a handed-out item's pin is where the player gets it, not where it appears: a cutscene's golden banana at the model that starts the cutscene, a boss key at the boss's start (it drops where the boss falls), a minecart's at its goal node, the boulder's where it's placed (it appears where it breaks). A battle crown's pad is pinned even while a script hides it.
 - **Can be wrong:** the map has not been seen live: the drawings and spawn points are checked against the ROM only.
 - **Can be wrong:** object floors that move are drawn where the setup places them: a model a script moves or turns (`modelSlotTransformBoundsAndNodes`) isn't followed.

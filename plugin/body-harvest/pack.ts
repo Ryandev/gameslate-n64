@@ -98,7 +98,8 @@ export const bodyHarvestPack: GamePack = {
             { id: 'hitPoints', label: 'Hit points', role: 'health' },
             { id: 'onFoot', label: 'On foot', display: { '0': 'In a vehicle', '1': 'On foot' } },
             /* a vehicle's, as a share of the HUD's gauge */
-            { id: 'fuel', label: 'Fuel', max: FUEL_GAUGE_FULL, format: 'percent' },
+            /* a quantity held (health, ammo, money, a level), not progress toward a whole (design rule 12) */
+            { id: 'fuel', label: 'Fuel', max: FUEL_GAUGE_FULL, format: 'percent', amount: true },
         ],
         /* the mission words (source.ts): the missions' status, and what the mission-target pins hide by */
         flagSets: Object.values(MISSION_SETS),

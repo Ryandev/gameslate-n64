@@ -61,8 +61,9 @@ export const mk64Pack: GamePack = {
             })),
         ],
         counters: [
-            { id: 'place', label: 'Place', max: 8 },
-            { id: 'lap', label: 'Lap', max: 3 },
+            /* where the player stands now, not progress toward a whole: there is nothing to list (design rule 12) */
+            { id: 'place', label: 'Place', max: 8, amount: true },
+            { id: 'lap', label: 'Lap', max: 3, amount: true },
             { id: 'raceTime', label: 'Race time (s)' },
             { id: 'lap1Time', label: 'Lap 1 (s)' },
             { id: 'lap2Time', label: 'Lap 2 (s)' },

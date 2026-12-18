@@ -189,7 +189,8 @@ export const bkPack: GamePack = {
             { id: 'healthMax', label: 'Honeycomb health', max: HEALTH_CHEAT_MAX },
             { id: 'lives', label: 'Lives', icon: 'banjo' },
             ...CHEATO_CODES.flatMap(c => [
-                { id: c.counter, label: c.label, max: capacityCounter(c), icon: CHEATO_ICONS[c.counter] },
+                /* a quantity held (health, ammo, money, a level), not progress toward a whole (design rule 12) */
+                { id: c.counter, label: c.label, max: capacityCounter(c), icon: CHEATO_ICONS[c.counter], amount: true as const },
                 { id: capacityCounter(c), label: c.capacityLabel },
             ]),
             { id: 'jinjos', label: 'Jinjos', max: JINJOS_PER_LEVEL, icon: 'jinjo' },

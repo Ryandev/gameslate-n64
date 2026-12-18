@@ -150,6 +150,7 @@ and [Verification](#verification) what each was checked by.
 - **Not shown:** chocolate (health) has no max: the HUD's six isn't checked against the code.
 - **Not shown:** the map is flat, seen from above (no 3D tilt), and its objective pins are the scene starts: the goals inside a scene (what each task tests for) aren't placed; there are no side missions, and items have no icons.
 - **Not shown:** no hints of our own or wayfinding: the chat answers from the live state and the chips.
+- **Not shown:** Chapters reached (of 9) and Scenes reached (of 62) on Items open no checklist of what's left (design rule 12): the pack has no checklist for them yet (`plugin/live.test.ts` names them; the list only shrinks).
 - **Can be wrong:** the map has been checked against the game's own positions in four levels only, all from a new game's opening in an emulator (Verification), where Conker stands where the level or a cutscene puts him: no walking route has crossed a map, and nothing has been checked on the gaming PC. The heading's zero is checked against the ROM only.
 - **Can be wrong:** where a cutscene seats Conker off the collision, the dot stands off the drawn floor: the throne room's opening puts him on the throne, past the hall's drawn end.
 - **Can be wrong:** enemies and NPCs haven't been seen live. The split between them is by the character's part in the story; the code has no enemy flag.

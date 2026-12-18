@@ -103,8 +103,10 @@ export const sf64Pack: GamePack = {
             { id: 'bombs', label: 'Bombs', icon: 'bomb' },
             { id: 'goldRings', label: 'Gold rings', icon: 'gold_ring' },
             { id: 'laser', label: 'Laser', display: LASERS },
-            ...WINGMEN.map(w => ({ id: w.id, label: w.name, max: 255, icon: w.id })),
-            { id: 'stage', label: 'Stage', max: 7 },
+            /* a quantity held (health, ammo, money, a level), not progress toward a whole (design rule 12) */
+            ...WINGMEN.map(w => ({ id: w.id, label: w.name, max: 255, icon: w.id, amount: true as const })),
+            /* where the player stands now, not progress toward a whole: there is nothing to list (design rule 12) */
+            { id: 'stage', label: 'Stage', max: 7, amount: true },
             { id: 'runMedals', label: 'Medals this run', max: 7 },
             { id: 'medals', label: 'Medals', max: SAVE_SLOTS.length },
             { id: 'expertMedals', label: 'Expert medals', max: SAVE_SLOTS.length },

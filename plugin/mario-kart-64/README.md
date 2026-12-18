@@ -82,6 +82,7 @@ checked against their names.
 ## Limitations
 
 - **Not shown:** in 2P–4P splitscreen, only Player 1's HUD and held item are read; the other players' karts appear only as map markers.
+- **Not shown:** GP trophies and Gold trophies (of 16) on Items open no checklist of what's left (design rule 12): the pack has no checklist for them yet (`plugin/live.test.ts` names them; the list only shrinks).
 - **Not supported:** a mirrored map in Extra: its courses are drawn unmirrored, with the karts' positions unmirrored to match, so the map is the mirror image of the screen.
 - **Not supported:** builds other than the US ROM (`NKTE.0`).
 

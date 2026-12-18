@@ -29,8 +29,9 @@ export const wr64Pack: GamePack = {
     catalogue: {
         items: RIDERS.map(r => ({ id: `rider_${r.id}`, label: r.name, category: 'Rider' })),
         counters: [
-            { id: 'place', label: 'Place', max: 4 },
-            { id: 'lap', label: 'Lap', max: 'laps' },
+            /* where the player stands now, not progress toward a whole: there is nothing to list (design rule 12) */
+            { id: 'place', label: 'Place', max: 4, amount: true },
+            { id: 'lap', label: 'Lap', max: 'laps', amount: true },
             { id: 'laps', label: 'Laps' },
             { id: 'raceTime', label: 'Time', format: 'duration' },
         ],

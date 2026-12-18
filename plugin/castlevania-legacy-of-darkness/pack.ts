@@ -104,7 +104,8 @@ export const cvlodPack: GamePack = {
             { id: 'jewels', label: 'Red jewels' },
             { id: 'gold', label: 'Gold' },
             { id: 'subWeapon', label: 'Sub-weapon', display: SUB_WEAPON_NAMES },
-            { id: 'powerUp', label: 'Power-up', max: POWER_UP_MAX },
+            /* a quantity held (health, ammo, money, a level), not progress toward a whole (design rule 12) */
+            { id: 'powerUp', label: 'Power-up', max: POWER_UP_MAX, amount: true },
             { id: 'hour', label: 'Hour' },
             { id: 'minute', label: 'Minute' },
             ...ITEMS.map(item => ({ id: countId(item), label: item.label })),

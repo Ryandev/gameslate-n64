@@ -118,7 +118,7 @@ describe('Mario Kart 64', () => {
         expect(notes.find(s => s.section === extra?.section)?.note).toMatch(
             /Mirror mode: unlocks with a gold trophy in every 150cc cup/,
         );
-        expect(notes.filter(s => /Mirror/.test(s.note)).map(s => s.section)).toEqual(['Extra (Mirror) Grand Prix']);
+        expect(notes.filter(s => /Mirror/.test(s.note ?? '')).map(s => s.section)).toEqual(['Extra (Mirror) Grand Prix']);
     });
 
     it.each([

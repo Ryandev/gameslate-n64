@@ -76,7 +76,8 @@ export const pplPack: GamePack = {
         items: [],
         counters: [
             { id: 'score', label: 'Score' },
-            { id: 'speedLevel', label: 'Speed level', max: 99 },
+            /* a quantity held (health, ammo, money, a level), not progress toward a whole (design rule 12) */
+            { id: 'speedLevel', label: 'Speed level', max: 99, amount: true },
             { id: 'timeSec', label: 'Time (s)' },
             { id: 'players', label: 'Players', max: 2 },
             { id: 'stage', label: 'Stage' },
@@ -84,12 +85,14 @@ export const pplPack: GamePack = {
             { id: 'difficulty', label: 'Difficulty', display: DIFFICULTIES },
             /* a difficulty past the mode's names (a hacked round's), as its number */
             { id: 'rawDifficulty', label: 'Difficulty' },
-            { id: 'opponent', label: 'Opponent', max: 16 },
+            /* where the player stands now, not progress toward a whole: there is nothing to list (design rule 12) */
+            { id: 'opponent', label: 'Opponent', max: 16, amount: true },
             { id: 'roundsWon', label: 'Rounds won' },
             { id: 'p2RoundsWon', label: "Opponent's rounds won" },
             { id: 'roundsToWin', label: 'Rounds to win' },
-            { id: 'matchesWon', label: 'Matches won', max: 99 },
-            { id: 'p2MatchesWon', label: "Player 2's matches won", max: 99 },
+            /* a quantity held (health, ammo, money, a level), not progress toward a whole (design rule 12) */
+            { id: 'matchesWon', label: 'Matches won', max: 99, amount: true },
+            { id: 'p2MatchesWon', label: "Player 2's matches won", max: 99, amount: true },
             { id: 'p2Score', label: "Player 2's score" },
             { id: 'level', label: 'Level' },
             { id: 'p2Level', label: "Player 2's level" },

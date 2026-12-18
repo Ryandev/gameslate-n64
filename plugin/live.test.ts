@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { checkCatalogue } from '@gameslate/sdk';
+import { checkCatalogue, progressCountProblems, spoilerProblems } from '@gameslate/sdk';
 import { buildPlugin } from '@gameslate/sdk/build';
 import { inspectPlugin, loadQuickJs, readPluginManifest } from '@gameslate/sdk/host';
 import { expect, it } from 'vitest';
@@ -25,6 +25,79 @@ const stillClock = (): number => 0;
  * several agents' checks ran: the room is for that, not a budget.
  */
 const BUILD_AND_SANDBOX_TIMEOUT_MS = 120_000;
+
+const DK64_LEVELS = [
+    'jungle-japes',
+    'angry-aztec',
+    'frantic-factory',
+    'gloomy-galleon',
+    'fungi-forest',
+    'crystal-caves',
+    'creepy-castle',
+    'dk-isles',
+];
+const DK64_KONGS = ['dk', 'diddy', 'lanky', 'tiny', 'chunky'];
+
+/* design rule 12's counts that open nothing yet, by pack (the live test below) */
+const OPEN_PROGRESS_COUNTS = {
+    'mario-kart-64': ['trophies', 'goldTrophies'],
+    'star-fox-64': ['runMedals', 'medals', 'expertMedals'],
+    'paper-mario-64': ['starSpirits'],
+    'kirby-64': [
+        'percent',
+        'shards',
+        'shards_pop-star',
+        'shards_rock-star',
+        'shards_aqua-star',
+        'shards_neo-star',
+        'shards_shiver-star',
+        'shards_ripple-star',
+    ],
+    'mario-party-3': ['storyStages'],
+    'f-zero-x': ['records_set'],
+    'yoshis-story': ['fruit', 'melons', 'specialHearts'],
+    'super-mario-64': ['stars'],
+    'diddy-kong-racing': ['balloons', 'worldBalloons', 'ttAmulet', 'wizpigAmulet'],
+    'banjo-kazooie': [
+        'jiggies',
+        'notes',
+        'honeycombs',
+        'mumboTokensFound',
+        'noteDoorsOpen',
+        'puzzlesDone',
+        'worldsOpen',
+        'puzzle_mm',
+        'puzzle_ttc',
+        'puzzle_cc',
+        'puzzle_bgs',
+        'puzzle_fp',
+        'puzzle_gv',
+        'puzzle_mmm',
+        'puzzle_rbb',
+        'puzzle_ccw',
+        'puzzle_dog',
+        'puzzle_double-health',
+        'levelNotes',
+        'jinjos',
+        'jinjo_blue',
+        'jinjo_green',
+        'jinjo_orange',
+        'jinjo_pink',
+        'jinjo_yellow',
+    ],
+    'conkers-bad-fur-day': ['chaptersReached', 'scenesReached'],
+    'donkey-kong-64': [
+        'keys',
+        'crowns',
+        'medals',
+        'fairies',
+        'blueprints',
+        ...DK64_LEVELS.flatMap(l => [`gb-${l}`, ...DK64_KONGS.map(k => `gb-${l}-${k}`)]),
+    ],
+    'bomberman-hero': ['stagesCleared', 'clearPoints'],
+    'doom-64': ['kills', 'items', 'secrets'],
+    'space-station-silicon-valley': ['levelsOpen', 'levelsDone', 'cellsSaved', 'powerCells'],
+};
 
 /* The plugin as the core runs it: built, checked and loaded in the core's own sandbox. */
 it('builds, passes the core checks, and reads a race in the sandbox', async () => {
@@ -80,6 +153,20 @@ it('builds, passes the core checks, and reads a race in the sandbox', async () =
     expect(sm64?.createSession(sm.memory)?.poll()).toMatchObject({ enemies: [{ id: 'obj-5', label: 'Goomba', x: 1500 }], npcs: [] });
     /* the pack contract: every condition, slot and counter names something the catalogue has */
     for (const pack of plugin.live.packs) expect(checkCatalogue(pack.catalogue)).toEqual([]);
+    /* always-drawn text (a chip, a title) names nothing the pack gates with revealWhen: the core's
+     * spoiler level would hold the gated thing back and the text would give it away */
+    for (const pack of plugin.live.packs) expect(spoilerProblems(pack.catalogue)).toEqual([]);
+    /*
+     * Design rule 12 (ITEMS-42): a count toward a whole opens the checklist of what's left. These
+     * open none yet: none of these packs has a checklist of what they count (each pack's README,
+     * Limitations). Only shrinks.
+     */
+    const open = Object.fromEntries(
+        plugin.live.packs
+            .map(p => [p.id, progressCountProblems(p.catalogue).map(m => /^counter "([^"]+)"/.exec(m)?.[1])] as const)
+            .filter(([, ids]) => ids.length > 0),
+    );
+    expect(open).toEqual(OPEN_PROGRESS_COUNTS);
     /* a README's puzzle_panel map and the pack's missing map panel say the same thing */
     const readmeMaps = new Map(
         fs

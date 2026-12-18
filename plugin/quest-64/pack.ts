@@ -33,7 +33,8 @@ export const q64Pack: GamePack = {
         counters: [
             { id: 'hp', label: 'HP', role: 'health', max: 'maxHp' },
             { id: 'maxHp', label: 'Max HP' },
-            { id: 'mp', label: 'MP', max: 'maxMp' },
+            /* a quantity held (health, ammo, money, a level), not progress toward a whole (design rule 12) */
+            { id: 'mp', label: 'MP', max: 'maxMp', amount: true },
             { id: 'maxMp', label: 'Max MP' },
             { id: 'agility', label: 'Agility' },
             { id: 'defense', label: 'Defence' },

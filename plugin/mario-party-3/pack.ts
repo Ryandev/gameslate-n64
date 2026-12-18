@@ -69,7 +69,8 @@ export const mp3Pack: GamePack = {
     catalogue: {
         items: [],
         counters: [
-            { id: 'turn', label: 'Turn', max: 'totalTurns' },
+            /* where the player stands now, not progress toward a whole: there is nothing to list (design rule 12) */
+            { id: 'turn', label: 'Turn', max: 'totalTurns', amount: true },
             { id: 'totalTurns', label: 'Turns' },
             { id: 'currentPlayer', label: "Whose turn (player)" },
             { id: 'bankCoins', label: 'Koopa Bank coins' },

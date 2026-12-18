@@ -95,6 +95,7 @@ pinned.
 - **Not shown:** monsters aren't pinned where they're placed: they show live instead. Monsters a level spawns later (`MTF_SPAWN`) show once spawned, like any other; their pins aren't drawn beforehand.
 - **Not shown:** the map is flat, seen from above (no 3D tilt), and the fist and pistol have no icon (the game has no pickup sprite for them).
 - **Not shown:** no hints of our own or wayfinding: the chat answers from the live state and the chips.
+- **Not shown:** Kills, Items and Secrets this level on Items open no checklist of what's left (design rule 12): the pack has no checklist for them yet (`plugin/live.test.ts` names them; the list only shrinks).
 - **Can be wrong:** the stats screen after a level reads as the menus (`DrawerStatus` is 0 there).
 - **Can be wrong:** the kills, items and secrets counts' offsets rest on `offsetof` and on `P_SpawnPlayer` clearing them (0x80063310/14/18); the HUD never shows them, and on MAP01 the replay read only 0–3.
 - **Can be wrong:** a found secret and a picked-up pickup are checked on MAP01's replay only in part: the replay never found a secret, so the cleared flag rests on the ROM's code; pickups were seen taken (1–4 at a time) and every tracked pickup pin of the skill played was seen in the ring.

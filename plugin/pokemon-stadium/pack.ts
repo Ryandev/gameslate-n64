@@ -51,7 +51,8 @@ export const stadiumPack: GamePack = {
         counters: SIDE_PREFIXES.flatMap(p => [
             { id: `${p}Species`, label: 'Pokémon', display: SPECIES_DISPLAY },
             { id: `${p}Level`, label: 'Level' },
-            { id: `${p}Hp`, label: 'HP', max: `${p}MaxHp` },
+            /* a quantity held (health, ammo, money, a level), not progress toward a whole (design rule 12) */
+            { id: `${p}Hp`, label: 'HP', max: `${p}MaxHp`, amount: true as const },
             { id: `${p}MaxHp`, label: 'Max HP' },
         ]),
         flagSets: [],

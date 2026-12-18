@@ -94,6 +94,7 @@ as you take them) and its teleporters on it.
 - **Not shown:** power cells a level's script spawns (34 of the 390, on 7 levels) have no pin: they appear at a place the script computes (cmd 0x10 relative to an object, 0x11 absolute), not one the file holds.
 - **Not shown:** friend or foe: every other animal is an npc dot. The decomp has no field that says which animals attack Evo: behaviour sits in each species' code and the level scripts, so a flag would be a guess.
 - **Not shown:** the bank select screen's species count: `get_player_progress` tests `speciesSeen` bits in an odd pattern (`1 << (i % 7)` within byte `i >> 3`) that no screen here has checked, so it's left out.
+- **Not shown:** Levels open and Levels completed (of 31), Power cells kept (of 390) and Power cells this visit (of 15) on Items open no checklist of what's left (design rule 12): the pack has no checklist for them yet (`plugin/live.test.ts` names them; the list only shrinks).
 - **Can be wrong:** a script cell spawned into a taken cell's slot with the same start fingerprint (1 in 255) would show that cell as still out.
 - **Can be wrong:** the Souvenir step reads the `Progress` byte's low bit (the decomp's trophy field), and Big Celebration Parade's completed bit: no snapshot checked either against a screen.
 - **Can be wrong:** Zone Select reads as play in the level picked, and before one is picked as the level before.

@@ -37,7 +37,8 @@ export const mp1Pack: GamePack = {
     catalogue: {
         items: [],
         counters: [
-            { id: 'turn', label: 'Turn', max: 'maxTurns' },
+            /* where the player stands now, not progress toward a whole: there is nothing to list (design rule 12) */
+            { id: 'turn', label: 'Turn', max: 'maxTurns', amount: true },
             { id: 'maxTurns', label: 'Turns' },
             { id: 'currentPlayer', label: 'Whose turn (player)' },
             { id: 'boardEvent', label: 'Now', display: EVENT_NAMES },

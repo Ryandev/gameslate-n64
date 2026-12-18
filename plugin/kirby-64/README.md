@@ -75,6 +75,7 @@ panels:
 - **Not tracked:** all 66 Crystal Shard pins read unknown before a file is loaded (title, attract demos, file select, options) and in the Boss Rush: the shard bits aren't streamed there.
 - **Not shown:** the map is flat (no 3D tilt), and abilities and items have no icons.
 - **Not shown:** no hints of our own or wayfinding: the chat answers from the live state and the chips.
+- **Not shown:** File complete and Crystal Shards (of 66, and each planet's), whose shards are map pins but open no checklist of what's left on Items (design rule 12): the pack has no checklist for them yet (`plugin/live.test.ts` names them; the list only shrinks).
 - **Can be wrong:** the 17 given shards' pins are placed from the code that spawns them, not seen on screen: a miniboss's shard appears where it's beaten (pinned at its placement), and an Adeleine who walks gives hers where she then stands.
 - **Can be wrong:** the shard pins' collected state is checked against TASVideos 7288M's snapshots (Verification) but not yet in a live run on the PC.
 - **Can be wrong:** Cutter's ability number (7) is by elimination: the TAS replay saw six of the seven base abilities and 15 of the 28 Power Combos on the HUD (Verification).

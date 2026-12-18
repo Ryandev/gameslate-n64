@@ -127,7 +127,8 @@ export const d64Pack: GamePack = {
             { id: 'health', label: 'Health', role: 'health', max: HEALTH_MAX },
             { id: 'armor', label: 'Armor', role: 'armor', max: ARMOR_MAX },
             ...AMMO.flatMap(a => [
-                { id: a, label: AMMO_LABELS[a], max: `${a}Max` },
+                /* a quantity held (health, ammo, money, a level), not progress toward a whole (design rule 12) */
+                { id: a, label: AMMO_LABELS[a], max: `${a}Max`, amount: true as const },
                 { id: `${a}Max`, label: `${AMMO_LABELS[a]} carried at most` },
             ]),
             ...LEVEL_COUNTS.flatMap(({ id, label }) => [

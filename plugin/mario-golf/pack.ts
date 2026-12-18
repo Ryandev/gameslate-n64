@@ -116,7 +116,8 @@ export const mgPack: GamePack = {
     catalogue: {
         items: GOLFERS.map(g => ({ id: `golfer_${g.id}`, label: g.name, category: 'Golfer', icon: `golfer_${g.id}` })),
         counters: [
-            { id: 'hole', label: 'Hole', max: C.COURSE_HOLE_COUNT },
+            /* where the player stands now, not progress toward a whole: there is nothing to list (design rule 12) */
+            { id: 'hole', label: 'Hole', max: C.COURSE_HOLE_COUNT, amount: true },
             { id: 'par', label: 'Par' },
             { id: 'strokes', label: 'Strokes' },
             { id: 'players', label: 'Golfers', max: C.PLAYER_COUNT_MAX },
