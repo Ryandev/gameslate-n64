@@ -69,7 +69,7 @@ describe('Banjo-Kazooie lair tables', () => {
         expect(PUZZLES.map(p => p.pieces)).toEqual([1, 2, 5, 7, 8, 9, 10, 12, 15, 25, 4]);
     });
 
-    it("reads pieces placed, a hacked save's more than a picture takes as it holds them (decided 2026-12-17)", () => {
+    it("reads pieces placed, a hacked save's more than a picture takes as it holds them (HACKED-01, decided 2026-12-17)", () => {
         const cc = PUZZLES.find(p => p.slug === 'cc');
         if (!cc) throw new Error('no CC puzzle');
         expect(puzzlePiecesPlaced(withProgress([0x60, 0x62]), cc)).toBe(5);

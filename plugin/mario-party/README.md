@@ -83,7 +83,7 @@ panels:
   - the turn, the number of turns and whose turn it is;
   - each player's character, coins, stars and whether they're a CPU (`PlayerIsCPU`: `flags & 1`);
   - the three bonus-star tallies: mini-game coins (`coins_total`), the most coins held (`coins_max`) and Happening spaces.
-  - the counts are shown as the game holds them, a hacked save's too (decided 2026-12-17); a character past the six (`M_DK`) or a turn past the four players leaves only that field out.
+  - the counts are shown as the game holds them, a hacked save's too (decided 2026-12-17); a character past the six (`M_DK`) is shown by its number (the panel's P1 cell shows the number, the AI and the map dot say "character #6"), and a turn past the four players as held, plus one ("player 5 to go"), the rest kept (HACKED-02).
 - **Reference & AI**:
   - **Reference**: the boards and the bonus stars.
   - **Chips**: a strategy chip on a board and a how-to chip in a mini-game.

@@ -116,7 +116,7 @@ describe('Super Mario 64 state', () => {
         expect(() => sm64State({ ...RAW, courseNum: C.COURSE_NONE, levelNum: LEVEL_UNKNOWN_1 }, 0)).toThrow(/level 1 has no course/);
     });
 
-    it("shows a hacked health word past the power meter as the game holds it (decided 2026-12-17)", () => {
+    it("shows a hacked health word past the power meter as the game holds it (HACKED-01, decided 2026-12-17)", () => {
         const state = sm64State({ ...RAW, mario: { ...RAW.mario, health: 0x7fff } }, 0);
         expect(state).not.toBeNull();
         expect(state.counters?.wedges).toBe(0x7f);

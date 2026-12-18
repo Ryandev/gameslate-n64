@@ -69,10 +69,11 @@ describe('Wave Race 64', () => {
         expect(wr64State(raw, 0)).not.toHaveProperty('inventory');
     });
 
-    it('leaves only the rider out for an id past the four on a course (a hacked save), and ignores it off one', () => {
+    it('HACKED-02: shows a rider id past the four on a course raw (a hacked save), and ignores it off one', () => {
         const state = wr64State({ ...RACING, rider: { ...RACING.rider, riderId: 4 } }, 0);
         expect(state).not.toBeNull();
-        expect(state.inventory).toEqual([]);
+        expect(state.inventory).toEqual(['rider-4']);
+        expect(wr64Pack.describeState?.(state)).toContain('riding as rider #4');
         expect(state.counters).toEqual({ place: 2, lap: 2, laps: 3, raceTime: 83_456 });
         expect(wr64State({ ...RACING, gameState: C.GAME_STATE_TITLE_SCREEN, rider: { ...RACING.rider, riderId: 4 } }, 0)).not.toHaveProperty('inventory');
     });

@@ -260,7 +260,7 @@ describe('Castlevania: Legacy of Darkness', () => {
         expect(() => cvlodPack.describeState?.(state)).toThrow(/items read/);
     });
 
-    /* decided 2026-12-17: a hacked save's values are shown as the game holds them (fail-loud.md) */
+    /* HACKED-01, decided 2026-12-17: a hacked save's values are shown as the game holds them (fail-loud.md) */
     it('shows a clock past 23:59 as the game holds it', () => {
         const state = cvlodState(raw({ hour: 24, minute: 75 }), 0);
         expect(state).not.toBeNull();

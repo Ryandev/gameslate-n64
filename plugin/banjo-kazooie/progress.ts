@@ -266,4 +266,6 @@ export const lairRouteFlag = (slug: string) => `lair_${slug}`;
 export const cauldronFlag = (pair: string, which: number) => `cauldron_${pair}_${which + 1}`;
 export const DOOR_OF_GRUNTY_OPEN = 'door_of_grunty_open';
 export const formFlag = (slug: string) => `form_${slug}`;
+/** the counter holding a transformation that names no form (a hacked save's), raw */
+export const RAW_FORM_COUNTER = 'rawForm';
 export const jinjoCounter = (slug: string) => `jinjo_${slug}`;

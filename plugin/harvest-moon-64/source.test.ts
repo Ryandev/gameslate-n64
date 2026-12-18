@@ -143,17 +143,18 @@ describe('Harvest Moon 64', () => {
         expect(hm64State(raw, 0).inventory).toEqual(inventory);
     });
 
-    /* decided 2026-12-17: a hacked save's unnamed code leaves that one slot out, never the state */
+    /* HACKED-02 (decided 2026-12-17): a hacked save's unnamed code streams raw and is named by its number, never blanking the state */
     it.each([
-        ['tool', { toolSlots: slots(9, 23, 2) }, ['tool-hoe']],
-        ['key', { toolSlots: slots(9), keyItems: slots(C.MAX_KEY_ITEMS, 22, 1) }, ['key-ocarina']],
+        ['tool', { toolSlots: slots(9, 23, 2) }, ['tool-code-23', 'tool-hoe'], 'tools: tool #23, Hoe'],
+        ['key', { toolSlots: slots(9), keyItems: slots(C.MAX_KEY_ITEMS, 22, 1) }, ['key-code-22', 'key-ocarina'], 'key items: key #22, Ocarina'],
         /* the rucksack holds only ITEM_RUCKSACK_STORABLE goods (1..57 in items.c's itemFlags) */
-        ['item', { toolSlots: slots(9), rucksack: slots(8, 255, 13) }, ['item-turnip']],
-    ])('leaves out only a %s id items.h does not name', (_kind, over, inventory) => {
+        ['item', { toolSlots: slots(9), rucksack: slots(8, 255, 13) }, ['item-code-255', 'item-turnip'], 'rucksack: item #255, Turnip'],
+    ])('HACKED-02: shows a %s id items.h does not name raw', (_kind, over, inventory, fact) => {
         const state = hm64State({ ...RAW, ...over }, 0);
         expect(state).not.toBeNull();
         expect(state.inventory).toEqual(inventory);
         expect(state.counters).toMatchObject({ gold: RAW.gold });
+        expect(hm64Pack.describeState?.(state)).toContain(fact);
     });
 
     /* review 2026-12-04: heldItem was read as a ninth rucksack slot, and the tavern's beer (122,

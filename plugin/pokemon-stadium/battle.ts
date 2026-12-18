@@ -28,7 +28,7 @@ import { OFFSETS as O, SIZES as Z, SYMBOLS } from './addresses.js';
  * - unk_26: the maximum HP (CalculateStatValue(STAT_HP, …)), which the game caps at 999.
  * Play keeps levels to 1-100 and stats to 999, but a hacked party's level and HP are shown as the game
  * holds them (fail-loud.md, "The game's own value", decided 2026-12-17). The species is a key into the
- * 151 names: one past them leaves only the species out.
+ * 151 names: one past them is sent raw too, and only its name is unknown (HACKED-02).
  */
 
 /* fragment62 links at 0x84300000 (build/pokestadium-us.map: fragment62_TEXT_START = .); its slot
@@ -67,12 +67,9 @@ export function setupDone(flag: number): boolean {
     throw new Error(`Pokémon Stadium: the battle's setup flag reads 0x${(flag >>> 0).toString(16)}, which fragment62 never writes`);
 }
 
-/* the national dex numbers the game names */
-const SPECIES_MAX = 151;
-
 export interface BattlePokemon {
-    /** national dex number; null past the 151 the game names */
-    species: number | null;
+    /** national dex number, as held: past the 151 the game names too */
+    species: number;
     hp: number;
     maxHp: number;
     level: number;
@@ -105,9 +102,8 @@ export function partyMemberAt(pointer: number): { trainer: number; slot: number 
 
 /** A party member's bytes (unk_func_80026268_arg0) as a battle Pokémon, as the game holds them. */
 export function pokemonFromBytes(bytes: Bytes): BattlePokemon {
-    const species = bytes.readUInt8(O['unk_func_80026268_arg0.unk_00.unk_00']);
     return {
-        species: species >= 1 && species <= SPECIES_MAX ? species : null,
+        species: bytes.readUInt8(O['unk_func_80026268_arg0.unk_00.unk_00']),
         hp: bytes.readUInt16BE(O['unk_func_80026268_arg0.unk_02']),
         maxHp: bytes.readUInt16BE(O['unk_func_80026268_arg0.unk_26']),
         level: bytes.readUInt8(O['unk_func_80026268_arg0.unk_24']),

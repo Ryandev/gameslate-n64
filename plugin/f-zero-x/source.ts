@@ -5,6 +5,7 @@ import { CLASSES, COURSES, CUPS, PILOTS, SUPER_MACHINES } from './data.js';
 import type { MODES } from './data.js';
 import type { Vec3 } from '../topdown.js';
 import { isComplete } from '../leads.js';
+import { keyedItemId } from '../table-key.js';
 import { loadedRecords, recordCounters, type FzxRecord } from './records.js';
 
 /*
@@ -180,8 +181,9 @@ function rivalActor(rival: FzxRival, players: number) {
 export function fzxState(raw: FzxRaw, asOf: number): GameState {
     const phase = phaseOf(raw);
     const variant = phase === 'title' || phase === 'loading' ? undefined : MODE_VARIANTS[modeOf(raw)];
-    /* a character past the pilots (a hacked save) names no pilot: that slot alone is left out (decided 2026-12-17) */
-    const pilot = PILOTS[raw.racer.character]?.id;
+    /* a character past the pilots (a hacked save) is streamed raw (table-key.ts); its own machine,
+     * keyed by the same value, has no name to add (decided 2026-12-17) */
+    const pilot = keyedItemId('pilot', PILOTS[raw.racer.character]?.id, raw.racer.character);
     const machine = machineId(raw.racer.character, raw.racer.customType);
     return {
         phase,
@@ -195,7 +197,7 @@ export function fzxState(raw: FzxRaw, asOf: number): GameState {
             ? { enemies: raw.rivals.filter(r => !outOfRace(r.stateFlags)).map(r => rivalActor(r, raw.players)) }
             : {}),
         /* the racer's pilot and machine, read in a race only: left out at the menus (not tracked) */
-        ...(variant ? { inventory: [...(pilot ? [`pilot_${pilot}`] : []), ...(machine ? [`machine_${machine}`] : [])] } : {}),
+        ...(variant ? { inventory: [pilot, ...(machine ? [`machine_${machine}`] : [])] } : {}),
         objectives: {},
         flags: variant
             ? {

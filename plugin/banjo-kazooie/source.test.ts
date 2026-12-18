@@ -253,12 +253,19 @@ describe('Banjo-Kazooie lair progress', () => {
         for (const other of PUZZLES.filter(p => p.slug !== slug)) expect(saveCounters(raw)[`puzzle_${other.slug}`]).toBe(0);
     });
 
+    it('HACKED-01: shows 12 of 10 pieces placed as held, and not finished, as the game tests it (==, jigsawpicture.c)', () => {
+        const raw = { ...RAW, progressFlags: withProgress([0x70, 0x71]) };
+        expect(saveCounters(raw)).toMatchObject({ puzzle_mmm: 12, puzzlesDone: 0 });
+        const mission = bkPack.catalogue.missions.find(m => m.id === 'puzzle_mmm');
+        expect(mission && evaluate(mission.done, bkState(raw, 0))).toBe('unmet');
+    });
+
     it('counts the note doors open and the puzzles finished', () => {
         const raw = { ...RAW, progressFlags: withProgress([C.FILEPROG_3A_NOTE_DOOR_50_OPEN, C.FILEPROG_3B_NOTE_DOOR_180_OPEN, C.FILEPROG_5D_MM_PUZZLE_PIECES_PLACED, 0x5f]) };
         expect(saveCounters(raw)).toMatchObject({ noteDoorsOpen: 2, puzzlesDone: 2, puzzle_mm: 1, puzzle_ttc: 2 });
     });
 
-    it("shows a hacked puzzle holding more pieces than it takes as the save holds it (decided 2026-12-17)", () => {
+    it("shows a hacked puzzle holding more pieces than it takes as the save holds it (HACKED-01, decided 2026-12-17)", () => {
         const state = bkState({ ...RAW, progressFlags: withProgress([0x61, 0x62]) }, 0);
         expect(state).not.toBeNull();
         expect(state.counters?.puzzle_cc).toBe(6);
@@ -322,11 +329,12 @@ describe('Banjo-Kazooie form and Jinjos', () => {
         expect(Object.keys(bkState({ ...RAW, transformation: id }, 0).flags ?? {}).filter(k => k.startsWith('form_'))).toHaveLength(7);
     });
 
-    it.each([0, 8])('leaves only the form out (unknown) for transformation %i, which names no form, and keeps the rest (decided 2026-12-17)', id => {
+    it.each([0, 8])('HACKED-02: shows transformation %i, which names no form, raw, its flags unknown, and keeps the rest (decided 2026-12-17)', id => {
         const state = bkState({ ...RAW, transformation: id }, 0);
         expect(state).not.toBeNull();
         expect(Object.keys(state.flags ?? {}).filter(k => k.startsWith('form_'))).toEqual([]);
-        expect(state.counters).toMatchObject(bkState(RAW, 0).counters ?? {});
+        expect(state.counters).toEqual({ ...bkState(RAW, 0).counters, rawForm: id });
+        expect(bkPack.describeState?.(state)).toContain(`Banjo is in form #${id}`);
         expect(state.position).toEqual(bkState(RAW, 0).position);
         const chip = bkPack.catalogue.chips.find(c => c.id === 'transformed');
         expect(chip?.when && evaluate(chip.when, state)).toBe('unknown');
@@ -375,7 +383,7 @@ describe('Banjo-Kazooie form and Jinjos', () => {
         expect(layout?.kind === 'counters' && layout.hideMissing).toBeFalsy();
     });
 
-    it("reads a hacked Jinjo mask past all five colours colour by colour, keeping the state (decided 2026-12-17)", () => {
+    it("reads a hacked Jinjo mask past all five colours colour by colour, keeping the state (HACKED-01, decided 2026-12-17)", () => {
         const state = bkState({ ...RAW, items: items({ [C.ITEM_12_JINJOS]: 0x21 }) }, 0);
         expect(state).not.toBeNull();
         expect(state.counters).toMatchObject({ jinjo_blue: 1, jinjo_green: 0, jinjos: 1 });

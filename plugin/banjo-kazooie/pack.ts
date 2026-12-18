@@ -1,4 +1,5 @@
 import { n64Theme } from '../n64-theme.js';
+import { rawKeyName } from '../table-key.js';
 import type { CatalogueMission, GamePack } from '@gameslate/sdk';
 import { HONEYCOMBS, JIGGIES, MUMBO_TOKEN_SET } from './collectibles.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
@@ -12,6 +13,7 @@ import {
     cheatoFlag,
     DOOR_OF_GRUNTY_OPEN,
     formFlag,
+    RAW_FORM_COUNTER,
     FORMS,
     isTransformed,
     JINJO_COLOURS,
@@ -92,7 +94,9 @@ const puzzleMissions: CatalogueMission[] = PUZZLES.map(p => ({
     title: `${p.name} puzzle (${p.pieces} ${p.pieces === 1 ? 'jiggy' : 'jiggies'})`,
     group: p.bonus ? 'side' : 'main',
     section: LAIR,
-    done: { counter: puzzleCounter(p), gte: p.pieces },
+    /* exactly its pieces, as the game tests it (jigsawPicture_isJigsawPictureComplete's `==`): a
+     * hacked 12 of 10 opens no world, so it isn't done (HACKED-01) */
+    done: { counter: puzzleCounter(p), gte: p.pieces, lte: p.pieces },
     progress: { counter: puzzleCounter(p), target: p.pieces },
 }));
 
@@ -271,6 +275,7 @@ export const bkPack: GamePack = {
                 ? [`${c.noteDoorsOpen} of ${NOTE_DOORS.length} note doors open, ${c.puzzlesDone ?? '?'} of ${PUZZLES.length} puzzles finished, ${c.worldsOpen ?? '?'} of ${WORLD_ENTRANCES.length} worlds open`]
                 : []),
             ...FORMS.filter(f => isTransformed(f) && state.flags?.[formFlag(f.slug)] === true).map(f => `Banjo is ${f.label}`),
+            ...(c[RAW_FORM_COUNTER] !== undefined ? [`Banjo is in ${rawKeyName('form', c[RAW_FORM_COUNTER])}`] : []),
         ];
     },
 };

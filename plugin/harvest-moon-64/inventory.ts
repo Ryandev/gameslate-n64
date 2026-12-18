@@ -46,19 +46,30 @@ export function getHm64Item(id: string): CatalogueItem {
     return item;
 }
 
+/*
+ * A code items.h doesn't name (a hacked save) is the game's own value: it streams raw, as
+ * `<kind>-code-<code>`, which no catalogue item is, and the AI is told "<kind> #<code>" (decided
+ * 2026-12-17, fail-loud.md's "The game's own value"; HACKED-02).
+ */
+const rawCodeId = (kind: Hm64ItemKind, code: number) => `${kind}-code-${code}`;
+const RAW_CODE = /^(tool|key|item)-code-(\d+)$/;
+
+/** What an inventory id is called: its item's label, or "<kind> #<code>" for a raw code; any other id throws. */
+function ownedName(id: string): string {
+    const raw = RAW_CODE.exec(id);
+    return raw ? `${raw[1]} #${raw[2]}` : getHm64Item(id).label;
+}
+
 /** The names of the owned items of one kind, in inventory order. */
 export const ownedNamesOf = (kind: Hm64ItemKind, inventory: readonly string[]) =>
-    inventory.map(getHm64Item).filter(item => item.id.startsWith(`${kind}-`)).map(item => item.label);
+    inventory.filter(id => id.startsWith(`${kind}-`)).map(ownedName);
 
-/*
- * The ids a kind's slots hold, each once, in slot order. A code items.h doesn't name (a hacked
- * save) names no catalogue item, so that one slot is left out and the rest still show (decided
- * 2026-12-17).
- */
+/** The ids a kind's slots hold, each once, in slot order; a code items.h doesn't name streams raw. */
 export function ownedOf(kind: Hm64ItemKind, slots: readonly number[]): string[] {
     const ids = slots.flatMap(code => {
-        const name = code === EMPTY ? undefined : TABLES[kind][String(code)];
-        return name ? [itemId(kind, name)] : [];
+        if (code === EMPTY) return [];
+        const name = TABLES[kind][String(code)];
+        return [name ? itemId(kind, name) : rawCodeId(kind, code)];
     });
     return [...new Set(ids)];
 }

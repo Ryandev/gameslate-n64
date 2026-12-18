@@ -1,6 +1,7 @@
 import type { GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { isComplete, readField, readVec3f, symbol, type Field } from '../leads.js';
+import { keyedItemId } from '../table-key.js';
 import { CLASSES, COURSES, CUPS, DRIVERS, ITEMS, MODES, TROPHIES } from './data.js';
 
 /*
@@ -188,9 +189,10 @@ function rivalActor(mirror: number, rival: Mk64Rival) {
 }
 
 /* the driver and item in a race, only item 0 being none. Each is a key into its table: one past it
- * leaves that one out and keeps the rest of the state (fail-loud.md, "The game's own value") */
-function heldOf(raw: Mk64Raw): { driver: string | undefined; item: string | undefined } {
-    return { driver: DRIVERS[raw.driver]?.id, item: ITEMS[raw.item]?.id };
+ * is streamed raw (table-key.ts) and the rest of the state kept (fail-loud.md, "The game's own value") */
+function heldOf(raw: Mk64Raw): string[] {
+    const driver = keyedItemId('driver', DRIVERS[raw.driver]?.id, raw.driver);
+    return raw.item === 0 ? [driver] : [driver, keyedItemId('item', ITEMS[raw.item]?.id, raw.item)];
 }
 
 /** Raw values in, a GameState out (pure: the tests drive it). */
@@ -212,7 +214,7 @@ export function mk64State(
         position: racing && pos ? positionOf(raw.mirror, raw.yaw, pos) : null,
         ...(racing && raw.rivals ? { enemies: raw.rivals.map(r => rivalActor(raw.mirror, r)) } : {}),
         /* the driver and held item, read in a race only: left out at the menus (not tracked) */
-        ...(held ? { inventory: [...(held.driver ? [`driver_${held.driver}`] : []), ...(held.item ? [`item_${held.item}`] : [])] } : {}),
+        ...(held ? { inventory: held } : {}),
         objectives: {},
         flags: won?.flags ?? {},
         counters: {

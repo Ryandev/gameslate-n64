@@ -203,7 +203,7 @@ describe('Quest 64', () => {
     });
 
     /* codes 26..31 point at the name table's empty strings; nothing past 31 has a name at all */
-    /* decided 2026-12-17: a hacked save's code past the items is sent raw, for that slot alone (fail-loud.md) */
+    /* HACKED-02, decided 2026-12-17: a hacked save's code past the items is sent raw, for that slot alone (fail-loud.md) */
     it.each([26, 31, 32, 0xfe])('sends pouch code %i, which names no item, raw and keeps the rest of the state', code => {
         const state = q64State({ ...RAW, pouch: pouchWith(code) }, 0);
         expect(state).not.toBeNull();

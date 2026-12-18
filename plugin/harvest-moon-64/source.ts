@@ -2,7 +2,7 @@ import type { GameState, NpcActor } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { HM64_NPC_NAMES } from './exits.js';
-import { ownedOf } from './inventory.js';
+import { ownedOf, TOOL_IDS } from './inventory.js';
 import { milestoneFlags } from './milestones.js';
 import { HM64_MAPS } from './maps.js';
 import { isComplete } from '../leads.js';
@@ -133,7 +133,7 @@ function phaseOf(raw: Hm64Raw): GameState['phase'] {
 /* a tool code items.h doesn't name (a hacked save) marks nothing; the tool counter still holds it raw */
 function equippedOf(inGame: boolean, tool: number): { equipped?: string } {
     const id = inGame && tool !== 0 ? ownedOf('tool', [tool])[0] : undefined;
-    return id ? { equipped: id } : {};
+    return id && TOOL_IDS.includes(id) ? { equipped: id } : {};
 }
 
 /** Raw values in, a GameState out (pure: the tests drive it). */

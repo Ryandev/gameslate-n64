@@ -212,7 +212,7 @@ describe('Pokémon Puzzle League', () => {
         expect(pplState({ ...RAW, main: C.GMAIN_258, selection: 0, dimension: 0, ...withP1({ speedLevel: 0 }) }, 0)?.phase).toBe('menu');
     });
 
-    /* a hacked round is shown as the game holds it (fail-loud.md, "The game's own value", decided 2026-12-17) */
+    /* a hacked round is shown as the game holds it (fail-loud.md, "The game's own value", HACKED-01, decided 2026-12-17) */
     const P2 = { ...IDLE, speed: 1 };
     it.each<[string, Partial<PplRaw>, Record<string, number>]>([
         ['a clock past 59 seconds', { second: 60 }, { timeSec: 180 }],
@@ -238,15 +238,17 @@ describe('Pokémon Puzzle League', () => {
         expect(state?.counters).toMatchObject(counters);
     });
 
-    it.each<[string, Partial<PplRaw>]>([
-        ['Endless difficulty 4', withP1({ game: 4 })],
-        ['Time Attack difficulty 0', withP1({ game: 0 }, { selection: C.SELECTION_BE })],
-        ['1P VS difficulty 6', { ...VS, wells: [{ ...P1, game: 6, stage: 1 }, IDLE] }],
-    ])('leaves only the difficulty out past its names: %s', (_, change) => {
+    it.each<[string, Partial<PplRaw>, number]>([
+        ['Endless difficulty 4', withP1({ game: 4 }), 4],
+        ['Time Attack difficulty 0', withP1({ game: 0 }, { selection: C.SELECTION_BE }), 0],
+        ['1P VS difficulty 6', { ...VS, wells: [{ ...P1, game: 6, stage: 1 }, IDLE] }, 6],
+    ])('HACKED-02: shows a difficulty past its mode\'s names raw: %s', (_, change, raw) => {
         const state = pplState({ ...RAW, ...change }, 0);
-        expect(state?.phase).toBe('in_stage');
-        expect(state?.counters).not.toHaveProperty('difficulty');
-        expect(state?.counters).toMatchObject({ score: 610 });
+        if (!state) throw new Error('no state');
+        expect(state.phase).toBe('in_stage');
+        expect(state.counters).not.toHaveProperty('difficulty');
+        expect(state.counters).toMatchObject({ rawDifficulty: raw, score: 610 });
+        expect(pplPack.describeState?.(state)?.[1]).toMatch(new RegExp(`^difficulty #${raw}, `));
     });
 
     it('names a mode for every gSelection the launcher sets, and only those', () => {

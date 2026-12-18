@@ -155,15 +155,24 @@ describe('Doom 64', () => {
         ]);
     });
 
+    /* HACKED-01: the game tests these as C truth (p_inter.c, p_spec.c, st_main.c), so a hacked non-zero is held */
     it.each([
-        ['a backpack that is not a boolean', { backpack: 2 }, /the backpack is 2/],
-        ['a key that is not a boolean', { cards: [2, 0, 0, 0, 0, 0] }, /key blue_card is 2/],
-        ['a weapon that is not a boolean', { weapons: [0, 1, 1, 0, 0, 0, 0, 0, 0, 7] }, /weapon unmaker is 7/],
-    ])('refuses %s', (_, change, message) => {
-        expect(() => d64State({ ...LEVEL, player: { ...PLAYER, ...change } }, 0)).toThrow(message);
+        ['a backpack of 2', { backpack: 2 }, 'backpack'],
+        ['a key of 2', { cards: [2, 0, 0, 0, 0, 0] }, 'key_blue_card'],
+        ['a key of -1', { cards: [0, 0, 0, 0, 0, -1] }, 'key_red_skull'],
+        ['a weapon of 7', { weapons: [0, 1, 1, 0, 0, 0, 0, 0, 0, 7] }, 'weapon_unmaker'],
+    ])('HACKED-01: holds %s, as the game reads it', (_, change, item) => {
+        const state = d64State({ ...LEVEL, player: { ...PLAYER, ...change } }, 0);
+        expect(state.phase).toBe('in_stage');
+        expect(state.inventory).toContain(item);
     });
 
-    /* decided 2026-12-17: a hacked save's values are shown as the game holds them (fail-loud.md) */
+    it('refuses a key or weapon it read short', () => {
+        expect(() => d64State({ ...LEVEL, player: { ...PLAYER, cards: [0, 0, 0, 0, 0] } }, 0)).toThrow(/key red_skull was not read/);
+        expect(() => d64State({ ...LEVEL, player: { ...PLAYER, weapons: [0, 1, 1] } }, 0)).toThrow(/weapon .* was not read/);
+    });
+
+    /* HACKED-01, decided 2026-12-17: a hacked save's values are shown as the game holds them (fail-loud.md) */
     it.each([
         ['health past 200', { health: 999 }, { health: 999 }],
         ['negative health', { health: -1 }, { health: -1 }],

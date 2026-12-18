@@ -197,12 +197,12 @@ describe('Body Harvest', () => {
         /* a dead alien keeps its hit points: the flag word is read whole */
         c.write(slot(2) + OFFSETS['AlienInstance.flags'], 4, C.ALIEN_FLAG_DEAD);
         expect(bodyHarvestSource.createSession(c.memory)?.poll()?.enemies).toEqual([]);
-        /* a type past alienTypes names no kind: that dot is labelled as an unnamed type, the rest of the state kept */
+        /* HACKED-02: a type past alienTypes names no kind: that dot is named by its number, the rest of the state kept */
         c.write(slot(7) + OFFSETS['AlienInstance.typeIndex'], 1, ALIEN_TYPE_COUNT);
         c.write(slot(7) + OFFSETS['AlienInstance.hitPoints'], 2, 30);
         const past = bodyHarvestSource.createSession(c.memory)?.poll();
         expect(past?.position).toEqual({ x: -5273, y: 620, z: -7936, headingDeg: 90 });
-        expect(past?.enemies).toContainEqual(expect.objectContaining({ id: 'alien-7', label: 'Alien' }));
+        expect(past?.enemies).toContainEqual(expect.objectContaining({ id: 'alien-7', label: `alien type #${ALIEN_TYPE_COUNT}` }));
     });
 
     it('refuses a vehicle pointer it cannot follow, as the read is wrong', () => {
@@ -352,7 +352,7 @@ describe('Body Harvest', () => {
         expect(layoutCounterIds(adam, bodyHarvestState(raw(), 0))).toEqual(['onFoot', 'hitPoints']);
     });
 
-    /* decided 2026-12-17: a hacked save's values are shown as the game holds them (fail-loud.md) */
+    /* HACKED-01, decided 2026-12-17: a hacked save's values are shown as the game holds them (fail-loud.md) */
     it("shows fuel below empty or past the gauge's full mark (a hacked save) as the game holds it", () => {
         const below = bodyHarvestState(raw({ vehicle: { ...SOMEWHERE, typeIndex: 1, hitPoints: 100, fuel: -1 } }), 0);
         expect(below).not.toBeNull();

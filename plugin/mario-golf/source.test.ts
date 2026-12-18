@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { courseRecordIndex } from './data.js';
 import { mgPack } from './pack.js';
-import { mgSource, mgState, type MgPlayer, type MgRaw, type MgRound } from './source.js';
+import { mgSource, mgState, windMeters, type MgCourseHole, type MgHole, type MgPlayer, type MgRaw, type MgRound } from './source.js';
 import { console64 } from '../fake-console.js';
 import { rdramMemory as sharedRdramMemory } from '../rdram-memory.js';
 
@@ -33,25 +33,39 @@ const CPU_YOSHI: MgPlayer = {
 };
 /* Koopa Park's pars as a test sets them: par 72 */
 const KOOPA_PARS = [4, 4, 3, 3, 5, 4, 4, 3, 5, 4, 4, 3, 5, 4, 4, 3, 5, 5];
+const KOOPA_4TH_HOLE: MgCourseHole = { kind: 'hole', index: 3, par: 3, pars: KOOPA_PARS, cupSlot: 1, finished: false };
 const KOOPA_4TH: MgRound = {
     courseIndex: 1,
-    hole: 3,
-    par: 3,
+    hole: KOOPA_4TH_HOLE,
     playerCount: 2,
     currentPlayer: 0,
     players: [MARIO, CPU_YOSHI],
     /* a quarter turn: heading +z */
     shot: { player: 0, heading: C.BINARY_ANGLE_TURN / 4, clubSlot: 0 },
-    cupSlot: 1,
-    pars: KOOPA_PARS,
     firstHole: 0,
     /* 24 steps of WIND_SPEED_STEP: 8 m on the HUD */
     windSpeed: 240000,
     club: C.CLUB_TYPE_FIVE_IRON,
-    finished: false,
 };
 const ROUND: MgRaw = { scene: C.SCENE_PLAY_ROUND, gameMode: C.GAME_MODE_STROKE, round: KOOPA_4TH };
-const round = (r: Partial<MgRound>): MgRaw => ({ ...ROUND, round: { ...KOOPA_4TH, ...r } });
+/* a change to the round; hole, par, pars, cupSlot and finished change the course hole it is on, and
+ * place puts it on the driving range or off the tables instead */
+type RoundChange = Partial<Omit<MgRound, 'hole'>> & Partial<Omit<MgCourseHole, 'kind' | 'index'>> & { hole?: number; place?: MgHole };
+const round = ({ hole, par, pars, cupSlot, finished, place, ...r }: RoundChange): MgRaw => ({
+    ...ROUND,
+    round: {
+        ...KOOPA_4TH,
+        ...r,
+        hole: place ?? {
+            ...KOOPA_4TH_HOLE,
+            index: hole ?? KOOPA_4TH_HOLE.index,
+            par: par ?? KOOPA_4TH_HOLE.par,
+            pars: pars ?? KOOPA_4TH_HOLE.pars,
+            cupSlot: cupSlot === undefined ? KOOPA_4TH_HOLE.cupSlot : cupSlot,
+            finished: finished ?? KOOPA_4TH_HOLE.finished,
+        },
+    },
+});
 /* the title's mode as BizHawk booted it on 2026-12-04 (SetUpTitleHole, during the logos) */
 const TITLE: Omit<MgRaw, 'scene'> = { gameMode: C.GAME_MODE_TITLE_HOLE };
 
@@ -89,7 +103,7 @@ describe('Mario Golf', () => {
     });
 
     it('has no hole or par on the driving range', () => {
-        const state = mgState({ ...round({ courseIndex: 12, hole: null, par: null, pars: null, cupSlot: null, windSpeed: 0 }), gameMode: C.GAME_MODE_TRAINING }, 0);
+        const state = mgState({ ...round({ courseIndex: 12, place: { kind: 'driving-range' }, windSpeed: 0 }), gameMode: C.GAME_MODE_TRAINING }, 0);
         expect(state).toMatchObject({ locationId: 'driving-range', variant: 'training' });
         expect(state.counters).toEqual({ strokes: 2, players: 2, wind: 0, lie: C.SURFACE_FAIRWAY, club: C.CLUB_TYPE_FIVE_IRON });
         expect(mgPack.describeState?.(state)?.[0]).toBe('playing Driving range (Training)');
@@ -145,7 +159,7 @@ describe('Mario Golf', () => {
     });
 
     it("puts the driving range's balls on its one hole, with no cup", () => {
-        const state = mgState({ ...round({ courseIndex: 12, hole: null, par: null, pars: null, cupSlot: null }), gameMode: C.GAME_MODE_TRAINING }, 0);
+        const state = mgState({ ...round({ courseIndex: 12, place: { kind: 'driving-range' } }), gameMode: C.GAME_MODE_TRAINING }, 0);
         expect(state.position?.roomId).toBe(0);
         expect(state.counters?.['cupPosition']).toBeUndefined();
     });
@@ -209,7 +223,7 @@ describe('Mario Golf', () => {
 
     const card = (state: GameState) => Object.fromEntries(Object.entries(state.counters ?? {}).filter(([id]) => /^(hole\d+Strokes|roundStrokes|roundToPar)$/.test(id)));
 
-    it.each<[string, Partial<MgRound>, Record<string, number>]>([
+    it.each<[string, RoundChange, Record<string, number>]>([
         ['the holes before this one while it is played', {}, { hole1Strokes: 4, hole2Strokes: 6, hole3Strokes: 3, roundStrokes: 13, roundToPar: 2 }],
         [
             'this hole too once the golfer has holed out',
@@ -262,6 +276,15 @@ describe('Mario Golf', () => {
         expect(mgState(round({ windSpeed }), 0).counters?.['wind']).toBe(wind);
     });
 
+    /* HACKED-01: round_hud.c's u32 product wraps at 2^32, one step past 1193046 */
+    it.each([
+        [1193046, 40],
+        [1193047, 0],
+        [-1, 40],
+    ])('works wind speed %i out in u32 as the HUD does: %i m', (windSpeed, wind) => {
+        expect(windMeters(windSpeed)).toBe(wind);
+    });
+
     /* regression: the pause menu's wind steps (0xAAAA, then 0x71C7) aren't the loader's steps of 10000 */
     it.each([
         [0xaaaa, 1],
@@ -271,7 +294,7 @@ describe('Mario Golf', () => {
         expect(mgState({ ...round({ windSpeed }), gameMode: C.GAME_MODE_TRAINING }, 0).counters?.['wind']).toBe(wind);
     });
 
-    it.each<[string, Partial<MgRound>, number, string]>([
+    it.each<[string, RoundChange, number, string]>([
         ['no hole finished yet', { hole: 0 }, C.GAME_MODE_STROKE, 'no hole finished yet this round'],
         ['an even round', { pars: [4, 5, ...KOOPA_PARS.slice(2)], players: [{ ...MARIO, holes: cardOf(4, 5, 3) }] }, C.GAME_MODE_STROKE, 'score card (strokes by hole) 1: 4, 2: 5, 3: 3; 12 strokes, even'],
         ['a round under par', { firstHole: 9, hole: 11, players: [{ ...MARIO, holes: [...UNPLAYED.slice(0, 9), 3, 4] }] }, C.GAME_MODE_TOURNAMENT, 'score card (strokes by hole) 10: 3, 11: 4; 7 strokes, 1 under par'],
@@ -307,16 +330,17 @@ describe('Mario Golf', () => {
         expect(mgPack.describeState?.(mgState(round({ currentPlayer: 1, shot: { player: 0, heading: 0, clubSlot: 0 }, club: null }), 0))?.[2]).toBe('the ball lies: rough; wind 8 m');
     });
 
-    /* a hacked round is shown as the game holds it (fail-loud.md, "The game's own value", decided 2026-12-17) */
+    /* a hacked round is shown as the game holds it (fail-loud.md, "The game's own value", HACKED-01, decided 2026-12-17) */
     it.each([
         ['a finished hole with no strokes', round({ players: [{ ...MARIO, holes: cardOf(4, 0, 3) }] }), { hole2Strokes: 0 }],
         ['a finished hole past the stroke limit', round({ players: [{ ...MARIO, holes: cardOf(4, 13, 3) }] }), { hole2Strokes: 13 }],
         ['a par past the course pars', round({ pars: [4, 9, ...KOOPA_PARS.slice(2)] }), { roundToPar: -3 }],
         ['strokes past the count', round({ players: [{ ...MARIO, strokes: 100 }] }), { strokes: 100 }],
         ['negative strokes', round({ players: [{ ...MARIO, strokes: -1 }] }), { strokes: -1 }],
-        ['a wind past the strongest', round({ windSpeed: 0x99cf1 * 4 }), { wind: 86 }],
-        ['a negative wind', round({ windSpeed: -10000 }), { wind: -1 }],
-    ])('shows %s as the game holds it', (_, raw, counters) => {
+        /* HACKED-01: round_hud.c works the wind in u32, so these wrap as the HUD's do (doubles said 86 and -1) */
+        ['a wind past the strongest', round({ windSpeed: 0x99cf1 * 4 }), { wind: 4 }],
+        ['a negative wind', round({ windSpeed: -10000 }), { wind: 40 }],
+    ])('HACKED-01: shows %s as the game holds it', (_, raw, counters) => {
         const state = mgState({ ...raw, round: raw.round && { ...raw.round, playerCount: raw.round.players.length } }, 0);
         expect(state).not.toBeNull();
         expect(state.phase).toBe('in_stage');
@@ -427,7 +451,6 @@ describe("Mario Golf's console", () => {
         ['a bag slot past the sixteen', (c: ReturnType<typeof console64>) => c.write(S.g_CurrentShot + O['CurrentShot.clubSlot'], 4, 16), 'club'],
         ['an empty bag slot', (c: ReturnType<typeof console64>) => c.write(bagSlotAt(0, 3), 2, -1), 'club'],
         ['a club past the sets', (c: ReturnType<typeof console64>) => c.write(bagSlotAt(0, 3), 2, C.CLUB_COUNT), 'club'],
-        ['a club type past the enum', (c: ReturnType<typeof console64>) => c.write(clubTypeAt(4 * 14 + 3), 2, 14), 'club'],
         ['a next cup past the four slots', (c: ReturnType<typeof console64>) => c.write(S.g_HoleSetup + O['HoleSetup.nextCupIndex'], 1, 4), 'cupPosition'],
     ])('leaves only the field out for %s', (_, spoil, field) => {
         const c = backNine();
@@ -436,6 +459,15 @@ describe("Mario Golf's console", () => {
         expect(state).not.toBeNull();
         expect(state?.counters).not.toHaveProperty(field);
         expect(state?.counters).toMatchObject({ hole: 12, par: 3, wind: 16, roundStrokes: 8 });
+    });
+
+    it('HACKED-02: shows a club type past the enum raw, named by its number', () => {
+        const c = backNine();
+        c.write(clubTypeAt(4 * 14 + 3), 2, 14);
+        const state = poll(c);
+        if (!state) throw new Error('no state');
+        expect(state.counters).toMatchObject({ club: 14, hole: 12, par: 3, wind: 16, roundStrokes: 8 });
+        expect(mgPack.describeState?.(state)?.[2]).toMatch(/, club #14 in hand; /);
     });
 
     it.each([
@@ -494,7 +526,7 @@ describe("Mario Golf's console", () => {
     });
 
     /* a hacked save's holeIndex is an index past the game's tables: only what the hole decides is left
-     * out (fail-loud.md, "The game's own value", decided 2026-12-17) */
+     * out (fail-loud.md, "The game's own value", HACKED-02, decided 2026-12-17) */
     const ringShotEntry = (course: number, stage: number) => S.f_RingShotHoles + (course * C.RING_SHOT_HOLE_COUNT + stage) * SIZES.RingShotHole;
     it.each([
         ['past the end of 18 holes', C.GAME_MODE_STROKE, 1, 19, C.HOLE_SELECTION_ALL],
@@ -505,7 +537,7 @@ describe("Mario Golf's console", () => {
         ['past the course in training', C.GAME_MODE_TRAINING, 0, 18, C.HOLE_SELECTION_ALL],
         ['a Ring Shot stage past the six', C.GAME_MODE_RING_SHOT, 0, 6, C.HOLE_SELECTION_ALL],
         ['a Ring Shot course past the six', C.GAME_MODE_RING_SHOT, 6, 0, C.HOLE_SELECTION_ALL],
-    ])('keeps the round with a hole %s, leaving out the hole, par, card, cup and room', (_, mode, course, holeIndex, selection) => {
+    ])('HACKED-02: keeps the round with a hole %s, holding holeIndex raw and leaving out the hole, par, card, cup and room', (_, mode, course, holeIndex, selection) => {
         const c = inRound(mode, course, holeIndex, 1);
         c.write(g + O['GameState.holeSelection'], 4, selection);
         c.write(player(0) + O['Player.strokeCount'], 1, 7);
@@ -515,8 +547,12 @@ describe("Mario Golf's console", () => {
         expect(state?.phase).toBe('in_stage');
         expect(state?.position).toBeNull();
         expect(state).not.toHaveProperty('enemies');
-        expect(state?.counters).toMatchObject({ strokes: 7, players: 1, lie: C.SURFACE_OUT_OF_BOUNDS });
+        expect(state?.counters).toMatchObject({ strokes: 7, players: 1, lie: C.SURFACE_OUT_OF_BOUNDS, rawHoleIndex: holeIndex });
         for (const id of ['hole', 'par', 'cupPosition', 'roundStrokes', 'roundToPar']) expect(state?.counters).not.toHaveProperty(id);
+        /* HACKED-02: the AI is told the raw holeIndex, and the rest of the round */
+        const facts = (state && mgPack.describeState?.(state)) ?? [];
+        expect(facts[0]).toMatch(new RegExp(`, on a hole past the course's tables \\(holeIndex ${holeIndex}\\)$`));
+        expect(facts[1]).toMatch(/has taken 7 strokes on this hole$/);
     });
 
     it("keeps the round when Ring Shot's table maps a stage to a hole past the course records", () => {

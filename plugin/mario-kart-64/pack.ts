@@ -1,4 +1,5 @@
 import { n64Theme } from '../n64-theme.js';
+import { findHeldName } from '../table-key.js';
 import type { GamePack } from '@gameslate/sdk';
 import { GAME_ID, trophyFlag } from './source.js';
 import { CLASSES, COURSES, CUPS, DRIVERS, ITEMS, MODES, TROPHIES } from './data.js';
@@ -165,12 +166,14 @@ export const mk64Pack: GamePack = {
     describeState: state => {
         if (state.phase !== 'in_stage') return [];
         const counters = state.counters ?? {};
-        /* an unread inventory names no item */
-        const held = state.inventory?.find(id => id.startsWith('item_'));
+        /* an unread inventory names no driver or item; one past its table by its number */
+        const driver = findHeldName(state.inventory, 'driver');
+        const held = findHeldName(state.inventory, 'item');
         return [
             `racing ${state.locationId} (${state.variant ?? '?'}, ${state.difficulty ?? '?'})`,
             `place ${counters.place ?? '?'}, lap ${counters.lap ?? '?'} of 3`,
-            ...(held ? [`holding ${held.slice('item_'.length).replaceAll('_', ' ')}`] : []),
+            ...(driver ? [`driving as ${driver}`] : []),
+            ...(held ? [`holding ${held}`] : []),
         ];
     },
 };

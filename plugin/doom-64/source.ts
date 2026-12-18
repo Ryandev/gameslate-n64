@@ -134,19 +134,26 @@ const base = (asOf: number): Omit<GameState, 'phase' | 'locationId'> => ({
     counters: {},
 });
 
-function boolOf(value: number, what: string): boolean {
-    if (value !== 0 && value !== 1) throw new Error(`${what} is ${value}, not a boolean`);
+/* demoplayback: only G_PlayDemoPtr sets it, to true then false (g_game.c), and no save holds it,
+ * so another value is a wrong read */
+function demoPlaybackOf(value: number): boolean {
+    if (value !== 0 && value !== 1) throw new Error(`demoplayback is ${value}, not a boolean`);
     return value === 1;
 }
 
 /*
+ * A player_t boolean the game reads as C truth: p_inter.c's `if (player->cards[card])`,
+ * `if (player->weaponowned[weapon])` and `if (!player->backpack)`, p_spec.c's door checks and
+ * st_main.c's key draw all test non-zero, so a hacked 2 is held, as the game treats it
+ * (fail-loud.md, "The game's own value"; HACKED-01).
+ */
+const heldOf = (value: number): boolean => value !== 0;
+
+/*
  * Health, armor, ammo, the maxima and the level's counts are shown as the game holds them, past
  * normal play's 200, its maxammo[] and the level's totals too: a hacked save's values are the
- * game's own (decided 2026-12-17, fail-loud.md). Only the backpack, a flag, must be one.
+ * game's own (decided 2026-12-17, fail-loud.md).
  */
-function checkPlayer(p: D64Player): void {
-    boolOf(p.backpack, 'the backpack');
-}
 
 const LEVEL_COUNTS = ['kills', 'items', 'secrets'] as const;
 
@@ -159,15 +166,18 @@ function checkTotals(totals: D64Totals | null): D64Totals {
 }
 
 function inventoryOf(p: D64Player): string[] {
-    /* a missing flag reads as -1, which boolOf refuses */
     const owned = <T extends string>(ids: readonly T[], values: number[], what: string) =>
-        ids.filter((id, i) => boolOf(values[i] ?? -1, `${what} ${id}`));
+        ids.filter((id, i) => {
+            const value = values[i];
+            if (value === undefined) throw new Error(`${what} ${id} was not read`);
+            return heldOf(value);
+        });
     return [
         ...owned(WEAPONS, p.weapons, 'weapon').map(w => `weapon_${w}`),
         ...owned(CARDS, p.cards, 'key').map(k => `key_${k}`),
         /* a bit past the three names no artifact: left out, the rest of the state kept */
         ...[1, 2, 3].filter(n => (p.artifacts >> (n - 1)) & 1).map(n => `artifact_${n}`),
-        ...(p.backpack === 1 ? ['backpack'] : []),
+        ...(heldOf(p.backpack) ? ['backpack'] : []),
     ];
 }
 
@@ -228,7 +238,6 @@ function levelState(raw: D64Raw, asOf: number): GameState {
     const skill = SKILLS[raw.skill];
     if (skill === undefined) throw new Error(`gameskill ${raw.skill} is not one of the four skills`);
     const p = raw.player;
-    checkPlayer(p);
     const totals = checkTotals(raw.totals);
     const counters: Record<string, number> = {
         health: p.health,
@@ -262,7 +271,7 @@ function levelState(raw: D64Raw, asOf: number): GameState {
 /** Raw values in, a GameState out (pure: the tests drive it). */
 export function d64State(raw: D64Raw, asOf: number): GameState {
     /* the title screen is a demo of level 33, and the attract demos play levels 3, 9, 17, 32 */
-    if (boolOf(raw.demoPlayback, 'demoplayback')) return { ...base(asOf), phase: 'title', locationId: 'menus' };
+    if (demoPlaybackOf(raw.demoPlayback)) return { ...base(asOf), phase: 'title', locationId: 'menus' };
     switch (raw.drawerStatus) {
         case DRAWER.none:
             return { ...base(asOf), phase: 'menu', locationId: 'menus' };

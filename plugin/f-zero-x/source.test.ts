@@ -90,10 +90,11 @@ describe('F-Zero X', () => {
         expect(fzxState({ ...RACING, gameMode: C.GAMEMODE_TIME_ATTACK }, 0)).not.toHaveProperty('difficulty');
     });
 
-    it('leaves out only the pilot of a character past the pilots in a race (a hacked save), and ignores it in the menus', () => {
+    it('HACKED-02: shows a character past the pilots in a race raw (a hacked save), and ignores it in the menus', () => {
         const state = fzxState(racer({ character: 30 }), 0);
         expect(state).not.toBeNull();
-        expect(state.inventory).toEqual([]);
+        expect(state.inventory).toEqual(['pilot-30']);
+        expect(fzxPack.describeState?.(state)).toContain('piloting as pilot #30');
         expect(state.counters).toMatchObject({ place: 5, lap: 2 });
         expect(state.position).not.toBeNull();
         expect(fzxState({ ...RACING, gameMode: 8, racer: { ...RACING.racer, character: 30 } }, 0)).not.toHaveProperty('inventory');

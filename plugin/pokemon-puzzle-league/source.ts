@@ -155,8 +155,9 @@ function difficultyOf(raw: PplRaw, mode: PplSlug): Record<string, number> {
     const game = raw.wells[0].game;
     if (vsMatchWon(raw, mode)) return {};
     if (count === undefined) return {};
-    /* a key into the difficulties' names: one past them leaves this field out, not the round */
-    if (game < 1 || game > count) return {};
+    /* a key into the mode's difficulty names: one past them (a hacked round's) is shown raw, as
+     * rawDifficulty, so no name from another mode's list is put on it (HACKED-02) */
+    if (game < 1 || game > count) return { rawDifficulty: game };
     return { difficulty: game };
 }
 

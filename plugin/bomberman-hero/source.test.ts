@@ -83,7 +83,7 @@ describe('Bomberman Hero', () => {
         expect(bhState({ ...RAW, fade: 3, player: { x: 0, y: 30, z: 0, yaw: Number.NaN } }, 0).position).toBeNull();
     });
 
-    /* decided 2026-12-17: a hacked save's values are shown as the game holds them (fail-loud.md) */
+    /* HACKED-01, decided 2026-12-17: a hacked save's values are shown as the game holds them (fail-loud.md) */
     it('shows a hacked health bar, bombs and fire as the game holds them, past the bar of 8 and one digit', () => {
         expect(bhState({ ...RAW, health: 8, healthMax: 8 }, 0).counters).toMatchObject({ health: 8, healthMax: 8 });
         const hacked = bhState({ ...RAW, health: 12, healthMax: 3, bombs: 40, fire: 98 }, 0);
@@ -101,16 +101,19 @@ describe('Bomberman Hero', () => {
         expect(PLACES.title).toBe('Start-up screens');
     });
 
-    /* frames 200, 400 and 600 of the power-on replay read 0 in each of these; any other is not a start-up screen */
+    /* frames 200, 400 and 600 of the power-on replay read 0 in each of these: one set with a bar of 0 is a hacked game in play */
     it.each([
-        ['health', { health: 1 }, /health 1 with no health bar/],
-        ['bombs', { bombs: 2 }, /bombs 2 with no health bar/],
-        ['fire', { fire: 1 }, /fire 1 with no health bar/],
-        ['gems', { gems: 26 }, /gems 26 with no health bar/],
-        ['the score', { scoreTenths: 350 }, /scoreTenths 350 with no health bar/],
-    ])('refuses %s set with a bar of 0', (_, hud, error) => {
-        const startUp = { ...RAW, health: 0, healthMax: 0, bombs: 0, fire: 0, gems: 0, scoreTenths: 0 };
-        expect(() => bhState({ ...startUp, ...hud }, 0)).toThrow(error);
+        ['health', { health: 1 }, { health: 1 }],
+        ['bombs', { bombs: 2 }, { bombs: 3 }],
+        ['fire', { fire: 1 }, { fire: 2 }],
+        ['gems', { gems: 26 }, { gems: 26 }],
+        ['the score', { scoreTenths: 350 }, { score: 3500 }],
+    ])('HACKED-01: reads %s set with a bar of 0 as play, the bar as held', (_, hud, counters) => {
+        const zeroed = { ...RAW, health: 0, healthMax: 0, bombs: 0, fire: 0, gems: 0, scoreTenths: 0 };
+        const state = bhState({ ...zeroed, ...hud }, 0);
+        expect(state.phase).toBe(bhState(RAW, 0).phase);
+        expect(state.locationId).toBe(bhState(RAW, 0).locationId);
+        expect(state.counters).toMatchObject({ ...counters, healthMax: 0 });
     });
 
     it("polls a bar of 0 as the start-up screens without reading the map, whose index and pointer aren't set yet", () => {

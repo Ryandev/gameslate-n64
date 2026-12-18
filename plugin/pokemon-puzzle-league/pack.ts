@@ -1,4 +1,5 @@
 import { n64Theme } from '../n64-theme.js';
+import { rawKeyName } from '../table-key.js';
 import type { GamePack, GameState } from '@gameslate/sdk';
 import { MODES, PLACES } from './places.js';
 import { DIFFICULTIES, GAME_ID, isMatchPlace } from './source.js';
@@ -31,7 +32,7 @@ function describeRound(state: GameState): string {
     const { score, speedLevel, timeSec } = c;
     if (score === undefined || timeSec === undefined) throw new Error('a Puzzle League round has a score and a clock');
     if (speedLevel === undefined && !isMatchPlace(state.locationId)) throw new Error(`a Puzzle League ${state.locationId} round has a speed level`);
-    const difficulty = c.difficulty === undefined ? '' : `${difficultyName(c.difficulty)}, `;
+    const difficulty = c.difficulty !== undefined ? `${difficultyName(c.difficulty)}, ` : c.rawDifficulty !== undefined ? `${rawKeyName('difficulty', c.rawDifficulty)}, ` : '';
     const opponent = c.opponent === undefined ? '' : `opponent ${c.opponent}, `;
     const stage = c.stage !== undefined && c.stageStep !== undefined ? `stage ${c.stage}-${c.stageStep}, ` : '';
     const speed = speedLevel === undefined ? '' : `, speed level ${speedLevel}`;
@@ -81,6 +82,8 @@ export const pplPack: GamePack = {
             { id: 'stage', label: 'Stage' },
             { id: 'stageStep', label: 'Stage step' },
             { id: 'difficulty', label: 'Difficulty', display: DIFFICULTIES },
+            /* a difficulty past the mode's names (a hacked round's), as its number */
+            { id: 'rawDifficulty', label: 'Difficulty' },
             { id: 'opponent', label: 'Opponent', max: 16 },
             { id: 'roundsWon', label: 'Rounds won' },
             { id: 'p2RoundsWon', label: "Opponent's rounds won" },
@@ -93,7 +96,7 @@ export const pplPack: GamePack = {
         ],
         flagSets: [],
         inventoryLayouts: [
-            { kind: 'counters', id: 'round', title: 'Round', counters: ['difficulty', 'opponent', 'score', 'speedLevel', 'timeSec', 'stage', 'stageStep'], hideMissing: true },
+            { kind: 'counters', id: 'round', title: 'Round', counters: ['difficulty', 'rawDifficulty', 'opponent', 'score', 'speedLevel', 'timeSec', 'stage', 'stageStep'], hideMissing: true },
             {
                 kind: 'counters',
                 id: 'match',

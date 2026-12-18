@@ -184,7 +184,7 @@ describe('Mario Party 3', () => {
         ]);
     });
 
-    /* a hacked value is shown as the game holds it (fail-loud.md, "The game's own value", decided 2026-12-17) */
+    /* a hacked value is shown as the game holds it (fail-loud.md, "The game's own value", HACKED-01, decided 2026-12-17) */
     it('shows a partner id that enum PARTNERS does not have, raw', () => {
         const raw = { ...DUEL, players: DUEL.players.map((p, i) => (i === 0 ? { ...p, partners: { ...NO_PARTNERS, back: { id: 20, hp: 1, power: 1, cost: 1 } } } : p)) };
         const state = mp3State(raw, 0);
@@ -300,19 +300,29 @@ describe('Mario Party 3', () => {
         expect(mp3State({ ...STORY_RAW, overlay: ovl('modesel'), story: { ...STORY, character: 5 } }, 0).counters).toMatchObject({ storyCharacter: 5 });
     });
 
-    /* a hacked story is shown as the game holds it; a key past its table leaves only its own field out */
-    it.each<[string, Partial<Mp3Story>, Record<string, number>, readonly string[]]>([
-        ['a character past the six with stories', { character: 6 }, { storyCharacter: 6, storyStages: 13 }, []],
-        ['a rank past S', { stageRanks: [5, ...STORY.stageRanks.slice(1)] }, { storyStages: 13, storyRanksS: 7, storyRanksA: 5 }, []],
-        ['rank 0 on a cleared stage', { stageRanks: [0, ...STORY.stageRanks.slice(1)] }, { storyStages: 13, storyRanksA: 5 }, []],
-        ['a difficulty past the four', { difficulty: 4 }, { storyCharacter: 1, storyStages: 13 }, ['storyDifficulty']],
-        ['stages cleared past the tables', { stagesCleared: 13 }, { storyCharacter: 1, storyDifficulty: 3 }, ['storyStages', 'storyRanksS']],
-    ])('shows Story Mode with %s', (_, change, counters, leftOut) => {
+    /* HACKED-01..03: a hacked story is shown as the game holds it, a key past its table by its number,
+     * and the rank tallies add up to the stages cleared */
+    it.each<[string, Partial<Mp3Story>, Record<string, number>, string]>([
+        ['a character past the six with stories', { character: 6 }, { storyCharacter: 6, storyStages: 13 }, 'Story Mode as Waluigi on Very hard: 13 of 13 stages cleared, ranked 7 S, 6 A'],
+        ['a character past the eight', { character: 9 }, { storyCharacter: 9, storyStages: 13 }, 'Story Mode as character #9 on Very hard: 13 of 13 stages cleared, ranked 7 S, 6 A'],
+        ['a rank past S', { stageRanks: [5, ...STORY.stageRanks.slice(1)] }, { storyStages: 13, storyRanksS: 7, storyRanksA: 5, storyRanksUnlettered: 1 }, 'Story Mode as Luigi on Very hard: 13 of 13 stages cleared, ranked 7 S, 5 A, 1 with no letter'],
+        ['rank 0 on a cleared stage', { stageRanks: [0, ...STORY.stageRanks.slice(1)] }, { storyStages: 13, storyRanksA: 5, storyRanksUnlettered: 1 }, 'Story Mode as Luigi on Very hard: 13 of 13 stages cleared, ranked 7 S, 5 A, 1 with no letter'],
+        ['a difficulty past the four', { difficulty: 4 }, { storyCharacter: 1, storyStages: 13, storyDifficulty: 4 }, 'Story Mode as Luigi on difficulty #4: 13 of 13 stages cleared, ranked 7 S, 6 A'],
+        ['stages cleared past the tables', { stagesCleared: 14 }, { storyCharacter: 1, storyDifficulty: 3, storyStages: 14, storyRanksS: 7, storyRanksA: 6 }, 'Story Mode as Luigi on Very hard: 14 of 13 stages cleared, ranked 7 S, 6 A'],
+    ])('HACKED-02: shows Story Mode with %s', (_, change, counters, line) => {
         const state = mp3State({ ...STORY_RAW, overlay: ovl('modesel'), story: { ...STORY, ...change } }, 0);
         expect(state.phase).toBe('menu');
         expect(state.counters).toMatchObject(counters);
-        for (const id of leftOut) expect(state.counters).not.toHaveProperty(id);
-        expect(mp3Pack.describeState?.(state)?.[0]).toMatch(/^Story Mode as /);
+        expect(mp3Pack.describeState?.(state)?.[0]).toBe(line);
+    });
+
+    it('HACKED-03: tallies every cleared stage once, so the ranks add up to the stages cleared', () => {
+        const ranks = [5, 0, 1, 2, 3, 4, 4, 3, 9, 4, 3, 4];
+        const state = mp3State({ ...STORY_RAW, overlay: ovl('modesel'), story: { ...STORY, stageRanks: ranks } }, 0);
+        const c = state.counters ?? {};
+        const tallied = ['S', 'A', 'BelowA', 'Unlettered'].reduce((sum, r) => sum + (c[`storyRanks${r}`] ?? 0), 0);
+        expect(tallied).toBe(c.storyStages);
+        expect(c).toMatchObject({ storyRanksUnlettered: 3, storyRanksBelowA: 2 });
     });
 
     it('leaves Story progress out on a board when the stages cleared are past the tables', () => {
@@ -362,8 +372,8 @@ describe('Mario Party 3', () => {
 
     it.each<[string, typeof NO_RECORD, Record<string, number>, string]>([
         ['a gap in its ranks', { ...LUIGI_RECORD, finalRank: 0 }, { storyRecord1RanksS: 11, storyRecord1RanksA: 1 }, "Luigi's kept story: cleared on Hard, ranked 11 S, 1 A"],
-        ['a rank past S', { ...LUIGI_RECORD, stageRanks: [5, ...LUIGI_RECORD.stageRanks.slice(1)] }, { storyRecord1RanksS: 11 }, "Luigi's kept story: cleared on Hard, ranked 11 S, 1 A"],
-        ['a difficulty past the four', { ...LUIGI_RECORD, difficulty: 4 }, { storyRecord1RanksS: 12 }, "Luigi's kept story: cleared, ranked 12 S, 1 A"],
+        ['a rank past S', { ...LUIGI_RECORD, stageRanks: [5, ...LUIGI_RECORD.stageRanks.slice(1)] }, { storyRecord1RanksS: 11, storyRecord1RanksUnlettered: 1 }, "Luigi's kept story: cleared on Hard, ranked 11 S, 1 A, 1 with no letter"],
+        ['a difficulty past the four', { ...LUIGI_RECORD, difficulty: 4 }, { storyRecord1RanksS: 12, storyRecord1Difficulty: 4 }, "Luigi's kept story: cleared on difficulty #4, ranked 12 S, 1 A"],
         ['a difficulty and no ranks', { ...NO_RECORD, difficulty: 2 }, { storyRecord1Difficulty: 2, storyRecord1RanksS: 0 }, "Luigi's kept story: cleared on Hard, ranked "],
     ])('shows a kept story with %s as the game holds it', (_, record, counters, line) => {
         const state = mp3State({ ...RAW, overlay: ovl('msetup'), story: { ...STORY, records: withLuigi(record) } }, 0);
@@ -388,9 +398,9 @@ describe('Mario Party 3', () => {
         expect(mp3Pack.describeState?.(records)).toEqual([line, "Luigi's kept story: cleared on Hard, ranked 12 S, 1 A"]);
     });
 
-    it('refuses to describe a Story Mode difficulty it has no name for', () => {
+    it('HACKED-02: describes a Story Mode difficulty it has no name for by its number', () => {
         const state = mp3State({ ...STORY_RAW, overlay: ovl('storycall'), story: STORY }, 0);
-        expect(() => mp3Pack.describeState?.({ ...state, counters: { ...state.counters, storyDifficulty: 7 } })).toThrow(/difficulty 7 has no name/);
+        expect(mp3Pack.describeState?.({ ...state, counters: { ...state.counters, storyDifficulty: 7 } })?.[0]).toMatch(/^Story Mode as Luigi on difficulty #7: /);
     });
 
     it('lays out only the kept stories, hiding the rest', () => {

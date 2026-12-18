@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest';
+import { findHeldName, keyedItemId, rawKeyName } from './table-key.js';
+
+describe('a value keyed into a table (table-key.ts)', () => {
+    it.each<[string, string | undefined, number, string]>([
+        ['an entry of the table', 'red_shell', 5, 'item_red_shell'],
+        ['a value past it', undefined, 16, 'item-16'],
+        ['a negative value', undefined, -1, 'item--1'],
+    ])('HACKED-02: streams %s as its inventory id', (_, entry, value, id) => {
+        expect(keyedItemId('item', entry, value)).toBe(id);
+    });
+
+    it.each<[string, readonly string[] | undefined, string | undefined]>([
+        ['an entry, in words', ['driver_bowser', 'item_red_shell'], 'red shell'],
+        ['a raw value, by its number', ['driver_bowser', 'item-16'], 'item #16'],
+        ['a negative raw value', ['item--1'], 'item #-1'],
+        ['none of the kind', ['driver_bowser'], undefined],
+        ['an unread inventory', undefined, undefined],
+        ['an id of another kind that starts the same', ['items_held'], undefined],
+    ])('HACKED-02: names %s', (_, inventory, name) => {
+        expect(findHeldName(inventory, 'item')).toBe(name);
+    });
+
+    it('names a raw value as "<kind> #<value>"', () => {
+        expect(rawKeyName('species', 152)).toBe('species #152');
+    });
+});

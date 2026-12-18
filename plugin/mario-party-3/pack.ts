@@ -1,7 +1,8 @@
 import { n64Theme } from '../n64-theme.js';
+import { rawKeyName } from '../table-key.js';
 import type { GamePack } from '@gameslate/sdk';
 import { CONSTANTS as C } from './addresses.js';
-import { GAME_ID, PLAYERS, STORY_CHARACTERS, STORY_RANK_COUNTERS } from './source.js';
+import { GAME_ID, PLAYERS, STORY_CHARACTERS, STORY_RANK_COUNTERS, UNLETTERED } from './source.js';
 import { BOARDS, CHARACTERS, ITEMS, MINIGAME_NAMES, PARTNERS } from './data.js';
 import { findDuelMapName } from './duel-maps.js';
 
@@ -27,14 +28,14 @@ const DIFFICULTIES: Readonly<Record<string, string>> = {
 };
 const STORY_RECORDS = Array.from({ length: STORY_CHARACTERS }, (_, chr) => chr);
 const recordName = (chr: number) => `${CHARACTERS[String(chr)] ?? `Character ${chr}`}'s kept story`;
-const rankList = (c: Readonly<Record<string, number>>, prefix: string) =>
-    STORY_RANK_COUNTERS.flatMap(r => (c[`${prefix}${r}`] ? [`${c[`${prefix}${r}`]} ${RANK_LABELS[r]}`] : []));
-/* the source emits a difficulty only from 0..3 and leaves one past the labels out, so another value is a broken read */
-function difficultyName(d: number): string {
-    const name = DIFFICULTIES[String(d)];
-    if (name === undefined) throw new Error(`Mario Party 3 Story Mode difficulty ${d} has no name`);
-    return name;
-}
+const rankList = (c: Readonly<Record<string, number>>, prefix: string) => [
+    ...STORY_RANK_COUNTERS.flatMap(r => (c[`${prefix}${r}`] ? [`${c[`${prefix}${r}`]} ${RANK_LABELS[r]}`] : [])),
+    /* a cleared stage whose rank is no letter (a hacked save's), sent only when there is one */
+    ...(c[`${prefix}${UNLETTERED}`] ? [`${c[`${prefix}${UNLETTERED}`]} with no letter`] : []),
+];
+/* a difficulty or character past the labels (a hacked save's) is named by its number (HACKED-02) */
+const difficultyName = (d: number): string => DIFFICULTIES[String(d)] ?? rawKeyName('difficulty', d);
+const characterName = (chr: number): string => CHARACTERS[String(chr)] ?? rawKeyName('character', chr);
 const onDifficulty = (d: number | undefined): string => (d === undefined ? '' : ` on ${difficultyName(d)}`);
 /** Story Mode's progress for the AI: whose story, on what difficulty, the stages cleared and the ranks won */
 function describeStory(c: Readonly<Record<string, number>>): string[] {
@@ -42,7 +43,7 @@ function describeStory(c: Readonly<Record<string, number>>): string[] {
     if (chr === undefined) return [];
     const ranks = rankList(c, 'storyRanks');
     return [
-        `Story Mode as ${CHARACTERS[String(chr)] ?? '?'}${onDifficulty(c.storyDifficulty)}: ${c.storyStages ?? '?'} of ${c.storyStagesTotal ?? '?'} stages cleared${ranks.length ? `, ranked ${ranks.join(', ')}` : ''}`,
+        `Story Mode as ${characterName(chr)}${onDifficulty(c.storyDifficulty)}: ${c.storyStages ?? '?'} of ${c.storyStagesTotal ?? '?'} stages cleared${ranks.length ? `, ranked ${ranks.join(', ')}` : ''}`,
     ];
 }
 /** each character's kept story, for the AI on the menus */
@@ -50,7 +51,7 @@ function describeRecords(c: Readonly<Record<string, number>>): string[] {
     if (c.storyRecords === undefined) return ['Story Mode records not read'];
     if (c.storyRecords === 0) return ['No character has a kept Story Mode story'];
     return STORY_RECORDS.flatMap(chr => {
-        /* every kept story has its rank tallies; its difficulty is left out past the labels */
+        /* every kept story has its difficulty and rank tallies */
         if (c[`storyRecord${chr}RanksS`] === undefined) return [];
         return [`${recordName(chr)}: cleared${onDifficulty(c[`storyRecord${chr}Difficulty`])}, ranked ${rankList(c, `storyRecord${chr}Ranks`).join(', ')}`];
     });

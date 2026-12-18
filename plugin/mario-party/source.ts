@@ -3,6 +3,7 @@ import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { BOARD_EVENT_NAMES, BOARDS, CHARACTERS, getBoard, ISLAND_SCREENS, MINIGAMES, minigameSlug, OTHER_MINIGAMES } from './data.js';
 import { LIVE_SPACE_TYPES } from './spaces.js';
+import { rawKeyName } from '../table-key.js';
 
 /*
  * Mario Party, US (ROM header CLBE, version 0). The mariopartyrd/marioparty decompilation builds
@@ -125,14 +126,9 @@ function locationOf(kind: OverlayKind, raw: Mp1Raw): string {
     return 'menus';
 }
 
-/* a character id is a key into M_MARIO..M_DK: one past them leaves only that player's name out
- * (fail-loud.md, "The game's own value") */
-const findCharacterName = (character: number): string | undefined => CHARACTERS[character];
-
-function nameSuffix(character: number): string {
-    const name = findCharacterName(character);
-    return name === undefined ? '' : ` ${name}`;
-}
+/* a character id is a key into M_MARIO..M_DK: one past them (a hacked save) is named by its
+ * number, for that player alone (fail-loud.md, "The game's own value"; HACKED-02) */
+const characterName = (character: number): string => CHARACTERS[character] ?? rawKeyName('character', character);
 
 /* the facing vector points the way the player walks; 0° is up the map (-z), as Mario Party 3's */
 const headingOf = ([fx, fz]: [number, number]): number =>
@@ -145,7 +141,7 @@ function boardEntities(raw: Mp1Raw): Pick<GameState, 'position' | 'npcs'> {
             ? [
                   {
                       id: `p${i + 2}`,
-                      label: `P${i + 2}${nameSuffix(p.character)}${raw.currentPlayer === i + 1 ? ' (turn)' : ''}`,
+                      label: `P${i + 2} ${characterName(p.character)}${raw.currentPlayer === i + 1 ? ' (turn)' : ''}`,
                       x: p.place.x,
                       y: p.place.y,
                       z: p.place.z,
@@ -159,21 +155,19 @@ function boardEntities(raw: Mp1Raw): Pick<GameState, 'position' | 'npcs'> {
     };
 }
 
-/* curPlayerIndex is a key into the four players (57330.c, ovl_3E): one past them leaves only the turn's player out */
-function playerNumberCounter(index: number): Record<string, number> {
-    return Number.isInteger(index) && index >= 0 && index < PLAYERS ? { currentPlayer: index + 1 } : {};
-}
 
 function partyCounters(raw: Mp1Raw): Record<string, number> {
     const counters: Record<string, number> = {
         turn: raw.turn,
         maxTurns: raw.maxTurns,
-        ...playerNumberCounter(raw.currentPlayer),
+        /* curPlayerIndex is 0..3 in play (57330.c, ovl_3E); a hacked one past P4 is shown as held, plus one */
+        currentPlayer: raw.currentPlayer + 1,
         ...(BOARD_EVENT_NAMES.has(raw.overlay) ? { boardEvent: raw.overlay } : {}),
     };
     raw.players.forEach((p, i) => {
         const n = i + 1;
-        if (findCharacterName(p.character) !== undefined) counters[`p${n}Character`] = p.character;
+        /* the panel's display names M_MARIO..M_DK and shows a hacked id past them as its number */
+        counters[`p${n}Character`] = p.character;
         counters[`p${n}Coins`] = p.coins;
         counters[`p${n}Stars`] = p.stars;
         counters[`p${n}MinigameCoins`] = p.minigameCoins;

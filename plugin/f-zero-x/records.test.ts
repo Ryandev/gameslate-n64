@@ -84,7 +84,7 @@ describe("F-Zero X's Time Attack records", () => {
         expect(() => loadedRecords(blank().map((r, i) => (i === 3 ? UNLOADED : r)))).toThrow(/course 3 as not yet loaded but 20 after it as loaded/);
     });
 
-    /* decided 2026-12-17: a hacked save's times are shown as the game holds them */
+    /* HACKED-01, decided 2026-12-17: a hacked save's times are shown as the game holds them */
     it.each([
         ['a negative time', withRecord(0, { raceMs: -5, lapMs: C.MAX_TIMER }), { [RECORDS_SET]: 1, 'record_mute-city': -5 }],
         ['a zero race time', withRecord(0, { raceMs: 0, lapMs: C.MAX_TIMER }), { [RECORDS_SET]: 1, 'record_mute-city': 0 }],

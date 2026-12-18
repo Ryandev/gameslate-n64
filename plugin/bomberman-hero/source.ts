@@ -23,9 +23,9 @@ const HUD_BASE = 1;
 const SCORE_UNIT = 10;
 /*
  * the bar's length before any game sets it: RAM as the boot clears it. No title or mode byte has
- * been found, so this is the one bound on a player's value kept: it is how cleared memory is told
- * from play (a hacked bar of 0 would read as the start-up screens). Replace it with the game's own
- * mode byte once one is found (fail-loud.md, "The game's own value").
+ * been found, so cleared memory is told from play by the whole HUD reading 0 (isStartUp): a hacked
+ * bar of 0 with any other HUD value set is play. Replace it with the game's own mode byte once one
+ * is found (fail-loud.md, "The game's own value").
  */
 const NO_BAR = 0;
 /* the maps' vertices are s16: a position past them is off every map */
@@ -155,21 +155,21 @@ function enemiesOf(objects: readonly BhObject[]): EnemyActor[] {
 /*
  * Before a game is set up no code has written the bar's length (only a new game, a load and the
  * one increment write it: addresses.ts), so it reads as the boot cleared it: the replay's licence and white
- * screens (frames 200 to 600). The map and the stage table aren't the player's yet (the map index
- * and its record pointer may not be set), so they aren't read, and only the phase is reported. The
- * HUD's values read 0 at all three frames: any other is a wrong address, not a start-up screen.
- * Kept under the hacked-values rule (2026-12-17) only because no mode byte tells cleared memory
- * from play yet (NO_BAR): it checks the memory is cleared, not that a value is in range.
+ * screens (frames 200 to 600), where every HUD value read 0. The map and the stage table aren't the
+ * player's yet (the map index and its record pointer may not be set), so they aren't read, and only
+ * the phase is reported. A bar of 0 with another HUD value set is no start-up screen: it is a hacked
+ * game's bar, read as play like any other (HACKED-01, decided 2026-12-17).
  */
-function startUpState(hud: BhHud, asOf: number): GameState {
-    const set = (['health', 'bombs', 'fire', 'gems', 'scoreTenths'] as const).filter(k => hud[k] !== 0);
-    if (set.length > 0) throw new Error(`${set.map(k => `${k} ${hud[k]}`).join(', ')} with no health bar`);
+export const isStartUp = (hud: BhHud): boolean =>
+    hud.healthMax === NO_BAR && (['health', 'bombs', 'fire', 'gems', 'scoreTenths'] as const).every(k => hud[k] === 0);
+
+function startUpState(asOf: number): GameState {
     return { phase: 'title', provenance: { source: 'ram', asOf }, locationId: TITLE_LOCATION, position: null, objectives: {}, flags: {} };
 }
 
 /** Raw values in, a GameState out (pure: the tests drive it). */
 export function bhState(raw: BhRaw, asOf: number): GameState {
-    if (raw.healthMax === NO_BAR) return startUpState(raw, asOf);
+    if (isStartUp(raw)) return startUpState(asOf);
     const phase = phaseOf(raw);
     const progress = stageProgress(raw.stages);
     const saved = saveProgress(raw);
@@ -288,7 +288,7 @@ export const bhSource: GamePlugin = {
             const hud = readHud(memory);
             if (!hud) return null;
             /* before a game is set up the map's index and record pointer aren't the game's yet: don't read them */
-            if (hud.healthMax === NO_BAR) return startUpState(hud, Date.now());
+            if (isStartUp(hud)) return startUpState(Date.now());
             const raw = readRaw(memory, hud);
             return raw ? bhState(raw, Date.now()) : null;
         },

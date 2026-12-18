@@ -4,6 +4,7 @@ import { CONSTANTS as C, OFFSETS, SIZES, SYMBOLS } from './addresses.js';
 import { CARRIED_SLOTS, carriedItemIn, readCarried } from './carried.js';
 import { MISSION_SETS, wordToFlagSet } from './mission-sets.js';
 import type { PlaceId } from './places.js';
+import { rawKeyName } from '../table-key.js';
 
 /*
  * Body Harvest, US (ROM header NBHE, version 0). A first cut from the bodyharvest-decomp
@@ -131,11 +132,19 @@ const ALIEN_LABELS: ReadonlyMap<number, string> = new Map([
  * points and gets ALIEN_FLAG_DEAD instead (the decomp's measurement), so that is left out too */
 const isAlive = (a: BodyHarvestAlien) => a.hitPoints > 0 && (a.flags & C.ALIEN_FLAG_DEAD) === 0;
 
+/* an alienTypes entry the decomp doesn't name is an alien; a type past alienTypes (a hacked
+ * game's) is no entry at all, so it is named by its number (HACKED-02) */
+function alienLabel(typeIndex: number): string {
+    const named = ALIEN_LABELS.get(typeIndex);
+    if (named) return named;
+    return typeIndex < ALIEN_TYPE_COUNT ? 'Alien' : rawKeyName('alien type', typeIndex);
+}
+
 function actorsOf(aliens: readonly BodyHarvestAlien[]): { enemies: EnemyActor[]; npcs: NpcActor[] } {
     const live = aliens.filter(isAlive);
     const dot = (a: BodyHarvestAlien, label: string) => ({ id: `alien-${a.slot}`, label, x: a.x, y: a.y, z: a.z });
     return {
-        enemies: live.filter(a => a.typeIndex !== C.ALIEN_TYPE_HUMAN).map(a => dot(a, ALIEN_LABELS.get(a.typeIndex) ?? 'Alien')),
+        enemies: live.filter(a => a.typeIndex !== C.ALIEN_TYPE_HUMAN).map(a => dot(a, alienLabel(a.typeIndex))),
         npcs: live.filter(a => a.typeIndex === C.ALIEN_TYPE_HUMAN).map(a => dot(a, 'Human')),
     };
 }

@@ -1,4 +1,5 @@
 import { n64Theme } from '../n64-theme.js';
+import { findHeldName } from '../table-key.js';
 import { formatDuration, type GamePack } from '@gameslate/sdk';
 import { GAME_ID } from './source.js';
 import { CLASSES, COURSES, CUPS, MODES, PILOTS, RACES_PER_CUP, SUPER_MACHINES } from './data.js';
@@ -169,12 +170,12 @@ export const fzxPack: GamePack = {
         const c = state.counters ?? {};
         const records = recordFacts(state.locationId, c);
         if (state.phase !== 'in_stage') return records;
-        /* an unread inventory names no pilot */
-        const pilot = state.inventory?.find(id => id.startsWith('pilot_'));
+        /* an unread inventory names no pilot; one past the pilots by its number */
+        const pilot = findHeldName(state.inventory, 'pilot');
         return [
             `racing ${state.locationId} (${state.variant ?? '?'}${state.difficulty ? `, ${state.difficulty}` : ''})`,
             `place ${c.place ?? '?'}, lap ${c.lap ?? '-'} of ${c.laps ?? '-'}, energy ${c.energy ?? '?'} of ${c.maxEnergy ?? '?'}`,
-            ...(pilot ? [`piloting as ${pilot.slice('pilot_'.length).replaceAll('_', ' ')}`] : []),
+            ...(pilot ? [`piloting as ${pilot}`] : []),
             ...records,
         ];
     },

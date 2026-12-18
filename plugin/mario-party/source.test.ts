@@ -118,13 +118,12 @@ describe('Mario Party', () => {
         expect(state.flags).toEqual({ p1Cpu: false, p2Cpu: true, p3Cpu: true, p4Cpu: true });
     });
 
-    /* a table key past its table leaves that field alone out (fail-loud.md, "The game's own value", decided 2026-12-17) */
-    it('leaves only the turn out for a player index past P4', () => {
+    /* HACKED-02: a table key past its table is shown raw, the rest kept (fail-loud.md, "The game's own value", decided 2026-12-17) */
+    it('HACKED-02: shows a player index past P4 as held', () => {
         const state = mp1State({ ...RAW, currentPlayer: 4 }, 0);
         expect(state.phase).toBe('in_stage');
-        expect(state.counters).not.toHaveProperty('currentPlayer');
-        expect(state.counters).toMatchObject({ p1Coins: 14, p2Stars: 1 });
-        expect(mp1Pack.describeState?.(state)?.[0]).not.toMatch(/to go/);
+        expect(state.counters).toMatchObject({ currentPlayer: 5, p1Coins: 14, p2Stars: 1 });
+        expect(mp1Pack.describeState?.(state)?.[0]).toMatch(/, player 5 to go$/);
     });
 
     it('refuses to describe a board whose state lacks a party counter', () => {
@@ -133,13 +132,15 @@ describe('Mario Party', () => {
         expect(() => mp1Pack.describeState?.({ ...state, counters })).toThrow(/no counter p2Coins/);
     });
 
-    it("leaves only that player's character out for one past DK", () => {
-        const raw = { ...RAW, players: [player({ character: 6 }), ...RAW.players.slice(1)] };
+    it("HACKED-02: names a character past DK by its number, for that player alone", () => {
+        const [, p2, ...rest] = RAW.players;
+        if (!p2) throw new Error('RAW has a second player');
+        const raw = { ...RAW, players: [player({ character: 6 }), { ...p2, character: 9 }, ...rest] };
         const state = mp1State(raw, 0);
         expect(state.phase).toBe('in_stage');
-        expect(state.counters).not.toHaveProperty('p1Character');
-        expect(state.counters).toMatchObject({ p1Coins: 10, p2Character: RAW.players[1]?.character });
-        expect(mp1Pack.describeState?.(state)).toContain('P1: 0 stars, 10 coins');
+        expect(state.counters).toMatchObject({ p1Character: 6, p1Coins: 10, p2Character: 9, p3Character: RAW.players[2]?.character });
+        expect(mp1Pack.describeState?.(state)).toEqual(expect.arrayContaining(['P1 character #6: 0 stars, 10 coins', 'P2 character #9 (CPU): 1 stars, 7 coins']));
+        expect(state.npcs?.[0]?.label).toBe('P2 character #9');
     });
 
     it('places P1 facing the way they walk, and the rivals that are placed', () => {

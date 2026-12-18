@@ -145,7 +145,7 @@ describe('Kirby 64 copy abilities', () => {
         expect(state).not.toHaveProperty('inventory');
     });
 
-    it.each([36, -1])('shows a hacked ability word of %s raw, leaving only the ability out of the inventory (decided 2026-12-17)', value => {
+    it.each([36, -1, 0x3f800000])('HACKED-02: shows a hacked ability word of %s raw, leaving only the ability out of the inventory (decided 2026-12-17)', value => {
         const c = console64('NK4E.0');
         c.write(A.gGameState, 4, STATE.LEVEL);
         c.write(A.gKirbyStars, 4, 12);

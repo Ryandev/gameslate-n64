@@ -3,6 +3,7 @@ import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { COURSES, DIFFICULTIES, RIDERS, type ModeId } from './data.js';
 import { isComplete } from '../leads.js';
+import { keyedItemId } from '../table-key.js';
 
 /*
  * Wave Race 64, US rev1 (ROM header NWRE, version 1). The triage-Wave-Race-64 decompilation
@@ -184,12 +185,9 @@ function riderActor(rider: Wr64Rider, mode: ModeId) {
     };
 }
 
-/* the player's rider on a course: an id past the four (a hacked save) names no rider, so the slot
- * alone is left empty and the rest of the state shows (decided 2026-12-17) */
-function riderItems(riderId: number): string[] {
-    const rider = RIDERS[riderId];
-    return rider ? [`rider_${rider.id}`] : [];
-}
+/* the player's rider on a course: an id past the four (a hacked save) is streamed raw
+ * (table-key.ts) and the rest of the state shows (decided 2026-12-17) */
+const riderItems = (riderId: number): string[] => [keyedItemId('rider', RIDERS[riderId]?.id, riderId)];
 
 /** Raw values in, a GameState out (pure: the tests drive it). */
 export function wr64State(raw: Wr64Raw, asOf: number): GameState {

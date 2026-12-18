@@ -39,12 +39,12 @@ describe("Yoshi's Story", () => {
 
     it('lists the Yoshi in a level, and sends a colour past the table (a hacked save) raw, with no Yoshi, keeping the rest', () => {
         expect(ysState(RAW, 0)?.inventory).toHaveLength(1);
-        const past = ysState({ ...RAW, currentYoshi: 99, petals: undefined }, 0);
+        const past = ysState({ ...RAW, currentYoshi: 99 }, 0);
         expect(past).not.toBeNull();
         expect(past?.phase).toBe('in_stage');
         expect(past).not.toHaveProperty('inventory');
         expect(past?.counters).toMatchObject({ yoshiColour: 99, fruit: RAW.fruitCount });
-        expect(past?.counters).not.toHaveProperty('petals');
+        /* the petals the slot would index are left unread by the poll, below, not here */
     });
 
     it("gives no state for a scene it hasn't seen", () => {
@@ -129,7 +129,7 @@ describe("Yoshi's Story: states it doesn't know", () => {
         expect(ysState({ ...RAW, clearedLevels: 0x7fffffff }, 0)?.counters).toMatchObject({ levelsCleared: 24 });
     });
 
-    /* decided 2026-12-17: a hacked save's values are shown as the game holds them (fail-loud.md) */
+    /* HACKED-01, decided 2026-12-17: a hacked save's values are shown as the game holds them (fail-loud.md) */
     it('shows a fruit count past thirty and Special Hearts past three as the game holds them', () => {
         const c = console64('NYSE.0');
         c.write(YS.scene, 1, SCENES.LEVEL);
@@ -146,6 +146,8 @@ describe("Yoshi's Story: states it doesn't know", () => {
         c.write(YS.scene, 1, SCENES.LEVEL);
         c.write(YS.currentYoshi, 4, 8);
         c.write(YS.fruitCount, 4, 4);
+        /* the word a ninth slot would be: a read of it would send 7 petals */
+        c.write(YS.petals + 8 * 4, 4, 7);
         const state = ysSource.createSession(c.memory)?.poll();
         expect(state?.phase).toBe('in_stage');
         expect(state?.counters).toMatchObject({ yoshiColour: 8, fruit: 4 });

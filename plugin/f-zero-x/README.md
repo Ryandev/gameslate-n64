@@ -67,7 +67,7 @@ panels:
 ## Vitals, Inventory, Missions & Reference
 
 - **Vitals**: Place, lap (`1/3`, omitted in Death Race), energy vs max energy, race timer, mode (GP, Practice, Time Attack, Death Race, VS), and difficulty class.
-- **Inventory**: Pilot and machine (`equipped`, including Super Falcon / Super Stingray / Super Cat). A character past the 30 pilots (a hacked save) leaves only the pilot out; the rest of the state shows.
+- **Inventory**: Pilot and machine (`equipped`, including Super Falcon / Super Stingray / Super Cat). A character past the 30 pilots (a hacked save) is streamed raw (`pilot-30`: no slot lights, and no machine, which the same value keys) and the AI is told "piloting as pilot #30"; the rest of the state shows (HACKED-02).
 - **Missions**: Jack, Queen, King, and Joker Cup missions with Novice / Standard / Expert / Master steps (`gCupNumDifficultiesCleared`).
 - **Time Attack records**: each cup course's best race time and best lap (`gCourseInfos[course].timeRecord[0]` and `.bestTime`, ms, copied from the save by `Save_LoadCourseRecord` at boot), as counters, and how many courses have one. The AI gets them written as the records screen does (`1'23"456`): the count everywhere, and the course's own record while racing it. A "Beat my record here" chip shows in Time Attack on a course with a record. Any other time is shown as the save holds it, a hacked one too. Untracked until the save has loaded (the bss reads 0 before), and while `Save_Load` is part way through copying the courses in order; a never-loaded course with loaded ones after it throws.
 - **Reference & AI**: Cups/courses and difficulty classes, live race telemetry facts, and course tips and record chips.

@@ -80,7 +80,7 @@ pinned.
 - **Place**: the level, by the game's own name and number (Staging Area (MAP01) … Hectic (MAP32)).
 - **Skill**: Be Gentle!, Bring it on!, I own Doom!, Watch me die!
 - **Status bar**: health and armor (0–200 in normal play), and the four ammo types with what can be carried (doubled by the backpack). A hacked save's values past those limits (or a carry limit the backpack doesn't explain) are shown as the game holds them (decided 2026-12-17).
-- **Inventory**: the weapons, the six keys, the three artifacts and the backpack.
+- **Inventory**: the weapons, the six keys, the three artifacts and the backpack. The weapon, key and backpack words are `player_t` booleans the game tests as C truth (`p_inter.c`'s `if (player->cards[card])` and `if (!player->backpack)`, `p_spec.c`'s door checks, `st_main.c`'s key draw), so any non-zero value is held, a hacked 2 too (HACKED-01).
 - **This level**: kills, items and secrets found, each as a percentage of the level's total so far (`totalkills`, `totalitems`, `totalsecret`: a monster or item spawned later adds to its total as it appears, as the game's own tally does). A poll is dropped when the level ends or reloads while it's read (`DrawerStatus` or `end_time` changed by the last read) or once when a count reads over its total (a load tearing the read); over its total on two polls running in one instance, it is the game's own count (a hacked save) and is shown.
 - **Reference**: the levels by number.
 - **AI**: the level, skill, status bar and keys as facts; a chip at 25 health or less, one medikit's worth, while alive, and one asking where the level's secrets are.

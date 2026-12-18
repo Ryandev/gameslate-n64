@@ -33,26 +33,27 @@ describe('Mario Kart 64', () => {
         expect(mk64State(raw, null, 0)).toMatchObject(expected);
     });
 
-    /* a key past its table leaves that one entry out (fail-loud.md, "The game's own value", decided 2026-12-17) */
+    /* HACKED-02: a key past its table is streamed raw and named by its number, the rest kept (decided 2026-12-17) */
     it.each([
-        ['a driver past the eight', { driver: 8, item: 5 }, ['item_red_shell']],
-        ['a negative driver (s8)', { driver: -1, item: 5 }, ['item_red_shell']],
-        ['an item past the table', { driver: 7, item: 16 }, ['driver_bowser']],
-        ['a negative item (s16)', { driver: 7, item: -1 }, ['driver_bowser']],
-    ])('leaves only that entry out for %s while racing', (_, change, inventory) => {
+        ['a driver past the eight', { driver: 8, item: 5 }, ['driver-8', 'item_red_shell'], ['driving as driver #8', 'holding red shell']],
+        ['a negative driver (s8)', { driver: -1, item: 5 }, ['driver--1', 'item_red_shell'], ['driving as driver #-1', 'holding red shell']],
+        ['an item past the table', { driver: 7, item: 16 }, ['driver_bowser', 'item-16'], ['driving as bowser', 'holding item #16']],
+        ['a negative item (s16)', { driver: 7, item: -1 }, ['driver_bowser', 'item--1'], ['driving as bowser', 'holding item #-1']],
+    ])('HACKED-02: shows %s raw while racing, the rest of the state kept', (_, change, inventory, facts) => {
         const state = mk64State({ ...MK64_RACING, ...change }, null, 0);
         expect(state).toMatchObject({ phase: 'in_stage', locationId: 'rainbow-road', counters: { place: 1, lap: 3 } });
         expect(state.inventory).toEqual(inventory);
+        expect(mk64Pack.describeState?.(state)).toEqual(expect.arrayContaining(facts));
         /* the menus don't read them, so junk there doesn't matter */
         expect(mk64State({ ...MK64_RACING, ...change, gameState: 1 }, null, 0)).not.toHaveProperty('inventory');
     });
 
-    it('names the held item for the AI only from an inventory that was read', () => {
+    it('names the driver and held item for the AI only from an inventory that was read', () => {
         const racing = mk64State({ ...MK64_RACING, driver: 7, item: 5 }, null, 0);
         const facts = mk64Pack.describeState?.(racing) ?? [];
-        expect(facts).toContain('holding red shell');
+        expect(facts).toEqual(expect.arrayContaining(['driving as bowser', 'holding red shell']));
         const { inventory: _, ...unread } = racing;
-        expect(mk64Pack.describeState?.(unread)).toEqual(facts.filter(f => f !== 'holding red shell'));
+        expect(mk64Pack.describeState?.(unread)).toEqual(facts.filter(f => f !== 'holding red shell' && f !== 'driving as bowser'));
     });
 
     it('lists the driver and the held item while racing, and nothing in the menus', () => {

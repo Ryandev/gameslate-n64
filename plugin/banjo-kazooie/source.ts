@@ -16,6 +16,7 @@ import {
     LAIR_ROUTES,
     lairRouteFlag,
     formFlag,
+    RAW_FORM_COUNTER,
     FORMS,
     findForm,
     JINJO_COLOURS,
@@ -205,6 +206,8 @@ export function saveCounters(raw: BkRaw): Record<string, number> {
         mumboTokensFound: countBits(raw.mumboTokens, MUMBO_TOKEN_COUNT),
         notes: NOTE_LEVELS.reduce((sum, l) => sum + noteScore(raw, l.id), 0),
         noteDoorsOpen: NOTE_DOORS.filter(d => progressBit(raw.progressFlags, d.progressFlag)).length,
+        /* the game's own test: jigsawPicture_isJigsawPictureComplete (lair/jigsawpicture.c) compares
+         * the pieces placed `==` the picture's cost, so a hacked 12 of 10 is no finished puzzle */
         puzzlesDone: PUZZLES.filter(p => puzzlePiecesPlaced(raw.progressFlags, p) === p.pieces).length,
         worldsOpen: WORLD_ENTRANCES.filter(w => progressBit(raw.progressFlags, w.progressFlag)).length,
     };
@@ -232,12 +235,16 @@ function heldCounters(raw: BkRaw): Record<string, number> {
 
 /** Banjo's form: one flag per form, the current one set. */
 function formFlags(raw: BkRaw): Record<string, boolean> {
-    /* a transformation_e past the table names no form: the form alone is left out (unknown), the
-       rest of the state kept (fail-loud.md, "The game's own value") */
+    /* a transformation_e past the table names no form: the flags are left out (unknown) and the
+       value is shown raw (formCounter), the rest of the state kept (fail-loud.md, "The game's own value") */
     const current = findForm(raw.transformation);
     if (!current) return {};
     return Object.fromEntries(FORMS.map(f => [formFlag(f.slug), f === current]));
 }
+
+/** A transformation_e past the table, raw, as `rawForm` (HACKED-02); a named form is in the flags. */
+const formCounter = (raw: BkRaw): Record<string, number> =>
+    findForm(raw.transformation) ? {} : { [RAW_FORM_COUNTER]: raw.transformation };
 
 /** The Jinjos found this visit: a counter per colour (0 or 1) and their count, from the mask. */
 function jinjoCounters(raw: BkRaw): Record<string, number> {
@@ -288,7 +295,7 @@ export function bkState(raw: BkRaw, asOf: number): GameState {
         },
         counters: {
             ...(fileChosen ? saveCounters(raw) : {}),
-            ...(playing ? heldCounters(raw) : {}),
+            ...(playing ? { ...heldCounters(raw), ...formCounter(raw) } : {}),
         },
     };
 }

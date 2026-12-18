@@ -15,3 +15,4 @@ to these games is here.
 | `skins.md` | Every game's theme, and the icons read from the player's ROM |
 | `missions.md` | What these games' missions say |
 | `design.md` | How these games' entries read under the app's design rules |
+| `hacked.md` | How a hacked game's values are shown |

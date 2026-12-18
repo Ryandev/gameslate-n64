@@ -1,4 +1,5 @@
 import { n64Theme } from '../n64-theme.js';
+import { rawKeyName } from '../table-key.js';
 import type { GamePack, GameState } from '@gameslate/sdk';
 import { PLACES, type PlaceId } from './places.js';
 import { STADIUM_REFERENCE } from './reference.js';
@@ -21,25 +22,20 @@ export function placeName(id: string): string {
     return PLACES[id];
 }
 
-export function speciesName(dex: number): string {
-    const name = SPECIES_DISPLAY[String(dex)];
-    if (!name) throw new Error(`${dex} is not a Pokémon Stadium species`);
-    return name;
-}
+/** A species by dex number; one past the 151 names (a hacked party's) by its number (HACKED-02). */
+export const speciesName = (dex: number): string => SPECIES_DISPLAY[String(dex)] ?? rawKeyName('species', dex);
 
 /** A side's Pokémon for the AI: "Player 1: Magnemite, level 30, 76/76 HP". */
 function describeSide(state: GameState, prefix: SidePrefix): string[] {
     const c = state.counters ?? {};
     if (c[`${prefix}Level`] === undefined) return [];
-    /* the source sends a side's level and HP together, or none; the species only when it has a name */
+    /* the source sends a side's four counters together, or none */
     const get = (id: string) => {
         const value = c[`${prefix}${id}`];
         if (value === undefined) throw new Error(`Pokémon Stadium: ${prefix}Level without ${prefix}${id}`);
         return value;
     };
-    const species = c[`${prefix}Species`];
-    const name = species === undefined ? 'a species the game has no name for' : speciesName(species);
-    return [`${SIDE_TITLES[prefix]}: ${name}, level ${get('Level')}, ${get('Hp')}/${get('MaxHp')} HP`];
+    return [`${SIDE_TITLES[prefix]}: ${speciesName(get('Species'))}, level ${get('Level')}, ${get('Hp')}/${get('MaxHp')} HP`];
 }
 
 export const stadiumPack: GamePack = {

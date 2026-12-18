@@ -38,7 +38,7 @@ describe("Smash 64's 1P records", () => {
         expect(recordState(undefined)).toEqual({ flags: {}, counters: {} });
     });
 
-    /* decided 2026-12-17: a hacked save's counts are shown as the game holds them */
+    /* HACKED-01, decided 2026-12-17: a hacked save's counts are shown as the game holds them */
     it.each([
         ['more targets than a stage has', withRecord(0, { complete: false, targets: 11, platforms: 0 }), { targets_mario: 11 }],
         ['more platforms than a stage has', withRecord(1, { complete: false, targets: 0, platforms: 200 }), { platforms_fox: 200 }],

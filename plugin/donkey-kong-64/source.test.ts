@@ -222,7 +222,7 @@ describe('Donkey Kong 64', () => {
         }
     });
 
-    it("shows a hacked character past enum CharacterId by its raw value, keeping the rest of the state (decided 2026-12-17)", () => {
+    it("shows a hacked character past enum CharacterId by its raw value, keeping the rest of the state (HACKED-02, decided 2026-12-17)", () => {
         const state = dk64State({ ...RAW, character: 9 }, 0);
         if (!state) throw new Error('no state');
         expect(state.counters?.kong).toBe(9);

@@ -384,7 +384,7 @@ describe('Space Station Silicon Valley', () => {
             expect(() => ssvState(raw, 0)).toThrow(message);
         });
 
-        /* decided 2026-12-17: a hacked save's values are shown as the game holds them (fail-loud.md) */
+        /* HACKED-01, decided 2026-12-17: a hacked save's values are shown as the game holds them (fail-loud.md) */
         it.each([
             ['16 cells in a visit', { ...RUNNING, visit: { tasks: 0, powerCells: 16 } }, { counters: { powerCells: 16 } }],
             ['a negative cell count', { ...RUNNING, visit: { tasks: 0, powerCells: -1 } }, { counters: { powerCells: -1 } }],

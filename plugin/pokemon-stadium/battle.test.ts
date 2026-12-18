@@ -170,7 +170,7 @@ describe("Pokémon Stadium's battles", () => {
         expect(() => poll(c)).toThrow(/0x80400000 isn't a party member/);
     });
 
-    /* a hacked party is shown as the game holds it (fail-loud.md, "The game's own value", decided 2026-12-17) */
+    /* a hacked party is shown as the game holds it (fail-loud.md, "The game's own value", HACKED-01, decided 2026-12-17) */
     it.each([
         ['level 0', { ...MAGNEMITE, level: 0 }, { p1Level: 0 }],
         ['level 101', { ...MAGNEMITE, level: 101 }, { p1Level: 101 }],
@@ -183,15 +183,12 @@ describe("Pokémon Stadium's battles", () => {
         expect(state?.counters).toMatchObject({ ...counters, p1Species: 81, p2Species: 10 });
     });
 
-    it.each([0, 152])('leaves only the species out past the 151 names: %i', species => {
+    it.each([0, 152])('HACKED-02: shows a species past the 151 names raw: %i', species => {
         const state = poll(inBattle(C.STATE_GYM_LEADER_CASTLE, [{ ...MAGNEMITE, species }, CATERPIE]));
         expect(state?.phase).toBe('in_stage');
-        expect(state?.counters).not.toHaveProperty('p1Species');
-        expect(state?.counters).toMatchObject({ p1Hp: 76, p1MaxHp: 76, p1Level: 30, p2Species: 10 });
-        /* the AI still hears the side's level and HP */
-        expect(state && stadiumPack.describeState?.(state)).toContain(
-            'Player 1: a species the game has no name for, level 30, 76/76 HP',
-        );
+        expect(state?.counters).toMatchObject({ p1Species: species, p1Hp: 76, p1MaxHp: 76, p1Level: 30, p2Species: 10 });
+        /* the AI hears it by its number, with the side's level and HP */
+        expect(state && stadiumPack.describeState?.(state)).toContain(`Player 1: species #${species}, level 30, 76/76 HP`);
     });
 
     it('reads a fainted Pokémon (0 HP) and the limits themselves', () => {
@@ -207,7 +204,7 @@ describe("Pokémon Stadium's battles", () => {
     it('names the species by dex number, and every species the counter can hold', () => {
         expect(SPECIES_NAMES).toHaveLength(151);
         expect([1, 10, 50, 81, 151].map(speciesName)).toEqual(['Bulbasaur', 'Caterpie', 'Diglett', 'Magnemite', 'Mew']);
-        expect(() => speciesName(152)).toThrow(/not a Pokémon Stadium species/);
+        expect(speciesName(152)).toBe('species #152');
     });
 
     it("tells the AI each side's Pokémon", () => {

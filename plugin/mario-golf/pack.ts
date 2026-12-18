@@ -1,7 +1,8 @@
 import { n64Theme } from '../n64-theme.js';
+import { rawKeyName } from '../table-key.js';
 import type { GamePack, GameState } from '@gameslate/sdk';
 import { CONSTANTS as C } from './addresses.js';
-import { CLUBS, COURSES, GAME_ID, GOLFERS, holeStrokesId, LIES, MODES } from './data.js';
+import { CLUBS, COURSES, GAME_ID, GOLFERS, holeStrokesId, LIES, MODES, RAW_HOLE_INDEX } from './data.js';
 
 /*
  * What Mario Golf means to GameSlate: the course, the hole, its par and wind, the golfer on the tee,
@@ -59,11 +60,14 @@ function nameOf(names: ReadonlyMap<number, string>, value: number, what: string)
     return name;
 }
 
+/* a ClubType past those the decomp names (a hacked bag's) is named by its number (HACKED-02) */
+const clubName = (club: number): string => CLUBS.get(club)?.toLowerCase() ?? rawKeyName('club', club);
+
 /* the shot's lie and club (the club once the shot is set up), and the hole's wind */
 function describeShot(counters: Record<string, number>): string {
     const { lie, club, wind } = counters;
     if (lie === undefined || wind === undefined) throw new Error('a Mario Golf round has its lie and wind');
-    const withClub = club === undefined ? '' : `, ${nameOf(CLUBS, club, 'club').toLowerCase()} in hand`;
+    const withClub = club === undefined ? '' : `, ${clubName(club)} in hand`;
     return `the ball lies: ${nameOf(LIES, lie, 'lie').toLowerCase()}${withClub}; wind ${wind} m`;
 }
 
@@ -83,8 +87,10 @@ function describeRound(state: GameState): string[] {
     const counters = state.counters ?? {};
     const { hole, par, strokes, players } = counters;
     if (strokes === undefined || players === undefined) throw new Error('a Mario Golf round has its strokes and players');
-    /* the driving range has no hole, so no hole or par (source.ts) */
-    const where = hole === undefined || par === undefined ? '' : `, hole ${hole}, par ${par}`;
+    /* the driving range has no hole, so no hole or par; a holeIndex past the tables is told raw (source.ts) */
+    const rawHole = counters[RAW_HOLE_INDEX];
+    const where =
+        hole !== undefined && par !== undefined ? `, hole ${hole}, par ${par}` : rawHole !== undefined ? `, on a hole past the course's tables (holeIndex ${rawHole})` : '';
     return [
         `playing ${courseName(state.locationId)} (${variantLabel(state.variant)})${where}`,
         `${golferName(state)}${state.flags?.cpuTurn ? ' (computer)' : ''} has taken ${strokes} stroke${strokes === 1 ? '' : 's'} on this hole`,
