@@ -2,7 +2,7 @@ import { n64Theme } from '../n64-theme.js';
 import { rawKeyName } from '../table-key.js';
 import type { GamePack } from '@gameslate/sdk';
 import { CONSTANTS as C } from './addresses.js';
-import { GAME_ID, PLAYERS, STORY_CHARACTERS, STORY_RANK_COUNTERS, UNLETTERED } from './source.js';
+import { GAME_ID, PLAYERS, STORY_CHARACTERS, STORY_RANK_COUNTERS } from './source.js';
 import { BOARDS, CHARACTERS, ITEMS, MINIGAME_NAMES, PARTNERS } from './data.js';
 import { findDuelMapName } from './duel-maps.js';
 
@@ -18,7 +18,7 @@ const DUELLISTS = [1, 2] as const;
 const PARTNER_SLOTS = ['Front', 'Back'] as const;
 const partnerCounterIds = (p: number) =>
     PARTNER_SLOTS.flatMap(s => [`p${p}${s}Partner`, `p${p}${s}PartnerHp`, `p${p}${s}PartnerPower`, `p${p}${s}PartnerCost`]);
-const RANK_LABELS: Readonly<Record<(typeof STORY_RANK_COUNTERS)[number], string>> = { S: 'S', A: 'A', BelowA: 'below A' };
+const RANK_LABELS: Readonly<Record<(typeof STORY_RANK_COUNTERS)[number], string>> = { S: 'S', A: 'A', BelowA: 'below A', Unlettered: 'with no letter' };
 /* Story Mode's difficulty, enum CPU_DIFFICULTY: the strength it gives the CPU opponents, in our words */
 const DIFFICULTIES: Readonly<Record<string, string>> = {
     [C.CPU_EASY]: 'Easy',
@@ -30,8 +30,6 @@ const STORY_RECORDS = Array.from({ length: STORY_CHARACTERS }, (_, chr) => chr);
 const recordName = (chr: number) => `${CHARACTERS[String(chr)] ?? `Character ${chr}`}'s kept story`;
 const rankList = (c: Readonly<Record<string, number>>, prefix: string) => [
     ...STORY_RANK_COUNTERS.flatMap(r => (c[`${prefix}${r}`] ? [`${c[`${prefix}${r}`]} ${RANK_LABELS[r]}`] : [])),
-    /* a cleared stage whose rank is no letter (a hacked save's), sent only when there is one */
-    ...(c[`${prefix}${UNLETTERED}`] ? [`${c[`${prefix}${UNLETTERED}`]} with no letter`] : []),
 ];
 /* a difficulty or character past the labels (a hacked save's) is named by its number (HACKED-02) */
 const difficultyName = (d: number): string => DIFFICULTIES[String(d)] ?? rawKeyName('difficulty', d);

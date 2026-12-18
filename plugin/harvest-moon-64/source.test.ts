@@ -212,6 +212,8 @@ describe('Harvest Moon 64', () => {
 
     it('refuses to describe an item the catalogue does not have', () => {
         expect(() => hm64Pack.describeState?.({ ...hm64State(RAW, 0), inventory: ['item-moon-stone'] })).toThrow('unknown item "item-moon-stone"');
+        /* one of no kind would drop out of every kind's list: it is named, so refused, first */
+        expect(() => hm64Pack.describeState?.({ ...hm64State(RAW, 0), inventory: ['mystery'] })).toThrow('unknown item "mystery"');
     });
 
     it('names each slot kind from its own table', () => {

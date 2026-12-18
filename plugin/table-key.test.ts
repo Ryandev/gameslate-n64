@@ -21,6 +21,14 @@ describe('a value keyed into a table (table-key.ts)', () => {
         expect(findHeldName(inventory, 'item')).toBe(name);
     });
 
+    it.each([
+        ['no number', 'item-'],
+        ['more than a number', 'item-1x'],
+        ['a number written another way', 'item-01'],
+    ])('refuses a raw id of the kind with %s, rather than tell the AI it holds none', (_, id) => {
+        expect(() => findHeldName([id], 'item')).toThrow(`inventory id ${id} is no item and no raw value`);
+    });
+
     it('names a raw value as "<kind> #<value>"', () => {
         expect(rawKeyName('species', 152)).toBe('species #152');
     });

@@ -13,6 +13,9 @@ export const GAME_ID = 'mario-golf';
 export const holeStrokesId = (hole: number): string => `hole${hole}Strokes`;
 /** the counter holding a holeIndex past the game's tables (a hacked save's), raw: the AI is told it */
 export const RAW_HOLE_INDEX = 'rawHoleIndex';
+/** the counters holding a bag slot (CurrentShot.clubSlot) or club index (Player.clubs) past the game's tables, raw */
+export const RAW_CLUB_SLOT = 'rawClubSlot';
+export const RAW_CLUB_INDEX = 'rawClubIndex';
 
 /** GameState.courseIndex, from 0: the six main courses, the mini-golf rounds, the driving range */
 export const COURSES = [

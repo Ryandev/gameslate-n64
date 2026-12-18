@@ -252,6 +252,14 @@ describe('Bomberman Hero', () => {
         expect(bhSource.createSession(fading.memory)?.poll()?.phase).toBe('loading');
     });
 
+    it('HACKED-01: polls a bar of 0 with the HUD set as play, reading the map, the bar as held', () => {
+        const c = frame15000();
+        c.write(A.healthMax, 1, 0);
+        const state = bhSource.createSession(c.memory)?.poll();
+        expect([state?.phase, state?.locationId]).toEqual(['in_stage', 'map-06']);
+        expect(state?.counters).toMatchObject({ healthMax: 0, bombs: 4 });
+    });
+
     it('reads the score signed, as the game keeps it (s16), and shows a negative one as read', () => {
         const c = frame15000();
         c.write(A.scoreTenths, 2, 0xffff);

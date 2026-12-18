@@ -2,7 +2,7 @@
 import type { Bytes, GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
-import { COURSES, courseRecordIndex, GAME_ID, GOLFERS, holeStrokesId, LIES, MODES, RAW_HOLE_INDEX } from './data.js';
+import { COURSES, courseRecordIndex, GAME_ID, GOLFERS, holeStrokesId, LIES, MODES, RAW_CLUB_INDEX, RAW_CLUB_SLOT, RAW_HOLE_INDEX } from './data.js';
 import type { Vec3 } from './hole.js';
 import { worldOf } from './map.js';
 
@@ -101,6 +101,8 @@ export interface MgCourseHole {
  * fields the hole decides (its par, the card, the cup, the map's room) are then left out (HACKED-02).
  */
 export type MgHole = MgCourseHole | { kind: 'driving-range' } | { kind: 'off-table'; holeIndex: number };
+/** a bag slot (CurrentShot.clubSlot) or club index (Player.clubs) past the game's tables, as held */
+export type MgClubOffTable = { key: 'slot' | 'index'; value: number };
 
 /** The round in play, read only once the scene says one is. */
 export interface MgRound {
@@ -111,8 +113,8 @@ export interface MgRound {
     /** g_HoleSetup.conditions.windSpeed, fixed point */
     windSpeed: number;
     /** the ClubType of the club the shot is set up with, as held (past the types the decomp names
-     * too); null until the shot is the golfer's, or when its bag slot or club is past the game's tables */
-    club: number | null;
+     * too), or the bag slot or club index that is past the game's tables, raw; null until the shot is the golfer's */
+    club: number | MgClubOffTable | null;
     playerCount: number;
     currentPlayer: number;
     /** g_Players[0 .. playerCount) */
@@ -249,6 +251,13 @@ function holeCounters(hole: MgHole): Record<string, number> {
     }
 }
 
+/* the shot's club type, or the bag slot or club index past the tables, raw (HACKED-02) */
+function clubCounters(club: MgRound['club']): Record<string, number> {
+    if (club === null) return {};
+    if (typeof club === 'number') return { club };
+    return { [club.key === 'slot' ? RAW_CLUB_SLOT : RAW_CLUB_INDEX]: club.value };
+}
+
 /* the round in play: its course, hole, par and the golfer whose turn it is */
 function roundState(gameMode: number, round: MgRound, asOf: number): GameState {
     const variant = MODE_VARIANT.get(gameMode);
@@ -269,7 +278,7 @@ function roundState(gameMode: number, round: MgRound, asOf: number): GameState {
             players: round.playerCount,
             wind: windMeters(round.windSpeed),
             lie: lieOf(golfer.lie),
-            ...(round.club !== null ? { club: round.club } : {}),
+            ...clubCounters(round.club),
             ...(SCORE_CARD_MODES.has(gameMode) ? scoreCard(round, golfer) : {}),
         },
     };
@@ -345,6 +354,8 @@ function readShot(memory: GameMemory): MgShot | null {
 
 /* a table key past its table: that one field is left out and the rest of the state kept (fail-loud.md, "The game's own value") */
 type OffTable = 'off-table';
+/* include/shot/club.h's NO_CLUB: an empty bag slot, which the club selection steps over */
+const NO_CLUB = -1;
 
 /*
  * The cup's slot. ChooseHoleConditions copies the chosen slot to cupPosition, steps past it (wrapping
@@ -357,12 +368,14 @@ function readCupSlot(memory: GameMemory): number | OffTable | null {
     return (next + C.CUP_POSITION_COUNT - 1) % C.CUP_POSITION_COUNT;
 }
 
-/* the type of the club in the golfer's bag slot, as GetSelectedClub finds it: Player.clubs into g_Clubs */
-function readClubType(memory: GameMemory, player: number, slot: number): number | OffTable | null {
-    if (slot < 0 || slot >= C.CLUB_SLOT_COUNT) return 'off-table';
+/* the type of the club in the golfer's bag slot, as GetSelectedClub finds it: Player.clubs into g_Clubs.
+ * A slot or club index past those tables (a hacked game's) is held raw in place of the type (HACKED-02) */
+function readClubType(memory: GameMemory, player: number, slot: number): number | MgClubOffTable | 'no-club' | null {
+    if (slot < 0 || slot >= C.CLUB_SLOT_COUNT) return { key: 'slot', value: slot };
     const club = memory.read(BigInt(S.g_Players + player * SIZES.Player + O['Player.clubs'] + slot * SIZES.ClubIndex16), SIZES.ClubIndex16)?.readInt16BE(0);
     if (club === undefined) return null;
-    if (club < 0 || club >= C.CLUB_COUNT) return 'off-table';
+    if (club === NO_CLUB) return 'no-club';
+    if (club < 0 || club >= C.CLUB_COUNT) return { key: 'index', value: club };
     const type = memory.read(BigInt(S.g_Clubs + club * SIZES.Club + O['Club.type']), 2)?.readInt16BE(0);
     if (type === undefined) return null;
     /* a ClubType past those the decomp names (a hacked bag's) is held raw (HACKED-02) */
@@ -398,9 +411,9 @@ function readRound(memory: GameMemory, g: Bytes, gameMode: number): MgRound | nu
     if (currentPlayer < 0 || currentPlayer >= playerCount) throw new Error(`Mario Golf's turn is player ${currentPlayer} of ${playerCount}`);
     /* the club is the golfer's once their shot is set up, as the heading is */
     const aiming = shot.player === currentPlayer;
-    const clubType = aiming ? readClubType(memory, currentPlayer, shot.clubSlot) : null;
-    if (aiming && clubType === null) return null;
-    const club = typeof clubType === 'number' ? clubType : null;
+    const clubRead = aiming ? readClubType(memory, currentPlayer, shot.clubSlot) : null;
+    if (aiming && clubRead === null) return null;
+    const club = clubRead === 'no-club' ? null : clubRead;
     const holes = roundHolesOf(word('holeSelection'));
     const round = { courseIndex, playerCount, currentPlayer, players, shot, windSpeed, club, firstHole: holes.first };
     if (courseIndex >= C.DRIVING_RANGE_COURSE_INDEX) return { ...round, hole: { kind: 'driving-range' } };

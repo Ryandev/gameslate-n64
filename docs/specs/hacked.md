@@ -10,8 +10,10 @@ rooms, just show it." (`fail-loud.md`, "The game's own value"; review notes in i
   range check on it blanks the state. _(the maintainer, 2026-12-17)_
 - **HACKED-02** A value the game uses as a key into one of its tables (a driver, a rider, a
   species, an item code, a difficulty, a form), past that table, is shown raw for that field alone,
-  named by its number ("driver #8") where a name would go, and the rest of the state is kept.
+  named by its number ("driver #8") where a name would go (in the panel when one of its fields
+  holds the key, and always to the AI), and the rest of the state is kept.
   _(the maintainer, 2026-12-17; issue #1's review: ten packs dropped the field instead)_
 - **HACKED-03** Mario Party 3's Story Mode rank tallies add up to the stages cleared: a cleared
-  stage whose rank is no letter (a hacked save's) is tallied apart, not dropped. _(issue #1's
+  stage whose rank is no letter (a hacked save's), and each stage a count past the rank tables
+  holds, is tallied apart, not dropped. _(issue #1's
   review, 2026-12-17)_

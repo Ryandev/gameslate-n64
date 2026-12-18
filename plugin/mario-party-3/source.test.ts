@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mp3Source, mp3State, overlayKind, type Mp3Raw, type Mp3Story } from './source.js';
+import { STORY_RANK_COUNTERS, mp3Source, mp3State, overlayKind, type Mp3Raw, type Mp3Story } from './source.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { mp3Pack } from './pack.js';
 import { OVERLAYS } from './data.js';
@@ -266,6 +266,7 @@ describe('Mario Party 3', () => {
             storyRanksS: 7,
             storyRanksA: 6,
             storyRanksBelowA: 0,
+            storyRanksUnlettered: 0,
             storyRecords: 0,
         });
     });
@@ -308,7 +309,9 @@ describe('Mario Party 3', () => {
         ['a rank past S', { stageRanks: [5, ...STORY.stageRanks.slice(1)] }, { storyStages: 13, storyRanksS: 7, storyRanksA: 5, storyRanksUnlettered: 1 }, 'Story Mode as Luigi on Very hard: 13 of 13 stages cleared, ranked 7 S, 5 A, 1 with no letter'],
         ['rank 0 on a cleared stage', { stageRanks: [0, ...STORY.stageRanks.slice(1)] }, { storyStages: 13, storyRanksA: 5, storyRanksUnlettered: 1 }, 'Story Mode as Luigi on Very hard: 13 of 13 stages cleared, ranked 7 S, 5 A, 1 with no letter'],
         ['a difficulty past the four', { difficulty: 4 }, { storyCharacter: 1, storyStages: 13, storyDifficulty: 4 }, 'Story Mode as Luigi on difficulty #4: 13 of 13 stages cleared, ranked 7 S, 6 A'],
-        ['stages cleared past the tables', { stagesCleared: 14 }, { storyCharacter: 1, storyDifficulty: 3, storyStages: 14, storyRanksS: 7, storyRanksA: 6 }, 'Story Mode as Luigi on Very hard: 14 of 13 stages cleared, ranked 7 S, 6 A'],
+        ['stages cleared one past the stage tables', { stagesCleared: 13 }, { storyStages: 13, storyRanksS: 7, storyRanksA: 6, storyRanksUnlettered: 0 }, 'Story Mode as Luigi on Very hard: 13 of 13 stages cleared, ranked 7 S, 6 A'],
+        ['stages cleared past the tables', { stagesCleared: 14 }, { storyCharacter: 1, storyDifficulty: 3, storyStages: 14, storyRanksS: 7, storyRanksA: 6, storyRanksUnlettered: 1 }, 'Story Mode as Luigi on Very hard: 14 of 13 stages cleared, ranked 7 S, 6 A, 1 with no letter'],
+        ['stages cleared past the tables, the final unranked', { stagesCleared: 14, finalRank: 0 }, { storyStages: 14, storyRanksUnlettered: 2 }, 'Story Mode as Luigi on Very hard: 14 of 13 stages cleared, ranked 6 S, 6 A, 2 with no letter'],
     ])('HACKED-02: shows Story Mode with %s', (_, change, counters, line) => {
         const state = mp3State({ ...STORY_RAW, overlay: ovl('modesel'), story: { ...STORY, ...change } }, 0);
         expect(state.phase).toBe('menu');
@@ -316,13 +319,19 @@ describe('Mario Party 3', () => {
         expect(mp3Pack.describeState?.(state)?.[0]).toBe(line);
     });
 
-    it('HACKED-03: tallies every cleared stage once, so the ranks add up to the stages cleared', () => {
+    it.each([
+        ['ranks no letter covers', 12, 4, { storyRanksUnlettered: 3, storyRanksBelowA: 2 }],
+        ['a count past the tables', 200, 4, { storyStages: 200, storyRanksUnlettered: 190 }],
+        ['a count past the tables, the final unranked', 200, 0, { storyStages: 200, storyRanksUnlettered: 191 }],
+    ])('HACKED-03: tallies every cleared stage once, so the ranks add up to the stages cleared (%s)', (_, stagesCleared, finalRank, expected) => {
         const ranks = [5, 0, 1, 2, 3, 4, 4, 3, 9, 4, 3, 4];
-        const state = mp3State({ ...STORY_RAW, overlay: ovl('modesel'), story: { ...STORY, stageRanks: ranks } }, 0);
+        const state = mp3State({ ...STORY_RAW, overlay: ovl('modesel'), story: { ...STORY, stagesCleared, finalRank, stageRanks: ranks } }, 0);
         const c = state.counters ?? {};
-        const tallied = ['S', 'A', 'BelowA', 'Unlettered'].reduce((sum, r) => sum + (c[`storyRanks${r}`] ?? 0), 0);
+        const tallied = STORY_RANK_COUNTERS.reduce((sum, r) => sum + (c[`storyRanks${r}`] ?? 0), 0);
         expect(tallied).toBe(c.storyStages);
-        expect(c).toMatchObject({ storyRanksUnlettered: 3, storyRanksBelowA: 2 });
+        expect(c).toMatchObject(expected);
+        const story = mp3Pack.catalogue.inventoryLayouts.find(l => l.id === 'story');
+        expect(story?.kind === 'counters' ? story.counters : []).toContain('storyRanksUnlettered');
     });
 
     it('leaves Story progress out on a board when the stages cleared are past the tables', () => {
@@ -363,7 +372,7 @@ describe('Mario Party 3', () => {
 
     it("shows each character's kept story on the menus, and none for a character without one", () => {
         const counters = mp3State({ ...RAW, overlay: ovl('msetup'), story: { ...STORY, records: withLuigi(LUIGI_RECORD) } }, 0).counters;
-        expect(counters).toEqual({ storyRecords: 1, storyRecord1Difficulty: 2, storyRecord1RanksS: 12, storyRecord1RanksA: 1, storyRecord1RanksBelowA: 0 });
+        expect(counters).toEqual({ storyRecords: 1, storyRecord1Difficulty: 2, storyRecord1RanksS: 12, storyRecord1RanksA: 1, storyRecord1RanksBelowA: 0, storyRecord1RanksUnlettered: 0 });
         /* and on Story's own screens, between stages */
         expect(mp3State({ ...STORY_RAW, overlay: ovl('storyresult'), story: { ...STORY, records: withLuigi(LUIGI_RECORD) } }, 0).counters).toMatchObject({ storyRecords: 1, storyRecord1RanksS: 12 });
         expect(mp3State({ ...RAW, story: { ...STORY, records: withLuigi(LUIGI_RECORD) } }, 0).counters).not.toHaveProperty('storyRecord1Difficulty');
@@ -490,6 +499,7 @@ describe('Mario Party 3', () => {
             storyRecord5RanksS: 9,
             storyRecord5RanksA: 0,
             storyRecord5RanksBelowA: 4,
+            storyRecord5RanksUnlettered: 0,
         });
     });
 });

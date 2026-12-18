@@ -63,9 +63,8 @@ const STAGE_KIND_DUEL = 1;
  */
 const RANK_A = 3;
 const RANK_S = 4;
-export const STORY_RANK_COUNTERS = ['S', 'A', 'BelowA'] as const;
-/* the tally of cleared stages whose rank is none of the letters (HACKED-03) */
-export const UNLETTERED = 'Unlettered';
+/* Unlettered tallies the cleared stages whose rank is none of the letters (a hacked save's, HACKED-03) */
+export const STORY_RANK_COUNTERS = ['S', 'A', 'BelowA', 'Unlettered'] as const;
 /*
  * GW_STORY.unk2 (DIF): msetup copies it into each CPU opponent's GW_PLAYER.cpu_difficulty, enum
  * CPU_DIFFICULTY (CPU_EASY .. CPU_VERY_HARD), and the mode select shows one of four labels for it
@@ -421,13 +420,13 @@ function storyShown(raw: Mp3Raw, story: Mp3Story, kind: OverlayKind): boolean {
     return STORY_STAGE_MAPS[stage] === raw.board && (raw.playMode & (PLAY_MODE_BOARD | PLAY_MODE_DUEL)) === playBit;
 }
 
-/** S, A and below-A tallies of the ranks given, each from zero. A rank that is none of the letters
- * (0 or past S on a cleared stage, a hacked save's) is tallied as Unlettered, sent only when there
- * is one, so the tallies still add up to the stages cleared (HACKED-03) */
+/** S, A, below-A and unlettered tallies of the ranks given, each from zero. A rank that is none of
+ * the letters (0 or past S on a cleared stage, a hacked save's) is tallied as Unlettered, so the
+ * tallies still add up to the stages cleared (HACKED-03) */
 function rankTally(ranks: readonly number[], prefix: string): Record<string, number> {
-    const counters: Record<string, number> = { [`${prefix}S`]: 0, [`${prefix}A`]: 0, [`${prefix}BelowA`]: 0 };
+    const counters: Record<string, number> = Object.fromEntries(STORY_RANK_COUNTERS.map(r => [`${prefix}${r}`, 0]));
     for (const rank of ranks) {
-        const letter = rank < 1 || rank > RANK_S ? UNLETTERED : rank === RANK_S ? 'S' : rank === RANK_A ? 'A' : 'BelowA';
+        const letter = rank < 1 || rank > RANK_S ? 'Unlettered' : rank === RANK_S ? 'S' : rank === RANK_A ? 'A' : 'BelowA';
         const id = `${prefix}${letter}`;
         counters[id] = (counters[id] ?? 0) + 1;
     }
@@ -455,14 +454,15 @@ function storyCounters(story: Mp3Story): Record<string, number> {
     if (story.stageRanks.length !== STORY_STAGES) throw new Error(`Mario Party 3 Story Mode stage ranks must be ${STORY_STAGES}, read ${story.stageRanks.length}`);
     /* only the stages cleared so far count, so an earlier story's bytes past them can't. A count past
      * the stage tables (a hacked save's) is shown as held, with the ranks of every stage it holds */
-    const pastTables = story.stagesCleared > STORY_STAGES;
     const finalCleared = story.stagesCleared >= STORY_STAGES && story.finalRank !== 0;
-    const ranks = [...story.stageRanks.slice(0, story.stagesCleared), ...(finalCleared ? [story.finalRank] : [])];
+    const ranked = [...story.stageRanks.slice(0, story.stagesCleared), ...(finalCleared ? [story.finalRank] : [])];
+    /* stages the count holds past the rank tables have no rank byte: each is a stage with no letter */
+    const ranks = [...ranked, ...Array<number>(Math.max(0, story.stagesCleared - ranked.length)).fill(0)];
     return {
         /* the character and difficulty are keys into labels: one past them (a hacked save's) is sent as held, the panel showing its number */
         storyCharacter: story.character,
         storyDifficulty: story.difficulty,
-        storyStages: pastTables ? story.stagesCleared : ranks.length,
+        storyStages: ranks.length,
         ...rankTally(ranks, 'storyRanks'),
         storyStagesTotal: STORY_STAGES + 1,
     };

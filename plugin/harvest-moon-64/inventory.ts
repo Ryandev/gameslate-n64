@@ -1,5 +1,6 @@
 import type { CatalogueItem } from '@gameslate/sdk';
 import { HM64_HELD_ITEMS, HM64_KEY_ITEMS, HM64_TOOLS } from './items.js';
+import { rawKeyName } from '../table-key.js';
 
 /*
  * What Pete owns, from gPlayer's slots (player.c): tools in the rucksack (toolSlots) or the house's
@@ -49,20 +50,25 @@ export function getHm64Item(id: string): CatalogueItem {
 /*
  * A code items.h doesn't name (a hacked save) is the game's own value: it streams raw, as
  * `<kind>-code-<code>`, which no catalogue item is, and the AI is told "<kind> #<code>" (decided
- * 2026-12-17, fail-loud.md's "The game's own value"; HACKED-02).
+ * 2026-12-17, fail-loud.md's "The game's own value"; HACKED-02). Not table-key.ts's `<kind>-<n>`:
+ * this pack's named items are already `<kind>-<slug>`, so `-code-` keeps a raw code apart from them.
  */
 const rawCodeId = (kind: Hm64ItemKind, code: number) => `${kind}-code-${code}`;
-const RAW_CODE = /^(tool|key|item)-code-(\d+)$/;
+const KINDS: readonly Hm64ItemKind[] = ['tool', 'key', 'item'];
 
 /** What an inventory id is called: its item's label, or "<kind> #<code>" for a raw code; any other id throws. */
 function ownedName(id: string): string {
-    const raw = RAW_CODE.exec(id);
-    return raw ? `${raw[1]} #${raw[2]}` : getHm64Item(id).label;
+    for (const kind of KINDS) {
+        const code = id.startsWith(`${kind}-code-`) ? Number(id.slice(`${kind}-code-`.length)) : NaN;
+        if (Number.isInteger(code) && id === rawCodeId(kind, code)) return rawKeyName(kind, code);
+    }
+    return getHm64Item(id).label;
 }
 
-/** The names of the owned items of one kind, in inventory order. */
+/** The names of the owned items of one kind, in inventory order. Every id is named first, so one that
+ * is no item and no raw code throws rather than drop out of its kind. */
 export const ownedNamesOf = (kind: Hm64ItemKind, inventory: readonly string[]) =>
-    inventory.filter(id => id.startsWith(`${kind}-`)).map(ownedName);
+    inventory.map(id => ({ id, name: ownedName(id) })).flatMap(({ id, name }) => (id.startsWith(`${kind}-`) ? [name] : []));
 
 /** The ids a kind's slots hold, each once, in slot order; a code items.h doesn't name streams raw. */
 export function ownedOf(kind: Hm64ItemKind, slots: readonly number[]): string[] {

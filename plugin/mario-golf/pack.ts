@@ -2,7 +2,7 @@ import { n64Theme } from '../n64-theme.js';
 import { rawKeyName } from '../table-key.js';
 import type { GamePack, GameState } from '@gameslate/sdk';
 import { CONSTANTS as C } from './addresses.js';
-import { CLUBS, COURSES, GAME_ID, GOLFERS, holeStrokesId, LIES, MODES, RAW_HOLE_INDEX } from './data.js';
+import { CLUBS, COURSES, GAME_ID, GOLFERS, holeStrokesId, LIES, MODES, RAW_CLUB_INDEX, RAW_CLUB_SLOT, RAW_HOLE_INDEX } from './data.js';
 
 /*
  * What Mario Golf means to GameSlate: the course, the hole, its par and wind, the golfer on the tee,
@@ -67,7 +67,11 @@ const clubName = (club: number): string => CLUBS.get(club)?.toLowerCase() ?? raw
 function describeShot(counters: Record<string, number>): string {
     const { lie, club, wind } = counters;
     if (lie === undefined || wind === undefined) throw new Error('a Mario Golf round has its lie and wind');
-    const withClub = club === undefined ? '' : `, ${clubName(club)} in hand`;
+    /* a bag slot or club index past the tables (a hacked game's) names the club by that key (HACKED-02) */
+    const slot = counters[RAW_CLUB_SLOT];
+    const index = counters[RAW_CLUB_INDEX];
+    const held = club !== undefined ? clubName(club) : slot !== undefined ? rawKeyName('club slot', slot) : index !== undefined ? rawKeyName('club index', index) : undefined;
+    const withClub = held === undefined ? '' : `, ${held} in hand`;
     return `the ball lies: ${nameOf(LIES, lie, 'lie').toLowerCase()}${withClub}; wind ${wind} m`;
 }
 
@@ -120,6 +124,8 @@ export const mgPack: GamePack = {
             { id: 'wind', label: 'Wind (m)' },
             { id: 'lie', label: 'Lie', display: displayOf(LIES) },
             { id: 'club', label: 'Club', display: displayOf(CLUBS) },
+            { id: RAW_CLUB_SLOT, label: 'Club slot' },
+            { id: RAW_CLUB_INDEX, label: 'Club index' },
             { id: 'roundStrokes', label: 'Total strokes' },
             { id: 'roundToPar', label: 'To par' },
             ...HOLE_NUMBERS.map(h => ({ id: holeStrokesId(h), label: `Hole ${h}` })),
@@ -127,7 +133,7 @@ export const mgPack: GamePack = {
         flagSets: [],
         inventoryLayouts: [
             { kind: 'counters', id: 'hole', title: 'This hole', counters: ['hole', 'par', 'strokes', 'wind'] },
-            { kind: 'counters', id: 'shot', title: 'This shot', counters: ['lie', 'club'], hideMissing: true },
+            { kind: 'counters', id: 'shot', title: 'This shot', counters: ['lie', 'club', RAW_CLUB_SLOT, RAW_CLUB_INDEX], hideMissing: true },
             {
                 kind: 'counters',
                 id: 'card',

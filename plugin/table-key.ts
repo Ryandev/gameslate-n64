@@ -12,6 +12,14 @@
 export const keyedItemId = (kind: string, entryId: string | undefined, value: number): string =>
     entryId === undefined ? `${kind}-${value}` : `${kind}_${entryId}`;
 
+/** The raw value of an id `keyedItemId` built past its table, or `undefined` for any other id
+ * (one that only reads back to the same id counts, so `driver-` or `driver-1x` is none). */
+export function rawValueOf(id: string, kind: string): number | undefined {
+    if (!id.startsWith(`${kind}-`)) return undefined;
+    const value = Number(id.slice(kind.length + 1));
+    return Number.isInteger(value) && keyedItemId(kind, undefined, value) === id ? value : undefined;
+}
+
 /** A value's name past its table: "<kind> #<value>". */
 export const rawKeyName = (kind: string, value: number): string => `${kind} #${value}`;
 
@@ -22,10 +30,10 @@ export const rawKeyName = (kind: string, value: number): string => `${kind} #${v
 export function findHeldName(inventory: readonly string[] | undefined, kind: string): string | undefined {
     for (const id of inventory ?? []) {
         if (id.startsWith(`${kind}_`)) return id.slice(kind.length + 1).replaceAll('_', ' ');
-        if (id.startsWith(`${kind}-`)) {
-            const value = Number(id.slice(kind.length + 1));
-            if (Number.isInteger(value)) return rawKeyName(kind, value);
-        }
+        if (!id.startsWith(`${kind}-`)) continue;
+        const value = rawValueOf(id, kind);
+        if (value === undefined) throw new Error(`inventory id ${id} is no ${kind} and no raw value`);
+        return rawKeyName(kind, value);
     }
     return undefined;
 }

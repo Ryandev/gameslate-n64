@@ -255,7 +255,7 @@ describe('Mario Golf', () => {
     it('shows the score card, the shot and the wind in the panels', () => {
         const layouts = new Map(mgPack.catalogue.inventoryLayouts.map(l => [l.id, l]));
         expect(layouts.get('hole')).toMatchObject({ kind: 'counters', counters: ['hole', 'par', 'strokes', 'wind'] });
-        expect(layouts.get('shot')).toMatchObject({ kind: 'counters', title: 'This shot', counters: ['lie', 'club'], hideMissing: true });
+        expect(layouts.get('shot')).toMatchObject({ kind: 'counters', title: 'This shot', counters: ['lie', 'club', 'rawClubSlot', 'rawClubIndex'], hideMissing: true });
         expect(layouts.get('card')).toMatchObject({ kind: 'counters', title: 'Score card', hideMissing: true });
         const counters = new Map(mgPack.catalogue.counters.map(c => [c.id, c]));
         expect(counters.get('hole17Strokes')?.label).toBe('Hole 17');
@@ -446,11 +446,27 @@ describe("Mario Golf's console", () => {
         });
     });
 
-    /* a table key past its table: that field alone is left out (fail-loud.md, "The game's own value") */
+    /* HACKED-02: a bag slot or club index past its table is held raw, the club named by that key */
     it.each([
-        ['a bag slot past the sixteen', (c: ReturnType<typeof console64>) => c.write(S.g_CurrentShot + O['CurrentShot.clubSlot'], 4, 16), 'club'],
-        ['an empty bag slot', (c: ReturnType<typeof console64>) => c.write(bagSlotAt(0, 3), 2, -1), 'club'],
-        ['a club past the sets', (c: ReturnType<typeof console64>) => c.write(bagSlotAt(0, 3), 2, C.CLUB_COUNT), 'club'],
+        ['a bag slot past the sixteen', (c: ReturnType<typeof console64>) => c.write(S.g_CurrentShot + O['CurrentShot.clubSlot'], 4, 16), { rawClubSlot: 16 }, 'club slot #16'],
+        ['a negative bag slot', (c: ReturnType<typeof console64>) => c.write(S.g_CurrentShot + O['CurrentShot.clubSlot'], 4, -2), { rawClubSlot: -2 }, 'club slot #-2'],
+        ['a club past the sets', (c: ReturnType<typeof console64>) => c.write(bagSlotAt(0, 3), 2, C.CLUB_COUNT), { rawClubIndex: C.CLUB_COUNT }, `club index #${C.CLUB_COUNT}`],
+        ['a club index below NO_CLUB', (c: ReturnType<typeof console64>) => c.write(bagSlotAt(0, 3), 2, -2), { rawClubIndex: -2 }, 'club index #-2'],
+    ])('HACKED-02: shows %s raw, in place of the club', (_, spoil, counters, name) => {
+        const c = backNine();
+        spoil(c);
+        const state = poll(c);
+        if (!state) throw new Error('no state');
+        expect(state.counters).not.toHaveProperty('club');
+        expect(state.counters).toMatchObject({ ...counters, hole: 12, par: 3, wind: 16, roundStrokes: 8 });
+        expect(mgPack.describeState?.(state)?.[2]).toContain(`, ${name} in hand; `);
+        const shot = mgPack.catalogue.inventoryLayouts.find(l => l.id === 'shot');
+        expect(shot?.kind === 'counters' ? shot.counters : []).toEqual(expect.arrayContaining(Object.keys(counters)));
+    });
+
+    /* an empty bag slot is the game's own "no club"; a next cup past the slots places no cup: that field alone is left out */
+    it.each([
+        ["an empty bag slot (the decomp's NO_CLUB)", (c: ReturnType<typeof console64>) => c.write(bagSlotAt(0, 3), 2, -1), 'club'],
         ['a next cup past the four slots', (c: ReturnType<typeof console64>) => c.write(S.g_HoleSetup + O['HoleSetup.nextCupIndex'], 1, 4), 'cupPosition'],
     ])('leaves only the field out for %s', (_, spoil, field) => {
         const c = backNine();
