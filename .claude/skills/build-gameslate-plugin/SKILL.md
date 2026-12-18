@@ -34,6 +34,11 @@ skip verification: a wrong address that looks plausible is worse than no address
    it reads. `url` is the project's own https page as a browser writes it (no `?`, `#` or port);
    `for` says what was used in a few words. Keep `THIRD_PARTY_NOTICES.md` for the licence texts:
    the card links it from the same dropdown.
+7. **`minSdk` only when needed** (sdk ≥0.14.0, SETTINGS-69): set `minSdk` in
+   `plugin/manifest.json` only for a feature the sdk README marks "requires `@gameslate/sdk`
+   ^0.14.0" or later, to that version. Never set it to the sdk you build with: an older core
+   would refuse a plugin that uses nothing new. A core older than 0.14.0 refuses a manifest with
+   the key, so the schema refuses a `minSdk` below 0.14.0: older features need no `minSdk`.
 
 ## 1. Pick the state source
 
