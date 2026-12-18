@@ -231,6 +231,30 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   A row with none of them shows nothing when opened, which the maintainer called
   unhelpful (The Wind Waker's figurines, 2026-12-15), so give every row its where. Pieces of Heart and other "where is it" sets follow Ocarina of Time:
   a checklist opened from their counter, each entry with its place, needs and map pin.
+  **Every progress count opens what's left** (design rule 12, sdk 0.8.0): a counter Items draws
+  with a maximum (rooms, relics, enemies, spells) opens a checklist, by a set's `counter` or its
+  own `opens: { checklist }` (several counts may open one list); a quantity held (hearts, ammo,
+  money, a level) says `amount: true`. `progressCountProblems` lists the rest: a warning in
+  `validate`, and the pack test asserts none. A list of hundreds (a castle's rooms) sets
+  `rows: 'left'` (only what's left is listed, and below level 3 what's kept back is one count);
+  a row that joins the list later (a second castle's rooms) takes `when` (ITEMS-41 to ITEMS-44).
+  A list whose rows are places on the map (rooms, map squares) gives each entry its `mapCell`,
+  the cell id its drawings tag (sdk 0.10.0): the row then opens the map on it, and Map Options'
+  "<title> left" veils the cells left (MAP-29, MAP-30). Tag the cell on every layer that shows
+  it: a drawing that draws rooms of several cells adds a `cellAreas: true` layer, one path a
+  cell, so the Local map marks the very cell the game counts (gameslate-ps1's SotN rooms).
+  Rows built from the player's files go in a `localSource` file the asset code writes. An enemy
+  list is the `actorNotes` file with each actor's `name` and the game's own record of meeting it
+  (`seenWhen`), drawn as a Ref section by `actorNotes.reference` (QUEST-09, QUEST-10).
+  Give each actor its `picture` (sdk 0.9.0, QUEST-11): an `image` output of `purpose: 'actor'`
+  the same asset builds, which its Ref row and its card show; a live dot's name note can name the
+  first list entry's picture. **Before rebuilding an enemy from its sprite and animation tables,
+  read how the game's own bestiary screen draws it:** Symphony of the Night's Librarian loads a
+  ready-made 96 x 112 page per list entry (`LoadMonsterLibrarianPreview`, `BIN/MONSTER.BIN`, 15-bit
+  colour), so 146 pictures, bosses and palette swaps included, came from one file with no sprite
+  assembly (gameslate-ps1 SOTN-24). Clear only the black joined to the page's edge, never every
+  black pixel (outlines are black too), and crop to what's left so a 40 px row thumbnail shows
+  the enemy, not its frame.
   A row's `pinId` and `collectedBy` come from the same function the map's pin builder uses
   (gameslate-gamecube's `pin-ids.ts`), and a gated test on the player's files checks each row's
   pin exists with the same condition and every pin of that kind has a row. Where the files can't
@@ -328,7 +352,8 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     back with it, so a title that gives a boss away hides itself at levels 1 and 2.
   - The template's pack test asserts `spoilerProblems(catalogue)` is empty: it lists always-drawn
     text naming a gated item, mission, chapter, step, Ref entry or checklist entry. Since sdk
-    0.7.0 it reads mission section headings and section notes (always drawn), a set's and a
+    0.7.0 it reads mission section headings and section notes (drawn under the section's
+    `revealWhen` when it has one, sdk 0.7.6), a set's and a
     layout's title as drawn under its own `revealWhen`, and a chip under its `when`. A chip that
     names a gated thing takes that thing's condition as its `revealWhen` (offered below level 3
     only once it holds), or a `when` equal to it. Keep a
@@ -348,6 +373,17 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     `revealWhen`. A counter that fills before the quest starts (Wind Waker's pearls, before the
     Master Sword quest) shows it early: give the quest its real start as `availableWhen`, which
     keeps it out until it holds (SPOILERS-23; gameslate-gamecube `2318b9d`, 2026-12-16).
+  - **A heading that is itself the spoiler gets the section's own reveal.** A Missions section's
+    heading is drawn whatever its quests gate, so a heading naming a late place or twist ("Tower
+    of the Gods") takes `missionSections: [{ section, revealWhen }]` (sdk 0.7.6, SPOILERS-29; the
+    note is optional beside it). Below level 3 the whole section, counts included, stays out
+    until it holds, and `spoilerProblems` reads the heading, note and the section's quest titles
+    as drawn under it. Give the section the condition of the thing its heading names (the gated
+    chapter's), and its quests the same as `availableWhen` where their progress would read them
+    reached early (gameslate-gamecube, 2026-12-17). The held-back heading and its quests' titles
+    become unseen names, so other text naming them hides too and `spoilerProblems` names any
+    always-drawn text that gives them away: gate only a heading that is a specific name ("Tower
+    of the Gods"), never a generic one ("Dungeons") that would hide every text holding the word.
 - **Reference and chips:** tables the game's code defines (cups, points, routes), in your own
   words; chips that ask about the current location.
 - **A guide (sdk >= 0.4.1):** a story game can carry a `walkthrough` (chapters of short steps,
@@ -365,6 +401,48 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     or `<site>-<page>.txt`): `gameslate-plugin overlap` fails with fewer. Why: on 2026-12-15
     The Wind Waker's guide was written from 113 pages of one wiki, and a fact the review
     doubted had nothing to be checked against.
+  - **Fetch sources that serve plain pages, and never work around a bot wall.** GameFAQs,
+    StrategyWiki, the Fandom and wiki.gg wikis, IGN, Neoseeker and SuperCheats answer a script
+    with a challenge page (403); fetching their archived copies instead was refused as getting
+    around them. Look for guides that serve plain HTML: for Symphony of the Night, Gamer Corner
+    (`guides.gamercorner.net`, whose area pages list every found item with how to reach it and
+    its map cell), LevelWinner, Ludo.guide and old fan sites. Save each page with its URL and
+    the date at the top. A list of links read in zsh goes through `while read`, never an
+    unquoted `$var` (one word: every page fetched as one bad name, 2026-12-17).
+  - **Write the pack's skeleton first, then brief the writer.** Lay out the chapters and steps
+    with every `done`, `needs`, `pinId`, `locationId` and `revealWhen` wired and `'TODO'` text,
+    plus a guide test that fails while any `TODO` is left; the writer fills only text, so the
+    wiring stays the game's and the test says when it's finished. Give the brief the facts the
+    decomp or disc already settled, marked as overriding any source (gameslate-ps1 SOTN-30).
+  - **Before writing a Where line, ask the disc where the thing is.** A probe of each stage's
+    layout (Symphony of the Night's relic orbs, entity 0x0B) gave the zone of 20 relics, where
+    the pack's old Where lines, written from memory, had never been checked against anything,
+    and the guides then gave the room. A test that every Where line starts with its zone's name
+    keeps the line honest when the room detail changes.
+  - **Where guides disagree on a number the game computes, read the comparison in the code,
+    not its comment.** One guide gave 185% for Symphony of the Night's best ending, others
+    "about 196%"; `boss/rbo6/e_conclude_fight.c` compares `g_RoomCount > 1846`, which the map
+    shows as 196.0%, while `include/game.h`'s comment beside the ending names reads the other
+    way. Derive the text's figure from the constant in code (`roomsToTenthsOfPercent(1847)`), so
+    a test holds it.
+  - **A walkthrough step's title is a name `spoilerProblems` guards.** A boss step titled with
+    the bare boss name ("Olrox") makes its own zone's name ("Olrox’s Quarters") in a chapter
+    title or chip read as a leak; title the step by the act or the room ("Olrox’s arena").
+  - **A chapter's chip is offered while the chapter is open:** `when` = in one of its zones, the
+    story chapter before it done (begun) and its own last tracked step not done, with the
+    chapter's own `revealWhen`, built from the walkthrough so the two can't drift (gameslate-ps1
+    `guide/chips.ts`). Without the "begun" half, a zone shared by several chapters offers all
+    their chips on the first visit, each prompt claiming relics the player doesn't hold. Test
+    a new game's first zones offer none of the later chapters' chips.
+  - **The sdk counts a chapter behind once its last tracked step is done.** A chapter the player
+    takes in any order (five guardians, a castle's optional finds) ends on a closing step whose
+    `done` is the `all` of the steps above it, or the next-step card moves on when the last
+    *listed* step falls first. Put a step the route can skip (a ring before or after a boss)
+    after the step it is often skipped for. Test it with `findNextStep` on "everything done but
+    these" states. (gameslate-ps1 SotN, 2026-12-17's correctness review.)
+  - **A time-attack or event flag's place comes from the code that sets it**, not the step it
+    sounds like: SotN's "final save point" record is set on one cell of the Black Marble
+    Gallery, not in the last chamber, so a step on it would tick during the relic hunt.
   - Draft the text with the `guide-writer` agent (`.claude/agents/guide-writer.md`, on
     Sonnet): it writes the master and the catalogue's titles, texts and summaries, passes the
     overlap check, and hands back the steps that need wiring and the facts to check. Then wire
@@ -820,7 +898,10 @@ Anything with a place to move through, a track or a board still gets one.
 - **Enemy and actor facts (sdk 0.7.0):** a notes file the catalogue names as
   `actorNotes: { file }` is what the game's own data says of each kind of enemy or actor:
   `{ actors: { <key>: { hp?, stats?, weakTo?, resists?, immuneTo?, absorbs?, drops? } } }`
-  (`ActorNotesFileSchema`; a drop is `{ item, chance? }`, the chance a share of one). The key is
+  (`ActorNotesFileSchema`; a drop is `{ item, chance?, hadWhen? }`, the chance a share of one,
+  `hadWhen` the game's own record that the player has had it, ticked on the card, sdk 0.11.0:
+  look for one beside the bestiary's own, as SotN's Librarian hides a rare drop's name until its
+  bit at `g_CastleFlags[0x1B0 + id/8]` is set; no record, no `hadWhen`). The key is
   `actorLabelToSlug(label)` of the label its live dot or pin carries, the same key as its
   `actors/<key>` picture: import it from the sdk, never spell your own. The core draws the facts
   on the pin's card and sends none to the chat; read them from the player's files at extraction,
@@ -829,15 +910,38 @@ Anything with a place to move through, a track or a board still gets one.
   every row of the name agrees on, and never pick a row. Leave out a drop the game names nowhere
   (a heart, gold) and a `chance` the game works out at each kill from the player's luck: an
   invented one is worse than none (gameslate-ps1 `enemies.ts`, SOTN-16).
+- **An actor's picture is its map token too:** the map draws a live dot or an actor pin as
+  `actors/<actorLabelToSlug(label)>` when that `purpose: 'actor'` image is built, no contract
+  needed. A bestiary that keys its pictures by entry (`enemy-list-001`) draws none on the map:
+  file the first entry of each name under the name's key, and let a later entry of the name keep
+  its own id (gameslate-ps1 `sotnEnemyPictureIds`, SOTN-38). A token is 28 px, so a tall, thin
+  bestiary page reads small: show the maintainer a before and after first.
+- **Check a gap's proposed cause against the disc before building it.** A ticket's "the game
+  skips cells flagged X" is a guess until the files bear it out: SotN's 942-of-945 rooms was put
+  down to the hidden-on-map layer flag, and every room with that flag lies off the drawn map, so
+  the fix would have dropped nothing. Hold the finding in a disc-gated test (gameslate-ps1
+  `rooms.test.ts`) and say what is still unknown, rather than tune a filter to hit the number.
+- **Name a map's places as text, not pins (sdk 0.12.0):** a place's name over a map that spans
+  several (a castle's zones, a sea's squares, a world's regions) goes in the map layer's
+  `placeNames` (`{ label, world, area }`, the area its location id), never as a `poi` pin. A pin
+  is a thing to tap: at the overview zoom the core groups pins into count bubbles, and a name
+  inside one is never read (MAP-31; the maintainer on Symphony of the Night's Whole map,
+  2026-12-17: "I didnt see the area names"). The core draws each name on its own plate, moves it
+  off pins and fades it while nothing is free, and below level 3 waits for the player to reach
+  its `area`. Put the point at the middle of the place's own rooms (the cell nearest their mean:
+  a mean can fall outside an L-shaped zone), and leave out a place scattered across the map (warp
+  rooms): one name at their middle would sit in another place.
 - **Hide what the player hasn't explored (sdk 0.7.0):** a floorplan layer's `cells` names the cell
   each path draws (one id a path), and the map layer's `exploredWhen` gives each cell id its
   explored condition, a bit of the game's own map memory where it keeps one (Symphony of the
-  Night's `g_CastleMap`). Below spoiler level 3 an unexplored cell is an outline or not drawn;
+  Night's `g_CastleMap`). Below spoiler level 3 an unexplored cell is a flat grey fog or not drawn;
   an unread one is drawn. A cell with no condition is always drawn. Tag every shape of a cell,
   outlines and floors too, or the hidden cell's walls still draw it. Explored is the player's
   visit, not what a bought map shows: Symphony of the Night keeps both in one pair of bits a cell,
   and only the low one counts the rooms explored. A room bigger than a cell is one id explored by
   `any` of its cells; a passage the game's map never counts gets no condition, or it never shows.
+  Use the same id for a cell on every layer (the whole map's cell and the cell-area path on a
+  zone's map): a list's `mapCell` then finds it wherever the player is.
   Test it at levels 1 to 3 with the core's own rule, `cellViewFor(layer, state, level)(cell)`
   (sdk 0.7.3; never a copy of it), on hand-made map bytes, the bought map's bit alone and an
   unread map among the rows (gameslate-ps1 `map.test.ts`, SOTN-15).
@@ -1278,7 +1382,11 @@ bundles; a package without a licence file fails the build) and copies the repo's
    Before writing that the game has no picture of something, find every loader of that kind of
    picture (grep the decomp for each table and function that opens one), not just the first one
    you read: Mario Golf's menu strip has Bowser's face in Metal Mario's place, but the round's HUD
-   loads a face of his own (2026-12-10). Prefer the table in the pack's own order to a reordering
+   loads a face of his own (2026-12-10). The other way round, before naming a picture every
+   player's files have, check it against the game's own data, not a free stand-in: idtech1 named
+   the Pistol's `PISTA0` from Freedoom, which draws one, but id's IWADs never had it (the engine's
+   sprite list has no `PIST`), so every Doom player's pictures failed to build (2026-12-17). A
+   picture only some copies carry is optional, with a note saying which slot keeps its name. Prefer the table in the pack's own order to a reordering
    you copy by hand, and pin each copied table in the ROM-gated test.
    **A disc's archives (The Wind Waker in gameslate-gamecube, 2026-12-15).** A GameCube game's
    menu pictures are BTI files in a RARC archive (`res/Msg/itemicon.arc`); the decomp's tables
@@ -1333,6 +1441,13 @@ bundles; a package without a licence file fails the build) and copies the repo's
    games apart at a glance) over every pack. A dim page with light lettering can't lift the plate
    by its top alone (lighter, and the lettering drops under 4.5:1): set `panelBg` to the base, so
    the bar sits flush, as idtech1's Doom does (0.7.1).
+   **Give the header its logo** (`theme.logo`, an icon id the icons asset builds): the game's own
+   title-screen logo, cut from the file the title stage loads. Find the title code's draw calls
+   (their texture page, clut and size), read those pages with that clut, clear the colour the
+   console draws as nothing, crop to what's drawn, and test that the theme's id is one the
+   icons build. A game left without one is noticed: SotN shipped with tab icons and no logo until
+   the maintainer asked (2026-12-17; gameslate-ps1 SOTN-35, `BIN/F_TITLE0.BIN`, four 8-bit pages
+   `title.c` draws at tpages 0x8C..0x8F).
    **Look at the pictures on their slots.** Slots are the theme's `surface`, as dark as the base,
    so a game whose pictures are dark (Doom 64's sprites average a luminance of 0.022, 1.1:1 on
    it) loses them. Measure the pictures' mean luminance over their opaque pixels from the built
@@ -1546,6 +1661,24 @@ the plugin repos) in the same change as the fix. The next game should not have t
   holding the hacked values, proved to fail with the old check. Why: gameslate-ps1's SotN
   refused all state past 1,890 rooms (SOTN-06), so a shared hacked save (stats over 999, 1,960
   rooms, 208%) showed nothing (`fail-loud.md`, "The game's own value").
+  A slot holding another container's item (a hacked save's Father's Letter among the spoils)
+  lists that item as unread, unless its own container holds it: dropped, it reads as not held.
+  A number no item has names nothing and adds nothing (gameslate-gamecube `readBags`, 2026-12-17).
+  "Raw" means shown, not dropped: a key past its table streams as its number (an inventory id
+  like `driver-8` that no slot lights, or the counter itself, whose `display` falls back to the
+  number) and the AI is told "driver #8"; leaving the field out hides the hacked value as surely
+  as a throw (gameslate-n64 issue #1: ten packs dropped it). Work a value out as the game does:
+  a flag the game tests as C truth (`if (player->cards[i])`) is held at any non-zero, and maths
+  the game does in u32 wraps as it wraps (Mario Golf's wind). A completion the game tests with
+  `==` (a puzzle's pieces) isn't done past it. Before calling one of these a guess, read the code
+  that consumes it.
+- **Raise the sdk past several minors in one change, then read the build's warnings too.** A
+  raise brings checks the pack never met: The Wind Waker's move from 0.7 to 0.12 failed
+  `spoilerProblems` on a Missions heading and a chip naming a held-back chapter, and `validate`
+  printed design rule 12 warnings (`progressCountProblems`) on rupees, arrows and bombs while
+  the check still exited 0. Fix both in the same raise (a section `revealWhen`, `amount: true`)
+  and hold each with a pack test asserting the list empty. Copy the new template's `.claude/`
+  files in too: they carry the rules the new checks enforce.
 - **A GameCube decomp's probe is C++ and its symbols are dtk's.** `gameslate-plugin addresses`
   reads ld maps and splat files, not dtk's `symbols.txt` (`name = .bss:0x…; // size:0x…`), so
   The Wind Waker got its own runner (gameslate-gamecube's `tools/probes/tww-probe.mjs`, 2026-12-14):
@@ -3169,6 +3302,42 @@ the plugin repos) in the same change as the fix. The next game should not have t
   the core's writer's own rule, never a copy of it). `isValidAssetOutput` checks one output at a
   time and can't see a layer's floorplan: ps1 0.4.3 passed it and built 4 of Symphony of the
   Night's 34 assets, on Linux and Windows alike.
+- **A layer that hides cells can still have a rendered picture.** A `map` image with the layer's
+  id is shown, when the map's switch is on the picture, cut to the shapes of the cells the spoiler
+  level draws whole (MAP-27). A shape with no `data-cell` uncovers nothing (it's drawn as on the
+  line plan), and lines and open polylines cut nothing out, so give every cell a
+  filled or closed shape covering its whole area (Symphony of the Night: each room's rectangle),
+  or its part of the picture never shows. Frame the picture as the layer's floorplan (the same
+  viewBox square), so pins and the player line up; draw a 2D game's tiles at no more than one
+  picture pixel a game pixel, averaged down to a size a phone decodes whole (gameslate-ps1 caps
+  at 3072 px). Read the tiles where the game puts them in video memory (its loader's strip table),
+  not where a file seems to hold them: SotN's colour tables sit among the stage's tile strips,
+  and a save room's walls come from `F_GAME.BIN` (gameslate-ps1, 2026-12-17). Lay a room's
+  layout at its own rect (SotN's `LayerDef.rect`, which the game takes as the room's), for the
+  line plan's walls and the picture alike: a review found the two reading one room differently.
+- **One picture for a layer many places show: give their layers one id.** A layer's picture is
+  `maps/<layer id>.<ext>`, so a whole-castle layer with an id per zone would need a copy of the
+  picture per zone (30 for SotN, 0.7 MB each). Give every place's copy of the shared layer the
+  shared id (layer ids need only be unique within a location), and have the asset that draws the
+  shared floorplan write the picture too. A picture framed as a whole game's map must cut what
+  reaches past that map (SotN's Outer Wall outside, the road up to the entrance), where a single
+  place's picture fails such a room (gameslate-ps1 SOTN-18, 2026-12-17).
+- **People from the stage's own entity layout, not from a guide's screenshot.** A PS1 stage
+  overlay lists each room's entities (`LayoutEntity`: x, y, id, slot, params); the id is the
+  `EntityUpdates` table index plus one, and sotn-decomp's `e_init.c` comments count from 0 in
+  some stages and from 1 in others, so compute the index, don't read the comment. A header
+  without a layout pointer (SotN's Castle Center) has its table where the build's splat config
+  names it; a boss overlay's room header gives a scene's room. Expect the count the game has,
+  inside the zone's rooms, and fail the asset otherwise: a params filter left out found the
+  Ferryman twice as often. Name a person once the game's own met flag is set (gameslate-ps1
+  SOTN-19, 2026-12-17). Names over a whole map are `poi` pins with the area as `area`, so they
+  wait for the area like its pins (as Wind Waker's sea sectors).
+  Every reader of that layout (people, relics, pickups) takes the same table lookup: SotN's relic
+  pins read only the header's pointer and skipped eleven stages silently, so five relics had no
+  pin while the people reader found those stages' tables; a room that lists entities and has no
+  table found throws. An item can sit inside another entity (SotN's Alchemy Laboratory glass
+  cases: params index a relic table in the overlay), so a gated disc test lists what in play has
+  no placement, and names why each (bought, a boss's reward) (gameslate-ps1 SOTN-36).
 - **Tell an actor's kind by what its own files do, not by its name.** Five ship names share
   `daObj_Ikada_c`, which picks its collision by a params field; the submarines are the kind whose
   collision on the disc carries the exit the decomp sends into the submarine stage
