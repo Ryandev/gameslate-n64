@@ -47,7 +47,7 @@ export const hm64Pack: GamePack = {
             { id: 'hour', label: 'Hour' },
             { id: 'minute', label: 'Minute' },
             { id: 'weather', label: 'Weather', display: WEATHER },
-            /* a quantity held (health, ammo, money, a level), not progress toward a whole (design rule 12) */
+            /* a meter of how each girl feels, not progress toward a whole: there is nothing to list (design rule 12) */
             ...BACHELORETTES.map(b => ({ id: `affection_${b.id}`, label: b.name, max: MAX_AFFECTION, amount: true as const })),
             { id: 'tool', label: 'Tool in hand', display: HM64_TOOLS },
             { id: 'heldItem', label: 'Carrying', display: HM64_HELD_ITEMS },

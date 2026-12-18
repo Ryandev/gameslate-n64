@@ -90,7 +90,7 @@ export const pplPack: GamePack = {
             { id: 'roundsWon', label: 'Rounds won' },
             { id: 'p2RoundsWon', label: "Opponent's rounds won" },
             { id: 'roundsToWin', label: 'Rounds to win' },
-            /* a quantity held (health, ammo, money, a level), not progress toward a whole (design rule 12) */
+            /* a tally of wins with a display cap, not a whole: there is nothing to list (design rule 12) */
             { id: 'matchesWon', label: 'Matches won', max: 99, amount: true },
             { id: 'p2MatchesWon', label: "Player 2's matches won", max: 99, amount: true },
             { id: 'p2Score', label: "Player 2's score" },

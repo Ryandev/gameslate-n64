@@ -99,6 +99,13 @@ const OPEN_PROGRESS_COUNTS = {
     'space-station-silicon-valley': ['levelsOpen', 'levelsDone', 'cellsSaved', 'powerCells'],
 };
 
+/* the counter a progressCountProblems message names; a message worded otherwise fails naming it */
+function openCounterId(message: string): string {
+    const id = /^counter "([^"]+)"/.exec(message)?.[1];
+    if (id === undefined) throw new Error(`progressCountProblems message not understood: ${message}`);
+    return id;
+}
+
 /* The plugin as the core runs it: built, checked and loaded in the core's own sandbox. */
 it('builds, passes the core checks, and reads a race in the sandbox', async () => {
     const out = fs.mkdtempSync(path.join(os.tmpdir(), 'n64-'));
@@ -163,7 +170,7 @@ it('builds, passes the core checks, and reads a race in the sandbox', async () =
      */
     const open = Object.fromEntries(
         plugin.live.packs
-            .map(p => [p.id, progressCountProblems(p.catalogue).map(m => /^counter "([^"]+)"/.exec(m)?.[1])] as const)
+            .map(p => [p.id, progressCountProblems(p.catalogue).map(openCounterId)] as const)
             .filter(([, ids]) => ids.length > 0),
     );
     expect(open).toEqual(OPEN_PROGRESS_COUNTS);
