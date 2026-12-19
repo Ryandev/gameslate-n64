@@ -11,8 +11,10 @@
     "build": "gameslate-plugin build plugin --out dist/n64 --tested-with 2.3.0",
     "validate": "gameslate-plugin validate dist/n64",
     "support": "gameslate-plugin support plugin --built dist/n64",
-    "check": "yarn typecheck && yarn lint:caps && yarn test && yarn build && yarn validate && yarn support",
-    "check-and-commit": "node tools/check-and-commit.mjs",
+    "check": "node tools/wait-for-quiet.mjs -- yarn run check:run",
+    "check:run": "yarn typecheck && yarn lint:caps && yarn test && yarn build && yarn validate && yarn support",
+    "check-and-commit": "node tools/wait-for-quiet.mjs -- node tools/check-and-commit.mjs",
+    "wait-for-quiet": "node tools/wait-for-quiet.mjs",
     "audit:deps": "node tools/audit-deps.mjs",
     "postinstall": "git config core.hooksPath .githooks || true"
   },
