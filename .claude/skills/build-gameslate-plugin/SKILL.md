@@ -267,6 +267,13 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   Rows built from the player's files go in a `localSource` file the asset code writes. An enemy
   list is the `actorNotes` file with each actor's `name` and the game's own record of meeting it
   (`seenWhen`), drawn as a Ref section by `actorNotes.reference` (QUEST-09, QUEST-10).
+  A game that keeps no record of meeting an enemy (Doom) leaves `seenWhen` out, so the list
+  waits for the Everything level: never make one up from a session's sightings. Where the same
+  engine's games name their enemies differently (Freedoom renames every Doom monster), one table
+  names them for both the live dots and the asset code, picked by the same input (the IWAD's file
+  name on the command line and in the WAD list), with a test gated on the free game's files that
+  checks the table against the game's own strings (its DEHACKED cast names) (gameslate-idtech1
+  `monsters.ts`, DOOM-17).
   Give each actor its `picture` (sdk 0.9.0, QUEST-11): an `image` output of `purpose: 'actor'`
   the same asset builds, which its Ref row and its card show; a live dot's name note can name the
   first list entry's picture. **Before rebuilding an enemy from its sprite and animation tables,
@@ -1707,6 +1714,29 @@ looks like it is trying loses players' trust for every plugin, so:
 game could repeat, add it here (in `@gameslate/sdk`'s `template/claude/skills`, then copy it into
 the plugin repos) in the same change as the fix. The next game should not have to find it again.
 
+- **A Hedgehog-engine town's map is its navigation mesh, and its archives are LZX.** Sonic
+  Unleashed (gameslate-xbox360, 2026-12-20) keeps each town's floor as plain XML (`<mesh>.NAVI.XML`:
+  vertices and triangles) in its `CmnTown_<town>.ar`, named by the town stage's `Stage.stg.xml`,
+  and its medals in the stage's `*OBJ.set.xml` files (type, index, position). The archives are
+  XMemCompress LZX (magic 0x0FF512EE, each block a fresh LZX stream): decode Huffman codes through
+  one lookup table, not a bit-by-bit search, or QuickJS crawls; and test the decoder with
+  hand-encoded streams that reach every path (explicit offsets, repeat swaps, the length tree,
+  aligned blocks, run codes, a block across frames), since flat trees leave most of it untested.
+  Draw the border as the edges only one triangle has, wind every triangle one way (a walkway over
+  a street otherwise cancels into a hole under the nonzero fill), frame the pins too (medals sit on
+  roofs, off the floor), and read only the set files the stage lists that exist: a stage lists
+  files its disc doesn't have. An Xbox 360 disc's build is its `default.xex`'s execution info (key
+  0x40006, media id at +0, title id at +0xC), past 4 KiB: read the header's own size (u32 at 0x08)
+  first. A fake XDVDFS in tests lays directories out as trees (left pointers, folders, an empty
+  one), or a reader that only follows right pointers passes.
+- **A chain to the player checked in one place loses only the position when it reads wrong.**
+  The Sonic Unleashed chain is checked in one town, so a wrong vtable, an off-heap pointer or a
+  NaN in another drops the position, keeps the place and counters, and goes to `memory.log`
+  (`fail-loud.md`'s one-field rule); throwing lost the whole sample until the review caught it.
+- **An input folder has no space in its name.** Settings shows it in monospace, which the core's
+  `ui:demo` allows only for a path with no space (THEME-06): gameslate-xbox360 0.2.5's
+  `~/Games/Xbox 360` passed the plugin's own check and failed the core's demo on the pin
+  (2026-12-20). The template's `manifest.test.ts` doesn't check it; gameslate-xbox360's does.
 - **Show a hacked save's numbers; never blank the state over one.** Decided (the maintainer,
   2026-12-17): "If someone has hacked the game, we should be as authentic to the game memory data
   as we can, if they have stats above 999 show it, if they have explored 9000 rooms, just show
@@ -3073,6 +3103,20 @@ the plugin repos) in the same change as the fix. The next game should not have t
   and bit numbering, as from an unlicensed decomp (data-licensing.md). A spawn's save index can name the bit as well
   as the stage (Kirby's `saveToEeprom` is stage ordinal × 3 + bit): census it on the ROM so a pin
   never guesses a bit (gameslate-n64, 2026-12-06).
+- **A numbering routine from an unlicensed decomp is code: commit its output as a table.** Sonic
+  Adventure's `emblem_mission_number` (a mask per character, a count of the bits below the stage,
+  a block per grade) was first rewritten in TypeScript branch for branch; review-data-licensing
+  called it a port. The emblem numbers it gives are facts: commit them as a table (character,
+  stage → number), with a test that they cover the range once, and write the layout in prose
+  ("B a block of 32 past A"), not the routine (gameslate-dreamcast 0.2.7, 2026-12-20).
+- **Missions checklist before the check refuses it.** The catalogue check
+  (`checkCatalogue`) refuses a `revealWhen`-gated title that an ungated mission, item or section
+  also names (Sonic's "Emerald Coast" beside Big's gated one), and a `missionSections` entry with
+  neither a `note` nor a `revealWhen`; gate a whole family alike or not at all. A story's steps
+  can't be gated one by one, so leave out a step whose name tells what's ahead (a boss). And the
+  README's `panels.missions`/`inventory` flags must match the catalogue: regenerate the support
+  table with `gameslate-plugin support plugin --built dist/<id> --write` (gameslate-dreamcast
+  0.2.7, 2026-12-20).
 - **When placed spawns fall short of the game's count, the code spawns the rest.** Kirby 64's
   entity lists place 49 of its 66 shards; the other 17 come from code. Search the ROM for `jal`s
   to the spawn routine (Kirby's `func_800FCD14`: 11 callers) and to the save helper, and read
