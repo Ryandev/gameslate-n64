@@ -1,5 +1,5 @@
 import { n64Theme } from '../n64-theme.js';
-import { findHeldName } from '../table-key.js';
+import { findHeldName, keyedIdName } from '../table-key.js';
 import type { GamePack } from '@gameslate/sdk';
 import { GAME_ID, trophyFlag } from './source.js';
 import { CLASSES, COURSES, CUPS, DRIVERS, ITEMS, MODES, TROPHIES } from './data.js';
@@ -171,7 +171,7 @@ export const mk64Pack: GamePack = {
         const driver = findHeldName(state.inventory, 'driver');
         const held = findHeldName(state.inventory, 'item');
         return [
-            `racing ${state.locationId} (${state.variant ?? '?'}, ${state.difficulty ?? '?'})`,
+            `racing ${state.locationId} (${state.variant ?? '?'}, ${state.difficulty === undefined ? '?' : keyedIdName(state.difficulty, 'class')})`,
             `place ${counters.place ?? '?'}, lap ${counters.lap ?? '?'} of 3`,
             ...(driver ? [`driving as ${driver}`] : []),
             ...(held ? [`holding ${held}`] : []),

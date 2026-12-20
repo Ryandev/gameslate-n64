@@ -4,6 +4,7 @@ import { PIN_CATEGORIES } from './pin-categories.js';
 import { MAPS, PLACES } from './places.js';
 import { AMMO, ARMOR_MAX, CARDS, GAME_ID, HEALTH_MAX, SKILLS, WEAPONS } from './source.js';
 import { D64_ICON_SPRITES, type D64IconId } from './sprite.js';
+import { rawKeyName, rawValueOf } from '../table-key.js';
 
 type Labelled = (typeof WEAPONS)[number] | (typeof CARDS)[number];
 
@@ -19,6 +20,15 @@ const SKILL_NAMES: Record<(typeof SKILLS)[number], string> = {
     'i-own-doom': 'I own Doom!',
     'watch-me-die': 'Watch me die!',
 };
+
+/* a skill past the four (a hacked gameskill, streamed raw) is named by its number (HACKED-02) */
+function skillName(difficulty: string | undefined): string {
+    const skill = SKILLS.find(s => s === difficulty);
+    if (skill) return SKILL_NAMES[skill];
+    const raw = difficulty === undefined ? undefined : rawValueOf(difficulty, 'skill');
+    if (raw === undefined) throw new Error(`${difficulty ?? 'no skill'} is not a Doom 64 skill`);
+    return rawKeyName('skill', raw);
+}
 
 const LABELS: Record<Labelled, string> = {
     chainsaw: 'Chainsaw',
@@ -89,11 +99,10 @@ function describeLevel(state: GameState): string[] {
     };
     const [health, armor] = ['health', 'armor'].map(counter);
     const level = LEVEL_COUNTS.map(({ id, noun }) => `${counter(id)} of ${counter(`${id}Total`)} ${noun}`).join(', ');
-    const skill = SKILLS.find(s => s === state.difficulty);
-    if (!skill) throw new Error(`${state.difficulty} is not a Doom 64 skill`);
+    const skill = skillName(state.difficulty);
     const ammo = AMMO.map(a => `${counter(a)} ${a}`).join(', ');
     return [
-        `${placeName(state.locationId)} on ${SKILL_NAMES[skill]}`,
+        `${placeName(state.locationId)} on ${skill}`,
         `health ${health}, armor ${armor}; ${ammo}`,
         `this level: ${level}`,
         ...(state.inventory ? [describeKeys(state.inventory)] : []),

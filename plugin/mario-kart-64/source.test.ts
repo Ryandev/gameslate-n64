@@ -48,6 +48,14 @@ describe('Mario Kart 64', () => {
         expect(mk64State({ ...MK64_RACING, ...change, gameState: 1 }, null, 0)).not.toHaveProperty('inventory');
     });
 
+    it('HACKED-02: holds a class past the four raw, named by number, and a rival past the drivers by number', () => {
+        const rivals = [{ slot: 1, driver: 9, human: false, ghost: false, pos: [30, 2, -5] as [number, number, number], yaw: 0 }];
+        const state = mk64State({ ...MK64_RACING, cc: 4, rivals }, null, 0);
+        expect(state).toMatchObject({ phase: 'in_stage', locationId: 'rainbow-road', difficulty: 'class-4', counters: { place: 1, lap: 3 } });
+        expect(state.enemies?.map(e => e.label)).toEqual(['driver #9']);
+        expect(mk64Pack.describeState?.(state)?.[0]).toBe('racing rainbow-road (grand_prix, class #4)');
+    });
+
     it('names the driver and held item for the AI only from an inventory that was read', () => {
         const racing = mk64State({ ...MK64_RACING, driver: 7, item: 5 }, null, 0);
         const facts = mk64Pack.describeState?.(racing) ?? [];

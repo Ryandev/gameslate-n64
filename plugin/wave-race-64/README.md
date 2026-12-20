@@ -60,7 +60,8 @@ panels:
 ## Map
 
 - **Geometry & Camera (`done` · `vector_surfaces`)**: Draws each course's land from the game's own collision data in the course file (`plugin/wave-race-64/terrain.ts`): the ground triangles `func_8007F448` finds the floor in (`D_800D6B1C`… tables), split at the water line into shallows, shore and land (ramps and jumps above the water show as land), and the walls `func_80051CB4` pushes riders off (`D_800D699C`… tables) as banks. Over it: the water lane band the riders race along, the start line, and red/yellow slalom buoys (`func_8006BE74`, filtered by active difficulty via `pinRules`), with pan/zoom and 2D rotation.
-- **Live Entities**: Player 1's jet ski position and facing vector, plus rival CPU / Player 2 riders.
+- **Live Entities**: Player 1's jet ski position and facing vector, plus rival CPU / Player 2 riders (one past the four reads "rider #6").
+- **Course and difficulty**: a course or a Championship difficulty past its table (a hacked game) is held raw (`course-99`, `difficulty-5`; the AI hears "course #99", "difficulty #5"), and the race kept: racing or not is the game state's to say (HACKED-02).
 - **Rider**: player 1's rider on a course (a slot grid of the four); a rider id past the four (a hacked save) is streamed raw (`rider-4`, no slot lights) and the AI is told "riding as rider #4", the rest kept (HACKED-02).
 - **Pins**: Red (pass right) and yellow (pass left) buoys and custom player map notes.
 

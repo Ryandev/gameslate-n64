@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findHeldName, keyedItemId, rawKeyName } from './table-key.js';
+import { findHeldName, keyedIdName, keyedItemId, rawKeyName } from './table-key.js';
 
 describe('a value keyed into a table (table-key.ts)', () => {
     it.each<[string, string | undefined, number, string]>([
@@ -31,5 +31,14 @@ describe('a value keyed into a table (table-key.ts)', () => {
 
     it('names a raw value as "<kind> #<value>"', () => {
         expect(rawKeyName('species', 152)).toBe('species #152');
+    });
+
+    it.each([
+        ['a raw value', 'class-4', 'class #4'],
+        ['a negative raw value', 'class--1', 'class #-1'],
+        ["a table's entry", '150cc', '150cc'],
+        ['an id that only starts like a raw value', 'class-4x', 'class-4x'],
+    ])('names %s for the AI', (_, id, name) => {
+        expect(keyedIdName(id, 'class')).toBe(name);
     });
 });

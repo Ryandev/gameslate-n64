@@ -5,7 +5,7 @@ import { CLASSES, COURSES, CUPS, PILOTS, SUPER_MACHINES } from './data.js';
 import type { MODES } from './data.js';
 import type { Vec3 } from '../topdown.js';
 import { isComplete } from '../leads.js';
-import { keyedItemId } from '../table-key.js';
+import { keyedItemId, rawKeyName } from '../table-key.js';
 import { loadedRecords, recordCounters, type FzxRecord } from './records.js';
 
 /*
@@ -169,7 +169,7 @@ const outOfRace = (flags: number) => (flags & (C.RACER_STATE_RETIRED | C.RACER_S
 
 /* Another machine as a map actor: the pilot's name, and "(P2)" for another person in VS. */
 function rivalActor(rival: FzxRival, players: number) {
-    const name = PILOTS[rival.character]?.name ?? `Pilot ${rival.character}`;
+    const name = PILOTS[rival.character]?.name ?? rawKeyName('pilot', rival.character);
     return {
         id: `racer-${rival.slot}`,
         label: rival.slot < players ? `${name} (P${rival.slot + 1})` : name,
@@ -191,7 +191,8 @@ export function fzxState(raw: FzxRaw, asOf: number): GameState {
         locationId: variant ? courseId(raw.course) : 'menus',
         ...(variant ? { variant } : {}),
         /* the class only means something in the Grand Prix */
-        ...(variant === 'grand_prix' ? { difficulty: CLASSES[raw.difficulty]?.id } : {}),
+        /* a class past the four (a hacked game's) is held raw, `class-<n>` (HACKED-02) */
+        ...(variant === 'grand_prix' ? { difficulty: CLASSES[raw.difficulty]?.id ?? keyedItemId('class', undefined, raw.difficulty) } : {}),
         position: variant ? positionOf(raw.racer.pos, raw.racer.forward) : null,
         ...(variant
             ? { enemies: raw.rivals.filter(r => !outOfRace(r.stateFlags)).map(r => rivalActor(r, raw.players)) }

@@ -244,6 +244,15 @@ describe('Wave Race 64 riders on the map', () => {
         expect(state.position).toEqual({ x: 1, y: 2, z: 3, headingDeg: heading });
     });
 
+    it('HACKED-02: holds a difficulty and a course past their tables raw, named by number, and keeps the race', () => {
+        const state = wr64State({ ...RACING, difficulty: 5, course: 99, riders: [ski(0, C.RIDER_RHAYAMI, [1, 2, 3], [0, 1]), ski(1, 6, [4, 5, 6], [0, 1])] }, 0);
+        expect(state).toMatchObject({ phase: 'in_stage', locationId: 'course-99', variant: 'championship', difficulty: 'difficulty-5' });
+        expect(state.inventory).toEqual(['rider_ryota_hayami']);
+        expect(state.counters).toEqual({ place: 2, lap: 2, laps: 3, raceTime: 83_456 });
+        expect(state.enemies?.map(e => e.label)).toEqual(['rider #6']);
+        expect(wr64Pack.describeState?.(state)?.[0]).toBe('racing course #99 (championship, difficulty #5)');
+    });
+
     it('puts player 1 at slot 0 and the other riders as enemies, named', () => {
         const state = wr64State({ ...RACING, riders: FOUR }, 0);
         expect(state.position).toMatchObject({ x: 100, y: 40, z: -200 });

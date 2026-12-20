@@ -23,6 +23,12 @@ export function rawValueOf(id: string, kind: string): number | undefined {
 /** A value's name past its table: "<kind> #<value>". */
 export const rawKeyName = (kind: string, value: number): string => `${kind} #${value}`;
 
+/** An id `keyedItemId` built, in words for the AI: a raw value as "<kind> #<value>", any other id as it is. */
+export function keyedIdName(id: string, kind: string): string {
+    const value = rawValueOf(id, kind);
+    return value === undefined ? id : rawKeyName(kind, value);
+}
+
 /**
  * What the AI is told the inventory holds of a kind: the first entry's id in words, or
  * "<kind> #<value>" for a raw value; `undefined` when the inventory holds none (or wasn't read).

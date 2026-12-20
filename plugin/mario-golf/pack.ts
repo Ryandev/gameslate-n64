@@ -1,8 +1,8 @@
 import { n64Theme } from '../n64-theme.js';
-import { rawKeyName } from '../table-key.js';
+import { rawKeyName, rawValueOf } from '../table-key.js';
 import type { GamePack, GameState } from '@gameslate/sdk';
 import { CONSTANTS as C } from './addresses.js';
-import { CLUBS, COURSES, GAME_ID, GOLFERS, holeStrokesId, LIES, MODES, RAW_CLUB_INDEX, RAW_CLUB_SLOT, RAW_HOLE_INDEX } from './data.js';
+import { CLUBS, COURSES, GAME_ID, GOLFERS, holeStrokesId, LIES, MODES, RAW_CLUB_INDEX, RAW_CLUB_SLOT, RAW_COURSE_INDEX, RAW_HOLE_INDEX } from './data.js';
 
 /*
  * What Mario Golf means to GameSlate: the course, the hole, its par and wind, the golfer on the tee,
@@ -44,8 +44,11 @@ function golferName(state: GameState): string {
     if (!state.inventory) throw new Error('a Mario Golf round has its golfer on the tee read');
     const inventory = state.inventory;
     const golfer = GOLFERS.find(g => inventory.includes(`golfer_${g.id}`));
-    if (!golfer) throw new Error(`a Mario Golf round has its golfer on the tee, not ${inventory.join(', ')}`);
-    return golfer.name;
+    if (golfer) return golfer.name;
+    /* a character past the golfers (a hacked game's) is held raw (HACKED-02) */
+    const raw = inventory.map(id => rawValueOf(id, 'golfer')).find(value => value !== undefined);
+    if (raw === undefined) throw new Error(`a Mario Golf round has its golfer on the tee, not ${inventory.join(', ')}`);
+    return rawKeyName('golfer', raw);
 }
 
 function variantLabel(variant: string | undefined): string {
@@ -54,11 +57,8 @@ function variantLabel(variant: string | undefined): string {
     return found.label;
 }
 
-function nameOf(names: ReadonlyMap<number, string>, value: number, what: string): string {
-    const name = names.get(value);
-    if (name === undefined) throw new Error(`${value} is not a Mario Golf ${what}`);
-    return name;
-}
+/* a Surface past the enum (a hacked game's) is named by its number (HACKED-02) */
+const lieName = (lie: number): string => LIES.get(lie)?.toLowerCase() ?? rawKeyName('surface', lie);
 
 /* a ClubType past those the decomp names (a hacked bag's) is named by its number (HACKED-02) */
 const clubName = (club: number): string => CLUBS.get(club)?.toLowerCase() ?? rawKeyName('club', club);
@@ -72,7 +72,7 @@ function describeShot(counters: Record<string, number>): string {
     const index = counters[RAW_CLUB_INDEX];
     const held = club !== undefined ? clubName(club) : slot !== undefined ? rawKeyName('club slot', slot) : index !== undefined ? rawKeyName('club index', index) : undefined;
     const withClub = held === undefined ? '' : `, ${held} in hand`;
-    return `the ball lies: ${nameOf(LIES, lie, 'lie').toLowerCase()}${withClub}; wind ${wind} m`;
+    return `the ball lies: ${lieName(lie)}${withClub}; wind ${wind} m`;
 }
 
 function describeCard(counters: Record<string, number>, variant: string | undefined): string[] {
@@ -91,10 +91,11 @@ function describeRound(state: GameState): string[] {
     const counters = state.counters ?? {};
     const { hole, par, strokes, players } = counters;
     if (strokes === undefined || players === undefined) throw new Error('a Mario Golf round has its strokes and players');
-    /* the driving range has no hole, so no hole or par; a holeIndex past the tables is told raw (source.ts) */
+    /* the driving range has no hole, so no hole or par; a hole or course index past the tables is told raw (source.ts) */
     const rawHole = counters[RAW_HOLE_INDEX];
-    const where =
-        hole !== undefined && par !== undefined ? `, hole ${hole}, par ${par}` : rawHole !== undefined ? `, on a hole past the course's tables (holeIndex ${rawHole})` : '';
+    const rawCourse = counters[RAW_COURSE_INDEX];
+    const offTable = rawHole !== undefined ? rawKeyName('hole index', rawHole) : rawCourse !== undefined ? rawKeyName('course index', rawCourse) : undefined;
+    const where = hole !== undefined && par !== undefined ? `, hole ${hole}, par ${par}` : offTable !== undefined ? `, on a hole past the course's tables (${offTable})` : '';
     return [
         `playing ${courseName(state.locationId)} (${variantLabel(state.variant)})${where}`,
         `${golferName(state)}${state.flags?.cpuTurn ? ' (computer)' : ''} has taken ${strokes} stroke${strokes === 1 ? '' : 's'} on this hole`,
@@ -125,6 +126,8 @@ export const mgPack: GamePack = {
             { id: 'wind', label: 'Wind (m)' },
             { id: 'lie', label: 'Lie', display: displayOf(LIES) },
             { id: 'club', label: 'Club', display: displayOf(CLUBS) },
+            { id: RAW_HOLE_INDEX, label: 'Hole index' },
+            { id: RAW_COURSE_INDEX, label: 'Course index' },
             { id: RAW_CLUB_SLOT, label: 'Club slot' },
             { id: RAW_CLUB_INDEX, label: 'Club index' },
             { id: 'roundStrokes', label: 'Total strokes' },
@@ -133,7 +136,8 @@ export const mgPack: GamePack = {
         ],
         flagSets: [],
         inventoryLayouts: [
-            { kind: 'counters', id: 'hole', title: 'This hole', counters: ['hole', 'par', 'strokes', 'wind'] },
+            /* a hole or course index past the tables (a hacked game's) shows raw where the hole would (HACKED-02) */
+            { kind: 'counters', id: 'hole', title: 'This hole', counters: ['hole', 'par', RAW_HOLE_INDEX, RAW_COURSE_INDEX, 'strokes', 'wind'], hideMissing: true },
             { kind: 'counters', id: 'shot', title: 'This shot', counters: ['lie', 'club', RAW_CLUB_SLOT, RAW_CLUB_INDEX], hideMissing: true },
             {
                 kind: 'counters',

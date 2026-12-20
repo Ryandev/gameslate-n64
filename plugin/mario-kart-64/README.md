@@ -74,7 +74,7 @@ checked against their names.
 
 ## Vitals, Inventory, Missions & Reference
 
-- **Vitals**: Current place, lap, race time, lap splits, CC class, and mode.
+- **Vitals**: Current place, lap, race time, lap splits, CC class, and mode. A class past the four (a hacked game) is held raw (`class-4`, the AI hears "class #4"), and a rival's driver past the eight reads "driver #9" on the map (HACKED-02).
 - **Inventory**: Active driver, currently held item (`equipped`), and best 3-lap Time Trial records per course (`gSaveData`). A driver or item id past its table (a hacked or modded game) is streamed raw (`driver-8`, `item-16`: no slot lights) and the AI is told it by its number ("driving as driver #8"), the rest of the state kept (HACKED-02, decided 2026-12-17). The AI is told the driver and the held item.
 - **Missions**: 16 Grand Prix cup missions across 50cc, 100cc, 150cc, and Extra (bronze/silver/gold steps; Extra unlocks once every 150cc cup has gold).
 - **Reference & AI**: Cups/courses, item table, classes/scoring rules, live race facts, and course/item prompt chips.

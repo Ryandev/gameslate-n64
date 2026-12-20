@@ -203,6 +203,13 @@ describe('F-Zero X', () => {
         ]);
     });
 
+    it('HACKED-02: holds a class past the four raw, named by number, and a rival past the pilots by number', () => {
+        const state = fzxState({ ...RACING, difficulty: 4, rivals: [rival({ slot: 1, character: 30 })] }, 0);
+        expect(state).toMatchObject({ phase: 'in_stage', locationId: 'mute-city', variant: 'grand_prix', difficulty: 'class-4' });
+        expect(state.enemies?.map(e => e.label)).toEqual(['pilot #30']);
+        expect(fzxPack.describeState?.(state)?.[0]).toBe('racing mute-city (grand_prix, class #4)');
+    });
+
     it('has no position or machines outside a race', () => {
         const state = fzxState({ ...RACING, gameMode: 8, rivals: [rival({})] }, 0);
         expect(state.position).toBeNull();

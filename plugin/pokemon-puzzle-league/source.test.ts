@@ -249,6 +249,8 @@ describe('Pokémon Puzzle League', () => {
         expect(state.counters).not.toHaveProperty('difficulty');
         expect(state.counters).toMatchObject({ rawDifficulty: raw, score: 610 });
         expect(pplPack.describeState?.(state)?.[1]).toMatch(new RegExp(`^difficulty #${raw}, `));
+        /* and the Round panel shows it where the difficulty would be */
+        expect(pplPack.catalogue.inventoryLayouts.find(l => l.id === 'round')).toMatchObject({ kind: 'counters', hideMissing: true, counters: expect.arrayContaining(['rawDifficulty']) });
     });
 
     it('names a mode for every gSelection the launcher sets, and only those', () => {

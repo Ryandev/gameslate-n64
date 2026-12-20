@@ -256,7 +256,6 @@ describe('Doom 64', () => {
     it.each([
         ['level 0', { map: 0 }, /gamemap 0/],
         ['level 33 outside a demo', { map: 33 }, /gamemap 33/],
-        ['Nightmare (not in the original)', { skill: 4 }, /gameskill 4/],
         ['a DrawerStatus the game never sets', { drawerStatus: 4 }, /DrawerStatus 4/],
         ['a demoplayback that is not a boolean', { demoPlayback: 2 }, /demoplayback is 2/],
     ])('refuses %s', (_, change, message) => {
@@ -566,6 +565,14 @@ describe('Doom 64', () => {
         expect(placeName('map-32')).toBe('Hectic (MAP32)');
         expect(placeName('menus')).toBe('Menus');
         expect(() => placeName('map-33')).toThrow(/not a Doom 64 place/);
+    });
+
+    /* a key past the game's tables is held raw for that field alone (HACKED-02) */
+    it('HACKED-02: holds a gameskill past the four raw, named by number, and keeps the level', () => {
+        const state = d64State({ ...LEVEL, skill: 4 }, 0);
+        expect(state.difficulty).toBe('skill-4');
+        expect(state.counters).toMatchObject({ health: 100, kills: 3 });
+        expect(d64Pack.describeState?.(state)?.[0]).toBe('Staging Area (MAP01) on skill #4');
     });
 
     it('describes a level and the menus for the AI', () => {

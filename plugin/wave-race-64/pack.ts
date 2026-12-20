@@ -1,5 +1,5 @@
 import { n64Theme } from '../n64-theme.js';
-import { findHeldName } from '../table-key.js';
+import { findHeldName, keyedIdName } from '../table-key.js';
 import { formatDuration, type CatalogueMission, type GamePack } from '@gameslate/sdk';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { GAME_ID } from './source.js';
@@ -94,7 +94,7 @@ export const wr64Pack: GamePack = {
         /* an unread inventory names no rider; one past the four by its number */
         const rider = findHeldName(state.inventory, 'rider');
         return [
-            `racing ${state.locationId} (${state.variant ?? '?'}${state.difficulty ? `, ${state.difficulty}` : ''})`,
+            `racing ${keyedIdName(state.locationId, 'course')} (${state.variant ?? '?'}${state.difficulty ? `, ${keyedIdName(state.difficulty, 'difficulty')}` : ''})`,
             ...(c.place !== undefined ? [`place ${c.place}`] : []),
             ...(c.lap !== undefined ? [`lap ${c.lap} of ${c.laps ?? '?'}`] : []),
             ...(c.raceTime !== undefined ? [`race clock ${formatDuration(c.raceTime)}`] : []),

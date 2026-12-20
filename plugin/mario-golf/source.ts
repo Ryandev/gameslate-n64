@@ -2,9 +2,10 @@
 import type { Bytes, GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
-import { COURSES, courseRecordIndex, GAME_ID, GOLFERS, holeStrokesId, LIES, MODES, RAW_CLUB_INDEX, RAW_CLUB_SLOT, RAW_HOLE_INDEX } from './data.js';
+import { COURSES, courseRecordIndex, GAME_ID, GOLFERS, holeStrokesId, MODES, RAW_CLUB_INDEX, RAW_CLUB_SLOT, RAW_COURSE_INDEX, RAW_HOLE_INDEX } from './data.js';
 import type { Vec3 } from './hole.js';
 import { worldOf } from './map.js';
+import { keyedItemId, rawKeyName } from '../table-key.js';
 
 /*
  * Mario Golf, US (ROM header NMFE, version 0). The monde-lointain/mariogolf64 decomp builds this ROM
@@ -96,11 +97,13 @@ export interface MgCourseHole {
 }
 
 /**
- * Where the round is: a course record's hole; the driving range, which has none; or a holeIndex (or
- * Ring Shot stage, or the hole it maps to) past the game's tables, a hacked save's, held raw: the
- * fields the hole decides (its par, the card, the cup, the map's room) are then left out (HACKED-02).
+ * Where the round is: a course record's hole; the driving range, which has none; or the key past the
+ * game's tables, a hacked save's, held raw: a hole (holeIndex, a Ring Shot stage, or the hole its
+ * table maps the stage to) or a course (a Ring Shot course, or the course record its table maps to).
+ * The fields the hole decides (its par, the card, the cup, the map's room) are then left out (HACKED-02).
  */
-export type MgHole = MgCourseHole | { kind: 'driving-range' } | { kind: 'off-table'; holeIndex: number };
+export type MgHoleOffTable = { kind: 'off-table'; key: 'hole' | 'course'; value: number };
+export type MgHole = MgCourseHole | { kind: 'driving-range' } | MgHoleOffTable;
 /** a bag slot (CurrentShot.clubSlot) or club index (Player.clubs) past the game's tables, as held */
 export type MgClubOffTable = { key: 'slot' | 'index'; value: number };
 
@@ -156,13 +159,9 @@ export function courseId(courseIndex: number): string {
     return course.id;
 }
 
-function golferOf(character: number): (typeof GOLFERS)[number] {
-    const golfer = GOLFERS[character];
-    if (!golfer) throw new Error(`Mario Golf has no golfer ${character}`);
-    return golfer;
-}
-
-export const golferId = (character: number): string => golferOf(character).id;
+/* a character past the golfers (a hacked game's) is held raw, named by its number (HACKED-02) */
+const golferItemId = (character: number): string => keyedItemId('golfer', GOLFERS[character]?.id, character);
+const golferName = (character: number): string => GOLFERS[character]?.name ?? rawKeyName('golfer', character);
 
 const base = (asOf: number): Omit<GameState, 'phase' | 'locationId'> => ({
     provenance: { source: 'ram', asOf },
@@ -194,17 +193,12 @@ function roundActors(round: MgRound, golfer: MgPlayer): Pick<GameState, 'positio
     const balls = round.players.flatMap((p, i) =>
         (i === round.currentPlayer && aiming) || (i !== round.currentPlayer && DONE_WITH_HOLE.has(p.holeStatus))
             ? []
-            : [{ id: `ball-${i + 1}`, label: `${golferOf(p.character).name}'s ball`, ...placeOf(p.ball, roomId) }],
+            : [{ id: `ball-${i + 1}`, label: `${golferName(p.character)}'s ball`, ...placeOf(p.ball, roomId) }],
     );
     return {
         position: aiming ? { ...placeOf(golfer.ball, roomId), headingDeg: round.shot.heading * DEGREES_PER_BINARY_ANGLE } : null,
         enemies: balls,
     };
-}
-
-function lieOf(surface: number): number {
-    if (!LIES.has(surface)) throw new Error(`Mario Golf's ball lies on surface ${surface}, which isn't a Surface`);
-    return surface;
 }
 
 /* the HUD's wind, in whole metres, as round_hud.c works it: windSpeed as a u32, times the scale in
@@ -245,7 +239,7 @@ function holeCounters(hole: MgHole): Record<string, number> {
         case 'hole':
             return { hole: hole.index + 1, par: hole.par, ...(hole.cupSlot !== null ? { cupPosition: hole.cupSlot + 1 } : {}) };
         case 'off-table':
-            return { [RAW_HOLE_INDEX]: hole.holeIndex };
+            return { [hole.key === 'hole' ? RAW_HOLE_INDEX : RAW_COURSE_INDEX]: hole.value };
         case 'driving-range':
             return {};
     }
@@ -270,14 +264,15 @@ function roundState(gameMode: number, round: MgRound, asOf: number): GameState {
         phase: 'in_stage',
         locationId: courseId(round.courseIndex),
         variant,
-        inventory: [`golfer_${golferId(golfer.character)}`],
+        inventory: [golferItemId(golfer.character)],
         flags: { cpuTurn: golfer.isComputer },
         counters: {
             ...holeCounters(round.hole),
             strokes: golfer.strokes,
             players: round.playerCount,
             wind: windMeters(round.windSpeed),
-            lie: lieOf(golfer.lie),
+            /* a Surface past the enum (a hacked game's) is held raw too: describeShot names it by number (HACKED-02) */
+            lie: golfer.lie,
             ...clubCounters(round.club),
             ...(SCORE_CARD_MODES.has(gameMode) ? scoreCard(round, golfer) : {}),
         },
@@ -317,9 +312,12 @@ interface HolePlace {
     hole: number;
 }
 
+const offTableAt = (key: MgHoleOffTable['key'], value: number): MgHoleOffTable => ({ kind: 'off-table', key, value });
+
 /* Ring Shot's stage → the course record and hole it plays, from the game's own table in RAM */
-function readRingShotHole(memory: GameMemory, courseIndex: number, stage: number): HolePlace | OffTable | null {
-    if (courseIndex < 0 || courseIndex >= C.RING_SHOT_COURSE_COUNT || stage < 0 || stage >= C.RING_SHOT_HOLE_COUNT) return 'off-table';
+function readRingShotHole(memory: GameMemory, courseIndex: number, stage: number): HolePlace | MgHoleOffTable | null {
+    if (courseIndex < 0 || courseIndex >= C.RING_SHOT_COURSE_COUNT) return offTableAt('course', courseIndex);
+    if (stage < 0 || stage >= C.RING_SHOT_HOLE_COUNT) return offTableAt('hole', stage);
     const at = S.f_RingShotHoles + (courseIndex * C.RING_SHOT_HOLE_COUNT + stage) * SIZES.RingShotHole;
     const bytes = memory.read(BigInt(at), SIZES.RingShotHole);
     if (!bytes) return null;
@@ -327,11 +325,12 @@ function readRingShotHole(memory: GameMemory, courseIndex: number, stage: number
 }
 
 /* where the hole's record is, as GetCourseRecordIndex and GetHoleRecordIndex find it */
-function readHolePlace(memory: GameMemory, gameMode: number, courseIndex: number, holeIndex: number): HolePlace | OffTable | null {
+function readHolePlace(memory: GameMemory, gameMode: number, courseIndex: number, holeIndex: number): HolePlace | MgHoleOffTable | null {
     const place = gameMode === C.GAME_MODE_RING_SHOT ? readRingShotHole(memory, courseIndex, holeIndex) : { record: courseRecordIndex(courseIndex), hole: holeIndex };
-    if (place === null || place === 'off-table') return place;
-    const inTables = place.record >= 0 && place.record < C.COURSE_RECORD_COUNT && place.hole >= 0 && place.hole < C.COURSE_HOLE_COUNT;
-    return inTables ? place : 'off-table';
+    if (place === null || 'kind' in place) return place;
+    if (place.record < 0 || place.record >= C.COURSE_RECORD_COUNT) return offTableAt('course', place.record);
+    if (place.hole < 0 || place.hole >= C.COURSE_HOLE_COUNT) return offTableAt('hole', place.hole);
+    return place;
 }
 
 /* the par of each hole of a course record */
@@ -418,12 +417,11 @@ function readRound(memory: GameMemory, g: Bytes, gameMode: number): MgRound | nu
     const round = { courseIndex, playerCount, currentPlayer, players, shot, windSpeed, club, firstHole: holes.first };
     if (courseIndex >= C.DRIVING_RANGE_COURSE_INDEX) return { ...round, hole: { kind: 'driving-range' } };
     const holeIndex = word('holeIndex');
-    const offTable = { ...round, hole: { kind: 'off-table', holeIndex } } as const;
-    if (holeOffRound(gameMode, holeIndex, holes)) return offTable;
+    if (holeOffRound(gameMode, holeIndex, holes)) return { ...round, hole: offTableAt('hole', holeIndex) };
     /* the round's end: HOLE_END has stepped holeIndex past the last hole, and the scene hasn't left yet */
     const finished = !WRAPPING_MODES.has(gameMode) && holeIndex === holes.last + 1;
     const place = readHolePlace(memory, gameMode, courseIndex, finished ? holes.last : holeIndex);
-    if (place === 'off-table') return offTable;
+    if (place !== null && 'kind' in place) return { ...round, hole: place };
     const pars = place && readPars(memory, place);
     const cupSlot = readCupSlot(memory);
     if (!place || !pars || cupSlot === null) return null;

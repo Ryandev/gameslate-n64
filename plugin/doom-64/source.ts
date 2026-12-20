@@ -3,6 +3,7 @@ import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { ADDRESSES as A, LEVEL_TOTALS as T, MOBJ as M, MOBJ_READ_BYTES, PLAYER as P, PLAYER_READ_BYTES, MS_SECRET, SECTOR } from './addresses.js';
 import { itemHereFlag, PICKUP_MOBJ_TYPES, secretSectorsSet } from './pickups.js';
 import { MAPS, mapId } from './places.js';
+import { keyedItemId } from '../table-key.js';
 
 /*
  * Doom 64, US (ROM header NDME, version 0). Addresses from the reverse-engineered source and the
@@ -235,8 +236,10 @@ export function liveMonsters(things: readonly D64Mobj[]): EnemyActor[] {
 function levelState(raw: D64Raw, asOf: number): GameState {
     if (!Number.isInteger(raw.map) || raw.map < 1 || raw.map > MAPS.length)
         throw new Error(`gamemap ${raw.map} is not a level (1..${MAPS.length})`);
-    const skill = SKILLS[raw.skill];
-    if (skill === undefined) throw new Error(`gameskill ${raw.skill} is not one of the four skills`);
+    /* a gameskill past the four (a hacked game's) is held raw, `skill-<n>` (HACKED-02). It matches no
+     * skill a thing is placed on, so the pins placed by skill read hidden: what the game spawns then is
+     * unknown, as P_SpawnMapThing (DOOM64-RE, without ENABLE_NIGHTMARE) leaves its spawn bit unset (README) */
+    const skill = SKILLS[raw.skill] ?? keyedItemId('skill', undefined, raw.skill);
     const p = raw.player;
     const totals = checkTotals(raw.totals);
     const counters: Record<string, number> = {

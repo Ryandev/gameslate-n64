@@ -1,7 +1,7 @@
 import type { GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { isComplete, readField, readVec3f, symbol, type Field } from '../leads.js';
-import { keyedItemId } from '../table-key.js';
+import { keyedItemId, rawKeyName } from '../table-key.js';
 import { CLASSES, COURSES, CUPS, DRIVERS, ITEMS, MODES, TROPHIES } from './data.js';
 
 /*
@@ -177,7 +177,7 @@ const kartLabel = (name: string, rival: Mk64Rival) => {
 /* A rival kart as a map actor: the driver's name, and "(P2)" for another human in Versus. */
 function rivalActor(mirror: number, rival: Mk64Rival) {
     const { x, y, z, headingDeg } = positionOf(mirror, rival.yaw, rival.pos);
-    const name = DRIVERS[rival.driver]?.name ?? `Driver ${rival.driver}`;
+    const name = DRIVERS[rival.driver]?.name ?? rawKeyName('driver', rival.driver);
     return {
         id: `kart-${rival.slot}`,
         label: kartLabel(name, rival),
@@ -209,7 +209,8 @@ export function mk64State(
         phase,
         provenance: { source: 'ram', asOf },
         locationId: racing ? (COURSES[raw.course]?.id ?? `course-${raw.course}`) : 'menus',
-        difficulty: CLASSES[raw.cc]?.id,
+        /* a class past the four (a hacked game's) is held raw, `class-<n>` (HACKED-02) */
+        difficulty: CLASSES[raw.cc]?.id ?? keyedItemId('class', undefined, raw.cc),
         variant: MODES[raw.mode],
         position: racing && pos ? positionOf(raw.mirror, raw.yaw, pos) : null,
         ...(racing && raw.rivals ? { enemies: raw.rivals.map(r => rivalActor(raw.mirror, r)) } : {}),

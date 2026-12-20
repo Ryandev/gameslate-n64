@@ -3,7 +3,7 @@ import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { COURSES, DIFFICULTIES, RIDERS, type ModeId } from './data.js';
 import { isComplete } from '../leads.js';
-import { keyedItemId } from '../table-key.js';
+import { keyedItemId, rawKeyName } from '../table-key.js';
 
 /*
  * Wave Race 64, US rev1 (ROM header NWRE, version 1). The triage-Wave-Race-64 decompilation
@@ -177,7 +177,7 @@ function placeOf(rider: Wr64Rider) {
 
 /* Another jet ski as a map actor: its rider's name, and "(P2)" for the other human in 2P VS. */
 function riderActor(rider: Wr64Rider, mode: ModeId) {
-    const name = RIDERS[rider.riderId]?.name ?? `Rider ${rider.riderId}`;
+    const name = RIDERS[rider.riderId]?.name ?? rawKeyName('rider', rider.riderId);
     return {
         id: `rider-${rider.slot}`,
         label: mode === 'vs' && rider.slot === P2_SLOT ? `${name} (P2)` : name,
@@ -191,8 +191,9 @@ const riderItems = (riderId: number): string[] => [keyedItemId('rider', RIDERS[r
 
 /** Raw values in, a GameState out (pure: the tests drive it). */
 export function wr64State(raw: Wr64Raw, asOf: number): GameState {
-    const course = COURSES[raw.course];
-    const mode = onCourse(raw) && course ? modeOf(raw.gameMode, raw.course) : undefined;
+    /* racing or not is the game state's to say; a course past the table (a hacked game's) is held
+     * raw, `course-<n>`, and the race kept (HACKED-02) */
+    const mode = onCourse(raw) ? modeOf(raw.gameMode, raw.course) : undefined;
     const riders = mode ? (raw.riders ?? []) : [];
     /* a slot that couldn't be read is missing, so player 1 is found by slot, not by order */
     const p1 = riders.find(r => r.slot === 0);
@@ -200,10 +201,11 @@ export function wr64State(raw: Wr64Raw, asOf: number): GameState {
     return {
         phase: phaseOf(raw),
         provenance: { source: 'ram', asOf },
-        locationId: mode && course ? course.id : 'menus',
+        locationId: mode ? (COURSES[raw.course]?.id ?? keyedItemId('course', undefined, raw.course)) : 'menus',
         ...(mode ? { variant: mode } : {}),
         /* the difficulty only means something in the Championship */
-        ...(mode === 'championship' ? { difficulty: DIFFICULTIES[raw.difficulty]?.id } : {}),
+        /* one past the table (a hacked game's) is held raw, `difficulty-<n>` (HACKED-02) */
+        ...(mode === 'championship' ? { difficulty: DIFFICULTIES[raw.difficulty]?.id ?? keyedItemId('difficulty', undefined, raw.difficulty) } : {}),
         position: p1 ? placeOf(p1) : null,
         ...(mode && raw.riders ? { enemies: others.map(r => riderActor(r, mode)) } : {}),
         /* the rider, on a course only: left out at the menus (not tracked) */

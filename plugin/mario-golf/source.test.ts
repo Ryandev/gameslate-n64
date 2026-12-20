@@ -176,7 +176,6 @@ describe('Mario Golf', () => {
         ['a mode past the enum', { ...ROUND, gameMode: 13 }, /mode 13/],
         ['a turn past the golfers', round({ currentPlayer: 2 }), /player 2 of 2/],
         ['a course past the enum', round({ courseIndex: 13 }), /no course 13/],
-        ['a golfer past the enum', round({ players: [{ ...MARIO, character: 18 }] }), /no golfer 18/],
         ['a round scene with no round read', { scene: C.SCENE_PLAY_ROUND, gameMode: C.GAME_MODE_STROKE }, /round wasn't read/],
     ])('refuses %s', (_, raw, message) => {
         expect(() => mgState(raw, 0)).toThrow(message);
@@ -254,7 +253,7 @@ describe('Mario Golf', () => {
 
     it('shows the score card, the shot and the wind in the panels', () => {
         const layouts = new Map(mgPack.catalogue.inventoryLayouts.map(l => [l.id, l]));
-        expect(layouts.get('hole')).toMatchObject({ kind: 'counters', counters: ['hole', 'par', 'strokes', 'wind'] });
+        expect(layouts.get('hole')).toMatchObject({ kind: 'counters', counters: ['hole', 'par', 'rawHoleIndex', 'rawCourseIndex', 'strokes', 'wind'], hideMissing: true });
         expect(layouts.get('shot')).toMatchObject({ kind: 'counters', title: 'This shot', counters: ['lie', 'club', 'rawClubSlot', 'rawClubIndex'], hideMissing: true });
         expect(layouts.get('card')).toMatchObject({ kind: 'counters', title: 'Score card', hideMissing: true });
         const counters = new Map(mgPack.catalogue.counters.map(c => [c.id, c]));
@@ -347,9 +346,23 @@ describe('Mario Golf', () => {
         expect(state.counters).toMatchObject(counters);
     });
 
+    /* a key past the game's tables is held raw for that field alone (HACKED-02) */
+    it('HACKED-02: holds a golfer past the enum raw, named by number, and keeps the round', () => {
+        const state = mgState(round({ players: [{ ...MARIO, character: 18 }, { ...CPU_YOSHI, character: 19 }] }), 0);
+        expect(state.inventory).toEqual(['golfer-18']);
+        expect(state.counters).toMatchObject({ strokes: 2, lie: C.SURFACE_FAIRWAY });
+        expect(state.enemies?.map(e => e.label)).toEqual(["golfer #19's ball"]);
+        expect(mgPack.describeState?.(state)?.[1]).toBe('golfer #18 has taken 2 strokes on this hole');
+    });
+
+    it('HACKED-02: holds a surface past the enum raw, named by number, and keeps the round', () => {
+        const state = mgState(round({ players: [{ ...MARIO, lie: C.SURFACE_COUNT }, CPU_YOSHI] }), 0);
+        expect(state.counters).toMatchObject({ lie: C.SURFACE_COUNT, strokes: 2, club: C.CLUB_TYPE_FIVE_IRON });
+        expect(mgPack.describeState?.(state)?.[2]).toBe('the ball lies: surface #27, 5 iron in hand; wind 8 m');
+    });
+
     it.each([
         ['a hole before the round starts', round({ firstHole: 9 }), /hole 4, before the round's first, 10/],
-        ['a surface past the enum', round({ players: [{ ...MARIO, lie: C.SURFACE_COUNT }] }), /surface 27/],
     ])('refuses %s', (_, raw, message) => {
         expect(() => mgState({ ...raw, round: raw.round && { ...raw.round, playerCount: raw.round.players.length } }, 0)).toThrow(message);
     });
@@ -545,15 +558,16 @@ describe("Mario Golf's console", () => {
      * out (fail-loud.md, "The game's own value", HACKED-02, decided 2026-12-17) */
     const ringShotEntry = (course: number, stage: number) => S.f_RingShotHoles + (course * C.RING_SHOT_HOLE_COUNT + stage) * SIZES.RingShotHole;
     it.each([
-        ['past the end of 18 holes', C.GAME_MODE_STROKE, 1, 19, C.HOLE_SELECTION_ALL],
-        ['past the end of the front nine', C.GAME_MODE_STROKE, 1, 10, C.HOLE_SELECTION_FRONT_NINE],
-        ['before the back nine', C.GAME_MODE_STROKE, 1, 3, C.HOLE_SELECTION_BACK_NINE],
-        ['before the course', C.GAME_MODE_STROKE, 0, -1, C.HOLE_SELECTION_ALL],
+        ['past the end of 18 holes', C.GAME_MODE_STROKE, 1, 19, C.HOLE_SELECTION_ALL, { rawHoleIndex: 19 }, 'hole index #19'],
+        ['past the end of the front nine', C.GAME_MODE_STROKE, 1, 10, C.HOLE_SELECTION_FRONT_NINE, { rawHoleIndex: 10 }, 'hole index #10'],
+        ['before the back nine', C.GAME_MODE_STROKE, 1, 3, C.HOLE_SELECTION_BACK_NINE, { rawHoleIndex: 3 }, 'hole index #3'],
+        ['before the course', C.GAME_MODE_STROKE, 0, -1, C.HOLE_SELECTION_ALL, { rawHoleIndex: -1 }, 'hole index #-1'],
         /* training wraps holeIndex (play.c), so 18 there is no round's end */
-        ['past the course in training', C.GAME_MODE_TRAINING, 0, 18, C.HOLE_SELECTION_ALL],
-        ['a Ring Shot stage past the six', C.GAME_MODE_RING_SHOT, 0, 6, C.HOLE_SELECTION_ALL],
-        ['a Ring Shot course past the six', C.GAME_MODE_RING_SHOT, 6, 0, C.HOLE_SELECTION_ALL],
-    ])('HACKED-02: keeps the round with a hole %s, holding holeIndex raw and leaving out the hole, par, card, cup and room', (_, mode, course, holeIndex, selection) => {
+        ['past the course in training', C.GAME_MODE_TRAINING, 0, 18, C.HOLE_SELECTION_ALL, { rawHoleIndex: 18 }, 'hole index #18'],
+        ['a Ring Shot stage past the six', C.GAME_MODE_RING_SHOT, 0, 6, C.HOLE_SELECTION_ALL, { rawHoleIndex: 6 }, 'hole index #6'],
+        /* the course is the key past Ring Shot's table here, not the stage (0, in range) */
+        ['a Ring Shot course past the six', C.GAME_MODE_RING_SHOT, 6, 0, C.HOLE_SELECTION_ALL, { rawCourseIndex: 6 }, 'course index #6'],
+    ])('HACKED-02: keeps the round with a hole %s, holding the key past the table raw and leaving out the hole, par, card, cup and room', (_, mode, course, holeIndex, selection, raw, name) => {
         const c = inRound(mode, course, holeIndex, 1);
         c.write(g + O['GameState.holeSelection'], 4, selection);
         c.write(player(0) + O['Player.strokeCount'], 1, 7);
@@ -563,22 +577,29 @@ describe("Mario Golf's console", () => {
         expect(state?.phase).toBe('in_stage');
         expect(state?.position).toBeNull();
         expect(state).not.toHaveProperty('enemies');
-        expect(state?.counters).toMatchObject({ strokes: 7, players: 1, lie: C.SURFACE_OUT_OF_BOUNDS, rawHoleIndex: holeIndex });
-        for (const id of ['hole', 'par', 'cupPosition', 'roundStrokes', 'roundToPar']) expect(state?.counters).not.toHaveProperty(id);
-        /* HACKED-02: the AI is told the raw holeIndex, and the rest of the round */
+        expect(state?.counters).toMatchObject({ strokes: 7, players: 1, lie: C.SURFACE_OUT_OF_BOUNDS, ...raw });
+        for (const id of ['hole', 'par', 'cupPosition', 'roundStrokes', 'roundToPar', ...['rawHoleIndex', 'rawCourseIndex'].filter(id => !(id in raw))])
+            expect(state?.counters).not.toHaveProperty(id);
+        /* HACKED-02: the AI is told the raw key, and the rest of the round */
         const facts = (state && mgPack.describeState?.(state)) ?? [];
-        expect(facts[0]).toMatch(new RegExp(`, on a hole past the course's tables \\(holeIndex ${holeIndex}\\)$`));
+        expect(facts[0]?.endsWith(`, on a hole past the course's tables (${name})`)).toBe(true);
         expect(facts[1]).toMatch(/has taken 7 strokes on this hole$/);
     });
 
-    it("keeps the round when Ring Shot's table maps a stage to a hole past the course records", () => {
+    it.each([
+        ['a hole past the course records', 0, 40, { rawHoleIndex: 40 }, 'hole index #40'],
+        ['a course record past the records', 20, 1, { rawCourseIndex: 20 }, 'course index #20'],
+    ])("HACKED-02: keeps the round when Ring Shot's table maps a stage to %s, holding the mapped key raw", (_, record, hole, raw, name) => {
         const c = inRound(C.GAME_MODE_RING_SHOT, 0, 1, 1);
-        c.write(ringShotEntry(0, 1) + O['RingShotHole.courseRecordIndex'], 1, 0);
-        c.write(ringShotEntry(0, 1) + O['RingShotHole.holeIndex'], 1, 40);
+        c.write(ringShotEntry(0, 1) + O['RingShotHole.courseRecordIndex'], 1, record);
+        c.write(ringShotEntry(0, 1) + O['RingShotHole.holeIndex'], 1, hole);
         c.write(player(0) + O['Player.strokeCount'], 1, 3);
         const state = poll(c);
         expect(state).toMatchObject({ phase: 'in_stage', variant: 'ring-shot', position: null, counters: { strokes: 3 } });
-        expect(state?.counters).not.toHaveProperty('hole');
+        /* the stage (holeIndex 1) is in range: the value told is the one the table maps it to */
+        expect(state?.counters).toMatchObject(raw);
+        for (const id of ['hole', ...['rawHoleIndex', 'rawCourseIndex'].filter(id => !(id in raw))]) expect(state?.counters).not.toHaveProperty(id);
+        expect(state && mgPack.describeState?.(state)?.[0]?.endsWith(`, on a hole past the course's tables (${name})`)).toBe(true);
     });
 
     it("reads a mini-golf hole's par from its shared record", () => {
