@@ -22,10 +22,12 @@ const HUD_BASE = 1;
 /* the score is kept in tens */
 const SCORE_UNIT = 10;
 /*
- * the bar's length before any game sets it: RAM as the boot clears it. No title or mode byte has
- * been found, so cleared memory is told from play by the whole HUD reading 0 (isStartUp): a hacked
- * bar of 0 with any other HUD value set is play. Replace it with the game's own mode byte once one
- * is found (fail-loud.md, "The game's own value").
+ * the bar's length before any game sets it: RAM as the boot clears it. The game keeps no title or
+ * mode byte to read instead: in the decomp (bmhero a07c57e) func_80083180 runs the title, the file
+ * screens and play as calls in turn, each loading its own overlay at 0x80330000 (main.c's
+ * func_80000CEC to func_80000F2C), with no variable saying which runs. So cleared memory is told
+ * from play by the whole HUD reading 0 (isStartUp): a hacked bar of 0 with any other HUD value set
+ * is play (fail-loud.md, "The game's own value").
  */
 const NO_BAR = 0;
 /* the maps' vertices are s16: a position past them is off every map */
