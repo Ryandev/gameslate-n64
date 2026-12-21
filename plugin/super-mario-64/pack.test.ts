@@ -25,9 +25,10 @@ describe('DESIGN-13: Super Mario 64 cap courses', () => {
             ['star_totwc_1', 'Tower of the Wing Cap', 'side', { has: 'wing-cap' }],
             ['star_vcutm_1', 'Vanish Cap under the Moat', 'side', { has: 'vanish-cap' }],
         ]);
-        /* each gate is the one its cap's Ref entry carries */
-        const caps = sm64Pack.catalogue.reference.find(s => s.id === 'caps');
-        for (const m of capCourses) expect(caps?.entries.some(e => JSON.stringify(e.revealWhen) === JSON.stringify(m.revealWhen))).toBe(true);
+        /* each gate is the one its cap's Ref entry (How to Play's) carries */
+        const caps = sm64Pack.catalogue.reference.find(s => s.id === 'how_to_play')?.entries.filter(e => e.item?.endsWith('-cap'));
+        expect(caps?.map(e => e.item)).toEqual(['wing-cap', 'metal-cap', 'vanish-cap']);
+        for (const m of capCourses) expect(caps?.some(e => JSON.stringify(e.revealWhen) === JSON.stringify(m.revealWhen))).toBe(true);
         expect(sm64Pack.catalogue.missions.some(m => /Cap/.test(m.section ?? '') && m.section !== CAP_COURSES_SECTION)).toBe(false);
     });
 });

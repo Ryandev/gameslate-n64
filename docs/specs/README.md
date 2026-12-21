@@ -17,3 +17,4 @@ to these games is here.
 | `design.md` | How these games' entries read under the app's design rules |
 | `hacked.md` | How a hacked game's values are shown |
 | `banjo-kazooie.md` | Banjo-Kazooie's Ref manual |
+| `super-mario-64.md` | Super Mario 64's Ref manual |

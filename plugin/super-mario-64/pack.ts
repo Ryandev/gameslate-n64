@@ -1,7 +1,9 @@
 import { n64Theme } from '../n64-theme.js';
 import { noLabelsContext, type CatalogueItem, type CatalogueMission, type GamePack } from '@gameslate/sdk';
+import { DOORS } from './doors.js';
+import { SM64_MANUAL } from './manual.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
-import { GAME_ID, MAX_WEDGES, type Sm64SaveFlag } from './source.js';
+import { GAME_ID, MAX_WEDGES } from './source.js';
 import { ACTS_PER_COURSE, CASTLE_STARS, castleStarFlag, MAIN_COURSE_COUNT, SM64_COURSES, starFlag, TOTAL_STARS } from './stars.js';
 
 /*
@@ -61,19 +63,6 @@ const castleMissions: CatalogueMission[] = CASTLE_STARS.map((title, bit) => ({
     section: 'Castle secret stars',
     done: { flag: castleStarFlag(bit) },
 }));
-
-/* Star doors: the stars each needs (oBhvParams >> 24) and the save flag its unlocking sets, from
- * get_door_save_file_flag and interact_door (interaction.c); the endless stairs set none */
-const DOORS: ReadonlyArray<{ id: string; stars: number; opens: string; flag?: Sm64SaveFlag }> = [
-    { id: 'pss', stars: 1, opens: "The Princess's Secret Slide", flag: 'pssDoorUnlocked' },
-    { id: 'wf', stars: 1, opens: "Whomp's Fortress", flag: 'wfDoorUnlocked' },
-    { id: 'jrb', stars: 3, opens: 'Jolly Roger Bay', flag: 'jrbDoorUnlocked' },
-    { id: 'ccm', stars: 3, opens: 'Cool, Cool Mountain', flag: 'ccmDoorUnlocked' },
-    { id: 'bitdw', stars: 8, opens: 'Bowser in the Dark World', flag: 'bitdwDoorUnlocked' },
-    { id: 'bitfs', stars: 30, opens: 'Dire, Dire Docks and Bowser in the Fire Sea', flag: 'bitfsDoorUnlocked' },
-    { id: 'third-floor', stars: 50, opens: 'The third floor', flag: 'fiftyStarDoor' },
-    { id: 'endless-stairs', stars: 70, opens: 'The endless stairs to Bowser in the Sky' },
-];
 
 const LOCATIONS: Readonly<Record<string, string>> = {
     menus: 'the menus',
@@ -136,15 +125,7 @@ export const sm64Pack: GamePack = {
                     ...(d.flag ? {} : { notes: ['Mario can climb them only with this many stars, every time.'] }),
                 })),
             },
-            {
-                id: 'caps',
-                title: 'Caps',
-                entries: [
-                    { id: 'wing', title: 'Wing Cap', notes: ['Triple jump or fire from a cannon to fly.'], revealWhen: { has: 'wing-cap' } },
-                    { id: 'metal', title: 'Metal Cap', notes: ['Heavy and unhurt: walks under water and through gas and flames.'], revealWhen: { has: 'metal-cap' } },
-                    { id: 'vanish', title: 'Vanish Cap', notes: ['Passes through grates and some walls; enemies cannot touch Mario.'], revealWhen: { has: 'vanish-cap' } },
-                ],
-            },
+            ...SM64_MANUAL,
         ],
         chips: [
             {
