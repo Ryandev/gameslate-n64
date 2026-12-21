@@ -272,7 +272,12 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   own manual lists every enemy, set `namesSafe` on `actorNotes.reference` (sdk 0.22.0, QUEST-14):
   the list names them at every level and only `where` (places, lines up to 400 characters, drawn
   first) waits behind a Reveal; a `tip` (a sentence, drawn last) is no spoiler. Put neither in
-  `stats` (80 characters, drawn before Drops). Where the same
+  `stats` (80 characters, drawn before Drops). A Where line that starts with its group
+  ("Not on skill 3: MAP02") counts that label in its 400: budget the text after it, as
+  gameslate-idtech1's `levelsText` does, or the core refuses the whole file. A golden hash of
+  the extractor's outputs (gameslate-idtech1's `yarn golden`) runs in CI and the release run, not
+  in `yarn run check`: run it before releasing a change to what the asset code writes, or the
+  release fails (idtech1 0.10.6, 2026-12-21). Where the same
   engine's games name their enemies differently (Freedoom renames every Doom monster), one table
   names them for both the live dots and the asset code, picked by the same input (the IWAD's file
   name on the command line and in the WAD list), with a test gated on the free game's files that
@@ -871,6 +876,22 @@ name table has nothing for keeps the plain id with a cell of its own (`when: { a
 no cell: an inventory kept in save data (Body Harvest's `weaponSlots`) may carry the weapon into
 it. Test the grid per level with the sdk's `layoutSlotViews` (which cells each level draws), not
 just the slot list (gameslate-n64, 2026-12-07).
+
+**A grid over a game's whole item list draws only what's held, one condition a slot.** Demon's
+Souls names some 1,800 weapons, shields, armour and goods (every upgrade level of every weapon is
+its own id), and a grid of all of them, the missing greyed, buries the few the player has. Give
+each slot `{ id, when: { has: id } }`, and a worn grid `{ id, when: { flag: 'worn-<id>' } }`, with
+the worn flag set, true or false, for every wearable item each poll (an absent flag is unknown, and
+an unknown slot is drawn not tracked). At the title, and before the inventory is set up, state
+nothing carried and nothing worn: `inventory: []`, every worn flag false, and the items whose grids
+list every slot (keys, rings) in `inventoryUnread`, so they stay not tracked. Keep it to one
+condition a slot: the app parses the whole catalogue with zod when it opens the pack, and
+`{ all: [flag, has, flag] }` slots made Demon's Souls' 500 KB and 1.2 s to parse on the dev
+machine, against 346 KB and 0.4 s with one. Watch for the empty slot's placeholder: an empty hand
+holds the Bare Fists' id and an empty armour slot a bare piece's, the equipment screen says "No
+Equipment", and taking a helmet off can add a Bare Head record to the inventory that no tab lists:
+leave the placeholders out of the names, and prove each one with an unequip in a run
+(gameslate-ps3 0.2.5, 2026-12-21).
 
 **Values no run backs yet: evidence groups.** An address found in a decomp or a lead but not yet
 confirmed by a run stays in the code, off. Group such reads by the run that would back them
@@ -1750,6 +1771,13 @@ looks like it is trying loses players' trust for every plugin, so:
 game could repeat, add it here (in `@gameslate/sdk`'s `template/claude/skills`, then copy it into
 the plugin repos) in the same change as the fix. The next game should not have to find it again.
 
+- **List things in the order the game's own screen does.** A save's numbering (emblem bits, flag
+  order) and the stage ids are rarely the order a menu shows: Sonic Adventure's Emblem Results
+  page lists a character's stages in its story's order (Casinopolis third, Ice Cap fourth), not
+  by stage or emblem number. Read the page's own table from the menus' module (its items' story,
+  stage and place, sorted row by row), commit the order as ids, and hold it with a test gated on
+  the disc (gameslate-dreamcast's SA-11, `tools/disc.test.ts`). A RAM dump taken on the page
+  holds the same module, to check the table against what the screen drew.
 - **A Hedgehog-engine town's map is its navigation mesh, and its archives are LZX.** Sonic
   Unleashed (gameslate-xbox360, 2026-12-20) keeps each town's floor as plain XML (`<mesh>.NAVI.XML`:
   vertices and triangles) in its `CmnTown_<town>.ar`, named by the town stage's `Stage.stg.xml`,
