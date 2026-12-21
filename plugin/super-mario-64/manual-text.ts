@@ -48,18 +48,13 @@ export const SM64_BACKSTORY: ReadonlyArray<{ readonly id: string } & Sm64ManualT
         id: 'invitation',
         title: 'A note from the princess',
         summary: 'Princess Toadstool asks Mario round to her castle, and he sets off at once.',
-        notes: [
-            'Mario gets a note from the princess asking him to visit. He puts on his best clothes and heads for her castle.',
-        ],
+        notes: ['An invitation from the princess brings Mario to the castle.'],
     },
     {
         id: 'empty-castle',
         title: 'Nobody is home',
-        summary: 'The castle is silent, and a rough voice tells Mario to clear off.',
-        notes: [
-            'Inside, Mario finds no one. Instead of the princess, a gruff voice greets him and orders him out.',
-            'The voice belongs to Bowser.',
-        ],
+        summary: 'No princess comes to meet Mario, and Bowser’s voice tells him to leave.',
+        notes: ['The castle is far too quiet. The princess is nowhere to be seen, and it is Bowser who answers, telling Mario to go home.'],
     },
     {
         id: 'stolen-stars',
@@ -67,7 +62,7 @@ export const SM64_BACKSTORY: ReadonlyArray<{ readonly id: string } & Sm64ManualT
         summary: 'Bowser has taken the Power Stars and hidden them inside the paintings.',
         notes: [
             'The Power Stars are what keep the castle safe. Bowser stole them and hid them in the worlds behind the paintings on its walls, hoping to use their power.',
-            'The princess and her Toads are missing too. Mario must jump into the paintings and bring the stars back.',
+            'The princess is missing too. Mario must jump into the paintings and bring the stars back.',
         ],
     },
 ];
@@ -77,16 +72,16 @@ export const SM64_STORY: Readonly<Record<Sm64StoryStage, Sm64ManualText>> = {
         title: 'The castle and its first painting',
         summary: 'Mario walks into an empty castle and jumps into the first painting.',
         notes: [
-            'The castle is deserted: no princess, no Toads. The Lakitu Bros. follow Mario with a camera the whole way.',
+            'The princess is nowhere to be found, though a few Toads are still about with hints for Mario. The Lakitu Bros. follow him with a camera the whole way.',
             'Doors marked with a star stay shut until Mario holds enough Power Stars. The more he collects, the more of the castle opens.',
             'The first painting sits up a few steps off the front hall, behind a door that needs no stars. It leads to Bob-omb Battlefield.',
             'Bob-omb Battlefield is a green countryside around a tall winding mountain. The friendly Bob-omb Buddies are fighting the black Bob-ombs; talk to a Buddy and it opens a cannon for you.',
-            'King Bob-omb waits at the summit, and Koopa the Quick will race you up there. A Chain Chomp is chained in front of a cave, so keep clear of its lunge.',
+            'King Bob-omb waits at the summit, and Koopa the Quick will race you up there. A Chain Chomp is chained to a post, so keep clear of its lunge.',
         ],
     },
     wf: {
         title: 'A fortress in the clouds',
-        summary: 'A stone fortress on a sky-high mountain, ruled by the Whomp King.',
+        summary: 'A stone fortress high in the sky, ruled by the Whomp King.',
         notes: [
             'The way up is lined with Thwomps, Piranha Plants and Bullet Bills, and some of the platforms give way under Mario.',
             'The Whomp King holds the highest point. A Bob-omb Buddy lives here too, so look for a cannon.',
@@ -123,7 +118,7 @@ export const SM64_STORY: Readonly<Record<Sm64StoryStage, Sm64ManualText>> = {
         title: 'The haunted house',
         summary: 'The courtyard behind the castle is full of ghosts, and one hides a house.',
         notes: [
-            'Boos drift around the courtyard. One of them carries a tiny cage, and touching it takes Mario into the haunted house.',
+            'Boos drift around the courtyard. Beat the one carrying a tiny cage, and step into the cage it leaves to reach the haunted house.',
             'The house is full of hostile furniture: pianos that bite, and watching eyeballs. Big Boo haunts the place.',
         ],
     },
@@ -185,7 +180,7 @@ const person = (id: string, metIn: Sm64StoryStage, title: string, summary: strin
 export const SM64_PEOPLE: readonly Sm64Person[] = [
     person('mario', 'castle', 'Mario', 'The plumber you play, called to the castle by a note.', 'Everywhere'),
     person('princess', 'castle', 'Princess Toadstool (Peach)', 'The castle’s ruler, who sent the note and is now missing.', 'The castle'),
-    person('toad', 'castle', 'Toad', 'One of the castle’s mushroom-headed helpers, gone with the princess.', 'The castle'),
+    person('toad', 'castle', 'Toad', 'One of the castle’s mushroom-headed helpers, full of hints.', 'Around the castle'),
     person('bowser', 'castle', 'Bowser', 'King of the Koopas, who stole the stars and hid them away.', 'Behind the whole plot'),
     person('lakitu-bros', 'castle', 'Lakitu Bros.', 'The camera crew; you steer them with the C buttons.', 'Following Mario everywhere', [
         'Their cameraman’s view is yours: press the C buttons to turn it, and R to swap between the two camera modes.',
@@ -204,7 +199,7 @@ export const SM64_PEOPLE: readonly Sm64Person[] = [
     person('penguin', 'ccm', 'Mother Penguin', 'A penguin who has lost her chick on the mountain.', 'Cool, Cool Mountain, at the base', [
         'Bring her baby back and she rewards Mario.',
     ]),
-    person('snowman', 'ccm', 'The snowman’s head', 'A snowman who has lost his body and wants it back.', 'Cool, Cool Mountain, near the top'),
+    person('snowman', 'ccm', 'The snowman’s head', 'A snowman who has lost his body and wants it back.', 'Cool, Cool Mountain'),
     person('big-boo', 'bbh', 'Big Boo, the ghost of the house', 'A large, floating ghost who haunts the house.', 'Big Boo’s Haunt'),
     person('mips', 'basement', 'MIPS', 'A golden rabbit, fast, who gives a star if caught.', 'The basement corridors'),
     person('dorrie', 'basement', 'Dorrie', 'A gentle sea serpent you can ride across its lake.', 'Hazy Maze Cave, underground lake'),
@@ -236,7 +231,7 @@ export const SM64_ENEMIES: readonly Sm64Person[] = [
     person('swoop', 'basement', 'Swoop', 'A bat that dives at Mario.', 'Hazy Maze Cave'),
     person('monty-mole', 'basement', 'Monty Mole', 'A mole that pops from a hole and throws rocks.', 'Hazy Maze Cave'),
     person('bully', 'basement', 'Bully', 'A horned bruiser who shoves Mario into the lava.', 'Lethal Lava Land'),
-    person('klepto', 'basement', 'Klepto', 'A vulture that circles overhead with a prize.', 'Shifting Sand Land'),
+    person('klepto', 'basement', 'Klepto', 'A big bird that circles overhead with a prize.', 'Shifting Sand Land'),
     person('sushi', 'ddd', 'Sushi', 'A shark that bites and bumps Mario.', 'Dire, Dire Docks'),
     person('manta-ray', 'ddd', 'Manta Ray', 'A ray that swims in a ring and bumps Mario.', 'Dire, Dire Docks'),
     person('skeeter', 'upstairs', 'Skeeter', 'A water skimmer; jump on it or punch it.', 'Wet-Dry World'),

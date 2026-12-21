@@ -61,6 +61,9 @@ describe("SM64REF-01: Ref reads like the game's manual", () => {
             expect(e.summary, e.id).toMatch(/^[^\n]{1,80}$/);
             const words = e.title.toLowerCase().split(/[^\p{L}']+/u).filter(Boolean);
             for (let i = 0; i + 3 <= words.length; i++) expect(e.summary?.toLowerCase(), e.id).not.toContain(words.slice(i, i + 3).join(' '));
+            /* a title of fewer than three words: its name before any description, as a whole word */
+            const name = e.title.split(',')[0]?.trim() ?? e.title;
+            expect(e.summary, e.id).not.toMatch(new RegExp(`(?<![\\p{L}])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'iu'));
         }
     });
 
@@ -93,7 +96,7 @@ describe('SM64REF-02: the story so far opens door by door', () => {
         ['bbh', [save(['star_bbh_1'], 1), save(['star_bbh_7'], 13)], [save([], 13)]],
         ['basement', [save(['basementKey'], 8), save(['basementUnlocked'], 8)], [save(['basementKey'], 7), save(['basementUnlocked'], 7), save([], 8)]],
         ['ddd', [save(['bitfsDoorUnlocked'], 30)], [save(['bitfsDoorUnlocked'], 29), save([], 30)]],
-        ['upstairs', [save(['upstairsKey'], 30), save(['upstairsUnlocked'], 30)], [save(['upstairsKey'], 29), save([], 30)]],
+        ['upstairs', [save(['upstairsKey'], 30), save(['upstairsUnlocked'], 30)], [save(['upstairsKey'], 29), save(['upstairsUnlocked'], 29), save([], 30)]],
         ['third-floor', [save(['fiftyStarDoor'], 50)], [save(['fiftyStarDoor'], 49), save([], 50)]],
     ];
 
@@ -219,7 +222,7 @@ describe('SM64REF-05: always-shown text gives nothing away', () => {
     it('SM64REF-05: the names checked include gated characters’ own names, and not what the pack draws anyway', () => {
         expect(names).toEqual(expect.arrayContaining(['Yoshi', 'Klepto', 'Wiggler', 'MIPS', 'Whomp King', 'Unagi']));
         /* the caps' slots and the course headings draw these at every level */
-        for (const drawn of ['Wing Cap', 'Metal Cap', 'Vanish Cap', 'Big Boo']) expect(names).not.toContain(drawn);
+        expect(shortNames.filter(n => drawnAnyway.some(t => wordIn(n).test(t))).sort()).toEqual(['Big Boo', 'Metal Cap', 'Vanish Cap', 'Wing Cap']);
     });
 
     it.each(names)('SM64REF-05: no always-shown entry names “%s”', name => {

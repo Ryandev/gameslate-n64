@@ -55,11 +55,13 @@ describe('Super Mario 64 HUD icons', () => {
         expect(() => buildHudIcons(romWithSegment2(new Uint8Array(0x4400 + GLYPH - 1)))).toThrow(/ends before/);
     });
 
-    it('builds every icon the pack names: its tabs and its counters', () => {
+    it('builds every icon the pack names: its tabs, its counters and its Ref entries (SM64REF-01)', () => {
         const named = [
             ...Object.values(sm64Pack.theme?.tabIcons ?? {}),
             ...sm64Pack.catalogue.counters.flatMap(c => (c.icon === undefined ? [] : [c.icon])),
+            ...sm64Pack.catalogue.reference.flatMap(s => s.entries.flatMap(e => (e.icon === undefined ? [] : [e.icon]))),
         ];
+        expect(named).toContain('mario_head');
         expect(named.length).toBeGreaterThan(0);
         expect(named.filter(id => !(id in HUD_ICONS))).toEqual([]);
     });
