@@ -13,9 +13,10 @@ export const LAIR = getLevel(C.LEVEL_6_LAIR).name;
 const LAIR_ROUTES_SECTION = `${LAIR}: switches, grates and cauldrons`;
 
 /*
- * The routes whose titles name a move (the wading boots, the flight pad): the Ref's How to Play
- * tells each move once it is learnt (manual.ts), so the route that names it waits for the same
- * condition below spoiler level 3, or the mission would give the move's name away.
+ * The routes whose titles hold a move's Ref title ("wading boots", "flight"): How to Play tells
+ * each move once it is learnt (manual.ts), and below spoiler level 3 the app holds back any text
+ * naming an untold Ref title, so these wait for the same condition (spoilerProblems names them
+ * otherwise). The shock jump pad's routes name the pad, not the Shock Spring Jump, so they don't.
  */
 export const ROUTE_REVEALS: ReadonlyMap<string, Condition> = new Map([
     ['wall-wading-boots', { has: 'move-wading-boots' }],

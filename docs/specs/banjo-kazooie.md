@@ -2,7 +2,8 @@
 
 - **BKREF-01** Ref reads like the game's manual, after the pack's own honeycomb page and in a
   manual's order: Backstory, The Story So Far, Characters, How to Play and Enemies, in our own
-  words from three sources or more; each person, enemy and Mumbo spell with a Where line and a
+  words from three sources or more (`gameslate-plugin overlap` passes on the text before it is
+  committed); each person, enemy and Mumbo spell with a Where line and a
   one-line summary; Banjo and the Jinjos pictured with the HUD's own sprites from the player's ROM.
   _(the maintainer's Ref trial, 2026-12-21: "think of [the Ref page] a little like the manuals
   that used to come with some games")_
@@ -15,5 +16,6 @@
   reached, and How to Play each of Mumbo's spells once its world is open.
 - **BKREF-04** How to Play gives the Nintendo 64 controller and what to collect from the start,
   and each move once Banjo and Kazooie have learnt it, ticked by its Moves slot.
-- **BKREF-05** No always-shown text in the manual names a gated entry or a late twist (the quiz,
-  the cauldron that turns, the spell book, Gruntilda's sister).
+- **BKREF-05** No always-shown text in the manual names a gated entry (by its own name, unless
+  the pack draws that name at every level anyway, as the Moves grid and the counters do) or a late
+  twist (the quiz, the cauldron that turns, Gruntilda's sister and helper).

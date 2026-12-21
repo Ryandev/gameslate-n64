@@ -76,7 +76,7 @@ export const BK_STORY: Readonly<Record<BkStoryStage, BkManualText>> = {
         title: 'Training on the home mountain',
         summary: 'Bottles the mole teaches the basics before Banjo may enter the witch’s lair.',
         notes: [
-            'The mountain Banjo calls home is also a practice ground. Bottles pops up from the molehills and teaches the moves one at a time; stand next to any molehill and press B to call him.',
+            'The mountain Banjo calls home is also a practice ground. Bottles pops up from the molehills and teaches the moves one at a time; press B beside any molehill and he comes up to talk.',
             'Hidden honeycomb pieces lie around the grounds, so training also stretches Banjo’s energy bar.',
             'When Banjo is ready, he follows the winding path up to the summit, where Bottles waits to say whether he thinks Banjo has learnt enough.',
         ],
@@ -201,7 +201,7 @@ export const BK_PEOPLE: readonly BkPerson[] = [
         'The witch wants her looks, and getting her back is the point of the whole adventure.',
     ]),
     person('bottles', 'spiral-mountain', 'Bottles', 'A near-sighted mole who teaches new moves and gives hints.', 'Molehills on Spiral Mountain, in the lair and in every world', [
-        'Step up to a molehill and press B to hear a lesson or a hint.',
+        'Press B beside one of his molehills and he pops up with a lesson or a tip.',
         'He is a good friend of Tooty’s.',
     ]),
     person('gruntilda', 'spiral-mountain', 'Gruntilda', 'A jealous witch who wants someone else’s looks for her own.', 'Her lair, high above Spiral Mountain', [
@@ -209,7 +209,7 @@ export const BK_PEOPLE: readonly BkPerson[] = [
     ]),
     person('mumbo', 'mm', 'Mumbo Jumbo, the shaman', 'Turns bear and bird into creatures for a price in tokens.', 'Skull-shaped huts in several worlds, the first in the village on the first mountain', [
         'Pay for a spell once and he casts it again for free.',
-        'A sign inside his hut shows what the next spell costs.',
+        'The price of his next spell is posted on a sign in the hut.',
     ]),
     person('jinjos', 'mm', 'Jinjos, the captives', 'Five hide in each world; freeing all five wins a jigsaw piece.', 'Every world, five in each'),
     person('conga', 'mm', 'Conga, the gorilla', 'Hurls oranges at visitors from his hillside.', 'Mumbo’s Mountain, beside his orange tree', [
@@ -223,7 +223,7 @@ export const BK_PEOPLE: readonly BkPerson[] = [
         'Some of his gold lies in the ship, and the rest is under the water.',
     ]),
     person('nipper', 'ttc', 'Nipper, the hermit crab', 'A giant hermit crab who guards his shell on the beach.', 'Treasure Trove Cove, on the beach near where you arrive', [
-        'Wait until his claws stop moving, then strike at his face.',
+        'Strike at his face in the pause after his claws go still.',
     ]),
     person('clanker', 'cc', 'Clanker, the trash compactor', 'A huge, unhappy machine chained down in the big pool.', 'Clanker’s Cavern, in the main pool', [
         'The witch uses him to crush her rubbish, and he is not pleased about it.',
@@ -440,7 +440,7 @@ export const BK_HOW_TO_PLAY: readonly BkHowTo[] = [
             { label: 'Musical notes', detail: 'A hundred in each world. Totals open the numbered note doors. Notes start over when you go back into a world.' },
             { label: 'Honeycomb energy', detail: 'Restores a piece of Banjo’s energy bar. Beaten foes leave some, and a beehive gives three.' },
             { label: 'Empty honeycomb pieces', detail: 'Two hidden in each world. Six of them add a segment to the energy bar.' },
-            { label: 'Blue eggs', detail: 'Kazooie’s ammunition, and a tool for many puzzles. Up to a hundred can be carried.' },
+            { label: 'Blue eggs', detail: 'Kazooie’s ammunition, and a tool for many puzzles. Banjo can hold a hundred at most.' },
             { label: 'Red feathers', detail: 'Spent one at a time to flap in the air. Up to fifty can be carried.' },
             { label: 'Gold feathers', detail: 'Used up to shield Banjo from harm. Up to ten can be carried.' },
             { label: 'Mumbo tokens', detail: 'Skull-shaped coins that pay for Mumbo’s spells. A sign in his hut shows the price.' },
@@ -458,7 +458,7 @@ export const BK_HOW_TO_PLAY: readonly BkHowTo[] = [
                 detail: 'Step onto the pad on the floor before it. A places one piece, Z places all you hold, and B leaves. A finished picture opens a way into a world.',
             },
             { label: 'Note doors', detail: 'The number carved over a door tells you the note total it wants. They lead to the inner rooms.' },
-            { label: 'Warp cauldrons', detail: 'They come in coloured pairs. Wake both, then jump into one to come out of the other.' },
+            { label: 'Warp cauldrons', detail: 'They come in pairs. Wake both, then jump into one to come out of the other.' },
             { label: 'Molehills', detail: 'Step up to one and press B to call Bottles for a lesson or a hint.' },
             { label: 'Spell books', detail: 'The witch dropped some of her magic books along the way. Finding one rewards you with magic that helps later.' },
             { label: 'Witch switches', detail: 'Each world has one. Stomp it from above and a jigsaw piece appears somewhere in the lair, so watch the cut scene.' },

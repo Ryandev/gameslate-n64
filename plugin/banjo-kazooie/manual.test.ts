@@ -118,6 +118,7 @@ describe('BKREF-02: the story so far opens world by world', () => {
         expect(reveal(quiz, save([...opened(9), 'note_door_765']))).toBe('met');
         expect(reveal(quiz, save(opened(9)))).toBe('unmet');
         expect(reveal(quiz, save(['note_door_765']))).toBe('unmet');
+        expect(reveal(quiz, save([...WORLDS.slice(1).map(w => `world_open_${w}`), 'note_door_765']))).toBe('unmet');
     });
 
     it('BKREF-02: tells the climb once the Door of Grunty is open with every world, not at the quiz door', () => {
@@ -128,7 +129,10 @@ describe('BKREF-02: the story so far opens world by world', () => {
     });
 
     it('BKREF-02: holds every later part back while the save isn’t read', () => {
-        for (const e of story().slice(1)) expect(reveal(e, UNREAD), e.id).toBe('unknown');
+        for (const e of story().slice(1)) {
+            expect(reveal(e, UNREAD), e.id).toBe('unknown');
+            expect(views(e, UNREAD), e.id).toEqual(['withheld', 'masked', 'shown']);
+        }
     });
 });
 
@@ -168,6 +172,16 @@ describe('BKREF-03: characters, enemies and spells are named once their part is 
     it('BKREF-03: meets each person in the part the sources first show them', () =>
         expect(Object.fromEntries(BK_PEOPLE.map(p => [p.id, p.metIn]))).toEqual(FIRST_MET));
 
+    it('BKREF-03: meets each enemy in the part the sources first show it', () =>
+        expect(Object.fromEntries(BK_ENEMIES.map(e => [e.id, e.metIn]))).toEqual({
+            snippet: 'ttc',
+            snacker: 'ttc',
+            shrapnel: 'ttc',
+            'mutie-snippet': 'cc',
+            flibbit: 'bgs',
+            'twinkly-muncher': 'fp',
+        }));
+
     it.each([...BK_PEOPLE.map(p => ['person', p] as const), ...BK_ENEMIES.map(e => ['enemy', e] as const)])(
         'BKREF-03: a %s waits for the part it is first met in',
         (prefix, p) => {
@@ -186,6 +200,8 @@ describe('BKREF-03: characters, enemies and spells are named once their part is 
             pumpkin: 'mmm',
             bee: 'ccw',
         });
+        for (const [slug, f] of Object.entries(BK_FORMS))
+            expect(entry('how_to_play', `form_${slug}`).revealWhen, slug).toEqual(entry(BK_STORY_SECTION_ID, storyEntryId(f.metIn)).revealWhen);
         expect(reveal(entry('how_to_play', 'form_crocodile'), save(opened(3)))).toBe('unmet');
         expect(reveal(entry('how_to_play', 'form_crocodile'), save(opened(4)))).toBe('met');
     });
@@ -212,13 +228,28 @@ describe('BKREF-04: How to Play tells each move once it is learnt', () => {
 describe('BKREF-05: always-shown text gives nothing away', () => {
     const gated = manual().flatMap(s => s.entries.filter(e => e.revealWhen !== undefined));
     const always = manual().flatMap(s => s.entries.filter(e => e.revealWhen === undefined && e.item === undefined));
-    /* the late twists: the quiz, the cauldron that turns, the witch's helper */
-    const TWISTS = ['Dingpot', 'Furnace', 'quiz', 'Klungo', 'Cheato', 'Brentilda'];
-    const names = [...TWISTS, ...gated.map(e => e.title)];
+    /* the late twists: the quiz, the cauldron that turns, the witch's helper and her sister */
+    const TWISTS = ['Dingpot', 'Furnace', 'quiz', 'Klungo', 'Brentilda'];
+    /* what the pack draws at every level anyway: a name there is no secret (the Moves grid's
+     * labels, the counters' "Jinjos", the missions' "Cheato's code 1") */
+    const drawnAnyway = [
+        ...cat.items.map(i => i.label),
+        ...cat.counters.map(c => c.label),
+        ...cat.missions.filter(m => m.revealWhen === undefined).map(m => m.title),
+        ...cat.missions.flatMap(m => (m.section ? [m.section] : [])),
+    ];
+    const wordIn = (name: string) => new RegExp(`(?<![\\p{L}])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'iu');
+    /* a gated entry's name is its title before any description ("Gobi" of "Gobi, the camel") */
+    const shortNames = gated.map(e => e.title.split(',')[0]?.trim() ?? e.title);
+    const names = [...new Set([...TWISTS, ...shortNames.filter(n => !drawnAnyway.some(t => wordIn(n).test(t)))])];
+
+    it('BKREF-05: the names checked include the characters’ own, not only their full titles', () => {
+        expect(names).toEqual(expect.arrayContaining(['Dingpot', 'Snacker', 'Twinkly Muncher', 'Mumbo Jumbo', 'Snippet']));
+        for (const drawn of ['Jinjos', 'Gobi', 'Napper']) expect(names).not.toContain(drawn);
+    });
 
     it.each(names)('BKREF-05: no always-shown entry names “%s”', name => {
-        const word = new RegExp(`(?<![\\p{L}])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'iu');
-        for (const e of always) for (const t of texts(e)) expect(t, e.id).not.toMatch(word);
+        for (const e of always) for (const t of texts(e)) expect(t, e.id).not.toMatch(wordIn(name));
     });
 
     it('BKREF-05: the lair routes that name a move wait for that move, so no always-drawn title gives a move away', () => {
@@ -230,6 +261,6 @@ describe('BKREF-05: always-shown text gives nothing away', () => {
     });
 
     it('BKREF-05: the section intros name no gated title', () => {
-        for (const s of manual()) for (const n of names) expect(s.intro ?? '', s.id).not.toContain(n);
+        for (const s of manual()) for (const n of names) expect(s.intro ?? '', s.id).not.toMatch(wordIn(n));
     });
 });

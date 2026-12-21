@@ -35,20 +35,20 @@ const QUIZ_DOOR_NOTES = 765;
 const quizDoor = NOTE_DOORS.find(d => d.notes === QUIZ_DOOR_NOTES);
 /* note_door_cost_data has a 765 door (progress.test.ts): a miss is a bug */
 if (quizDoor === undefined) throw new Error(`banjo-kazooie: no ${QUIZ_DOOR_NOTES} note door`);
-const LAST_WORLD = flag(worldOpenFlag('ccw'));
+const EVERY_WORLD: Condition = { all: WORLD_ENTRANCES.map(w => flag(worldOpenFlag(w.slug))) };
 
 /**
  * When each part of the story is safe to tell: Spiral Mountain from the start, each world once
  * its entrance opens (the bit its lobby sets with the picture finished, seen set in the TAS run),
  * the quiz once the 765 note door is open and the climb once the Door of Grunty is. Those two bits
- * haven't been seen set in a run (README), so each also waits for Click Clock Wood's entrance: a
+ * haven't been seen set in a run (README), so each also waits for every world's entrance: a
  * misread bit can hold the part back, never show it early.
  */
 export const BK_STORY_REACH: ReadonlyMap<BkStoryStage, Condition | undefined> = new Map<BkStoryStage, Condition | undefined>([
     ['spiral-mountain', undefined],
     ...WORLD_ENTRANCES.map(w => [storyStage(w.slug), flag(worldOpenFlag(w.slug))] as const),
-    ['furnace-fun', { all: [LAST_WORLD, flag(noteDoorFlag(quizDoor))] }],
-    ['last-climb', { all: [LAST_WORLD, flag(DOOR_OF_GRUNTY_OPEN)] }],
+    ['furnace-fun', { all: [EVERY_WORLD, flag(noteDoorFlag(quizDoor))] }],
+    ['last-climb', { all: [EVERY_WORLD, flag(DOOR_OF_GRUNTY_OPEN)] }],
 ]);
 
 function reachOf(stage: BkStoryStage): Condition | undefined {
@@ -122,7 +122,7 @@ export function manualSections(): ReferenceSection[] {
             intro: 'Each part opens as the story reaches it: a world once its entrance in the lair is open.',
             entries: story,
         },
-        { id: 'people', title: 'Characters', intro: 'Each is named once the world they live in is open.', entries: BK_PEOPLE.map(p => personEntry('person', p)) },
+        { id: 'people', title: 'Characters', intro: 'Each is named once the story reaches where they are first met.', entries: BK_PEOPLE.map(p => personEntry('person', p)) },
         {
             id: 'how_to_play',
             title: 'How to Play',
