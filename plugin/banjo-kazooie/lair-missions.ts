@@ -12,13 +12,27 @@ import { CAULDRON_PAIRS, cauldronFlag, LAIR_ROUTES, lairRouteFlag } from './prog
 export const LAIR = getLevel(C.LEVEL_6_LAIR).name;
 const LAIR_ROUTES_SECTION = `${LAIR}: switches, grates and cauldrons`;
 
-export const LAIR_ROUTE_MISSIONS: readonly CatalogueMission[] = LAIR_ROUTES.map(r => ({
-    id: lairRouteFlag(r.slug),
-    title: r.title,
-    group: 'side',
-    section: LAIR_ROUTES_SECTION,
-    done: { flag: lairRouteFlag(r.slug) },
-}));
+/*
+ * The routes whose titles name a move (the wading boots, the flight pad): the Ref's How to Play
+ * tells each move once it is learnt (manual.ts), so the route that names it waits for the same
+ * condition below spoiler level 3, or the mission would give the move's name away.
+ */
+export const ROUTE_REVEALS: ReadonlyMap<string, Condition> = new Map([
+    ['wall-wading-boots', { has: 'move-wading-boots' }],
+    ['cobweb-flight-pad', { has: 'move-flight' }],
+]);
+
+export const LAIR_ROUTE_MISSIONS: readonly CatalogueMission[] = LAIR_ROUTES.map(r => {
+    const revealWhen = ROUTE_REVEALS.get(r.slug);
+    return {
+        id: lairRouteFlag(r.slug),
+        title: r.title,
+        group: 'side',
+        section: LAIR_ROUTES_SECTION,
+        done: { flag: lairRouteFlag(r.slug) },
+        ...(revealWhen ? { revealWhen } : {}),
+    };
+});
 
 export const CAULDRON_MISSIONS: readonly CatalogueMission[] = CAULDRON_PAIRS.map((p, i) => ({
     id: `cauldrons_${p.slug}`,

@@ -5,6 +5,7 @@ import { HONEYCOMBS, JIGGIES, MUMBO_TOKEN_SET } from './collectibles.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { JINJO_ICONS, type HudSprite, type JinjoIcon } from './hud-icons.js';
 import { CAULDRON_MISSIONS, LAIR, LAIR_ROUTE_MISSIONS } from './lair-missions.js';
+import { BK_MANUAL } from './manual.js';
 import { BK_PLACES, getLevel, NOTE_LEVELS } from './maps.js';
 import {
     capacityCounter,
@@ -229,6 +230,7 @@ export const bkPack: GamePack = {
                     { id: 'all', title: `${HONEYCOMB_COUNT} pieces`, where: 'Six in Spiral Mountain, two in each world' },
                 ],
             },
+            ...BK_MANUAL,
         ],
         chips: [
             {

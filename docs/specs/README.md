@@ -16,3 +16,4 @@ to these games is here.
 | `missions.md` | What these games' missions say |
 | `design.md` | How these games' entries read under the app's design rules |
 | `hacked.md` | How a hacked game's values are shown |
+| `banjo-kazooie.md` | Banjo-Kazooie's Ref manual |
