@@ -23,3 +23,4 @@ to these games is here.
 | `kirby-64.md` | Kirby 64's Ref manual |
 | `goldeneye-007.md` | GoldenEye 007's Ref manual |
 | `mario-kart-64.md` | Mario Kart 64's Ref manual |
+| `conkers-bad-fur-day.md` | Conker's Bad Fur Day's Ref manual |

@@ -28,6 +28,7 @@ function caveatsOf(game: string): string[] {
 const EXPECTED: Record<string, ReadonlyArray<readonly [topic: RegExp, untested: boolean]>> = {
     'conkers-bad-fur-day': [
         [/^\*\*Missions and the Save slot panel/, true],
+        [/^\*\*The Ref's story so far and characters/, true],
         [/^\*\*Chocolate, Squirrel tails and Cash/, true],
         [/^\*\*Map and map pins/, false],
     ],

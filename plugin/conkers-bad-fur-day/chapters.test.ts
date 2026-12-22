@@ -69,14 +69,19 @@ describe('the chapters as missions and reference', () => {
         }
     });
 
-    it('reveals a chapter once one of its scenes is reached, the first always, with its places', () => {
+    it('reveals a chapter once one of its scenes and one of every chapter before it in the play order is reached, the first always, with its places', () => {
         const entries = catalogue.reference[0]?.entries ?? [];
         expect(entries.map(e => e.id)).toEqual(CHAPTERS.map(ch => `chapter-${ch.slug}`));
         expect(entries[0]?.revealWhen).toBeUndefined();
         const heist = entries.find(e => e.id === 'chapter-heist');
         if (!heist?.revealWhen) throw new Error('no heist reveal');
-        expect(evaluate(heist.revealWhen, stateWith(bitsWith(0xb1)))).toBe('met');
-        expect(evaluate(heist.revealWhen, stateWith(bitsWith(0x0a)))).toBe('unmet');
+        /* a scene of each chapter before it (the windmill, the barn, the river, the sewer, the cavemen, the house, the war) */
+        const before = [0x0a, 0x2d, 0x45, 0x7a, 0x57, 0xa6, 0xc5];
+        expect(evaluate(heist.revealWhen, stateWith(bitsWith(...before, 0xb1)))).toBe('met');
+        expect(evaluate(heist.revealWhen, stateWith(bitsWith(0xb1)))).toBe('unmet');
+        expect(evaluate(heist.revealWhen, stateWith(bitsWith(...before)))).toBe('unmet');
+        /* the windmill's scene missing, far from the heist: the whole chain is asked for, not the last link */
+        expect(evaluate(heist.revealWhen, stateWith(bitsWith(...before.slice(1), 0xb1)))).toBe('unmet');
         expect(heist.rows?.map(r => r.label)).toEqual(['Places']);
         expect(entries.every(e => (e.notes?.length ?? 0) > 0)).toBe(true);
     });

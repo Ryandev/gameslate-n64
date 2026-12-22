@@ -1,7 +1,8 @@
 import { n64Theme } from '../n64-theme.js';
 import type { CatalogueMission, Condition, GamePack, ReferenceEntry } from '@gameslate/sdk';
-import { CHAPTERS, SCENE_COUNT, taskDone, TASKS_FLAG_SET, type ChapterSlug, type ConkerChapter } from './chapters.js';
+import { chapterReveal, CHAPTERS, SCENE_COUNT, taskDone, TASKS_FLAG_SET, type ChapterSlug, type ConkerChapter } from './chapters.js';
 import { getLevel, PLACES } from './levels.js';
+import { CONKER_MANUAL } from './manual.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { GAME_ID } from './source.js';
 
@@ -21,14 +22,8 @@ export function placeName(locationId: string): string {
 }
 
 const sceneDone = (ch: ConkerChapter): Condition[] => ch.scenes.map(s => taskDone(s.task));
-/* the menu always lists the first chapter (save_updateListPage) */
-const chapterReached = (ch: ConkerChapter, i: number): Condition | undefined => (i === 0 ? undefined : { any: sceneDone(ch) });
 
-/* a chapter's title is held back as its Ref entry is, until the menu lists one of its scenes */
-const chapterReveal = (ch: ConkerChapter, i: number): { revealWhen?: Condition } => {
-    const when = chapterReached(ch, i);
-    return when ? { revealWhen: when } : {};
-};
+/* a chapter's title is held back as its Ref entries are, until it and every chapter before it is listed (chapterOpen) */
 
 /*
  * Where a chapter's scenes start: its own level first (the war's first scene starts back at the
@@ -42,7 +37,7 @@ function chapterWhere(ch: ConkerChapter): string {
     return [...new Set(levels)].map(l => getLevel(l).name).join(', ');
 }
 
-const chapterMissions: CatalogueMission[] = CHAPTERS.map((ch, i) => ({
+const chapterMissions: CatalogueMission[] = CHAPTERS.map(ch => ({
     id: `chapter-${ch.slug}`,
     title: ch.title,
     group: 'main',
@@ -51,23 +46,23 @@ const chapterMissions: CatalogueMission[] = CHAPTERS.map((ch, i) => ({
     detail: `${ch.scenes.length} scenes.`,
     done: { all: sceneDone(ch) },
     steps: ch.scenes.map((s, i) => ({ id: `scene-${ch.slug}-${i + 1}`, label: `Reach scene ${i + 1}`, done: taskDone(s.task) })),
-    ...chapterReveal(ch, i),
+    ...chapterReveal(ch.slug),
 }));
 
 /* our own words, checked against two sources each (the commit names them) */
 const CHAPTER_NOTES: Readonly<Record<ChapterSlug, readonly string[]>> = {
     training: ['Conker comes round here after a long night, a long way from home, and learns the controls before he can leave.'],
-    windy: ['The hub: most other chapters are reached from its paths. The bees, the dung beetles and Mr. Barrel are found here.'],
+    windy: ['The hub: most other chapters are reached from its paths. The bees and the dung beetles are found here.'],
     'bats-tower': ['Round the river and its tower: the catfish, the cogs, a safe to open and the Boiler down in the boiler room.'],
-    barn: ['Marvin the mouse, Franky the pitchfork and the bats in the barn; the haybot is fought in the barn arena.'],
+    barn: ['Marvin the mouse, Franky the pitchfork and the bats in the barn, and a fight in the barn arena.'],
     sewer: ['Inside the poo mountain, where the Great Mighty Poo is the boss; the U-bend leads on.'],
     'uga-buga': ['The cavemen\'s land, past a weasel toll: the bronto cavern, Rock Solid, the raptor nest, the lava race, and Buga the Knut in the dino arena.'],
     spooky: ['It is night from here on. Mr. Barrel clears the way, for a fee; zombies and Count Batula wait in the haunted house.'],
     war: ['Conker is drafted into the squirrels\' war on the Tediz: the harbour, the beach, the lab, the canyon, the tank and the war boss.'],
-    heist: ['The bank job with Berri and Don Weaso, ending in the end arena, where Heinrich is the last boss.'],
+    heist: ['The bank job with Berri and Don Weaso, through the wrecked windmill to the Feral Reserve.'],
 };
 
-const chapterReference: ReferenceEntry[] = CHAPTERS.map((ch, i) => ({
+const chapterReference: ReferenceEntry[] = CHAPTERS.map(ch => ({
     id: `chapter-${ch.slug}`,
     title: ch.title,
     badge: `${ch.scenes.length} scenes`,
@@ -75,7 +70,7 @@ const chapterReference: ReferenceEntry[] = CHAPTERS.map((ch, i) => ({
     rows: [
         { label: 'Places', detail: ch.levels.map(l => getLevel(l).name).join(', ') },
     ],
-    ...chapterReveal(ch, i),
+    ...chapterReveal(ch.slug),
 }));
 
 export const conkerPack: GamePack = {
@@ -109,7 +104,8 @@ export const conkerPack: GamePack = {
             },
         ],
         collectibles: [],
-        reference: [{ id: 'chapters', title: 'Chapters', entries: chapterReference }],
+        /* the manual's sections follow the Chapters (manual.ts; manual.test.ts covers them) */
+        reference: [{ id: 'chapters', title: 'Chapters', entries: chapterReference }, ...CONKER_MANUAL],
         chips: [
             {
                 id: 'stuck',

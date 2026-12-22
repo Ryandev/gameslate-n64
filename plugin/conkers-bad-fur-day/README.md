@@ -41,7 +41,7 @@ panels:
     main: true
     side: false
     collectibles: false
-  reference: [chapters]
+  reference: [chapters, backstory, story_so_far, people, how_to_play]
   timelines: false
   ai:
     stateFacts: true
@@ -118,10 +118,11 @@ panels:
 - **The save's progress** (`progress.ts`, `chapters.ts`): the task bits, `gTaskDoneBits`' 0x1B bytes, streamed as the `tasks` flag set.
   - **Whose**: only with a save slot in use (`gCurrentSaveSlot` 0-2) and in play (`gFrontEndState` 0), loads and cutscenes included. A game from the Chapters menu has no slot and marks its scene's tasks done (`save_startListSelection`), and in the menus the bits are the best file the EEPROM scan found (`save_readFile`): neither is sent, so the missions read as unknown there.
   - **The pointer moves**: `script_reallocTaskDoneBits` copies the array to a new heap block now and then, so the pointer is read on each side of the bytes and a moved array is read again (3 tries, then a throw).
-  - **Missions**: a main mission per chapter, in the Chapters menu's order, its Where line the levels its scenes start in (the chapter's own level first), with a step per scene (62 in all), "Reach scene N". A scene is done when the menu would list it: the bit of the one task its resource entry names (`script_areResourceDepsLoaded`). A chapter is done when all its scenes are listed. Where a scene starts is its level in `gTaskManifest`; the map's Scene starts pins say which scenes start where. The menu's own scene names are game text and stay out. A chapter's mission is held back as its Reference entry is (below), so its title doesn't name a chapter the save hasn't reached.
+  - **Missions**: a main mission per chapter, in the Chapters menu's order, its Where line the levels its scenes start in (the chapter's own level first), with a step per scene (62 in all), "Reach scene N". A scene is done when the menu would list it: the bit of the one task its resource entry names (`script_areResourceDepsLoaded`). A chapter is done when all its scenes are listed. Where a scene starts is its level in `gTaskManifest`; the map's Scene starts pins say which scenes start where. The menu's own scene names are game text and stay out. A chapter's mission is held back as its Reference entries are (below), so its title doesn't name a chapter the save hasn't reached.
   - **Counters**: chapters reached (the menu lists a chapter with a listed scene, and always the first) and scenes reached.
   - **The table** (`chapters.ts`): which task lists each scene, its level and the scenes per chapter, checked against the player's ROM by the ROM-gated test. Gameplay values in the same tables (a scene's start cash) are the player's data and aren't copied. Chapter titles are ours, from places, and the ROM-gated test checks none is the menu's own.
-- **Reference**: a Chapters section, an entry per chapter in our own words: what happens there and its places. Each is revealed once one of its scenes is reached; the first always.
+- **Reference**: a Chapters section, an entry per chapter in our own words: what happens there and its places. Then the manual (`manual.ts`, text in `manual-text.ts`): Backstory; The Story So Far, a part per chapter in the order the story is played (the barn before the river and the tower, as both guides have it, not the menu's order), each telling why Conker is there and how the chapter before it ended, never its own; Characters, the booklet's cast from the start and the others with their chapter; How to Play: the controller on foot, climbing and swimming, B pads, chocolate and tails, cash, the pub's save slots and Chapters menu.
+  - **When each opens** (`chapterOpen`, `chapters.ts`): a chapter's mission, its Chapters entry, its story part and the characters first met in it open together, once the menu would list a scene of that chapter and a scene of every chapter before it in the play order; the first chapter always. Asking for the whole chain, not the chapter alone, means a misread task bit can only hold an entry back. With no save slot in play every gated entry reads unknown.
 - **AI**: chips for a hint in this level, for what's left in the save's chapters (with its progress counts), for what the B pads here do, and for low chocolate. The state facts carry the save's progress.
 
 ## Caveats
@@ -134,6 +135,8 @@ and [Verification](#verification) what each was checked by.
   entry names, as `script_areResourceDepsLoaded` tests it). The table is checked against the ROM,
   but no run has had a save slot in play, so no tick has been seen to match the Chapters menu.
   The Chapters section's note says so in the app.
+- **The Ref's story so far and characters (untested):** they open on the same task bits, so the
+  same gap holds: no run has seen a part open as its chapter is reached.
 - **Chocolate, Squirrel tails and Cash (untested):** read as the HUD's code draws them
   (`Actor.energy`, the stored lives less the one in use, `hud_drawSinglePlayerHud`'s cash). Only a
   new game's opening has shown them, in a driven run that counts as no check.
@@ -148,6 +151,7 @@ and [Verification](#verification) what each was checked by.
 - **Not shown:** characters the tables don't place have no dot, so the lists can miss them: the monk goblin, the scarecrow, the dinosaur baby, Jugga, the Clang goblin, the earthworm and the bone worm, the brontosaurus, Reagan, Poppet, Carl and Quentin, the Grotesque, the red-loincloth leopard and the wasp larva. Neither their names nor the hit, chase and targeting code read so far settle whether they're hostile. Unnamed models, vehicles and turrets aren't shown either.
 - **Not shown:** a carried or linked character has no dot: a carried character (`attach_char` set) shows no dot while carried, Heinrich included while Conker holds him. An enemy a level script links to an object (`script_attachToObject`, the actor commands that set `attach_char`) would also show no dot while linked; which models the scripts link isn't censused yet.
 - **Not shown:** chocolate (health) has no max: the HUD's six isn't checked against the code.
+- **Not shown:** How to Play leaves out the camera's C buttons and the special controls for the rides and weapons (the pitchfork, the jet board, the raptor, the guns, the tank, the bat): the booklet's page for the camera is missing from its scan, and only the booklet gives the rest. The Professor is left out of Characters: the sources don't agree on his name or part.
 - **Not shown:** the map is flat, seen from above (no 3D tilt), and its objective pins are the scene starts: the goals inside a scene (what each task tests for) aren't placed; there are no side missions, and items have no icons.
 - **Not shown:** no hints of our own or wayfinding: the chat answers from the live state and the chips.
 - **Not shown:** Chapters reached (of 9) and Scenes reached (of 62) on Items open no checklist of what's left (design rule 12): the pack has no checklist for them yet (`plugin/live.test.ts` names them; the list only shrinks).
@@ -193,6 +197,7 @@ Nothing has been checked on the gaming PC or against a TAS replay. The 2026-12-0
 | Missions: a chapter each, a step per scene | not checked | no run had a save slot in use; the table checked against the ROM | `chapters.test.ts` |
 | Save slot: Chapters reached, Scenes reached | not checked | as Missions | `chapters.test.ts` |
 | Reference: Chapters | not checked | reveals on hand-made bits only; the ROM test checks no title is the menu's own | `chapters.test.ts` |
+| Reference: the manual (Backstory, The Story So Far, Characters, How to Play) | not checked | reveals on task bits decoded through the source, over a playthrough a chapter at a time | `manual.test.ts` |
 | The `Multiplayer` variant (P1 only) | not checked | synthetic memory only | — |
 | AI chips (`Where do I go next?`, `What's left in my chapters?`, `What do the B pads here do?`, `Low on chocolate`) | not checked | unit tests only | — |
 
@@ -205,7 +210,7 @@ Play from a save slot (GAME 1 to 3, not the Chapters menu), so the slot's progre
 - **Conker panel**: `Chocolate` (a count) should match the HUD's chocolate and fall when he's hit; `Squirrel tails` (a count) the tails the HUD draws (the phone shows them before the first death, the HUD doesn't); `Cash` (dollars) the pause screen's cash, and no `Cash` row at 0.
 - **Paused**: press Start in play; the state should read paused, and play again after a second Start.
 - **Save slot panel and Missions**: `Chapters reached` and `Scenes reached` (counts) should match what the game's Chapters menu lists for that slot; Missions' scene steps tick as scenes are listed.
-- **Reference: Chapters**: a chapter's entry should be revealed once one of its scenes is reached.
+- **Reference: Chapters and The Story So Far**: a chapter's entry and its story part should be revealed once one of its scenes is reached (with every chapter before it).
 - **Cash pins**: in a level with cash (Windy has 8 spots), take a wad at a pin that has a taken state; it should read taken once its task is done.
 - **Context pads**: stand on a B pad; its `Context pad` pin should be under him.
 - **Scene starts**: turn the category on; a pin should stand where each scene the Chapters menu lists starts.

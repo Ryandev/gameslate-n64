@@ -1,5 +1,5 @@
 /*! Derived from sholdee/conker-decomp (MIT, Copyright (c) 2026 sholdee); see THIRD_PARTY_NOTICES.md */
-import type { Condition } from '@gameslate/sdk';
+import { guard, guardNotNull, type Condition } from '@gameslate/sdk';
 import { CONSTANTS as C } from './addresses.js';
 
 /*
@@ -214,6 +214,41 @@ export function chapterProgress(bits: readonly number[]): { chaptersReached: num
 }
 
 export const SCENE_COUNT = CHAPTERS.reduce((n, ch) => n + ch.scenes.length, 0);
+
+/*
+ * The order the story is played in, which isn't the menu's: the barn comes before the river and
+ * the tower (Nintendo Power's and BradyGames' guides agree, and the windmill's poo cabin opens only
+ * once the barn is under way). Each chapter is reached only through the ones before it.
+ */
+export const PLAY_ORDER = ['training', 'windy', 'barn', 'bats-tower', 'sewer', 'uga-buga', 'spooky', 'war', 'heist'] as const satisfies readonly ChapterSlug[];
+
+export function getChapter(slug: ChapterSlug): ConkerChapter {
+    const ch = CHAPTERS.find(c => c.slug === slug);
+    guardNotNull(ch, `Conker has no chapter ${slug}`);
+    return ch;
+}
+
+/* the menu lists a chapter once one of its scenes is listed (save_updateListPage) */
+const chapterListed = (ch: ConkerChapter): Condition => ({ any: ch.scenes.map(s => taskDone(s.task)) });
+
+/**
+ * When a chapter is safe to name: every chapter up to it in the play order has a scene listed;
+ * undefined for the first, which the menu always lists. The task bits are the save's (no run has
+ * yet watched them against the menu: the README's Caveats), so the whole chain is asked for, not
+ * the chapter alone: a misread bit can then hold a chapter back, never name one early.
+ */
+export function chapterOpen(slug: ChapterSlug): Condition | undefined {
+    const at = PLAY_ORDER.indexOf(slug);
+    guard(at >= 0, `Conker chapter ${slug} is not in the play order`);
+    if (at === 0) return undefined;
+    return { all: PLAY_ORDER.slice(1, at + 1).map(s => chapterListed(getChapter(s))) };
+}
+
+/** `revealWhen` for what opens with a chapter ('start': shown from the start), to spread into an entry. */
+export function chapterReveal(slug: ChapterSlug | 'start'): { revealWhen?: Condition } {
+    const when = slug === 'start' ? undefined : chapterOpen(slug);
+    return when ? { revealWhen: when } : {};
+}
 
 /** the chapter a level belongs to, or undefined for a level no chapter plays in */
 export const chapterOfLevel = (level: number): ConkerChapter | undefined => CHAPTERS.find(ch => ch.levels.some(l => l === level));
