@@ -16,6 +16,16 @@ For each build, pick one to three moments with distinct, visible values: a town 
 count, a dungeon with keys, a menu. For each, write down what the screen shows. Include at least
 one moment that's **not** gameplay (title or file select), so "no save loaded" is checked too.
 
+**A value no screen shows can still be checked against one that does.** Sonic Adventure's A
+target times appear on no screen. But the save keeps each stage's best time, which the Trial stage
+list draws, and the A emblem won.
+- Read both from two shared saves' RAM dumps. Every A won had a best time inside the disc's
+  target, and every A missing had one outside it. A table read at the wrong address or row can't
+  split the stages that cleanly.
+- Then match a run's stage-list screens to the same reads.
+- Name every dump the README cites by its run id and save, never "a Station Square run": the
+  evidence lens couldn't trace one (2026-12-21).
+
 ## 2. Get to the moment
 
 **Get there in this order: a TAS replay here, the attract demos on the PC, then a short list for a
@@ -43,7 +53,12 @@ had no network pad, so its presses went nowhere). Instead:
    recipe runs in a headless game: `gs-game recipe <name> <file.steps>` (`wait 30s`, `Cross 0.5s`,
    `shot <label>`), in the headless emulator profiles, never the player's; a PS3 save goes in with
    `gs-game save-import <folder>` (docs/emulator-driving.md (in the core repo), "Headless runs on
-   the gaming PC").
+   the gaming PC"). Its screenshots land in a new
+   `~/.local/share/gameslate-dev/runs/headless/<stamp>-<app id>/`, which `recipe` prints first:
+   keep that line (`| grep -o "runs/headless/[^ ]*"`) rather than `tail` its output, or you go
+   looking in `~/.cache/gameslate-dev/runs/`, where `drive` runs go (2026-12-21). For a picture
+   that differs by character, one recipe per character (the select's Right pressed 1 to n times)
+   gets every face in a few minutes each.
    PS3 lessons (Demon's Souls, 2026-12-14): a shared save is often PFD-encrypted and from another
    region. Decrypt its data files with the game's secure file id (save editors list it), rename
    the folder to the pinned disc's title id with the `PARAM.SFO`'s directory name to match, and
@@ -168,6 +183,10 @@ had no network pad, so its presses went nowhere). Instead:
    use another table. Before calling a save the player's own, diff it with the shared saves:
    the Wind Waker "player's save" on the card was a shared one put there for them that morning.
    A wait loop over ssh must not `pgrep -f` a name its own command line holds: it never ends.
+   To see whether an emulator runs on the PC before a run, ask `pidof retroarch xenia_canary.exe`
+   (or `pgrep -c -x`), never `pgrep -a` or `ps` with arguments: the emulator's command line
+   names the player's disc or ROM, which then sits in the transcript (a 2026-12-21 check printed
+   another agent's disc path that way).
    To back a live enemy and NPC list, pick a save whose creature stays on screen: a companion
    following Link (Wind Waker's Tetra in Hyrule Castle) or a boss arena; a town at night or in
    rain, or a sea sector, loads creatures thousands of units off camera. Walk a RAM dump's actor
