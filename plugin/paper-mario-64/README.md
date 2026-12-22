@@ -41,7 +41,7 @@ panels:
     main: true
     side: true
     collectibles: true
-  reference: [partners, areas]
+  reference: [backstory, story_so_far, people, how_to_play, bosses, enemies, areas]
   timelines: false
   ai:
     stateFacts: true
@@ -83,7 +83,8 @@ partner picture.
 - **Vitals**: HP/maxHP, FP/maxFP, BP + BP used by equipped badges, level, Star Points, coins, Star Pieces, Star Spirits, and Star Power.
 - **Inventory**: Joined partners (with active partner `equipped`), consumable items, key items, all owned/equipped badges (`item_table.yaml`), and Boots/Hammer tiers.
 - **Missions & Collectibles**: Split **Main Quests** (Prologue + Chapters 1–8 from `GB_StoryProgress`) and **Side Quests** (Toad Town Dojo, Koopa Koot's Playroom Credits, Ultra Stone, Boots & Hammer upgrades: a mission gives its Where, Needs and Reward on labelled lines, the Dojo's cards a tier a win, and its steps only what to do), plus a **Badges** checklist across all 80 obtainable badges in `src/world`, and a **Star Pieces found (63 of 160 tracked)** checklist of the 63 Star Pieces the game keeps a flag for (`star-pieces.ts`: each row is "Star Piece N", numbered in its area, with its spot on the Where line, is grouped by area, shows the Star Piece picture, links to its map pin and is collected by its game flag; the committed copy holds only flag ids, room ids and holders, checked against the ROM by `map.test.ts`).
-- **Reference & AI**: Partner roster, area list, chapter/gear state facts, and situational prompt chips.
+- **Reference (`manual.ts`)**: Ref reads like the game's instruction manual (PMREF-01 to PMREF-05): Backstory (always shown); The Story So Far, one part for the opening at the party, the prologue, the Star Spirits' plea and each chapter, each opening once the save's story progress byte (`SaveData.globalBytes[0]`) reaches its first value (the decomp's `StoryProgress`) and telling only how that chapter begins; Characters (the booklet's cast from the start, each partner once the story has them join with their slot set, Jr. Troopa and each Star Spirit once beaten or freed); How to Play (the controller, stats, blocks, partners, badges, battles, Action Commands, Star Power and levels from the start, each partner's field skill once they join, the Spin and Tornado Jumps once Mario has the boots); Bosses, each once beaten; Enemies, each once its chapter begins; then the Areas list. The partners' bare list it replaces is gone.
+- **AI**: chapter/gear state facts and situational prompt chips.
 
 ## Limitations
 
@@ -92,10 +93,12 @@ partner picture.
 - **Not shown:** coins and hearts aren't pinned, though most placed coins have a flag (105: 57 loose, 48 in blocks), and so do 44 coins trees and bushes drop. Items with no flag aren't pinned either: the game keeps no record of them (a block with no `AssignBlockFlag` refills on every visit; props and cutscene items).
 - **Not shown:** the Star Pieces checklist lists only the 63 with a flag, and its title says so; the Items tab's "Star Pieces held" counter falls when Merlow takes them, so it is not the checklist's total.
 - **Not shown:** Star Spirits (of 7) on Items open no checklist of what's left (design rule 12): the pack has no checklist for them yet (`plugin/live.test.ts` names them; the list only shrinks).
+- **Not shown:** the manual leaves out what fewer than three sources agree on: the Fuzzy, Bandit, Spear Guy and Duplighost enemies, what five of the seven Star Powers do (their names are given), the Spin Jump's button and most boss tips.
 - **Can be wrong:** the item pins haven't been seen live. The game-flag offset is from the probe, the bit order from `get_global_flag` (unit-tested), and the ROM census matches the decomp's placements (`map.test.ts`); a pin turning collected hasn't been watched in a running game.
     - Live check: in Map, turn on "Star Pieces", go to the Toad Town room whose layer is "Toad Town (mac_00)", find the pin "Star Piece (under a hidden panel)", flip the panel and pick up the Star Piece, and see the pin turn collected.
     - Live check: in the room whose layer is "Toad Town (mac_01)", find the pin "Star Piece (in a tree)", hammer the tree and pick up the Star Piece; the pin turns collected, and in Missions the Star Pieces checklist's "Star Piece 3" under Toad Town (Where: "In a tree") ticks.
 - **Can be wrong:** water, lava and spikes that a room's scripts switch on at runtime (`ModifyColliderFlags` in Evt scripts) are shaded as regular floor height bands.
+- **Can be wrong:** the manual's parts open on the story progress byte, which the live route (`verify/pm64-peachs-castle.json`) read only at its first value (`STORY_INTRO`); the later values are the decomp's and haven't been watched change. A partner's entry also needs their party slot, and a boot move the boots' level, neither seen above its start in a run: a misread there holds an entry back, never shows it early.
 - **Not supported:** builds other than the US ROM (`NMQE.0`).
 
 ## Verification

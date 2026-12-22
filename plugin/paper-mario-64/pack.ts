@@ -7,6 +7,7 @@ import { PM64_STORY } from './story.js';
 import { GAME_FLAGS_SET, PIN_CATEGORIES } from './pin-categories.js';
 import { PM64_FLAGGED_STAR_PIECES, PM64_STAR_PIECES_IN_GAME, starPieceCollectibles } from './star-pieces.js';
 import { findItemIconId } from './menu-icons.js';
+import { PM64_MANUAL } from './manual.js';
 
 /*
  * What Paper Mario means to GameSlate: Mario's stats and gear, partners, the items, key items
@@ -223,13 +224,9 @@ export const pm64Pack: GamePack = {
                 entries: starPieceCollectibles(),
             },
         ],
+        /* the manual (manual.ts) tells each partner once they join; Areas lists the places */
         reference: [
-            {
-                id: 'partners',
-                title: 'Partners',
-                defaultOpen: true,
-                entries: joining.map(p => ({ id: p.id, title: p.name })),
-            },
+            ...PM64_MANUAL,
             {
                 id: 'areas',
                 title: 'Areas',
