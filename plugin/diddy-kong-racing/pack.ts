@@ -1,7 +1,9 @@
 import { n64Theme } from '../n64-theme.js';
 import type { CatalogueMission, GamePack } from '@gameslate/sdk';
 import {
+    AMULET_PIECES,
     bossFlag,
+    FIRST_PLACE,
     GAME_ID,
     keyFlag,
     raceFlag,
@@ -12,6 +14,7 @@ import {
     trophyCounter,
     WORLD_BALLOONS,
 } from './source.js';
+import { DKR_MANUAL } from './manual.js';
 import { DKR_PLACES, DKR_RACES, DOOR_WORLDS, TROPHY_WORLDS, WORLD_NAMES, type DkrWorld } from './tracks.js';
 
 /*
@@ -20,9 +23,6 @@ import { DKR_PLACES, DKR_RACES, DOOR_WORLDS, TROPHY_WORLDS, WORLD_NAMES, type Dk
  * place and bananas. Every condition names an id this file or source.ts declares.
  */
 
-/* the trophy value for first place (Settings.trophies: empty, 3rd, 2nd, 1st) */
-const FIRST_PLACE = 3;
-const AMULET_PIECES = 4;
 const RACE_LAPS_MAX = 5;
 const RACERS_MAX = 8;
 
@@ -142,6 +142,8 @@ export const dkrPack: GamePack = {
                     { id: 'all', title: `${TOTAL_BALLOONS} balloons`, notes: ['Every balloon in the adventure.'] },
                 ],
             },
+            /* the manual's sections follow the balloon doors (manual.ts; manual.test.ts covers them) */
+            ...DKR_MANUAL,
         ],
         chips: [
             {

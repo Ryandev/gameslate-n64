@@ -41,7 +41,7 @@ panels:
     main: true
     side: true
     collectibles: false
-  reference: [balloon-doors]
+  reference: [balloon-doors, backstory, story_so_far, people, how_to_play]
   timelines: false
   ai:
     stateFacts: true
@@ -81,6 +81,7 @@ their odd rows' word pairs swapped and are put back as the decomp's tool does.
 - **Adventure**: From `gSettingsPtr`, only in an adventure's level: Tracks mode merges every save into the settings (`menu.c`), and on the menus no file is chosen yet, so the save is left out (untracked, not "none") there, and Tracks mode shows as a flag. It reads the balloons (`balloonsPtr[0]` in all, and this world's), the keys, the amulet pieces, each world's trophy place, and whether the adventure is Adventure Two.
 - **Missions**: Each of the 20 tracks' win and silver-coin challenge (`courseFlagsPtr` by map id); each door world's boss, rematch and key; the trophy race in all five worlds past Central Area (Future Fun Land's included); both Wizpig races; and Taj's three challenges.
 - **Reference & AI**: The balloon doors, each titled by the race it opens with what it takes on the Needs line, and chips for a tip on the track being raced and for the balloons left in this world.
+- **Ref manual** (`manual.ts`, `manual-text.ts`): after the balloon doors, a Backstory, The Story So Far, Characters and How to Play (the controller, the three vehicles, the balloon colours, bananas, zippers, the adventure's doors, bosses, silver coins and trophy races, the keys and T.T.'s four arenas, saving), in our own words. The story's first part shows from the start; each world with a key then has a part once its boss has lost the first race and one once it has lost the rematch, then Wizpig's door, Wizpig's first race and Future Fun Land. Each part opens on the whole chain the game asks for before it, from the save bits the pack already reads (the world's four wins and boss bit; its silver coins and rematch bit; every rematch and the four Wizpig amulet pieces; Wizpig's first race; gold in the four trophy races and a Future Fun Land race won), so a misread bit can only hold a part back. The four worlds' parts stand alone, as the worlds can be played in any order, and nothing tells how the game ends. The characters are the booklet's cast, all named from the start.
 
 ## Limitations
 
@@ -93,6 +94,7 @@ their odd rows' word pairs swapped and are put back as the decomp's tool does.
 - **Not shown:** the map is flat, seen from above (no 3D tilt), and items have no icons.
 - **Not shown:** no hints of our own or wayfinding: the chat answers from the live state and the chips.
 - **Not shown:** Balloons, Balloons here and the T.T. and Wizpig amulet pieces on Items open no checklist of what's left (design rule 12): the pack has no checklist for them yet (`plugin/live.test.ts` names them; the list only shrinks).
+- **Not shown:** the Ref's story stops before the last race: what happens there and after is told nowhere. The T.T. amulet, Taj's challenges and the keys open no part of the story.
 - **Can be wrong:** the map has been seen live only in the title's attract races (Verification), which read as `menu`, so the app showed no position there. The solid objects (Boulder Canyon's bridge and logs, Dino Domain's doors) haven't been crossed live: the attract races never drove over them.
 - **Can be wrong:** a mirrored race (Adventure Two, the mirror code) is shown on the course as built, as Mario Kart 64 does: the screen is mirrored, the map isn't.
 - **Can be wrong:** objects that move are drawn where they spawn: doors closed (they swing or rise once their balloons are in), the bridge down, the whale and logs at rest, and the rolling and flying hazards (snowballs, boulders, haystacks, asteroids, pillars, windmill sails) at the start of their path.
@@ -100,6 +102,7 @@ their odd rows' word pairs swapped and are put back as the decomp's tool does.
 - **Can be wrong:** Smokey's two races start him in the air, above nothing drawn.
 - **Can be wrong:** Central Area's map takes in the sea around the island, so the hub itself is small in the frame.
 - **Can be wrong:** the adventure's save bits (balloons, keys, trophies, bosses) have been checked against the decomp's code, not yet against a played file.
+- **Can be wrong:** the Ref's story parts open on those same save bits, so until a played file proves them a part may stay back after its race is won (never open early: each waits for the whole chain before it).
 - **Not supported:** any build but the US 1.1 ROM (`NDYE.1`).
 
 ## Verification

@@ -31,6 +31,10 @@ export const TOTAL_BALLOONS = 47;
 export const WORLD_BALLOONS = 8;
 /* Settings.trophies: two bits per world from Dino Domain to Future Fun Land (structs.h, objects.c:2007); 3 is first place */
 const TROPHY_BITS = 2;
+/* the trophy value for first place (Settings.trophies: empty, 3rd, 2nd, 1st) */
+export const FIRST_PLACE = 3;
+/* each amulet's pieces: one per door world */
+export const AMULET_PIECES = 4;
 const TROPHY_MASK = 3;
 /* Settings.bosses: a world's first boss race is bit `world`, its rematch bit `world + 6`
  * (object_functions.c:3685-3690); Wizpig's first race is bit 0 and the last bit 5 (menu.c:13015) */
