@@ -19,3 +19,4 @@ to these games is here.
 | `banjo-kazooie.md` | Banjo-Kazooie's Ref manual |
 | `super-mario-64.md` | Super Mario 64's Ref manual |
 | `paper-mario-64.md` | Paper Mario's Ref manual |
+| `donkey-kong-64.md` | Donkey Kong 64's Ref manual |

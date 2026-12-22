@@ -2,6 +2,7 @@ import { n64Theme } from '../n64-theme.js';
 import type { GamePack } from '@gameslate/sdk';
 import { CONSTANTS as C } from './addresses.js';
 import { LEVEL_CHIPS, LEVEL_COUNTERS, LEVEL_LAYOUTS, LEVEL_MISSIONS, LEVEL_REFERENCE } from './levels.js';
+import { DK64_MANUAL } from './manual.js';
 import { getWorld, ID_ONLY_PLACES, PLACES, WORLDS } from './maps.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { FILE_FLAG_SET, KONGS, SAVE_ITEMS, SAVE_TOTALS } from './save.js';
@@ -127,7 +128,8 @@ export const dk64Pack: GamePack = {
         ],
         missions: LEVEL_MISSIONS,
         collectibles: [],
-        reference: [LEVEL_REFERENCE],
+        /* the pack's own Levels list, then the manual (manual.ts) */
+        reference: [LEVEL_REFERENCE, ...DK64_MANUAL],
         chips: [
             ...LEVEL_CHIPS,
             {

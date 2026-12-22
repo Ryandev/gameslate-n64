@@ -83,7 +83,7 @@ const placeOf = (level: string) => {
  * A save item held, as its flag in the file's slot: outside a file the slot isn't streamed, so a
  * step is unknown there, not "to do"
  */
-function held(itemId: string): Condition {
+export function held(itemId: string): Condition {
     const item = SAVE_ITEMS.find(i => i.id === itemId);
     if (!item) throw new Error(`DK64 has no save item ${itemId}`);
     return { bit: { set: FILE_FLAG_SET, ...fileFlagBit(item.flag) } };
@@ -109,10 +109,14 @@ export const LEVEL_COUNTERS = [
  * Creepy Castle's key is won. The first level and DK Isles show from the start. Its mission,
  * its Items layout and its Ref entry are held back alike, so none gives the others away.
  */
+export function levelReveal(level: string): Condition | undefined {
+    if (level === 'jungle-japes' || level === 'dk-isles') return undefined;
+    if (level === 'hideout-helm') return held(`key-${LEVELS.length}`);
+    return { counter: `gb-${level}`, gte: 1 };
+}
 function revealOf(level: string): { revealWhen?: Condition } {
-    if (level === 'jungle-japes' || level === 'dk-isles') return {};
-    if (level === 'hideout-helm') return { revealWhen: held(`key-${LEVELS.length}`) };
-    return { revealWhen: { counter: `gb-${level}`, gte: 1 } };
+    const reveal = levelReveal(level);
+    return reveal ? { revealWhen: reveal } : {};
 }
 
 /** One counters layout a level: its golden bananas per kong, then its coloured bananas per kong. */
