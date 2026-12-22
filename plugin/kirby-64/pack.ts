@@ -1,5 +1,6 @@
 import { n64Theme } from '../n64-theme.js';
 import type { GamePack } from '@gameslate/sdk';
+import { K64_MANUAL } from './manual.js';
 import { ABILITY_BY_ID, ABILITY_DISPLAY, abilityLabel, BASES, K64_ABILITIES } from './abilities.js';
 import { SHARD_SET } from './shards.js';
 import { GAME_ID, LEVEL_NAMES, SHARDS_PER_STAGE, STAGES, WORLDS } from './source.js';
@@ -104,6 +105,8 @@ export const kirby64Pack: GamePack = {
                     notes: [w.levels === 1 ? 'One short stage that leads to the final boss; it opens only with every crystal shard.' : `${w.levels - 1} stages and a boss.`],
                 })),
             },
+            /* the manual (manual.ts) */
+            ...K64_MANUAL,
         ],
         chips: [
             {

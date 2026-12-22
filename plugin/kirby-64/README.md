@@ -41,7 +41,7 @@ panels:
     main: true
     side: false
     collectibles: false
-  reference: [combos, worlds]
+  reference: [combos, worlds, backstory, story_so_far, people, how_to_play, bosses, enemies]
   timelines: false
   ai:
     stateFacts: true
@@ -69,6 +69,7 @@ panels:
 - **Vitals, Abilities & Counters**: Kirby's HP (`max 6`), lives, stars, active Copy Ability / Power Combo (`D_800D6E54`, all 7 base abilities + 28 Power Combos highlighted in the ability grids), save-file completion %, total Crystal Shards (`0..66`), and per-stage shard bitsets.
 - **Missions**: One Crystal Shard mission per world (Pop Star through Ripple Star), with a step per stage. Shard bits and % update the moment a shard is picked up (the game saves the file then).
 - **Reference & AI**: Complete 28 Power Combo recipe guide, World directory, live ability/shard facts, and stage shard & combo prompt chips.
+- **Reference, the manual** (`manual.ts`, its text `manual-text.ts`, in our own words from three agreeing sources; K64-01 to K64-05): after the Power Combos and Worlds, Backstory (Ripple Star's fairies, their crystal and the Dark Matter that came for it; always shown); The Story So Far, Pop Star from the start, then one part per planet once a Crystal Shard is found on it or on a later planet (stages and planets open one after another, so a later shard proves the earlier ones reached), and Dark Star only with every shard, never how it ends; Characters, Kirby, Ribbon and Dark Matter from the start, and Waddle Dee, Adeleine and King Dedede each once freed (the shard each holds at the end of their Pop Star stage, save indexes 2, 5 and 8, or a shard in any later stage); How to Play, the controller, copy abilities, how to make a Power Combo, the shards and what to pick up; Bosses and Enemies, each once its planet opens, the true final boss only with every shard. All of it opens on the shard bits the pack already reads (checked against TASVideos 7288M's snapshots, Verification). `manual.test.ts` walks a playthrough a shard at a time and checks no shown entry names anyone still held back.
 
 ## Limitations
 
