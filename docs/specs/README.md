@@ -25,3 +25,4 @@ to these games is here.
 | `mario-kart-64.md` | Mario Kart 64's Ref manual |
 | `conkers-bad-fur-day.md` | Conker's Bad Fur Day's Ref manual |
 | `diddy-kong-racing.md` | Diddy Kong Racing's Ref manual |
+| `star-fox-64.md` | Star Fox 64's Ref manual |

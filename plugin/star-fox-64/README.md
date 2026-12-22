@@ -44,7 +44,7 @@ panels:
     main: true
     side: true
     collectibles: false
-  reference: [medals, routes]
+  reference: [medals, routes, backstory, story_so_far, people, how_to_play]
   timelines: false
   ai:
     stateFacts: true
@@ -82,14 +82,17 @@ dump and checked by eye.
 - **Vitals & Counters**: Fox's shield vs max (255, or 383 with 3 Gold Rings), lives, hit count, Smart Bombs, Gold Rings, laser tier, and each wingman's shield bar.
 - **Missions**: Planet clear + medal missions for Normal (`main`) and Expert (`side`, revealed once unlocked) from verified `gSaveFile` checksum data, plus live in-mission medal tracking (required hits + wingmen alive).
 - **Reference & AI**: Medal hit thresholds per planet, colour-coded Lylat route branching rules (`sPaths`), live mission facts, and prompt chips.
+- **Ref manual** (`manual.ts`, `manual-text.ts`): after Medals and Routes, a Backstory, The Story So Far, Characters and How to Play (the controller, the somersault and U-turn, Corridor and All-Range Mode, the Arwing, Landmaster and Blue-Marine, the rings and pick-ups, the wingmen, the routes, saving, Training and Vs.), in our own words. The story's first part shows from the start; each of the fourteen planets before Venom then has a part that opens once the save shows it cleared (Normal or Expert) with a chain of cleared planets back to Corneria along the map's paths, so only the worlds a save has flown open, and a misread bit can only hold a part back. "Venom ahead" opens with Bolse or Area 6 reached; Venom's own clear opens nothing, and no part tells how a planet's fight came out or how the game ends. The team, General Pepper, James, Pigma and Andross are named from the start; Bill Grey once Katina is reached, Katt Monroe once Zoness is, and Star Wolf once Fortuna or Bolse is reached or Venom from Area 6 cleared.
 
 ## Limitations
 
 - **Not tracked:** the ring, power-up and checkpoint pins (gold and silver rings, silver stars, laser upgrades, bombs, 1UPs, wing repairs, checkpoints) never show as collected: only the Lylat planets' pins are marked.
 - **Not tracked:** Expert medals on the Lylat chart: a planet's pin is marked collected by its Normal medal only (the Expert medals are tracked as missions).
 - **Not shown:** Medals this run, Medals and Expert medals on Items open no checklist of what's left (design rule 12): the pack has no checklist for them yet (`plugin/live.test.ts` names them; the list only shrinks).
+- **Not shown:** the Ref's story stops at Venom's door: what happens there is told nowhere.
 - **Can be wrong:** in the on-rails boss chases (Area 6's Gorgon, Andross), Fox flies on past the last placed level object, off the top of the strip.
 - **Can be wrong:** US 1.1 (`NFXE.1`) is checked against its ROM's maps and attract loop only (Verification): nothing in flight (level, Fox's position, the HUD's hits, lives and bombs, wingmen, actors, the save's medals) has been read from a 1.1 ROM in play, since the attract loop has no gameplay demo and the TAS movies here are 1.0's. Those reads are the 1.0 ones at the decomp's rev1 symbols (`map.test.ts`). A different DMA table or object list fails loud (the table's self-entry and the strict ObjectInit parse).
+- **Can be wrong:** the Ref's story follows every planet the save has ever cleared, not this run's route: a world flown on an earlier run stays open on a later one that took another way.
 - **Not supported:** builds other than the US 1.0 (`NFXE.0`) and 1.1 (`NFXE.1`) ROMs.
 
 ## Verification

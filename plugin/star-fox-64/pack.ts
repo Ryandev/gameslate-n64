@@ -3,6 +3,7 @@ import type { Condition, GamePack } from '@gameslate/sdk';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { GAME_ID, planetFlag } from './source.js';
 import { EXPERT_EXEMPT_SLOT, LASERS, MEDAL_LEVEL, PATHS, SAVE_SLOTS } from './data.js';
+import { SF64_MANUAL } from './manual.js';
 
 /*
  * What Star Fox 64 means to GameSlate: Fox's and the team's shields, the run's stage and
@@ -168,6 +169,8 @@ export const sf64Pack: GamePack = {
                     })),
                 ],
             },
+            /* the manual's sections follow the routes (manual.ts; manual.test.ts covers them) */
+            ...SF64_MANUAL,
         ],
         chips: [
             {
