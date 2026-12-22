@@ -47,8 +47,8 @@ export const SM64_BACKSTORY: ReadonlyArray<{ readonly id: string } & Sm64ManualT
     {
         id: 'invitation',
         title: 'A note from the princess',
-        summary: 'Princess Toadstool asks Mario round to her castle, and he sets off at once.',
-        notes: ['An invitation from the princess brings Mario to the castle.'],
+        summary: 'Mario is at the castle because Princess Toadstool wrote and asked him.',
+        notes: ['He goes straight over.'],
     },
     {
         id: 'empty-castle',
@@ -59,10 +59,10 @@ export const SM64_BACKSTORY: ReadonlyArray<{ readonly id: string } & Sm64ManualT
     {
         id: 'stolen-stars',
         title: 'The stars are gone',
-        summary: 'Bowser has taken the Power Stars and hidden them inside the paintings.',
+        summary: 'Every Power Star in the castle is missing, and Bowser is the thief.',
         notes: [
-            'The Power Stars are what keep the castle safe. Bowser stole them and hid them in the worlds behind the paintings on its walls, hoping to use their power.',
-            'The princess is missing too. Mario must jump into the paintings and bring the stars back.',
+            'The stars kept the castle safe. Bowser has stashed them a few at a time in the worlds that open from its paintings.',
+            'So the job is the stars first: each one Mario wins back opens more of the castle, and the princess is somewhere at the end of it.',
         ],
     },
 ];
@@ -70,100 +70,96 @@ export const SM64_BACKSTORY: ReadonlyArray<{ readonly id: string } & Sm64ManualT
 export const SM64_STORY: Readonly<Record<Sm64StoryStage, Sm64ManualText>> = {
     castle: {
         title: 'The castle and its first painting',
-        summary: 'Mario walks into an empty castle and jumps into the first painting.',
+        summary: 'Stars open doors: Mario starts with none, and one painting he can try.',
         notes: [
-            'The princess is nowhere to be found, though a few Toads are still about with hints for Mario. The Lakitu Bros. follow him with a camera the whole way.',
-            'Doors marked with a star stay shut until Mario holds enough Power Stars. The more he collects, the more of the castle opens.',
-            'The first painting sits up a few steps off the front hall, behind a door that needs no stars. It leads to Bob-omb Battlefield.',
-            'Bob-omb Battlefield is a green countryside around a tall winding mountain. The friendly Bob-omb Buddies are fighting the black Bob-ombs; talk to a Buddy and it opens a cannon for you.',
-            'King Bob-omb waits at the summit, and Koopa the Quick will race you up there. A Chain Chomp is chained to a post, so keep clear of its lunge.',
+            'A star on a door means it won’t budge until Mario holds enough Power Stars, so the castle grows as Mario’s total does. The Toads still about have tips, and the Lakitu Bros. film the whole adventure.',
+            'Bob-omb Battlefield’s painting hangs off the front hall, behind a door that needs no stars.',
+            'In that course, King Bob-omb is the first boss, waiting at the summit, and Koopa the Quick offers Mario a race to the same spot.',
+            'Pink Bob-ombs are friends: a chat with one gets a cannon ready. The black ones explode, and a Chain Chomp guards a star behind its stake.',
         ],
     },
     wf: {
         title: 'A fortress in the clouds',
-        summary: 'A stone fortress high in the sky, ruled by the Whomp King.',
+        summary: 'Stone ramparts floating in the sky, with a living slab of stone on top.',
         notes: [
-            'The way up is lined with Thwomps, Piranha Plants and Bullet Bills, and some of the platforms give way under Mario.',
-            'The Whomp King holds the highest point. A Bob-omb Buddy lives here too, so look for a cannon.',
+            'Expect to be shot at and squashed on the climb: Bullet Bill blasters, Thwomps dropping from above, Piranha Plants, and ledges that fall away once Mario is on them.',
+            'The Whomp King tries to flatten Mario at the summit. This world’s Bob-omb Buddy has a cannon too, and it reaches places the paths don’t.',
         ],
     },
     jrb: {
         title: 'The sunken ship cove',
-        summary: 'A sea cove with a wrecked ship, a giant eel and a room of treasure chests.',
+        summary: 'An underwater course: watch Mario’s air.',
         notes: [
-            'Most of the cove is underwater, so keep an eye on the air and come up for breath when you need it.',
-            'Unagi, the eel, nests inside the sunken ship and stirs when Mario swims close.',
-            'A cave off the main pool holds treasure chests, and the order you open them in matters.',
+            'His meter drains while he swims, and coming up for a breath fills it.',
+            'Unagi, a giant eel, lives in the wreck, and one of the stars rides on his tail.',
+            'Some chests here must be opened in the right order; a wrong one gives Mario a shock.',
         ],
     },
     ccm: {
         title: 'The snowy mountain',
-        summary: 'A frozen mountain of penguins and snowmen, with a cabin and an ice slide.',
+        summary: 'Snow, a long slide, and two favours to do for the locals.',
         notes: [
-            'A mother penguin waits at the foot of the mountain. She has lost her chick somewhere on the slopes.',
-            'A snowman at the top has lost his body and needs it back. Spindrifts and snowball-throwing snowmen roam the slopes.',
-            'The cabin near the peak hides a long slide.',
+            'Two locals want help. A penguin down at the bottom is missing her chick, and up top a snowman’s head is waiting for the rest of him.',
+            'The cabin up near the peak is the way into a long slide. Spindrifts and snowball-throwing snowmen are about on the slopes.',
         ],
     },
     bitdw: {
         title: 'Bowser’s first lair',
-        summary: 'A path through the dark, ending at the first meeting with Bowser.',
+        summary: 'Mario’s first fight with Bowser, at the end of a dark obstacle course.',
         notes: [
-            'The route to Bowser winds over moving floors and tilting platforms, with Amps in the way.',
-            'To win, Mario grabs Bowser by the tail, swings him round and throws him into a bomb at the edge of the arena.',
-            'Bowser drops a key when he is beaten. A locked door in the castle is waiting for it.',
+            'Getting there means riding platforms that slide and tip, with Amps hovering in the way.',
+            'Bowser is beaten by his tail: grab it, spin him with the stick, and let go as he faces one of the bombs round the edge of the arena.',
+            'He leaves a key behind, and a locked door back at the castle takes it.',
         ],
     },
     bbh: {
         title: 'The haunted house',
-        summary: 'The courtyard behind the castle is full of ghosts, and one hides a house.',
+        summary: 'A ghost in the courtyard carries the way into a haunted house.',
         notes: [
-            'Boos drift around the courtyard. Beat the one carrying a tiny cage, and step into the cage it leaves to reach the haunted house.',
-            'The house is full of hostile furniture: pianos that bite, and watching eyeballs. Big Boo haunts the place.',
+            'The house is not reached by any door: a Boo in the courtyard carries it in a little cage. Beat that Boo, then walk into the cage it drops.',
+            'Inside, even the furniture attacks: a piano snaps at Mario, and giant eyeballs fire at him. Big Boo is the master of the house.',
         ],
     },
     basement: {
         title: 'The castle basement',
-        summary: 'A torch-lit cellar of new paintings, with a moat room and a quick golden rabbit.',
+        summary: 'The key opens a stair down to new paintings, a moat room and a rabbit.',
         notes: [
-            'The key opens the way down. The basement leads to Hazy Maze Cave, Lethal Lava Land and Shifting Sand Land.',
-            'Hazy Maze Cave is a maze of toxic gas, and the gentle sea serpent Dorrie lives in its underground lake.',
-            'A golden rabbit named MIPS scampers through the corridors. Catch it and it gives Mario a star.',
-            'A pool room has two brick pillars in it. Pound each one and the moat outside drains.',
+            'Three more worlds are down here: Hazy Maze Cave, Lethal Lava Land and Shifting Sand Land.',
+            'Deep in Hazy Maze Cave lies a lake where Dorrie, a sea serpent with no bite, swims; in other parts of the cave the air is poison.',
+            'Something gold and quick runs about the corridors: MIPS, a rabbit with a star for whoever catches him.',
+            'Ground-pound both brick pillars in the room with the pool, and the water in the moat outside drains away.',
         ],
     },
     ddd: {
         title: 'The deep docks',
-        summary: 'A great drowned dock with a whirlpool, then a second meeting with Bowser.',
+        summary: 'Behind the basement’s big star door: a flooded dock, then Bowser again.',
         notes: [
-            'Dire, Dire Docks is deep water with sharks and a manta ray circling a whirlpool. Bowser’s submarine is moored here.',
-            'A large star door in the basement leads to the docks. Past them lies a second, tougher fight with Bowser, across narrow paths over lava.',
-            'Mario beats him the same way as before, swinging him by the tail into the bombs. Another key is the prize.',
+            'The second Bowser fight lies past the docks, on narrow walkways above lava, and he is tougher this time. The tail swing still works, and he gives up another key.',
+            'Most of the docks course is deep water, with sharks about.',
         ],
     },
     upstairs: {
         title: 'The second floor',
-        summary: 'A new key opens the upper floor and four more worlds.',
+        summary: 'The second key opens the stairs up, and four more paintings.',
         notes: [
-            'Four worlds wait up here: Snowman’s Land, Wet-Dry World, Tiny-Huge Island and Tall, Tall Mountain.',
-            'Snowman’s Land is built around a giant snowman, with an igloo and icy ponds. Wet-Dry World is a town where the water level changes.',
-            'Tall, Tall Mountain is a steep climb past giant mushrooms and a huge waterfall. Tiny-Huge Island has two versions of itself, one tiny and one giant.',
+            'They are Snowman’s Land, Tall, Tall Mountain, Wet-Dry World and Tiny-Huge Island.',
+            'Two have a trick to learn. In Wet-Dry World, how high Mario jumps in on the painting sets the water level. Tiny-Huge Island hangs in more than one painting, and which one Mario uses decides whether the island is big or small.',
         ],
     },
     'third-floor': {
         title: 'Clocks and rainbows',
-        summary: 'A big star door high in the castle opens two more courses.',
+        summary: 'A star door near the top of the castle leads to two more courses.',
         notes: [
-            'Tick Tock Clock is a climb up the inside of a clock. The platforms’ speed depends on the minute hand’s position when Mario goes in.',
-            'Rainbow Ride floats in the sky, with magic carpets gliding along rainbows between its platforms.',
+            'Tick Tock Clock is a climb through moving gears; the time on its face when Mario jumps in sets their pace, and at one time they stand still.',
+            'Rainbow Ride is a sky course, crossed largely by magic carpet.',
         ],
     },
     sky: {
         title: 'The last climb',
-        summary: 'With enough stars and the second key, a climb leads to Bowser’s final lair.',
+        summary: 'Seventy stars and the upstairs key put Bowser’s last lair in reach.',
         notes: [
-            'Seventy Power Stars and the upstairs key are what Mario needs to climb to Bowser’s last stand.',
-            'The final fight is much like the first two: swing Bowser by the tail into the bombs, and watch for the shockwave when he lands.',
+            'Mario needs both, the upstairs key and seventy Power Stars, before the way up to Bowser’s final arena will let him through.',
+            'The tail swing into the bombs still wins, but now each of Bowser’s landings sends shockwaves rippling over the floor, and he takes three throws.',
         ],
     },
 };
@@ -185,7 +181,7 @@ export const SM64_PEOPLE: readonly Sm64Person[] = [
     person('lakitu-bros', 'castle', 'Lakitu Bros.', 'The camera crew; you steer them with the C buttons.', 'Following Mario everywhere', [
         'Their cameraman’s view is yours: press the C buttons to turn it, and R to swap between the two camera modes.',
     ]),
-    person('bob-omb-buddy', 'castle', 'Bob-omb Buddy', 'A friendly pink Bob-omb who opens cannons.', 'Bob-omb Battlefield and most courses', [
+    person('bob-omb-buddy', 'castle', 'Bob-omb Buddy', 'A pink Bob-omb on Mario’s side, in charge of a cannon.', 'Bob-omb Battlefield and most courses', [
         'Talk to one and it unlocks the cannon in its course, which stays open afterwards.',
     ]),
     person('king-bob-omb', 'castle', 'King Bob-omb', 'A huge, crowned Bob-omb who rules the mountain top.', 'Top of Bob-omb Battlefield', [
@@ -195,31 +191,31 @@ export const SM64_PEOPLE: readonly Sm64Person[] = [
         'Talk to him to agree to a race.',
     ]),
     person('whomp-king', 'wf', 'Whomp King', 'A giant stone slab who guards the fortress top.', 'Whomp’s Fortress, at the top'),
-    person('unagi', 'jrb', 'Unagi', 'A giant eel who nests in the sunken ship.', 'Jolly Roger Bay'),
-    person('penguin', 'ccm', 'Mother Penguin', 'A penguin who has lost her chick on the mountain.', 'Cool, Cool Mountain, at the base', [
+    person('unagi', 'jrb', 'Unagi', 'A huge eel that lives in the wreck and lunges at swimmers.', 'Jolly Roger Bay'),
+    person('penguin', 'ccm', 'Mother Penguin', 'A worried mother whose little one has wandered off.', 'Cool, Cool Mountain, at the base', [
         'Bring her baby back and she rewards Mario.',
     ]),
-    person('snowman', 'ccm', 'The snowman’s head', 'A snowman who has lost his body and wants it back.', 'Cool, Cool Mountain'),
-    person('big-boo', 'bbh', 'Big Boo, the ghost of the house', 'A large, floating ghost who haunts the house.', 'Big Boo’s Haunt'),
+    person('snowman', 'ccm', 'The snowman’s head', 'Only a head so far, hoping for a snowball to sit on.', 'Cool, Cool Mountain'),
+    person('big-boo', 'bbh', 'Big Boo, the ghost of the house', 'The biggest ghost of all, and the one in charge here.', 'Big Boo’s Haunt'),
     person('mips', 'basement', 'MIPS', 'A golden rabbit, fast, who gives a star if caught.', 'The basement corridors'),
     person('dorrie', 'basement', 'Dorrie', 'A gentle sea serpent you can ride across its lake.', 'Hazy Maze Cave, underground lake'),
     person('wiggler', 'upstairs', 'Wiggler', 'A big, grumpy caterpillar who lives inside the island.', 'Tiny-Huge Island'),
-    person('ukiki', 'upstairs', 'Ukiki', 'A mischievous monkey who loves to steal Mario’s cap.', 'Tall, Tall Mountain'),
+    person('ukiki', 'upstairs', 'Ukiki', 'A monkey near the summit; get close and your cap may go with it.', 'Tall, Tall Mountain'),
 ];
 
 export const SM64_ENEMIES: readonly Sm64Person[] = [
     person('goomba', 'castle', 'Goomba', 'A walking mushroom; stomp or punch it.', 'Bob-omb Battlefield, and most courses'),
-    person('bob-omb', 'castle', 'Bob-omb', 'A black walking bomb that chases Mario and explodes.', 'Bob-omb Battlefield', [
+    person('bob-omb', 'castle', 'Bob-omb', 'A black bomb on legs; it runs at Mario and blows up.', 'Bob-omb Battlefield', [
         'Run off until it goes bang, or lift it and toss it.',
     ]),
     person('koopa-troopa', 'castle', 'Koopa Troopa', 'A walking turtle; its shell can be taken and ridden.', 'Bob-omb Battlefield and other courses'),
     person('chain-chomp', 'castle', 'Chain Chomp', 'A big iron ball on a chain, with a bite to match.', 'Bob-omb Battlefield', [
-        'Stay out of its reach, and pound the post it is chained to.',
+        'Keep beyond its chain. Ground-pound its stake three times to set it loose.',
     ]),
     person('piranha-plant', 'wf', 'Piranha Plant', 'A biting plant; some doze until you come near.', 'Whomp’s Fortress'),
     person('thwomp', 'wf', 'Thwomp', 'A stone block with a scowl that slams down.', 'Whomp’s Fortress', ['Keep out from under it.']),
     person('whomp', 'wf', 'Whomps', 'A slab that tips over flat to crush intruders.', 'Whomp’s Fortress', [
-        'Stand in front until it wobbles, step aside, then stomp its back.',
+        'Wait for it to start tipping, dodge to the side, then ground-pound its back.',
     ]),
     person('bullet-bill', 'wf', 'Bullet Bill', 'A big black bullet, fired from a blaster, that flies at Mario.', 'Whomp’s Fortress'),
     person('spindrift', 'ccm', 'Spindrift', 'A flower-like flyer; jump on it for a boost.', 'Cool, Cool Mountain'),
@@ -232,7 +228,7 @@ export const SM64_ENEMIES: readonly Sm64Person[] = [
     person('monty-mole', 'basement', 'Monty Mole', 'A mole that pops from a hole and throws rocks.', 'Hazy Maze Cave'),
     person('bully', 'basement', 'Bully', 'A horned bruiser who shoves Mario into the lava.', 'Lethal Lava Land'),
     person('klepto', 'basement', 'Klepto', 'A big bird that circles overhead with a prize.', 'Shifting Sand Land'),
-    person('sushi', 'ddd', 'Sushi', 'A shark that bites and bumps Mario.', 'Dire, Dire Docks'),
+    person('sushi', 'ddd', 'Sushi', 'A shark circling the docks, with a nasty bite.', 'Dire, Dire Docks'),
     person('manta-ray', 'ddd', 'Manta Ray', 'A ray that swims in a ring and bumps Mario.', 'Dire, Dire Docks'),
     person('skeeter', 'upstairs', 'Skeeter', 'A water skimmer; jump on it or punch it.', 'Wet-Dry World'),
     person('chuckya', 'upstairs', 'Chuckya', 'A grabber that hurls Mario away.', 'Tall, Tall Mountain', [

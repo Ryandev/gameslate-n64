@@ -54,19 +54,18 @@ export const BK_BACKSTORY: ReadonlyArray<{ readonly id: string } & BkManualText>
     {
         id: 'witch',
         title: 'A witch who wants a prettier face',
-        summary: 'Gruntilda learns she is not the fairest of them all, and decides to fix that.',
+        summary: 'Gruntilda can’t bear that someone is better looking, so she plans to take their looks.',
         notes: [
-            'The witch is tired of her looks. She asks her cauldron who the prettiest girl around is, and it names a young bear cub, Tooty.',
-            'Gruntilda has built a machine that can pull the beauty out of one person and pour it into another. She means to use it on Tooty.',
+            'The someone is Tooty, Banjo’s little sister, and a machine up in the witch’s lair is meant to move Tooty’s looks over to Gruntilda.',
         ],
     },
     {
         id: 'kidnap',
         title: 'Tooty is carried off',
-        summary: 'The witch swoops in, grabs Tooty and flies home, and Banjo and Kazooie give chase.',
+        summary: 'The witch makes off with Tooty, and the bear and the bird set out to fetch her back.',
         notes: [
-            'Tooty is chatting with her friend the mole when Gruntilda arrives and snatches her away to the lair above their mountain.',
-            'Banjo is still asleep. Kazooie, shut in the backpack, finally wakes him, and the pair set out to bring Tooty back.',
+            'It happens while Banjo is fast asleep at home. Tooty was out talking to her mole friend when the witch dropped out of the sky and flew off with her.',
+            'Kazooie has to shake him awake from inside the backpack before the two of them can set off up the mountain.',
         ],
     },
 ];
@@ -74,108 +73,104 @@ export const BK_BACKSTORY: ReadonlyArray<{ readonly id: string } & BkManualText>
 export const BK_STORY: Readonly<Record<BkStoryStage, BkManualText>> = {
     'spiral-mountain': {
         title: 'Training on the home mountain',
-        summary: 'Bottles the mole teaches the basics before Banjo may enter the witch’s lair.',
+        summary: 'Before the lair, Bottles makes sure Banjo knows his moves.',
         notes: [
-            'The mountain Banjo calls home is also a practice ground. Bottles pops up from the molehills and teaches the moves one at a time; press B beside any molehill and he comes up to talk.',
-            'Hidden honeycomb pieces lie around the grounds, so training also stretches Banjo’s energy bar.',
-            'When Banjo is ready, he follows the winding path up to the summit, where Bottles waits to say whether he thinks Banjo has learnt enough.',
+            'This is the place to learn. Bottles lives in the molehills dotted about; stand by one and press B, and he comes out with the next lesson.',
+            'Some honeycomb pieces are tucked away on the slopes as well, and finding them makes Banjo’s energy bar longer.',
+            'The path winds up to the top, and Bottles meets you there to check you are ready before you head into the witch’s lair.',
         ],
     },
     mm: {
         title: 'The shaman’s mountain',
-        summary: 'The first picture opens onto Mumbo’s home turf, with a hilltop village and a termite mound.',
+        summary: 'The first world, and the first of Mumbo’s spells.',
         notes: [
-            'A village crowns the mountain, and Mumbo lives in a skull-shaped hut there. He casts his first spell here: a termite.',
-            'Further down are a termite mound and an ancient ring of standing stones.',
-            'Conga the gorilla pelts visitors with oranges, and Chimpy the monkey would love one for himself.',
-            'Bottles has several molehills on the mountain, and three of his lessons are given here.',
+            'Bottles teaches three moves here.',
+            'Mumbo’s skull-faced hut is up in the village; his termite spell is what gets the pair inside the big termite mound.',
+            'Oranges matter on this mountain: Conga the gorilla throws them, and Chimpy the monkey wants one.',
         ],
     },
     ttc: {
         title: 'The beach of crabs and sharks',
-        summary: 'A sunny island of sand and surf, with a shipwrecked captain and a shell the size of a house.',
+        summary: 'Where Banjo and Kazooie first learn to fly.',
         notes: [
-            'Crabs and snapping shellfish scuttle along the sand. Nipper, a giant hermit crab, guards his shell close to where Banjo arrives.',
-            'Captain Blubber has lost his gold and keeps his ship, the Salty Hippo, off the island. A lighthouse and a sand castle stand on the island too.',
-            'Snacker the shark patrols the waters, so think twice before a long swim.',
-            'Bottles teaches the first flying lesson and the springy jump here.',
+            'Bottles’ two lessons here are flying and the springy jump.',
+            'Keep swims short: Snacker the shark goes after anyone in deep water.',
+            'Captain Blubber wants his gold back, and Nipper the hermit crab picks a fight close to where Banjo lands.',
         ],
     },
     cc: {
         title: 'The rusty pipe works',
-        summary: 'Old pipes and murky water, with a lot of swimming and a giant machine in the middle.',
+        summary: 'Long swims, and a machine at the heart of it all to set loose.',
         notes: [
-            'Most of this world is underwater, so keep an eye on the air meter.',
-            'Clanker, a huge machine Gruntilda uses to crush her rubbish, lies chained at the bottom of the big pool and is not happy about it.',
-            'Bottles has a lesson to give here too.',
+            'Watch the air meter: much of this world is spent below the surface.',
+            'The machine is Clanker, chained down in the big pool, and freeing him is one of the jobs here.',
+            'Bottles has a lesson here too.',
         ],
     },
     bgs: {
         title: 'The murky swamp',
-        summary: 'Piranha water, snapping frogs and a greedy crocodile fill this gloomy swamp.',
+        summary: 'Banjo can’t swim here, so Kazooie does the walking.',
         notes: [
-            'Piranhas make the swamp water dangerous. Bottles shows Banjo the boots that let Kazooie wade through it.',
-            'Mumbo’s hut waits at the end of a maze, and his spell here turns the pair into a small crocodile.',
-            'Tiptup leads a choir inside a huge turtle named Tanktup, and Mr. Vile the crocodile loves eating contests.',
+            'Bottles teaches the boots that let Kazooie wade across the swamp water; Banjo in it gets bitten.',
+            'Mumbo’s spell in this world is the crocodile, which fits where a bear can’t.',
+            'Tiptup’s choir sings inside Tanktup the turtle, and Mr. Vile wants an eating contest.',
         ],
     },
     fp: {
         title: 'The icy slopes',
-        summary: 'Snow, ice and sledge runs, with snowmen who throw snowballs at you.',
+        summary: 'An ice world where the water hurts and a walrus spell helps.',
         notes: [
-            'The lake is cold enough to sting, so Mumbo’s walrus spell is handy here.',
-            'Boggy the polar bear loves a sledge race, and Wozza the walrus hides in an ice cave.',
-            'Strings of fairy lights, called Twinklies, hop up a ramp towards a giant tree. Snowmen throw snowballs at passers-by.',
+            'Mumbo’s walrus can swim in the lake that Banjo can’t, and Wozza, a walrus in an ice cave, only trusts his own kind.',
+            'Boggy, a polar bear, is up for a race, and the Twinklies need guarding on their way to the tree.',
         ],
     },
     gv: {
         title: 'The scorching desert',
-        summary: 'Hot sand, ancient pyramids and a camel who has had enough of the heat.',
+        summary: 'Lots of timed tasks, so this is where the running shoes come in.',
         notes: [
-            'Gobi the camel wanders the valley, and a thirsty palm named Trunker grows near the start. The sphinx Jinxy sits among the pyramids.',
-            'Bottles hands out the running shoes here, and many tasks in this world are against the clock.',
+            'Bottles teaches the running shoes here.',
+            'Gobi the camel, Trunker the palm and Jinxy the sphinx each need something from the pair.',
         ],
     },
     mmm: {
         title: 'The haunted house at night',
-        summary: 'It is always night at the mansion, where ghosts, skeletons and bats roam.',
+        summary: 'Mumbo’s pumpkin spell is the key to this world.',
         notes: [
-            'The grounds hold a graveyard, a church and a cellar, and the mansion itself is full of rooms to search.',
-            'Motzand plays the church organ, and Napper the ghost sleeps in the house.',
-            'Mumbo’s hut stands beside the mansion, and his spell here turns Banjo into a pumpkin.',
+            'The pumpkin is small enough for the pipes and holes a bear can’t use.',
+            'Motzand wants tunes copied on the church organ, and Napper, a ghost, has to stay asleep while you search his room.',
         ],
     },
     rbb: {
         title: 'The ship in the harbour',
         summary: 'Gruntilda’s own ship, with funnels to scale and engines that do not like visitors.',
         notes: [
-            'The ship sits in a harbour of oily water. Its funnels, propellers and engine room all need exploring.',
+            'Oil slicks the water of the harbour where it is moored. Search the funnels, the propellers and the engine room.',
         ],
     },
     ccw: {
         title: 'The giant tree through the seasons',
-        summary: 'One enormous tree, visited again in spring, summer, autumn and winter.',
+        summary: 'One place, four visits: come back as the year turns.',
         notes: [
-            'Each season shows the tree and its surroundings differently, and each has its own puzzles.',
-            'Nabnut the squirrel needs his acorns gathered, a young eagle named Eyrie waits in a nest high up, and Gnawty the beaver lives in a lodge by the pond.',
-            'Mumbo’s hut here, in spring, turns Banjo into a bee.',
+            'Each season has its own door. A job started in one season often finishes in a later one.',
+            'Nabnut, Eyrie and Gnawty each need help at some point in the year.',
+            'Come in spring to find Mumbo, who sells the bee spell.',
         ],
     },
     'furnace-fun': {
         title: 'The witch’s game show',
-        summary: 'Gruntilda hosts a quiz about herself, and her sister’s gossip is the way to win.',
+        summary: 'Behind the 765 note door, Tooty is the prize in a quiz about the witch.',
         notes: [
-            'The 765 note door leads to a stage where the witch runs a game show, and every question concerns her own life.',
-            'Brentilda’s gossip, picked up on the way through the lair, is what gives the answers. Tooty is the prize.',
+            'Get it right and Tooty goes free; get it wrong and it is the bear and the bird who suffer.',
+            'Brentilda’s gossip about her sister, collected all through the lair, is the answer key.',
         ],
     },
     'last-climb': {
         title: 'Back up the lair',
-        summary: 'The party ends early, so Banjo and Kazooie return to the lair and head for the roof.',
+        summary: 'Tooty is safe, but the witch got away, so it’s back into the lair and up to the roof.',
         notes: [
-            'Tooty is rescued, but the witch is still free and the celebration is cut short. Banjo and Kazooie go back into the lair.',
-            'A row of doors asks for huge numbers of notes, and one more picture needs jigsaw pieces.',
-            'A cauldron named Dingpot then carries them up to the roof.',
+            'The job isn’t done while Gruntilda is still loose at the top of her lair.',
+            'Doors wanting huge numbers of notes, and one last picture, stand in the way.',
+            'Dingpot gives the final lift to the roof.',
         ],
     },
 };
@@ -197,7 +192,7 @@ export const BK_PEOPLE: readonly BkPerson[] = [
     person('kazooie', 'spiral-mountain', 'Kazooie', 'A loud, boastful red-crested breegull who rides in Banjo’s backpack.', 'Banjo’s backpack', [
         'Her wings and legs let the pair attack and reach places Banjo could not alone.',
     ]),
-    person('tooty', 'spiral-mountain', 'Tooty', 'Banjo’s sweet little sister, who is carried off by the witch.', 'Spiral Mountain, then the witch’s lair', [
+    person('tooty', 'spiral-mountain', 'Tooty', 'Banjo’s little sister, and the reason he sets out at all.', 'Spiral Mountain, then the witch’s lair', [
         'The witch wants her looks, and getting her back is the point of the whole adventure.',
     ]),
     person('bottles', 'spiral-mountain', 'Bottles', 'A near-sighted mole who teaches new moves and gives hints.', 'Molehills on Spiral Mountain, in the lair and in every world', [
@@ -215,18 +210,18 @@ export const BK_PEOPLE: readonly BkPerson[] = [
     person('conga', 'mm', 'Conga, the gorilla', 'Hurls oranges at visitors from his hillside.', 'Mumbo’s Mountain, beside his orange tree', [
         'Dodge the oranges, then answer with eggs.',
     ]),
-    person('chimpy', 'mm', 'Chimpy, the monkey', 'A hungry little monkey who would love an orange.', 'Mumbo’s Mountain, near Conga’s tree'),
+    person('chimpy', 'mm', 'Chimpy, the monkey', 'A small monkey on the hill, hoping someone brings him fruit.', 'Mumbo’s Mountain, near Conga’s tree'),
     person('brentilda', 'ttc', 'Brentilda, the good sister', 'Gruntilda’s kind sister, who loves to share gossip about the witch.', 'Alcoves around the lair', [
         'Write down what she tells you: it matters much later.',
     ]),
     person('blubber', 'ttc', 'Captain Blubber, the pirate hippo', 'A ship’s captain who has lost his gold and wants it back.', 'Treasure Trove Cove, aboard the Salty Hippo', [
         'Some of his gold lies in the ship, and the rest is under the water.',
     ]),
-    person('nipper', 'ttc', 'Nipper, the hermit crab', 'A giant hermit crab who guards his shell on the beach.', 'Treasure Trove Cove, on the beach near where you arrive', [
+    person('nipper', 'ttc', 'Nipper, the hermit crab', 'A crab far too big for the beach, very protective of his shell.', 'Treasure Trove Cove, on the beach near where you arrive', [
         'Strike at his face in the pause after his claws go still.',
     ]),
-    person('clanker', 'cc', 'Clanker, the trash compactor', 'A huge, unhappy machine chained down in the big pool.', 'Clanker’s Cavern, in the main pool', [
-        'The witch uses him to crush her rubbish, and he is not pleased about it.',
+    person('clanker', 'cc', 'Clanker, the trash compactor', 'A huge machine held down by a chain in the big pool.', 'Clanker’s Cavern, in the main pool', [
+        'The witch’s rubbish goes into him.',
         'You can swim inside him and ride a bolt up from his back.',
     ]),
     person('cheato', 'bgs', 'Cheato, the spell book', 'A magic tome that hands out secret codes to raise your limits.', 'Hidden in three places in the lair; the first behind Bubblegloop Swamp’s entrance', [
@@ -238,30 +233,30 @@ export const BK_PEOPLE: readonly BkPerson[] = [
         'Only the small crocodile fits through the nostril to reach him.',
     ]),
     person('tanktup', 'bgs', 'Tanktup, the giant turtle', 'A huge turtle who has a choir living inside him.', 'Bubblegloop Swamp', [
-        'Stomp on his feet and he pulls them into his shell.',
+        'He tucks in any foot Banjo jumps on.',
     ]),
     person('boggy', 'fp', 'Boggy, the polar bear', 'A bear who loves sledge races and challenges you to them.', 'Freezeezy Peak, on the slopes', [
         'There is a race on a sledge and another on foot.',
     ]),
-    person('wozza', 'fp', 'Wozza, the walrus', 'A wary walrus who hides in an ice cave.', 'Freezeezy Peak, in an ice cave'),
-    person('gobi', 'gv', 'Gobi, the camel', 'A tired camel who is feeling the heat of the desert.', 'Gobi’s Valley, around the oasis', [
+    person('wozza', 'fp', 'Wozza, the walrus', 'A shy one who keeps to his cave and only trusts his own kind.', 'Freezeezy Peak, in an ice cave'),
+    person('gobi', 'gv', 'Gobi, the camel', 'A camel who wanders the valley; his water matters to more than one task.', 'Gobi’s Valley, around the oasis', [
         'He moves about the valley, so you will meet him more than once.',
     ]),
     person('trunker', 'gv', 'Trunker, the palm tree', 'A thirsty palm that shoots upward when it is watered.', 'Gobi’s Valley, at the oasis', [
         'Gobi has to spit up the water for him.',
     ]),
     person('jinxy', 'gv', 'Jinxy, the sphinx', 'A giant sphinx who sneezes when eggs go up his nose.', 'Gobi’s Valley'),
-    person('motzand', 'mmm', 'Motzand, the organist', 'A ghostly musician who plays the church organ.', 'Mad Monster Mansion, in the church', [
-        'Listen to his tunes and follow them.',
+    person('motzand', 'mmm', 'Motzand, the organist', 'A ghost at the keyboard; copy the notes he plays.', 'Mad Monster Mansion, in the church', [
+        'Each tune he plays is one to repeat on the keys.',
     ]),
     person('napper', 'mmm', 'Napper, the sleeper', 'A sleeping ghost who wakes when he hears your steps.', 'Mad Monster Mansion, in the mansion', [
         'Stay off his creaky floor.',
     ]),
-    person('nabnut', 'ccw', 'Nabnut, the squirrel', 'A fat squirrel who needs help gathering his acorns.', 'Click Clock Wood, in a house in the tree'),
+    person('nabnut', 'ccw', 'Nabnut, the squirrel', 'A squirrel who needs his acorns found before winter.', 'Click Clock Wood, in a house in the tree'),
     person('eyrie', 'ccw', 'Eyrie, the eagle', 'A young bird in a nest who needs feeding.', 'Click Clock Wood, in the nest high in the tree', [
         'He grows up over the four seasons.',
     ]),
-    person('gnawty', 'ccw', 'Gnawty, the beaver', 'A beaver whose lodge is blocked by a boulder.', 'Click Clock Wood, in a lodge by the pond'),
+    person('gnawty', 'ccw', 'Gnawty, the beaver', 'His home has a rock wedged in its door.', 'Click Clock Wood, in a lodge by the pond'),
     person('dingpot', 'last-climb', 'Dingpot, the cauldron', 'A cauldron that launches you up to the lair’s roof.', 'Gruntilda’s lair, in the chambers near the top', [
         'He gives the lift once you are ready for the fight.',
     ]),
@@ -269,10 +264,10 @@ export const BK_PEOPLE: readonly BkPerson[] = [
 
 /** Enemies, each in the part of the story it is first met in. */
 export const BK_ENEMIES: readonly BkPerson[] = [
-    person('snippet', 'ttc', 'Snippet, the crab', 'A snapping crab that scuttles about the beach.', 'Treasure Trove Cove, on the beach', [
+    person('snippet', 'ttc', 'Snippet, the crab', 'A small red nipper on the sand.', 'Treasure Trove Cove, on the beach', [
         'A stomp from above deals with a slow crab.',
     ]),
-    person('snacker', 'ttc', 'Snacker, the shark', 'A hungry shark that hunts anyone who swims.', 'Treasure Trove Cove, in the sea around the island'),
+    person('snacker', 'ttc', 'Snacker, the shark', 'He circles the island and goes for anyone in the water.', 'Treasure Trove Cove, in the sea around the island'),
     person('shrapnel', 'ttc', 'Shrapnel, the mine', 'A big mine drifting in a pool high on the island.', 'Treasure Trove Cove, in the pool up the hillside', [
         'Dive down quickly and keep clear of it.',
     ]),
@@ -280,7 +275,7 @@ export const BK_ENEMIES: readonly BkPerson[] = [
         'A stomp from above cracks their shells.',
     ]),
     person('flibbit', 'bgs', 'Flibbit, the frog', 'A swamp frog that hops at anyone who comes near.', 'Bubblegloop Swamp'),
-    person('twinkly-muncher', 'fp', 'Twinkly Muncher, the light-eater', 'A green gobbler that eats the Twinklies hopping up the ramp.', 'Freezeezy Peak, around the big tree', [
+    person('twinkly-muncher', 'fp', 'Twinkly Muncher, the light-eater', 'A green, hungry gobbler that goes after the Twinklies on the ramp.', 'Freezeezy Peak, around the big tree', [
         'Knock them down before they reach the Twinklies.',
     ]),
 ];
@@ -290,37 +285,37 @@ export const BK_FORMS: Readonly<Record<'termite' | 'crocodile' | 'walrus' | 'pum
     termite: {
         title: 'The termite',
         metIn: 'mm',
-        summary: 'Mumbo turns bear and bird into a tiny insect.',
+        summary: 'Small enough to crawl inside a mound, and sure-footed on steep ground.',
         where: 'Mumbo’s hut in the village at the top of the first mountain',
         notes: ['It can walk up steep slopes and go inside the termite mound.'],
     },
     crocodile: {
         title: 'The crocodile',
         metIn: 'bgs',
-        summary: 'Mumbo turns bear and bird into a little reptile.',
+        summary: 'Small, scaly and able to squeeze into tight spots.',
         where: 'Mumbo’s hut at the end of the maze in Bubblegloop Swamp',
         notes: ['It slips through the nostrils of the giant crocodile and other tight passages.'],
     },
     walrus: {
         title: 'The walrus',
         metIn: 'fp',
-        summary: 'Mumbo turns bear and bird into a small sea beast.',
+        summary: 'Thick-skinned enough for freezing water.',
         where: 'Mumbo’s hut on Freezeezy Peak',
-        notes: ['It swims safely in water too cold for a bear.'],
+        notes: ['The icy lake doesn’t hurt it, so it can swim where Banjo can’t.'],
     },
     pumpkin: {
         title: 'The pumpkin',
         metIn: 'mmm',
-        summary: 'Mumbo turns bear and bird into a little vegetable.',
+        summary: 'Round, orange and harmless.',
         where: 'Mumbo’s hut beside the mansion in Mad Monster Mansion',
         notes: ['It cannot attack, but it rolls through pipes and holes too small for a bear.'],
     },
     bee: {
         title: 'The bee',
         metIn: 'ccw',
-        summary: 'Mumbo turns bear and bird into a honeybee that flies freely.',
+        summary: 'A buzzing flyer that needs no feathers.',
         where: 'Mumbo’s hut in Click Clock Wood, in spring',
-        notes: ['It flies without spending red feathers.'],
+        notes: ['Flying as a bee uses up no red feathers.'],
     },
 };
 

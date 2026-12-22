@@ -56,23 +56,20 @@ export const PM64_BACKSTORY: ReadonlyArray<{ readonly id: string } & Pm64ManualT
     {
         id: 'star-haven',
         title: 'Star Haven',
-        summary: 'Seven Star Spirits look after the world from high above the clouds.',
-        notes: ['Their home is Star Haven, a sanctuary set high over the Mushroom Kingdom.', 'From there they guard the kingdom, drawing on a treasure that grants wishes.'],
+        summary: 'Seven Star Spirits once kept the whole world safe.',
+        notes: ['Their tool was the Star Rod, a wand that makes wishes come true, kept in their home of Star Haven.'],
     },
     {
         id: 'star-rod',
         title: 'The Star Rod',
-        summary: 'Bowser seizes the Star Rod and locks the Spirits away.',
-        notes: [
-            'That treasure is the Star Rod. Bowser and Kammy Koopa break into Star Haven, take it, and imprison all seven Spirits.',
-            'Each captive is left with a different one of Bowser’s underlings.',
-        ],
+        summary: 'Now Bowser holds the Star Rod, and the Spirits are his prisoners.',
+        notes: ['Kammy Koopa helped him. Every Spirit is in the keeping of a different one of his henchmen, each in a far corner of the kingdom.'],
     },
     {
         id: 'invitation',
         title: 'An invitation',
-        summary: 'Peach asks Mario and Luigi to a party at her castle.',
-        notes: ['Down on the ground, nobody knows any of this. Princess Peach has written to Mario: she is holding a party at her castle, and Luigi is coming too.'],
+        summary: 'Mario and Luigi are on their way to a party at Princess Peach’s castle.',
+        notes: ['Nobody on the ground has heard a word about any of it.'],
     },
 ];
 
@@ -80,37 +77,28 @@ export const PM64_BACKSTORY: ReadonlyArray<{ readonly id: string } & Pm64ManualT
 export const PM64_STORY: Readonly<Record<Pm64StoryStage, { readonly title?: string; readonly summary: string; readonly notes: readonly string[] }>> = {
     opening: {
         title: 'A party at the castle',
-        summary: 'Bowser crashes Peach’s party and sends Mario flying.',
+        summary: 'Bowser spoils the party: Peach’s castle ends up in the sky, Mario on the ground.',
         notes: [
-            'Guests have come from all over the kingdom, and Mario goes to find the princess.',
-            'Bowser interrupts, lifts the whole castle into the sky and uses the Star Rod to make himself unbeatable.',
-            'Mario is knocked about and thrown out of the castle.',
+            'The Star Rod makes Bowser impossible to hurt, so Mario’s first fight with him is one he cannot win.',
+            'Bowser now has the princess, and her castle sits on top of his, high above the kingdom.',
         ],
     },
     prologue: {
-        summary: 'Mario wakes in a village of Goombas that has a blocked gate.',
-        notes: [
-            'A Goomba family finds Mario and takes him in.',
-            'A big block now shuts the way out of the village, and only a hammer can break it.',
-            'Getting hold of one is the first job.',
-        ],
+        summary: 'Mario comes round among friendly Goombas, and needs a way out of their village.',
+        notes: ['The Goombas looked after him when he fell. Kammy Koopa has sealed the village in, so the first job is finding something that can break through.'],
     },
     'star-summit': {
         title: 'The Star Spirits’ plea',
-        summary: 'The Spirits ask Mario on Shooting Star Summit to free them.',
-        notes: [
-            'On the summit, the Spirits show themselves and explain what Bowser did.',
-            'Each is sealed inside a card, and Bowser has handed the cards out among his followers.',
-            'Once all seven are free and working together, they can overcome the Star Rod, so every one of them must be found.',
-        ],
+        summary: 'On Shooting Star Summit the Spirits give Mario his task: find all seven.',
+        notes: ['Only all seven together are a match for the Star Rod, and Bowser’s henchmen have them as cards, one each.'],
     },
     'chapter-1': {
-        summary: 'A Star Spirit is held in a fortress beyond Toad Town.',
+        summary: 'The first Spirit is held in a fortress not far from Toad Town.',
         notes: []
     },
     'chapter-2': {
-        summary: 'The next Star Spirit is rumoured to be in the desert ruins.',
-        notes: ['The ruins lie somewhere out in Dry Dry Desert.'],
+        summary: 'The trail leads to old ruins lost in the sand.',
+        notes: ['Those ruins are out in Dry Dry Desert, if Mario can find them.'],
     },
     'chapter-3': {
         summary: 'The next Star Spirit is tied up with a giant who frightens ghosts.',
@@ -121,20 +109,20 @@ export const PM64_STORY: Readonly<Record<Pm64StoryStage, { readonly title?: stri
         notes: [],
     },
     'chapter-5': {
-        summary: 'Mario sails to a volcanic island where a Star Spirit is held.',
-        notes: ['The island’s volcano is on the point of erupting.'],
+        summary: 'A whale carries Mario out to a tropical island where a Star Spirit is held.',
+        notes: ['A volcano rises in the middle of the island.'],
     },
     'chapter-6': {
-        summary: 'Four Magical Seeds have opened the way into the Flower Fields.',
-        notes: ['One of the Spirits is held somewhere in the fields.'],
+        summary: 'Planting the four Magical Seeds lets Mario into the Flower Fields.',
+        notes: ['One of the missing Spirits is somewhere among the flowers.'],
     },
     'chapter-7': {
         summary: 'A mystery in icy Shiver City stands in Mario’s way.',
         notes: ['The town’s mayor is in trouble, and Mario is drawn into it.'],
     },
     'chapter-8': {
-        summary: 'With every Star Spirit free, Mario goes after Bowser.',
-        notes: ['The Spirits lend their power, and Mario heads for the castle in the sky where Bowser waits.'],
+        summary: 'All seven Spirits are back, and the way to Bowser is open.',
+        notes: ['With their power behind him, Mario sets off for Bowser’s castle up in the sky.'],
     },
 };
 

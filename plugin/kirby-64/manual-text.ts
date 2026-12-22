@@ -41,30 +41,30 @@ export const K64_BACKSTORY: ReadonlyArray<{ readonly id: string } & K64ManualTex
     {
         id: 'ripple-star',
         title: 'What the Dark Matter wants',
-        summary: 'The fairies’ crystal, kept on Ripple Star.',
-        notes: ['Dark Matter, a living black cloud, has smothered Ripple Star, home of the fairies, to get at the crystal they keep there.'],
+        summary: 'Dark Matter, a living cloud, wants the fairies’ crystal.',
+        notes: ['It has already covered Ripple Star, where the fairies live.'],
     },
     {
         id: 'shattered',
         title: 'Why the shards are everywhere',
-        summary: 'Ribbon got the crystal away, but not in one piece.',
-        notes: ['Ribbon, one of the fairies, flew off with the crystal before the cloud could take it. Bits of the cloud caught up with her in space, the crystal broke, and its shards landed on planet after planet.'],
+        summary: 'The crystal is now in pieces, spread over many planets.',
+        notes: ['Ribbon, one of the fairies, tried to take it to safety, and it broke on the way.'],
     },
 ];
 
 export const K64_STORY: Readonly<Record<K64StoryStage, K64ManualText>> = {
     'pop-star': {
         title: 'Pop Star: help Ribbon find the shards',
-        summary: 'Kirby meets Ribbon at home and agrees to help.',
+        summary: 'A fairy lands on Kirby’s home planet, and he takes up her search.',
         notes: [
-            'Kirby meets Ribbon when she crash-lands on Pop Star, his home planet, and he signs up to gather the shards with her.',
+            'Ribbon comes down on Pop Star with a single shard, and Kirby offers to gather up the rest with her.',
             'Three of Pop Star’s stages close with a fight against someone the cloud has taken hold of. Win, and they come along.',
         ],
     },
     'rock-star': {
         title: 'Rock Star: search the desert and ruins',
         summary: 'Sand, old ruins and a pyramid.',
-        notes: ['Kirby and his new friends head to Rock Star next: desert stages, ruins and caves, and a pyramid at the end where Pix waits.', 'King Dedede lends his strength in the caves.'],
+        notes: ['The second planet is dry and old: its stages cross desert sand, ruins and caves, and finish at a pyramid where Pix waits.', 'In the caves, King Dedede carries Kirby on his back.'],
     },
     'aqua-star': {
         title: 'Aqua Star: cross the shores and rivers',
@@ -116,7 +116,7 @@ export const K64_PEOPLE: readonly K64Person[] = [
         metIn: 'start',
         summary: 'A black cloud that takes over whoever holds a shard.',
         where: 'Ripple Star first, then Pop Star and beyond',
-        notes: ['It covered Ripple Star and went after the crystal. Pieces of it followed Ribbon and now take over anyone who picks up a shard, so Kirby must fight them to set them free.'],
+        notes: ['Bits of it chased Ribbon across space. Anyone who touches a shard can fall under its control, and then Kirby has to fight them before they are themselves again.'],
     },
     {
         id: 'waddle-dee',
@@ -140,7 +140,7 @@ export const K64_PEOPLE: readonly K64Person[] = [
         metIn: 'freed-king-dedede',
         summary: 'Kirby’s old rival, now a hammer-swinging ally.',
         where: 'Pop Star, freed at the end of the third stage, in his castle',
-        notes: ['The cloud seizes him over a shard, and Kirby faces him in his own castle.', 'Afterwards he helps with brute force: in some places Kirby rides on his back, and you steer the king while his hammer clears the way.'],
+        notes: ['The cloud seizes him over a shard, and Kirby faces him in his own castle.', 'From then on he is the muscle: here and there Kirby climbs onto his back, and you move the king about while his hammer smashes what blocks the path.'],
     },
 ];
 
