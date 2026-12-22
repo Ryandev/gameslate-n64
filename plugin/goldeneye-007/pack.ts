@@ -3,6 +3,7 @@ import type { GamePack } from '@gameslate/sdk';
 import { GAME_ID } from './source.js';
 import { DIFFICULTIES, HELD_ITEMS, STAGES } from './data.js';
 import { UNTRACKED_COUNTER } from './objectives.js';
+import { GE_MANUAL } from './manual.js';
 
 /*
  * What GoldenEye 007 means to GameSlate: Bond's health, body armour and weapon with its ammo, the
@@ -83,6 +84,7 @@ export const gePack: GamePack = {
                     },
                 ],
             },
+            ...GE_MANUAL,
         ],
         chips: [
             {

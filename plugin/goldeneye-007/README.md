@@ -41,7 +41,7 @@ panels:
     main: true
     side: false
     collectibles: false
-  reference: [missions, difficulties]
+  reference: [missions, difficulties, backstory, story_so_far, people, villains, hidden_villains, how_to_play]
   timelines: false
   ai:
     stateFacts: true
@@ -71,6 +71,7 @@ panels:
 - **Inventory**: Right-hand equipped weapon/gadget (`equipped`) plus left-hand dual-wielded weapon tracking (`hands[1].weaponnum` in `inventory` and `dualWield` state).
 - **Missions**: All 20 solo missions with Agent / Secret Agent / 00 Agent save-folder completion steps, plus the stage's objectives at the active difficulty (the watch's list, in its order), each Complete, Incomplete or Failed as the watch shows it, under the watch's own line once the maps are built.
 - **Reference & AI**: Mission dossiers & difficulty rules, live Bond/dual-wield/objective facts, wayfind nudges, and stage prompt chips.
+- **Reference, the manual** (`manual.ts`, its text `manual-text.ts`, in our own words from three agreeing sources; GE-01 to GE-05): after Missions and Difficulties, Backstory (always shown); The Story So Far, one part per mission, Dam from the start and each other once it is open in the chosen folder (every mission before it completed on some difficulty, `fileIsStageUnlockedAtDifficulty`), Aztec once every mission to Cradle is completed on Secret Agent (or all on 00 Agent) and Egypt once every one to Aztec is on 00 Agent; a part tells what the missions before it turned up and what Bond goes in to do, never how its own mission or the game ends; Characters and Villains, the booklet's own cast at its depth, from the start; Hidden Villains, Jaws and Baron Samedi, once their mission is open; How to Play, the controller, the watch, objectives and difficulties, health and armour, and staying quiet. All of it opens on the save's completion bits the Missions panel already reads (untested, Caveats). `manual.test.ts` walks a playthrough a mission at a time and checks that none of the turns it pins (`TURNS`: 006 left behind, the capture, the strike on Severnaya, who Janus is, Natalya snatched, Ourumov's and Xenia's falls, the satellite brought down) is told before its mission is completed, and no hidden villain is named early.
 
 ## Caveats
 
@@ -83,6 +84,9 @@ and [Verification](#verification) what each was checked by.
 - **Collected pickups on the map (untested):** read from the weapon records' flags at offsets the
   compiled `propobj.o` confirms; no run has watched a pin turn collected.
 - **17 objective pins** turn done only with their whole objective, as their cards say.
+- **Missions' completion steps and the Ref's story so far (untested):** read from the chosen
+  folder's save at the address the byte-identical decomp build gives; no run has yet shown a
+  completion tick a step or open a part on screen.
 
 ## Limitations
 
@@ -95,6 +99,9 @@ and [Verification](#verification) what each was checked by.
 - **Not shown:** 007 completions: the save keeps a time for Agent, Secret Agent and 00 Agent only, and 007 isn't kept per mission.
 - **Not shown:** the map is flat, seen from above (no 3D tilt), and weapons and gadgets have no icons.
 - **Not shown:** no hints of our own: the chat answers from the live state, the chips and the wayfind nudges.
+- **Not shown:** the Ref's story so far opens by mission, not inside one: a mission's part tells what the missions before it turned up, and a turn met inside a mission waits for the next part. The two villains only multiplayer uses (Mayday, Oddjob) aren't in the manual.
+- **Can be wrong:** the missions' completion steps and the Ref's story so far are unverified live (Verification).
+    - Live check: in a folder that has completed Dam on Agent, open Missions (Dam's Agent step ticked) and Ref → The Story So Far (Dam and Facility shown, Runway a "?"); complete Facility and Runway opens.
 - **Can be wrong:** 17 objective pins turn done only with their whole objective, not on their own: Silo's four and Egypt's two `Collect` targets (the game asks Bond's inventory, `bondinvHasPropInInv`, and keeps no record per target), the `Objective` targets of objectives the AI's stage flags complete (two each for two of Dam's objectives and one of Bunker 1's, four for one of Caverns'), and Bunker 1's copy drop-off (a `DEPOSIT_OBJECT` beside a `COPY_ITEM`, the key analyzer's flag). Their cards say so.
 - **Can be wrong:** a `Destroy` target the setup didn't place at this difficulty reads done from the start, as the game itself counts it (`objFindByTagId` finds no object).
 - **Can be wrong:** the objective pins and rows are unverified live: no GoldenEye TAS replay was at hand and the PC was off (Verification).
@@ -112,3 +119,4 @@ and [Verification](#verification) what each was checked by.
 - Verified live in RetroArch (`mupen64plus-next`) via `verify/ge-dam-start-retroarch.json` (passed twice unattended) and live Dam guard/Bond room samples across 3 of Dam's 4 floors (`map.test.ts`), plus ROM-level verification of all 20 solo stage `stan` + `Usetup*Z` extractions.
 - Collected pickups: offsets by probe (`tools/ge-addresses.json`), `ObjectRecord`'s corrected by the 4-byte header the probe drops (`inherits PropDefHeaderRecord`) and checked in the compiled `propobj.o` (`objFree` stores NULL at `0x10` and only loads `model` at `0x14`; `objInit` stores `model` at `0x14`; `objTick` tests `0x64` with `0x4`). With `GE_ROM` set, every pickup pin's flag names a pickup propdef of its own stage that Bond can take, one flag per pin. **Unverified live**: no GoldenEye TAS replay was at hand and the PC was off. To check: start Dam on Agent, open the map and walk to the Body Armour pin (Dam shows one on Agent) and to a KF7 Soviet pin lying in the open: each pin turns collected as Bond walks over it, as the HUD reports the pickup; restart the mission and both show uncollected again.
 - Objectives: offsets by probe (`tools/ge-addresses.json`), `TagObjectRecord`'s corrected by the 4-byte header (`inherits PropDefHeaderRecord`), each checked in the compiled `objective_status.o` (`objFindByTagId`: `lhu 0x4` ID, `lw 0xc` TaggedObject, `andi 0x10` on `lw 0x64`; `objectiveTakePictureHandler` and `objectivestatusCheckRoomEntered` set `0x8`, `objectivestatusCheckDeposit` `0xc`) and `propobj.o` (`objGetDestroyedLevel`: `lbu 0x2` with `0x80`, `lwc1 0x70`). With `GE_ROM` set, every objective pin's done state is its objective's own condition (the same object) or a criterion with a record inside that objective, and the census (89 destroy targets, 4 drop-offs, 26 whole, 17 shared, every `target_` flag on one pin) holds. **Unverified live**: no GoldenEye TAS replay was at hand and the PC was off. To check: build the maps, start Dam on Secret Agent, open Missions (two objectives listed, the alarms' first) and the map: shoot one alarm and its pin turns done while the other three stay open and the row stays Incomplete; destroy all four and the row turns Complete.
+- Missions' completion steps and the Ref's story so far: the save block's address (`saves`) and `save_data` layout come from the byte-identical decomp build (`tools/ge-addresses.json`), and the unlock rule the parts follow from `fileIsStageUnlockedAtDifficulty` (`file2.c`); `source.test.ts` reads hand-built saves (a slot marked for reset skipped, the demo folder read as none) and `manual.test.ts` decodes each playthrough step through `geState`. **Unverified live**: no run has shown a completion on screen. To check: in a folder that has completed Dam on Agent, open Missions (Dam's Agent step ticked) and Ref → The Story So Far (Dam and Facility shown, Runway a "?"); complete Facility and Runway opens.

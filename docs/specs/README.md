@@ -21,3 +21,4 @@ to these games is here.
 | `paper-mario-64.md` | Paper Mario's Ref manual |
 | `donkey-kong-64.md` | Donkey Kong 64's Ref manual |
 | `kirby-64.md` | Kirby 64's Ref manual |
+| `goldeneye-007.md` | GoldenEye 007's Ref manual |

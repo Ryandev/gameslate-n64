@@ -35,6 +35,7 @@ const EXPECTED: Record<string, ReadonlyArray<readonly [topic: RegExp, untested: 
         [/^\*\*The stage's objectives in Missions and their map pins/, true],
         [/^\*\*Collected pickups on the map/, true],
         [/^\*\*17 objective pins/, false],
+        [/^\*\*Missions' completion steps and the Ref's story so far/, true],
     ],
     'castlevania-legacy-of-darkness': [
         [/^\*\*Exit, item and drop pins for Reinhardt, Carrie and Henry/, true],
