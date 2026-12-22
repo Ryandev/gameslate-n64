@@ -596,7 +596,10 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     Number the criteria with the game's own spec prefix (TWW-51), written in its spec: a prefix
     no spec defines (TWWREF) is traced by nothing (the test-quality lens, 2026-12-21).
   - **Read a booklet's prose against your text by hand, a sentence at a time.** `overlap` counts
-    shared runs of six words; a retelling that keeps the booklet's order, images and one fact per
+    shared runs of six words; run `gameslate-plugin overlap <sourcesDir> <files> --paraphrase`
+    too: it lists each sentence of ours with 0.6+ of its content words (4+) in one source
+    sentence, beside that sentence, for you to read. It is noisy and never fails, so it points
+    at what to read and clears nothing. A retelling that keeps the booklet's order, images and one fact per
     sentence passes it with none and is still the booklet's text. Write a Backstory from the
     facts alone, with the booklet shut: a new order, your own pictures, none of its turns of
     phrase ("the dark one", "golden power"). The same goes for a control hint cut from the
@@ -644,6 +647,25 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     Untracked as "(no read)" and in Caveats, and don't gate on the live place (`at`) instead: a
     part that opens while the player stands in a world closes again when they leave, and a name
     shown at one step must stay shown at every later one (gameslate-ps3 DES-11, DES-12).
+    Before settling for that, look for the save in the decomp: a native port or a decomp that
+    names the loaded save file's struct (Perfect Dark's `g_GameFile`, a best time per mission and
+    difficulty and a co-op bit per mission) gives every part a sticky gate. Probe the struct with
+    `offsetof`, read it only where the file is surely loaded, abort the sample on a failed read,
+    and ship it "(untested)" in Caveats until a screen shows it (gameslate-perfectdark PDREF-02).
+    Find where the file select runs in the decomp before trusting a phase: Perfect Dark's opens
+    inside a playable stage (the Institute hub, `menutick.c`) with the save still the defaults,
+    so "in a stage" read "nothing done" there until the correctness lens caught it; leave the
+    save out in that stage too, not "none done".
+    Where the only progress read is an unproven save's completion bits, gate each part on the
+    whole chain the game's own unlock rule asks for (every earlier mission completed, on the
+    difficulty the decomp's unlock function names), not on the last mission alone: a misread
+    byte can then only hold a part back, never open one early (gameslate-n64 GE-02, GoldenEye
+    007's `fileIsStageUnlockedAtDifficulty`).
+  - **A booklet's cast blurb can tell a mid-game turn.** A film tie-in's booklet follows the
+    film's order: GoldenEye 007's called Natalya Severnaya's survivor, an event of the game's
+    ninth mission, in a Characters line shown from the start. Give each turn its own `TURNS`
+    row tied to the names it concerns (a bare "survived" in another turn's pattern caught it
+    under the wrong name), and read each always-shown line against the turn list.
   - **A person titled by their role is named by the bare name too.** A gated "Sage Freke" was
     named as "like Freke" in an earlier person's entry, and both the playthrough test by title and
     `spoilerProblems` passed it. Test each gated person's bare name as well ("Freke", "Urbain",
@@ -654,10 +676,67 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     briefing a writer, mark which saved passages are game text (archstone, loading-screen and item
     descriptions, an NPC's spoken story) and give the writer facts, not those passages; the
     data-licensing lens reads the text against them (gameslate-ps3, 2026-12-22).
+    A strategy guide carries game text too: Nintendo Power's Perfect Dark guide prints the game's
+    own Information Center profiles as its character blurbs (a Let's Play quotes Joanna's word for
+    word as "her bio"), and its per-mission boxes retell the briefings; the Let's Play Archive
+    transcribes every briefing. Mark those as well, and count a profile's facts, never its
+    sentences. A story part that lists its mission's objectives re-verbed, in the briefing's
+    order, is the objective labels again (game text the pack only numbers), and one that follows
+    Wikipedia's plot clause by clause is CC BY-SA text: Perfect Dark's first draft passed
+    `overlap` at 0 runs with both, and the data-licensing lens caught them. Brief the writer to
+    tell what happens and why (who, what changes), read each part against its own mission's
+    briefing and the plot summary, and rewrite before the commit (gameslate-perfectdark,
+    2026-12-22). To find such lines in a long text, pair each with the source sentence that
+    shares the most of its content words, and read the closest pairs side by side: in Chrono
+    Cross's manual, 19 lines kept the shape of a Wikipedia, booklet or guide sentence, among them
+    character blurbs that followed the booklet's own order (gameslate-ps1 CC-01).
   - **Sweep the manual over every order the worlds open in.** One playthrough order passed a
     later world's demon named in an earlier world's text (Freke's note naming Flamelurker, met
     later by a player who takes Latria first). Where worlds open in any order, run the
     playthrough once per world played first (gameslate-ps3 DES-12).
+  - **The rest of the pack can already tell what the manual holds back.** Chrono Trigger's older
+    text told Crono's fate in an always-drawn walkthrough step ("…to Revive Crono"), a side
+    quest's title, a hero's Where line, the Clone's summary and an era's note, and Magus's
+    summary told who he was. Before gating a twist in the manual, grep the whole catalogue for
+    it, and keep it out with a test over every string the pack draws outside the manual (its conditions
+    and ids skipped) against the twist list, which also proves it reads the section headings and
+    side quests (gameslate-ps1 CT-05).
+    The other direction too: a gated part's title can't be words the pack already draws open ("The
+    floating kingdom" was in an act's note and an era's summary), or `spoilerProblems` fails the
+    live test; title it by what only that part tells.
+  - **A companion who leaves and comes back is gated on the return.** Frog fights in Chrono
+    Trigger's cathedral and leaves; gated on joining, his entry would close again if his recruit
+    bit went with him. Gate him on the return for good, then on the chapter alone, and test over
+    the playthrough, with the bit cleared while he's away, that an entry once shown stays shown
+    (gameslate-ps1 CT-03).
+  - **A save screen's chapter titles are game text, in comments too.** Gating Chrono Trigger's
+    story on its chapter byte, the wiring's first comments named the disc's chapter titles; number
+    them ("chapter 23") instead, and with the disc's env var set, test that no manual title equals
+    one of the titles the extractor reads (gameslate-ps1 CT-01).
+  - **A New Game+ save starts its chapter over.** Where the story value resets on New Game+
+    (Chrono Cross's SCENARIO), gate each part, person and boss on `any` of its chapter and the
+    New Game+ flag, or a second playthrough hides what the first one told. A part the sources
+    place in different chapters (the tower's top, the last fight) opens on New Game+ alone: a
+    gate placed too late only waits, one too early tells. A turn only two sources tell is told
+    nowhere: an official guide that keeps the story back leaves every late twist at two
+    (gameslate-ps1 CC-02).
+  - **Sweep names across sections, not only the cast's own.** A person's or boss's note that
+    names someone else (a father, a fiancé, a ship) can open before any part tells of them, and
+    a boss gated a chapter before the part that tells its fight names its own allies early. List
+    the side cast the sources name, and at every step of the playthrough check that a shown
+    person or boss names one only once a shown part of the story has (gameslate-ps1 CC-03).
+  - **A gated title can hide inside a word the pack draws open, and a chapter title survives one
+    word changed.** `spoilerProblems` found a boss titled "FATE" inside How to Play's "Record of
+    Fate", so title it by what it is and name it in the summary. A part titled "Inside the …" was
+    the disc's "To the …" with one word swapped: the disc-gated test compares runs of three
+    words, not whole titles (gameslate-ps1 CC-01, CC-05).
+  - **Read a scanned manual's button signs from the page image.** archive.org serves a page at
+    `https://<server>/BookReader/BookReaderImages.php?zip=/<dir>/<id>_jp2.zip&file=<id>_jp2/<id>_<NNNN>.jp2&id=<id>&scale=1`
+    (`server` and `dir` from `/metadata/<id>`; the page's index is its `<OBJECT>` order in
+    `<id>_djvu.xml`); crop it with `ffmpeg -vf crop=…` and read the signs by eye where the OCR
+    made them all one. A manual's code-entry chart (SNES letters to PlayStation buttons) is not
+    the button layout: Chrono Trigger's US PlayStation manual maps the SNES A to Circle there, and
+    confirms with Cross on its controls page (gameslate-ps1 CT-04).
   - **Write the pack's skeleton first, then brief the writer.** Lay out the chapters and steps
     with every `done`, `needs`, `pinId`, `locationId` and `revealWhen` wired and `'TODO'` text,
     plus a guide test that fails while any `TODO` is left; the writer fills only text, so the
@@ -1442,6 +1521,20 @@ In the sandbox:
     `plugin/live.test.ts` before committing a new asset kind: it builds every listed asset from
     the fixture archive in the sandbox, which a portrait that threw on a missing object failed
     (gameslate-shipofharkinian 0.8.11, OOT-23, MM-21).
+  - A 2D game with talking scenes has a better source than any sprite: the dialogue box's own
+    portrait, one flat page per speaker. Find it from the scene code's portrait opcode (sotn-decomp's
+    `CSOP_LOAD_PORTRAIT`, which uploads a 48 x 72 8-bit page, and `CSOP_SET_PORTRAIT`, which names
+    the speaker's colour table from the stage's `cluts[]`); the decomp's asset config gives each
+    page's offset in its stage file (`config/assets.us.yaml`, `rawgfx gfx_portrait_*`). Take the
+    colours from the stage's own palette definition (the overlay header's `cluts`, a bulk copy
+    into `g_Clut`), not the asset config's preview palette, which some pages lack and others share
+    with a sprite (ST0's Richter page names the palette of Dracula's sprites). Fail on a colour
+    index the definition never writes, and on one past 128 in a table that starts half way along
+    a video-memory row: its upper half isn't the next run of `g_Clut`. Where the decomp names no
+    speaker's table, draw each page in both and look: the wrong one flecks the face with stray
+    colours; then pin a hash of each picture looked at in the disc test, so a later swap fails
+    (gameslate-ps1 SOTN-46, 2026-12-22). Name the icon on the person's Ref entry itself, so its
+    `revealWhen` keeps the face back with the name.
   - A creature whose own model the code doesn't name (an unmatched actor file) or doesn't read
     alone may have a whole, posed model elsewhere in the game: The Wind Waker's Nintendo Gallery
     figurines are one file each. Draw its token from that, framed as the figurine's own picture,
@@ -3327,7 +3420,8 @@ the plugin repos) in the same change as the fix. The next game should not have t
   difficulty a fact holds for, or leave the number out. Drop `obj_N` ids from hint text: the
   player never sees them. Then compare the hints with the walkthrough texts and reword any run
   of six or more words they share: `gameslate-plugin overlap private/<game>/sources <files>`
-  lists each run with its line and source, and exits 1 while any is left. Keep the texts in the
+  lists each run with its line and source, and exits 1 while any is left; with `--paraphrase`
+  it lists the sentences that follow a source sentence with words swapped, to read (#209). Keep the texts in the
   repo's git-ignored `private/` (or a scratch folder), never anywhere else in the repo or a
   worktree (TS2, 2026-12-05; `private/` decided 2026-12-08): name the sources in the commit
   message only.
@@ -3346,7 +3440,14 @@ the plugin repos) in the same change as the fix. The next game should not have t
   pattern). Read every character's file, merge a spot several place into one pin, and give it
   `hiddenWhen: { not: { any: [{ variant }...] } }` for the characters whose file places it (none
   when all do). An object the game shows to one character only (an upgrade) narrows that list,
-  and a pin no character sees is dropped: never write an empty `any` (the schema needs one). Know
+  and a pin no character sees is dropped: never write an empty `any` (the schema needs one).
+  A mode can pick the file over the character: the last story reads `…L.BIN` whatever the
+  character, Sonic's where the act has none. Read it as one more reader of the act, gated on a
+  `{ flag }` the decoder sends in `state.flags`, only in acts with a file of their own (elsewhere
+  the fallback is the character's file already), its new pins numbered after the characters' so
+  their ids stay. Gate on the variable the loader tests, not a save flag of the same name:
+  `FLAG_LAST_STORY` stays set after the story (a 100% save's menus hold it set while
+  `last_story` reads 0), so a dump where the two disagree tells them apart (2026-12-22). Know
   each entry's kind by its step function's address in the decomp's symbols, through the act's
   object list, never by its index. A flag array the game tests `!= 0` is pinned
   `{ not: { byte: { set, index, eq: 0 } } }`, not `mask: 1`. A save struct's offsets with no
@@ -3871,3 +3972,19 @@ the plugin repos) in the same change as the fix. The next game should not have t
   pairs layers by id across every asset's places, so the test failed for no real fault in the
   maps. Find the partner where the core finds it (by layer id, in whichever asset builds it),
   not by a naming habit (gameslate-gamecube `9ed7514`, 2026-12-16).
+- **Strip XML comments before reading a game's XML with patterns.** Games keep old values
+  inside comments: Sonic Unleashed's Dragon Road keeps a mission's old start commented out
+  inside `<Position>`, and a regex read it as the start (gameslate-xbox360 `2ea54c0`,
+  2026-12-22).
+- **A floorplan path takes only M, L, H, V and Z.** Flatten curves (Béziers, splines) into
+  straight steps yourself, and draw a straight run as one step, not many (gameslate-xbox360
+  `2ea54c0`, 2026-12-22).
+- **A place with no position read picks its map by location id alone.** Two places that need
+  different maps (an act by day and by night) need different location ids, or both show the
+  first one's map (gameslate-xbox360 0.2.17, `rooftop-run-night`, 2026-12-22).
+- **Make up test values from scratch, never from a dump you just read.** A value typed in right
+  after reading a disc dump tends to be the dump's, which commits game data in a test: a review
+  found a start position copied this way (gameslate-xbox360 0.2.17, 2026-12-22).
+- **In written Ref text, "Name: fact" notes break a reader's sentence chain.** A list of
+  "<person>: <what they do>" lines reads as a table, not a story: write sentences that follow
+  on from each other (gameslate-ps1 0.4.23, the Chrono Trigger rewrite, 2026-12-22).
