@@ -41,7 +41,7 @@ panels:
     main: true
     side: false
     collectibles: false
-  reference: [cups, items, modes]
+  reference: [how_to_play, drivers, cups, modes, items]
   timelines: false
   ai:
     stateFacts: true
@@ -77,7 +77,8 @@ checked against their names.
 - **Vitals**: Current place, lap, race time, lap splits, CC class, and mode. A class past the four (a hacked game) is held raw (`class-4`, the AI hears "class #4"), and a rival's driver past the eight reads "driver #9" on the map (HACKED-02).
 - **Inventory**: Active driver, currently held item (`equipped`), and best 3-lap Time Trial records per course (`gSaveData`). A driver or item id past its table (a hacked or modded game) is streamed raw (`driver-8`, `item-16`: no slot lights) and the AI is told it by its number ("driving as driver #8"), the rest of the state kept (HACKED-02, decided 2026-12-17). The AI is told the driver and the held item.
 - **Missions**: 16 Grand Prix cup missions across 50cc, 100cc, 150cc, and Extra (bronze/silver/gold steps; Extra unlocks once every 150cc cup has gold).
-- **Reference & AI**: Cups/courses, item table, classes/scoring rules, live race facts, and course/item prompt chips.
+- **AI**: live race facts, and course/item prompt chips.
+- **Reference, the manual** (`manual.ts`, its text `manual-text.ts`, in our own words from sources that agree; MK64REF-01 to MK64REF-05): How to Play (the controller, the rocket start and Lakitu, sliding and the mini-turbo's smoke colours, item boxes and towing an item as a shield, the banana brake, the spin turn and reversing); Drivers, each with the ROM's portrait, their weight and what it means; Cups and courses, each cup's four races in order with a line on what to watch for on each course, and the battle arenas; Classes and modes, the classes, Grand Prix scoring and the four modes; then Items. A racer has no story to hold back and Extra is listed from the start (decided 2026-12-01), so nothing in Ref is gated.
 
 ## Limitations
 

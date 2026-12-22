@@ -2,15 +2,16 @@ import { n64Theme } from '../n64-theme.js';
 import { findHeldName, keyedIdName } from '../table-key.js';
 import type { GamePack } from '@gameslate/sdk';
 import { GAME_ID, trophyFlag } from './source.js';
-import { CLASSES, COURSES, CUPS, DRIVERS, ITEMS, MODES, TROPHIES } from './data.js';
+import { CLASSES, COURSES, courseName, CUPS, DRIVERS, ITEMS, MODES, TROPHIES } from './data.js';
+import { MK64_MANUAL } from './manual.js';
 
 /*
  * What Mario Kart 64 means to GameSlate: drivers and items, race and record counters, the Grand
  * Prix as missions (a trophy per cup and class, from the save), and a reference to the cups,
- * courses and items. Every condition names an id this file declares (the contract test checks).
+ * courses, drivers, items and how to play (manual.ts). Every condition names an id this file
+ * declares (the contract test checks).
  */
 
-const courseName = (id: number) => COURSES[id]?.name ?? `Course ${id}`;
 const items = ITEMS.flatMap(item => (item ? [item] : []));
 
 /* courses with a time-trial record slot: the 16 of the four cups */
@@ -107,44 +108,12 @@ export const mk64Pack: GamePack = {
         missionSections: [{ section: EXTRA_SECTION, note: EXTRA_UNLOCK_RULE }],
         collectibles: [],
         reference: [
-            {
-                id: 'cups',
-                title: 'Cups and courses',
-                defaultOpen: true,
-                entries: CUPS.map(cup => ({
-                    id: cup.id,
-                    title: cup.name,
-                    rows: cup.courses.map((id, i) => ({
-                        label: `Race ${i + 1}`,
-                        detail: courseName(id),
-                    })),
-                })),
-            },
+            /* the manual (manual.ts), then the items the item window can hold */
+            ...MK64_MANUAL,
             {
                 id: 'items',
                 title: 'Items',
                 entries: items.map(i => ({ id: i.id, title: i.name, notes: [i.does] })),
-            },
-            {
-                id: 'modes',
-                title: 'Classes and modes',
-                entries: [
-                    {
-                        id: 'classes',
-                        title: 'Classes',
-                        notes: [
-                            '50cc, 100cc and 150cc race the same courses faster each time.',
-                            'Extra mirrors every course at 150cc speed. It opens once every cup has a 150cc gold trophy.',
-                        ],
-                    },
-                    {
-                        id: 'grand_prix',
-                        title: 'Grand Prix trophies',
-                        notes: [
-                            'Each cup is four races. Points go 9, 6, 3, 1 for 1st to 4th; the overall top three win gold, silver and bronze.',
-                        ],
-                    },
-                ],
             },
         ],
         chips: [

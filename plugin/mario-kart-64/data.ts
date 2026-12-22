@@ -30,6 +30,9 @@ export const COURSES = [
     { id: 'award-ceremony', name: 'Award ceremony' },
 ] as const;
 
+/** a course's name by its COURSES id; an id past the table by its number */
+export const courseName = (id: number) => COURSES[id]?.name ?? `Course ${id}`;
+
 /** gCupCourseOrder: each cup's four course ids, in race order */
 export const CUPS = [
     { id: 'mushroom', name: 'Mushroom Cup', courses: [8, 9, 6, 11] },
