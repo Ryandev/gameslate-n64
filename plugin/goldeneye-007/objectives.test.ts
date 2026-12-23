@@ -138,6 +138,7 @@ const PLAYING: GeRaw = {
     cameraMode: C.CAMERAMODE_FP,
     demo: false,
     completed: undefined,
+    times: undefined,
     bond: { dead: false, health: 1, armour: 0, watch: C.WATCH_ANIMATION_0x0, weapon: C.ITEM_WPPK, ammo: undefined, position: { x: 0, y: 0, z: 0, headingDeg: 0 } },
     objectives: [{ status: C.OBJECTIVESTATUS_COMPLETE, difficulty: C.DIFFICULTY_AGENT }],
     chrs: [],

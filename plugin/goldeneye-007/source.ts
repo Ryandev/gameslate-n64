@@ -53,7 +53,7 @@ export interface GeRaw {
     completed: number[] | undefined;
     /** per solo mission (SP_LEVEL order), the save's time field for Agent, Secret Agent and 00
      * Agent in that order (stageTime), from the same folder's save; undefined with `completed` */
-    times?: GeSavedTime[][];
+    times: GeSavedTime[][] | undefined;
     /** *g_CurrentPlayer, while a solo stage runs */
     bond: GeBond | undefined;
     /** the stage's objectives (objective_ptrs[0..objective_count]), by menu; undefined for a slot
@@ -575,7 +575,7 @@ function readPickups(
 
 /* a folder with no save is neither completed nor timed */
 const savedProgress = (times: GeSavedTime[][] | undefined): Pick<GeRaw, 'completed' | 'times'> =>
-    times ? { completed: completedFromTimes(times), times } : { completed: undefined };
+    times ? { completed: completedFromTimes(times), times } : { completed: undefined, times: undefined };
 
 function readRaw(memory: GameMemory, pickupVisits: PickupVisits): GeRaw | null {
     const values = {

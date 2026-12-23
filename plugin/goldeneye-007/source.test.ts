@@ -37,6 +37,7 @@ const IN_DAM: GeRaw = {
     cameraMode: C.CAMERAMODE_FP,
     demo: false,
     completed: undefined,
+    times: undefined,
     bond: BOND,
     objectives: [
         { status: C.OBJECTIVESTATUS_COMPLETE, difficulty: C.DIFFICULTY_AGENT },
@@ -257,7 +258,7 @@ describe('GoldenEye 007', () => {
         ['no folder', -1],
         /* the attract demo's save sits in the sixth slot under folder 100 */
         ['the demo folder', C.RAMROM_FOLDERNUM],
-    ])('reads no save for %s', (_, folder) => {
+    ])('GE-07: reads no save, so no best time, for %s', (_, folder) => {
         const byte = saveBlock([{ slot: 0, flags: 1, times: packTimes([]) }]);
         expect(timesFromSaves(byte, folder)).toBeUndefined();
     });
@@ -271,6 +272,8 @@ describe('GoldenEye 007', () => {
             times: packTimes([
                 [C.SP_LEVEL_DAM, C.DIFFICULTY_AGENT, 134],
                 [C.SP_LEVEL_DAM, C.DIFFICULTY_SECRET, 201],
+                /* before Facility's rows only when the layout goes mission by mission */
+                [C.SP_LEVEL_DAM, C.DIFFICULTY_00, 455],
                 [C.SP_LEVEL_FACILITY, C.DIFFICULTY_AGENT, 0x3ff],
                 [C.SP_LEVEL_FACILITY, C.DIFFICULTY_SECRET, 317],
                 [C.SP_LEVEL_EGYPT, C.DIFFICULTY_00, 1022],
@@ -284,6 +287,7 @@ describe('GoldenEye 007', () => {
         expect(bestTimeCounters(times ?? [])).toEqual({
             best_dam_agent: 134_000,
             best_dam_secret_agent: 201_000,
+            best_dam_00_agent: 455_000,
             best_facility_secret_agent: 317_000,
             best_egypt_00_agent: 1_022_000,
         });
@@ -304,6 +308,7 @@ describe('GoldenEye 007', () => {
         expect(shown).toEqual([
             ['Dam best time (Agent)', `2'14"000`],
             ['Dam best time (Secret Agent)', `3'21"000`],
+            ['Dam best time (00 Agent)', `7'35"000`],
             ['Facility best time (Secret Agent)', `5'17"000`],
             ['Egypt best time (00 Agent)', `17'02"000`],
         ]);
@@ -312,9 +317,20 @@ describe('GoldenEye 007', () => {
         expect(layout.counters.filter(id => id.endsWith('_007'))).toEqual([]);
     });
 
+    it('GE-06: a read missing a mission fails the sample rather than drop its times', () => {
+        const times = timesFromSaves(TIMED, 1) ?? [];
+        expect(times).toHaveLength(20);
+        expect(() => bestTimeCounters(times.slice(0, 19))).toThrow('read times for 19 missions, not 20');
+    });
+
     it('GE-07: shows no best time without a folder, or in the attract demo', () => {
         const times = timesFromSaves(TIMED, 1);
-        expect(geState({ ...MENUS, menu: C.MENU_MISSION_SELECT }, 0).counters).toEqual({});
+        /* the save has times, but no folder (-1) or the demo's own folder reads none of them */
+        for (const folder of [-1, C.RAMROM_FOLDERNUM]) {
+            const none = timesFromSaves(TIMED, folder);
+            expect(none).toBeUndefined();
+            expect(geState({ ...MENUS, menu: C.MENU_MISSION_SELECT, times: none }, 0).counters).toEqual({});
+        }
         expect(geState({ ...IN_DAM, demo: true, completed: completedFromTimes(times ?? []), times }, 0).counters).toEqual({});
     });
 

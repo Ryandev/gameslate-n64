@@ -38,6 +38,7 @@ const MENU: GeRaw = {
     cameraMode: C.CAMERAMODE_NONE,
     demo: false,
     completed: undefined,
+    times: undefined,
     bond: undefined,
     objectives: [],
     chrs: undefined,
