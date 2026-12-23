@@ -83,6 +83,7 @@ checked against their names.
 
 ## Limitations
 
+- **Not shown:** at the default spoiler level, the GP trophies and Gold trophies checklists show a cup not yet won as a "?", though Missions names every cup: the core has no way yet for a set to say its names are safe (GameSlate #256).
 - **Not shown:** in 2P–4P splitscreen, only Player 1's HUD and held item are read; the other players' karts appear only as map markers.
 - **Not supported:** a mirrored map in Extra: its courses are drawn unmirrored, with the karts' positions unmirrored to match, so the map is the mirror image of the screen.
 - **Not supported:** builds other than the US ROM (`NKTE.0`).

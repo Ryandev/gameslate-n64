@@ -67,6 +67,32 @@ describe('Star Fox 64', () => {
         expect(evaluate(EXPERT_UNLOCKED, sf64State({ ...SF64_FLYING, planets }, 0))).toBe(expected);
     });
 
+    it.each([
+        ['medals', 'medals'],
+        ['expert_medals', 'expertMedals'],
+    ])('%s ticks the planets its counter %s counts, and only those (design rule 12)', (setId, counterId) => {
+        const set = sf64Pack.catalogue.collectibles.find(s => s.id === setId);
+        expect(set?.counter).toBe(counterId);
+        expect(set?.entries).toHaveLength(16);
+        /* a normal medal on Meteo and Corneria, an Expert one on Corneria and Venom (from Bolse),
+         * and every other bit set on Meteo: a row reading the clear or the wrong medal fails */
+        const planets = Array<number>(16).fill(0x01 | 0x04 | 0x08);
+        planets[SLOT.meteo] = 0x01 | 0x02 | 0x04 | 0x08;
+        planets[SLOT.corneria] = 0x02 | 0x10;
+        planets[SLOT.venomBolse] = 0x10;
+        const state = sf64State({ ...SF64_FLYING, planets }, 0);
+        const ticked = (set?.entries ?? []).filter(e => e.collectedBy && evaluate(e.collectedBy, state) === 'met');
+        expect(ticked).toHaveLength(state.counters?.[counterId] ?? -1);
+        expect(ticked.map(e => e.name)).toEqual(setId === 'medals' ? ['Meteo', 'Corneria'] : ['Corneria', 'Venom (from Bolse)']);
+    });
+
+    it('says on each Expert row, and no other, what opens Expert; each row its hits', () => {
+        const rows = (id: string) => sf64Pack.catalogue.collectibles.find(s => s.id === id)?.entries ?? [];
+        expect(rows('medals').every(e => e.needs === undefined)).toBe(true);
+        expect(rows('expert_medals').map(e => e.needs)).toEqual(rows('expert_medals').map(() => [['Expert, which opens with a medal on every planet but Venom (from Bolse)']]));
+        expect(rows('medals').find(e => e.name === 'Fortuna')?.where).toBe('50 hits, with Falco, Slippy and Peppy still flying at the end.');
+    });
+
     it('reports expert mode as the difficulty', () => {
         expect(sf64State({ ...SF64_FLYING, expert: 1 }, 0).difficulty).toBe('expert');
         expect(sf64State(SF64_FLYING, 0).difficulty).toBe('normal');

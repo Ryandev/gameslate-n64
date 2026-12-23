@@ -1,5 +1,5 @@
 import { n64Theme } from '../n64-theme.js';
-import type { Condition, GamePack } from '@gameslate/sdk';
+import type { CollectibleEntry, Condition, GamePack } from '@gameslate/sdk';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { GAME_ID, planetFlag } from './source.js';
 import { EXPERT_EXEMPT_SLOT, LASERS, MEDAL_LEVEL, PATHS, SAVE_SLOTS } from './data.js';
@@ -56,6 +56,20 @@ const planetMissions = SAVE_SLOTS.flatMap(slot => [
         ask: `How do I get the Expert medal on ${slot.name} in Star Fox 64?`,
     },
 ]);
+
+/*
+ * The 16 planets' medals, the checklists Items' "Medals" and "Expert medals" open (design rule
+ * 12): a row is ticked by the save's medal bit for it, as the counters count them, in the order
+ * the missions list the planets. The Expert rows say what opens Expert.
+ */
+const medalRows = (medal: 'normalMedal' | 'expertMedal'): CollectibleEntry[] =>
+    SAVE_SLOTS.map(slot => ({
+        id: `${medal}_${slot.id}`,
+        name: slot.name,
+        where: `${slot.medalHits} hits, with Falco, Slippy and Peppy still flying at the end.`,
+        ...(medal === 'expertMedal' ? { needs: [['Expert, which opens with a medal on every planet but Venom (from Bolse)']] } : {}),
+        collectedBy: { flag: planetFlag(slot.id, medal) },
+    }));
 
 /* while flying a level that decides a medal: the hits it needs and the team it needs flying */
 const medalRunMissions = SAVE_SLOTS.flatMap(slot => {
@@ -127,7 +141,10 @@ export const sf64Pack: GamePack = {
         missions: [...medalRunMissions, ...planetMissions],
         /* true of every planet's medal: said once, under the section's title */
         missionSections: [{ section: 'Planets', note: 'A medal needs its hits with Falco, Slippy and Peppy still flying.' }],
-        collectibles: [],
+        collectibles: [
+            { id: 'medals', title: 'Medals', noun: 'medal', counter: 'medals', entries: medalRows('normalMedal') },
+            { id: 'expert_medals', title: 'Expert medals', noun: 'Expert medal', counter: 'expertMedals', entries: medalRows('expertMedal') },
+        ],
         reference: [
             {
                 id: 'medals',
