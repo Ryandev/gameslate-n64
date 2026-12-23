@@ -3,7 +3,7 @@ import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { ADDRESSES as A, DATA_RAM_END, DATA_RAM_START, MAP_COUNT, MAP_KIND, MAP_RECORD, OBJECT, OBJECT_TYPE, SAVE_SLOT, SAVE_SLOTS_WRITTEN, TREASURE_MODE_MAX, type MapRecord } from './addresses.js';
 import { countBits, GOLD_BOMBS_SET, TREASURES_PLACED, TREASURES_SET } from './collectibles.js';
 import { mapLocationId, TITLE_LOCATION } from './places.js';
-import { CLEARED, STAGE_NIBBLE, STAGE_TABLE_BYTES, STAGES, STAGES_CLEARED, stageIndex, stageResult } from './stages.js';
+import { CLEARED, STAGE_NIBBLE, STAGE_STATES, STAGE_TABLE_BYTES, STAGES, STAGES_CLEARED, stageIndex, stageResult } from './stages.js';
 
 /*
  * Bomberman Hero, US (ROM header NBDE, version 0). Addresses from a TAS replay and the game's own
@@ -187,7 +187,7 @@ export function bhState(raw: BhRaw, asOf: number): GameState {
         ...(phase === 'in_stage' && raw.map.kind !== MAP_KIND.boss ? { enemies: enemiesOf(raw.objects) } : {}),
         objectives: {},
         flags: saved.flags,
-        flagSets: { [STAGES_CLEARED]: progress.cleared, ...saved.flagSets },
+        flagSets: { [STAGES_CLEARED]: progress.cleared, [STAGE_STATES]: [...raw.stages], ...saved.flagSets },
         counters: { ...hudCounters(raw), planet: raw.map.planet, area: raw.map.area, stage: raw.map.stage, ...progress.counters, ...saved.counters },
     };
 }

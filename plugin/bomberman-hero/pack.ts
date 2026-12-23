@@ -1,10 +1,11 @@
 import { n64Theme } from '../n64-theme.js';
 import type { GamePack, GameState } from '@gameslate/sdk';
+import { CLEAR_POINTS_CHECKLIST, STAGE_CHECKLISTS } from './checklists.js';
 import { GOLD_BOMB_COUNT, GOLD_BOMB_SET, GOLD_BOMBS_SET, TREASURE_COUNT, TREASURE_SET, TREASURES_SET } from './collectibles.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { REFERENCE } from './reference.js';
 import { GAME_ID } from './source.js';
-import { STAGE_MISSIONS, STAGE_STATE, STAGES, STAGES_CLEARED } from './stages.js';
+import { STAGE_MISSIONS, STAGE_STATE, STAGE_STATES, STAGES, STAGES_CLEARED } from './stages.js';
 
 /*
  * What Bomberman Hero means to GameSlate: the HUD's health bar, bombs, fire, gems and score, and
@@ -57,12 +58,12 @@ export const bhPack: GamePack = {
             { id: 'area', label: 'Area' },
             { id: 'stage', label: 'Stage' },
             { id: 'stagesCleared', label: 'Stages cleared', max: STAGES.length },
-            { id: 'clearPoints', label: 'Clear points', max: STAGES.length * STAGE_STATE.maxPoints },
+            { id: 'clearPoints', label: 'Clear points', max: STAGES.length * STAGE_STATE.maxPoints, opens: { checklist: CLEAR_POINTS_CHECKLIST } },
             { id: 'goldBombs', label: 'Gold bombs', max: GOLD_BOMB_COUNT },
             { id: 'treasures', label: 'Treasures', max: TREASURE_COUNT },
         ],
-        /* the stage table, as cleared or not, and the save slot's gold bomb and treasure bytes (source.ts) */
-        flagSets: [STAGES_CLEARED, GOLD_BOMBS_SET, TREASURES_SET],
+        /* the stage table, as cleared or not and as it stands, and the save slot's gold bomb and treasure bytes (source.ts) */
+        flagSets: [STAGES_CLEARED, STAGE_STATES, GOLD_BOMBS_SET, TREASURES_SET],
         inventoryLayouts: [
             { kind: 'counters', id: 'hud', title: 'HUD', counters: ['health', 'bombs', 'fire', 'gems', 'score'] },
             { kind: 'counters', id: 'place', title: 'Where', counters: ['planet', 'area', 'stage'] },
@@ -70,7 +71,7 @@ export const bhPack: GamePack = {
         ],
         /* one a stage, done once the game's stage table counts it cleared (stages.ts) */
         missions: STAGE_MISSIONS,
-        collectibles: [GOLD_BOMB_SET, TREASURE_SET],
+        collectibles: [...STAGE_CHECKLISTS, GOLD_BOMB_SET, TREASURE_SET],
         reference: REFERENCE,
         chips: [
             {

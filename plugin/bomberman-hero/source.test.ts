@@ -5,7 +5,7 @@ import { GOLD_BOMB_SET, GOLD_BOMBS_SET, TREASURE_SET, TREASURES_PLACED, TREASURE
 import { bhPack } from './pack.js';
 import { PLACES } from './places.js';
 import { bhSource, bhState, type BhRaw } from './source.js';
-import { STAGE_MISSIONS, STAGE_TABLE_BYTES, STAGES, STAGES_CLEARED, stageIndex, stageResult } from './stages.js';
+import { STAGE_MISSIONS, STAGE_STATES, STAGE_TABLE_BYTES, STAGES, STAGES_CLEARED, stageIndex, stageResult } from './stages.js';
 import { console64 } from '../fake-console.js';
 
 /* a stage table with the given slots set */
@@ -46,7 +46,7 @@ describe('Bomberman Hero', () => {
             enemies: [],
             objectives: {},
             flags: { [TREASURES_PLACED]: false },
-            flagSets: { [STAGES_CLEARED]: stageTable(), [GOLD_BOMBS_SET]: [0, 0, 0] },
+            flagSets: { [STAGES_CLEARED]: stageTable(), [STAGE_STATES]: RAW.stages, [GOLD_BOMBS_SET]: [0, 0, 0] },
             counters: { health: 4, healthMax: 4, bombs: 3, fire: 2, gems: 26, score: 3500, planet: 1, area: 1, stage: 1, stagesCleared: 0, clearPoints: 0, goldBombs: 0 },
         });
     });

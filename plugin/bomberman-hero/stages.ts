@@ -59,16 +59,20 @@ export function stageResult(nibble: number): StageResult {
 /* the flag set the source fills: a stage's byte is CLEARED once the game counts it cleared */
 export const STAGES_CLEARED = 'stagesCleared';
 export const CLEARED = 1;
+/* the flag set of the table itself, a low nibble a stage (STAGE_STATE), which the checklists read */
+export const STAGE_STATES = 'stageStates';
 
-const stageMissionId = ({ planet, area, stage }: StageId) => `stage-${planet}-${area}-${stage}`;
+/** `stage-1-2-3`: planet 1, area 2, stage 3. */
+export const stageId = ({ planet, area, stage }: StageId) => `stage-${planet}-${area}-${stage}`;
 
-const cleared = (s: StageId): Condition => ({ bit: { set: STAGES_CLEARED, index: stageIndex(s), mask: CLEARED } });
+/** The game counts the stage cleared. */
+export const stageCleared = (s: StageId): Condition => ({ bit: { set: STAGES_CLEARED, index: stageIndex(s), mask: CLEARED } });
 
 /** One mission a stage, under its planet and area, done once the game counts it cleared. */
 export const STAGE_MISSIONS: CatalogueMission[] = STAGES.map(s => ({
-    id: stageMissionId(s),
+    id: stageId(s),
     title: `Stage ${s.stage}`,
     group: 'main',
     section: `Planet ${s.planet}, area ${s.area}`,
-    done: cleared(s),
+    done: stageCleared(s),
 }));
