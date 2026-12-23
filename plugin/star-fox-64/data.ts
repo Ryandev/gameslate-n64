@@ -20,17 +20,26 @@ export const SAVE_SLOTS = [
     { id: 'titania', name: 'Titania', medalHits: 150 },
     { id: 'aquas', name: 'Aquas', medalHits: 150 },
     { id: 'fortuna', name: 'Fortuna', medalHits: 50 },
-    /* SAVE_SLOT_SOLAR, SAVE_SLOT_VENOM_1 (reached from Bolse), SAVE_SLOT_VENOM_2 (from Area 6) */
     { id: 'solar', name: 'Solar', medalHits: 100 },
-    { id: 'venom-bolse', name: 'Venom (from Bolse)', medalHits: 200 },
-    { id: 'venom-area-6', name: 'Venom (from Area 6)', medalHits: 200 },
+    /*
+     * SAVE_SLOT_VENOM_1 and _2: the ending saves a finish without the medal to the first and one with it
+     * to the second (Option_Setup, fox_option.c), whichever way Fox came. sSaveSlotFromLevel pairs them
+     * with the ways in, but it's read only when the map opens after a level, which Venom never leads to.
+     */
+    { id: 'venom-no-medal', name: 'Venom', medalHits: 200 },
+    { id: 'venom', name: 'Venom', medalHits: 200 },
 ] as const;
 
 export type SaveSlotId = (typeof SAVE_SLOTS)[number]['id'];
 
-/* Expert opens with a normal medal on every slot but Venom from Bolse (fox_option.c), and the
- * title screen's expert-medal check skips that slot too. */
-export const EXPERT_EXEMPT_SLOT: SaveSlotId = 'venom-bolse';
+/**
+ * The slots that hold a medal, one per planet: the map draws Venom's from SAVE_SLOT_VENOM_2 alone
+ * (Map_CheckPlanetMedal), and the checks that open Expert and the title's Expert picture skip the other.
+ */
+export const MEDAL_SLOTS = SAVE_SLOTS.filter(slot => slot.id !== 'venom-no-medal');
+
+/** The slots that say a planet is cleared: either of Venom's, as the map has it. */
+export const clearSlots = (slot: SaveSlotId): readonly SaveSlotId[] => (slot === 'venom' ? ['venom', 'venom-no-medal'] : [slot]);
 
 /** PlanetData's bits, from tools/probe-sf64.c */
 export const PLANET_BITS = {
@@ -41,7 +50,7 @@ export const PLANET_BITS = {
     expertMedal: 0x10,
 } as const;
 
-/** LevelId: each level's location id, and the save slot it counts for (null: none) */
+/** LevelId: each level's location id, and the save slot its medal is for (null: none) */
 export const LEVELS: ReadonlyArray<{ id: string; slot: SaveSlotId | null }> = [
     { id: 'corneria', slot: 'corneria' },
     { id: 'meteo', slot: 'meteo' },
@@ -49,10 +58,10 @@ export const LEVELS: ReadonlyArray<{ id: string; slot: SaveSlotId | null }> = [
     { id: 'area-6', slot: 'area-6' },
     { id: 'level-4', slot: null },
     { id: 'sector-y', slot: 'sector-y' },
-    { id: 'venom-1', slot: 'venom-bolse' },
+    { id: 'venom-1', slot: 'venom' },
     { id: 'solar', slot: 'solar' },
     { id: 'zoness', slot: 'zoness' },
-    { id: 'venom-andross', slot: 'venom-bolse' },
+    { id: 'venom-andross', slot: 'venom' },
     { id: 'training', slot: null },
     { id: 'macbeth', slot: 'macbeth' },
     { id: 'titania', slot: 'titania' },
@@ -62,16 +71,15 @@ export const LEVELS: ReadonlyArray<{ id: string; slot: SaveSlotId | null }> = [
     { id: 'katina', slot: 'katina' },
     { id: 'bolse', slot: 'bolse' },
     { id: 'sector-z', slot: 'sector-z' },
-    { id: 'venom-2', slot: 'venom-area-6' },
+    { id: 'venom-2', slot: 'venom' },
     { id: 'versus', slot: null },
 ];
 
-/** The level whose end decides each slot's medal (Venom's surface hands on to Andross). */
-export const MEDAL_LEVEL: Partial<Record<SaveSlotId, string>> = Object.fromEntries(
-    LEVELS.flatMap(level =>
-        level.slot && level.id !== 'venom-1' ? [[level.slot, level.id] as const] : [],
-    ),
-);
+/** The levels that count hits for a medal, with its slot (Venom's surface from Bolse shows no medal mark). */
+export const MEDAL_LEVELS = LEVELS.flatMap(level => {
+    const slot = level.id === 'venom-1' ? undefined : MEDAL_SLOTS.find(s => s.id === level.slot);
+    return slot ? [{ level: level.id, slot }] : [];
+});
 
 /** PlanetId, for gMissionPlanet (the route flown this run) */
 export const PLANETS = [

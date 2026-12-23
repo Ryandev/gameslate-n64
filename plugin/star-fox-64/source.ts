@@ -3,7 +3,7 @@ import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { isComplete, raNote, readField, symbol, type Field } from '../leads.js';
 import { classifyActors, readActors, type RawActor } from './actors.js';
 import { LEVEL_MAPS, SF64_US_1_0, SF64_US_1_1 } from './level.js';
-import { LEVELS, PLANET_BITS, SAVE_SLOTS } from './data.js';
+import { LEVELS, MEDAL_SLOTS, PLANET_BITS, SAVE_SLOTS } from './data.js';
 
 /*
  * Star Fox 64, US 1.0 (ROM header NFXE, version 0). The first fields were RetroAchievements
@@ -147,18 +147,15 @@ const BITS = [
     'expertMedal',
 ] as const satisfies ReadonlyArray<keyof typeof PLANET_BITS>;
 
-/* The save's clears and medals as flags, and medal totals. */
+/* The save's clears and medals as flags, and the totals of the medals the game gives. */
 function saveProgress(planets: readonly number[]) {
     const flags: Record<string, boolean> = {};
-    let medals = 0;
-    let expertMedals = 0;
     SAVE_SLOTS.forEach((slot, i) => {
         const byte = planets[i] ?? 0;
         for (const bit of BITS) flags[planetFlag(slot.id, bit)] = (byte & PLANET_BITS[bit]) !== 0;
-        if (byte & PLANET_BITS.normalMedal) medals++;
-        if (byte & PLANET_BITS.expertMedal) expertMedals++;
     });
-    return { flags, counters: { medals, expertMedals } };
+    const held = (medal: 'normalMedal' | 'expertMedal') => MEDAL_SLOTS.filter(s => flags[planetFlag(s.id, medal)]).length;
+    return { flags, counters: { medals: held('normalMedal'), expertMedals: held('expertMedal') } };
 }
 
 /* This run's stage and medals: only during a run (the map and the levels). */

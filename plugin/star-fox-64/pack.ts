@@ -2,7 +2,7 @@ import { n64Theme } from '../n64-theme.js';
 import type { CollectibleEntry, Condition, GamePack } from '@gameslate/sdk';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { GAME_ID, planetFlag } from './source.js';
-import { EXPERT_EXEMPT_SLOT, LASERS, MEDAL_LEVEL, PATHS, SAVE_SLOTS } from './data.js';
+import { clearSlots, LASERS, MEDAL_LEVELS, MEDAL_SLOTS, PATHS } from './data.js';
 import { SF64_MANUAL } from './manual.js';
 
 /*
@@ -21,14 +21,25 @@ const WINGMEN = [
 /* a medal needs the hits and every wingman still flying (Play_CheckMedalStatus) */
 const wingmenUp: Condition[] = WINGMEN.map(w => ({ counter: w.id, gte: 1 }));
 
-/* Expert opens with a normal medal on every planet but Venom from Bolse */
+/* Expert opens with a normal medal on every planet */
 export const EXPERT_UNLOCKED: Condition = {
-    all: SAVE_SLOTS.filter(s => s.id !== EXPERT_EXEMPT_SLOT).map(s => ({
+    all: MEDAL_SLOTS.map(s => ({
         flag: planetFlag(s.id, 'normalMedal'),
     })),
 };
 
-const planetMissions = SAVE_SLOTS.flatMap(slot => [
+type Slot = (typeof MEDAL_SLOTS)[number];
+
+const planetSteps = (slot: Slot, mode: 'normal' | 'expert') => {
+    const clears = clearSlots(slot.id).map(s => ({ flag: planetFlag(s, `${mode}Clear`) }));
+    const [clear, ...others] = clears;
+    return [
+        { id: 'clear', label: 'Cleared', done: clear && others.length === 0 ? clear : { any: clears } },
+        { id: 'medal', label: 'Medal', done: { flag: planetFlag(slot.id, `${mode}Medal`) } },
+    ];
+};
+
+const planetMissions = MEDAL_SLOTS.flatMap(slot => [
     {
         id: `planet_${slot.id}`,
         title: slot.name,
@@ -36,10 +47,7 @@ const planetMissions = SAVE_SLOTS.flatMap(slot => [
         section: 'Planets',
         detail: `Medal: ${slot.medalHits} hits.`,
         done: { flag: planetFlag(slot.id, 'normalMedal') },
-        steps: [
-            { id: 'clear', label: 'Cleared', done: { flag: planetFlag(slot.id, 'normalClear') } },
-            { id: 'medal', label: 'Medal', done: { flag: planetFlag(slot.id, 'normalMedal') } },
-        ],
+        steps: planetSteps(slot, 'normal'),
         ask: `How do I get the medal on ${slot.name} in Star Fox 64?`,
     },
     {
@@ -49,32 +57,27 @@ const planetMissions = SAVE_SLOTS.flatMap(slot => [
         section: 'Expert',
         done: { flag: planetFlag(slot.id, 'expertMedal') },
         availableWhen: EXPERT_UNLOCKED,
-        steps: [
-            { id: 'clear', label: 'Cleared', done: { flag: planetFlag(slot.id, 'expertClear') } },
-            { id: 'medal', label: 'Medal', done: { flag: planetFlag(slot.id, 'expertMedal') } },
-        ],
+        steps: planetSteps(slot, 'expert'),
         ask: `How do I get the Expert medal on ${slot.name} in Star Fox 64?`,
     },
 ]);
 
 /*
- * The 16 planets' medals, the checklists Items' "Medals" and "Expert medals" open (design rule
+ * The 15 planets' medals, the checklists Items' "Medals" and "Expert medals" open (design rule
  * 12): a row is ticked by the save's medal bit for it, as the counters count them, in the order
  * the missions list the planets. The Expert rows say what opens Expert.
  */
 const medalRows = (medal: 'normalMedal' | 'expertMedal'): CollectibleEntry[] =>
-    SAVE_SLOTS.map(slot => ({
+    MEDAL_SLOTS.map(slot => ({
         id: `${medal}_${slot.id}`,
         name: slot.name,
         where: `${slot.medalHits} hits, with Falco, Slippy and Peppy still flying at the end.`,
-        ...(medal === 'expertMedal' ? { needs: [['Expert, which opens with a medal on every planet but Venom (from Bolse)']] } : {}),
+        ...(medal === 'expertMedal' ? { needs: [['Expert, which opens with a medal on every planet']] } : {}),
         collectedBy: { flag: planetFlag(slot.id, medal) },
     }));
 
 /* while flying a level that decides a medal: the hits it needs and the team it needs flying */
-const medalRunMissions = SAVE_SLOTS.flatMap(slot => {
-    const level = MEDAL_LEVEL[slot.id];
-    if (!level) return [];
+const medalRunMissions = MEDAL_LEVELS.flatMap(({ level, slot }) => {
     return [
         {
             id: `medal_run_${level}`,
@@ -123,8 +126,8 @@ export const sf64Pack: GamePack = {
             /* where the player stands now, not progress toward a whole: there is nothing to list (design rule 12) */
             { id: 'stage', label: 'Stage', max: 7, amount: true },
             { id: 'runMedals', label: 'Medals this run', max: 7 },
-            { id: 'medals', label: 'Medals', max: SAVE_SLOTS.length },
-            { id: 'expertMedals', label: 'Expert medals', max: SAVE_SLOTS.length },
+            { id: 'medals', label: 'Medals', max: MEDAL_SLOTS.length },
+            { id: 'expertMedals', label: 'Expert medals', max: MEDAL_SLOTS.length },
         ],
         flagSets: [],
         inventoryLayouts: [
@@ -156,11 +159,11 @@ export const sf64Pack: GamePack = {
                         title: 'Earning a medal',
                         notes: [
                             "Finish the level with at least its hit count and Falco, Slippy and Peppy all still flying (none sent back to base).",
-                            'A normal medal on every planet but Venom from Bolse opens Expert.',
+                            'A normal medal on every planet opens Expert. Venom has one, whichever way you reach it.',
                             "Macbeth and Aquas: the HUD's medal indicator uses 200 and 100 hits, but the level's end checks 150, and that's what the save records.",
                         ],
                     },
-                    ...SAVE_SLOTS.map(slot => ({
+                    ...MEDAL_SLOTS.map(slot => ({
                         id: slot.id,
                         title: slot.name,
                         badge: `${slot.medalHits} hits`,

@@ -41,8 +41,8 @@ const SLOTS = [
     'aquas',
     'fortuna',
     'solar',
-    'venom-bolse',
-    'venom-area-6',
+    'venom-no-medal',
+    'venom',
 ] as const;
 type Slot = (typeof SLOTS)[number];
 const NORMAL_CLEAR = 0x01;
@@ -60,7 +60,7 @@ const FRESH = state([]);
 /* the save not read (a failed read leaves it out): every gated part reads unknown */
 const UNREAD = sf64State(RAW, 0);
 
-/* every route from Corneria to Venom on the map's paths, as save slots; Venom's slot is by the planet before it */
+/* every route from Corneria to Venom on the map's paths, as save slots; Venom's slot is by its medal, not the way in: the sweep takes one each way */
 const SLOT_BY_NAME: Readonly<Record<string, Slot>> = {
     Corneria: 'corneria',
     Meteo: 'meteo',
@@ -78,7 +78,7 @@ const SLOT_BY_NAME: Readonly<Record<string, Slot>> = {
     'Area 6': 'area-6',
 };
 const asSlot = (name: string, before: string): Slot => {
-    if (name === 'Venom') return before === 'Bolse' ? 'venom-bolse' : 'venom-area-6';
+    if (name === 'Venom') return before === 'Bolse' ? 'venom' : 'venom-no-medal';
     const s = SLOT_BY_NAME[name];
     if (!s) throw new Error(`no slot for ${name}`);
     return s;
@@ -156,7 +156,7 @@ describe('SF64REF-02: the story so far opens planet by planet, along a way the s
         expect(ROUTES).toHaveLength(25);
         for (const r of ROUTES) {
             expect(r[0]).toBe('corneria');
-            expect(r[r.length - 1]).toMatch(/^venom-/);
+            expect(r[r.length - 1]).toMatch(/^venom/);
         }
     });
 
@@ -201,9 +201,9 @@ describe('SF64REF-02: the story so far opens planet by planet, along a way the s
         expect(reveal(part('venom_ahead'), state(toBolse.slice(0, -1)))).toBe('unmet');
         for (const chain of [toBolse, toArea6])
             for (const j of chain.keys()) expect(reveal(part('venom_ahead'), state(chain.filter((_x, i) => i !== j))), `${chain.join(',')} without ${chain[j]}`).toBe('unmet');
-        expect(reveal(part('venom_ahead'), state(['venom-bolse', 'venom-area-6']))).toBe('unmet');
+        expect(reveal(part('venom_ahead'), state(['venom-no-medal', 'venom']))).toBe('unmet');
         /* no part of the Ref is gated on a Venom clear alone: with every planet but Venom cleared, all is open that ever opens */
-        const allButVenom = SLOTS.filter(s => !s.startsWith('venom-'));
+        const allButVenom = SLOTS.filter(s => !s.startsWith('venom'));
         const openWithout = cat.reference.flatMap(s => s.entries).filter(e => reveal(e, state(allButVenom)) === 'met').map(e => e.id);
         const openWith = cat.reference.flatMap(s => s.entries).filter(e => reveal(e, state(SLOTS)) === 'met').map(e => e.id);
         expect(openWith).toEqual(openWithout);
@@ -235,13 +235,16 @@ describe('SF64REF-03: characters', () => {
         const met: Slot[][] = [
             ['corneria', 'meteo', 'fortuna'],
             ['corneria', 'sector-y', 'katina', 'sector-x', 'titania', 'bolse'],
-            ['corneria', 'sector-y', 'aquas', 'zoness', 'sector-z', 'area-6', 'venom-area-6'],
+            ['corneria', 'sector-y', 'aquas', 'zoness', 'sector-z', 'area-6', 'venom'],
+            ['corneria', 'sector-y', 'aquas', 'zoness', 'sector-z', 'area-6', 'venom-no-medal'],
         ];
         for (const id of wolf) {
             for (const chain of met) {
                 expect(reveal(person(id), state(chain)), `${id} ${chain.join(',')}`).toBe('met');
                 for (const j of chain.keys()) expect(reveal(person(id), state(chain.filter((_x, i) => i !== j))), `${id} without ${chain[j]}`).toBe('unmet');
             }
+            /* Venom cleared doesn't say which way in: it takes Area 6 reached too */
+            expect(reveal(person(id), state(['corneria', 'meteo', 'katina', 'solar', 'macbeth', 'venom', 'venom-no-medal'])), id).toBe('unmet');
             /* Area 6 reached isn't Star Wolf met: they wait on Venom */
             expect(reveal(person(id), state(['corneria', 'sector-y', 'aquas', 'zoness', 'sector-z', 'area-6'])), id).toBe('unmet');
             expect(reveal(person(id), state(['corneria', 'meteo', 'katina', 'solar', 'macbeth'])), id).toBe('unmet');
@@ -378,7 +381,7 @@ const ENDING =
 const OUTCOME = /\b(shot down|beaten|wins?|won|fell|falls|sinks|sank|wrecked|destroy\w*|blows? (it |them )?(up|apart)|defeat\w*|di(e|es|ed)|explod\w*|rescued|saved|stopped|survived?)\b/i;
 
 const isDone = (at: Step, done: ReadonlySet<Slot>): boolean => {
-    if (at === 'star_wolf') return done.has('fortuna') || done.has('bolse') || done.has('venom-area-6');
+    if (at === 'star_wolf') return done.has('fortuna') || done.has('bolse') || (done.has('area-6') && (done.has('venom') || done.has('venom-no-medal')));
     if (at === 'venom_ahead') return done.has('bolse') || done.has('area-6');
     return done.has(at);
 };

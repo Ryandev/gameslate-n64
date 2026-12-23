@@ -1,5 +1,5 @@
 import { guard, guardNotNull, type Condition, type ReferenceSection } from '@gameslate/sdk';
-import { PATHS, SAVE_SLOTS, type SaveSlotId } from './data.js';
+import { clearSlots, PATHS, SAVE_SLOTS, type SaveSlotId } from './data.js';
 import { SF64_BACKSTORY, SF64_HOW_TO_PLAY, SF64_PEOPLE, SF64_STORY, type Sf64Meeting, type Sf64StoryPart, type Sf64StoryPlanet } from './manual-text.js';
 import { planetFlag } from './source.js';
 
@@ -20,22 +20,21 @@ import { planetFlag } from './source.js';
 export const SF64_STORY_SECTION_ID = 'story_so_far';
 export const storyEntryId = (part: Sf64StoryPart) => `story_${part}`;
 
-/* the map's planet names (PATHS) as the save's slots; Venom is two slots, by the way in */
+/* the map's planet names (PATHS) as the save's slots; Venom is left out: its two slots don't say which way Fox came */
 const SLOT_BY_NAME: Readonly<Record<string, SaveSlotId>> = Object.fromEntries(SAVE_SLOTS.map(s => [s.name, s.id]));
-const VENOM_FROM: Readonly<Record<string, SaveSlotId>> = { Bolse: 'venom-bolse', 'Area 6': 'venom-area-6' };
-/* a path's end as a slot: Venom's by the planet the path leaves */
-const slotOf = (name: string, from: string): SaveSlotId => {
-    const slot = name === 'Venom' ? VENOM_FROM[from] : SLOT_BY_NAME[name];
-    guardNotNull(slot, `Star Fox 64 path ${from} -> ${name} names no save slot`);
+const slotOf = (name: string): SaveSlotId => {
+    const slot = SLOT_BY_NAME[name];
+    guardNotNull(slot, `Star Fox 64's map planet ${name} names no save slot`);
     return slot;
 };
 
-/** The slots a path leads into each slot from: the map's paths, warps included. */
+/** The slots a path leads into each slot from: the map's paths before Venom, warps included. */
 export const PREDECESSORS: ReadonlyMap<SaveSlotId, readonly SaveSlotId[]> = (() => {
     const into = new Map<SaveSlotId, SaveSlotId[]>();
     for (const [, from, to] of PATHS) {
-        const target = slotOf(to, from);
-        into.set(target, [...(into.get(target) ?? []), slotOf(from, from)]);
+        if (to === 'Venom') continue;
+        const target = slotOf(to);
+        into.set(target, [...(into.get(target) ?? []), slotOf(from)]);
     }
     return into;
 })();
@@ -72,8 +71,8 @@ export function planetReached(slot: SaveSlotId): Condition {
 /** Venom's way in open: Bolse or Area 6 reached. Venom's own clear opens nothing. */
 export const venomAhead: Condition = { any: [planetReached('bolse'), planetReached('area-6')] };
 
-/** Star Wolf met: Fortuna or Bolse reached (both fight them), or Venom from Area 6 cleared. */
-export const starWolfMet: Condition = { any: [planetReached('fortuna'), planetReached('bolse'), planetReached('venom-area-6')] };
+/** Star Wolf met: Fortuna or Bolse reached (both fight them), or Venom cleared with Area 6 the only way there. */
+export const starWolfMet: Condition = { any: [planetReached('fortuna'), planetReached('bolse'), { all: [planetReached('area-6'), { any: clearSlots('venom').map(planetCleared) }] }] };
 
 export function storyGate(part: Sf64StoryPart): Condition | undefined {
     if (part === 'start') return undefined;

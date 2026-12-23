@@ -24,9 +24,8 @@ describe('the Lylat route chart', () => {
         const pins = locations[0]?.location.map?.layers[0]?.landmarks ?? [];
         const pin = (id: string) => pins.find(p => p.id === id);
         expect(pin('sector-x')?.collectedBy).toEqual({ flag: 'sf_sector-x_normalMedal' });
-        expect(pin('venom')?.collectedBy).toEqual({
-            any: [{ flag: 'sf_venom-bolse_normalMedal' }, { flag: 'sf_venom-area-6_normalMedal' }],
-        });
+        /* one medal, whichever way Fox came (Map_CheckPlanetMedal reads SAVE_SLOT_VENOM_2 alone) */
+        expect(pin('venom')?.collectedBy).toEqual({ flag: 'sf_venom_normalMedal' });
         expect(pins).toHaveLength(15);
     });
 

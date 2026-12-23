@@ -23,7 +23,7 @@ const SF64_SAVE = 0x8016e6e0;
 const SF64_PLAYER = 0x8016e0f0;
 const SF64_MISSION_MEDALS = 0x8016da20;
 /* save slots (sf64-data SAVE_SLOTS) */
-const SLOT = { meteo: 0, corneria: 9, venomBolse: 14 } as const;
+const SLOT = { meteo: 0, corneria: 9, venomNoMedal: 14, venom: 15 } as const;
 
 describe('Star Fox 64', () => {
     it.each([
@@ -59,7 +59,7 @@ describe('Star Fox 64', () => {
     });
 
     it.each([
-        ['every medal but Venom from Bolse', SLOT.venomBolse, 'met'],
+        ['every medal, none on the slot for a Venom finish without one', SLOT.venomNoMedal, 'met'],
         ['every medal but Corneria', SLOT.corneria, 'unmet'],
     ])('opens Expert with %s', (_, missing, expected) => {
         const planets = Array<number>(16).fill(0x02);
@@ -73,23 +73,75 @@ describe('Star Fox 64', () => {
     ])('%s ticks the planets its counter %s counts, and only those (design rule 12)', (setId, counterId) => {
         const set = sf64Pack.catalogue.collectibles.find(s => s.id === setId);
         expect(set?.counter).toBe(counterId);
-        expect(set?.entries).toHaveLength(16);
-        /* a normal medal on Meteo and Corneria, an Expert one on Corneria and Venom (from Bolse),
+        /* Venom has one medal, in the second of its two slots; the first holds a finish without it */
+        expect(set?.entries).toHaveLength(15);
+        expect(set?.entries?.filter(e => e.name.startsWith('Venom')).map(e => e.name)).toEqual(['Venom']);
+        /* a normal medal on Meteo and Corneria, an Expert one on Corneria and Venom,
          * and every other bit set on Meteo: a row reading the clear or the wrong medal fails */
         const planets = Array<number>(16).fill(0x01 | 0x04 | 0x08);
         planets[SLOT.meteo] = 0x01 | 0x02 | 0x04 | 0x08;
         planets[SLOT.corneria] = 0x02 | 0x10;
-        planets[SLOT.venomBolse] = 0x10;
+        planets[SLOT.venom] = 0x10;
         const state = sf64State({ ...SF64_FLYING, planets }, 0);
         const ticked = (set?.entries ?? []).filter(e => e.collectedBy && evaluate(e.collectedBy, state) === 'met');
         expect(ticked).toHaveLength(state.counters?.[counterId] ?? -1);
-        expect(ticked.map(e => e.name)).toEqual(setId === 'medals' ? ['Meteo', 'Corneria'] : ['Corneria', 'Venom (from Bolse)']);
+        expect(ticked.map(e => e.name)).toEqual(setId === 'medals' ? ['Meteo', 'Corneria'] : ['Corneria', 'Venom']);
+    });
+
+    it("SF64MEDAL-01: leaves a planet's mission open while it's cleared without its medal", () => {
+        const state = sf64State({ ...SF64_FLYING, planets: Array<number>(16).fill(0x01 | 0x04 | 0x08) }, 0);
+        const missions = sf64Pack.catalogue.missions.filter(m => /^(planet|expert)_/.test(m.id));
+        expect(missions.map(m => m.done && evaluate(m.done, state))).toEqual(missions.map(() => 'unmet'));
+        expect(missions.map(m => m.steps?.map(s => evaluate(s.done, state)))).toEqual(missions.map(() => ['met', 'unmet']));
+    });
+
+    it('SF64MEDAL-01: holds the Expert missions back until Expert opens, and asks for a medal in the levels that mark one', () => {
+        const expert = sf64Pack.catalogue.missions.filter(m => m.section === 'Expert');
+        expect(expert.filter(m => m.availableWhen !== EXPERT_UNLOCKED).map(m => m.id)).toEqual([]);
+        const runs = sf64Pack.catalogue.missions.filter(m => m.id.startsWith('medal_run_')).map(m => m.location);
+        /* Venom's surface from Bolse marks none: its hits go on to Andross */
+        expect(runs.filter(l => l?.startsWith('venom'))).toEqual(['venom-andross', 'venom-2']);
+        expect(runs).toHaveLength(16);
+    });
+
+    it("SF64MEDAL-01: reads a file with every medal the game gives as finished: both counts full, every planet's mission done", () => {
+        const planets = Array<number>(16).fill(0x01 | 0x02 | 0x04 | 0x08 | 0x10);
+        /* as a shared save has it: Venom also finished without the medal, in the slot that never holds one */
+        planets[SLOT.venomNoMedal] = 0x01 | 0x04 | 0x08;
+        const state = sf64State({ ...SF64_FLYING, planets }, 0);
+        const max = (id: string) => sf64Pack.catalogue.counters.find(c => c.id === id)?.max;
+        expect([state.counters?.medals, state.counters?.expertMedals]).toEqual([max('medals'), max('expertMedals')]);
+        const missions = sf64Pack.catalogue.missions.filter(m => /^(planet|expert)_/.test(m.id));
+        expect(missions).toHaveLength(30);
+        expect(missions.filter(m => !m.done || evaluate(m.done, state) !== 'met').map(m => m.id)).toEqual([]);
+        /* and a hacked file with that medal set counts no more than there are rows */
+        planets[SLOT.venomNoMedal] = 0x12;
+        expect(sf64State({ ...SF64_FLYING, planets }, 0).counters).toMatchObject({ medals: max('medals'), expertMedals: max('expertMedals') });
+    });
+
+    it.each([
+        ['without the medal, in Normal', SLOT.venomNoMedal, 0x01 | 0x04, 'planet', ['met', 'unmet']],
+        ['with the medal, in Normal', SLOT.venom, 0x01 | 0x02 | 0x04, 'planet', ['met', 'met']],
+        ['without the medal, in Expert', SLOT.venomNoMedal, 0x08 | 0x04, 'expert', ['met', 'unmet']],
+        ['with the medal, in Expert', SLOT.venom, 0x08 | 0x10 | 0x04, 'expert', ['met', 'met']],
+    ])('SF64MEDAL-01: has one Venom, cleared by a finish %s, whichever way Fox came', (_, slot, bits, mode, expected) => {
+        const planets = Array<number>(16).fill(0);
+        planets[slot] = bits;
+        const state = sf64State({ ...SF64_FLYING, planets }, 0);
+        const venom = sf64Pack.catalogue.missions.filter(m => /^(planet|expert)_/.test(m.id) && m.title.startsWith('Venom'));
+        expect(venom.map(m => m.title)).toEqual(['Venom', 'Venom (Expert)']);
+        const steps = (id: string) => venom.find(m => m.id === id)?.steps?.map(s => s.done && evaluate(s.done, state));
+        expect(steps(`${mode}_venom`)).toEqual(expected);
+        /* the mission is the medal's, not the clear's */
+        const done = venom.find(m => m.id === `${mode}_venom`)?.done;
+        expect(done && evaluate(done, state)).toBe(expected[1]);
+        expect(steps(`${mode === 'planet' ? 'expert' : 'planet'}_venom`)).toEqual(['unmet', 'unmet']);
     });
 
     it('says on each Expert row, and no other, what opens Expert; each row its hits', () => {
         const rows = (id: string) => sf64Pack.catalogue.collectibles.find(s => s.id === id)?.entries ?? [];
         expect(rows('medals').every(e => e.needs === undefined)).toBe(true);
-        expect(rows('expert_medals').map(e => e.needs)).toEqual(rows('expert_medals').map(() => [['Expert, which opens with a medal on every planet but Venom (from Bolse)']]));
+        expect(rows('expert_medals').map(e => e.needs)).toEqual(rows('expert_medals').map(() => [['Expert, which opens with a medal on every planet']]));
         expect(rows('medals').find(e => e.name === 'Fortuna')?.where).toBe('50 hits, with Falco, Slippy and Peppy still flying at the end.');
     });
 

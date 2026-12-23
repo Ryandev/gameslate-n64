@@ -1,4 +1,4 @@
-import type { Condition, FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { planetFlag } from './source.js';
 import { LEVELS, PATHS, SAVE_SLOTS, type SaveSlotId } from './data.js';
 import { LEVEL_MAPS } from './level.js';
@@ -17,23 +17,23 @@ const PADDING = 60;
 const PLANET_RADIUS = 18;
 const PLANET_SIDES = 20;
 
-/* each planet's stage (1 Corneria … 7 Venom) and column (-2 left … 2 right), and its save slots */
-const PLANETS: ReadonlyArray<{ name: string; stage: number; column: number; slots: SaveSlotId[] }> = [
-    { name: 'Corneria', stage: 1, column: 0, slots: ['corneria'] },
-    { name: 'Meteo', stage: 2, column: -1, slots: ['meteo'] },
-    { name: 'Sector Y', stage: 2, column: 1, slots: ['sector-y'] },
-    { name: 'Fortuna', stage: 3, column: -2, slots: ['fortuna'] },
-    { name: 'Katina', stage: 3, column: 0, slots: ['katina'] },
-    { name: 'Aquas', stage: 3, column: 2, slots: ['aquas'] },
-    { name: 'Sector X', stage: 4, column: -2, slots: ['sector-x'] },
-    { name: 'Solar', stage: 4, column: 0, slots: ['solar'] },
-    { name: 'Zoness', stage: 4, column: 2, slots: ['zoness'] },
-    { name: 'Titania', stage: 5, column: -2, slots: ['titania'] },
-    { name: 'Macbeth', stage: 5, column: 0, slots: ['macbeth'] },
-    { name: 'Sector Z', stage: 5, column: 2, slots: ['sector-z'] },
-    { name: 'Bolse', stage: 6, column: -1, slots: ['bolse'] },
-    { name: 'Area 6', stage: 6, column: 1, slots: ['area-6'] },
-    { name: 'Venom', stage: 7, column: 0, slots: ['venom-bolse', 'venom-area-6'] },
+/* each planet's stage (1 Corneria … 7 Venom) and column (-2 left … 2 right), and its medal's save slot */
+const PLANETS: ReadonlyArray<{ name: string; stage: number; column: number; slot: SaveSlotId }> = [
+    { name: 'Corneria', stage: 1, column: 0, slot: 'corneria' },
+    { name: 'Meteo', stage: 2, column: -1, slot: 'meteo' },
+    { name: 'Sector Y', stage: 2, column: 1, slot: 'sector-y' },
+    { name: 'Fortuna', stage: 3, column: -2, slot: 'fortuna' },
+    { name: 'Katina', stage: 3, column: 0, slot: 'katina' },
+    { name: 'Aquas', stage: 3, column: 2, slot: 'aquas' },
+    { name: 'Sector X', stage: 4, column: -2, slot: 'sector-x' },
+    { name: 'Solar', stage: 4, column: 0, slot: 'solar' },
+    { name: 'Zoness', stage: 4, column: 2, slot: 'zoness' },
+    { name: 'Titania', stage: 5, column: -2, slot: 'titania' },
+    { name: 'Macbeth', stage: 5, column: 0, slot: 'macbeth' },
+    { name: 'Sector Z', stage: 5, column: 2, slot: 'sector-z' },
+    { name: 'Bolse', stage: 6, column: -1, slot: 'bolse' },
+    { name: 'Area 6', stage: 6, column: 1, slot: 'area-6' },
+    { name: 'Venom', stage: 7, column: 0, slot: 'venom' },
 ];
 
 const COLOURS = {
@@ -99,22 +99,17 @@ export function chartDrawing(): FloorplanDrawing {
     };
 }
 
-const medalOf = (slots: readonly SaveSlotId[]): Condition =>
-    slots.length === 1
-        ? { flag: planetFlag(slots[0] ?? '', 'normalMedal') }
-        : { any: slots.map(s => ({ flag: planetFlag(s, 'normalMedal') })) };
-
 function chartLandmarks(): MapLandmark[] {
     return PLANETS.map(p => {
-        const hits = p.slots.map(s => SAVE_SLOTS.find(slot => slot.id === s)?.medalHits);
+        const hits = SAVE_SLOTS.find(slot => slot.id === p.slot)?.medalHits;
         return {
             id: p.name.toLowerCase().replace(' ', '-'),
             label: p.name,
             world: worldOf(p),
             kind: 'objective' as const,
             spoilerFree: true,
-            collectedBy: medalOf(p.slots),
-            context: `Stage ${p.stage} of 7. Medal: ${hits[0] ?? '?'} hits with Falco, Slippy and Peppy still flying.`,
+            collectedBy: { flag: planetFlag(p.slot, 'normalMedal') },
+            context: `Stage ${p.stage} of 7. Medal: ${hits ?? '?'} hits with Falco, Slippy and Peppy still flying.`,
         };
     });
 }

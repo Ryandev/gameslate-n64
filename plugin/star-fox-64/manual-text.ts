@@ -7,7 +7,7 @@
 import type { SaveSlotId } from './data.js';
 
 /** A part of The Story So Far: the start, a planet cleared on the way from Corneria, and Venom ahead. */
-export type Sf64StoryPlanet = Exclude<SaveSlotId, 'venom-bolse' | 'venom-area-6'>;
+export type Sf64StoryPlanet = Exclude<SaveSlotId, 'venom-no-medal' | 'venom'>;
 export type Sf64StoryPart = 'start' | Sf64StoryPlanet | 'venom_ahead';
 
 export interface Sf64ManualText {
