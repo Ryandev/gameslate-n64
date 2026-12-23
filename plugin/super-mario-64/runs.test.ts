@@ -74,6 +74,9 @@ describe.runIf(ROM_PATH && SNAPSHOTS)('the stars and pins over a running game', 
             expect(won(state), frame).toHaveLength(state.counters?.stars ?? NaN);
             expect(won(samples[i - 1]?.state ?? state).filter(s => !state.flags[s.flag]), frame).toEqual([]);
         }
+        /* the run gets every star: a replay that lost its way would pass the rest with few */
+        const last = samples[samples.length - 1]?.state;
+        expect(STARS.filter(s => !last?.flags[s.flag]).map(s => s.flag)).toEqual([]);
     }, READ_RUN_MS);
 
     it('ticks a star in the place it is won, with Mario at its pin', () => {
@@ -88,14 +91,16 @@ describe.runIf(ROM_PATH && SNAPSHOTS)('the stars and pins over a running game', 
                 if (star.hundredCoins) expect(pin, `${frame} ${star.flag}`).toBeUndefined();
                 else {
                     if (!pin || !state.position) throw new Error(`${frame}: ${star.flag} won with no pin or position`);
-                    reached.add(star.flag);
                     if (WON_ELSEWHERE.has(star.flag)) continue;
+                    reached.add(star.flag);
                     /* on the ground plane: a star taken in a ground action drops Mario to the floor under it */
                     expect(Math.hypot(pin.world[0] - state.position.x, pin.world[2] - state.position.z), `${frame} ${star.flag}`).toBeLessThan(STAR_REACH);
                 }
             }
         }
-        expect(reached.size).toBeGreaterThan(WON_ELSEWHERE.size);
+        const first = samples[0]?.state;
+        const withPins = STARS.filter(s => !s.hundredCoins && !WON_ELSEWHERE.has(s.flag) && !first?.flags[s.flag]);
+        expect(withPins.map(s => s.flag).filter(f => !reached.has(f))).toEqual([]);
     }, READ_RUN_MS);
 
     it('turns as many red coin pins as the game has counted', () => {
