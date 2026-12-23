@@ -5,7 +5,8 @@ import { COURSES } from './data.js';
  * The Time Attack records of the 24 cup courses, from gCourseInfos[course] (CourseInfo): timeRecord[0]
  * is the best of the five race times, bestTime the best lap, both in ms. Save_Load copies them from
  * the save at boot (save.c Save_LoadCourseRecord); a course with no record holds MAX_TIMER
- * (Save_InitCourseRecord). Before that load the bss reads 0, which no record can be.
+ * (Save_InitCourseRecord). Before that load the bss reads 0. A
+ * save can hold 0 for a best lap beside a set race time (a shared one does), so 0 alone isn't unloaded.
  */
 
 export interface FzxRecord {
@@ -27,14 +28,16 @@ export const hasRecordFlag = (course: CourseId) => `has_record_${course}`;
 
 /*
  * The records as read, or undefined while the save hasn't loaded. Save_Load copies the courses in
- * order, each one's race times before its best lap (Save_LoadCourseRecord), so a poll during the
- * copy sees loaded courses, then one whose best lap still reads 0, then unloaded ones: that's still
- * loading. A loaded course after an unloaded one means the read is wrong, and throws.
+ * order, so a poll during the copy sees loaded courses, then unloaded ones, both of whose times read
+ * 0: that's still loading. A real save can hold a best lap of 0 beside a set race time, so one 0
+ * alone isn't "unloaded". A loaded course after an unloaded one means the read is wrong, and throws.
+ * A poll between the last course's race time and its best lap shows that lap as 0 until the next.
  */
 export function loadedRecords(records: readonly FzxRecord[]): readonly FzxRecord[] | undefined {
-    const copying = records.findIndex(r => r.lapMs === NOT_LOADED);
+    const loaded = (r: FzxRecord) => r.raceMs !== NOT_LOADED || r.lapMs !== NOT_LOADED;
+    const copying = records.findIndex(r => !loaded(r));
     if (copying === -1) return records;
-    const stray = records.slice(copying + 1).filter(r => r.raceMs !== NOT_LOADED || r.lapMs !== NOT_LOADED).length;
+    const stray = records.slice(copying + 1).filter(loaded).length;
     if (stray > 0) throw new Error(`F-Zero X's course records read course ${copying} as not yet loaded but ${stray} after it as loaded`);
     return undefined;
 }

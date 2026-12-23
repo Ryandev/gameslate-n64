@@ -80,6 +80,15 @@ describe("F-Zero X's Time Attack records", () => {
         expect(recordCounters(undefined)).toEqual({});
     });
 
+    it('FZX-02: reads a save whose best laps are all 0 beside set race records, as a shared one holds them', () => {
+        const noLaps = COURSES.map((_, i) => ({ raceMs: 60_000 + i, lapMs: 0 }));
+        expect(loadedRecords(noLaps)).toEqual(noLaps);
+        expect(recordCounters(loadedRecords(noLaps))).toMatchObject({ [RECORDS_SET]: COURSES.length, 'record_mute-city': 60_000, 'best_lap_mute-city': 0 });
+        /* and the other way about, as an edited save could */
+        const noRace = withRecord(0, { raceMs: 0, lapMs: C.MAX_TIMER });
+        expect(loadedRecords(noRace)).toEqual(noRace);
+    });
+
     it('refuses an unloaded course with loaded ones after it, which no copy leaves', () => {
         expect(() => loadedRecords(blank().map((r, i) => (i === 3 ? UNLOADED : r)))).toThrow(/course 3 as not yet loaded but 20 after it as loaded/);
     });
