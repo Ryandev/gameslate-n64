@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C } from './addresses.js';
 import { COURSES } from './data.js';
 import { fzxPack } from './pack.js';
-import { lapRecordCounter, loadedRecords, raceRecordCounter, recordCounters, RECORDS_SET, type FzxRecord } from './records.js';
+import { hasRecordFlag, lapRecordCounter, loadedRecords, raceRecordCounter, recordCounters, RECORDS_SET, type FzxRecord } from './records.js';
 import { fzxState, type FzxRaw } from './source.js';
 
 const NONE: FzxRecord = { raceMs: C.MAX_TIMER, lapMs: C.MAX_TIMER };
@@ -129,6 +129,15 @@ describe("F-Zero X's records for the AI", () => {
     it('says when the course has no record yet, and says nothing of records before the save loads', () => {
         expect(facts({ ...base, records: blank() })).toContain('no Time Attack record on Silence yet');
         expect(facts(base).some(f => f.includes('record'))).toBe(false);
+    });
+
+    it('FZX-01: streams whether each course has a record, in a race and in the menus, and none before the save loads', () => {
+        const records = withRecord(SILENCE, { raceMs: 83_456, lapMs: 27_001 });
+        for (const gameMode of [C.GAMEMODE_TIME_ATTACK, 8]) {
+            const { flags } = fzxState({ ...base, gameMode, records }, 0);
+            expect([flags[hasRecordFlag('silence')], flags[hasRecordFlag('mute-city')]]).toEqual([true, false]);
+        }
+        expect(fzxState(base, 0).flags).toEqual({ finished: false, retired: false });
     });
 
     it('counts the records in the menus too', () => {

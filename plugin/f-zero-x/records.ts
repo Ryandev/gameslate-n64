@@ -22,6 +22,9 @@ export const RECORDS_SET = 'records_set';
 
 const NOT_LOADED = 0;
 
+/** whether a course has a race record: streamed for all 24 once the save has loaded, so "none yet" isn't "not read" */
+export const hasRecordFlag = (course: CourseId) => `has_record_${course}`;
+
 /*
  * The records as read, or undefined while the save hasn't loaded. Save_Load copies the courses in
  * order, each one's race times before its best lap (Save_LoadCourseRecord), so a poll during the
@@ -41,6 +44,18 @@ export function loadedRecords(records: readonly FzxRecord[]): readonly FzxRecord
  * one (0 ms, past the timer) too: the pinned build rules out a wrong read (decided 2026-12-17).
  */
 const recordMs = (ms: number): number | undefined => (ms === C.MAX_TIMER ? undefined : ms);
+
+/** Each course's hasRecordFlag; none before the save has loaded. */
+export function recordFlags(records: readonly FzxRecord[] | undefined): Record<string, boolean> {
+    if (!records) return {};
+    return Object.fromEntries(
+        records.map((r, i) => {
+            const course = COURSES[i];
+            if (!course) throw new Error(`F-Zero X has no course ${i}`);
+            return [hasRecordFlag(course.id), recordMs(r.raceMs) !== undefined];
+        }),
+    );
+}
 
 /** A counter per record set, and how many courses have one; none before the save has loaded. */
 export function recordCounters(records: readonly FzxRecord[] | undefined): Record<string, number> {

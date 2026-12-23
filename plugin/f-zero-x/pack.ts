@@ -3,6 +3,7 @@ import { findHeldName, keyedIdName } from '../table-key.js';
 import { formatDuration, type GamePack } from '@gameslate/sdk';
 import { GAME_ID } from './source.js';
 import { CLASSES, COURSES, CUPS, MODES, PILOTS, RACES_PER_CUP, SUPER_MACHINES } from './data.js';
+import { RECORDS_CHECKLIST } from './checklists.js';
 import { lapRecordCounter, raceRecordCounter, RECORDS_SET } from './records.js';
 
 /*
@@ -117,7 +118,7 @@ export const fzxPack: GamePack = {
                 note: 'The save keeps the hardest class won, so winning a harder class ticks the easier ones too.',
             },
         ],
-        collectibles: [],
+        collectibles: [RECORDS_CHECKLIST],
         reference: [
             {
                 id: 'cups',

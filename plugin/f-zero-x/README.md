@@ -40,7 +40,7 @@ panels:
   missions:
     main: true
     side: false
-    collectibles: false
+    collectibles: true
   reference: [cups, classes]
   timelines: false
   ai:
@@ -70,6 +70,7 @@ panels:
 - **Inventory**: Pilot and machine (`equipped`, including Super Falcon / Super Stingray / Super Cat). A character past the 30 pilots (a hacked save) is streamed raw (`pilot-30`: no slot lights, and no machine, which the same value keys) and the AI is told "piloting as pilot #30"; the rest of the state shows (HACKED-02).
 - **Missions**: Jack, Queen, King, and Joker Cup missions with Novice / Standard / Expert / Master steps (`gCupNumDifficultiesCleared`).
 - **Time Attack records**: each cup course's best race time and best lap (`gCourseInfos[course].timeRecord[0]` and `.bestTime`, ms, copied from the save by `Save_LoadCourseRecord` at boot), as counters, and how many courses have one. The AI gets them written as the records screen does (`1'23"456`): the count everywhere, and the course's own record while racing it. A "Beat my record here" chip shows in Time Attack on a course with a record. Any other time is shown as the save holds it, a hacked one too. Untracked until the save has loaded (the bss reads 0 before), and while `Save_Load` is part way through copying the courses in order; a never-loaded course with loaded ones after it throws.
+  - **Its list** (`checklists.ts`, FZX-01): the count opens the 24 courses under their cups, ticked once the save holds a race record (a best lap alone doesn't count), with what opens the Joker Cup.
 - **Reference & AI**: Cups/courses and difficulty classes, live race telemetry facts, and course tips and record chips.
 
 ## Limitations
@@ -80,7 +81,7 @@ panels:
 - **Not shown:** which pilots have won each cup (the machine select's cup marks): it lives only in the save (`CupSave.cupCompletion`) and in menu object buffers while a menu is open (`Save_UpdateCupSave`), never in fixed RAM, so it isn't read.
 - **Not shown:** the map is flat, seen from above (no 3D tilt), and the machines have no icons: they're 3D models, not pictures.
 - **Not shown:** no hints of our own or wayfinding: the chat answers from the live state and the chips.
-- **Not shown:** Courses with a Time Attack record (of 24) on Items open no checklist of what's left (design rule 12): the pack has no checklist for them yet (`plugin/live.test.ts` names them; the list only shrinks).
+- **Not shown:** at the default spoiler level a course with no record reads "?" in the list, and Ask tells more (gameslate#256).
 - **Can be wrong:** a set Time Attack record has only been tested against synthetic memory; on a real save only the empty records (`MAX_TIMER`) have been read (Verification). Live check: set a record in Time Attack, then see it in Inventory's "Time Attack records".
 - **Not supported:** any build but the US ROM (`CFZE.0`).
 

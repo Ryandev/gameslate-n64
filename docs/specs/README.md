@@ -34,3 +34,4 @@ to these games is here.
 | `doom-64.md` | Doom 64's Ref manual, and Items' lists |
 | `bomberman-hero.md` | Bomberman Hero's stage lists |
 | `mario-party-3.md` | Mario Party 3's Story Mode list |
+| `f-zero-x.md` | F-Zero X's Time Attack list |

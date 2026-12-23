@@ -6,7 +6,7 @@ import type { MODES } from './data.js';
 import type { Vec3 } from '../topdown.js';
 import { isComplete } from '../leads.js';
 import { keyedItemId, rawKeyName } from '../table-key.js';
-import { loadedRecords, recordCounters, type FzxRecord } from './records.js';
+import { loadedRecords, recordCounters, recordFlags, type FzxRecord } from './records.js';
 
 /*
  * F-Zero X, US (ROM header CFZE, version 0). The fzerox decompilation builds this ROM
@@ -200,12 +200,15 @@ export function fzxState(raw: FzxRaw, asOf: number): GameState {
         /* the racer's pilot and machine, read in a race only: left out at the menus (not tracked) */
         ...(variant ? { inventory: [pilot, ...(machine ? [`machine_${machine}`] : [])] } : {}),
         objectives: {},
-        flags: variant
-            ? {
-                  finished: (raw.racer.stateFlags & C.RACER_STATE_FINISHED) !== 0,
-                  retired: (raw.racer.stateFlags & (C.RACER_STATE_RETIRED | C.RACER_STATE_CRASHED)) !== 0,
-              }
-            : {},
+        flags: {
+            ...recordFlags(raw.records),
+            ...(variant
+                ? {
+                      finished: (raw.racer.stateFlags & C.RACER_STATE_FINISHED) !== 0,
+                      retired: (raw.racer.stateFlags & (C.RACER_STATE_RETIRED | C.RACER_STATE_CRASHED)) !== 0,
+                  }
+                : {}),
+        },
         counters: {
             ...(variant ? raceCounters(raw, variant) : {}),
             ...cupCounters(raw.cupsCleared),
