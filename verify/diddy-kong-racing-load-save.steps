@@ -1,0 +1,19 @@
+# Diddy Kong Racing (US 1.1, NDYE.1): power-on to Central Area on a saved adventure. Proven
+# 2026-12-23 on BizHawk 2.9.1 (`gameslate drive attract <rom> 3900 --every 60 --save <file>.eep
+# --steps-file <this>`). The save: a 512-byte EEPROM save a player shared online, with an
+# adventure in the first file, kept outside the repo.
+wait 26s
+Start         # past the logos
+wait 4s
+A             # the title: Start
+wait 4s
+A             # Player Select
+wait 4s
+A             # OK?
+wait 4s
+A             # the Controller Pak caution
+wait 6s
+A             # Adventure
+wait 8s
+Start         # the first file; in play by about frame 3660
+wait 3s
