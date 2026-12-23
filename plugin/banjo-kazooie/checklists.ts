@@ -26,6 +26,12 @@ function placesOf(kind: Kind, id: string | number): BkPlace[] {
 }
 
 const PINNED = 'The Map pins it there.';
+/* off on the Map until the player asks (pack.ts), so the row names the category to turn on */
+const PINNED_WHEN_SHOWN = {
+    jiggy: 'The Map pins it there, with Jiggies shown.',
+    honeycomb: 'The Map pins it there, with Empty honeycomb pieces shown.',
+    token: 'The Map pins it there, with Mumbo tokens shown.',
+} as const;
 const inPlaces = (places: readonly BkPlace[]) => `${places.map(p => p.name).join(' or ')}.`;
 
 function whereOf(kind: 'jiggy' | 'honeycomb', c: BkCollectible): string {
@@ -34,7 +40,7 @@ function whereOf(kind: 'jiggy' | 'honeycomb', c: BkCollectible): string {
     const places = placesOf(kind === 'jiggy' ? 'jiggies' : 'honeycombs', c.slug);
     if (places.length === 0) throw new Error(`Banjo-Kazooie ${kind} ${c.slug} is in no place`);
     const given = GIVEN.find(g => g.kind === kind && g.id === c.id);
-    return [inPlaces(places), ...(given ? [given.how] : []), PINNED].join(' ');
+    return [inPlaces(places), ...(given ? [given.how] : []), PINNED_WHEN_SHOWN[kind]].join(' ');
 }
 
 const collectibleRows = (kind: 'jiggy' | 'honeycomb', all: readonly BkCollectible[], flag: (slug: string) => string): CollectibleEntry[] =>
@@ -56,7 +62,7 @@ const tokenRows: CollectibleEntry[] = Array.from({ length: C.MUMBOTOKEN_LAST }, 
             id: `token_${id}`,
             name: `Mumbo token ${id}`,
             locationName: getLevel(first.level).name,
-            where: `${inPlaces(places)} ${PINNED}`,
+            where: `${inPlaces(places)} ${PINNED_WHEN_SHOWN.token}`,
             collectedBy: { bit: { set: MUMBO_TOKEN_SET, ...scoreBitAt(id) } },
         },
     ];

@@ -21,3 +21,6 @@
   its own name and its bare name, unless the pack draws that name at every level anyway), checked
   over a playthrough a shard at a time; no text, gated or not, tells how the story ends or the
   Queen's part in it.
+- **K64-06** Items' File complete opens a list of what the percentage still wants: each planet's
+  boss, ticked once the save says it is beaten, and each planet's Crystal Shards, ticked once all
+  of them are found. A later planet's rows wait as its shards do. _(gameslate-n64#3, item 9)_

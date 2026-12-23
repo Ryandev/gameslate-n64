@@ -108,6 +108,25 @@ describe('Kirby 64', () => {
         });
         expect(kirby64Pack.describeState?.(state!)[0]).toContain(', power: Burning + Cutter');
     });
+
+    it.each(['gGameState', 'currentWorld', 'currentLevel', 'gKirbyLives', 'gKirbyStars', 'savePercentComplete', 'gKirbyHp', 'gKirbyAbility', 'shards', 'bossesBeaten'] as const)(
+        'drops the sample when %s fails to read',
+        name => {
+            const { memory } = console64('NK4E.0');
+            const blocked: number[] = [];
+            const partial = {
+                ...memory,
+                read: (at: bigint, n: number) => {
+                    if (at !== BigInt(A[name])) return memory.read(at, n);
+                    blocked.push(n);
+                    return null;
+                },
+            };
+            expect(kirby64Source.createSession(console64('NK4E.0').memory)?.poll()).not.toBeNull();
+            expect(kirby64Source.createSession(partial)?.poll()).toBeNull();
+            expect(blocked).toHaveLength(1);
+        },
+    );
 });
 
 describe('Kirby 64 copy abilities', () => {

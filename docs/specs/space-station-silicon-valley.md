@@ -22,3 +22,6 @@
   which suit piece a region gives before every region is completed, and a text once shown
   stays shown; no string the pack draws, gated or not (the catalogue, the registry,
   describeState, the map's dot labels), tells who runs the station or how the last zone ends.
+- **SSVREF-06** Items shows Evo's four suit pieces, each lit once the save says it is back; not
+  tracked where the save isn't read. No slot says which region gives a piece, and the chat is told
+  none (SSVREF-05). _(gameslate-n64#3, item 12)_

@@ -145,7 +145,7 @@ describe('Super Mario 64 state', () => {
     });
 });
 
-describe("Mario's cap (lost-cap.ts)", () => {
+describe("SM64REF-06: Mario's cap (lost-cap.ts)", () => {
     const counter = sm64Pack.catalogue.counters.find(c => c.id === 'cap');
     const lost = (flags: number, capLevel = 0): Sm64Raw => ({ ...RAW, save: { ...NO_STARS, flags, capLevel } });
     const shown = (raw: Sm64Raw) => counter?.display?.[String(sm64State(raw, 0).counters?.cap)];
@@ -157,6 +157,8 @@ describe("Mario's cap (lost-cap.ts)", () => {
         ['blown off', lost(C.SAVE_FLAG_CAP_ON_GROUND, 36), 'On the ground: Tall, Tall Mountain'],
         ['blown off in the castle grounds', lost(C.SAVE_FLAG_CAP_ON_GROUND, C.LEVEL_CASTLE_GROUNDS), 'On the ground: Castle Grounds'],
         ['blown off in an arena', lost(C.SAVE_FLAG_CAP_ON_GROUND, 34), 'On the ground: Bowser in the Sky'],
+        /* the game puts a cap down wherever the ground flag is set, whatever else is (save_file_get_cap_pos) */
+        ['on the ground with a holder flag beside it', lost(C.SAVE_FLAG_CAP_ON_GROUND | C.SAVE_FLAG_CAP_ON_KLEPTO, 36), 'On the ground: Tall, Tall Mountain'],
         ['taken by Klepto', lost(C.SAVE_FLAG_CAP_ON_KLEPTO, 36), 'Klepto has it: Shifting Sand Land'],
         ['taken by Ukiki', lost(C.SAVE_FLAG_CAP_ON_UKIKI), 'Ukiki has it: Tall, Tall Mountain'],
         ['left in the snow', lost(C.SAVE_FLAG_CAP_ON_MR_BLIZZARD), "A Mr. Blizzard has it: Snowman's Land"],
@@ -175,6 +177,7 @@ describe("Mario's cap (lost-cap.ts)", () => {
         expect(sm64Pack.catalogue.inventoryLayouts.find(l => l.id === 'mario')).toMatchObject({ counters: expect.arrayContaining(['cap']) });
         const facts = (raw: Sm64Raw) => sm64Pack.describeState?.(sm64State(raw, 0)).filter(f => /cap is lost/.test(f));
         expect(facts(lost(0))).toEqual([]);
+        expect(facts(lost(C.SAVE_FLAG_CAP_ON_GROUND, 99))).toEqual([expect.stringMatching(/: level 99$/)]);
         expect(facts(lost(C.SAVE_FLAG_CAP_ON_KLEPTO))).toEqual([expect.stringMatching(/Klepto has it: Shifting Sand Land$/)]);
     });
 });

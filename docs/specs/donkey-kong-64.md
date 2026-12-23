@@ -26,3 +26,6 @@
   a level's name always counts),
   checked over a playthrough a step at a time; no always-shown text tells the end (how K. Rool is
   beaten, how the Blast-o-Matic is stopped).
+- **DK64-06** Items shows what each kong has bought (three potions, a shooter, an instrument) and
+  the upgrades all five share, each lit once the save holds it and by nothing else; a caged
+  kong's are kept back until they are freed. No price is told. _(gameslate-n64#3, item 11)_

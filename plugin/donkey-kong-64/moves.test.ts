@@ -8,7 +8,7 @@ const KONG_IDS = ['dk', 'diddy', 'lanky', 'tiny', 'chunky'];
 const only = (kong: number, value: number) => KONG_IDS.map((_, k) => (k === kong ? value : 0));
 const labels = (bought: Partial<Dk64Bought>) => boughtItems({ ...NOTHING, ...bought }).map(id => MOVE_ITEMS.find(i => i.id === id)?.label);
 
-describe('what the kongs have bought (moves.ts)', () => {
+describe('DK64-06: what the kongs have bought (moves.ts)', () => {
     it.each([
         ['Donkey Kong', 0, ['Baboon Blast', 'Strong Kong', 'Gorilla Grab']],
         ['Diddy Kong', 1, ['Chimpy Charge', 'Rocketbarrel Boost', 'Simian Spring']],

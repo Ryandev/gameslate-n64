@@ -67,6 +67,9 @@ describe("Diddy Kong Racing's checklists (design rule 12)", () => {
             'Central Area: Golden Balloon 4',
             "Central Area: Taj's hovercraft challenge",
         ]);
+        /* the four standing in Central Area, each by its own bit */
+        for (const [id, n] of [[2, 1], [6, 2], [10, 3], [14, 4]] as const)
+            expect(ticked('golden-balloons', stateOf(save({}, { [HUB]: balloons(id) })))).toEqual([`Central Area: Golden Balloon ${n}`]);
         /* each of Taj's by its own bit */
         for (const [id, name] of [[3, 'car'], [11, 'hovercraft'], [12, 'plane']] as const)
             expect(ticked('golden-balloons', stateOf(save({}, { [HUB]: balloons(id) })))).toEqual([`Central Area: Taj's ${name} challenge`]);
@@ -101,6 +104,8 @@ describe("Diddy Kong Racing's checklists (design rule 12)", () => {
         ]);
         const bosses = (1 << C.WORLD_DINO_DOMAIN) | (1 << (C.WORLD_SHERBET_ISLAND + 6));
         expect(ticked('wizpig-amulet', stateOf(save({ bosses })))).toEqual(["Sherbet Island: Bubbler's second race"]);
+        const all = [C.WORLD_DINO_DOMAIN, C.WORLD_SHERBET_ISLAND, C.WORLD_SNOWFLAKE_MOUNTAIN, C.WORLD_DRAGON_FOREST].map(world => ticked('wizpig-amulet', stateOf(save({ bosses: 1 << (world + 6) }))));
+        expect(all).toEqual([["Dino Domain: Tricky's second race"], ["Sherbet Island: Bubbler's second race"], ["Snowflake Mountain: Bluey's second race"], ["Dragon Forest: Smokey's second race"]]);
     });
 
     it('leaves every row not tracked where the save is not read', () => {

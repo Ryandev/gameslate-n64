@@ -398,7 +398,7 @@ describe('Space Station Silicon Valley', () => {
             expect(state).toMatchObject(expected);
         });
 
-        it("shows the suit pieces that are back, each by its own bit, and not tracked where the save isn't read", () => {
+        it("SSVREF-06: shows the suit pieces that are back, each by its own bit, and not tracked where the save isn't read", () => {
             const grid = ssvPack.catalogue.inventoryLayouts.find(l => l.id === 'suit');
             const slots = grid?.kind === 'slotGrid' ? grid.slots.map(String) : [];
             const label = (id: string) => ssvPack.catalogue.items.find(i => i.id === id)?.label;

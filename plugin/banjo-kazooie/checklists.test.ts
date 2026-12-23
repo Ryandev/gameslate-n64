@@ -5,6 +5,7 @@ import { BK_CHECKLISTS } from './checklists.js';
 import { PLACE_HOLDINGS } from './collectible-places.js';
 import { HONEYCOMBS, JIGGIES } from './collectibles.js';
 import { UNPINNED } from './given.js';
+import { BK_PLACES } from './maps.js';
 import { bkPack } from './pack.js';
 import { bkState, type BkRaw } from './source.js';
 
@@ -110,13 +111,30 @@ describe("Banjo-Kazooie's checklists (design rule 12)", () => {
         expect(HONEYCOMBS.filter(h => placed('honeycombs', h.slug) === loose('honeycomb', h.id)).map(h => h.slug)).toEqual([]);
     });
 
+    /* collectible-places.ts against the save's own tables, for a machine without the ROM (map.test.ts checks every id) */
+    it("puts each jiggy and honeycomb piece in its own world, and each world's tokens in one run of ids", () => {
+        const levelOf = (slug: string) => BK_PLACES.find(p => p.slug === slug)?.level;
+        const placed = Object.entries(PLACE_HOLDINGS);
+        const astray = [
+            ...JIGGIES.flatMap(j => placed.filter(([slug, h]) => h.jiggies?.includes(j.slug) && levelOf(slug) !== j.level).map(() => j.slug)),
+            ...HONEYCOMBS.flatMap(c => placed.filter(([slug, h]) => h.honeycombs?.includes(c.slug) && levelOf(slug) !== c.level).map(() => c.slug)),
+        ];
+        expect(astray).toEqual([]);
+        const worlds: string[] = [];
+        for (const row of [...rowsOf('mumbo-tokens')]) if (row.locationName && worlds.at(-1) !== row.locationName) worlds.push(row.locationName);
+        expect(worlds.length).toBeGreaterThan(5);
+        expect(new Set(worlds).size).toBe(worlds.length);
+        const firstOf = (world: string) => rowsOf('mumbo-tokens').find(e => e.locationName === world)?.id;
+        expect([firstOf("Mumbo's Mountain"), firstOf('Treasure Trove Cove'), firstOf("Clanker's Cavern"), firstOf('Click Clock Wood')]).toEqual(['token_1', 'token_6', 'token_16', 'token_91']);
+    });
+
     it.each([
-        ['jiggies', 'jiggy_mm-ruins', "Mumbo's Mountain. The Map pins it there."],
-        ['jiggies', 'jiggy_fp-presents', "Boggy's Igloo. It appears once Boggy's children have their presents. The Map pins it there."],
-        ['jiggies', 'jiggy_ccw-house', 'Click Clock Wood (Summer) or Click Clock Wood (Autumn). The Map pins it there.'],
+        ['jiggies', 'jiggy_mm-ruins', "Mumbo's Mountain. The Map pins it there, with Jiggies shown."],
+        ['jiggies', 'jiggy_fp-presents', "Boggy's Igloo. It appears once Boggy's children have their presents. The Map pins it there, with Jiggies shown."],
+        ['jiggies', 'jiggy_ccw-house', 'Click Clock Wood (Summer) or Click Clock Wood (Autumn). The Map pins it there, with Jiggies shown.'],
         ['jiggies', 'jiggy_mm-huts', 'In the sixth hut smashed.'],
-        ['honeycombs', 'honeycomb_mmm-floorboard', 'Honeycomb Room. The Map pins it there.'],
-        ['mumbo-tokens', 'token_61', 'Cellar or Inside Loggo. The Map pins it there.'],
+        ['honeycombs', 'honeycomb_mmm-floorboard', 'Honeycomb Room. The Map pins it there, with Empty honeycomb pieces shown.'],
+        ['mumbo-tokens', 'token_61', 'Cellar or Inside Loggo. The Map pins it there, with Mumbo tokens shown.'],
         ['jinjos-here', 'jinjo_mm_green', 'It comes out of a smashed hut.'],
         ['jinjos-here', 'jinjo_cc_pink', 'Inside Clanker. The Map pins it there.'],
     ])('says where: %s %s', (set, id, where) => {

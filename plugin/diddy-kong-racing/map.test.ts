@@ -474,7 +474,7 @@ describe('the Diddy Kong Racing map (map.ts)', () => {
         }
     });
 
-    it("pins Central Area's golden balloons until the save says they're picked up, and no other place's", () => {
+    it("DKRREF-06: pins Central Area's golden balloons until the save says they're picked up, and no other place's", () => {
         const balloonsOf = (id: string) => (levelToLocation({ id, name: 'X' }, LEVEL).location.map?.layers[0]?.landmarks ?? []).filter(l => l.id.startsWith('balloon'));
         expect(balloonsOf('central-area')).toEqual([
             { id: 'balloon-6', label: 'Golden Balloon', category: 'golden-balloons', world: [300, 10, 200], kind: 'poi', collectedBy: { flag: 'balloon_6' } },

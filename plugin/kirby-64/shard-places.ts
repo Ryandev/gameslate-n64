@@ -3,7 +3,8 @@ import type { K64ShardSource } from './given-shards.js';
 /*
  * Which room of its stage each Crystal Shard is in, and what gives it, in save-index order (three
  * a stage, STAGES' order): where a checklist's row says to look (checklists.ts). Room numbers and
- * the kind of giver only, no position; map.test.ts checks every one against the rooms read from
+ * the kind of giver only, no position (core data-licensing.md,
+ * "Decided (the maintainer, 2026-12-06): ids commit, values don't"); map.test.ts checks every one against the rooms read from
  * the player's ROM (K64_ROM).
  */
 

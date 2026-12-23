@@ -94,6 +94,7 @@ their odd rows' word pairs swapped and are put back as the decomp's tool does.
 - **Not shown:** Bluey's two races and Darkwater Beach have no start pin: they have no setup points for player 1 in their first object map.
 - **Not shown:** the map is flat, seen from above (no 3D tilt), and items have no icons.
 - **Not shown:** no hints of our own or wayfinding: the chat answers from the live state and the chips.
+- **Not shown:** Smokey's two races' object maps hold a golden balloon each, which no pin or checklist row shows: the game's 47 don't count them. Taking one, if it can be reached, would raise the count with no row to tick.
 - **Not shown:** the checklists' rows read "?" until Spoilers is raised: they have no rule for when to show (gameslate#256).
 - **Not shown:** the Ref's story stops before the last race: what happens there and after is told nowhere. The T.T. amulet, Taj's challenges and the keys open no part of the story.
 - **Can be wrong:** the map has been seen live only in the title's attract races (Verification), which read as `menu`, so the app showed no position there. The solid objects (Boulder Canyon's bridge and logs, Dino Domain's doors) haven't been crossed live: the attract races never drove over them.

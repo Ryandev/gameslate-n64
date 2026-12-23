@@ -1,6 +1,7 @@
 /*
  * Which place each jiggy, empty honeycomb piece, Mumbo token and Jinjo is in, for the checklists'
- * Where lines (checklists.ts). Ids only: which map a save bit's collectible belongs to, as the map
+ * Where lines (checklists.ts). Ids only (core data-licensing.md,
+ * "Decided (the maintainer, 2026-12-06): ids commit, values don't"): which map a save bit's collectible belongs to, as the map
  * pins find it (pins.ts, the setup files' placings and given.ts's rewards); the positions stay on
  * the player's PC. map.test.ts checks every line against the ROM. A jiggy that stands in several
  * seasons of Click Clock Wood is in each; one with no fixed place is in none (given.ts, UNPINNED).

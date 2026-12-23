@@ -163,7 +163,8 @@ where the code came from. Derived from it:
   `include/structs.h` and the surface types of `src/textures_sprites.h`.
 - `plugin/diddy-kong-racing/object-map.ts`: the object map as `track_spawn_objects` and
   `spawn_object` read it, and object headers as `load_object_header` reads them
-  (`src/objects.c`), with `include/level_object_entries.h`.
+  (`src/objects.c`), with `include/level_object_entries.h`, and which golden balloons it holds
+  (`obj_init_goldenballoon`, `obj_loop_goldenballoon`, `src/object_functions.c`).
 - `plugin/diddy-kong-racing/object-model.ts`: object models as `object_model_init` lays them out
   and the triangles `model_init_collision` builds collision from (`src/object_models.c`).
 - `plugin/diddy-kong-racing/solid-objects.ts`: which objects collide (`obj_init_property_flags`,
@@ -455,7 +456,7 @@ where the code came from. Derived from it:
   `mtxf_rotate_zxy_and_translate`, `obj_apply_scale_to_matrix`) and the sine table's values
   (`include/trig_tables.inc.c`).
 - `plugin/super-mario-64/lost-cap.ts`: where the file says Mario's cap is (`src/game/save_file.c`,
-  `src/game/behaviors/cap.inc.c`).
+  `src/game/behaviors/cap.inc.c`, `src/game/interaction.c`).
 - `plugin/super-mario-64/levels.ts`: each level's course, from `levels/level_defines.h`.
 - `plugin/super-mario-64/hud-icons.ts`: where the HUD's coin, Mario's head and star glyphs sit in
   segment 2 (`assets.json`, `bin/segment2.c`), decoded from the player's ROM, never committed.

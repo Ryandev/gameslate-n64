@@ -22,3 +22,6 @@
 - **SM64REF-05** No always-shown text in the manual names a gated entry (by its own name, unless
   the pack draws that name at every level anyway, as the course headings, the star doors and the
   caps' slots do) or the game's end (who waits on the roof, where the princess is).
+- **SM64REF-06** Items says where Mario's cap is, from the file: with him, on the ground in a named
+  level, or held by Klepto, Ukiki or a Mr. Blizzard in a named course; left out before a file is
+  chosen. The chat is told only while it is lost. _(gameslate-n64#3, item 10)_

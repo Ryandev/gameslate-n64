@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C } from './addresses.js';
 import { DK64_CHECKLISTS } from './checklists.js';
 import { dk64Pack } from './pack.js';
+import { MAP_HOLDINGS } from './collectible-places.js';
 import { SLOT_BUFFER_BYTES } from './save.js';
 import { dk64State, type Dk64Raw } from './source.js';
 
@@ -98,6 +99,29 @@ describe("Donkey Kong 64's checklists (design rule 12)", () => {
         for (const kong of KONG_IDS) {
             expect(findCounterChecklist(dk64Pack.catalogue, `gb-${level}-${kong}`)?.id).toBe(set?.id);
         }
+    });
+
+    /* collectible-places.ts against the save's own tables, for a machine without the ROM (map.test.ts checks every id) */
+    it("keeps each Kasplat in the level its blueprint's flag belongs to", () => {
+        const levelOf = (flag: number) => [...MAP_HOLDINGS.values()].filter(h => h.kasplats?.includes(flag)).map(h => h.level);
+        /* 0x1d5: Donkey Kong's in Jungle Japes, then five a level */
+        const FIRST_BLUEPRINT = 0x1d5;
+        expect(LEVEL_IDS.map((_, w) => KONG_IDS.map((__, k) => levelOf(FIRST_BLUEPRINT + w * KONG_IDS.length + k)))).toEqual(LEVEL_IDS.map(level => KONG_IDS.map(() => [level])));
+    });
+
+    it("lists each kong's own five (Tiny six in DK Isles), one short only where any kong may take the race's", () => {
+        const KONG_NAMES = ['Donkey Kong', 'Diddy Kong', 'Lanky Kong', 'Tiny Kong', 'Chunky Kong'];
+        const sizes = (level: string) => [...KONG_NAMES, 'Any kong'].map(name => rowsOf(`golden-${level}`).filter(e => e.locationName === name).length);
+        expect(Object.fromEntries(LEVEL_IDS.map(level => [level, sizes(level)]))).toEqual({
+            'jungle-japes': [5, 5, 5, 5, 5, 0],
+            'angry-aztec': [5, 5, 5, 5, 5, 0],
+            'frantic-factory': [5, 5, 5, 5, 5, 0],
+            'gloomy-galleon': [4, 5, 5, 5, 5, 1],
+            'fungi-forest': [5, 5, 5, 5, 4, 1],
+            'crystal-caves': [5, 5, 5, 5, 5, 0],
+            'creepy-castle': [5, 5, 5, 4, 5, 1],
+            'dk-isles': [5, 5, 5, 6, 5, 0],
+        });
     });
 
     it('lists every flag once, and opens a list from every count toward a whole', () => {

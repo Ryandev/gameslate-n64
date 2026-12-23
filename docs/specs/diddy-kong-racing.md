@@ -23,3 +23,6 @@
 - **DKRREF-05** No text in the Ref tells a turn of the story before the part it belongs to has
   opened, checked over a playthrough a world at a time in every order the four worlds can be
   taken, and a text once shown stays shown; no text, gated or not, tells how the game ends.
+- **DKRREF-06** The Map of Central Area pins the four golden balloons that stand there, each until
+  the save says it is picked up, and no other place's; Items' balloon list ticks each by its own
+  bit. _(gameslate-n64#3, item 8)_

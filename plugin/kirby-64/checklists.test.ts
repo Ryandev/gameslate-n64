@@ -68,7 +68,7 @@ describe("Kirby 64's checklists (design rule 12)", () => {
         expect(stateOf(raw).counters?.shards).toBe(3);
     });
 
-    it("ticks File complete's rows by the boss's byte and by all of a planet's shards", () => {
+    it("K64-06: ticks File complete's rows by the boss's byte and by all of a planet's shards", () => {
         expect(ticked('file-complete', { ...RAW, bosses: [0, 1, 0, 0, 0, 0] })).toEqual(["Rock Star: Rock Star's boss"]);
         expect(ticked('file-complete', { ...RAW, bosses: [0, 0, 0, 0, 0, 1] })).toEqual(["Ripple Star: Ripple Star's boss"]);
         expect(ticked('file-complete', withShards({ 0: 7, 1: 7, 2: 7 }))).toEqual(["Pop Star: Pop Star's Crystal Shards"]);
