@@ -12,7 +12,7 @@ import { console64 } from '../fake-console.js';
 const COURSE_BOB = 1;
 const COURSE_PSS = 19;
 
-const NO_STARS = { flags: 0, courseStars: Array<number>(C.COURSE_COUNT).fill(0), coinScores: Array<number>(C.COURSE_STAGES_COUNT).fill(0) };
+const NO_STARS = { flags: 0, capLevel: 0, courseStars: Array<number>(C.COURSE_COUNT).fill(0), coinScores: Array<number>(C.COURSE_STAGES_COUNT).fill(0) };
 
 const RAW: Sm64Raw = {
     inLevel: true,
@@ -142,6 +142,40 @@ describe('Super Mario 64 state', () => {
     it('turns the s16 yaw into degrees', () => {
         /* Bob-omb Battlefield (level 9), area 1: room 9 × 8 + 1 */
         expect(sm64State(RAW, 0).position).toEqual({ x: 100, y: 200, z: -300, headingDeg: 90, roomId: 73 });
+    });
+});
+
+describe("Mario's cap (lost-cap.ts)", () => {
+    const counter = sm64Pack.catalogue.counters.find(c => c.id === 'cap');
+    const lost = (flags: number, capLevel = 0): Sm64Raw => ({ ...RAW, save: { ...NO_STARS, flags, capLevel } });
+    const shown = (raw: Sm64Raw) => counter?.display?.[String(sm64State(raw, 0).counters?.cap)];
+
+    /* the levels by level_table.h's number: Tall, Tall Mountain is 36, Bowser's third arena 34 */
+    it.each([
+        ['on his head', lost(0), 'Mario has it'],
+        ['found again, its old place still in the file', lost(C.SAVE_FLAG_HAVE_KEY_1, 36), 'Mario has it'],
+        ['blown off', lost(C.SAVE_FLAG_CAP_ON_GROUND, 36), 'On the ground: Tall, Tall Mountain'],
+        ['blown off in the castle grounds', lost(C.SAVE_FLAG_CAP_ON_GROUND, C.LEVEL_CASTLE_GROUNDS), 'On the ground: Castle Grounds'],
+        ['blown off in an arena', lost(C.SAVE_FLAG_CAP_ON_GROUND, 34), 'On the ground: Bowser in the Sky'],
+        ['taken by Klepto', lost(C.SAVE_FLAG_CAP_ON_KLEPTO, 36), 'Klepto has it: Shifting Sand Land'],
+        ['taken by Ukiki', lost(C.SAVE_FLAG_CAP_ON_UKIKI), 'Ukiki has it: Tall, Tall Mountain'],
+        ['left in the snow', lost(C.SAVE_FLAG_CAP_ON_MR_BLIZZARD), "A Mr. Blizzard has it: Snowman's Land"],
+    ])('says where it is: %s', (_, raw, text) => {
+        expect(shown(raw)).toBe(text);
+    });
+
+    it('leaves it out before a file is chosen, and shows a level the game lacks as its number', () => {
+        expect(sm64State({ ...lost(C.SAVE_FLAG_CAP_ON_KLEPTO), inLevel: false }, 0).counters).not.toHaveProperty('cap');
+        const hacked = sm64State(lost(C.SAVE_FLAG_CAP_ON_GROUND, 99), 0);
+        expect(hacked.counters?.cap).toBe(99);
+        expect(counter?.display).not.toHaveProperty('99');
+    });
+
+    it('is on Items, and told to the chat only while lost', () => {
+        expect(sm64Pack.catalogue.inventoryLayouts.find(l => l.id === 'mario')).toMatchObject({ counters: expect.arrayContaining(['cap']) });
+        const facts = (raw: Sm64Raw) => sm64Pack.describeState?.(sm64State(raw, 0)).filter(f => /cap is lost/.test(f));
+        expect(facts(lost(0))).toEqual([]);
+        expect(facts(lost(C.SAVE_FLAG_CAP_ON_KLEPTO))).toEqual([expect.stringMatching(/Klepto has it: Shifting Sand Land$/)]);
     });
 });
 
@@ -282,13 +316,14 @@ describe('Super Mario 64 memory', () => {
         c.write(S.gMarioStates + O[`${M}.faceAngle`] + 2, 2, 0x4000);
         c.write(S.gMarioStates + O[`${M}.numStars`], 2, 42);
         c.write(S.gMarioStates + O[`${M}.flags`], 4, C.MARIO_WING_CAP);
-        c.write(S.gSaveBuffer + O[`${F}.flags`], 4, C.SAVE_FLAG_HAVE_KEY_1 | C.SAVE_FLAG_COLLECTED_TOAD_STAR_1);
+        c.write(S.gSaveBuffer + O[`${F}.flags`], 4, C.SAVE_FLAG_HAVE_KEY_1 | C.SAVE_FLAG_COLLECTED_TOAD_STAR_1 | C.SAVE_FLAG_CAP_ON_GROUND);
         c.write(S.gSaveBuffer + O[`${F}.courseCoinScores`], 1, 104);
+        c.write(S.gSaveBuffer + O[`${F}.capLevel`], 1, C.LEVEL_CASTLE_GROUNDS);
         expect(sm64Source.createSession(c.memory)?.poll()).toMatchObject({
             phase: 'paused',
             position: { headingDeg: 90 },
             inventory: ['basement-key'],
-            counters: { stars: 42, coinScore: 104 },
+            counters: { stars: 42, coinScore: 104, cap: C.LEVEL_CASTLE_GROUNDS },
             flags: { wingCapOn: true, star_castle_1: true, basementKey: true },
         });
     });

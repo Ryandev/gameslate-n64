@@ -454,6 +454,8 @@ where the code came from. Derived from it:
   `transform_object_vertices`, `obj_build_transform_from_pos_and_angle`,
   `mtxf_rotate_zxy_and_translate`, `obj_apply_scale_to_matrix`) and the sine table's values
   (`include/trig_tables.inc.c`).
+- `plugin/super-mario-64/lost-cap.ts`: where the file says Mario's cap is (`src/game/save_file.c`,
+  `src/game/behaviors/cap.inc.c`).
 - `plugin/super-mario-64/levels.ts`: each level's course, from `levels/level_defines.h`.
 - `plugin/super-mario-64/hud-icons.ts`: where the HUD's coin, Mario's head and star glyphs sit in
   segment 2 (`assets.json`, `bin/segment2.c`), decoded from the player's ROM, never committed.

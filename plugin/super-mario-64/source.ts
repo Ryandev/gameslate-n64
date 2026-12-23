@@ -4,6 +4,7 @@ import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { actorsOf, BEHAVIOUR_SEGMENT, checkBehaviourBase, placesMario, type Sm64Object } from './actors.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { CASTLE_PLACES, DONT_RESPAWN_MASK, recordsTaken, roomOf, takenFlag } from './levels.js';
+import { capWhereabouts } from './lost-cap.js';
 import { cannonFlag, CASTLE_STARS, castleStarFlag, courseByNum, SM64_COURSES, starFlag } from './stars.js';
 
 /*
@@ -101,6 +102,8 @@ export interface Sm64Raw {
     /** gSaveBuffer.files[gCurrSaveFileNum - 1][0] */
     save: {
         flags: number;
+        /** the level Mario's cap was blown off in (lost-cap.ts) */
+        capLevel: number;
         /** courseStars, 25 bytes, by course number - 1 */
         courseStars: readonly number[];
         /** courseCoinScores, 15 bytes, the main courses' best coin counts */
@@ -240,6 +243,7 @@ export function sm64State(raw: Sm64Raw, asOf: number): GameState {
                       lives: m.lives,
                       coins: m.coins,
                       stars: m.stars,
+                      cap: capWhereabouts(raw.save),
                       ...(course && course.num <= C.COURSE_STAGES_MAX ? { act: raw.actNum } : {}),
                       ...(coinScore !== undefined ? { coinScore } : {}),
                   }
@@ -427,6 +431,7 @@ function readRaw(memory: GameMemory): Sm64Raw | null {
         },
         save: {
             flags: save.readUInt32BE(O[`${F}.flags`]),
+            capLevel: save.readUInt8(O[`${F}.capLevel`]),
             courseStars: bytes(O[`${F}.courseStars`], C.COURSE_COUNT),
             coinScores: bytes(O[`${F}.courseCoinScores`], C.COURSE_STAGES_COUNT),
         },

@@ -1,6 +1,7 @@
 import { n64Theme } from '../n64-theme.js';
 import { noLabelsContext, type CatalogueItem, type CatalogueMission, type GamePack } from '@gameslate/sdk';
 import { DOORS } from './doors.js';
+import { CAP_DISPLAY, CAP_WITH_MARIO } from './lost-cap.js';
 import { SM64_MANUAL } from './manual.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { GAME_ID, MAX_WEDGES } from './source.js';
@@ -102,11 +103,12 @@ export const sm64Pack: GamePack = {
             /* where the player stands now, not progress toward a whole: there is nothing to list (design rule 12) */
             { id: 'act', label: 'Act', max: 6, amount: true },
             { id: 'coinScore', label: 'Best coins here' },
+            { id: 'cap', label: "Mario's cap", display: CAP_DISPLAY },
         ],
         flagSets: [],
         inventoryLayouts: [
             /* the power meter shows the wedges already (role 'health'): a counter of them would say it twice */
-            { kind: 'counters', id: 'mario', title: 'Mario', counters: ['lives', 'coins', 'stars'] },
+            { kind: 'counters', id: 'mario', title: 'Mario', counters: ['lives', 'coins', 'stars', 'cap'] },
             { kind: 'counters', id: 'course', title: 'This course', counters: ['act', 'coinScore'] },
             { kind: 'slotGrid', id: 'switches', title: 'Cap switches and keys', columns: 5, slots: ['wing-cap', 'metal-cap', 'vanish-cap', 'basement-key', 'upstairs-key'] },
         ],
@@ -169,6 +171,7 @@ export const sm64Pack: GamePack = {
             `power ${c.wedges ?? '?'}/8, ${c.lives ?? '?'} lives, ${c.coins ?? '?'} coins`,
             ...(c.act !== undefined && course ? [actFact(c.act, course.slug, titleOf)] : []),
             ...(course && missing.length > 0 ? [`stars still to get here: ${missing.join('; ')}`] : []),
+            ...(c.cap !== undefined && c.cap !== CAP_WITH_MARIO ? [`Mario's cap is lost (hits hurt him more without it): ${CAP_DISPLAY[c.cap] ?? `level ${c.cap}`}`] : []),
             ...(['wing', 'metal', 'vanish'].filter(cap => state.flags[`${cap}CapOn`]).map(cap => `wearing the ${cap} cap`)),
         ];
     },

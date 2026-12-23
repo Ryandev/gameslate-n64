@@ -391,7 +391,7 @@ const RAW: Sm64Raw = {
     levelNum: C.LEVEL_BOB,
     areaIndex: 1,
     mario: { flags: 0, x: 0, y: 0, z: 0, yaw: 0, coins: 0, stars: 0, lives: 4, health: 0x880 },
-    save: { flags: 0, courseStars: Array<number>(C.COURSE_COUNT).fill(0), coinScores: Array<number>(C.COURSE_STAGES_COUNT).fill(0) },
+    save: { flags: 0, capLevel: 0, courseStars: Array<number>(C.COURSE_COUNT).fill(0), coinScores: Array<number>(C.COURSE_STAGES_COUNT).fill(0) },
     pool: null,
     taken: null,
 };
