@@ -20,7 +20,7 @@ describe('Paper Mario Star Pieces checklist', () => {
     const entries = starPieceCollectibles();
 
     it('lists each flagged Star Piece once, next to the badges', () => {
-        expect(pm64Pack.catalogue.collectibles.map(c => c.id)).toEqual(['badges', 'star_pieces']);
+        expect(pm64Pack.catalogue.collectibles.map(c => c.id)).toEqual(['badges', 'star_pieces', 'star_spirits']);
         expect(pm64Pack.catalogue.collectibles[1]?.entries).toEqual(entries);
         expect(entries).toHaveLength(PM64_FLAGGED_STAR_PIECES.length);
         expect(new Set(entries.map(e => e.id)).size).toBe(entries.length);

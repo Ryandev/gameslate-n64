@@ -1,5 +1,5 @@
 import { n64Theme } from '../n64-theme.js';
-import type { CatalogueMission, Condition, GamePack } from '@gameslate/sdk';
+import { guardNotNull, type CatalogueMission, type CollectibleEntry, type Condition, type GamePack } from '@gameslate/sdk';
 import { chapterCounter, GAME_ID, itemId } from './source.js';
 import { AREAS, CHAPTERS, GEAR, PARTNERS } from './data.js';
 import { PM64_ITEMS, PM64_OBTAINABLE_BADGES } from './items.js';
@@ -7,7 +7,8 @@ import { PM64_STORY } from './story.js';
 import { GAME_FLAGS_SET, PIN_CATEGORIES } from './pin-categories.js';
 import { PM64_FLAGGED_STAR_PIECES, PM64_STAR_PIECES_IN_GAME, starPieceCollectibles } from './star-pieces.js';
 import { findItemIconId } from './menu-icons.js';
-import { PM64_MANUAL } from './manual.js';
+import { PM64_MANUAL, PM64_STAR_SPIRITS, spiritFreed } from './manual.js';
+import { PM64_PEOPLE } from './manual-text.js';
 
 /*
  * What Paper Mario means to GameSlate: Mario's stats and gear, partners, the items, key items
@@ -147,6 +148,29 @@ const badgeCollectibles = PM64_ITEMS.flatMap(([rawId, label, category, bp], idx)
     ];
 });
 
+/*
+ * The seven Star Spirits, the checklist Items' "Star Spirits" opens (design rule 12): a row is
+ * ticked as the counter counts them (each freed raises the save's maxStarPower by one, and the
+ * chapters free them in order), and named once the story has freed its spirit, as the Ref's
+ * people are (PM64_PEOPLE_REACH).
+ */
+const starSpiritRows: CollectibleEntry[] = PM64_STAR_SPIRITS.map((id, i) => {
+    const name = PM64_PEOPLE.find(p => p.id === id)?.title;
+    const chapter = CHAPTERS[i + 1];
+    /* every spirit is one of the Ref's people, and CHAPTERS lists chapters 1 to 7: a miss is a typo */
+    guardNotNull(name, `Paper Mario: Star Spirit ${id} is none of the Ref's people`);
+    guardNotNull(chapter, `Paper Mario: no chapter frees Star Spirit ${id}`);
+    return {
+        id: `spirit_${id}`,
+        name,
+        /* one heading over the seven: a row with no place is grouped under its own name */
+        locationName: 'Star Spirits',
+        where: `Freed at the end of ${chapter.title}.`,
+        collectedBy: { counter: 'starSpirits', gte: i + 1 },
+        revealWhen: spiritFreed(i + 1),
+    };
+});
+
 export const pm64Pack: GamePack = {
     /* the prologue's night sky and paper; Star Point orange */
     theme: {
@@ -223,6 +247,7 @@ export const pm64Pack: GamePack = {
                 noun: 'Star Piece',
                 entries: starPieceCollectibles(),
             },
+            { id: 'star_spirits', title: 'Star Spirits', noun: 'Star Spirit', counter: 'starSpirits', entries: starSpiritRows },
         ],
         /* the manual (manual.ts) tells each partner once they join; Areas lists the places */
         reference: [

@@ -57,6 +57,11 @@ describe('Paper Mario', () => {
         expect(pm64State({ ...RAW, step }, 0)).toMatchObject(expected);
     });
 
+    it("counts the Star Spirits freed from the save's maxStarPower, not the Star Power held or the level", () => {
+        const player = { ...PLAYER, maxStarPower: 3, starPower: 0x100, level: 5 };
+        expect(pm64State({ ...RAW, player }, 0)?.counters?.starSpirits).toBe(3);
+    });
+
     /* the attract demo runs in the world and battle modes with its own story (state_demo.c) */
     it.each([
         ['world', S.state_step_world],

@@ -78,9 +78,10 @@ export function partnerJoined(id: string): Condition {
 }
 
 /* each Star Spirit by the chapter that frees it (chapter 5's spirit leaves Mario as it ends) */
-const STAR_SPIRITS = ['eldstar', 'mamar', 'skolar', 'muskular', 'misstar', 'klevar', 'kalmar'];
+export const PM64_STAR_SPIRITS = ['eldstar', 'mamar', 'skolar', 'muskular', 'misstar', 'klevar', 'kalmar'] as const;
 
-function spiritFreed(chapter: number): Condition {
+/** The story value past which chapter `chapter` (1 to 7) has freed its Star Spirit. */
+export function spiritFreed(chapter: number): Condition {
     const c = CHAPTERS[chapter];
     /* CHAPTERS lists chapters 1 to 7 (data.ts): a miss is a bug */
     if (c === undefined) throw new Error(`Paper Mario: no chapter ${chapter}`);
@@ -96,7 +97,7 @@ export const PM64_PEOPLE_REACH: ReadonlyMap<string, Condition | null> = new Map<
     ...Object.keys(PARTNER_JOINS).map(id => [id, partnerJoined(id)] as const),
     /* he picks a fight in the prologue; the story keeps no "met" value, so he waits for his own beating */
     ['jr-troopa', storyAt(C.STORY_CH0_DEFEATED_JR_TROOPA)],
-    ...STAR_SPIRITS.map((id, i) => [id, spiritFreed(i + 1)] as const),
+    ...PM64_STAR_SPIRITS.map((id, i) => [id, spiritFreed(i + 1)] as const),
 ]);
 
 /** Each chapter's boss, once the story has it beaten (the game keeps no "met" value for them). */
