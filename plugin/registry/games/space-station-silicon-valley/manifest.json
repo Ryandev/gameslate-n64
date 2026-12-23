@@ -5,6 +5,7 @@
   "title": "Space Station Silicon Valley",
   "capabilities": [
     "location",
+    "inventory",
     "stats",
     "chat_chips",
     "map_2d"

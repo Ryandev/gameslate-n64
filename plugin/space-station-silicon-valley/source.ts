@@ -45,6 +45,18 @@ export const ENERGY_MAX = 0x7f;
 const RDRAM_START = 0x80000000;
 const RDRAM_END = 0x80800000;
 
+/**
+ * Evo's shell suit, a bit a piece in the save (func_8039BBB8_7AD268 sets one as each region's last
+ * zone is completed). The game's own menus draw all four, faint until they're back
+ * (func_803967D4_7A7E84), so Items shows all four slots too.
+ */
+export const SUIT_PIECES = [
+    { id: 'suit-head', label: 'Head', mask: C.EVO_HEAD },
+    { id: 'suit-torso', label: 'Torso', mask: C.EVO_TORSO },
+    { id: 'suit-arms', label: 'Arms', mask: C.EVO_ARMS },
+    { id: 'suit-legs', label: 'Legs', mask: C.EVO_LEGS },
+] as const;
+
 /** One animal slot of gAnimalState, as a poll reads it. */
 export interface SsvAnimal {
     type: number;
@@ -75,6 +87,8 @@ export interface SsvRaw {
     cells: number[] | null;
     /** gPlayerEeprom.level: each level's Progress byte (missions.ts) */
     progress: number[];
+    /** gPlayerEeprom.evoPartsCollected: a bit for each suit piece back (SUIT_PIECES) */
+    suit: number;
     /** gTasksCompleted and gGameState.powercells (this visit), or null when the level isn't running */
     visit: { tasks: number; powerCells: number } | null;
 }
@@ -147,6 +161,7 @@ export function ssvState(raw: SsvRaw, asOf: number): GameState {
         phase: 'in_stage',
         locationId: levelId(raw.level),
         counters: { score: raw.score, levelsOpen, ...saved(raw.progress), ...visitCounters(raw), ...energy(raw) },
+        inventory: SUIT_PIECES.filter(p => (raw.suit & p.mask) !== 0).map(p => p.id),
         flagSets: {
             [OPEN_SET]: raw.levelsOpen,
             [PROGRESS_SET]: raw.progress,
@@ -279,7 +294,8 @@ function readRaw(memory: GameMemory): SsvRaw | null {
     const ready = memory.read(BigInt(S.D_803F2D50 + O['LevelConfig.ready']), 2);
     const current = memory.read(BigInt(S.gCurrentAnimalIndex), 2);
     const progress = memory.read(BigInt(S.gPlayerEeprom + O['PlayerEeprom.level']), LEVELS.size * SIZES.Progress);
-    if (!level || !score || !open || !loaded || !ready || !current || !progress) return null;
+    const suit = memory.read(BigInt(S.gPlayerEeprom + O['PlayerEeprom.evoPartsCollected']), 1);
+    if (!level || !score || !open || !loaded || !ready || !current || !progress || !suit) return null;
     const raw: SsvRaw = {
         level: level.readUInt8(0),
         score: score.readUInt32BE(0),
@@ -290,6 +306,7 @@ function readRaw(memory: GameMemory): SsvRaw | null {
         animals: null,
         cells: null,
         progress: Array.from({ length: LEVELS.size }, (_, i) => progress.readUInt8(i)),
+        suit: suit.readUInt8(0),
         visit: null,
     };
     if (!levelRunning(raw)) return raw;
@@ -304,7 +321,7 @@ function readRaw(memory: GameMemory): SsvRaw | null {
 export const ssvSource: GamePlugin = {
     gameId: GAME_ID,
     stateSchemaVersion: 2,
-    capabilities: ['location', 'stats', 'chat_chips', 'map_2d'],
+    capabilities: ['location', 'inventory', 'stats', 'chat_chips', 'map_2d'],
     /* found by its ROM on an emulator's command line */
     supportedBuildIds: new Map([['NSVE.0', { region: 'sssv-us (decomp mkst/sssv d2690ef, TAS-checked, 4012M)' }]]),
     executableHints: [],

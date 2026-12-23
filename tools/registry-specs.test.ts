@@ -268,7 +268,7 @@ describe('tools/registry-specs.ts', () => {
         expectCovers(
             out,
             ssvSource,
-            [0x00, 0x24, ...SSV_LEVELS.keys()].map(level => ssvState({ level, score: 0, levelsOpen, loadedLevel: 0, ready: 0, current: 0, animals: null, cells: null, progress, visit: null }, 0).locationId),
+            [0x00, 0x24, ...SSV_LEVELS.keys()].map(level => ssvState({ level, score: 0, levelsOpen, loadedLevel: 0, ready: 0, current: 0, animals: null, cells: null, progress, suit: 0, visit: null }, 0).locationId),
         );
         expectCovers(out, mgSource, [
             mgState({ scene: MG.SCENE_SWAPPING_MODULES, gameMode: MG.GAME_MODE_STROKE }, 0).locationId,

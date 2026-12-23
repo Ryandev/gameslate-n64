@@ -5,7 +5,7 @@ import { LEVELS, PLACES } from './levels.js';
 import { CELL_LEVELS, CELLS_PER_LEVEL, MISSIONS } from './missions.js';
 import { SSV_MANUAL } from './manual.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
-import { ENERGY_MAX, GAME_ID } from './source.js';
+import { ENERGY_MAX, GAME_ID, SUIT_PIECES } from './source.js';
 
 /*
  * What Space Station Silicon Valley means to GameSlate: the level, the score, how many levels are
@@ -43,7 +43,8 @@ export const ssvPack: GamePack = {
     title: 'Space Station Silicon Valley',
     world: { unitsPerMeter: 1 },
     catalogue: {
-        items: [],
+        /* no source: which region gives which piece is told once all four are back (SSVREF-05) */
+        items: SUIT_PIECES.map(({ id, label }) => ({ id, label, category: 'suit' })),
         counters: [
             { id: 'score', label: 'Score' },
             { id: 'levelsOpen', label: 'Levels open', max: LEVELS.size },
@@ -61,6 +62,7 @@ export const ssvPack: GamePack = {
                 counters: ['energy', 'powerCells', 'score', 'levelsOpen', 'levelsDone', 'cellsSaved'],
                 hideMissing: true,
             },
+            { kind: 'slotGrid', id: 'suit', title: "Evo's suit", columns: 4, slots: SUIT_PIECES.map(p => p.id) },
         ],
         missions: MISSIONS,
         collectibles: [],

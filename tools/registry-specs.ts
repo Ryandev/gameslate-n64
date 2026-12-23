@@ -268,7 +268,7 @@ const SPECS = [
     {
         id: 'space-station-silicon-valley',
         title: 'Space Station Silicon Valley',
-        capabilities: ['location', 'stats', 'chat_chips', 'map_2d'],
+        capabilities: ['location', 'inventory', 'stats', 'chat_chips', 'map_2d'],
         locations: named(SSV_PLACES),
     },
     {

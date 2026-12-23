@@ -45,6 +45,7 @@ export const OFFSETS = {
     "Entity.unk26C": 0x26c,
     "PlayerEeprom.level": 0x4,
     "PlayerEeprom.speciesSeen": 0x28,
+    "PlayerEeprom.evoPartsCollected": 0x3b,
     "struct090.id": 0x0,
     "struct090.x": 0x2,
     "struct090.z": 0x4,
@@ -83,4 +84,8 @@ export const CONSTANTS = {
     WALRACE_64: 17,
     EVOS_ESCAPE: 23,
     PUNCHUP_PYRAMID: 30,
+    EVO_TORSO: 1,
+    EVO_HEAD: 2,
+    EVO_ARMS: 4,
+    EVO_LEGS: 8,
 } as const;

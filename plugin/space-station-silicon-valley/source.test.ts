@@ -10,7 +10,7 @@ import { readCells, ssvSource, ssvState, type SsvAnimal, type SsvRaw } from './s
 /* the replay at frame 62500: Jungle Doldrums, 4750 on the HUD, these 14 levels' bytes on */
 const OPEN_AT_62500 = [0, 1, 2, 3, 4, 5, 6, 7, 0x0a, 0x0b, 0x0c, 0x0d, 0x11, 0x12];
 const openBytes = (on: readonly number[]) => Array.from({ length: LEVELS_OPEN_BYTES }, (_, i) => (on.includes(i) ? 1 : 0));
-const LEVEL: SsvRaw = { level: 0x13, score: 4750, levelsOpen: openBytes(OPEN_AT_62500), loadedLevel: 0x13, ready: 1, current: 0, animals: null, cells: null, progress: Array.from({ length: 31 }, () => 0), visit: null };
+const LEVEL: SsvRaw = { level: 0x13, score: 4750, levelsOpen: openBytes(OPEN_AT_62500), loadedLevel: 0x13, ready: 1, current: 0, animals: null, cells: null, progress: Array.from({ length: 31 }, () => 0), suit: 0, visit: null };
 /* the replay at frame 15000: Evo in a dog (31) on Smashing Start, facing 0x40 steps (90°) */
 const DOG: SsvAnimal = { type: 31, x: 1820.5, z: 2470.25, y: 425, yRotation: 0x40, movementMode: 0, health: 97 };
 const RAM: SsvAnimal = { type: 36, x: 900, z: 1200, y: 600, yRotation: 0, movementMode: 0, health: 127 };
@@ -20,6 +20,7 @@ describe('Space Station Silicon Valley', () => {
     it('reads a level: its place, score and the levels open', () => {
         expect(ssvState(LEVEL, 0)).toEqual({
             phase: 'in_stage',
+            inventory: [],
             provenance: { source: 'ram', asOf: 0 },
             locationId: 'level-19',
             position: null,
@@ -397,16 +398,35 @@ describe('Space Station Silicon Valley', () => {
             expect(state).toMatchObject(expected);
         });
 
+        it("shows the suit pieces that are back, each by its own bit, and not tracked where the save isn't read", () => {
+            const grid = ssvPack.catalogue.inventoryLayouts.find(l => l.id === 'suit');
+            const slots = grid?.kind === 'slotGrid' ? grid.slots.map(String) : [];
+            const label = (id: string) => ssvPack.catalogue.items.find(i => i.id === id)?.label;
+            expect(slots.map(label)).toEqual(['Head', 'Torso', 'Arms', 'Legs']);
+            const held = (suit: number) => ssvState({ ...LEVEL, suit }, 0).inventory?.map(label);
+            /* the region's last zones give torso, head, arms and legs, in that order: bits 0 to 3 */
+            expect([0b0000, 0b0001, 0b0010, 0b0100, 0b1000, 0b1111].map(held)).toEqual([[], ['Torso'], ['Head'], ['Arms'], ['Legs'], ['Head', 'Torso', 'Arms', 'Legs']]);
+            for (const level of [0x00, 0x24]) expect(ssvState({ ...LEVEL, level, suit: 0b1111 }, 0)).not.toHaveProperty('inventory');
+        });
+
+        it('SSVREF-05: a slot tells no region, and the chat is told no piece', () => {
+            for (const item of ssvPack.catalogue.items) expect(Object.keys(item).sort()).toEqual(['category', 'id', 'label']);
+            expect(ssvPack.describeState?.(ssvState({ ...LEVEL, suit: 0b1111 }, 0))).toEqual(ssvPack.describeState?.(ssvState(LEVEL, 0)));
+        });
+
         it('polls the save, the tasks and the cells this visit', () => {
             const c = runningLevel();
             c.write(S.gPlayerEeprom + O['PlayerEeprom.level'] + 2, 1, 0xf3);
             c.write(S.gTasksCompleted, 4, 0b11);
             c.write(S.gGameState + O['GameState.powercells'], 2, 7);
+            /* the last byte before the score, past the species seen */
+            c.write(S.gPlayerEeprom + 0x3b, 1, 0b0110);
             const state = ssvSource.createSession(c.memory)?.poll();
             expect(state?.counters).toMatchObject({ levelsDone: 1, cellsSaved: 15, powerCells: 7 });
+            expect(state?.inventory).toEqual(['suit-head', 'suit-arms']);
             expect(state?.flagSets?.['tasks-level-01']).toEqual([3, 0, 0, 0]);
             expect(state?.flagSets?.progress?.[2]).toBe(0xf3);
-            for (const address of [S.gTasksCompleted, S.gGameState + O['GameState.powercells'], S.gPlayerEeprom + O['PlayerEeprom.level']]) {
+            for (const address of [S.gTasksCompleted, S.gGameState + O['GameState.powercells'], S.gPlayerEeprom + O['PlayerEeprom.level'], S.gPlayerEeprom + O['PlayerEeprom.evoPartsCollected']]) {
                 const { memory } = c;
                 const partial = { ...memory, read: (at: bigint, n: number) => (at === BigInt(address) ? null : memory.read(at, n)) };
                 expect(ssvSource.createSession(partial)?.poll()).toBeNull();

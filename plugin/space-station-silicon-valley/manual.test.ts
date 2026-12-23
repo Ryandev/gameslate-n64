@@ -56,6 +56,7 @@ const RAW: SsvRaw = {
     animals: null,
     cells: null,
     progress: Array.from({ length: 31 }, () => 0),
+    suit: 0,
     visit: null,
 };
 

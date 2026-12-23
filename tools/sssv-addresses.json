@@ -74,6 +74,7 @@
     "Entity.unk26C",
     "PlayerEeprom.level",
     "PlayerEeprom.speciesSeen",
+    "PlayerEeprom.evoPartsCollected",
     "struct090.id",
     "struct090.x",
     "struct090.z",
@@ -121,6 +122,10 @@
     "GIVE_A_DOG_A_BONUS": "GIVE_A_DOG_A_BONUS",
     "WALRACE_64": "WALRACE_64",
     "EVOS_ESCAPE": "EVOS_ESCAPE",
-    "PUNCHUP_PYRAMID": "PUNCHUP_PYRAMID"
+    "PUNCHUP_PYRAMID": "PUNCHUP_PYRAMID",
+    "EVO_TORSO": "EVO_TORSO",
+    "EVO_HEAD": "EVO_HEAD",
+    "EVO_ARMS": "EVO_ARMS",
+    "EVO_LEGS": "EVO_LEGS"
   }
 }
