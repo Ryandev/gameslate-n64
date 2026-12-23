@@ -1,7 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spoilerProblems, type GameState, type ReferenceSection } from '@gameslate/sdk';
+import {
+    createEvaluationContext,
+    evaluate,
+    referenceFound,
+    spoilerProblems,
+    spoilerView,
+    type GameState,
+    type ReferenceEntry,
+    type ReferenceSection,
+} from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { ADDRESSES as A } from './addresses.js';
 import { readLevel } from './level.js';
@@ -10,7 +19,7 @@ import { levelLandmarks } from './map.js';
 import { d64Pack } from './pack.js';
 import { PICKUPS } from './pickups.js';
 import { KEY_THINGS, keyPin, pickupPin } from './pins.js';
-import { MAPS } from './places.js';
+import { FIRST_SECRET_MAP, isSecretMap, mapId, MAPS } from './places.js';
 import { d64State, MONSTERS, SKILLS, type D64Mobj, type D64Raw } from './source.js';
 import { d64Extractor } from './assets.js';
 import { buildWad, roomLevel } from './synthetic-wad.js';
@@ -309,13 +318,13 @@ function manifestEntry(manifest: unknown): string[] {
  * Levels) and the booklet's monsters (the map's dots; "Baron of Hell" is no turn). The last
  * monster's name stays in, so only MAY_NAME lets it through.
  */
-const OPEN_NAMES = [...MAPS, ...[...MONSTERS.values()].filter(m => m !== 'Mother Demon')].sort((a, b) => b.length - a.length);
+const OPEN_NAMES = [...MAPS.slice(0, FIRST_SECRET_MAP - 1), ...[...MONSTERS.values()].filter(m => m !== 'Mother Demon')].sort((a, b) => b.length - a.length);
 const withoutOpenNames = (text: string) => OPEN_NAMES.reduce((t, name) => t.split(name).join('§'), text);
 
 describe('the Doom 64 manual (Ref)', () => {
     it('D64REF-01: Ref reads Levels, then Backstory and How to Play, each entry more than its title', () => {
-        expect(cat.reference.map(s => s.id)).toEqual(['levels', 'backstory', 'how_to_play']);
-        expect(cat.reference.slice(1)).toEqual(D64_MANUAL);
+        expect(cat.reference.map(s => s.id)).toEqual(['levels', 'secret_levels', 'backstory', 'how_to_play']);
+        expect(cat.reference.slice(2)).toEqual(D64_MANUAL);
         for (const e of D64_MANUAL.flatMap(s => s.entries)) {
             expect((e.rows?.length ?? 0) + (e.notes?.length ?? 0), `${e.id} draws only its title and summary`).toBeGreaterThan(0);
             expect(e.summary?.length ?? 0, `${e.id}'s summary`).toBeGreaterThan(0);
@@ -438,5 +447,114 @@ describe('the Doom 64 manual (Ref)', () => {
         expect(order).toEqual(['Chainsaw', 'Fist', 'Pistol', 'Shotgun', 'Super Shotgun', 'Chaingun', 'Rocket Launcher', 'Plasma Rifle', 'BFG 9000']);
         expect(order).toEqual(cat.items.filter(i => i.category === 'Weapons' && i.label !== 'Unmaker').map(i => i.label));
         for (const w of order) expect(itemLabels, w).toContain(w);
+    });
+});
+
+/* the secret levels' names, MAP29 to MAP32, written out (not read from the code under test), each
+ * matched whole, any case */
+const SECRET_NAMES = ['Outpost Omega', 'The Lair', 'In The Void', 'Hectic'];
+const SECRET_FROM = 29;
+const namesSecret = (text: string) => SECRET_NAMES.filter(n => new RegExp(`\\b${n}\\b`, 'i').test(text));
+const LEVELS_SECTION = cat.reference.find(sec => sec.id === 'levels');
+const SECRET_SECTION = cat.reference.find(sec => sec.id === 'secret_levels');
+
+/* a new game's first level, the title's menus, or play in a given level */
+const inLevel = (map: number): GameState => {
+    const st = levelStates().find(x => x.locationId === mapId(map));
+    if (!st) throw new Error(`no state in map ${map}`);
+    return st;
+};
+const NEW_GAME = inLevel(1);
+const MENUS: GameState = { ...NEW_GAME, phase: 'menu', locationId: 'menus' };
+const STORY: GameState = { ...NEW_GAME, phase: 'menu', locationId: 'story' };
+/* every open level on every skill, the menus and the story text */
+const OUTSIDE_SECRETS = [...levelStates().filter(st => !SECRET_NAMES.some((_, i) => st.locationId === mapId(SECRET_FROM + i))), MENUS, STORY];
+
+const entryView = (level: 'found' | 'left' | 'all', st: GameState, e: ReferenceEntry) => {
+    const ctx = createEvaluationContext(cat, st);
+    return spoilerView(level, { found: referenceFound(e, st, ctx), safe: e.revealWhen ? evaluate(e.revealWhen, st, ctx) : undefined, kind: 'title' });
+};
+
+/* the Levels and Secret levels sections' drawn text at a spoiler level: their titles and intros,
+ * and the entries that level shows */
+function levelsShown(level: 'found' | 'left' | 'all', st: GameState): string[] {
+    if (!LEVELS_SECTION || !SECRET_SECTION) throw new Error('no Levels or Secret levels section');
+    const view = (e: ReferenceEntry) => entryView(level, st, e);
+    return [LEVELS_SECTION, SECRET_SECTION].flatMap(sec => [sec.title, sec.intro ?? '', ...sec.entries.filter(e => view(e) === 'shown').flatMap(e => stringsOf(e))]);
+}
+
+/* every string the pack draws outside a gated entry and the registry's place names, from a new game */
+function drawnFromNewGame(): string[] {
+    const ungated = cat.reference.map(sec => ({ ...sec, entries: sec.entries.filter(e => !e.id.startsWith('secret_')) }));
+    /* each place's name left out, the rest of its record swept */
+    const entriesOf = (value: unknown): [string, unknown][] => (typeof value === 'object' && value !== null ? Object.entries(value) : []);
+    const withoutName = (loc: unknown) => Object.fromEntries(entriesOf(loc).filter(([f]) => f !== 'name'));
+    const placeless = (file: unknown) =>
+        Object.fromEntries(entriesOf(file).map(([k, v]) => [k, k === 'locations' ? Object.fromEntries(entriesOf(v).map(([id, loc]) => [id, withoutName(loc)])) : v]));
+    const registry = fs.readdirSync(registryDir).flatMap(f => {
+        const file: unknown = JSON.parse(fs.readFileSync(path.join(registryDir, f), 'utf8'));
+        return stringsOf(placeless(file));
+    });
+    const manifest: unknown = JSON.parse(fs.readFileSync(path.join(here, '..', 'manifest.json'), 'utf8'));
+    const open = OUTSIDE_SECRETS.filter(st => st.phase === 'in_stage');
+    return [
+        ...stringsOf({ ...cat, reference: ungated }),
+        ...registry,
+        ...manifestEntry(manifest),
+        ...[...open, MENUS, STORY].flatMap(st => d64Pack.describeState?.(st) ?? []),
+        ...pinStrings(),
+        ...assetStrings(),
+        ...open.flatMap(st => (st.enemies ?? []).map(e => e.label ?? '')),
+    ];
+}
+
+describe('the secret levels (D64REF-05)', () => {
+    it('D64REF-05: Levels by number lists MAP01 to MAP28; each secret level is a row of Secret levels, shown only while the player is in it', () => {
+        expect(SECRET_SECTION?.entries.map(e => e.revealWhen)).toEqual(SECRET_NAMES.map((_, i) => ({ at: mapId(SECRET_FROM + i) })));
+        expect(FIRST_SECRET_MAP).toBe(SECRET_FROM);
+        expect(MAPS.slice(SECRET_FROM - 1)).toEqual(SECRET_NAMES);
+        expect(LEVELS_SECTION?.entries[0]?.notes).toEqual(MAPS.slice(0, SECRET_FROM - 1).map((n, i) => `MAP${String(i + 1).padStart(2, '0')}: ${n}`));
+        expect(isSecretMap(SECRET_FROM - 1)).toBe(false);
+        expect(isSecretMap(MAPS.length + 1)).toBe(false);
+        /* a "?" at What's left and left out at Only what I've found, from a new game */
+        for (const e of SECRET_SECTION?.entries ?? []) {
+            expect(entryView('left', NEW_GAME, e), e.id).toBe('masked');
+            expect(entryView('found', NEW_GAME, e), e.id).toBe('withheld');
+        }
+        for (const level of ['found', 'left'] as const) {
+            /* every open level on every skill, the menus and the story text */
+            for (const st of OUTSIDE_SECRETS) expect(levelsShown(level, st).flatMap(namesSecret), `${level} at ${st.locationId}`).toEqual([]);
+            SECRET_NAMES.forEach((name, i) => {
+                const map = SECRET_FROM + i;
+                /* in the level, its own row and no other secret one */
+                expect(levelsShown(level, inLevel(map)).flatMap(namesSecret), `${level} in MAP${map}`).toEqual([name]);
+            });
+        }
+        /* "Everything" names them all, from the start */
+        expect(levelsShown('all', NEW_GAME).flatMap(namesSecret)).toEqual(SECRET_NAMES);
+    });
+
+    it('D64REF-05: the README’s Limitations say a secret level’s row closes again on leaving it, and why', () => {
+        const readme = fs.readFileSync(path.join(here, 'README.md'), 'utf8');
+        const limits = readme.slice(readme.indexOf('## Limitations'), readme.indexOf('## Verification'));
+        expect(limits).toMatch(/a secret level's row in Ref's Levels \(MAP29 to MAP32\) shows only while the player is in that level, and closes again on leaving it: the pack reads only the level being played, and no record of the levels reached/);
+    });
+
+    it('D64REF-05: nothing else the pack draws from a new game names a secret level, but the registry’s place names', () => {
+        const strings = drawnFromNewGame();
+        /* the sweep reaches the catalogue, the chips, the registry, the manifest, describeState, the pins, the asset build and the dots */
+        for (const reached of ['Levels by number', 'Secrets here?', 'doom-64', 'Doom 64 (US 1.0) ROM: .z64, .v64 or .n64', 'Staging Area (MAP01) on Bring it on!', 'Menus', 'Secret exit', 'Staging Area map', 'MAP29 map', 'Imp'])
+            expect(strings.some(x => x.includes(reached)), reached).toBe(true);
+        expect(strings.flatMap(x => namesSecret(x).map(n => `${n}: ${x}`))).toEqual([]);
+        /* the registry names each only as its own place, which the app draws only for the player's place */
+        const manifest: unknown = JSON.parse(fs.readFileSync(path.join(registryDir, 'manifest.json'), 'utf8'));
+        const locations = typeof manifest === 'object' && manifest !== null && 'locations' in manifest ? manifest.locations : undefined;
+        SECRET_NAMES.forEach((name, i) => {
+            const id = mapId(SECRET_FROM + i);
+            expect(locations, id).toHaveProperty([id, 'name'], `${name} (MAP${SECRET_FROM + i})`);
+        });
+        /* the matcher itself: a name told in other case or inside a sentence is caught */
+        expect(namesSecret('Next up: the lair (MAP30)')).toEqual(['The Lair']);
+        expect(namesSecret('Hectic map')).toEqual(['Hectic']);
     });
 });

@@ -2,7 +2,8 @@ import type { AssetList, AssetOutput, InputFile } from '@gameslate/sdk';
 import type { AssetExtractor } from '@gameslate/sdk/plugin';
 import { readLevel } from './level.js';
 import { levelToLocation } from './map.js';
-import { MAPS, mapId, PLACES } from './places.js';
+import { isSecretMap, MAPS, mapId, mapNumber, PLACES } from './places.js';
+
 import { D64_ICON_SPRITES, spriteToRgba } from './sprite.js';
 import { findLump, mapLumpName, mapWad, romWad, spriteLumpBytes, type Wad } from './wad.js';
 import { iconOutput } from '../n64-texture.js';
@@ -12,6 +13,9 @@ import { peekBuildId, readRom } from '../rom.js';
  * Doom 64's level maps, built from the player's own ROM on their PC: one floorplan and one location
  * per level, from the levels in the ROM's WAD. Only the US 1.0 ROM: the WAD's offset is its code's.
  */
+
+/* a secret level's build is listed by its number alone: the cog's list is drawn from a new game */
+const mapLabel = (map: number, name: string) => `${isSecretMap(map) ? mapNumber(map) : name} map`;
 
 export const D64_US = 'NDME.0';
 export const ICON_ASSET = 'icons';
@@ -43,7 +47,7 @@ export function d64Extractor(): AssetExtractor {
             if (ids.some(f => f.id === D64_US))
                 return {
                     assets: [
-                        ...MAPS.map((name, i) => ({ id: mapId(i + 1), label: `${name} map` })),
+                        ...MAPS.map((name, i) => ({ id: mapId(i + 1), label: mapLabel(i + 1, name) })),
                         { id: ICON_ASSET, label: 'Icons (the weapon pickups and keys)' },
                     ],
                     notes: [],

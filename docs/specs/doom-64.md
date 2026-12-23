@@ -24,3 +24,11 @@
   every health, armor and power-up pickup with its amount or time from the game's code, the
   dangers, secrets, the exit's tally, what a password keeps and the Controller Pak, and what a
   death leaves you. _(the lead's brief, 2026-12-23)_
+- **D64REF-05** The secret levels, MAP29 to MAP32, are named only while the player is in one:
+  Ref's "Levels by number" lists MAP01 to MAP28, and each secret level is an entry of its own "Secret levels" section, shown
+  while it is the current level (a "?" at "What's left", left out at "Only what I've found", shown
+  at "Everything"); nothing else the pack draws from a new game names them (the catalogue, the
+  chips, describeState, the asset build's labels, the plugin manifest's entry, the map's pins),
+  but the registry's place names and a built level's own place name, which the app draws only for the player's own place and counts
+  as unseen elsewhere (SPOILERS-07). The README's Limitations say a secret level's row closes
+  again on leaving it, and why. _(gameslate-n64#2, 2026-12-23)_

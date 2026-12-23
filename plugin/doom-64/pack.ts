@@ -1,7 +1,7 @@
 import { mix, n64Theme } from '../n64-theme.js';
 import type { CatalogueItem, GamePack, GameState } from '@gameslate/sdk';
 import { PIN_CATEGORIES } from './pin-categories.js';
-import { MAPS, PLACES } from './places.js';
+import { isSecretMap, mapId, mapNumber, MAPS, PLACES } from './places.js';
 import { AMMO, ARMOR_MAX, CARDS, GAME_ID, HEALTH_MAX, SKILLS, WEAPONS } from './source.js';
 import { AMMO_LABELS, LABELS, SKILL_NAMES, type Labelled } from './labels.js';
 import { D64_MANUAL } from './manual.js';
@@ -45,6 +45,10 @@ export function placeName(id: string): string {
     if (name === undefined) throw new Error(`${id} is not a Doom 64 place`);
     return name;
 }
+
+const LEVELS = MAPS.map((name, i) => ({ map: i + 1, name }));
+const OPEN_LEVELS = LEVELS.filter(l => !isSecretMap(l.map));
+const SECRET_LEVELS = LEVELS.filter(l => isSecretMap(l.map));
 
 /* one medikit's worth (p_inter.c gives 25). Not the game's "REALLY need" line: it tests health
  * after the medikit is added, so it never shows. */
@@ -139,7 +143,21 @@ export const d64Pack: GamePack = {
             {
                 id: 'levels',
                 title: 'Levels',
-                entries: [{ id: 'names', title: 'Levels by number', notes: MAPS.map((name, i) => `MAP${String(i + 1).padStart(2, '0')}: ${name}`) }],
+                entries: [{ id: 'names', title: 'Levels by number', notes: OPEN_LEVELS.map(({ map, name }) => `${mapNumber(map)}: ${name}`) }],
+            },
+            /* their own section, so the open levels' header carries no count; a row opens only while
+             * the player is in its level: the pack keeps no record of levels reached (README,
+             * Limitations, D64REF-05) */
+            {
+                id: 'secret_levels',
+                title: 'Secret levels',
+                intro: 'Each is named while you play it.',
+                entries: SECRET_LEVELS.map(({ map, name }) => ({
+                    id: `secret_${map}`,
+                    title: `${mapNumber(map)}: ${name}`,
+                    summary: 'Reached by a secret exit.',
+                    revealWhen: { at: mapId(map) },
+                })),
             },
             /* the manual (manual.ts), held by manual.test.ts */
             ...D64_MANUAL,
