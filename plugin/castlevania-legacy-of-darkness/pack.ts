@@ -1,6 +1,7 @@
 import { n64Theme } from '../n64-theme.js';
 import type { GamePack, GameState } from '@gameslate/sdk';
 import { CATALOGUE_ITEMS, countId, ITEMS, SUB_WEAPON_NAMES } from './items.js';
+import { CVLOD_MANUAL } from './manual.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { EVENT_FLAGS_SET, SAVE_FLAGS_SET } from './pins.js';
 import { PLACES, STAGES } from './places.js';
@@ -130,6 +131,8 @@ export const cvlodPack: GamePack = {
                     },
                 ],
             },
+            /* the manual (manual.ts), held by manual.test.ts */
+            ...CVLOD_MANUAL,
         ],
         chips: [
             {

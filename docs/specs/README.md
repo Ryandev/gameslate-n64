@@ -28,3 +28,4 @@ to these games is here.
 | `star-fox-64.md` | Star Fox 64's Ref manual |
 | `quest-64.md` | Quest 64's Ref manual |
 | `smash-bros-64.md` | Super Smash Bros.'s Ref manual |
+| `castlevania-legacy-of-darkness.md` | Castlevania: Legacy of Darkness's Ref manual |

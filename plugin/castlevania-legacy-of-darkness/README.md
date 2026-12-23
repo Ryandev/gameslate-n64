@@ -41,7 +41,7 @@ panels:
     main: false
     side: false
     collectibles: false
-  reference: [stages]
+  reference: [stages, backstory, people, how_to_play]
   timelines: false
   ai:
     stateFacts: true
@@ -99,7 +99,7 @@ Gold, the knife and the Deck Key, which the replay never showed, were checked in
 - **Sub-weapon** and **Power-up**: the HUD's box, as "None", "Knife" (the live run), "Holy water" and "Cross" (poked) or "Axe" (the replay), and the digit in its corner (1 to 3) with any of them in the box (the axe's in the replay, the others' poked; an empty box draws none). A hacked save's digit past 3 is shown as read, and a sub-weapon id past the four is sent raw and named by its number ("sub-weapon #5").
 - **Clock**: two counters, **Hour** (0-23) and **Minute** (0-59; a hacked save's past them as read), from the game's own clock: at 11:08 in the pause menu's header they read 11 and 8, and the HUD's clock face shows the same time (poked). The AI is told day or night as the clock face's icon shows it: the sun from 06:00, the moon from 18:00.
 - **Items**: every item the pause menu's item panel lists, each with its count (×2), from its item table: Special1, 2 and 3, Roast chicken, Roast beef, Healing kit, Purifying, Cure ampoule, PowerUp, The contract, Magical Nitro, Mandragora, Sun card, Moon card, Winch Lever, Oldreys Diary, Crest Half A and B, Rose Brooch, and the keys: Archives key, Left Tower Key, Storeroom Key, Garden Key, Copper Key, Chamber Key, Execution Key, Deck Key, Rose Garden key, Thorn Key, Clocktower Key A to E, Art Tower Key 1 and 2, Control Room Key and Wall Key. Each name is written exactly as the item panel writes it, every row poked and seen there (2026-12-08); the rows the replay and the live run named from pickups showed under the same names. Four bytes inside the table (+0x09 to +0x0C) and three after it (+0x2A to +0x2C) aren't read: poked, the panel never listed them.
-- **Reference**: the stages GameSlate names.
+- **Reference**: the stages GameSlate names, then the Ref read like the game's manual (`manual.ts`, CVLODREF-01 to CVLODREF-04): Backstory; People, the booklet's cast (Cornell, Ada, Ortega, Dracula, Renon) from the start, and Henry, Reinhardt and Carrie each only while the save in play is theirs (the save's character byte, `character`, read in play only: a save can't hold a character the game hasn't opened, and keeps its character for good); How to Play (the buttons, harm and cures, red jewels and sub-weapons, the clock and the Sun and Moon cards, gold, Renon and keys, saving). No story so far (Limitations).
 - **AI**: the stage, the character, vitals and gold, sub-weapon and power-up, time of day (day or night), the items carried and the status as facts; a chip asking where to heal when health is under a third, and one asking for a cure while poisoned (`Cure poison?`) or bitten (`Cure the bite?`).
 
 ## Caveats
@@ -131,6 +131,7 @@ and [Verification](#verification) what each was checked by.
 - **Not shown:** the stages have no missions or collectibles: the pack lists the stages it names as reference only.
 - **Not shown:** the player's position between rooms, in story scenes and on the title: the stage byte (`0x801CAE79`) moves to the next room as a transition starts, while the old room is still drawn, so none is sent until the room byte follows.
 - **Not shown:** no hints of our own or wayfinding: the chat answers from the live state and the chips.
+- **Not shown:** the Ref has no story so far: the pack reads no stage cleared, boss beaten or character unlocked (the event flags it reads are the items' and drops' pickups, which say nothing of the story), so nothing could open a part safely. Henry, Reinhardt and Carrie are told only while a save of theirs is in play, so a Cornell save that has opened them doesn't show them, and at the menus they read unknown.
 - **Can be wrong:** Forest of Silence's end: in the TAS the room changed to Castle Wall with the player 63 units short of the one zone there (at the gate, 0x1DB and 0x1DC), the screen already black, so what moved him on isn't known; its pin stands at the zone.
 - **Can be wrong:** the power-up digit with the knife, holy water and the cross was checked only with a poked byte (2026-12-08), never through the game's own pickup: in the live run Cornell held the knife through what was taken for a power-up pickup (about 20:59:40 to 21:00:00) and the byte stayed 0, with the HUD's digit not read, so whether that was a power-up is open.
 - **Can be wrong:** most items were named from a poked count in the item panel (2026-12-08), not from the game's own pickup: the name a count shows under is the game's, but no run has picked up or used those items.
@@ -231,6 +232,7 @@ Load a save and play Cornell on Normal unless a line says otherwise.
 - **Options**: open the options from the title; it should read as a menu.
 - **Other characters and difficulties**: play Reinhardt, Carrie or Henry past the intro, or Cornell on Easy or Hard; the item pins should show only what that game spawns.
 - **Reference: Stages**: open it; it should list the stages GameSlate names.
+- **Reference: People**: load a Henry save and play: Ref's People should show `Henry, the knight`; in a Cornell save it should show only Cornell, Ada, Ortega, Count Dracula and Renon.
 - **AI chip**: with health at a third or under, `Healing nearby?` should appear in the chat.
 - **Status**: get poisoned, then bitten by a vampire; Vitals' `Status` should read `Poisoned`, then `Vampire bite`, as the HUD's status changes, `Good` once each is cured, and the chips `Cure poison?` and `Cure the bite?` should appear in the chat while each lasts.
 
