@@ -24,9 +24,9 @@ map:
     rivalsOrPlayers: dots
   pins:
     exits: false
-    collectiblesOrItems: false
+    collectiblesOrItems: true
     objectives: false
-    autoHideCollected: false
+    autoHideCollected: true
     customNotes: false
     wayfinding: false
     pointsOfInterest: false
@@ -40,7 +40,7 @@ panels:
   missions:
     main: true
     side: true
-    collectibles: false
+    collectibles: true
   reference: [balloon-doors, backstory, story_so_far, people, how_to_play]
   timelines: false
   ai:
@@ -72,7 +72,7 @@ their odd rows' word pairs swapped and are put back as the decomp's tool does.
 - **Geometry & Layers**: Each level's model (`level-model.ts`), drawn from above (world x right, z down) from what a racer touches: ground from batches without `RENDER_NO_COLLISION` and triangles without `TRI_FLAG_80` (what `track_init_collision` builds collision from), and water as `get_wave_properties` counts it (calm or wavy water textures, and `RENDER_WATER` batches, which draw each segment's wave level). Calm water and `RENDER_WATER` batches are kept though most are flagged no-collision, as `get_level_segment_waves` finds them; `SURFACE_WATER_UNK_F` batches are left out, since racer.c only uses them to lower the height racers are held under (`gCurrentCourseHeight`). Faces are sorted by the game's own normal: floor and water (unit normal y above 0.5) are shaded in four height bands by rank (water blue, under ground at the same height) and drawn low to high, walls drawn as lines, ceilings left out. One layer per level (`single`).
 - **Solid objects**: The scenery a level builds from objects is drawn with its model, alike (`solid-objects.ts`, `object-model.ts`): the objects a racer collides with (`collision_objectmodel` tests the behaviours `obj_init_property_flags` makes collidable, whose init sets `unk11` to 2): doors and gates, T.T.'s doors, the Boulder Canyon bridge and Whale Bay's whale, logs, trophy cabinets, the lighthouse and rocket signposts, the Wizpig head (`pigheadcolours`), and the hit testers and snowballs (boulders, haystacks, windmill sails, asteroids, pillars, by their headers' names). Each model's collision is every triangle of its batches without `RENDER_NO_COLLISION` (`model_init_collision`), placed by `mtxf_from_transform` from the object's position, size and turn as its init function sets them; an animation node's object (`func_8001F23C`, channel 20) takes the node's position, turn and size (`obj_init_animobject`). Both object maps are read. Faces are sorted by their turned normal, as the level's are.
 - **Live Entities**: The racer's position and heading (`gRacersByPort[0]`'s transform; a racer moves along −(sin θ, cos θ), so `headingSign` −1, offset 0), and every rival as a dot.
-- **Pins**: Player 1's start for each entrance (the level's setup points, `BHV_SETUP_POINT` objects with racer index 0).
+- **Pins**: Player 1's start for each entrance (the level's setup points, `BHV_SETUP_POINT` objects with racer index 0). In Central Area, the four golden balloons lying about (`BHV_GOLDEN_BALLOON` objects no Taj challenge holds back), each gone once its own save bit is set. Live check: drive into one in Central Area; its pin goes and its row on Items is ticked.
 
 ## Vitals, Inventory, Missions & Reference
 
@@ -80,20 +80,21 @@ their odd rows' word pairs swapped and are put back as the decomp's tool does.
 - **Race**: The lap (`Object_Racer.lap + 1`, as the HUD shows it) and place (`racePosition`) in races and boss races, and bananas everywhere. The rivals are `gRacersByPort[1..gNumRacers)`, labelled by character, by the boss in a boss race, or as Taj on his carpet (he races as the player's character). The list is read only in a loaded level: `spawn_racers` sets the count before it fills the list, so a half-filled list is no state yet.
 - **Adventure**: From `gSettingsPtr`, only in an adventure's level: Tracks mode merges every save into the settings (`menu.c`), and on the menus no file is chosen yet, so the save is left out (untracked, not "none") there, and Tracks mode shows as a flag. It reads the balloons (`balloonsPtr[0]` in all, and this world's), the keys, the amulet pieces, each world's trophy place, and whether the adventure is Adventure Two.
 - **Missions**: Each of the 20 tracks' win and silver-coin challenge (`courseFlagsPtr` by map id); each door world's boss, rematch and key; the trophy race in all five worlds past Central Area (Future Fun Land's included); both Wizpig races; and Taj's three challenges.
+- **Checklists** (`checklists.ts`): Balloons opens all 47 (Central Area's four and the one Taj leaves for each challenge, then each track's win and silver coins); Balloons here, the eight of the world being driven in; T.T. amulet, the four arenas; Wizpig amulet, the four bosses' second races. A row reads the bit the game sets as it adds to the count: `courseFlagsPtr`'s `RACE_CLEARED` and `RACE_CLEARED_SILVER_COINS`, bit 16 + `balloonID` of Central Area's flags, the arenas' `RACE_CLEARED`, and the bosses' rematch bits. Live check: Items → Balloons, against the doors already won on a file.
 - **Reference & AI**: The balloon doors, each titled by the race it opens with what it takes on the Needs line, and chips for a tip on the track being raced and for the balloons left in this world.
 - **Ref manual** (`manual.ts`, `manual-text.ts`): after the balloon doors, a Backstory, The Story So Far, Characters and How to Play (the controller, the three vehicles, the balloon colours, bananas, zippers, the adventure's doors, bosses, silver coins and trophy races, the keys and T.T.'s four arenas, saving), in our own words. The story's first part shows from the start; each world with a key then has a part once its boss has lost the first race and one once it has lost the rematch, then Wizpig's door, Wizpig's first race and Future Fun Land. Each part opens on the whole chain the game asks for before it, from the save bits the pack already reads (the world's four wins and boss bit; its silver coins and rematch bit; every rematch and the four Wizpig amulet pieces; Wizpig's first race; gold in the four trophy races and a Future Fun Land race won), so a misread bit can only hold a part back. The four worlds' parts stand alone, as the worlds can be played in any order, and nothing tells how the game ends. The characters are the booklet's cast, all named from the start.
 
 ## Limitations
 
 - **Not tracked:** on the menus and in Tracks mode the save (balloons, keys, amulet pieces, trophies, missions) isn't read: Tracks mode merges every save into the settings (`menu.c`) and on the menus no file is chosen yet, so it is left out (untracked, not "none") there, and the key slots read "Not tracked".
-- **Not shown:** balloons, bananas, silver coins, keys and amulet pieces have no map pins, and neither have doors, exits or objectives: the only pins are player 1's starts (the frontmatter's `exits`, `collectiblesOrItems` and `objectives: false`).
+- **Not shown:** bananas, silver coins, keys, amulet pieces and Taj's three balloons have no map pins, and neither have doors, exits or objectives: the only pins are player 1's starts and Central Area's four golden balloons (the frontmatter's `exits` and `objectives: false`).
 - **Not shown:** the silver coins picked up in the current race: only whether each track's silver coin challenge is won.
 - **Not shown:** lap and race times, the vehicle, and T.T.'s time trial ghosts aren't read.
 - **Not shown:** Adventure One and Adventure Two aren't told apart in Missions (the second run's silver coins and harder rivals): the flag is read but not used.
 - **Not shown:** Bluey's two races and Darkwater Beach have no start pin: they have no setup points for player 1 in their first object map.
 - **Not shown:** the map is flat, seen from above (no 3D tilt), and items have no icons.
 - **Not shown:** no hints of our own or wayfinding: the chat answers from the live state and the chips.
-- **Not shown:** Balloons, Balloons here and the T.T. and Wizpig amulet pieces on Items open no checklist of what's left (design rule 12): the pack has no checklist for them yet (`plugin/live.test.ts` names them; the list only shrinks).
+- **Not shown:** the checklists' rows read "?" until Spoilers is raised: they have no rule for when to show (gameslate#256).
 - **Not shown:** the Ref's story stops before the last race: what happens there and after is told nowhere. The T.T. amulet, Taj's challenges and the keys open no part of the story.
 - **Can be wrong:** the map has been seen live only in the title's attract races (Verification), which read as `menu`, so the app showed no position there. The solid objects (Boulder Canyon's bridge and logs, Dino Domain's doors) haven't been crossed live: the attract races never drove over them.
 - **Can be wrong:** a mirrored race (Adventure Two, the mirror code) is shown on the course as built, as Mario Kart 64 does: the screen is mirrored, the map isn't.
@@ -103,12 +104,14 @@ their odd rows' word pairs swapped and are put back as the decomp's tool does.
 - **Can be wrong:** Central Area's map takes in the sea around the island, so the hub itself is small in the frame.
 - **Can be wrong:** the adventure's save bits (balloons, keys, trophies, bosses) have been checked against the decomp's code, not yet against a played file.
 - **Can be wrong:** the Ref's story parts open on those same save bits, so until a played file proves them a part may stay back after its race is won (never open early: each waits for the whole chain before it).
+- **Can be wrong:** the code that gives a free balloon (`menu.c`) adds to the count with no balloon behind it, so the count can then stand above the ticked rows.
 - **Not supported:** any build but the US 1.1 ROM (`NDYE.1`).
 
 ## Verification
 
 - `source.test.ts` drives the decoder with synthetic memory laid out by `addresses.ts`.
 - `objects.test.ts`: the object matrix (a quarter turn about each axis, an eighth of yaw with scale, and three non-quarter turns about all three axes against the elementary rotations multiplied out), object model collision (batches kept and refused), each collidable behaviour's model, turn and size from its entry, an animation node's spawn, and the refusals (a log's model past its list, a sprite that collides, more than the 20 collision slots, a node that waits on a cutscene or other nodes). With `DKR_ROM` set: exact triangle counts drawn without objects (56442) and with them (60428), the objects and their floor, wall and ceiling triangles in each of the 21 places that have any, and the halves of all 19 double doors meeting when closed (a turn the wrong way, the wrong angle unit or the wrong size opens gaps of up to 600 units).
+- `checklists.test.ts`: each count opens a list as long as it goes to, a row ticks on its own bit and no other, Balloons here lists only the world being driven in, and every row is not tracked where the save isn't read. With `DKR_ROM` set, `map.test.ts` checks Central Area's balloon ids, and which are Taj's, against the ROM's object maps.
 - `map.test.ts`: the asset table, level model and object map readers on hand-made bytes (a synthetic ROM with a full lookup table, 65 level headers and DEFLATE-packed items, and each malformed table it refuses), which batches are kept and which are water, the drawing's affine, heading, and draw order (low to high, water under ground at the same height, runs of one colour merged). With `DKR_ROM` set to the US 1.1 ROM, it builds all 41 places schema-valid, checks that the lakes have water, and checks every player-1 start the ROM's object maps give: each lands inside the drawing, and just above a drawn floor or water triangle (Smokey's two airborne starts named as the exceptions).
 - **Attract races on the gaming PC, 2026-12-06** (ChimeraOS, RetroArch 1.20.0 + mupen64plus-next, the US 1.1 ROM, launched through the Steam shortcut, no input sent): the daemon read the title and all six attract races as `menu`. Every racer in `gRacersByPort` (the transform's position at +0xC, read with `READ_CORE_RAM` every 0.4 to 1.2 s, with `gMapId` for the place) was projected onto the map `extract-assets` built on the PC. On Greenwood Village, Frosty Village, Hot Top Volcano, Jungle Falls, Boulder Canyon and Ancient Lake, racer 0's first position on the grid was the drawn player-1 start pin to within 9 units (0 on four tracks), with the other five racers lined up 90 to 460 units behind it. 136 of racer 0's 138 samples and 678 of the rivals' 684 landed inside a drawn ground or water triangle (one more 9 units outside an edge on Hot Top Volcano). The rest were the first sample after a track change, when `gMapId` already named the new track but the racers were still the old track's objects, or one just spawned at the origin: a moment of the attract mode's change of track.
 - **Run on 2026-12-03** (RetroArch 1.22.2 + mupen64plus-next on the dev machine, the US 1.1 ROM, driven over the network RetroPad, RAM read with `READ_CORE_MEMORY`):

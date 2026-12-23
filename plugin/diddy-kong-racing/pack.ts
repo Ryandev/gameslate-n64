@@ -15,7 +15,9 @@ import {
     WORLD_BALLOONS,
 } from './source.js';
 import { DKR_MANUAL } from './manual.js';
-import { DKR_PLACES, DKR_RACES, DOOR_WORLDS, TROPHY_WORLDS, WORLD_NAMES, type DkrWorld } from './tracks.js';
+import { DKR_CHECKLISTS } from './checklists.js';
+import { PIN_CATEGORIES } from './pin-categories.js';
+import { BOSSES, DKR_PLACES, DKR_RACES, DOOR_WORLDS, TROPHY_WORLDS, WORLD_NAMES, type DkrWorld } from './tracks.js';
 
 /*
  * What Diddy Kong Racing means to GameSlate: the adventure's balloons, keys, trophies, bosses and
@@ -25,15 +27,6 @@ import { DKR_PLACES, DKR_RACES, DOOR_WORLDS, TROPHY_WORLDS, WORLD_NAMES, type Dk
 
 const RACE_LAPS_MAX = 5;
 const RACERS_MAX = 8;
-
-const BOSSES: Readonly<Record<DkrWorld, string>> = {
-    central: 'Wizpig',
-    dino: 'Tricky',
-    sherbet: 'Bubbler',
-    snowflake: 'Bluey',
-    dragon: 'Smokey',
-    future: 'Wizpig',
-};
 
 /* the track each world's key is hidden in (it lies off the racing line, not in the hub) */
 const KEY_TRACKS: Readonly<Record<string, string>> = {
@@ -130,7 +123,7 @@ export const dkrPack: GamePack = {
             { kind: 'slotGrid', id: 'keys', title: 'Keys', columns: 4, slots: DOOR_WORLDS.map(w => `key-${w}`) },
         ],
         missions: [...raceMissions, ...worldMissions, ...trophyMissions, ...finalMissions],
-        collectibles: [],
+        collectibles: DKR_CHECKLISTS,
         reference: [
             {
                 id: 'balloon-doors',
@@ -160,6 +153,7 @@ export const dkrPack: GamePack = {
             },
         ],
         pinRules: [],
+        pinCategories: [{ id: PIN_CATEGORIES.balloons, label: 'Golden Balloons', shownByDefault: true, icon: 'item' }],
     },
     describeState: state => {
         const c = state.counters ?? {};

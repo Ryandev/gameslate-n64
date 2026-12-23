@@ -43,7 +43,6 @@ const OPEN_PROGRESS_COUNTS = {
     'f-zero-x': ['records_set'],
     'yoshis-story': ['fruit', 'melons', 'specialHearts'],
     'super-mario-64': ['stars'],
-    'diddy-kong-racing': ['balloons', 'worldBalloons', 'ttAmulet', 'wizpigAmulet'],
     'conkers-bad-fur-day': ['chaptersReached', 'scenesReached'],
     'bomberman-hero': ['stagesCleared', 'clearPoints'],
     'doom-64': ['kills', 'items', 'secrets'],

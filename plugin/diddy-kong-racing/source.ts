@@ -1,7 +1,7 @@
 import type { EnemyActor, GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
-import { DKR_RACES, DOOR_WORLDS, placeByMapId, TROPHY_WORLDS, WORLD_IDS, type DkrPlace, type DkrWorld } from './tracks.js';
+import { DKR_ARENAS, DKR_RACES, DOOR_WORLDS, placeByMapId, TROPHY_WORLDS, WORLD_IDS, type DkrPlace, type DkrWorld } from './tracks.js';
 
 /*
  * Diddy Kong Racing, US 1.1 (ROM header NDYE, version 1). The triage Diddy-Kong-Racing decomp
@@ -110,11 +110,23 @@ export const bossFlag = (world: DkrWorld) => `boss_${world}`;
 export const rematchFlag = (world: DkrWorld) => `rematch_${world}`;
 export const trophyCounter = (world: DkrWorld) => `trophy_${world}`;
 
-/** Taj's three challenges, by flag id. */
-export const TAJ_CHALLENGES: ReadonlyArray<{ id: string; title: string; mask: number }> = [
-    { id: 'taj_car', title: "Taj's car challenge", mask: C.TAJ_FLAGS_CAR_CHAL_COMPLETED },
-    { id: 'taj_hover', title: "Taj's hovercraft challenge", mask: C.TAJ_FLAGS_HOVER_CHAL_COMPLETED },
-    { id: 'taj_plane', title: "Taj's plane challenge", mask: C.TAJ_FLAGS_PLANE_CHAL_COMPLETED },
+export const arenaFlag = (slug: string) => `arena_${slug}`;
+export const balloonFlag = (id: number) => `balloon_${id}`;
+
+/*
+ * The balloons standing in Central Area, by balloonID (LevelObjectEntry_GoldenBalloon): the four
+ * out on the island, and the one Taj leaves for each challenge won (challengeID 1-3). Picking one
+ * up sets bit 16 + balloonID of the level's course flags (obj_loop_goldenballoon,
+ * object_functions.c). Ids only; map.test.ts checks them against the ROM's object maps.
+ */
+export const HUB_BALLOONS: readonly number[] = [2, 6, 10, 14];
+const BALLOON_FLAG_SHIFT = 16;
+
+/** Taj's three challenges, by flag id, each with the balloonID of the balloon he leaves. */
+export const TAJ_CHALLENGES: ReadonlyArray<{ id: string; title: string; mask: number; balloon: number }> = [
+    { id: 'taj_car', title: "Taj's car challenge", mask: C.TAJ_FLAGS_CAR_CHAL_COMPLETED, balloon: 3 },
+    { id: 'taj_hover', title: "Taj's hovercraft challenge", mask: C.TAJ_FLAGS_HOVER_CHAL_COMPLETED, balloon: 11 },
+    { id: 'taj_plane', title: "Taj's plane challenge", mask: C.TAJ_FLAGS_PLANE_CHAL_COMPLETED, balloon: 12 },
 ];
 
 const FILM_MENUS: ReadonlySet<number> = new Set([C.MENU_NEWGAME_CINEMATIC, C.MENU_CREDITS]);
@@ -163,6 +175,9 @@ export function saveFlags(save: DkrSave): Record<string, boolean> {
         flags[bossFlag(world)] = bit(save.bosses, id);
         flags[rematchFlag(world)] = bit(save.bosses, id + REMATCH_SHIFT);
     }
+    for (const arena of DKR_ARENAS) flags[arenaFlag(arena.slug)] = (courseFlag(save, arena.mapId) & C.RACE_CLEARED) !== 0;
+    const hub = courseFlag(save, C.ASSET_LEVEL_CENTRALAREAHUB);
+    for (const id of [...HUB_BALLOONS, ...TAJ_CHALLENGES.map(t => t.balloon)]) flags[balloonFlag(id)] = bit(hub, BALLOON_FLAG_SHIFT + id);
     flags.wizpig_1 = bit(save.bosses, WORLD_IDS.central);
     flags.wizpig_2 = bit(save.bosses, WORLD_IDS.future);
     for (const taj of TAJ_CHALLENGES) flags[taj.id] = (save.tajFlags & taj.mask) !== 0;

@@ -2,7 +2,7 @@
 import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
 import { assetSection, findAssetTable, offsetTable, tableItem, unzipAsset } from './asset-table.js';
 import { readLevelModel, surfaceKind, type DkrSurface } from './level-model.js';
-import { headerLookup, readMapEntries, readSetupPoints, type MapEntry, type SetupPoint } from './object-map.js';
+import { headerLookup, readGoldenBalloons, readMapEntries, readSetupPoints, type GoldenBalloon, type MapEntry, type SetupPoint } from './object-map.js';
 import { readObjectCollision, type Triangle } from './object-model.js';
 import { placementMatrix, placePoint, readSolidObjects, type SolidObject } from './solid-objects.js';
 
@@ -26,6 +26,8 @@ export interface DkrLevel {
     objects: Array<{ solid: SolidObject; surfaces: DkrSurface[] }>;
     /** setup points for player 1 (racer 0), one per entrance */
     starts: SetupPoint[];
+    /** the golden balloons lying in it */
+    balloons: GoldenBalloon[];
 }
 
 const H = 'struct LevelHeader';
@@ -82,6 +84,7 @@ export function levelReader(rom: Uint8Array): (mapId: number) => DkrLevel {
             starts: readSetupPoints(first, headerOf)
                 .filter(p => p.racer === 0)
                 .sort((a, b) => a.entrance - b.entrance),
+            balloons: readGoldenBalloons([...first, ...second], headerOf),
         };
     };
 }

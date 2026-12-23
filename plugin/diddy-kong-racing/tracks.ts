@@ -136,3 +136,16 @@ export const placeByMapId = (mapId: number) => DKR_PLACES.find(p => p.mapId === 
 
 /** The 20 tracks that each give a balloon for a win and one for their silver coins. */
 export const DKR_RACES = DKR_PLACES.filter(p => p.kind === 'race' && p.world !== undefined);
+
+/** The four arenas, one a door world: each gives a piece of the T.T. amulet. */
+export const DKR_ARENAS = DKR_PLACES.flatMap(p => (p.kind === 'arena' && p.world !== undefined ? [{ ...p, world: p.world }] : []));
+
+/** Who each world's boss races are against. */
+export const BOSSES: Readonly<Record<DkrWorld, string>> = {
+    central: 'Wizpig',
+    dino: 'Tricky',
+    sherbet: 'Bubbler',
+    snowflake: 'Bluey',
+    dragon: 'Smokey',
+    future: 'Wizpig',
+};

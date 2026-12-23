@@ -367,7 +367,7 @@ describe('object headers (load_object_header)', () => {
  * committed. The counts are the US 1.1 ROM's (2026-12-06).
  */
 const ROM_PATH = process.env.DKR_ROM;
-const NO_LEVEL: DkrLevel = { surfaces: [], objects: [], starts: [] };
+const NO_LEVEL: DkrLevel = { surfaces: [], objects: [], starts: [], balloons: [] };
 /* the halves of a closed double door meet: their nearest corners, across, are this close */
 const HALVES_MEET = 10;
 /* the centres of a door's halves are closer than this (a world gate's are up to 750 apart) */

@@ -11,8 +11,10 @@ import { levelReader, type DkrLevel } from './level.js';
 import { readLevelModel, surfaceKind, type DkrSurface, type Vec3 } from './level-model.js';
 import { levelToLocation } from './map.js';
 import { PAD, PAD_TRIS, concat, objectMapBytes, objectModelBytes } from './fixtures/bytes.js';
-import { headerLookup, readMapEntries, readSetupPoints } from './object-map.js';
+import { headerLookup, readGoldenBalloons, readMapEntries, readSetupPoints } from './object-map.js';
+import { PIN_CATEGORIES } from './pin-categories.js';
 import type { SolidObject } from './solid-objects.js';
+import { balloonFlag, HUB_BALLOONS, TAJ_CHALLENGES } from './source.js';
 
 /* ---------- hand-made bytes ---------- */
 
@@ -144,12 +146,14 @@ const SCENERY = 2;
 const SETUP_ID = 0x12c; /* a nine-bit object id: the size byte carries its top bit */
 const OTHER_ID = 7;
 const CABINET_ID = 9;
+const BALLOON_ID = 11;
 
-/* translation: SETUP_ID → header 1 (a setup point), CABINET_ID → header 2 (a trophy cabinet, object model 1), everything else header 0 (scenery) */
+/* translation: SETUP_ID → header 1 (a setup point), CABINET_ID → header 2 (a trophy cabinet, object model 1), BALLOON_ID → header 3 (a golden balloon), everything else header 0 (scenery) */
 function objectTables() {
     const translation = new Uint8Array(512 * 2);
     new DataView(translation.buffer).setInt16(SETUP_ID * 2, 1);
     new DataView(translation.buffer).setInt16(CABINET_ID * 2, 2);
+    new DataView(translation.buffer).setInt16(BALLOON_ID * 2, 3);
     const header = (behaviour: number, models: number[] = []) => {
         const h = new Uint8Array(SIZES['struct ObjectHeader'] + models.length * 4);
         const v = new DataView(h.buffer);
@@ -160,7 +164,7 @@ function objectTables() {
         models.forEach((m, i) => v.setInt32(SIZES['struct ObjectHeader'] + i * 4, m));
         return h;
     };
-    const headers = [header(SCENERY), header(C.BHV_SETUP_POINT), header(C.BHV_TROPHY_CABINET, [1])];
+    const headers = [header(SCENERY), header(C.BHV_SETUP_POINT), header(C.BHV_TROPHY_CABINET, [1]), header(C.BHV_GOLDEN_BALLOON)];
     return { translation, headerTable: tableFor(headers), headers: concat(headers) };
 }
 
@@ -174,9 +178,9 @@ function syntheticRom(opts: { mapId: number; headerCount?: number; geometry?: nu
     /* entrance 2 before entrance 0, and racer 1's start, which are left out */
     const maps = [
         new Uint8Array(),
-        zipped(objectMapBytes([{ ...START_ENTRY, xyz: [7, 8, 9], extra: [0, 2, 0, 0] }, START_ENTRY, { id: SETUP_ID, xyz: [1, 2, 3], extra: [1, 0, 0, 0] }, { id: OTHER_ID, xyz: [9, 9, 9] }])),
+        zipped(objectMapBytes([{ ...START_ENTRY, xyz: [7, 8, 9], extra: [0, 2, 0, 0] }, START_ENTRY, { id: SETUP_ID, xyz: [1, 2, 3], extra: [1, 0, 0, 0] }, { id: OTHER_ID, xyz: [9, 9, 9] }, { id: BALLOON_ID, xyz: [70, 80, 90], extra: [14, 64, 0, 0] }])),
         /* the second map: a trophy cabinet turned a quarter (16 of 64), and a setup point, which only the first map's count */
-        zipped(objectMapBytes([{ id: CABINET_ID, xyz: [500, 400, 500], extra: [16, 0] }, { ...START_ENTRY, xyz: [5, 5, 5] }])),
+        zipped(objectMapBytes([{ id: CABINET_ID, xyz: [500, 400, 500], extra: [16, 0] }, { ...START_ENTRY, xyz: [5, 5, 5] }, { id: BALLOON_ID, xyz: [1, 1, 1], extra: [3, 64, 1, 0] }, { id: BALLOON_ID, xyz: [10, 20, 30], extra: [2, 64, 0, 0] }])),
     ];
     const objectModels = [zipped(objectModelBytes([[0, 0, 0], [0, 0, 10], [10, 0, 0]], [{ tris: [[0, 0, 1, 2]] }])), zipped(objectModelBytes(PAD, [{ tris: PAD_TRIS }]))];
     const count = opts.headerCount ?? C.ASSET_LEVEL_HEADERS_COUNT;
@@ -358,13 +362,14 @@ describe('object maps (track_spawn_objects, spawn_object)', () => {
 
     it('refuses a header index past the table, which spawn_object would read as header 0', () => {
         const far = new Uint8Array(translation);
-        new DataView(far.buffer).setInt16(OTHER_ID * 2, 3);
-        expect(() => headerLookup(far, offsetTable(headerTable), headers)(OTHER_ID)).toThrow(/translates to header 3 of 3/);
+        new DataView(far.buffer).setInt16(OTHER_ID * 2, 4);
+        expect(() => headerLookup(far, offsetTable(headerTable), headers)(OTHER_ID)).toThrow(/translates to header 4 of 4/);
     });
 
     it('refuses an entry too short to be one, a setup point too short for its racer, one past the map, and a negative header index', () => {
         expect(() => setupPoints(objectMapBytes([{ id: OTHER_ID, length: 0, xyz: [0, 0, 0] }]))).toThrow(/is 0 bytes long/);
         expect(() => setupPoints(objectMapBytes([{ id: SETUP_ID, length: 8, xyz: [0, 0, 0] }]))).toThrow(/setup point at 16 is 8 bytes long/);
+        expect(() => readGoldenBalloons(readMapEntries(objectMapBytes([{ id: BALLOON_ID, length: 8, xyz: [0, 0, 0] }])), headerOf)).toThrow(/golden balloon at 16 is 8 bytes long/);
         const cut = objectMapBytes([START_ENTRY]);
         new DataView(cut.buffer).setInt32(0, 40);
         expect(() => setupPoints(cut)).toThrow(/runs past the map/);
@@ -381,6 +386,13 @@ describe('levels from the ROM (level_load, init_track)', () => {
         expect(level.starts).toEqual([
             { racer: 0, entrance: 0, x: 500, y: 20, z: 400 },
             { racer: 0, entrance: 2, x: 7, y: 8, z: 9 },
+        ]);
+    });
+
+    it("keeps both object maps' golden balloons, without the ones Taj leaves", () => {
+        expect(levelReader(syntheticRom())(C.ASSET_LEVEL_ANCIENTLAKE).balloons).toEqual([
+            { id: 2, x: 10, y: 20, z: 30 },
+            { id: 14, x: 70, y: 80, z: 90 },
         ]);
     });
 
@@ -415,6 +427,7 @@ const LEVEL: DkrLevel = {
         { racer: 0, entrance: 2, x: 100, y: 0, z: 900 },
     ],
     objects: [],
+    balloons: [{ id: 6, x: 300, y: 10, z: 200 }],
 };
 
 /* the direction a projected heading points, clockwise from up, as the drawing shows it */
@@ -461,6 +474,14 @@ describe('the Diddy Kong Racing map (map.ts)', () => {
         }
     });
 
+    it("pins Central Area's golden balloons until the save says they're picked up, and no other place's", () => {
+        const balloonsOf = (id: string) => (levelToLocation({ id, name: 'X' }, LEVEL).location.map?.layers[0]?.landmarks ?? []).filter(l => l.id.startsWith('balloon'));
+        expect(balloonsOf('central-area')).toEqual([
+            { id: 'balloon-6', label: 'Golden Balloon', category: 'golden-balloons', world: [300, 10, 200], kind: 'poi', collectedBy: { flag: 'balloon_6' } },
+        ]);
+        expect(balloonsOf('smokey-1')).toEqual([]);
+    });
+
     it('draws ground low to high, walls as lines over it, and leaves ceilings out of the drawing', () => {
         const fills = drawing.layers.filter(l => l.fill);
         expect(fills.map(l => [l.fill, l.paths.length])).toEqual([
@@ -478,7 +499,7 @@ describe('the Diddy Kong Racing map (map.ts)', () => {
     });
 
     it('draws water in its own colour among the floors by height, under ground at the same height', () => {
-        const { drawing: d } = levelToLocation({ id: 'x', name: 'X' }, { surfaces: [flat('water', 200), flat('floor', 0), flat('floor', 200, 300)], objects: [], starts: [] });
+        const { drawing: d } = levelToLocation({ id: 'x', name: 'X' }, { surfaces: [flat('water', 200), flat('floor', 0), flat('floor', 200, 300)], objects: [], starts: [], balloons: [] });
         expect(d.layers.map(l => l.fill)).toEqual([BANDS[0], WATER, BANDS[2]]);
     });
 
@@ -490,14 +511,14 @@ describe('the Diddy Kong Racing map (map.ts)', () => {
         const path = (p: ReturnType<typeof projectionFor>, t: DkrSurface) => `M${t.corners.map(v => svgAt(p, plane(v))).join('L')}Z`;
 
         /* a level with nothing of its own is drawn from its objects alone */
-        const alone = levelToLocation({ id: 'x', name: 'X' }, { surfaces: [], objects: [{ solid, surfaces: [raised] }], starts: [] });
+        const alone = levelToLocation({ id: 'x', name: 'X' }, { surfaces: [], objects: [{ solid, surfaces: [raised] }], starts: [], balloons: [] });
         const p = projectionFor(raised.corners.map(plane));
         expect(alone.drawing.layers).toEqual([{ fill: BANDS[0], paths: [path(p, raised)] }]);
         expect(alone.location.map?.layers[0]?.affine).toEqual(affineOf(p));
 
         /* with the level's ground: the object's raised floor ranks above it, its wall is a line, and the frame takes in both */
         const low = flat('floor', 0);
-        const both = levelToLocation({ id: 'x', name: 'X' }, { surfaces: [low], objects: [{ solid, surfaces: [raised, wall] }], starts: [] });
+        const both = levelToLocation({ id: 'x', name: 'X' }, { surfaces: [low], objects: [{ solid, surfaces: [raised, wall] }], starts: [], balloons: [] });
         const q = projectionFor([...low.corners, ...raised.corners, ...wall.corners].map(plane));
         expect(both.drawing.layers.map(l => [l.fill ?? 'walls', l.paths])).toEqual([
             [BANDS[0], [path(q, low)]],
@@ -509,7 +530,7 @@ describe('the Diddy Kong Racing map (map.ts)', () => {
 
     it('draws a run of one colour as one layer', () => {
         const surfaces = [flat('floor', 0), flat('water', 100), flat('water', 150, 300), flat('floor', 200)];
-        const { drawing: d } = levelToLocation({ id: 'x', name: 'X' }, { surfaces, objects: [], starts: [] });
+        const { drawing: d } = levelToLocation({ id: 'x', name: 'X' }, { surfaces, objects: [], starts: [], balloons: [] });
         expect(d.layers.map(l => [l.fill, l.paths.length])).toEqual([
             [BANDS[0], 1],
             [WATER, 2],
@@ -519,9 +540,9 @@ describe('the Diddy Kong Racing map (map.ts)', () => {
 
     it('refuses more colour runs than a drawing holds, and a level with nothing but ceilings', () => {
         const striped = Array.from({ length: 100 }, (_, i) => flat(i % 2 === 0 ? 'water' : 'floor', i));
-        expect(() => levelToLocation({ id: 'x', name: 'X' }, { surfaces: striped, objects: [], starts: [] })).toThrow(/100 floor layers: more than the drawing holds/);
+        expect(() => levelToLocation({ id: 'x', name: 'X' }, { surfaces: striped, objects: [], starts: [], balloons: [] })).toThrow(/100 floor layers: more than the drawing holds/);
         const ceiling: DkrSurface = { kind: 'ceiling', corners: [VERTICES[0] ?? [0, 0, 0], VERTICES[2] ?? [0, 0, 0], VERTICES[1] ?? [0, 0, 0]] };
-        expect(() => levelToLocation({ id: 'x', name: 'X' }, { surfaces: [ceiling], objects: [], starts: [] })).toThrow(/x: nothing to draw/);
+        expect(() => levelToLocation({ id: 'x', name: 'X' }, { surfaces: [ceiling], objects: [], starts: [], balloons: [] })).toThrow(/x: nothing to draw/);
     });
 });
 
@@ -604,7 +625,39 @@ describe.runIf(ROM_PATH)('a US 1.1 ROM', () => {
         }
         expect(checked).toBeGreaterThan(MAPPED_PLACES.length);
     });
+
+    /* the id table behind the checklist (source.ts) against the object maps, Taj's by their challenge */
+    it("holds the golden balloons the checklist lists in Central Area, each pinned on the drawing", () => {
+        const map = locationOf(built.get('central-area') ?? []);
+        const layer = map.layers[0];
+        if (!layer) throw new Error('no layer');
+        expect(level(C.ASSET_LEVEL_CENTRALAREAHUB).balloons.map(b => b.id)).toEqual(HUB_BALLOONS);
+        const pins = layer.landmarks.filter(l => l.category === PIN_CATEGORIES.balloons);
+        expect(pins.map(p => p.collectedBy)).toEqual(HUB_BALLOONS.map(id => ({ flag: balloonFlag(id) })));
+        for (const { world } of pins) {
+            const p = worldToMapPoint(layer, { x: world[0], y: world[1], z: world[2], headingDeg: 0 });
+            expect([p.u > 0 && p.u < map.viewBox[0], p.v > 0 && p.v < map.viewBox[1]]).toEqual([true, true]);
+        }
+        const rom = readRom(file('dkr', new Uint8Array(fs.readFileSync(ROM_PATH ?? '')))).bytes;
+        expect(tajBalloons(rom)).toEqual(TAJ_CHALLENGES.map((t, i) => [i + 1, t.balloon]));
+        expect(MAPPED_PLACES.filter(p => level(p.mapId).balloons.length > 0).map(p => p.slug).sort()).toEqual(['central-area', 'smokey-1', 'smokey-2']);
+    });
 });
+
+/** Central Area's balloons that wait on a challenge: [challengeID, balloonID], by challenge. */
+function tajBalloons(rom: Uint8Array): number[][] {
+    const table = findAssetTable(rom);
+    const section = (i: number) => assetSection(table, i);
+    const header = tableItem(section(C.ASSET_LEVEL_HEADERS), offsetTable(section(C.ASSET_LEVEL_HEADERS_TABLE)), C.ASSET_LEVEL_CENTRALAREAHUB, 'level header');
+    const mapId = new DataView(header.buffer, header.byteOffset).getInt16(O['struct LevelHeader.collectables']);
+    const packed = tableItem(section(C.ASSET_LEVEL_OBJECT_MAPS), offsetTable(section(C.ASSET_LEVEL_OBJECT_MAPS_TABLE)), mapId, 'object map');
+    const headerOf = headerLookup(section(C.ASSET_LEVEL_OBJECT_TRANSLATION_TABLE), offsetTable(section(C.ASSET_OBJECT_HEADERS_TABLE)), section(C.ASSET_OBJECTS));
+    const B = 'struct LevelObjectEntry_GoldenBalloon';
+    return readMapEntries(unzipAsset(packed, 'object map'))
+        .filter(e => headerOf(e.id).behaviour === C.BHV_GOLDEN_BALLOON && e.view.getInt8(O[`${B}.challengeID`]) > 0)
+        .map(e => [e.view.getInt8(O[`${B}.challengeID`]), e.view.getInt8(O[`${B}.balloonID`])])
+        .sort((a, b) => (a[0] ?? 0) - (b[0] ?? 0));
+}
 
 function locationOf(outputs: readonly AssetOutput[]) {
     const location = outputs.find(o => o.kind === 'location');

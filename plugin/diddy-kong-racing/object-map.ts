@@ -53,6 +53,7 @@ export interface MapEntry {
 
 const E = 'struct LevelObjectEntryCommon';
 const SP = 'struct LevelObjectEntry_SetupPoint';
+const GB = 'struct LevelObjectEntry_GoldenBalloon';
 const H = 'struct ObjectHeader';
 
 /** Every entry of an unpacked object map, in spawn order. */
@@ -90,6 +91,26 @@ export function readSetupPoints(entries: readonly MapEntry[], headerOf: HeaderOf
             if (e.bytes.length < SIZES[SP]) throw new Error(`object map: setup point at ${e.at} is ${e.bytes.length} bytes long`);
             return { racer: e.view.getUint8(O[`${SP}.racerIndex`]), entrance: e.view.getUint8(O[`${SP}.entranceID`]), x: e.x, y: e.y, z: e.z };
         });
+}
+
+/** A golden balloon lying in the level; one Taj leaves for a challenge won isn't there until then. */
+export interface GoldenBalloon {
+    id: number;
+    x: number;
+    y: number;
+    z: number;
+}
+
+/** The level's golden balloons, by balloonID, without Taj's (a challengeID, obj_init_goldenballoon). */
+export function readGoldenBalloons(entries: readonly MapEntry[], headerOf: HeaderOf): GoldenBalloon[] {
+    return entries
+        .filter(e => headerOf(e.id).behaviour === C.BHV_GOLDEN_BALLOON)
+        .flatMap(e => {
+            if (e.bytes.length < SIZES[GB]) throw new Error(`object map: golden balloon at ${e.at} is ${e.bytes.length} bytes long`);
+            if (e.view.getInt8(O[`${GB}.challengeID`]) !== 0) return [];
+            return [{ id: e.view.getInt8(O[`${GB}.balloonID`]), x: e.x, y: e.y, z: e.z }];
+        })
+        .sort((a, b) => a.id - b.id);
 }
 
 function readHeader(header: DataView, index: number): DkrObjectHeader {
