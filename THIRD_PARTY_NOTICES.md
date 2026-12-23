@@ -336,6 +336,11 @@ aren't used. No notice is required; this one records where the code came from. D
   `kongItemEnemyUpdate`, `spawnFlagConditionMet`, the bonus barrels of `80150_barrels.c`).
 - `plugin/donkey-kong-64/exits.ts`: the loading zones, the triggers whose hook is
   `actorCutsceneDispatchEvents`' map transitions.
+- `plugin/donkey-kong-64/collectible-places.ts` (no code, only ids): which map holds each golden
+  banana, Kasplat, fairy and crown pad's save flag.
+- `plugin/donkey-kong-64/checklists.ts`: a row for each of those flags.
+- `plugin/donkey-kong-64/moves.ts`: the levels and bits the shops write (`menuApplyPurchase`,
+  `src/menu/1AF0_shop.c`) in `KongInventory` (`include/actor.h`).
 - `plugin/donkey-kong-64/save.ts`: the per-level grids of `flagGridIndex` and the model bits of
   `eepromReadBitfield`.
 

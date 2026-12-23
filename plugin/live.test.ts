@@ -26,18 +26,6 @@ const stillClock = (): number => 0;
  */
 const BUILD_AND_SANDBOX_TIMEOUT_MS = 120_000;
 
-const DK64_LEVELS = [
-    'jungle-japes',
-    'angry-aztec',
-    'frantic-factory',
-    'gloomy-galleon',
-    'fungi-forest',
-    'crystal-caves',
-    'creepy-castle',
-    'dk-isles',
-];
-const DK64_KONGS = ['dk', 'diddy', 'lanky', 'tiny', 'chunky'];
-
 /* design rule 12's counts that open nothing yet, by pack (the live test below) */
 const OPEN_PROGRESS_COUNTS = {
     'star-fox-64': ['runMedals'],
@@ -57,14 +45,6 @@ const OPEN_PROGRESS_COUNTS = {
     'super-mario-64': ['stars'],
     'diddy-kong-racing': ['balloons', 'worldBalloons', 'ttAmulet', 'wizpigAmulet'],
     'conkers-bad-fur-day': ['chaptersReached', 'scenesReached'],
-    'donkey-kong-64': [
-        'keys',
-        'crowns',
-        'medals',
-        'fairies',
-        'blueprints',
-        ...DK64_LEVELS.flatMap(l => [`gb-${l}`, ...DK64_KONGS.map(k => `gb-${l}-${k}`)]),
-    ],
     'bomberman-hero': ['stagesCleared', 'clearPoints'],
     'doom-64': ['kills', 'items', 'secrets'],
     'space-station-silicon-valley': ['levelsOpen', 'levelsDone', 'cellsSaved', 'powerCells'],

@@ -1,9 +1,11 @@
 import { n64Theme } from '../n64-theme.js';
 import type { GamePack } from '@gameslate/sdk';
 import { CONSTANTS as C } from './addresses.js';
+import { DK64_CHECKLISTS } from './checklists.js';
 import { LEVEL_CHIPS, LEVEL_COUNTERS, LEVEL_LAYOUTS, LEVEL_MISSIONS, LEVEL_REFERENCE } from './levels.js';
 import { DK64_MANUAL } from './manual.js';
 import { getWorld, ID_ONLY_PLACES, PLACES, WORLDS } from './maps.js';
+import { MOVE_ITEMS } from './moves.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { FILE_FLAG_SET, KONGS, SAVE_ITEMS, SAVE_TOTALS } from './save.js';
 import { GAME_ID } from './source.js';
@@ -59,7 +61,7 @@ const ITEMS = SAVE_ITEMS.map(({ flag: _flag, ...item }) => {
     const icon = findItemIcon(item);
     return icon ? { ...item, icon } : item;
 });
-const idsIn = (category: string) => ITEMS.filter(i => i.category === category).map(i => i.id);
+const idsIn = (category: string) => [...ITEMS, ...MOVE_ITEMS].filter(i => i.category === category).map(i => i.id);
 
 export function placeName(locationId: string): string {
     const name = PLACES[locationId];
@@ -91,7 +93,7 @@ export const dk64Pack: GamePack = {
     /* raw game units, as every N64 pack: no map scales them yet */
     world: { unitsPerMeter: 1 },
     catalogue: {
-        items: ITEMS,
+        items: [...ITEMS, ...MOVE_ITEMS],
         counters: [
             { id: 'kong', label: 'Kong', display: KONG_NAMES },
             { id: 'world', label: 'World', display: Object.fromEntries(WORLDS.map(w => [String(w.index), w.name])) },
@@ -120,6 +122,9 @@ export const dk64Pack: GamePack = {
             { kind: 'counters', id: 'progress', title: 'Progress', counters: ['goldenBananas', 'keys', 'crowns', 'medals', 'fairies', 'blueprints'] },
             { kind: 'slotGrid', id: 'keys', title: 'Boss keys', columns: 4, slots: idsIn('keys') },
             { kind: 'slotGrid', id: 'kongs', title: 'Kongs freed and coins', columns: 3, slots: [...idsIn('kongs'), ...idsIn('coins')] },
+            /* five columns: a kong a column; the potions in the order Cranky sells them, then the shooter and the instrument */
+            { kind: 'slotGrid', id: 'moves', title: 'Moves bought', columns: KONGS.length, slots: idsIn('moves') },
+            { kind: 'slotGrid', id: 'upgrades', title: 'Upgrades for every kong', columns: 5, slots: idsIn('upgrades') },
             ...LEVEL_LAYOUTS,
             /* five columns: a row a level, a kong a column */
             { kind: 'slotGrid', id: 'blueprints', title: 'Blueprints held', columns: KONGS.length, slots: idsIn('blueprints') },
@@ -127,7 +132,7 @@ export const dk64Pack: GamePack = {
             { kind: 'slotGrid', id: 'medals', title: 'Banana medals', columns: KONGS.length, slots: idsIn('medals') },
         ],
         missions: LEVEL_MISSIONS,
-        collectibles: [],
+        collectibles: DK64_CHECKLISTS,
         /* the pack's own Levels list, then the manual (manual.ts) */
         reference: [LEVEL_REFERENCE, ...DK64_MANUAL],
         chips: [

@@ -86,8 +86,15 @@ const placeOf = (level: string) => {
 export function held(itemId: string): Condition {
     const item = SAVE_ITEMS.find(i => i.id === itemId);
     if (!item) throw new Error(`DK64 has no save item ${itemId}`);
-    return { bit: { set: FILE_FLAG_SET, ...fileFlagBit(item.flag) } };
+    return heldFlag(item.flag);
 }
+/** A file flag set. */
+export function heldFlag(flag: number): Condition {
+    return { bit: { set: FILE_FLAG_SET, ...fileFlagBit(flag) } };
+}
+
+/** The checklist of a level's golden bananas (checklists.ts), which its count and each kong's open. */
+export const goldenChecklist = (level: string) => `golden-${level}`;
 
 const firstName = (kong: (typeof KONGS)[number]) => kong.name.split(' ')[0] ?? kong.name;
 
@@ -95,7 +102,7 @@ const firstName = (kong: (typeof KONGS)[number]) => kong.name.split(' ')[0] ?? k
 export const LEVEL_COUNTERS = [
     ...BANANA_LEVELS.flatMap(level => [
         { id: `gb-${level.id}`, label: `${level.name}: golden bananas`, max: goldenTotal(level.id) },
-        ...KONGS.map(kong => ({ id: `gb-${level.id}-${kong.id}`, label: `${level.name}: ${firstName(kong)}'s golden bananas`, max: goldenFor(level.id, kong.id) })),
+        ...KONGS.map(kong => ({ id: `gb-${level.id}-${kong.id}`, label: `${level.name}: ${firstName(kong)}'s golden bananas`, max: goldenFor(level.id, kong.id), opens: { checklist: goldenChecklist(level.id) } })),
     ]),
     /* no max: the pause menu shows no total for them, and the medal threshold is a gameplay value (data-licensing.md) */
     ...LEVELS.flatMap(level => [

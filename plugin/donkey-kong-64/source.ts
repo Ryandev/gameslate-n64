@@ -3,6 +3,7 @@ import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { dk64Actors, readActorSlots, type Dk64ActorSlot } from './actors.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { getMap, getWorld, ID_ONLY_PLACES, LOBBY_MAPS, TEST_MAP, WORLD_ISLES, type DkWorld } from './maps.js';
+import { boughtItems, type Dk64Bought } from './moves.js';
 import { FILE_FLAG_SET, fileFlags, fileSlot, levelCounters, saveProgress, SLOT_BUFFER_BYTES, type Dk64SaveRaw, type KongCounts } from './save.js';
 
 /*
@@ -83,6 +84,8 @@ export interface Dk64Inventory extends KongCounts {
     cameraFilm: number;
     /** each character's coins, PlayerInventory.kong[0..7].coins */
     coins: readonly number[];
+    /** what each kong has bought (moves.ts) */
+    bought: Dk64Bought;
 }
 
 const KONG_COUNTERS: Readonly<Record<number, true>> = {
@@ -197,7 +200,7 @@ export function dk64State(raw: Dk64Raw, asOf: number): GameState | null {
                 : null,
         ...(playing && raw.actors ? dk64Actors(raw.actors) : {}),
         /* the file's items, in a file only: left out off one (not tracked) */
-        ...(progress ? { inventory: progress.items } : {}),
+        ...(progress ? { inventory: [...progress.items, ...boughtItems(raw.inventory.bought)] } : {}),
         objectives: {},
         flags: {},
         ...(slot ? { flagSets: { [FILE_FLAG_SET]: Array.from(slot.data) } } : {}),
@@ -224,6 +227,8 @@ function readInventory(inv: Bytes): Dk64Inventory {
     const row = (k: number) => O['PlayerInventory.kong'] + k * SIZES.KongInventory;
     const perWorld = (field: 'KongInventory.goldenBananas' | 'KongInventory.coloredBananas' | 'KongInventory.bananasDelivered') =>
         Array.from({ length: BANANA_KONGS }, (_, k) => Array.from({ length: BANANA_WORLDS }, (_, w) => inv.readUInt16BE(row(k) + O[field] + w * 2)));
+    const perKong = (field: 'KongInventory.moveLevel' | 'KongInventory.weaponFlags' | 'KongInventory.instrumentFlags') =>
+        Array.from({ length: BANANA_KONGS }, (_, k) => inv.readUInt8(row(k) + O[field]));
     return {
         health: inv.readInt8(O['PlayerInventory.health']),
         melons: inv.readUInt8(O['PlayerInventory.melons']),
@@ -232,6 +237,13 @@ function readInventory(inv: Bytes): Dk64Inventory {
         abilityEnergy: inv.readUInt16BE(O['PlayerInventory.abilityEnergy']),
         cameraFilm: inv.readUInt16BE(O['PlayerInventory.cameraFilm']),
         coins: Array.from({ length: C.CHARACTER_ENGUARDE + 1 }, (_, k) => inv.readUInt16BE(row(k) + O['KongInventory.coins'])),
+        bought: {
+            moveLevel: perKong('KongInventory.moveLevel'),
+            weaponFlags: perKong('KongInventory.weaponFlags'),
+            instrumentFlags: perKong('KongInventory.instrumentFlags'),
+            slamLevel: inv.readUInt8(row(0) + O['KongInventory.slamLevel']),
+            ammoBeltLevel: inv.readUInt8(row(0) + O['KongInventory.ammoBeltLevel']),
+        },
         goldenBananas: perWorld('KongInventory.goldenBananas'),
         coloredBananas: perWorld('KongInventory.coloredBananas'),
         bananasDelivered: perWorld('KongInventory.bananasDelivered'),

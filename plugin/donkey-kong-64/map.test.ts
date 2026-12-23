@@ -7,14 +7,15 @@ import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.j
 import { assetReader, gunzipAsset, US_ASSETS, type AssetSegment } from './asset-table.js';
 import { DK64_US, dk64ExtractorIndexedBy, HUD_ICON_ASSET, MAPPED_MAPS } from './assets.js';
 import { floorKind, readFloors, readMapHeader, readSpawnPoints, readWalls, readWaterSurfaces, triangleOffsets, type Surface, type Vec3 } from './collision.js';
+import { MAP_HOLDINGS, type GoldenHow } from './collectible-places.js';
 import { collectibleWorld } from './collectibles.js';
 import { readGlobalData, readGlobalTables, type GlobalTables } from './global-data.js';
 import { BOSS_KONGS, goldenFor, goldenTotal } from './levels.js';
 import { mapReader, readMapIndex, type DkMapData, type MapIndex } from './map-reader.js';
 import { mapToLocation } from './map.js';
-import { ID_SLUG, LOBBY_MAPS, MAP_COUNT, MAPS } from './maps.js';
+import { getWorld, ID_SLUG, LOBBY_MAPS, MAP_COUNT, MAPS } from './maps.js';
 import { isObjectFloor, objectFloors, placer, readModelCollision, readPlacements, type ModelCollision, type Placement } from './objects.js';
-import { CROWN_FLAGS, KEY_FLAGS } from './save.js';
+import { BANANA_LEVELS, CROWN_FLAGS, KEY_FLAGS, KONGS, MEDAL_LEVELS } from './save.js';
 import { validOutput } from '../valid-output.js';
 
 /* ---------- hand-made bytes ---------- */
@@ -1281,6 +1282,32 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         if (!tables) throw new Error('no tables');
         expect([...new Set(tables.lobbies)].sort((a, b) => a - b)).toEqual([...LOBBY_MAPS].sort((a, b) => a - b));
         expect(bossDoorKongs).toEqual(BOSS_KONGS);
+    });
+
+    /* the checklists' Where lines (collectible-places.ts) name the map each pin is on, no more and no fewer */
+    it('places every golden banana, Kasplat, fairy and crown pad where its checklist row says', () => {
+        if (!tables) throw new Error('no tables');
+        const world = tables;
+        const HOW: Readonly<Record<GoldenHow, RegExp>> = { barrel: /bonus barrel/, minecart: /minecart ride/, race: /^.*Win this race/, boulder: /boulder/, bird: /bird/, cutscene: /cutscene/ };
+        const kongIn = (label: string) => KONGS.find(k => label.includes(`(${k.name})`))?.id ?? (label.includes('(any kong)') ? 'any' : label);
+        const howIn = (context: string) => (Object.keys(HOW) as GoldenHow[]).find(h => HOW[h].test(context));
+        const pinned = [...index.pins].flatMap(([map, pins]) => pins.filter(p => /^(gb|bp|fairy|crown)-/.test(p.id)).map(p => {
+            const level = getWorld(collectibleWorld(world, map)).name;
+            return p.id.startsWith('gb-') ? [map, level, p.id, kongIn(p.label), howIn(p.context ?? '')] : [map, level, p.id];
+        }));
+        const levelName = (id: string) => [...BANANA_LEVELS, ...MEDAL_LEVELS].find(l => l.id === id)?.name;
+        const listed = [...MAP_HOLDINGS].flatMap(([map, h]) => {
+            const of = (prefix: string, flags: readonly number[] = []) => flags.map(f => [map, levelName(h.level), `${prefix}-${f.toString(16)}`]);
+            return [
+                ...(h.golden ?? []).map(([f, kong, how]) => [map, levelName(h.level), `gb-${f.toString(16)}`, kong, how]),
+                ...of('bp', h.kasplats),
+                ...of('fairy', h.fairies),
+                ...of('crown', h.crown === undefined ? [] : [h.crown]),
+            ];
+        });
+        const sorted = (rows: ReadonlyArray<ReadonlyArray<string | number | undefined>>) => rows.map(r => r.join(' ')).sort();
+        expect(pinned.length).toBeGreaterThan(200);
+        expect(sorted(listed)).toEqual(sorted(pinned));
     });
 
     it('names the exits the loading zones lead to, by where they lead', () => {

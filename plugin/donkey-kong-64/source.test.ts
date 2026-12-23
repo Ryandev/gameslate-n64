@@ -75,6 +75,7 @@ const RAW: Dk64Raw = {
         goldenBananas: bananas,
         coloredBananas: perKongWorld(),
         bananasDelivered: perKongWorld(),
+        bought: { moveLevel: [0, 0, 0, 0, 0], weaponFlags: [0, 0, 0, 0, 0], instrumentFlags: [0, 0, 0, 0, 0], slamLevel: 0, ammoBeltLevel: 0 },
     },
     player: { x: 1200, y: 286, z: -450, yaw: 1024 },
     save: SAVE,
@@ -303,6 +304,13 @@ describe('Donkey Kong 64', () => {
         c.write(chunky + O['KongInventory.goldenBananas'] + 6 * 2, 2, 4);
         c.write(chunky + O['KongInventory.coloredBananas'] + 6 * 2, 2, 30);
         c.write(chunky + O['KongInventory.bananasDelivered'] + 6 * 2, 2, 12);
+        /* what's bought: a kong's own bytes from their row, the shared levels from Donkey Kong's */
+        const kongRow = (k: number) => inv + O['PlayerInventory.kong'] + k * SIZES.KongInventory;
+        c.write(chunky + O['KongInventory.moveLevel'], 1, 1);
+        c.write(kongRow(C.CHARACTER_LANKY) + O['KongInventory.weaponFlags'], 1, 1);
+        c.write(kongRow(C.CHARACTER_TINY) + O['KongInventory.instrumentFlags'], 1, 1);
+        c.write(kongRow(C.CHARACTER_DONKEY) + O['KongInventory.slamLevel'], 1, 2);
+        c.write(kongRow(C.CHARACTER_DONKEY) + O['KongInventory.ammoBeltLevel'], 1, 1);
         /* another kong's and another world's, which the castle's counts leave out */
         c.write(inv + O['PlayerInventory.kong'] + C.CHARACTER_DIDDY * SIZES.KongInventory + O['KongInventory.coloredBananas'] + 6 * 2, 2, 5);
         c.write(chunky + O['KongInventory.coloredBananas'] + 5 * 2, 2, 9);
@@ -339,7 +347,7 @@ describe('Donkey Kong 64', () => {
                 'cb-creepy-castle': 47,
                 'cb-crystal-caves-chunky': 9,
             },
-            inventory: ['key-8'],
+            inventory: ['key-8', 'potion-1-chunky', 'shooter-lanky', 'instrument-tiny', 'slam-1', 'slam-2', 'ammo-belt-1'],
             enemies: [],
             npcs: [],
         });

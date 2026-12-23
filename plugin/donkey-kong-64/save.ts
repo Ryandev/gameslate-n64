@@ -61,7 +61,8 @@ export const BLUEPRINT_FLAG_BASE = 0x1d5;
 const BLUEPRINT_TURNED_BASE = 0x1fd;
 const MEDAL_FLAG_BASE = 0x225;
 const GRID_ROWS = 8;
-const gridFlag = (base: number, row: number, kong: number) => base + row * KONGS.length + kong;
+/** A per-level grid's flag (flagGridIndex). */
+export const gridFlag = (base: number, row: number, kong: number) => base + row * KONGS.length + kong;
 
 /** A level's slug and name, by world (WORLDS' names). */
 const worldLevel = (world: number) => {

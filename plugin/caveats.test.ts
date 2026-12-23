@@ -45,6 +45,10 @@ const EXPECTED: Record<string, ReadonlyArray<readonly [topic: RegExp, untested: 
         [/^\*\*Options/, true],
         [/^\*\*Reference: Stages/, true],
     ],
+    'donkey-kong-64': [
+        [/^\*\*Moves bought and Upgrades for every kong/, true],
+        [/^\*\*What the checklists tick/, true],
+    ],
     'bomberman-hero': [
         [/^\*\*Checked against a TAS replay only/, false],
         [/^\*\*Gold bombs/, true],
