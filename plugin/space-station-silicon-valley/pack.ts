@@ -3,6 +3,7 @@ import type { GamePack, GameState } from '@gameslate/sdk';
 import { cellsSet, OPEN_SET, PROGRESS_SET, tasksSet } from './flag-sets.js';
 import { LEVELS, PLACES } from './levels.js';
 import { CELL_LEVELS, CELLS_PER_LEVEL, MISSIONS } from './missions.js';
+import { SSV_MANUAL } from './manual.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { ENERGY_MAX, GAME_ID } from './source.js';
 
@@ -69,6 +70,7 @@ export const ssvPack: GamePack = {
                 title: 'Levels',
                 entries: [{ id: 'names', title: 'Levels in order', notes: [...LEVELS.values()] }],
             },
+            ...SSV_MANUAL,
         ],
         chips: [
             {

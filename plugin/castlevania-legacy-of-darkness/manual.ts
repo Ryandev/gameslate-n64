@@ -1,5 +1,6 @@
-import type { Condition, ReferenceEntry, ReferenceSection } from '@gameslate/sdk';
-import { CVLOD_BACKSTORY, CVLOD_HOW_TO_PLAY, CVLOD_LATER_PEOPLE, CVLOD_PEOPLE, type CvlodManualText } from './manual-text.js';
+import { manualEntry } from '../manual-entry.js';
+import type { Condition, ReferenceSection } from '@gameslate/sdk';
+import { CVLOD_BACKSTORY, CVLOD_HOW_TO_PLAY, CVLOD_LATER_PEOPLE, CVLOD_PEOPLE } from './manual-text.js';
 
 /*
  * The Ref page read like a game's manual (the maintainer, 2026-12-21: "think of [the Ref page] a
@@ -30,33 +31,21 @@ export function playingAs(person: keyof typeof CVLOD_LATER_PEOPLE): Condition {
 /* in the order the game opens them: Henry's quest first, then Reinhardt's and Carrie's */
 const LATER_ORDER: ReadonlyArray<keyof typeof CVLOD_LATER_PEOPLE> = ['henry', 'reinhardt', 'carrie'];
 
-function entryOf(prefix: string, t: CvlodManualText, revealWhen?: Condition): ReferenceEntry {
-    return {
-        id: `${prefix}_${t.id}`,
-        title: t.title,
-        summary: t.summary,
-        ...(t.where !== undefined ? { where: t.where } : {}),
-        ...(t.rows ? { rows: t.rows.map(r => ({ ...r })) } : {}),
-        ...(t.notes ? { notes: [...t.notes] } : {}),
-        ...(revealWhen ? { revealWhen } : {}),
-    };
-}
-
 /** The manual's sections, in the order a manual reads. */
 export function manualSections(): ReferenceSection[] {
     return [
-        { id: 'backstory', title: 'Backstory', entries: CVLOD_BACKSTORY.map(t => entryOf('backstory', t)) },
+        { id: 'backstory', title: 'Backstory', entries: CVLOD_BACKSTORY.map(t => manualEntry('backstory', t)) },
         {
             id: PEOPLE_SECTION_ID,
             title: 'People',
             intro: 'Who Cornell knows, and who he will deal with. More are told once you play their quest.',
-            entries: [...CVLOD_PEOPLE.map(t => entryOf('person', t)), ...LATER_ORDER.map(p => entryOf('person', CVLOD_LATER_PEOPLE[p], playingAs(p)))],
+            entries: [...CVLOD_PEOPLE.map(t => manualEntry('person', t)), ...LATER_ORDER.map(p => manualEntry('person', CVLOD_LATER_PEOPLE[p], playingAs(p)))],
         },
         {
             id: 'how_to_play',
             title: 'How to Play',
             intro: 'The buttons, harm and healing, jewels and sub-weapons, the clock, Renon and saving.',
-            entries: CVLOD_HOW_TO_PLAY.map(t => entryOf('how', t)),
+            entries: CVLOD_HOW_TO_PLAY.map(t => manualEntry('how', t)),
         },
     ];
 }

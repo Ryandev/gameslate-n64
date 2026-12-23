@@ -6,14 +6,9 @@
  * Nothing here tells how a festival, a rival or the father's visit turns out.
  */
 
-export interface Hm64ManualText {
-    readonly id: string;
-    readonly title: string;
-    readonly summary: string;
-    readonly where?: string;
-    readonly notes?: readonly string[];
-    readonly rows?: ReadonlyArray<{ readonly label: string; readonly detail: string }>;
-}
+import type { ManualText } from '../manual-entry.js';
+
+export type Hm64ManualText = ManualText;
 
 export const HM64_BACKSTORY: readonly Hm64ManualText[] = [
     {

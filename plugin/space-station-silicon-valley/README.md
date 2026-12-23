@@ -41,7 +41,7 @@ panels:
     main: true
     side: true
     collectibles: false
-  reference: [levels]
+  reference: [levels, backstory, story_so_far, people, how_to_play]
   timelines: false
   ai:
     stateFacts: true
@@ -82,7 +82,7 @@ as you take them) and its teleporters on it.
 - **Power cells this visit**: `gGameState.powercells`, the cells taken since the level was entered (of 15; `func_802FCA08` counts each one and `init_level` clears it), while a level that has cells is running. A hacked count past 15 or below 0, and a task bit past the level's brief, are sent as the game holds them.
 - **The save** (`gPlayerEeprom.level`, one `Progress` byte per level): levels completed (bit 0x02, set as Evo leaves by the exit teleporter, of 31) and the cells kept (the high nibble, the best visit, summed over the 26 levels that have cells as `get_player_progress` sums them for the suits, of 390). The replay's bytes rose as it left each level: Snow Joke 0x12, Swamp Of Eternal Stench 0x12, Jungle Jumps 0x22, Whirlwind Tour 0x12, matching the cells it took.
 - **Missions** (`missions.ts`): one per level, titled by its name, shown once the level is open and done once the save marks it completed; the bonus levels are side missions. Steps: the mission brief's tasks as Objective 1, 2…, each ticked by its bit of `gTasksCompleted` (the script's `ST_SET_TASKS_COMPLETED`; bit i is task i) while the level runs; then, on the 26 cell levels, the Souvenir (bit 0x01) and All 15 power cells (the nibble full). The task counts (61 in all) are the brief's lines in the US ROM's English text, those opening with two 307 glyphs: `map.test.ts` recounts them from `SSSV_ROM`. The words stay in the game.
-- **Reference**: the levels in order.
+- **Reference**: the levels in order, then the Ref read like the game's manual (`manual.ts`, SSVREF-01 to SSVREF-05): Backstory; The Story So Far, a start part, then a part per region (Euro Eden, Arctic Kingdom, Jungle Safari, Desert Adventure) once the save marks every zone of it completed (the completed bits above, each region's part standing alone as the regions overlap), and one for the four together once all thirty zones before the parade are; the parade's own bit opens nothing, as that is the ending; People and Creatures, Evo and Dan and Euro Eden's animals from the start and each later region's once its first zone is open (the open bytes); How to Play. Gated entries read unknown on the intro and bank select, where the save isn't read.
 - **AI**: the level, score, levels open and completed, the cells kept, the cells this visit and the energy as facts; an "Energy critical" chip at 20 or less (the game's own `criticalHealthThreshold`, 0x14 for every species, below which an animal goes `MOVEMENT_MODE_CRITICAL`); a chip asking for the level's objectives and the animal it needs.
 
 ## Limitations
@@ -95,7 +95,9 @@ as you take them) and its teleporters on it.
 - **Not shown:** friend or foe: every other animal is an npc dot. The decomp has no field that says which animals attack Evo: behaviour sits in each species' code and the level scripts, so a flag would be a guess.
 - **Not shown:** the bank select screen's species count: `get_player_progress` tests `speciesSeen` bits in an odd pattern (`1 << (i % 7)` within byte `i >> 3`) that no screen here has checked, so it's left out.
 - **Not shown:** Levels open and Levels completed (of 31), Power cells kept (of 390) and Power cells this visit (of 15) on Items open no checklist of what's left (design rule 12): the pack has no checklist for them yet (`plugin/live.test.ts` names them; the list only shrinks).
+- **Not shown:** which suit piece Evo has: the save's `evoPartsCollected` isn't read, so the Ref tells the pieces only once all thirty zones before the parade are completed (each region's last zone gives one, `func_8039BBB8_7AD268`). Reading it would let a piece be told as it comes back.
 - **Can be wrong:** a script cell spawned into a taken cell's slot with the same start fingerprint (1 in 255) would show that cell as still out.
+- **Can be wrong:** the Ref's story parts open on the completed bits and its later animals on the open bytes, both checked on the TAS replay only, not live; each story part waits for every zone of its region, so a misread bit can only hold a part back.
 - **Can be wrong:** the Souvenir step reads the `Progress` byte's low bit (the decomp's trophy field), and Big Celebration Parade's completed bit: no snapshot checked either against a screen.
 - **Can be wrong:** Zone Select reads as play in the level picked, and before one is picked as the level before.
 - **Can be wrong:** at boot, before the intro sets its level byte (frame 455), the app may read bank select: no snapshot shows those frames.
