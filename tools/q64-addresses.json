@@ -60,6 +60,7 @@
     "MapData.map_ram_ptr",
     "MapData.submap_data",
     "MapData.unk2C",
+    "MapData.unk38",
     "MapData.num_submaps",
     "unkSubmapData.unk4",
     "unkSubmapData.unk8"

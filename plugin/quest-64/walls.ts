@@ -1,5 +1,6 @@
 import { OFFSETS as O, SIZES } from './addresses.js';
 import type { Rom } from '../rom.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * Quest 64's collision walls, read from the player's ROM the way the game loads them.
@@ -26,7 +27,7 @@ const MAIN_ROM = 0x1050;
 export const MAP_TABLE_VRAM = 0x80054f10;
 /* func_8000BD10's `lui t7, 0x8005` and `addiu t7, t7, 0x4F10`: a ROM where they aren't the
  * table's address isn't the build these offsets came from */
-const TABLE_LOADS = [
+const TABLE_LOADS: readonly TableLoad[] = [
     { vram: 0x8000bd48, word: 0x3c0f8005 },
     { vram: 0x8000bd58, word: 0x25ef4f10 },
 ];
@@ -39,6 +40,12 @@ const DOOR_DEST_MAP = 30;
 const DOOR_DEST_SUBMAP = 32;
 /* a sanity bound on counts read from the ROM: the largest real map has 446 polylines */
 const MAX_COUNT = 4096;
+
+/** An instruction that loads a table's address: another word there is another build. */
+export interface TableLoad {
+    vram: number;
+    word: number;
+}
 
 export type Point = [number, number];
 
@@ -55,10 +62,11 @@ export interface Submap {
     doors: Door[];
 }
 
-const romOf = (vram: number) => vram - MAIN_VRAM + MAIN_ROM;
+/** The ROM offset of an address in the main segment. */
+export const romOf = (vram: number) => vram - MAIN_VRAM + MAIN_ROM;
 
 /** One map's file as the game loads it: pointers into it are RAM addresses from its load address. */
-class MapFile {
+export class MapFile {
     constructor(
         private readonly view: DataView,
         private readonly start: number,
@@ -76,13 +84,14 @@ class MapFile {
         return this.start + off;
     }
 
+    u8 = (ptr: number) => this.view.getUint8(this.at(ptr, 1));
     u16 = (ptr: number) => this.view.getUint16(this.at(ptr, 2));
     s32 = (ptr: number) => this.view.getInt32(this.at(ptr, 4));
     u32 = (ptr: number) => this.view.getUint32(this.at(ptr, 4));
     f32 = (ptr: number) => this.view.getFloat32(this.at(ptr, 4));
 }
 
-function count(n: number, what: string): number {
+export function count(n: number, what: string): number {
     if (!Number.isInteger(n) || n < 0 || n > MAX_COUNT) throw new Error(`${what}: count ${n} isn't a count`);
     return n;
 }
@@ -117,20 +126,32 @@ function readDoors(f: MapFile, submapData: number, what: string): Door[] {
     });
 }
 
-/** Every submap of a map: its walls and its doors, in world x/z. */
-export function readMapSubmaps(rom: Rom, map: number, name: string): Submap[] {
-    for (const { vram, word } of TABLE_LOADS) {
-        if (rom.view.getUint32(romOf(vram)) !== word) throw new Error(`this ROM's map table isn't at 0x${MAP_TABLE_VRAM.toString(16)}`);
-    }
+/** Refuses a ROM whose code doesn't load the table from the address read here. */
+export function needTable(rom: Rom, loads: readonly TableLoad[], what: string, vram: number): void {
+    const same = loads.every(l => rom.view.getUint32(romOf(l.vram)) === l.word);
+    guard(same, () => `this ROM's ${what} isn't at 0x${vram.toString(16)}`);
+}
+
+/** A map's row of the map table (its ROM offset), its file and how many submaps it has. */
+export function openMap(rom: Rom, map: number, name: string): { entry: number; file: MapFile; submapCount: number } {
+    needTable(rom, TABLE_LOADS, 'map table', MAP_TABLE_VRAM);
     const entry = romOf(MAP_TABLE_VRAM) + map * SIZES.MapData;
     const start = rom.view.getUint32(entry + O['MapData.rom_start']);
     const end = rom.view.getUint32(entry + O['MapData.rom_end']);
     const load = rom.view.getUint32(entry + O['MapData.map_ram_ptr']);
     if (!(start < end && end <= rom.bytes.length)) throw new Error(`${name}: its file (0x${start.toString(16)}..0x${end.toString(16)}) isn't in the ROM`);
-    const f = new MapFile(rom.view, start, end, load, name);
+    return {
+        entry,
+        file: new MapFile(rom.view, start, end, load, name),
+        submapCount: count(rom.view.getInt32(entry + O['MapData.num_submaps']), `${name} submaps`),
+    };
+}
+
+/** Every submap of a map: its walls and its doors, in world x/z. */
+export function readMapSubmaps(rom: Rom, map: number, name: string): Submap[] {
+    const { entry, file: f, submapCount: n } = openMap(rom, map, name);
     const walls = rom.view.getUint32(entry + O['MapData.unk2C']);
     const submaps = rom.view.getUint32(entry + O['MapData.submap_data']);
-    const n = count(rom.view.getInt32(entry + O['MapData.num_submaps']), `${name} submaps`);
     if (n === 0 || walls === 0) throw new Error(`${name}: no submaps or no walls`);
     return Array.from({ length: n }, (_, s) => ({
         walls: readWalls(f, walls + s * WALLS_ENTRY_BYTES, `${name} submap ${s}`),

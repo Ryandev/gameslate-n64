@@ -30,6 +30,8 @@ const RAW: Q64Raw = {
     npcs: [],
     enemies: [],
     bossesBeaten: 0,
+    chests: Array.from({ length: 32 }, () => 0),
+    spirits: Array.from({ length: 16 }, () => 0),
     /* func_80021170 fills gInventory with 0xFF for a new game */
     pouch: Array<number>(C.INVENTORY_BYTES).fill(EMPTY_SLOT),
 };

@@ -4,6 +4,7 @@ import { bossFlag, bossTitle, Q64_BOSSES } from './bosses.js';
 import { getItemLabel, heldCounter, Q64_ITEMS } from './items.js';
 import { Q64_MANUAL } from './manual.js';
 import { Q64_MAPS } from './maps.js';
+import { PIN_CATEGORIES } from './pin-categories.js';
 import { GAME_ID } from './source.js';
 
 /*
@@ -82,6 +83,12 @@ export const q64Pack: GamePack = {
             },
         ],
         pinRules: [],
+        pinCategories: [
+            { id: PIN_CATEGORIES.spirits, label: 'Spirits', shownByDefault: true, icon: 'powerup', doneWord: 'Collected' },
+            { id: PIN_CATEGORIES.chests, label: 'Chests', shownByDefault: true, icon: 'item', doneWord: 'Opened' },
+            { id: PIN_CATEGORIES.inns, label: 'Places to rest and save', shownByDefault: true, icon: 'start' },
+            { id: PIN_CATEGORIES.givers, label: 'People with gifts', shownByDefault: true, icon: 'npc' },
+        ],
         variants: [],
     },
     describeState: state => {

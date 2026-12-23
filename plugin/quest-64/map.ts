@@ -1,5 +1,8 @@
 import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import { chestFlag, spiritFlag } from './found.js';
 import { Q64_MAPS } from './maps.js';
+import { PIN_CATEGORIES } from './pin-categories.js';
+import { NO_THINGS, type Spot, type SubmapThings } from './things.js';
 import type { Point, Submap } from './walls.js';
 import { append, extent } from '@gameslate/sdk';
 
@@ -185,6 +188,31 @@ function doorPins(map: number, currentSubmap: number, submap: Submap): MapLandma
     );
 }
 
+const at0 = (p: Spot): [number, number, number] => [p.x, 0, p.z];
+
+/** What the submap holds, a spirit or chest ticked by its own bit. None names what a chest or a person gives. */
+const thingPins = (things: SubmapThings): MapLandmark[] => [
+    ...things.spirits.map(
+        (s): MapLandmark => ({ id: `spirit-${s.number}`, label: 'Spirit', category: PIN_CATEGORIES.spirits, world: at0(s), kind: 'poi', collectedBy: { flag: spiritFlag(s.number) } }),
+    ),
+    ...things.chests.map(
+        (c): MapLandmark => ({ id: `chest-${c.number}`, label: 'Chest', category: PIN_CATEGORIES.chests, world: at0(c), kind: 'poi', collectedBy: { flag: chestFlag(c.number) } }),
+    ),
+    ...things.inns.map(
+        (p, i): MapLandmark => ({ id: `inn-${i + 1}`, label: 'Rest and save', category: PIN_CATEGORIES.inns, world: at0(p), kind: 'poi', context: 'Talk to them to rest and save.' }),
+    ),
+    ...things.givers.map(
+        (p, i): MapLandmark => ({
+            id: `giver-${i + 1}`,
+            label: 'Someone with a gift',
+            category: PIN_CATEGORIES.givers,
+            world: at0(p),
+            kind: 'poi',
+            context: 'Talk to them for an item. They give another once your pouch has none of it.',
+        }),
+    ),
+];
+
 /* The schema wants three landmarks per layer; a submap with fewer doors gets corners of its square. */
 function padded(f: Fit, pins: MapLandmark[]): MapLandmark[] {
     const world = (u: number, v: number): [number, number, number] => [(u - f.dx) / f.scale, 0, (v - f.dz) / f.scale];
@@ -200,6 +228,8 @@ function padded(f: Fit, pins: MapLandmark[]): MapLandmark[] {
 export function mapToLocation(
     opts: { id: string; map: number; name: string },
     submaps: readonly Submap[],
+    /** by submap; none for a map drawn from its walls alone */
+    things: readonly SubmapThings[] = [],
 ): { drawings: Array<{ id: string; drawing: FloorplanDrawing }>; location: Q64Location } {
     if (submaps.length === 0) throw new Error(`${opts.id}: no submaps`);
     const layerId = (s: number) => (submaps.length === 1 ? opts.id : `${opts.id}-area-${s + 1}`);
@@ -224,7 +254,7 @@ export function mapToLocation(
                     affine: [fit.scale, 0, fit.dx, 0, fit.scale, fit.dz],
                     headingOffsetDeg: HEADING_OFFSET_DEG,
                     headingSign: HEADING_SIGN,
-                    landmarks: padded(fit, doorPins(opts.map, s, submap)),
+                    landmarks: padded(fit, [...doorPins(opts.map, s, submap), ...thingPins(things[s] ?? NO_THINGS)]),
                 })),
             },
         },

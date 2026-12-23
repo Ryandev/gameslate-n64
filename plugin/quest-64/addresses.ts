@@ -38,6 +38,7 @@ export const OFFSETS = {
     "MapData.map_ram_ptr": 0xc,
     "MapData.submap_data": 0x18,
     "MapData.unk2C": 0x2c,
+    "MapData.unk38": 0x38,
     "MapData.num_submaps": 0x40,
     "unkSubmapData.unk4": 0x4,
     "unkSubmapData.unk8": 0x8,

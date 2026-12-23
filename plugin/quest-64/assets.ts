@@ -2,6 +2,7 @@ import type { AssetList, AssetOutput, InputFile } from '@gameslate/sdk';
 import type { AssetExtractor } from '@gameslate/sdk/plugin';
 import { mapToLocation } from './map.js';
 import { Q64_MAPS } from './maps.js';
+import { readMapThings } from './things.js';
 import { readMapSubmaps } from './walls.js';
 import { peekBuildId, readRom, type Rom } from '../rom.js';
 
@@ -43,7 +44,8 @@ export function q64Extractor(): AssetExtractor {
             const entry = [...Q64_MAPS].find(([, [slug]]) => slug === id);
             if (!entry) throw new Error(`no map ${id}`);
             const [map, [, name]] = entry;
-            const { drawings, location } = mapToLocation({ id, map, name }, readMapSubmaps(romOf(inputs), map, name));
+            const rom = romOf(inputs);
+            const { drawings, location } = mapToLocation({ id, map, name }, readMapSubmaps(rom, map, name), readMapThings(rom, map, name));
             return [
                 ...drawings.map(({ id: drawingId, drawing }): AssetOutput => ({ kind: 'floorplan', id: drawingId, drawing })),
                 { kind: 'location', id, location },

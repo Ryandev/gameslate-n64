@@ -2,6 +2,7 @@ import type { EnemyActor, GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { BOSSES_BEATEN, bossFlag, Q64_BOSSES } from './bosses.js';
+import { CHESTS_OPENED, foundFlags, SPIRITS_TAKEN } from './found.js';
 import { EMPTY_SLOT, pouchCounts, pouchItemId } from './items.js';
 import { Q64_MAPS } from './maps.js';
 
@@ -76,6 +77,9 @@ export interface Q64Raw {
     enemies: RawActor[];
     /** D_8007D19C: bit i set once boss i is beaten (bosses.ts) */
     bossesBeaten: number;
+    /** the chests opened and spirits taken, a bit each (found.ts) */
+    chests: number[];
+    spirits: number[];
     /** gInventory: an item code per slot, EMPTY_SLOT where there is none (items.ts) */
     pouch: number[];
 }
@@ -132,6 +136,7 @@ export function q64State(raw: Q64Raw, asOf: number): GameState {
             ? {
                   messageBox: (raw.state & STATE_MESSAGE) !== 0,
                   ...Object.fromEntries(Q64_BOSSES.map(b => [bossFlag(b), (raw.bossesBeaten & (1 << b.index)) !== 0])),
+                  ...foundFlags(raw.chests, raw.spirits),
               }
             : {},
         counters: inGame
@@ -199,9 +204,11 @@ function readRaw(memory: GameMemory): Q64Raw | null {
     const npcs = readNpcs(memory);
     const enemies = readEnemies(memory);
     const bosses = memory.read(addr(BOSSES_BEATEN), 1);
+    const chests = memory.read(addr(CHESTS_OPENED.address), CHESTS_OPENED.bytes);
+    const spirits = memory.read(addr(SPIRITS_TAKEN.address), SPIRITS_TAKEN.bytes);
     const pouch = memory.read(addr(S.gInventory), C.INVENTORY_BYTES);
     /* a half-read state is no state */
-    if (!mode || !state || !map || !submap || !day || !p || !pos || !heading || !npcs || !enemies || !bosses || !pouch) return null;
+    if (!mode || !state || !map || !submap || !day || !p || !pos || !heading || !npcs || !enemies || !bosses || !chests || !spirits || !pouch) return null;
     return {
         mode: mode.readUInt16BE(0),
         state: state.readInt32BE(0),
@@ -221,6 +228,8 @@ function readRaw(memory: GameMemory): Q64Raw | null {
         npcs,
         enemies,
         bossesBeaten: bosses.readUInt8(0),
+        chests: Array.from({ length: CHESTS_OPENED.bytes }, (_, i) => chests.readUInt8(i)),
+        spirits: Array.from({ length: SPIRITS_TAKEN.bytes }, (_, i) => spirits.readUInt8(i)),
         pouch: Array.from({ length: C.INVENTORY_BYTES }, (_, i) => pouch.readUInt8(i)),
     };
 }

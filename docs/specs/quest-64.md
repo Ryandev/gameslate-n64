@@ -22,3 +22,10 @@
   open, checked a boss at a time over a playthrough, and a text once shown stays shown; no
   string the pack draws, gated or not, tells how the game ends or the turns it never tells, and
   the always-drawn place names name no boss.
+- **Q64MAP-01** Every spirit and every chest in the game is pinned on the Map where it stands,
+  "Spirit" and "Chest".
+- **Q64MAP-02** Each is ticked by its own bit of the save, on a loaded game; not tracked at the
+  title.
+- **Q64MAP-03** The people who let Brian rest and save, and those who give him an item, are pinned
+  where they stand. No pin says what a chest or a person gives.
+  _(Q64MAP-01 to 03: the lead's brief, 2026-12-23)_

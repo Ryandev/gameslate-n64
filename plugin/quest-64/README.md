@@ -24,12 +24,12 @@ map:
     rivalsOrPlayers: none
   pins:
     exits: true
-    collectiblesOrItems: false
+    collectiblesOrItems: true
     objectives: false
-    autoHideCollected: false
+    autoHideCollected: true
     customNotes: true
     wayfinding: false
-    pointsOfInterest: false
+    pointsOfInterest: true
 panels:
   vitals: [hp, mp, defense, agility, elements, day]
   inventory:
@@ -61,7 +61,12 @@ panels:
 
 - **Geometry & Layers**: Per-submap walkable floor surfaces + collision wall floorplans (`vector_surfaces`, `per_room` keyed by `0x80084EE8`), stitching room boundaries across open doorway/road mouths and carving out interior buildings/pillars via `evenodd`, with pan/zoom and 2D rotation.
 - **Live Entities**: Brian's position, heading (`180° - rot.y`), and active submap, plus villagers in the current submap (`gNPCData`, `D_8007BCE4`) as `npcs` and active battle monsters (`D_8007C998`, `D_8007C990`) as `enemies`.
-- **Pins**: Submap/town/field doorway warps (excluding self-looping sandstorm warps) and custom player map notes.
+- **Pins**: Submap/town/field doorway warps (excluding self-looping sandstorm warps), custom player map notes, and what there is to find (`things.ts`), read from the ROM as the game's own code reads it. The decomp has those functions as assembly only, so the addresses come from the US ROM's code, which the extractor checks before reading:
+  - All 98 spirits (`func_80012220`, table `0x8004C510`), each ticked by its bit at `0x80086AE8` (`func_80012700`, `func_80012740`).
+  - All 88 chests (`func_80011B70`, table `0x8004C470`), each ticked by its bit at `0x800869D8` (`func_80012170`, `func_800121B0`).
+  - The people who offer a rest and a save (17), and those who give an item while the pouch has none of it (16), from `MapData.unk38`, by what the game does when Brian speaks to them (`func_800086E4`).
+
+  A new game clears both sets of bits and the Controller Pak save carries them (`found.ts`).
 
 ## Vitals, Inventory, Missions & Reference
 
@@ -76,11 +81,14 @@ panels:
 - **Not shown:** spells aren't listed: they come from the element levels, whose byte order isn't settled (above).
 - **Not shown:** the bosses' names in Missions: the boss missions are named by place, not by boss. The Ref's story and People name each boss once its part opens.
 - **Not shown:** the boss missions don't track the jewels and orbs the bosses guard: a mission is done by the boss's beaten bit alone.
-- **Not shown:** nothing to collect is pinned on the map: its pins are doorway warps and your own notes.
+- **Not shown:** what a chest or a person gives isn't said, and the bosses have no pins. The game has no shops.
+- **Can be wrong:** the spirit and chest ticks haven't been seen going in a running game: they rest on the code that sets the bits, and on every number from 0 up being found exactly once in the ROM's tables. Live check: take a spirit and see its pin tick.
+- **Can be wrong:** a person who walks about is pinned where they start (the live dots show where they are).
 - **Can be wrong:** the pouch hasn't been seen live: it's unit-tested and its names checked against the ROM, but no movie of this ROM exists to replay. Live check: open the pouch on a save and compare which items the grid lights.
 - **Can be wrong:** the boss missions' beaten bits are unit-tested only, not yet seen set live, and the Ref's story parts and People open on them: each part waits for every boss before it too, so a misread bit can only hold a part back.
 - **Not supported:** builds other than the US ROM (`NETE.0`).
 
 ## Verification
 
+- `things.test.ts`: the chest, spirit and people lists on hand-made bytes, each save bit by itself, and each pin's state. With `Q64_ROM` set: every chest and spirit number is found once across the 36 maps, every pin stands on the drawn floor or within the 20 units Brian takes a spirit from (chests, tables and counters are cut out of the floor), and every room a save starts from, but one, has someone to rest with.
 - Verified live via `verify/q64-new-game.json` (passed 4 consecutive runs), live RetroArch position samples walking out of Melrode Monastery, and all 17 `gSaveSpawnLocationTbl` inn spawns (`map.test.ts`).
