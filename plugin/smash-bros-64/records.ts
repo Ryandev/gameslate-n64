@@ -1,6 +1,7 @@
 import type { CatalogueCounter, CatalogueMission } from '@gameslate/sdk';
 import { CONSTANTS as C } from './addresses.js';
 import { FIGHTER_SLUGS, FIGHTERS } from './data.js';
+import { fighterReveal } from './manual.js';
 
 /*
  * Each fighter's 1P records, from LBBackupData.spgame_records (LBBackup1PRecord, indexed by
@@ -46,9 +47,15 @@ export function recordState(records: readonly SsbRecord[] | undefined): { flags:
     return { flags, counters };
 }
 
+/* a secret fighter's records name them, so they wait for the fighter's unlock (manual.ts) */
+const revealOf = (f: Fighter) => {
+    const when = fighterReveal(FIGHTERS.indexOf(f));
+    return when ? { revealWhen: when } : {};
+};
+
 export const RECORD_COUNTERS: CatalogueCounter[] = FIGHTERS.flatMap(f => [
-    { id: targetsCounter(f), label: `${f}: targets broken`, max: C.SCBATTLE_BONUSGAME_TASK_MAX },
-    { id: platformsCounter(f), label: `${f}: platforms boarded`, max: C.SCBATTLE_BONUSGAME_TASK_MAX },
+    { id: targetsCounter(f), label: `${f}: targets broken`, max: C.SCBATTLE_BONUSGAME_TASK_MAX, ...revealOf(f) },
+    { id: platformsCounter(f), label: `${f}: platforms boarded`, max: C.SCBATTLE_BONUSGAME_TASK_MAX, ...revealOf(f) },
 ]);
 
 const ALL = C.SCBATTLE_BONUSGAME_TASK_MAX;
@@ -60,6 +67,7 @@ export const RECORD_MISSIONS: CatalogueMission[] = [
         group: 'side' as const,
         section: '1P Game',
         done: { flag: clearedFlag(f) },
+        ...revealOf(f),
     })),
     ...FIGHTERS.map(f => ({
         id: `targets-${slug(f)}`,
@@ -68,6 +76,7 @@ export const RECORD_MISSIONS: CatalogueMission[] = [
         section: 'Break the Targets',
         done: { counter: targetsCounter(f), gte: ALL },
         progress: { counter: targetsCounter(f), target: ALL },
+        ...revealOf(f),
     })),
     ...FIGHTERS.map(f => ({
         id: `platforms-${slug(f)}`,
@@ -76,5 +85,6 @@ export const RECORD_MISSIONS: CatalogueMission[] = [
         section: 'Board the Platforms',
         done: { counter: platformsCounter(f), gte: ALL },
         progress: { counter: platformsCounter(f), target: ALL },
+        ...revealOf(f),
     })),
 ];

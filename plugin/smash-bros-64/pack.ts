@@ -1,6 +1,7 @@
 import { n64Theme } from '../n64-theme.js';
 import type { GamePack } from '@gameslate/sdk';
-import { FIGHTERS, GAME_ID, SSB_UNLOCKS } from './data.js';
+import { GAME_ID, SSB_UNLOCKS } from './data.js';
+import { SSB_MANUAL } from './manual.js';
 import { RECORD_COUNTERS, RECORD_MISSIONS } from './records.js';
 import { fighterName } from './source.js';
 
@@ -58,14 +59,7 @@ export const ssbPack: GamePack = {
             ...RECORD_MISSIONS,
         ],
         collectibles: [],
-        reference: [
-            {
-                id: 'fighters',
-                title: 'Fighters',
-                defaultOpen: true,
-                entries: FIGHTERS.map(name => ({ id: name.toLowerCase().replace(/[^a-z]+/g, '-'), title: name })),
-            },
-        ],
+        reference: SSB_MANUAL,
         chips: [
             {
                 id: 'matchup',

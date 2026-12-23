@@ -64,7 +64,12 @@ describe('Super Smash Bros.', () => {
         [12, 'Master Hand'],
         [13, 'Metal Mario'],
         [14, 'Polygon Mario'],
-        [25, 'Polygon Ness'],
+        [23, 'Polygon Pikachu'],
+        /* the secret four's polygons fight before they're unlocked (the polygon team): unnamed (SSBREF-04) */
+        [18, 'Fighting Polygon'],
+        [21, 'Fighting Polygon'],
+        [24, 'Fighting Polygon'],
+        [25, 'Fighting Polygon'],
         [26, 'Giant Donkey Kong'],
         [99, undefined],
     ])('names fighter kind %i', (kind, name) => {

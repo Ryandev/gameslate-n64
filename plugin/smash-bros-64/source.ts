@@ -101,6 +101,9 @@ export interface SsbRaw {
     records?: SsbRecord[];
 }
 
+/* the fighter kinds an unlock names: the four secret fighters */
+const SECRET_FIGHTER_KINDS: ReadonlySet<number> = new Set(SSB_UNLOCKS.flatMap(u => (u.fkind === undefined ? [] : [u.fkind])));
+
 /** Every FTKind a battle can hold, by kind: the playable fighters, then the 1P game's own. */
 export function fighterName(fkind: number): string | undefined {
     const playable = FIGHTERS[fkind];
@@ -108,7 +111,9 @@ export function fighterName(fkind: number): string | undefined {
     if (fkind === C.nFTKindBoss) return 'Master Hand';
     if (fkind === C.nFTKindMMario) return 'Metal Mario';
     if (fkind >= C.nFTKindNStart && fkind <= C.nFTKindNNess) {
-        const of = FIGHTERS[fkind - C.nFTKindNStart];
+        /* the polygon team holds a polygon of all twelve, unlocked or not (sc1pgame.c's Zako
+         * stage), so a secret fighter's polygon goes unnamed: the name would tell who it is */
+        const of = SECRET_FIGHTER_KINDS.has(fkind - C.nFTKindNStart) ? undefined : FIGHTERS[fkind - C.nFTKindNStart];
         return of ? `Polygon ${of}` : 'Fighting Polygon';
     }
     if (fkind === C.nFTKindGDonkey) return 'Giant Donkey Kong';

@@ -41,7 +41,7 @@ panels:
     main: true
     side: true
     collectibles: false
-  reference: [fighters]
+  reference: [backstory, fighters, how_to_play]
   timelines: false
   ai:
     stateFacts: true
@@ -68,11 +68,14 @@ panels:
 - **Vitals & Counters**: Active battle mode (VS, 1P Game, Bonus Stage, Training), current stage, match timer (when timed), and for all 4 ports: fighter (including 1P-only Polygon/Master Hand/Giant DK fighters), damage %, stocks (in stock modes), falls, KOs, and Human vs CPU status.
 - **Missions**: the save's seven unlocks (`LBBackupData.unlock_mask`, `LBBackupUnlock` in `src/lb/lbdef.h`): Luigi, Ness, Captain Falcon, Jigglypuff, Mushroom Kingdom, Sound Test and Item Switch, each with its condition as the game checks it (`sc1pmanager.c`, `sc1pbonusstage.c`, `mnvsresults.c`). Untracked until the save has loaded (its signature reads 666).
 - **1P records (side missions)**: per fighter, from `LBBackupData.spgame_records` (`LBBackup1PRecord`, 0x20 bytes each, in `FTKind` order): the 1P Game cleared (`is_spgame_complete`), and the targets broken and platforms boarded (`bonus1_task_count`, `bonus2_task_count`, out of `SCBATTLE_BONUSGAME_TASK_MAX` = 10, shown as progress). 36 missions in three sections. A count past 10 (a hacked save) is shown as the save holds it.
-- **Reference & AI**: Playable fighter roster, live matchup/stock/damage facts, and matchup prompt chips.
+- **Ref**: reads like the game's manual: Backstory (the toys on the desk), Fighters (each "Name, the description", the games they come from, how they fight and their three special moves) and How to Play (the controller, damage and knock-offs, attacks, shield and rolls, grabs, items, stock and time, the 1P Game, Bonus Practice and Training, VS Mode, saving). The eight starters show from the start; Luigi, Ness, Captain Falcon and Jigglypuff each open on their own unlock bit (`LBBackupData.unlock_mask`), and so do their 1P records. The unlock missions say what to do, not who joins, and the 1P Game's polygon of a secret fighter is a plain "Fighting Polygon".
+- **AI**: live matchup/stock/damage facts, and matchup prompt chips.
 
 ## Limitations
 
 - **Not tracked:** the unlocks and the 1P records until the save has loaded (its signature reads 666).
+- **Can be wrong:** a secret fighter can be named early: the Map's floor list on Break the Targets and Board the Platforms (built from your ROM) names every fighter's stage, the four secret ones too: a map's floors take no reveal.
+- **Can be wrong:** a secret fighter can be named early: the chat is given every fighter's targets and platforms counters by label once the save loads, the secret four's too, though Missions holds their records back (the app's prompt doesn't read a counter's reveal).
 - **Can be wrong:** fighter markers haven't been seen in a match a person plays: they were compared with the screen on the TAS replay's snapshots and the PC's attract demos (below), and the demos read as `title` and `cutscene`, so the app showed no markers there.
 - **Can be wrong:** item dots have been seen live only as Break the Targets' targets and Board the Platforms' "Stage Bumper" items in the replay; whether those five items in Kirby's Board the Platforms are bumpers hasn't been checked against the screen.
 - **Can be wrong:** moving platforms (Peach's Castle bumper, Hyrule's tornado, the Saffron doors) are drawn where the stage file places them, not where they are in play.
