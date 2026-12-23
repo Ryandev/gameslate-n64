@@ -2,13 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { gePack } from './pack.js';
 import { OBJECT, PROPDEF_WORDS, RUNTIMEBITFLAG_REMOVE } from './pickups.js';
+import { getCounterView, layoutCounterIds } from '@gameslate/sdk';
 import {
-    completedFromSaves,
+    bestTimeCounters,
+    completedFromTimes,
     geSource,
     geState,
     hudAmmo,
     stageId,
     stageTime,
+    timesFromSaves,
     type GeBond,
     type GePickups,
     type GeRaw,
@@ -241,8 +244,11 @@ describe('GoldenEye 007', () => {
             { slot: 0, flags: C.SAVEFLAG_DORESET | 1, times: packTimes([[C.SP_LEVEL_DAM, C.DIFFICULTY_00, 9]]) },
             { slot: 2, flags: 1, times: packTimes([[C.SP_LEVEL_DAM, C.DIFFICULTY_AGENT, 60], [C.SP_LEVEL_FACILITY, C.DIFFICULTY_SECRET, 90]]) },
         ]);
-        const completed = completedFromSaves(byte, 1);
-        expect(completed?.slice(0, 3)).toEqual([1 << C.DIFFICULTY_AGENT, 1 << C.DIFFICULTY_SECRET, 0]);
+        const times = timesFromSaves(byte, 1);
+        expect(times).toHaveLength(20);
+        expect(times?.[C.SP_LEVEL_DAM]?.map(t => [t.difficulty.id, t.seconds])).toEqual([['agent', 60], ['secret_agent', 0], ['00_agent', 0]]);
+        const completed = completedFromTimes(times ?? []);
+        expect(completed.slice(0, 3)).toEqual([1 << C.DIFFICULTY_AGENT, 1 << C.DIFFICULTY_SECRET, 0]);
         expect(completed).toHaveLength(20);
     });
 
@@ -253,7 +259,63 @@ describe('GoldenEye 007', () => {
         ['the demo folder', C.RAMROM_FOLDERNUM],
     ])('reads no save for %s', (_, folder) => {
         const byte = saveBlock([{ slot: 0, flags: 1, times: packTimes([]) }]);
-        expect(completedFromSaves(byte, folder)).toBeUndefined();
+        expect(timesFromSaves(byte, folder)).toBeUndefined();
+    });
+
+    /* a folder with a time on two difficulties, each mission and difficulty its own, one field 0
+     * (not completed) and one 0x3FF (completed by a harder difficulty, no time kept) */
+    const TIMED = saveBlock([
+        {
+            slot: 0,
+            flags: 1,
+            times: packTimes([
+                [C.SP_LEVEL_DAM, C.DIFFICULTY_AGENT, 134],
+                [C.SP_LEVEL_DAM, C.DIFFICULTY_SECRET, 201],
+                [C.SP_LEVEL_FACILITY, C.DIFFICULTY_AGENT, 0x3ff],
+                [C.SP_LEVEL_FACILITY, C.DIFFICULTY_SECRET, 317],
+                [C.SP_LEVEL_EGYPT, C.DIFFICULTY_00, 1022],
+            ]),
+        },
+    ]);
+
+    it('GE-06: shows each best time the save keeps, in ms, and none for a mission not completed or completed with no time kept', () => {
+        const times = timesFromSaves(TIMED, 1);
+        expect(times).toBeDefined();
+        expect(bestTimeCounters(times ?? [])).toEqual({
+            best_dam_agent: 134_000,
+            best_dam_secret_agent: 201_000,
+            best_facility_secret_agent: 317_000,
+            best_egypt_00_agent: 1_022_000,
+        });
+        /* Facility on Agent is completed, as the game counts it, with no time to show */
+        expect(completedFromTimes(times ?? [])[C.SP_LEVEL_FACILITY]).toBe((1 << C.DIFFICULTY_AGENT) | (1 << C.DIFFICULTY_SECRET));
+    });
+
+    it("GE-06: the Items tab's Best times lists the folder's times as the debrief reads them, and only those", () => {
+        const times = timesFromSaves(TIMED, 1);
+        const state = geState({ ...MENUS, menu: C.MENU_MISSION_SELECT, completed: completedFromTimes(times ?? []), times }, 0);
+        const layout = gePack.catalogue.inventoryLayouts.find(l => l.id === 'best_times');
+        expect(layout?.kind).toBe('counters');
+        if (layout?.kind !== 'counters') return;
+        const shown = layoutCounterIds(layout, state).map(id => {
+            const counter = gePack.catalogue.counters.find(c => c.id === id);
+            return counter ? [counter.label, getCounterView(counter, state)?.text] : [id, undefined];
+        });
+        expect(shown).toEqual([
+            ['Dam best time (Agent)', `2'14"000`],
+            ['Dam best time (Secret Agent)', `3'21"000`],
+            ['Facility best time (Secret Agent)', `5'17"000`],
+            ['Egypt best time (00 Agent)', `17'02"000`],
+        ]);
+        /* every mission on every saved difficulty has a counter there, and no 007 one */
+        expect(layout.counters).toHaveLength(60);
+        expect(layout.counters.filter(id => id.endsWith('_007'))).toEqual([]);
+    });
+
+    it('GE-07: shows no best time without a folder, or in the attract demo', () => {
+        const times = timesFromSaves(TIMED, 1);
+        expect(geState({ ...MENUS, menu: C.MENU_MISSION_SELECT }, 0).counters).toEqual({});
+        expect(geState({ ...IN_DAM, demo: true, completed: completedFromTimes(times ?? []), times }, 0).counters).toEqual({});
     });
 
     it("reads the console at the decomp's addresses, through g_CurrentPlayer", () => {
@@ -292,6 +354,10 @@ describe('GoldenEye 007', () => {
         c.write(S.objectiveStatuses, 4, C.OBJECTIVESTATUS_COMPLETE);
         c.write(S.saves + O['save_data.completion_bitflags'], 1, 0);
         c.write(S.saves + O['save_data.times'], 1, 0xff);
+        /* Dam on Agent: 0x3FF, its first 10 bits (no time kept); Facility on Agent, the next 10: 97 s */
+        c.write(S.saves + O['save_data.times'] + 1, 1, 0xc0 | (97 >> 4));
+        c.write(S.saves + O['save_data.times'] + 2, 1, (97 & 0xf) << 4);
+        expect(geSource.createSession(c.memory)?.poll()?.counters).toEqual({ health: 100, armour: 25, ammo: 20, ammoReserve: 100, best_facility_agent: 97_000 });
         expect(geSource.createSession(c.memory)?.poll()).toMatchObject({
             phase: 'in_stage',
             locationId: 'facility',

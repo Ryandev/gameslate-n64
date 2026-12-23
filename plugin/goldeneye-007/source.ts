@@ -1,4 +1,4 @@
-import type { Bytes, GameState } from '@gameslate/sdk';
+import { guard, guardNotNull, type Bytes, type GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { classifyChrs, readChrs, readPropRoom, type GeChr } from './chrs.js';
@@ -51,6 +51,9 @@ export interface GeRaw {
     /** per solo mission (SP_LEVEL order), a bit per difficulty completed in the selected folder's
      * save; undefined when no folder's save is selected */
     completed: number[] | undefined;
+    /** per solo mission (SP_LEVEL order), the save's time field for Agent, Secret Agent and 00
+     * Agent in that order (stageTime), from the same folder's save; undefined with `completed` */
+    times?: GeSavedTime[][];
     /** *g_CurrentPlayer, while a solo stage runs */
     bond: GeBond | undefined;
     /** the stage's objectives (objective_ptrs[0..objective_count]), by menu; undefined for a slot
@@ -227,6 +230,7 @@ export function geState(raw: GeRaw, asOf: number): GameState {
         counters: {
             ...(bond ? bondCounters(bond) : {}),
             ...(report?.untracked ? { [UNTRACKED_COUNTER]: report.untracked } : {}),
+            ...(raw.times && !raw.demo ? bestTimeCounters(raw.times) : {}),
         },
         ...(raw.completed && !raw.demo ? { flagSets: { completed: raw.completed } } : {}),
     };
@@ -241,24 +245,56 @@ export function stageTime(times: (i: number) => number, sp: number, difficulty: 
 }
 
 /* the difficulties the save keeps a time for: Agent, Secret Agent, 00 Agent */
-const SAVED_DIFFICULTIES = [C.DIFFICULTY_AGENT, C.DIFFICULTY_SECRET, C.DIFFICULTY_00];
+const SAVED_DIFFICULTIES = DIFFICULTIES.filter(d => d.value !== C.DIFFICULTY_007);
+
+/** One mission's time field on one difficulty (stageTime): whole seconds. */
+export interface GeSavedTime {
+    difficulty: (typeof DIFFICULTIES)[number];
+    seconds: number;
+}
 
 /** The folder's save (fileGetSaveForFoldernum: the first of slots 1-5 that is in use and holds
- * that folder), as a completed-difficulty bitmask per mission; undefined for no save. */
-export function completedFromSaves(
-    byte: (i: number) => number,
-    folder: number,
-): number[] | undefined {
+ * that folder), as each mission's time field per saved difficulty; undefined for no save. */
+export function timesFromSaves(byte: (i: number) => number, folder: number): GeSavedTime[][] | undefined {
     for (let slot = C.SAVESLOT1; slot < C.SAVESLOTRAMROM; slot++) {
         const base = slot * SIZES.save_data;
         const flags = byte(base + O['save_data.completion_bitflags']);
         if ((flags & C.SAVEFLAG_DORESET) !== 0 || (flags & C.SAVEFLAG_FOLDER) !== folder) continue;
         const times = (i: number) => byte(base + O['save_data.times'] + i);
-        return STAGES.map(stage =>
-            SAVED_DIFFICULTIES.reduce<number>((mask, d) => (stageTime(times, stage.sp, d) !== 0 ? mask | (1 << d) : mask), 0),
-        );
+        return STAGES.map(stage => SAVED_DIFFICULTIES.map(difficulty => ({ difficulty, seconds: stageTime(times, stage.sp, difficulty.value) })));
     }
     return undefined;
+}
+
+/** A completed-difficulty bitmask (1 << DIFFICULTY) per mission: any time but 0 is completed
+ * (fileGetSaveStageCompletedForDifficulty). */
+export const completedFromTimes = (times: readonly (readonly GeSavedTime[])[]): number[] =>
+    times.map(row => row.reduce<number>((mask, t) => (t.seconds !== 0 ? mask | (1 << t.difficulty.value) : mask), 0));
+
+/* The time field's "completed, no time kept" (file2.c, front.c's literal 0x3FF): completing a
+ * harder difficulty, or the all-missions cheat, writes it to an easier one with no time, and
+ * fileSetDifficultyStageTime clamps a run of 1023 s or more to it. The Mission Complete debrief shows a Best
+ * Time only below it, and none for 0 (not completed): neither is a time. */
+const NO_TIME_KEPT = 0x3ff;
+const MS_PER_SECOND = 1000;
+
+/** A mission's best time on a difficulty, as its counter id: `best_<mission>_<difficulty>`. */
+export const bestTimeCounter = (stage: (typeof STAGES)[number], difficulty: (typeof DIFFICULTIES)[number]) =>
+    `best_${stage.id.replaceAll('-', '_')}_${difficulty.id}`;
+
+/** The best times the debrief would show, in ms (the save keeps whole seconds); none for a
+ * mission not completed on that difficulty, or completed with no time kept. */
+export function bestTimeCounters(times: readonly (readonly GeSavedTime[])[]): Record<string, number> {
+    guard(times.length === STAGES.length, () => `GoldenEye 007 read times for ${times.length} missions, not ${STAGES.length}`);
+    const counters: Record<string, number> = {};
+    times.forEach((row, i) => {
+        const stage = STAGES[i];
+        guardNotNull(stage, () => `GoldenEye 007 has no mission ${i}`);
+        for (const { difficulty, seconds } of row) {
+            if (seconds !== 0 && seconds < NO_TIME_KEPT) counters[bestTimeCounter(stage, difficulty)] = seconds * MS_PER_SECOND;
+        }
+    });
+    return counters;
 }
 
 const RAM_START = 0x80000000;
@@ -537,6 +573,10 @@ function readPickups(
     return { pickups: { bondProp, objects, latched: new Set(visit.latched) }, criteria };
 }
 
+/* a folder with no save is neither completed nor timed */
+const savedProgress = (times: GeSavedTime[][] | undefined): Pick<GeRaw, 'completed' | 'times'> =>
+    times ? { completed: completedFromTimes(times), times } : { completed: undefined };
+
 function readRaw(memory: GameMemory, pickupVisits: PickupVisits): GeRaw | null {
     const values = {
         stageNum: word(memory, S.g_StageNum),
@@ -572,7 +612,7 @@ function readRaw(memory: GameMemory, pickupVisits: PickupVisits): GeRaw | null {
         difficulty: values.difficulty,
         cameraMode: values.cameraMode,
         demo: values.ramrom !== 0 || values.playback !== 0,
-        completed: completedFromSaves(i => saves.readUInt8(i), values.folder),
+        ...savedProgress(timesFromSaves(i => saves.readUInt8(i), values.folder)),
         bond,
         objectives,
         chrs,

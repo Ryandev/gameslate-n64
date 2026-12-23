@@ -20,3 +20,10 @@
 - **GE-05** No text in the manual tells a turn of the story (who is really behind Janus, who falls
   where) before the mission it happens in is completed, checked over a playthrough a mission at a
   time; no always-shown text names a hidden villain; no text, gated or not, tells how it ends.
+- **GE-06** Items' Best times lists, for the chosen folder, each mission's best time on Agent,
+  Secret Agent and 00 Agent the save keeps, as the Mission Complete debrief's Best Time reads it
+  (whole seconds, shown as 1'23"000), mission by mission in the folder's order. A mission not
+  completed on a difficulty shows no time there, nor one completed with no time kept (the save's
+  0x3FF, which a harder difficulty's completion leaves on the easier ones). No 007 time: the save
+  keeps none. _(gameslate-n64#3, item 4)_
+- **GE-07** No best time is shown while no folder is chosen, or from the attract demo's own save.

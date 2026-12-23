@@ -1,6 +1,6 @@
 import { n64Theme } from '../n64-theme.js';
 import type { GamePack } from '@gameslate/sdk';
-import { GAME_ID } from './source.js';
+import { bestTimeCounter, GAME_ID } from './source.js';
 import { DIFFICULTIES, HELD_ITEMS, STAGES } from './data.js';
 import { UNTRACKED_COUNTER } from './objectives.js';
 import { GE_MANUAL } from './manual.js';
@@ -14,6 +14,11 @@ import { GE_MANUAL } from './manual.js';
 
 /* the save's three difficulties; flagSet `completed` holds bit 1 << DIFFICULTY per mission */
 const SAVED = DIFFICULTIES.slice(0, 3);
+
+/* each mission's best time on each saved difficulty, mission by mission as the folder lists them */
+const BEST_TIMES = STAGES.flatMap(stage =>
+    SAVED.map(d => ({ id: bestTimeCounter(stage, d), label: `${stage.name} best time (${d.name})`, format: 'duration' as const })),
+);
 
 const missions = STAGES.map((stage, i) => ({
     id: `mission_${stage.id.replaceAll('-', '_')}`,
@@ -46,6 +51,7 @@ export const gePack: GamePack = {
             { id: 'ammo', label: 'Magazine' },
             { id: 'ammoReserve', label: 'Ammo held' },
             { id: UNTRACKED_COUNTER, label: 'Objectives not tracked' },
+            ...BEST_TIMES,
         ],
         flagSets: ['completed'],
         inventoryLayouts: [
@@ -56,6 +62,14 @@ export const gePack: GamePack = {
                 title: 'In hand',
                 columns: 6,
                 slots: HELD_ITEMS.map(i => `item_${i.id}`),
+            },
+            {
+                /* only the times the save keeps: a mission not completed on a difficulty has none */
+                kind: 'counters',
+                id: 'best_times',
+                title: 'Best times',
+                counters: BEST_TIMES.map(c => c.id),
+                hideMissing: true,
             },
         ],
         missions,
