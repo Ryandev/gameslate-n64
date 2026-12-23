@@ -55,7 +55,8 @@ export const STORY_CHARACTERS = 6;
 export const STORY_STAGE_MAPS = [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 5] as const;
 export const STORY_STAGE_KINDS = [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 2] as const;
 /* stage kind 1 is a duel; 0 (a board) and 2 (the final battle, Stardust Battle) are Story board play */
-const STAGE_KIND_DUEL = 1;
+export const STAGE_KIND_DUEL = 1;
+export const STAGE_KIND_FINAL = 2;
 /*
  * A stage's rank in GW_STORY.unk3/unkF, 0 before it's played. The TAS replay (8696S) ended with
  * seven 4s and six 3s, and its final screen showed seven S and six A. No run has shown 1 or 2:

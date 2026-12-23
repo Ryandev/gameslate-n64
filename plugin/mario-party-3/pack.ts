@@ -3,6 +3,7 @@ import { rawKeyName } from '../table-key.js';
 import type { GamePack } from '@gameslate/sdk';
 import { CONSTANTS as C } from './addresses.js';
 import { GAME_ID, PLAYERS, STORY_CHARACTERS, STORY_RANK_COUNTERS } from './source.js';
+import { STORY_CHECKLIST } from './checklists.js';
 import { BOARDS, CHARACTERS, ITEMS, MINIGAME_NAMES, PARTNERS } from './data.js';
 import { findDuelMapName } from './duel-maps.js';
 
@@ -138,7 +139,7 @@ export const mp3Pack: GamePack = {
             },
         ],
         missions: [],
-        collectibles: [],
+        collectibles: [STORY_CHECKLIST],
         reference: [
             { id: 'boards', title: 'Boards', defaultOpen: true, entries: BOARDS.map(b => ({ id: b.id, title: b.name })) },
             {

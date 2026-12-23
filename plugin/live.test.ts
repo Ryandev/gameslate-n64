@@ -29,7 +29,6 @@ const BUILD_AND_SANDBOX_TIMEOUT_MS = 120_000;
 /* design rule 12's counts that open nothing yet, by pack (the live test below) */
 const OPEN_PROGRESS_COUNTS = {
     'star-fox-64': ['runMedals'],
-    'mario-party-3': ['storyStages'],
     'f-zero-x': ['records_set'],
     'super-mario-64': ['stars'],
     'space-station-silicon-valley': ['levelsOpen', 'levelsDone', 'cellsSaved', 'powerCells'],
