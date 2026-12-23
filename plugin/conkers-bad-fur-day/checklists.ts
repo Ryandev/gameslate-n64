@@ -13,17 +13,18 @@ type Chapter = (typeof CHAPTERS)[number];
 /* the menu always lists the first chapter (save_updateListPage), so with a slot in play it is reached */
 const FIRST_CHAPTER_REACHED: Condition = { counter: 'chaptersReached', gte: 1 };
 
-const ownLevelName = (ch: ConkerChapter): string => {
-    const own = ch.levels[0];
-    if (own === undefined) throw new Error(`Conker chapter ${ch.slug} has no level`);
-    return getLevel(own).name;
+/* where its first scene starts, not its own level: the war's own is the harbour, but it starts at the windmill */
+const startLevelName = (ch: ConkerChapter): string => {
+    const first = ch.scenes[0];
+    if (first === undefined) throw new Error(`Conker chapter ${ch.slug} has no scene`);
+    return getLevel(first.level).name;
 };
 
 const chapterRow = (ch: Chapter, i: number): CollectibleEntry => ({
     id: `reached-${ch.slug}`,
     name: ch.title,
     locationName: 'Chapters',
-    where: `Starts: ${ownLevelName(ch)}.`,
+    where: `Starts: ${startLevelName(ch)}.`,
     collectedBy: i === 0 ? FIRST_CHAPTER_REACHED : chapterListed(ch),
     ...chapterReveal(ch.slug),
 });

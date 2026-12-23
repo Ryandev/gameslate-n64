@@ -337,9 +337,10 @@ describe.runIf(ROM_PATH)('a Doom 64 US 1.0 ROM', () => {
         const extractor = d64Extractor();
         const inputs = [file('doom64.z64', bytes)];
         const assets = extractor.listAssets(inputs, 'files').assets;
-        const levels = assets.filter(a => a.id !== ICON_ASSET && a.id !== LISTS_ASSET);
-        expect(levels).toHaveLength(MAPS.length);
-        for (const a of levels)
+        /* the levels and their lists: an icon's pixels are bytes here, not the schema's chunk */
+        const built = assets.filter(a => a.id !== ICON_ASSET);
+        expect(built).toHaveLength(MAPS.length + 1);
+        for (const a of built)
             for (const output of extractor.buildAsset(a.id, inputs)) expect(AssetOutputSchema.safeParse(output).success, a.id).toBe(true);
     });
 

@@ -61,7 +61,7 @@ describe("CBFD-06: Items' chapter and scene lists (design rule 12)", () => {
         /* the poo cabin's second visit; the war's first scene, back at the windmill */
         expect(row('scene-windy-5')).toMatchObject({ name: 'Scene 5', locationName: 'Around the windmill', where: 'Starts: the poo cabin.' });
         expect(row('scene-war-1')).toMatchObject({ name: 'Scene 1', locationName: 'The war', where: 'Starts: the windmill.' });
-        expect(rowsOf('chaptersReached').find(r => r.id === 'reached-war')?.where).toBe('Starts: the harbour.');
+        expect(rowsOf('chaptersReached').find(r => r.id === 'reached-war')?.where).toBe('Starts: the windmill.');
     });
 
     it("holds a chapter's rows back until it and every chapter before it is listed", () => {
@@ -76,6 +76,22 @@ describe("CBFD-06: Items' chapter and scene lists (design rule 12)", () => {
         }
         const open = [...rowsOf('chaptersReached'), ...rowsOf('scenesReached')].filter(r => !r.revealWhen);
         expect(open.map(r => r.id)).toEqual(['reached-training', 'scene-training-1', 'scene-training-2', 'scene-training-3']);
+    });
+
+    it('names, a chapter at a time, only the chapters reached', () => {
+        /* the order the story reaches them, written out: not the menu's */
+        const order = ['training', 'windy', 'barn', 'bats-tower', 'sewer', 'uga-buga', 'spooky', 'war', 'heist'];
+        const tasks: number[] = [];
+        order.forEach((slug, n) => {
+            const first = CHAPTERS.find(ch => ch.slug === slug)?.scenes[0];
+            if (!first) throw new Error(`no chapter ${slug}`);
+            tasks.push(first.task);
+            const state = stateWith(bitsWith(...tasks));
+            const shown = (counter: string) => new Set(rowsOf(counter).filter(r => !r.revealWhen || evaluate(r.revealWhen, state) === 'met').map(r => (counter === 'chaptersReached' ? r.name : r.locationName)));
+            const reached = new Set(CHAPTERS.filter(ch => order.slice(0, n + 1).includes(ch.slug)).map(ch => ch.title));
+            expect(shown('chaptersReached')).toEqual(reached);
+            expect(shown('scenesReached')).toEqual(reached);
+        });
     });
 
     it('leaves every row not tracked while no save slot is in play', () => {

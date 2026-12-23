@@ -23,14 +23,14 @@ to these games is here.
 | `kirby-64.md` | Kirby 64's Ref manual |
 | `goldeneye-007.md` | GoldenEye 007's Ref manual |
 | `mario-kart-64.md` | Mario Kart 64's Ref manual |
-| `conkers-bad-fur-day.md` | Conker's Bad Fur Day's Ref manual |
+| `conkers-bad-fur-day.md` | Conker's Bad Fur Day's Ref manual, and Items' lists |
 | `diddy-kong-racing.md` | Diddy Kong Racing's Ref manual |
 | `star-fox-64.md` | Star Fox 64's Ref manual |
 | `quest-64.md` | Quest 64's Ref manual |
 | `smash-bros-64.md` | Super Smash Bros.'s Ref manual |
 | `castlevania-legacy-of-darkness.md` | Castlevania: Legacy of Darkness's Ref manual |
 | `harvest-moon-64.md` | Harvest Moon 64's Ref manual |
-| `space-station-silicon-valley.md` | Space Station Silicon Valley's Ref manual |
+| `space-station-silicon-valley.md` | Space Station Silicon Valley's Ref manual, and Items' lists |
 | `doom-64.md` | Doom 64's Ref manual, and Items' lists |
 | `bomberman-hero.md` | Bomberman Hero's stage lists |
 | `mario-party-3.md` | Mario Party 3's Story Mode list |

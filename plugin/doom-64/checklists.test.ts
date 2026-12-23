@@ -1,8 +1,8 @@
 import fs from 'node:fs';
-import { CollectibleEntrySchema, collectibleRowStatus, evaluate, findCounterChecklist, progressCountProblems, type CollectibleEntry, type GameState } from '@gameslate/sdk';
+import { AssetOutputSchema, CollectibleEntrySchema, collectibleRowStatus, evaluate, findCounterChecklist, progressCountProblems, type CollectibleEntry, type GameState } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { buildLists } from './assets.js';
+import { buildLists, d64Extractor } from './assets.js';
 import { levelLists, LISTS_ASSET } from './checklists.js';
 import { readLevel, type Level, type Thing } from './level.js';
 import { levelLandmarks } from './map.js';
@@ -11,7 +11,7 @@ import { MAPS, mapId } from './places.js';
 import { romOrder, toBigEndian } from '../rom.js';
 import { SKILLS } from './source.js';
 import { buildWad, roomLevel } from './synthetic-wad.js';
-import { mapLumpName, mapWad, readWad, romWad, type Wad } from './wad.js';
+import { IWAD_ROM_OFFSET, mapLumpName, mapWad, readWad, romWad, type Wad } from './wad.js';
 
 const ListsSchema = z.object({ items: z.array(CollectibleEntrySchema), secrets: z.array(CollectibleEntrySchema) }).strict();
 
@@ -87,12 +87,34 @@ describe('D64ITEMS-01: Items and Secrets this level open lists of what is left (
     });
 
     it('builds every level into one file, no row id twice', () => {
-        const wad = readWad(buildWad([...MAPS.map((_, i) => ({ name: mapLumpName(i + 1), data: buildWad([{ name: mapLumpName(i + 1), data: new Uint8Array(0) }, ...roomLevel().slice(1)]) })), { name: 'ENDOFWAD', data: new Uint8Array(0) }]), 'test');
-        const { id, items, secrets } = builtLists(wad);
+        const wadBytes = buildWad([...MAPS.map((_, i) => ({ name: mapLumpName(i + 1), data: buildWad([{ name: mapLumpName(i + 1), data: new Uint8Array(0) }, ...roomLevel().slice(1)]) })), { name: 'ENDOFWAD', data: new Uint8Array(0) }]);
+        const { id, items, secrets } = builtLists(readWad(wadBytes, 'test'));
         expect([id, items.length]).toEqual([LISTS_ASSET, 0]);
         /* the room's secret sector and its secret medikit, in each level */
         expect(secrets.map(r => r.locationId)).toEqual(MAPS.flatMap((_, i) => [mapId(i + 1), mapId(i + 1)]));
         expect(new Set(secrets.map(r => r.id)).size).toBe(secrets.length);
+
+        /* the same lists through the extractor, from a US 1.0 ROM holding that WAD */
+        const rom = new Uint8Array(IWAD_ROM_OFFSET['NDME.0'] + wadBytes.length);
+        rom.set([0x80, 0x37, 0x12, 0x40]);
+        rom.set([0x4e, 0x44, 0x4d, 0x45, 0x00], 0x3b);
+        rom.set(wadBytes, IWAD_ROM_OFFSET['NDME.0']);
+        const outputs = d64Extractor().buildAsset(LISTS_ASSET, [{ name: 'doom64.z64', size: rom.length, read: (offset, length) => rom.subarray(offset, offset + length) }]);
+        expect(outputs).toEqual(buildLists(readWad(wadBytes, 'test')));
+        for (const o of outputs) expect(AssetOutputSchema.safeParse(o).success).toBe(true);
+    });
+
+    /* doominfo.c's nine MF_COUNTITEM rows */
+    it.each([2013, 2014, 2015, 2022, 2023, 2024, 2026, 2045, 83])('lists doomednum %s as an item', type => {
+        expect(levelLists(roomWith([thing(8, type, 7)]), 'map-01').items).toHaveLength(1);
+    });
+
+    it('lists a secret key, and a secret pickup only on the skills it is placed on', () => {
+        /* a blue keycard, and a shotgun on Watch me die! only: both MTF_SECRET */
+        const { secrets } = levelLists(roomWith([thing(8, 5, 0x107), thing(16, 2001, 0x104)]), 'map-01');
+        const listedOn = (difficulty: string) => secrets.filter(r => r.when && evaluate(r.when, inLevel('map-01', { difficulty })) === 'met').map(r => r.name);
+        expect(listedOn('watch-me-die')).toEqual(['Secret area 1', 'Secret pickup 1', 'Secret pickup 2']);
+        expect(listedOn('be-gentle')).toEqual(['Secret area 1', 'Secret pickup 1']);
     });
 });
 

@@ -4,8 +4,8 @@ import { keyPin, MTF_SECRET, pickupPin, secretPins } from './pins.js';
 
 /*
  * What Items and Secrets on "This level" open (design rule 12): the level's own items and secrets,
- * a row a pin, read by the condition its pin reads, which is also how the app finds the pin to
- * wayfind to. Built from the player's ROM with the maps (assets.ts): which thing lies where is the
+ * a row a pin, read by the condition its pin reads, which is also how the app finds a
+ * tracked row's pin to wayfind to. Built from the player's ROM with the maps (assets.ts): which thing lies where is the
  * game's data. A row is in the list only in its level, on the skills its thing is placed on.
  *
  * What counts, as the ROM's P_SpawnMapThing and P_SpawnSpecials add it up (DOOM64-RE, facts):
@@ -14,7 +14,7 @@ import { keyPin, MTF_SECRET, pickupPin, secretPins } from './pins.js';
  * alive are dots on the map.
  */
 
-/** The doomednums the game counts as items (MF_COUNTITEM; pins.test.ts checks them against the ROM). */
+/** The doomednums the game counts as items (MF_COUNTITEM; checklists.test.ts checks them against the ROM). */
 export const COUNTED_ITEMS: ReadonlySet<number> = new Set([2014, 2015, 2013, 2022, 2023, 2024, 2026, 2045, 83]);
 
 /** the asset that builds the lists, and the file the app reads them from */

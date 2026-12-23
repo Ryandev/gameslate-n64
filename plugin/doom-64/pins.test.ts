@@ -3,6 +3,7 @@ import path from 'node:path';
 import { evaluate, type Condition, type GameState } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ADDRESSES } from './addresses.js';
+import { COUNTED_ITEMS } from './checklists.js';
 import { readLevel, type Level, type Thing } from './level.js';
 import { levelLandmarks } from './map.js';
 import { itemHereFlag, PICKUPS } from './pickups.js';
@@ -192,9 +193,8 @@ describe('a pin\'s status from the live state', () => {
  */
 const ROM_PATH = process.env.D64_ROM;
 const SNAPSHOTS = process.env.D64_SNAPSHOTS;
-/* doomednums the game counts (`doominfo.c`): MF_COUNTKILL monsters, MF_COUNTITEM pickups */
+/* doomednums the game counts (`doominfo.c`): MF_COUNTKILL monsters (its MF_COUNTITEM pickups are COUNTED_ITEMS) */
 const COUNT_KILL = new Set([3008, 3009, 3010, 3002, 58, 67, 3004, 9, 3001, 3007, 3005, 3003, 69, 3006, 68, 16, 3014, 71, 3013]);
-const COUNT_ITEM = new Set([2014, 2015, 2013, 2022, 2023, 2024, 2026, 2045, 83]);
 const SKILL_BIT = [1, 1, 2, 4];
 const MTF_SPAWN = 0x20;
 const MTF_SECRET = 0x100;
@@ -204,7 +204,7 @@ function levelTotals(level: Level, skill: number) {
     const placed = level.things.filter(t => t.options & (SKILL_BIT[skill] ?? 0));
     const count = (things: Thing[]) => ({
         kills: things.filter(t => COUNT_KILL.has(t.type)).length,
-        items: things.filter(t => COUNT_ITEM.has(t.type)).length,
+        items: things.filter(t => COUNTED_ITEMS.has(t.type)).length,
         secrets: things.filter(t => t.options & MTF_SECRET).length,
     });
     const now = count(placed.filter(t => !(t.options & MTF_SPAWN)));
