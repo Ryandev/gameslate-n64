@@ -12,6 +12,7 @@ import { mapReader, type BkMap } from './map-reader.js';
 import { mapToLocation } from './map.js';
 import { cubeGrid, inCubeGrid, MAP_MODELS } from './map-models.js';
 import { BK_LOCATIONS, NOTE_LEVELS } from './maps.js';
+import { PLACE_HOLDINGS } from './collectible-places.js';
 import { HONEYCOMBS, JIGGIES } from './collectibles.js';
 import { GIVEN } from './given.js';
 import { BK_WARPS } from './warps.js';
@@ -1167,6 +1168,26 @@ describe.runIf(ROM_PATH)('a US 1.0 ROM', () => {
             const drops = groundDrops([...m.surfaces, ...m.props], { x: pin.world[0], y: pin.world[1], z: pin.world[2] }).filter(dy => dy >= -REWARD_INTO_GROUND);
             expect([pin.id, drops.length > 0]).toEqual([pin.id, true]);
         }
+    });
+
+    /* the checklists' Where lines (collectible-places.ts) name the place each pin is in, no more and no fewer */
+    it('places every jiggy, honeycomb piece, Mumbo token and Jinjo where its checklist row says', () => {
+        const pinned = BK_LOCATIONS.map(p => {
+            const ids = read(p.mapId).collectibles.map(c => c.id.replace(/^(token-\d+)-\d+$/, '$1'));
+            return [p.slug, [...new Set(ids)].filter(id => /^(jiggy|honeycomb|token|jinjo)-/.test(id)).sort()] as const;
+        });
+        const listed = (slug: string) => {
+            const h = PLACE_HOLDINGS[slug];
+            return [
+                ...(h?.jiggies ?? []).map(j => `jiggy-${j}`),
+                ...(h?.honeycombs ?? []).map(j => `honeycomb-${j}`),
+                ...(h?.tokens ?? []).map(j => `token-${j}`),
+                ...(h?.jinjos ?? []).map(j => `jinjo-${j}`),
+            ].sort();
+        };
+        expect(pinned.flatMap(([, ids]) => ids).length).toBeGreaterThan(200);
+        for (const [slug, ids] of pinned) expect([slug, listed(slug)]).toEqual([slug, ids]);
+        expect(Object.keys(PLACE_HOLDINGS).filter(slug => !BK_LOCATIONS.some(p => p.slug === slug))).toEqual([]);
     });
 
     it('stands more actor markers on a drawn floor with the model props', () => {

@@ -178,23 +178,27 @@ export const GIVEN: readonly BkGiven[] = [
     jiggy(C.JIGGY_60_MMM_MOTZHAND, C.MAP_1C_MMM_CHURCH, vec3('MMM', S.D_8038C1E0), "It appears once Motzand's tune is played back.", 'D_8038C1E0 (MMM code_3420.c)'),
 ];
 
-/** The rewards with no fixed place, and why: they spawn where the player or an actor happens to be. */
-export const UNPINNED: ReadonlyArray<{ kind: 'jiggy' | 'honeycomb'; id: number; why: string }> = [
+/**
+ * The rewards with no fixed place, and why: they spawn where the player or an actor happens to be.
+ * `where` says the same to a player, on the reward's checklist row (checklists.ts).
+ */
+export const UNPINNED: ReadonlyArray<{ kind: 'jiggy' | 'honeycomb'; id: number; why: string; where: string }> = [
     ...[C.JIGGY_01_MM_JINJO, C.JIGGY_0B_TTC_JINJO, C.JIGGY_15_CC_JINJO, C.JIGGY_1F_BGS_JINGO, C.JIGGY_29_FP_JINJO, C.JIGGY_3D_GV_JINJO, C.JIGGY_47_CCW_JINJO, C.JIGGY_51_RBB_JINJO, C.JIGGY_5B_MMM_JINJO].map(id => ({
         kind: 'jiggy' as const,
         id,
         why: 'over whichever Jinjo is freed last (jinjo.c)',
+        where: 'Over the last of the world\'s five Jinjos to be freed, all in one visit.',
     })),
-    { kind: 'jiggy', id: C.JIGGY_5_MM_HUTS, why: 'in whichever hut is smashed sixth (hut.c counts smashes, not huts)' },
-    { kind: 'jiggy', id: C.JIGGY_8_MM_ORANGE_PADS, why: 'over whichever orange pad is hit last (orangepad.c)' },
-    { kind: 'jiggy', id: C.JIGGY_11_TTC_RED_X, why: 'where the buried treasure is caught, which runs in circles (treasure.c)' },
-    { kind: 'jiggy', id: C.JIGGY_28_BGS_MR_VILE, why: 'beside Mr. Vile, wherever he stands when the game ends (mrvileminigame.c)' },
-    { kind: 'jiggy', id: C.JIGGY_32_FP_WOZZA, why: 'from Wozza, who moves between his cave and its markers (wozza.c, wozzasjig.c)' },
-    { kind: 'jiggy', id: C.JIGGY_49_CCW_EYRIE, why: 'from the grown Eyrie, who flies along his spline before he hands it over (cutsceneadulteyrie.c)' },
-    { kind: 'jiggy', id: C.JIGGY_36_LAIR_TTC_WITCH_SWITCH, why: 'it rides a track around its room (jiggy.c, path 0x20A)' },
-    { kind: 'jiggy', id: C.JIGGY_63_MMM_FLOWER_POTS, why: 'over whichever flower pot is filled last (cemetarypot.c)' },
-    { kind: 'honeycomb', id: C.HONEYCOMB_17_SM_COLLIWOBBLE, why: 'where the Colliwobble is beaten, which walks about (vegetables.c)' },
-    { kind: 'honeycomb', id: C.HONEYCOMB_18_SM_QUARRIES, why: 'where whichever quarry is broken last stood (SM code_5B0.c)' },
+    { kind: 'jiggy', id: C.JIGGY_5_MM_HUTS, why: 'in whichever hut is smashed sixth (hut.c counts smashes, not huts)', where: 'In the sixth hut smashed.' },
+    { kind: 'jiggy', id: C.JIGGY_8_MM_ORANGE_PADS, why: 'over whichever orange pad is hit last (orangepad.c)', where: 'Over the last orange pad hit.' },
+    { kind: 'jiggy', id: C.JIGGY_11_TTC_RED_X, why: 'where the buried treasure is caught, which runs in circles (treasure.c)', where: 'Where the buried treasure is caught: it runs in circles.' },
+    { kind: 'jiggy', id: C.JIGGY_28_BGS_MR_VILE, why: 'beside Mr. Vile, wherever he stands when the game ends (mrvileminigame.c)', where: 'Beside Mr. Vile, once his game is won.' },
+    { kind: 'jiggy', id: C.JIGGY_32_FP_WOZZA, why: 'from Wozza, who moves between his cave and its markers (wozza.c, wozzasjig.c)', where: 'From Wozza, who moves about his cave.' },
+    { kind: 'jiggy', id: C.JIGGY_49_CCW_EYRIE, why: 'from the grown Eyrie, who flies along his spline before he hands it over (cutsceneadulteyrie.c)', where: 'From Eyrie once he is grown: he flies before he hands it over.' },
+    { kind: 'jiggy', id: C.JIGGY_36_LAIR_TTC_WITCH_SWITCH, why: 'it rides a track around its room (jiggy.c, path 0x20A)', where: 'It rides a track around its room.' },
+    { kind: 'jiggy', id: C.JIGGY_63_MMM_FLOWER_POTS, why: 'over whichever flower pot is filled last (cemetarypot.c)', where: 'Over the last flower pot filled.' },
+    { kind: 'honeycomb', id: C.HONEYCOMB_17_SM_COLLIWOBBLE, why: 'where the Colliwobble is beaten, which walks about (vegetables.c)', where: 'Where the Colliwobble is beaten: it walks about.' },
+    { kind: 'honeycomb', id: C.HONEYCOMB_18_SM_QUARRIES, why: 'where whichever quarry is broken last stood (SM code_5B0.c)', where: 'Where the last quarry broken stood.' },
 ];
 
 /** The one node `where` names in this map's setup file; refused when there is none or more than one. */

@@ -59,7 +59,7 @@ export const JIGGIES: readonly BkCollectible[] = [
     { id: C.JIGGY_1C_CC_RINGS, slug: 'cc-rings', title: 'Rings', level: C.LEVEL_3_CLANKERS_CAVERN },
     { id: C.JIGGY_1D_CC_SLOW_SAWBLADES, slug: 'cc-slow-sawblades', title: 'Slow Sawblades', level: C.LEVEL_3_CLANKERS_CAVERN },
     { id: C.JIGGY_1E_CC_FAST_SAWBLADES, slug: 'cc-fast-sawblades', title: 'Fast Sawblades', level: C.LEVEL_3_CLANKERS_CAVERN },
-    { id: C.JIGGY_1F_BGS_JINGO, slug: 'bgs-jingo', title: 'Jingo', level: C.LEVEL_4_BUBBLEGLOOP_SWAMP },
+    { id: C.JIGGY_1F_BGS_JINGO, slug: 'bgs-jingo', title: 'Jinjo', level: C.LEVEL_4_BUBBLEGLOOP_SWAMP },
     { id: C.JIGGY_20_BGS_ELEVATED_WALKWAY, slug: 'bgs-elevated-walkway', title: 'Elevated Walkway', level: C.LEVEL_4_BUBBLEGLOOP_SWAMP },
     { id: C.JIGGY_21_BGS_PINKEGG, slug: 'bgs-pinkegg', title: 'Pink egg', level: C.LEVEL_4_BUBBLEGLOOP_SWAMP },
     { id: C.JIGGY_22_CROCTUS, slug: 'croctus', title: 'Croctus', level: C.LEVEL_4_BUBBLEGLOOP_SWAMP },

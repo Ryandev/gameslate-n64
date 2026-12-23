@@ -1,6 +1,7 @@
 import { n64Theme } from '../n64-theme.js';
 import { rawKeyName } from '../table-key.js';
 import type { CatalogueMission, GamePack } from '@gameslate/sdk';
+import { BK_CHECKLISTS, JINJOS_CHECKLIST, NOTES_CHECKLIST, puzzleDone, PUZZLES_CHECKLIST } from './checklists.js';
 import { HONEYCOMBS, JIGGIES, MUMBO_TOKEN_SET } from './collectibles.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { JINJO_ICONS, type HudSprite, type JinjoIcon } from './hud-icons.js';
@@ -95,9 +96,7 @@ const puzzleMissions: CatalogueMission[] = PUZZLES.map(p => ({
     title: `${p.name} puzzle (${p.pieces} ${p.pieces === 1 ? 'jiggy' : 'jiggies'})`,
     group: p.bonus ? 'side' : 'main',
     section: LAIR,
-    /* exactly its pieces, as the game tests it (jigsawPicture_isJigsawPictureComplete's `==`): a
-     * hacked 12 of 10 opens no world, so it isn't done (HACKED-01) */
-    done: { counter: puzzleCounter(p), gte: p.pieces, lte: p.pieces },
+    done: puzzleDone(p),
     progress: { counter: puzzleCounter(p), target: p.pieces },
 }));
 
@@ -177,15 +176,15 @@ export const bkPack: GamePack = {
         items: MOVES.map(m => ({ id: m.id, label: m.label, category: 'moves', short: m.short })),
         counters: [
             { id: 'jiggies', label: 'Jiggies', max: JIGGY_COUNT },
-            { id: 'notes', label: 'Notes (best per world)', max: NOTE_TOTAL, icon: 'note' },
+            { id: 'notes', label: 'Notes (best per world)', max: NOTE_TOTAL, icon: 'note', opens: { checklist: NOTES_CHECKLIST } },
             { id: 'honeycombs', label: 'Empty honeycomb pieces', max: HONEYCOMB_COUNT, icon: 'empty_honeycomb' },
             { id: 'mumboTokensFound', label: 'Mumbo tokens found', max: MUMBO_TOKEN_COUNT, icon: 'mumbo_token' },
             { id: 'noteDoorsOpen', label: 'Note doors open', max: NOTE_DOORS.length },
             { id: 'puzzlesDone', label: 'Puzzles finished', max: PUZZLES.length },
             { id: 'worldsOpen', label: 'Worlds open', max: WORLD_ENTRANCES.length },
-            ...PUZZLES.map(p => ({ id: puzzleCounter(p), label: `${p.name} puzzle`, max: p.pieces })),
+            ...PUZZLES.map(p => ({ id: puzzleCounter(p), label: `${p.name} puzzle`, max: p.pieces, opens: { checklist: PUZZLES_CHECKLIST } })),
             ...NOTE_LEVELS.map(l => ({ id: notesCounter(l.slug), label: `${l.name} notes`, max: NOTES_PER_LEVEL })),
-            { id: 'levelNotes', label: 'Notes this visit', max: NOTES_PER_LEVEL, icon: 'note' },
+            { id: 'levelNotes', label: 'Notes this visit', max: NOTES_PER_LEVEL, icon: 'note', opens: { checklist: NOTES_CHECKLIST } },
             { id: 'health', label: 'Honeycombs', role: 'health', max: 'healthMax', icon: 'honeycomb' },
             { id: 'healthMax', label: 'Honeycomb health', max: HEALTH_CHEAT_MAX },
             { id: 'lives', label: 'Lives', icon: 'banjo' },
@@ -196,7 +195,7 @@ export const bkPack: GamePack = {
             ]),
             { id: 'jinjos', label: 'Jinjos', max: JINJOS_PER_LEVEL, icon: 'jinjo' },
             /* each colour's head as the HUD colours it, by its bit in the Jinjo item (hud-icons.ts) */
-            ...JINJO_COLOURS.map(j => ({ id: jinjoCounter(j.slug), label: j.label, max: 1, icon: getJinjoIcon(j.bit) })),
+            ...JINJO_COLOURS.map(j => ({ id: jinjoCounter(j.slug), label: j.label, max: 1, icon: getJinjoIcon(j.bit), opens: { checklist: JINJOS_CHECKLIST } })),
             { id: 'air', label: 'Air' },
             { id: 'mumboTokens', label: 'Mumbo tokens held', icon: 'mumbo_token' },
         ],
@@ -211,7 +210,7 @@ export const bkPack: GamePack = {
             { kind: 'slotGrid', id: 'moves', title: 'Moves', columns: 6, slots: MOVES.map(m => m.id) },
         ],
         missions: [...jiggyMissions, ...honeycombMissions, ...noteMissions, ...noteDoorMissions, ...puzzleMissions, ...lairMissions, ...cheatoMissions],
-        collectibles: [],
+        collectibles: BK_CHECKLISTS,
         reference: [
             {
                 id: 'honeycombs',
