@@ -40,7 +40,6 @@ const DK64_KONGS = ['dk', 'diddy', 'lanky', 'tiny', 'chunky'];
 
 /* design rule 12's counts that open nothing yet, by pack (the live test below) */
 const OPEN_PROGRESS_COUNTS = {
-    'mario-kart-64': ['trophies', 'goldTrophies'],
     'star-fox-64': ['runMedals', 'medals', 'expertMedals'],
     'paper-mario-64': ['starSpirits'],
     'kirby-64': [

@@ -1,3 +1,4 @@
+import { evaluate } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { MK64_FIELDS, mk64Source, mk64State, recordAt } from './source.js';
 import { mk64Pack } from './pack.js';
@@ -92,6 +93,44 @@ describe('Mario Kart 64', () => {
             gp_50cc_special_bronze: false,
         });
         expect(state.counters).toMatchObject({ trophies: 3, goldTrophies: 1 });
+    });
+
+    it.each([
+        ['gp_trophies', 'trophies'],
+        ['gold_trophies', 'goldTrophies'],
+    ])('%s ticks the rows its counter %s counts, and only those (design rule 12)', (setId, counterId) => {
+        const set = mk64Pack.catalogue.collectibles.find(s => s.id === setId);
+        expect(set?.counter).toBe(counterId);
+        expect(set?.entries).toHaveLength(16);
+        /* 50cc: mushroom gold; 150cc: flower bronze, star silver, special gold; Extra: star bronze */
+        const state = mk64State({ ...MK64_RACING, gpPoints: [0b11, 0, 0b11_10_01_00, 0b01_0000] }, null, 0);
+        const ticked = (set?.entries ?? []).filter(e => e.collectedBy && evaluate(e.collectedBy, state) === 'met');
+        expect(ticked).toHaveLength(state.counters?.[counterId] ?? -1);
+        const names = ticked.map(e => `${e.locationName}: ${e.name}`);
+        expect(names).toEqual(
+            setId === 'gold_trophies'
+                ? ['50cc Grand Prix: Mushroom Cup', '150cc Grand Prix: Special Cup']
+                : [
+                      '50cc Grand Prix: Mushroom Cup',
+                      '150cc Grand Prix: Flower Cup',
+                      '150cc Grand Prix: Star Cup',
+                      '150cc Grand Prix: Special Cup',
+                      'Extra (Mirror) Grand Prix: Star Cup',
+                  ],
+        );
+    });
+
+    it('leaves the trophy rows not tracked until the save is read', () => {
+        const state = mk64State(MK64_RACING, null, 0);
+        const rows = mk64Pack.catalogue.collectibles.flatMap(s => s.entries ?? []);
+        expect(rows.map(e => e.collectedBy && evaluate(e.collectedBy, state))).toEqual(rows.map(() => 'unknown'));
+    });
+
+    it('says what opens the Extra cups on their rows, and on no other', () => {
+        const rows = mk64Pack.catalogue.collectibles.flatMap(s => s.entries ?? []);
+        expect(rows.filter(e => e.needs).map(e => e.id)).toEqual(rows.filter(e => e.id.includes('_extra_')).map(e => e.id));
+        expect(rows.find(e => e.id === 'gold_extra_flower')?.needs).toEqual([['A gold trophy in every 150cc cup']]);
+        expect(rows.find(e => e.id === 'bronze_50cc_mushroom')?.where).toBe('Its races: Luigi Raceway, Moo Moo Farm, Koopa Troopa Beach, Kalimari Desert.');
     });
 
     it.each([

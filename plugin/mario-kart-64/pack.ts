@@ -1,6 +1,6 @@
 import { n64Theme } from '../n64-theme.js';
 import { findHeldName, keyedIdName } from '../table-key.js';
-import type { GamePack } from '@gameslate/sdk';
+import type { CollectibleEntry, GamePack } from '@gameslate/sdk';
 import { GAME_ID, trophyFlag } from './source.js';
 import { CLASSES, COURSES, courseName, CUPS, DRIVERS, ITEMS, MODES, TROPHIES } from './data.js';
 import { MK64_MANUAL } from './manual.js';
@@ -39,6 +39,23 @@ const missions = CLASSES.flatMap(cls =>
         ask: `How do I win the ${cup.name} on ${cls.name} in Mario Kart 64?`,
     })),
 );
+
+/*
+ * The 16 cups a class each, as the checklists GP trophies and Gold trophies open (design rule
+ * 12): a row is ticked by the save's trophy for it, any trophy for the one and gold for the
+ * other, as the counters count them (source.ts). Grouped by class as the missions are.
+ */
+const cupRows = (trophy: 'bronze' | 'gold'): CollectibleEntry[] =>
+    CLASSES.flatMap(cls =>
+        CUPS.map(cup => ({
+            id: `${trophy}_${cls.id}_${cup.id}`,
+            name: cup.name,
+            locationName: cls.id === 'extra' ? EXTRA_SECTION : `${cls.name} Grand Prix`,
+            where: `Its races: ${cup.courses.map(courseName).join(', ')}.`,
+            ...(cls.id === 'extra' ? { needs: [['A gold trophy in every 150cc cup']] } : {}),
+            collectedBy: { flag: trophyFlag(cls.id, cup.id, trophy) },
+        })),
+    );
 
 export const mk64Pack: GamePack = {
     /* the title's blue and sky */
@@ -106,7 +123,10 @@ export const mk64Pack: GamePack = {
         missions,
         /* said once, under the section's title, not on each of its cups (SECTIONS-01) */
         missionSections: [{ section: EXTRA_SECTION, note: EXTRA_UNLOCK_RULE }],
-        collectibles: [],
+        collectibles: [
+            { id: 'gp_trophies', title: 'Grand Prix trophies', noun: 'trophy', counter: 'trophies', entries: cupRows('bronze') },
+            { id: 'gold_trophies', title: 'Gold trophies', noun: 'gold trophy', counter: 'goldTrophies', entries: cupRows('gold') },
+        ],
         reference: [
             /* the manual (manual.ts), then the items the item window can hold */
             ...MK64_MANUAL,

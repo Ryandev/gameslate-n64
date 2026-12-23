@@ -40,7 +40,7 @@ panels:
   missions:
     main: true
     side: false
-    collectibles: false
+    collectibles: true
   reference: [how_to_play, drivers, cups, modes, items]
   timelines: false
   ai:
@@ -77,13 +77,13 @@ checked against their names.
 - **Vitals**: Current place, lap, race time, lap splits, CC class, and mode. A class past the four (a hacked game) is held raw (`class-4`, the AI hears "class #4"), and a rival's driver past the eight reads "driver #9" on the map (HACKED-02).
 - **Inventory**: Active driver, currently held item (`equipped`), and best 3-lap Time Trial records per course (`gSaveData`). A driver or item id past its table (a hacked or modded game) is streamed raw (`driver-8`, `item-16`: no slot lights) and the AI is told it by its number ("driving as driver #8"), the rest of the state kept (HACKED-02, decided 2026-12-17). The AI is told the driver and the held item.
 - **Missions**: 16 Grand Prix cup missions across 50cc, 100cc, 150cc, and Extra (bronze/silver/gold steps; Extra unlocks once every 150cc cup has gold).
+- **Checklists**: Items' "GP trophies" and "Gold trophies" each open the 16 cups, grouped by class ("50cc Grand Prix" to "Extra (Mirror) Grand Prix"), each row naming its four races and ticked by the save's trophy for it (any trophy, or gold); the Extra rows say they need a gold trophy in every 150cc cup. Checked against decoded saves (`source.test.ts`), not yet on the phone: on a save with a Mushroom Cup 50cc trophy, tap "GP trophies" on Items and see "Mushroom Cup" ticked under "50cc Grand Prix".
 - **AI**: live race facts, and course/item prompt chips.
 - **Reference, the manual** (`manual.ts`, its text `manual-text.ts`, in our own words from sources that agree; MK64REF-01 to MK64REF-05): How to Play (the controller, the rocket start and Lakitu, sliding and the mini-turbo's smoke colours, item boxes and towing an item as a shield, the banana brake, the spin turn and reversing); Drivers, each with the ROM's portrait, their weight and what it means; Cups and courses, each cup's four races in order with a line on what to watch for on each course, and the battle arenas; Classes and modes, the classes, Grand Prix scoring and the four modes; then Items. A racer has no story to hold back and Extra is listed from the start (decided 2026-12-01), so nothing in Ref is gated.
 
 ## Limitations
 
 - **Not shown:** in 2P–4P splitscreen, only Player 1's HUD and held item are read; the other players' karts appear only as map markers.
-- **Not shown:** GP trophies and Gold trophies (of 16) on Items open no checklist of what's left (design rule 12): the pack has no checklist for them yet (`plugin/live.test.ts` names them; the list only shrinks).
 - **Not supported:** a mirrored map in Extra: its courses are drawn unmirrored, with the karts' positions unmirrored to match, so the map is the mirror image of the screen.
 - **Not supported:** builds other than the US ROM (`NKTE.0`).
 
