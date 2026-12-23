@@ -25,7 +25,7 @@ const part = (stage: K64StoryStage) => entry(K64_STORY_SECTION_ID, storyEntryId(
  * shard), keyed here by byte: a save is decoded through kirby64State, as the live pack reads it.
  */
 type Shards = Readonly<Record<number, number>>;
-const RAW: Kirby64Raw = { state: STATE.WORLD_MAP, world: 0, level: 0, lives: 3, hp: 6, stars: 0, percent: 0, shards: Array.from({ length: 24 }, () => 0), ability: 0 };
+const RAW: Kirby64Raw = { state: STATE.WORLD_MAP, world: 0, level: 0, lives: 3, hp: 6, stars: 0, percent: 0, shards: Array.from({ length: 24 }, () => 0), bosses: [0, 0, 0, 0, 0, 0], ability: 0 };
 const save = (shards: Shards): GameState => kirby64State({ ...RAW, shards: RAW.shards.map((b, i) => shards[i] ?? b) }, 1);
 /* the file select: no file, so no shard bits and no counts */
 const UNREAD = kirby64State({ ...RAW, state: STATE.FILE_SELECT }, 1);

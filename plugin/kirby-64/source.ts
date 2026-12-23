@@ -51,6 +51,8 @@ export const ADDRESSES = {
     savePercentComplete: S.savePercentComplete,
     /** u8[24]: the file's shard bits, set at pickup (shards.ts) */
     shards: 0x800d6bc8,
+    /** u8 a world, 1 once its boss is beaten (func_801532FC_ovl4, ovl4_2.c; set by func_800B9D60, ovl1 save_file) */
+    bossesBeaten: 0x800d6bc0,
     /** SOA track arrays (0x70 = 112 slots; slot 0 is Kirby, slots 1..111 are room entities; track.c:14-153) */
     trackJobs: 0x800dd710,
     trackGObjs: 0x800de350,
@@ -160,6 +162,8 @@ export interface Kirby64Raw {
     stars: number;
     percent: number;
     shards: number[];
+    /** a byte for each world with shards: its boss beaten */
+    bosses: number[];
     /** 0 none, else an id in abilities.ts */
     ability: number;
     liveRoom?: Kirby64LiveRoom;
@@ -175,6 +179,10 @@ function phaseOf(state: number, paused = false): GameState['phase'] {
     if (state >= STATE.OVERLAY_FIRST && state <= STATE.OVERLAY_LAST) return 'menu';
     return 'loading';
 }
+
+/** The worlds whose boss the file counts: every one but Dark Star. */
+const BOSS_WORLDS = WORLDS.slice(0, -1);
+export const bossFlag = (worldId: string) => `boss_${worldId}`;
 
 const shardBits = (byte: number) => (byte & 1) + ((byte >> 1) & 1) + ((byte >> 2) & 1);
 
@@ -262,7 +270,7 @@ export function kirby64State(raw: Kirby64Raw, asOf: number): GameState {
         ...(fileLoaded ? { flagSets: { [SHARD_SET]: [...raw.shards] } } : {}),
         ...inventory,
         objectives: {},
-        flags: {},
+        flags: fileLoaded ? Object.fromEntries(BOSS_WORLDS.map((w, i) => [bossFlag(w.id), (raw.bosses[i] ?? 0) !== 0])) : {},
         counters,
     };
 }
@@ -491,8 +499,9 @@ function readRaw(
     const hp = memory.read(at(A.gKirbyHp), 4);
     const abilityBuf = memory.read(at(A.gKirbyAbility), 4);
     const shards = memory.read(at(A.shards), SHARD_BYTES);
+    const bosses = memory.read(at(A.bossesBeaten), BOSS_WORLDS.length);
     const [stateBuf, worldBuf, levelBuf, lives, stars, percent] = words;
-    if (!stateBuf || !worldBuf || !levelBuf || !lives || !stars || !percent || !hp || !shards || !abilityBuf) return null;
+    if (!stateBuf || !worldBuf || !levelBuf || !lives || !stars || !percent || !hp || !shards || !bosses || !abilityBuf) return null;
     const ability = abilityBuf.readInt32BE(0);
 
     const state = stateBuf.readInt32BE(0);
@@ -522,6 +531,7 @@ function readRaw(
             stars: stars.readInt32BE(0),
             percent: percent.readInt32BE(0),
             shards: Array.from({ length: SHARD_BYTES }, (_, i) => shards.readUInt8(i)),
+            bosses: BOSS_WORLDS.map((_, i) => bosses.readUInt8(i)),
             ability,
             ...(liveRoom ? { liveRoom } : {}),
         },

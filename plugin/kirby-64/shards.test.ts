@@ -13,6 +13,7 @@ const RAW: Kirby64Raw = {
     stars: 0,
     percent: 0,
     shards: Array.from({ length: 24 }, () => 0),
+    bosses: [0, 0, 0, 0, 0, 0],
     ability: 0,
 };
 

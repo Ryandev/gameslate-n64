@@ -16,6 +16,7 @@ const RAW: Kirby64Raw = {
     stars: 0,
     percent: 0,
     shards: Array.from({ length: 24 }, () => 0),
+    bosses: [0, 0, 0, 0, 0, 0],
     ability: 0,
 };
 
@@ -96,11 +97,13 @@ describe('Kirby 64', () => {
         c.write(A.gKirbyStars, 4, 12);
         c.write(A.savePercentComplete, 4, 40);
         c.write(A.shards + 12, 1, 0b011);
+        c.write(A.bossesBeaten + 1, 1, 1);
         const state = kirby64Source.createSession(c.memory)?.poll();
         expect(state).toMatchObject({
             phase: 'in_stage',
             locationId: 'neo-star-2',
             inventory: ['ability_burning-cutter'],
+            flags: { 'boss_pop-star': false, 'boss_rock-star': true, 'boss_ripple-star': false },
             counters: { lives: 4, hp: 4.5, stars: 12, ability: 14, percent: 40, 'shards_neo-star-1': 2, shards: 2 },
         });
         expect(kirby64Pack.describeState?.(state!)[0]).toContain(', power: Burning + Cutter');

@@ -15,9 +15,10 @@ import { readK64StageRooms, type K64Room } from './level.js';
 import { COLOURS, stageToLocation } from './map.js';
 import { kirby64Pack } from './pack.js';
 import { buildRoomPath, projectToRoomMap } from './path.js';
+import { SHARD_PLACES } from './shard-places.js';
 import { SHARD_SET, SHARDS_PER_STAGE } from './shards.js';
 import { ADDRESSES as A, kirby64Source, kirby64State, STATE } from './source.js';
-import { K64_STAGE_SPECS, STAGES } from './stages.js';
+import { K64_STAGE_SPECS, STAGES, WORLDS } from './stages.js';
 import { readRom, type Rom } from '../rom.js';
 import { console64 } from '../fake-console.js';
 
@@ -151,7 +152,7 @@ describe('Kirby 64 2.5D path unwrapping, room floorplans & live SOA actors', () 
             ['shard-3-1', 'Crystal Shard 3', { bit: { set: SHARD_SET, index: 6, mask: 0b100 } }],
         ]);
         const shards = Array.from({ length: 24 }, (_, i) => (i === 6 ? 0b001 : 0));
-        const raw = { state: STATE.LEVEL, world: 1, level: 2, lives: 3, hp: 6, stars: 0, percent: 0, shards, ability: 0 };
+        const raw = { state: STATE.LEVEL, world: 1, level: 2, lives: 3, hp: 6, stars: 0, percent: 0, shards, bosses: [0, 0, 0, 0, 0, 0], ability: 0 };
         const status = (state: GameState) => shardPins.map(p => evaluate(p.collectedBy!, state));
         expect(status(kirby64State(raw, 0))).toEqual(['met', 'unmet']);
         expect(status(kirby64State({ ...raw, state: STATE.FILE_SELECT }, 0))).toEqual(['unknown', 'unknown']);
@@ -407,7 +408,7 @@ describe.skipIf(!romPath)('Kirby 64 US ROM stage & room extraction (all 29 stage
     it("numbers every shard inside its own stage's three, each bit once", () => {
         const all = K64_STAGE_SPECS.flatMap(spec => {
             const ordinal = STAGES.findIndex(s => s.id === spec.id);
-            return readK64StageRooms(rom, spec).flatMap(r => r.shards.map(s => ({ spec: spec.id, ordinal, ...s })));
+            return readK64StageRooms(rom, spec).flatMap(r => r.shards.map(s => ({ spec: spec.id, ordinal, roomIndex: r.roomIndex, ...s })));
         });
         expect(all.filter(s => Math.floor(s.saveIndex / SHARDS_PER_STAGE) !== s.ordinal)).toEqual([]);
         expect(all.map(s => s.saveIndex).sort((a, b) => a - b)).toEqual(Array.from({ length: 66 }, (_, i) => i));
@@ -431,5 +432,28 @@ describe.skipIf(!romPath)('Kirby 64 US ROM stage & room extraction (all 29 stage
             ['ripple-star-3', 'enemies', 63],
             ['ripple-star-3', 'enemies', 65],
         ]);
+        /* the checklist's rooms (shard-places.ts), in the same order */
+        const listed = SHARD_PLACES.flatMap((places, ordinal) => places.map(([room, source], bit) => [ordinal * SHARDS_PER_STAGE + bit, room, source ?? 'placed']));
+        expect(listed).toEqual(all.sort((a, b) => a.saveIndex - b.saveIndex).map(s => [s.saveIndex, s.roomIndex, s.source]));
+    });
+
+    /*
+     * File complete's list (checklists.ts) has the shards and the six bosses: with the opening's
+     * points they make the 100. saveVerify's own numbers: the byte table a boss (D_800BE5A8) and
+     * the `addiu $v1, $zero, n` for scene 1, read from the ROM at their place in ovl1.
+     */
+    it("adds up File complete from the shards, the six bosses and the opening story", () => {
+        const OVL1_ROM = 0x43790;
+        const OVL1_VRAM = 0x8009b540;
+        const inOvl1 = (vram: number) => vram - OVL1_VRAM + OVL1_ROM;
+        /* func_800B9D60 marks a boss beaten: `lui $at, hi` … `sb $t0, lo($at)`, by the world's index */
+        const [hi, lo] = [rom.view.getUint32(inOvl1(0x800b9d8c)), rom.view.getUint32(inOvl1(0x800b9d9c))];
+        expect([hi >>> 16, lo >>> 16]).toEqual([0x3c01, 0xa028]);
+        expect((hi & 0xffff) * 0x10000 + (lo & 0xffff)).toBe(A.bossesBeaten);
+        const bosses = WORLDS.slice(0, -1).map((_, i) => rom.view.getUint8(inOvl1(0x800be5a8) + i));
+        expect(bosses.filter(points => points === 0)).toEqual([]);
+        const opening = rom.view.getUint32(inOvl1(0x800b9370));
+        expect(opening >>> 16).toBe(0x2403);
+        expect(STAGES.length * SHARDS_PER_STAGE + bosses.reduce((sum, n) => sum + n, 0) + (opening & 0xffff)).toBe(100);
     });
 });

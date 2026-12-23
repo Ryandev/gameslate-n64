@@ -29,16 +29,6 @@ const BUILD_AND_SANDBOX_TIMEOUT_MS = 120_000;
 /* design rule 12's counts that open nothing yet, by pack (the live test below) */
 const OPEN_PROGRESS_COUNTS = {
     'star-fox-64': ['runMedals'],
-    'kirby-64': [
-        'percent',
-        'shards',
-        'shards_pop-star',
-        'shards_rock-star',
-        'shards_aqua-star',
-        'shards_neo-star',
-        'shards_shiver-star',
-        'shards_ripple-star',
-    ],
     'mario-party-3': ['storyStages'],
     'f-zero-x': ['records_set'],
     'yoshis-story': ['fruit', 'melons', 'specialHearts'],

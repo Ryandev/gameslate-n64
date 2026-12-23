@@ -1,5 +1,6 @@
 import { n64Theme } from '../n64-theme.js';
 import type { GamePack } from '@gameslate/sdk';
+import { FILE_CHECKLIST, K64_CHECKLISTS } from './checklists.js';
 import { K64_MANUAL } from './manual.js';
 import { ABILITY_BY_ID, ABILITY_DISPLAY, abilityLabel, BASES, K64_ABILITIES } from './abilities.js';
 import { SHARD_SET } from './shards.js';
@@ -37,7 +38,7 @@ export const kirby64Pack: GamePack = {
             { id: 'lives', label: 'Lives' },
             { id: 'stars', label: 'Stars' },
             { id: 'ability', label: 'Copy Ability', display: ABILITY_DISPLAY },
-            { id: 'percent', label: 'File complete', max: 100, format: 'percent' },
+            { id: 'percent', label: 'File complete', max: 100, format: 'percent', opens: { checklist: FILE_CHECKLIST } },
             { id: 'shards', label: 'Crystal Shards', max: TOTAL_SHARDS },
             ...SHARD_WORLDS.map(w => ({ id: `shards_${w.id}`, label: w.name, max: w.stages.length * SHARDS_PER_STAGE })),
             ...STAGES.map(s => ({ id: `shards_${s.id}`, label: s.name, max: SHARDS_PER_STAGE })),
@@ -81,7 +82,7 @@ export const kirby64Pack: GamePack = {
             })),
             ask: `In Kirby 64: The Crystal Shards, where are the crystal shards in each ${world.name} stage?`,
         })),
-        collectibles: [],
+        collectibles: K64_CHECKLISTS,
         reference: [
             {
                 id: 'combos',
