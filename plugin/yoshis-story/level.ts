@@ -78,7 +78,7 @@ function readSegBytes(rom: Rom, segBases: readonly number[], segAddr: number, ra
     return rom.bytes.subarray(vrom, end);
 }
 
-function buildRomContext(rom: Rom): RomReaderContext {
+export function buildRomContext(rom: Rom): RomReaderContext {
     if (ROM_TABLES.areaTable + ROM_TABLES.AREA_COUNT * 8 > rom.bytes.length) {
         throw new Error('ROM too small for Yoshi Story tables');
     }

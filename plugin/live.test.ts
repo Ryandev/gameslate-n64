@@ -31,7 +31,6 @@ const OPEN_PROGRESS_COUNTS = {
     'star-fox-64': ['runMedals'],
     'mario-party-3': ['storyStages'],
     'f-zero-x': ['records_set'],
-    'yoshis-story': ['fruit', 'melons', 'specialHearts'],
     'super-mario-64': ['stars'],
     'bomberman-hero': ['stagesCleared', 'clearPoints'],
     'space-station-silicon-valley': ['levelsOpen', 'levelsDone', 'cellsSaved', 'powerCells'],

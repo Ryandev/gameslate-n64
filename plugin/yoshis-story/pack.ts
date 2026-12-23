@@ -26,9 +26,12 @@ export const ysPack: GamePack = {
         counters: [
             { id: 'yoshiColour', label: 'Active Yoshi', display: YOSHI_DISPLAY },
             { id: 'petals', label: 'Petals', role: 'health' },
-            { id: 'fruit', label: 'Fruit eaten', max: FRUITS_PER_LEVEL },
-            { id: 'melons', label: 'Melons', max: FRUITS_PER_LEVEL },
-            { id: 'specialHearts', label: 'Special Hearts', max: 3 },
+            /* this level's amounts, no list of what's left (design rule 12): any 30 fruit end a level, the
+             * Map's pins show the melons found so far in the ROM, and the game keeps only a count of the
+             * hearts, which no placement list holds (README, Limitations) */
+            { id: 'fruit', label: 'Fruit eaten', max: FRUITS_PER_LEVEL, amount: true },
+            { id: 'melons', label: 'Melons', max: FRUITS_PER_LEVEL, amount: true },
+            { id: 'specialHearts', label: 'Special Hearts', max: 3, amount: true },
             { id: 'luckyFruit', label: 'Lucky Fruit', display: LUCKY_FRUIT_DISPLAY },
             { id: 'score', label: 'Score' },
             { id: 'levelsCleared', label: 'Levels cleared', max: PAGES * LEVELS_PER_PAGE },

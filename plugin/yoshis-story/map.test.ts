@@ -12,7 +12,7 @@ import { ACTOR, SCENES, YS } from './addresses.js';
 import { ysExtractor } from './assets.js';
 import { MELON_CAST_IDS, MELON_HOLDERS, UFN_SHY_GUY, UFN_WARP_VASE, YS_COURSE_SPECS, goneSet } from './courses.js';
 import { decompressCmpr } from './cmpr.js';
-import { readYsCourseRooms, type YsRoom, type YsTileKind } from './level.js';
+import { buildRomContext, classifyPlacedFeature, readYsCourseRooms, type YsRoom, type YsTileKind } from './level.js';
 import { COLOURS, courseToLocation } from './map.js';
 import { ysSource, ysState, type YsRaw } from './source.js';
 import { readRom, type Rom } from '../rom.js';
@@ -138,6 +138,11 @@ describe("Yoshi's Story CMPR decompression, course floorplans & live Actor pool"
         };
         const state = ysState(raw, 0);
         expect(state && pin?.collectedBy && evaluate(pin.collectedBy, state)).toBe(expected);
+    });
+
+    it('knows a Special Heart and a Heart Fruit by their cast ids', () => {
+        expect(classifyPlacedFeature(0x4074, 0)?.kind).toBe('special-heart');
+        expect(classifyPlacedFeature(0x4035, 0)?.kind).toBe('heart-fruit');
     });
 
     describe('a melon another placement holds', () => {
@@ -317,6 +322,15 @@ describe.skipIf(!romPath)("Yoshi's Story US ROM course & area extraction (all 24
             }
         }
         expect(totalRooms).toBe(120);
+    });
+
+    it('finds no Special Heart or Heart Fruit in any placement list: something else spawns them', () => {
+        const kinds = YS_COURSE_SPECS.flatMap(spec => readYsCourseRooms(rom, spec)).flatMap(room => room.features.map(f => f.kind));
+        expect(kinds).toContain('melon');
+        expect(kinds.filter(k => k === 'special-heart' || k === 'heart-fruit')).toEqual([]);
+        /* and it looked for the right cast: the one the ROM's cast table gives the Special Heart's code */
+        const hearts = [...buildRomContext(rom).castDb].flatMap(([castId, { ufn }]) => (ufn === 0x00c24270 ? [castId] : []));
+        expect(hearts).toEqual([0x4074]);
     });
 
     it('gives each placed melon a pin read from its own area and list entry', () => {
