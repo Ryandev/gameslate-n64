@@ -22,10 +22,13 @@ const title = name =>
 /* the decomp hasn't placed these two interiors in a town yet; say so rather than show a
  * numbered identifier as a place */
 const UNPLACED = new Set(['HOUSES4', 'HOUSES7']);
+/* the decomp names these two maps by the boss fought there, and a place's name is drawn at every
+ * spoiler level (Places, the map): name them by where they are instead (Q64REF-05) */
+const BY_PLACE = { MAMMON: 'Uncharted Realm', NEPTY: 'Bed of Loch Kilderey' };
 const maps = [...header.matchAll(/^#define MAP_(\w+)\s+(0x[0-9A-Fa-f]+|\d+)/gm)].map(([, name, id]) => ({
     id: Number(id),
     slug: name.toLowerCase().replace(/_/g, '-'),
-    name: UNPLACED.has(name) ? `Houses (map ${Number(id)}, town unknown)` : title(name),
+    name: UNPLACED.has(name) ? `Houses (map ${Number(id)}, town unknown)` : (BY_PLACE[name] ?? title(name)),
 }));
 const ids = new Set(maps.map(m => m.id));
 if (ids.size !== maps.length) throw new Error('map_ids.h repeats an id');

@@ -2,6 +2,7 @@ import { n64Theme } from '../n64-theme.js';
 import type { GamePack } from '@gameslate/sdk';
 import { bossFlag, bossTitle, Q64_BOSSES } from './bosses.js';
 import { getItemLabel, heldCounter, Q64_ITEMS } from './items.js';
+import { Q64_MANUAL } from './manual.js';
 import { Q64_MAPS } from './maps.js';
 import { GAME_ID } from './source.js';
 
@@ -64,6 +65,7 @@ export const q64Pack: GamePack = {
                 defaultOpen: false,
                 entries: [...new Map([...Q64_MAPS.values()]).entries()].map(([id, name]) => ({ id, title: name })),
             },
+            ...Q64_MANUAL,
         ],
         chips: [
             {

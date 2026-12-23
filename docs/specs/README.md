@@ -26,3 +26,4 @@ to these games is here.
 | `conkers-bad-fur-day.md` | Conker's Bad Fur Day's Ref manual |
 | `diddy-kong-racing.md` | Diddy Kong Racing's Ref manual |
 | `star-fox-64.md` | Star Fox 64's Ref manual |
+| `quest-64.md` | Quest 64's Ref manual |

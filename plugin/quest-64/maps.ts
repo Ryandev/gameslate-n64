@@ -39,6 +39,6 @@ export const Q64_MAPS: ReadonlyMap<number, readonly [string, string]> = new Map(
     [31, ['connor-fortress', 'Connor Fortress']],
     [32, ['glencoe-forest', 'Glencoe Forest']],
     [33, ['windward-forest', 'Windward Forest']],
-    [34, ['mammon', 'Mammon']],
-    [35, ['nepty', 'Nepty']],
+    [34, ['mammon', 'Uncharted Realm']],
+    [35, ['nepty', 'Bed of Loch Kilderey']],
 ]);
