@@ -34,7 +34,6 @@ const OPEN_PROGRESS_COUNTS = {
     'yoshis-story': ['fruit', 'melons', 'specialHearts'],
     'super-mario-64': ['stars'],
     'bomberman-hero': ['stagesCleared', 'clearPoints'],
-    'doom-64': ['kills', 'items', 'secrets'],
     'space-station-silicon-valley': ['levelsOpen', 'levelsDone', 'cellsSaved', 'powerCells'],
 };
 

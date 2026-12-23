@@ -1,5 +1,6 @@
 import { mix, n64Theme } from '../n64-theme.js';
 import type { CatalogueItem, GamePack, GameState } from '@gameslate/sdk';
+import { D64_CHECKLISTS } from './checklists.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { isSecretMap, mapId, mapNumber, MAPS, PLACES } from './places.js';
 import { AMMO, ARMOR_MAX, CARDS, GAME_ID, HEALTH_MAX, SKILLS, WEAPONS } from './source.js';
@@ -118,7 +119,8 @@ export const d64Pack: GamePack = {
                 { id: `${a}Max`, label: `${AMMO_LABELS[a]} carried at most` },
             ]),
             ...LEVEL_COUNTS.flatMap(({ id, label }) => [
-                { id, label, max: `${id}Total`, format: 'percent' as const },
+                /* kills: the monsters alive are the map's dots, so there is no list to open (design rule 12) */
+                { id, label, max: `${id}Total`, format: 'percent' as const, ...(id === 'kills' ? { amount: true as const } : {}) },
                 { id: `${id}Total`, label: `${label}, in all` },
             ]),
         ],
@@ -138,7 +140,7 @@ export const d64Pack: GamePack = {
             { kind: 'counters', id: 'level', title: 'This level', counters: ['kills', 'items', 'secrets'] },
         ],
         missions: [],
-        collectibles: [],
+        collectibles: D64_CHECKLISTS,
         reference: [
             {
                 id: 'levels',

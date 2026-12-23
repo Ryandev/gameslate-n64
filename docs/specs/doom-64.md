@@ -32,3 +32,8 @@
   but the registry's place names and a built level's own place name, which the app draws only for the player's own place and counts
   as unseen elsewhere (SPOILERS-07). The README's Limitations say a secret level's row closes
   again on leaving it, and why. _(gameslate-n64#2, 2026-12-23)_
+- **D64ITEMS-01** Items and Secrets this level, on Items, each open a list of the level's own:
+  every thing the game counts as an item, every secret sector and every thing whose pickup counts
+  as a secret, on the skill being played, ticked by what ticks its pin and in the list only in its
+  level. A secret's row never says what it holds. Built from the player's ROM. Kills opens none:
+  the monsters alive are the Map's dots. _(design rule 12; gameslate-n64#3, 2026-12-23)_

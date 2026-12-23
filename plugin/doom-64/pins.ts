@@ -21,8 +21,8 @@ const SKILL_BITS: ReadonlyArray<{ bit: number; names: string; skills: ReadonlyAr
 const ALL_SKILLS = 7;
 /* `MTF_SPAWN`: the thing waits for a line or macro to spawn it (by its tid) */
 const MTF_SPAWN = 0x20;
-/* `MTF_SECRET`: picking the thing up counts a secret */
-const MTF_SECRET = 0x100;
+/** `MTF_SECRET`: picking the thing up counts a secret */
+export const MTF_SECRET = 0x100;
 /* each key thing's label and the inventory id the source reports once it is held */
 export const KEY_THINGS: ReadonlyMap<number, { label: string; card: (typeof CARDS)[number] }> = new Map([
     [5, { label: 'Blue keycard', card: 'blue_card' }],

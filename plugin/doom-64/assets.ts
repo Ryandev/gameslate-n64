@@ -1,6 +1,7 @@
 import type { AssetList, AssetOutput, InputFile } from '@gameslate/sdk';
 import type { AssetExtractor } from '@gameslate/sdk/plugin';
-import { readLevel } from './level.js';
+import { levelLists, LISTS_ASSET, type LevelLists } from './checklists.js';
+import { readLevel, type Level } from './level.js';
 import { levelToLocation } from './map.js';
 import { isSecretMap, MAPS, mapId, mapNumber, PLACES } from './places.js';
 
@@ -29,6 +30,14 @@ export function buildIcons(wad: Wad): AssetOutput[] {
         return iconOutput(id, rgba, width, height);
     });
 }
+const levelIn = (wad: Wad, map: number): Level => readLevel(mapWad(wad, map), mapLumpName(map));
+
+/** Every level's items and secrets (checklists.ts), in one file: the app reads a list from one. */
+export function buildLists(wad: Wad): AssetOutput[] {
+    const levels = MAPS.map((_, i) => levelLists(levelIn(wad, i + 1), mapId(i + 1)));
+    const lists: LevelLists = { items: levels.flatMap(l => l.items), secrets: levels.flatMap(l => l.secrets) };
+    return [{ kind: 'notes', id: LISTS_ASSET, json: JSON.stringify(lists) }];
+}
 /* Doom 64's game code in any region and revision */
 const D64_CODE = /^NDM.\./;
 
@@ -49,6 +58,7 @@ export function d64Extractor(): AssetExtractor {
                     assets: [
                         ...MAPS.map((name, i) => ({ id: mapId(i + 1), label: mapLabel(i + 1, name) })),
                         { id: ICON_ASSET, label: 'Icons (the weapon pickups and keys)' },
+                        { id: LISTS_ASSET, label: "Each level's items and secrets, as lists" },
                     ],
                     notes: [],
                 };
@@ -64,10 +74,11 @@ export function d64Extractor(): AssetExtractor {
         },
         buildAsset(id, inputs): AssetOutput[] {
             if (id === ICON_ASSET) return buildIcons(wadOf(inputs));
+            if (id === LISTS_ASSET) return buildLists(wadOf(inputs));
             const map = MAPS.findIndex((_, i) => mapId(i + 1) === id) + 1;
             const name = PLACES.get(id);
             if (map < 1 || !name) throw new Error(`no level ${id}`);
-            const level = readLevel(mapWad(wadOf(inputs), map), mapLumpName(map));
+            const level = levelIn(wadOf(inputs), map);
             const { drawing, location } = levelToLocation(level, { id, name });
             return [
                 { kind: 'floorplan', id, drawing },
