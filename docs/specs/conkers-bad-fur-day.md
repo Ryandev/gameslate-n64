@@ -18,3 +18,7 @@
 - **CBFD-05** No text in the Ref tells a turn of the story or names a character before the chapter
   it belongs to has opened, checked over a playthrough a chapter at a time, and a text once shown
   stays shown; no text, gated or not, tells how the game ends.
+- **CBFD-06** Items' Chapters reached opens a list of the chapters and Scenes reached one of the
+  scenes under their chapters, each scene with the level it starts in, ticked as the counts count
+  them; a chapter not reached yet is named in neither, and nothing is ticked or counted as left
+  while no save slot is in play. _(gameslate-n64#3, item 13)_

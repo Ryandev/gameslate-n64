@@ -228,8 +228,8 @@ export function getChapter(slug: ChapterSlug): ConkerChapter {
     return ch;
 }
 
-/* the menu lists a chapter once one of its scenes is listed (save_updateListPage) */
-const chapterListed = (ch: ConkerChapter): Condition => ({ any: ch.scenes.map(s => taskDone(s.task)) });
+/** The menu lists a chapter once one of its scenes is listed (save_updateListPage). */
+export const chapterListed = (ch: ConkerChapter): Condition => ({ any: ch.scenes.map(s => taskDone(s.task)) });
 
 /**
  * When a chapter is safe to name: every chapter up to it in the play order has a scene listed;

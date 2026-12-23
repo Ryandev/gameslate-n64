@@ -40,7 +40,7 @@ panels:
   missions:
     main: true
     side: false
-    collectibles: false
+    collectibles: true
   reference: [chapters, backstory, story_so_far, people, how_to_play]
   timelines: false
   ai:
@@ -120,6 +120,7 @@ panels:
   - **The pointer moves**: `script_reallocTaskDoneBits` copies the array to a new heap block now and then, so the pointer is read on each side of the bytes and a moved array is read again (3 tries, then a throw).
   - **Missions**: a main mission per chapter, in the Chapters menu's order, its Where line the levels its scenes start in (the chapter's own level first), with a step per scene (62 in all), "Reach scene N". A scene is done when the menu would list it: the bit of the one task its resource entry names (`script_areResourceDepsLoaded`). A chapter is done when all its scenes are listed. Where a scene starts is its level in `gTaskManifest`; the map's Scene starts pins say which scenes start where. The menu's own scene names are game text and stay out. A chapter's mission is held back as its Reference entries are (below), so its title doesn't name a chapter the save hasn't reached.
   - **Counters**: chapters reached (the menu lists a chapter with a listed scene, and always the first) and scenes reached.
+  - **Checklists** (`checklists.ts`): Chapters reached opens the nine chapters, and Scenes reached the 62 scenes under their chapters' titles, each with the level it starts in, ticked as the counters count them. A chapter's rows wait for it as its mission does. Live check: Items → Scenes reached with a save slot in play, against the pub's Chapters menu.
   - **The table** (`chapters.ts`): which task lists each scene, its level and the scenes per chapter, checked against the player's ROM by the ROM-gated test. Gameplay values in the same tables (a scene's start cash) are the player's data and aren't copied. Chapter titles are ours, from places, and the ROM-gated test checks none is the menu's own.
 - **Reference**: a Chapters section, an entry per chapter in our own words: what happens there and its places. Then the manual (`manual.ts`, text in `manual-text.ts`): Backstory; The Story So Far, a part per chapter in the order the story is played (the barn before the river and the tower, as both guides have it, not the menu's order), each telling why Conker is there and how the chapter before it ended, never its own; Characters, the booklet's cast from the start and the others with their chapter; How to Play: the controller on foot, climbing and swimming, B pads, chocolate and tails, cash, the pub's save slots and Chapters menu.
   - **When each opens** (`chapterOpen`, `chapters.ts`): a chapter's mission, its Chapters entry, its story part and the characters first met in it open together, once the menu would list a scene of that chapter and a scene of every chapter before it in the play order; the first chapter always. Asking for the whole chain, not the chapter alone, means a misread task bit can only hold an entry back. With no save slot in play every gated entry reads unknown.
@@ -131,7 +132,7 @@ What ships with a known gap, in a line or two each. [Limitations](#limitations) 
 and [Verification](#verification) what each was checked by.
 
 - **Missions and the Save slot panel (untested):** a scene step ticks, and Chapters reached and
-  Scenes reached count, from the save's task bits (`gTaskDoneBits`, the bit the scene's resource
+  Scenes reached count and tick their lists, from the save's task bits (`gTaskDoneBits`, the bit the scene's resource
   entry names, as `script_areResourceDepsLoaded` tests it). The table is checked against the ROM,
   but no run has had a save slot in play, so no tick has been seen to match the Chapters menu.
   The Chapters section's note says so in the app.
@@ -154,7 +155,7 @@ and [Verification](#verification) what each was checked by.
 - **Not shown:** How to Play leaves out the camera's C buttons and the special controls for the rides and weapons (the pitchfork, the jet board, the raptor, the guns, the tank, the bat): the booklet's page for the camera is missing from its scan, and only the booklet gives the rest. The Professor is left out of Characters: the sources don't agree on his name or part.
 - **Not shown:** the map is flat, seen from above (no 3D tilt), and its objective pins are the scene starts: the goals inside a scene (what each task tests for) aren't placed; there are no side missions, and items have no icons.
 - **Not shown:** no hints of our own or wayfinding: the chat answers from the live state and the chips.
-- **Not shown:** Chapters reached (of 9) and Scenes reached (of 62) on Items open no checklist of what's left (design rule 12): the pack has no checklist for them yet (`plugin/live.test.ts` names them; the list only shrinks).
+- **Not shown:** the first chapter's rows on Items' two lists read "?" until Spoilers is raised, though nothing gates them: they have no rule for when to show (gameslate#256).
 - **Can be wrong:** the map has been checked against the game's own positions in four levels only, all from a new game's opening in an emulator (Verification), where Conker stands where the level or a cutscene puts him: no walking route has crossed a map, and nothing has been checked on the gaming PC. The heading's zero is checked against the ROM only.
 - **Can be wrong:** where a cutscene seats Conker off the collision, the dot stands off the drawn floor: the throne room's opening puts him on the throne, past the hall's drawn end.
 - **Can be wrong:** enemies and NPCs haven't been seen live. The split between them is by the character's part in the story; the code has no enemy flag.

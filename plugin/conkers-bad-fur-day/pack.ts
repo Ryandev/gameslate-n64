@@ -1,6 +1,7 @@
 import { n64Theme } from '../n64-theme.js';
 import type { CatalogueMission, Condition, GamePack, ReferenceEntry } from '@gameslate/sdk';
 import { chapterReveal, CHAPTERS, SCENE_COUNT, taskDone, TASKS_FLAG_SET, type ChapterSlug, type ConkerChapter } from './chapters.js';
+import { CONKER_CHECKLISTS } from './checklists.js';
 import { getLevel, PLACES } from './levels.js';
 import { CONKER_MANUAL } from './manual.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
@@ -103,7 +104,7 @@ export const conkerPack: GamePack = {
                 note: 'A chapter is done once the Chapters menu lists all its scenes: a scene is listed when Conker reaches it. Untested: not yet seen against the game\'s own menu.',
             },
         ],
-        collectibles: [],
+        collectibles: CONKER_CHECKLISTS,
         /* the manual's sections follow the Chapters (manual.ts; manual.test.ts covers them) */
         reference: [{ id: 'chapters', title: 'Chapters', entries: chapterReference }, ...CONKER_MANUAL],
         chips: [
