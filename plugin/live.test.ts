@@ -30,7 +30,6 @@ const BUILD_AND_SANDBOX_TIMEOUT_MS = 120_000;
 const OPEN_PROGRESS_COUNTS = {
     'star-fox-64': ['runMedals'],
     'super-mario-64': ['stars'],
-    'space-station-silicon-valley': ['levelsOpen', 'levelsDone', 'cellsSaved', 'powerCells'],
 };
 
 /* the counter a progressCountProblems message names; a message worded otherwise fails naming it */

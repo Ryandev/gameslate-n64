@@ -25,3 +25,8 @@
 - **SSVREF-06** Items shows Evo's four suit pieces, each lit once the save says it is back; not
   tracked where the save isn't read. No slot says which region gives a piece, and the chat is told
   none (SSVREF-05). _(gameslate-n64#3, item 12)_
+- **SSVREF-07** Items' Levels open and Levels completed each open a list of the 31 levels under
+  their regions, ticked by the save, saying what opens or completes each; Power cells kept opens
+  the 26 levels that keep cells, ticked once all 15 are kept. Power cells this visit is an amount
+  and opens none. No row says which region gives a suit piece (SSVREF-05).
+  _(design rule 12; gameslate-n64#3, 2026-12-23)_

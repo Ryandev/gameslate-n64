@@ -1,5 +1,6 @@
 import { n64Theme } from '../n64-theme.js';
 import type { GamePack, GameState } from '@gameslate/sdk';
+import { CELLS_CHECKLIST, SSV_CHECKLISTS } from './checklists.js';
 import { cellsSet, OPEN_SET, PROGRESS_SET, tasksSet } from './flag-sets.js';
 import { LEVELS, PLACES } from './levels.js';
 import { CELL_LEVELS, CELLS_PER_LEVEL, MISSIONS } from './missions.js';
@@ -49,8 +50,9 @@ export const ssvPack: GamePack = {
             { id: 'score', label: 'Score' },
             { id: 'levelsOpen', label: 'Levels open', max: LEVELS.size },
             { id: 'levelsDone', label: 'Levels completed', max: LEVELS.size },
-            { id: 'cellsSaved', label: 'Power cells kept', max: CELLS_SAVED_MAX },
-            { id: 'powerCells', label: 'Power cells this visit', max: CELLS_PER_LEVEL },
+            { id: 'cellsSaved', label: 'Power cells kept', max: CELLS_SAVED_MAX, opens: { checklist: CELLS_CHECKLIST } },
+            /* an amount: the cells still out are the Map's pins (design rule 12) */
+            { id: 'powerCells', label: 'Power cells this visit', max: CELLS_PER_LEVEL, amount: true },
             { id: 'energy', label: 'Energy', max: ENERGY_MAX, role: 'health', format: 'percent' },
         ],
         flagSets: [OPEN_SET, PROGRESS_SET, ...[...LEVELS.keys()].flatMap(level => [cellsSet(level), tasksSet(level)])],
@@ -65,7 +67,7 @@ export const ssvPack: GamePack = {
             { kind: 'slotGrid', id: 'suit', title: "Evo's suit", columns: 4, slots: SUIT_PIECES.map(p => p.id) },
         ],
         missions: MISSIONS,
-        collectibles: [],
+        collectibles: SSV_CHECKLISTS,
         reference: [
             {
                 id: 'levels',

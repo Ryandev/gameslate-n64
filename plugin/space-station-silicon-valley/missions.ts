@@ -37,6 +37,9 @@ const OPEN_BYTE_ON = 1;
 
 export const levelOpen = (level: number): Condition => ({ bit: { set: OPEN_SET, index: level - 1, mask: OPEN_BYTE_ON } });
 
+/** The save's best visit to a cell level took all 15: the Progress byte's high nibble is full. */
+export const allCellsKept = (level: number): Condition => ({ all: CELL_NIBBLE_BITS.map(mask => progressBit(level, mask)) });
+
 function levelMission(level: number, name: string): CatalogueMission {
     const tasks = TASKS_PER_LEVEL.get(level);
     if (tasks === undefined) throw new Error(`level ${level} has no task count`);
@@ -54,7 +57,7 @@ function levelMission(level: number, name: string): CatalogueMission {
             ...(cells
                 ? [
                       { id: `${id}.souvenir`, label: 'Souvenir', done: progressBit(level, PROGRESS_SOUVENIR) },
-                      { id: `${id}.cells`, label: `All ${CELLS_PER_LEVEL} power cells`, done: { all: CELL_NIBBLE_BITS.map(mask => progressBit(level, mask)) } },
+                      { id: `${id}.cells`, label: `All ${CELLS_PER_LEVEL} power cells`, done: allCellsKept(level) },
                   ]
                 : []),
         ],
