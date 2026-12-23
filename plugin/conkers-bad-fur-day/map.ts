@@ -4,7 +4,7 @@ import { affineOf, padWithCalibration, projectionFor, svgAt, type Projection, ty
 import type { ConkerTriangle, Vec3 } from './collision.js';
 import type { CashRecord, ConkerLevelData, ContextPad, SpawnPoint } from './level-reader.js';
 import { CASH_TASKS, cashTakenBy } from './cash.js';
-import { CHAPTERS, taskDone, type ConkerChapter } from './chapters.js';
+import { CHAPTERS, sceneListed, taskDone, type ConkerChapter } from './chapters.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { facesDown, waterHeightAt } from './under-water.js';
 import type { LaterWater } from './later-water.js';
@@ -231,7 +231,7 @@ export function sceneStartLandmarks(level: number, spawns: readonly SpawnPoint[]
             const numbers = scenes.filter(s => s.chapter === ch).map(s => s.number);
             return `${ch.title}, scene${numbers.length > 1 ? 's' : ''} ${numbers.join(', ')}`;
         });
-        const done = scenes.map(s => taskDone(s.task));
+        const done = scenes.map(s => sceneListed(s.task));
         const [only] = done;
         if (!only) throw new Error(`level ${level}: a scene start with no scenes`);
         return {

@@ -7,7 +7,7 @@ import { CONSTANTS as C } from './addresses.js';
  * nine categories of the resource table (rom_loadPathTable(…, 3, 8, 0, category),
  * script_loadResourceTable), entry 0 the chapter's name, each later entry one scene. A scene names
  * one task (script_areResourceDepsLoaded's dependency), and the menu lists it once that task's bit
- * in gTaskDoneBits is set; save_startListSelection starts it in the task's level, at its spawn point
+ * in gTaskDoneBits is set, or, for the bank job's last (LAST_SCENE), its text's; save_startListSelection starts it in the task's level, at its spawn point
  * (gTaskManifest, cmdtables.c).
  *
  * Only what means what is copied here: which task lists each scene, its level and spawn point, and the scenes per
@@ -192,8 +192,29 @@ export type ChapterSlug = (typeof CHAPTERS)[number]['slug'];
 export const TASK_BYTES = 0x1b;
 export const TASKS_FLAG_SET = 'tasks';
 
+/* gSeenTextBits, the context texts already shown: 9 bytes, in the save beside the tasks (save_writeSlot) */
+export const SEEN_TEXT_BYTES = 9;
+export const SEEN_TEXT_FLAG_SET = 'seenText';
+
+/*
+ * The bank job's last scene, which the menu also lists once context text 0x45 has been seen
+ * (D_800BE3DE, from gSeenTextBits[8] & 0x20 in save_readFile): a finished file someone shared has
+ * that bit and not the task's.
+ */
+const LAST_SCENE = { task: 0xc7, textByte: 8, textMask: 0x20 } as const;
+
+/** The save slot's bits: the tasks done and the texts seen. */
+export interface SaveBits {
+    tasks: readonly number[];
+    seenText: readonly number[];
+}
+
 /** A task's done bit as a condition on the streamed `tasks` flag set. */
 export const taskDone = (task: number): Condition => ({ bit: { set: TASKS_FLAG_SET, index: task >> 3, mask: 1 << (task & 7) } });
+
+/** When the Chapters menu lists the scene a task names. */
+export const sceneListed = (task: number): Condition =>
+    task === LAST_SCENE.task ? { any: [taskDone(task), { bit: { set: SEEN_TEXT_FLAG_SET, index: LAST_SCENE.textByte, mask: LAST_SCENE.textMask } }] } : taskDone(task);
 
 /** Whether a task's bit is set in the 0x1B task bytes. */
 export function isDone(bits: readonly number[], task: number): boolean {
@@ -203,9 +224,16 @@ export function isDone(bits: readonly number[], task: number): boolean {
     return (byte & (1 << (task & 7))) !== 0;
 }
 
+/* sceneListed for the counters, on the bits as read */
+function isListed({ tasks, seenText }: SaveBits, task: number): boolean {
+    const seen = seenText[LAST_SCENE.textByte];
+    if (seen === undefined || seenText.length !== SEEN_TEXT_BYTES) throw new Error(`Conker seen texts: ${seenText.length} bytes, not ${SEEN_TEXT_BYTES}`);
+    return isDone(tasks, task) || (task === LAST_SCENE.task && (seen & LAST_SCENE.textMask) !== 0);
+}
+
 /** The chapters the menu lists for these bits (a chapter with a listed scene; the first always), and their listed scenes. */
-export function chapterProgress(bits: readonly number[]): { chaptersReached: number; scenesReached: number } {
-    const listed = CHAPTERS.map(ch => ch.scenes.filter(s => isDone(bits, s.task)).length);
+export function chapterProgress(bits: SaveBits): { chaptersReached: number; scenesReached: number } {
+    const listed = CHAPTERS.map(ch => ch.scenes.filter(s => isListed(bits, s.task)).length);
     return {
         /* save_updateListPage always lists the first chapter's first scene */
         chaptersReached: listed.filter((n, i) => n > 0 || i === 0).length,
@@ -229,12 +257,12 @@ export function getChapter(slug: ChapterSlug): ConkerChapter {
 }
 
 /** The menu lists a chapter once one of its scenes is listed (save_updateListPage). */
-export const chapterListed = (ch: ConkerChapter): Condition => ({ any: ch.scenes.map(s => taskDone(s.task)) });
+export const chapterListed = (ch: ConkerChapter): Condition => ({ any: ch.scenes.map(s => sceneListed(s.task)) });
 
 /**
  * When a chapter is safe to name: every chapter up to it in the play order has a scene listed;
- * undefined for the first, which the menu always lists. The task bits are the save's (no run has
- * yet watched them against the menu: the README's Caveats), so the whole chain is asked for, not
+ * undefined for the first, which the menu always lists. The task bits are the save's (only a
+ * finished file has been compared with the menu: the README's Caveats), so the whole chain is asked for, not
  * the chapter alone: a misread bit can then hold a chapter back, never name one early.
  */
 export function chapterOpen(slug: ChapterSlug): Condition | undefined {

@@ -21,6 +21,7 @@ const RAW: ConkerRaw = {
     facing: 0x4000,
     saveSlot: -1,
     taskBits: new Array<number>(0x1b).fill(0),
+    seenText: new Array<number>(9).fill(0),
     cutsceneCashOffset: -1,
     raceCashScale: null,
     actors: null,
@@ -126,13 +127,15 @@ describe("Conker's Bad Fur Day", () => {
         c.write(S.gCurrentSaveSlot, 1, 1);
         c.write(S.gTaskDoneBits, 4, 0x80300000 | 0);
         c.write(0x80300000 + 5, 1, 0x04);
+        /* the text that lists the bank's last scene, seen */
+        c.write(S.gSeenTextBits + 8, 1, 0x20);
         c.write(S.gCutsceneCashOffset, 2, 50);
         expect(conkerSource.createSession(c.memory)?.poll()).toMatchObject({
             phase: 'paused',
             locationId: 'barn-outside',
             position: { x: -300, y: 25, z: 1400, headingDeg: 180 },
-            counters: { health: 5, tails: 5, cash: 1250, chaptersReached: 2, scenesReached: 1 },
-            flagSets: { tasks: [0, 0, 0, 0, 0, 0x04, ...new Array<number>(21).fill(0)] },
+            counters: { health: 5, tails: 5, cash: 1250, chaptersReached: 2, scenesReached: 2 },
+            flagSets: { tasks: [0, 0, 0, 0, 0, 0x04, ...new Array<number>(21).fill(0)], seenText: [0, 0, 0, 0, 0, 0, 0, 0, 0x20] },
         });
         /* the cutscene's offset counts once one plays */
         c.write(S.gCutsceneStates, 1, 1);
@@ -172,7 +175,7 @@ describe("Conker's Bad Fur Day", () => {
         bits[1] = 0x04; /* task 0x0A: Windy's first scene */
         const withSlot = { ...RAW, saveSlot: 0, taskBits: bits };
         const progress = { chaptersReached: 2, scenesReached: 1 };
-        expect(conkerState(withSlot, 0)).toMatchObject({ counters: progress, flagSets: { tasks: bits } });
+        expect(conkerState(withSlot, 0)).toMatchObject({ counters: progress, flagSets: { tasks: bits, seenText: RAW.seenText } });
         expect(conkerState({ ...withSlot, levelChange: 3 }, 0)).toMatchObject({ phase: 'loading', counters: progress });
         expect(conkerState({ ...withSlot, cutsceneState: 1 }, 0)).toMatchObject({ phase: 'cutscene', counters: { ...progress, cash: 200 } });
         expect(conkerState({ ...withSlot, level: C.LEVEL_GENERIC_CUTSCENES }, 0)).toMatchObject({ phase: 'cutscene', counters: progress });

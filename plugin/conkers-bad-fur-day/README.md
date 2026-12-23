@@ -118,7 +118,7 @@ panels:
 - **The save's progress** (`progress.ts`, `chapters.ts`): the task bits, `gTaskDoneBits`' 0x1B bytes, streamed as the `tasks` flag set.
   - **Whose**: only with a save slot in use (`gCurrentSaveSlot` 0-2) and in play (`gFrontEndState` 0), loads and cutscenes included. A game from the Chapters menu has no slot and marks its scene's tasks done (`save_startListSelection`), and in the menus the bits are the best file the EEPROM scan found (`save_readFile`): neither is sent, so the missions read as unknown there.
   - **The pointer moves**: `script_reallocTaskDoneBits` copies the array to a new heap block now and then, so the pointer is read on each side of the bytes and a moved array is read again (3 tries, then a throw).
-  - **Missions**: a main mission per chapter, in the Chapters menu's order, its Where line the levels its scenes start in (the chapter's own level first), with a step per scene (62 in all), "Reach scene N". A scene is done when the menu would list it: the bit of the one task its resource entry names (`script_areResourceDepsLoaded`). A chapter is done when all its scenes are listed. Where a scene starts is its level in `gTaskManifest`; the map's Scene starts pins say which scenes start where. The menu's own scene names are game text and stay out. A chapter's mission is held back as its Reference entries are (below), so its title doesn't name a chapter the save hasn't reached.
+  - **Missions**: a main mission per chapter, in the Chapters menu's order, its Where line the levels its scenes start in (the chapter's own level first), with a step per scene (62 in all), "Reach scene N". A scene is done when the menu would list it: the bit of the one task its resource entry names (`script_areResourceDepsLoaded`). The bank job's last scene is also listed by a seen text (`gSeenTextBits[8] & 0x20`, which `save_readFile` turns into `D_800BE3DE`), streamed as the `seenText` flag set: a finished file has that bit and not the task's. A chapter is done when all its scenes are listed. Where a scene starts is its level in `gTaskManifest`; the map's Scene starts pins say which scenes start where. The menu's own scene names are game text and stay out. A chapter's mission is held back as its Reference entries are (below), so its title doesn't name a chapter the save hasn't reached.
   - **Counters**: chapters reached (the menu lists a chapter with a listed scene, and always the first) and scenes reached.
   - **Checklists** (`checklists.ts`): Chapters reached opens the nine chapters, and Scenes reached the 62 scenes under their chapters' titles, each with the level it starts in, ticked as the counters count them. A chapter's rows wait for it as its mission does. Live check: Items → Scenes reached with a save slot in play, against the pub's Chapters menu.
   - **The table** (`chapters.ts`): which task lists each scene, its level and the scenes per chapter, checked against the player's ROM by the ROM-gated test. Gameplay values in the same tables (a scene's start cash) are the player's data and aren't copied. Chapter titles are ours, from places, and the ROM-gated test checks none is the menu's own.
@@ -134,13 +134,15 @@ and [Verification](#verification) what each was checked by.
 - **Missions and the Save slot panel (untested):** a scene step ticks, and Chapters reached and
   Scenes reached count and tick their lists, from the save's task bits (`gTaskDoneBits`, the bit the scene's resource
   entry names, as `script_areResourceDepsLoaded` tests it). The table is checked against the ROM,
-  but no run has had a save slot in play, so no tick has been seen to match the Chapters menu.
-  The Chapters section's note says so in the app.
+  and a finished file agrees with the nine chapters and the first page of scenes the game's Chapters
+  menu lists for each (Verification). No run has compared
+  a file part way through, or watched a scene tick as Conker reaches it. The Chapters section's
+  note says so in the app.
 - **The Ref's story so far and characters (untested):** they open on the same task bits, so the
   same gap holds: no run has seen a part open as its chapter is reached.
-- **Chocolate, Squirrel tails and Cash (untested):** read as the HUD's code draws them
-  (`Actor.energy`, the stored lives less the one in use, `hud_drawSinglePlayerHud`'s cash). Only a
-  new game's opening has shown them, in a driven run that counts as no check.
+- **Chocolate and Squirrel tails (untested):** read as the HUD's code draws them (`Actor.energy`,
+  the stored lives less the one in use). Only a new game's opening has shown them, in a driven run
+  that counts as no check. Cash matches a finished file's, on the slot screen (Verification).
 - **Map and map pins:** checked against the game's own positions in four levels' openings only;
   the other drawings and every pin kind are checked against the ROM only.
 
@@ -162,7 +164,7 @@ and [Verification](#verification) what each was checked by.
 - **Can be wrong:** water props that move or wave are drawn where the level places them. Ceilings come from the mesh only: the game also takes them from props and objects, which can cancel a type 8 ceiling's water.
 - **Can be wrong:** objects are drawn where the level places them: a door that swings, a platform that moves or an object the game removes is drawn as the level starts, and one a script turns on later isn't drawn. Their ceilings don't shut water props out (the mesh's do). One US object reaches past the cull radius its record presets, so the game may not find its far parts; it's drawn whole.
 - **Can be wrong:** one context pad, the raptor nest's zone 5, stands over the nest's open middle, where no floor is drawn as the level loads.
-- **Can be wrong:** the game's Chapters menu merges files, the phone doesn't: the game lists the scenes of the best save the EEPROM scan found, and unlocks some with cheats (`D_800E9D00`) and the Heist's last scene by a seen-text bit; the phone shows the loaded slot's own bits.
+- **Can be wrong:** the game's Chapters menu merges files, the phone doesn't: the game lists the scenes of the best save the EEPROM scan found, and unlocks some with cheats (`D_800E9D00`); the phone shows the loaded slot's own bits.
 - **Can be wrong:** a slot's progress can show a few frames early: `gCurrentSaveSlot` is set when a slot is chosen, before its EEPROM read lands; the fade to play takes longer than the read, so this hasn't been seen to matter.
 - **Can be wrong:** tails show before the game shows them: the HUD hides tails until task 0xCA (the first death) when a save slot is in use; the phone shows them anyway.
 - **Can be wrong:** later water is drawn where it lies once its task is done. While the task runs, its other entries turn the water on, move it and turn it off again (the barn arena's flood rises and falls); that isn't drawn.
@@ -174,7 +176,7 @@ and [Verification](#verification) what each was checked by.
 
 ### Feature checks
 
-Nothing has been checked on the gaming PC or against a TAS replay. The 2026-12-03 run (below) was a driven emulator run on the dev machine, none of the listed check kinds, so what only it saw counts as not checked.
+Nothing has been checked on the gaming PC or against a TAS replay. "Shared save" is a finished file someone put online, opened in BizHawk 2.9.1 by a list of timed presses. The 2026-12-03 run (below) was a driven emulator run on the dev machine, none of the listed check kinds, so what only it saw counts as not checked.
 
 | Feature | Checked by | Evidence | Test |
 |---|---|---|---|
@@ -193,14 +195,16 @@ Nothing has been checked on the gaming PC or against a TAS replay. The 2026-12-0
 | Map: enemy and NPC dots | not checked | never seen live (Limitations); the spawn tables' census and synthetic memory | `actors.test.ts` |
 | Conker: Chocolate | not checked | only the 2026-12-03 run: 3 at a new game's start | — |
 | Conker: Squirrel tails | not checked | only the 2026-12-03 run: 2 at a new game's start | — |
-| Conker: Cash | not checked | only the 2026-12-03 run: $0 at a new game's start, before cash at 0 was left out (2026-12-06); the lava race and cutscene offsets on synthetic memory | — |
+| Conker: Cash | shared save | 2026-12-23 (below): the slot screen and the pack both say 1000000 for a finished file; the lava race and cutscene offsets on synthetic memory only | `source.test.ts` |
 | Phase: paused | not checked | only the 2026-12-03 run: Start read paused, Start again play | — |
-| Missions: a chapter each, a step per scene | not checked | no run had a save slot in use; the table checked against the ROM | `chapters.test.ts` |
-| Save slot: Chapters reached, Scenes reached | not checked | as Missions | `chapters.test.ts` |
+| Missions: a chapter each, a step per scene | shared save | 2026-12-23 (below): a finished file only, no scene seen to tick; the table checked against the ROM | `chapters.test.ts` |
+| Save slot: Chapters reached, Scenes reached | shared save | as Missions | `chapters.test.ts`, `progress.test.ts` |
 | Reference: Chapters | not checked | reveals on hand-made bits only; the ROM test checks no title is the menu's own | `chapters.test.ts` |
 | Reference: the manual (Backstory, The Story So Far, Characters, How to Play) | not checked | reveals on task bits decoded through the source, over a playthrough a chapter at a time | `manual.test.ts` |
 | The `Multiplayer` variant (P1 only) | not checked | synthetic memory only | — |
 | AI chips (`Where do I go next?`, `What's left in my chapters?`, `What do the B pads here do?`, `Low on chocolate`) | not checked | unit tests only | — |
+
+**The finished file, 2026-12-23.** The slot screen shows GAME 1 with 1000000 and 8:49:03, and in play the pack reads that cash. The Chapters menu lists all nine chapters. The four with four scenes or fewer fit its page whole, and each lists as many as the pack's table has: 3, and 4 each for Sloprano, Spooky and Heist. The other five show their first five scenes; the menu wasn't scrolled to the rest. This run found the bank job's last scene missing from the pack (61 of 62 scenes, the chapter never done): the menu lists it by the seen text above. With that read, the pack has all nine chapters done.
 
 #### What a PC run would settle
 

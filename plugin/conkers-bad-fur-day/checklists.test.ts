@@ -1,6 +1,6 @@
 import { evaluate, findCounterChecklist, progressCountProblems, type CollectibleEntry, type GameState } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { CHAPTERS, chapterProgress, TASK_BYTES } from './chapters.js';
+import { CHAPTERS, chapterProgress, SEEN_TEXT_BYTES, TASK_BYTES } from './chapters.js';
 import { conkerPack } from './pack.js';
 import { fileProgress } from './progress.js';
 
@@ -9,8 +9,11 @@ const bitsWith = (...tasks: number[]) => {
     for (const t of tasks) bits[t >> 3] = (bits[t >> 3] ?? 0) | (1 << (t & 7));
     return bits;
 };
+const NONE_SEEN = new Array<number>(SEEN_TEXT_BYTES).fill(0);
+/* the text whose seen bit lists the bank's last scene (save_updateListPage) */
+const LAST_SCENE_SEEN = [0, 0, 0, 0, 0, 0, 0, 0, 0x20];
 /* a state as the source builds it from a save slot's bits; null: no slot in play */
-const stateWith = (bits: number[] | null): GameState => ({
+const stateWith = (bits: number[] | null, seenText = NONE_SEEN): GameState => ({
     phase: 'in_stage',
     provenance: { source: 'ram', asOf: 0 },
     locationId: 'the-windmill',
@@ -18,7 +21,7 @@ const stateWith = (bits: number[] | null): GameState => ({
     inventory: [],
     objectives: {},
     flags: {},
-    ...(bits ? fileProgress(0, bits) : {}),
+    ...(bits ? fileProgress(0, { tasks: bits, seenText }) : {}),
 });
 const rowsOf = (counter: string): CollectibleEntry[] => {
     const rows = findCounterChecklist(conkerPack.catalogue, counter)?.entries;
@@ -49,9 +52,26 @@ describe("CBFD-06: Items' chapter and scene lists (design rule 12)", () => {
         });
     });
 
+    it("CBFD-06: ticks the bank's last scene, its step and its chapter by its seen text, which is all a finished file keeps", () => {
+        const all = CHAPTERS.flatMap(ch => ch.scenes.map(s => s.task));
+        const state = stateWith(bitsWith(...all.filter(t => t !== 0xc7)), LAST_SCENE_SEEN);
+        expect(state.counters).toEqual({ chaptersReached: 9, scenesReached: all.length });
+        expect(rowsOf('scenesReached').filter(r => statusOf(r, state) !== 'met')).toEqual([]);
+        const heist = conkerPack.catalogue.missions.find(m => m.id === 'chapter-heist');
+        if (!heist?.done) throw new Error('no bank job mission');
+        expect(evaluate(heist.done, state)).toBe('met');
+        expect(heist.steps?.map(s => evaluate(s.done, state))).toEqual(heist.steps?.map(() => 'met'));
+        /* and with nothing else listed, the chapter's row ticks as its counter counts it */
+        const alone = stateWith(bitsWith(), LAST_SCENE_SEEN);
+        const row = rowsOf('chaptersReached').find(r => r.id === 'reached-heist');
+        expect(row && statusOf(row, alone)).toBe('met');
+        /* unseen, the scene and its chapter stay open */
+        expect(evaluate(heist.done, stateWith(bitsWith(...all.filter(t => t !== 0xc7))))).toBe('unmet');
+    });
+
     it('ticks as many rows as the counters count', () => {
         for (const bits of [bitsWith(), bitsWith(0x0a), bitsWith(0x00, 0x0a, 0x75, 0x2a), bitsWith(...CHAPTERS.flatMap(ch => ch.scenes.map(s => s.task)))]) {
-            const { chaptersReached, scenesReached } = chapterProgress(bits);
+            const { chaptersReached, scenesReached } = chapterProgress({ tasks: bits, seenText: NONE_SEEN });
             expect([ticked('chaptersReached', bits).length, ticked('scenesReached', bits).length]).toEqual([chaptersReached, scenesReached]);
         }
     });

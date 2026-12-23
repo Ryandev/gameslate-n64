@@ -29,14 +29,14 @@ const EXPECTED: Record<string, ReadonlyArray<readonly [topic: RegExp, untested: 
     'conkers-bad-fur-day': [
         [/^\*\*Missions and the Save slot panel/, true],
         [/^\*\*The Ref's story so far and characters/, true],
-        [/^\*\*Chocolate, Squirrel tails and Cash/, true],
+        [/^\*\*Chocolate and Squirrel tails/, true],
         [/^\*\*Map and map pins/, false],
     ],
     'goldeneye-007': [
         [/^\*\*The stage's objectives in Missions and their map pins/, true],
         [/^\*\*Collected pickups on the map/, true],
         [/^\*\*17 objective pins/, false],
-        [/^\*\*Missions' completion steps, Items' best times and the Ref's story so far/, true],
+        [/^\*\*Items' best times and the Ref's story so far/, true],
     ],
     'castlevania-legacy-of-darkness': [
         [/^\*\*Exit, item and drop pins for Reinhardt, Carrie and Henry/, true],
@@ -75,7 +75,7 @@ describe('DESIGN-05: what ships unverified says so in the README\'s Caveats', ()
         expect(needing.filter(g => !(g in EXPECTED))).toEqual([]);
     });
 
-    it("Conker: the Chapters section's note tells the player the scene ticks are untested", () => {
-        expect(conkerPack.catalogue.missionSections?.find(s => s.section === 'Chapters')?.note).toMatch(/Untested/);
+    it("Conker: the Chapters section's note tells the player what is still untested", () => {
+        expect(conkerPack.catalogue.missionSections?.find(s => s.section === 'Chapters')?.note).toMatch(/untested on one part way through/);
     });
 });

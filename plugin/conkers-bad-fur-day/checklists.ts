@@ -1,5 +1,5 @@
 import type { CollectibleEntry, CollectibleSet, Condition } from '@gameslate/sdk';
-import { chapterListed, chapterReveal, CHAPTERS, taskDone, type ConkerChapter, type ConkerScene } from './chapters.js';
+import { chapterListed, chapterReveal, CHAPTERS, sceneListed, type ConkerChapter, type ConkerScene } from './chapters.js';
 import { getLevel } from './levels.js';
 
 /*
@@ -35,7 +35,7 @@ const sceneRow = (ch: Chapter, s: ConkerScene, i: number): CollectibleEntry => (
     /* no locationId: the rows are headed by chapter, not by level (two chapters start scenes at the windmill) */
     locationName: ch.title,
     where: `Starts: ${getLevel(s.level).name}.`,
-    collectedBy: taskDone(s.task),
+    collectedBy: sceneListed(s.task),
     ...chapterReveal(ch.slug),
 });
 

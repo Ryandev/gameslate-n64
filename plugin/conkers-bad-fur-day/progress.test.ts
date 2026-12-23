@@ -2,8 +2,8 @@ import type { GameMemory } from '@gameslate/sdk/plugin';
 import { describe, expect, it } from 'vitest';
 import { console64 } from '../fake-console.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
-import { chapterProgress, TASK_BYTES } from './chapters.js';
-import { fileProgress, hudCash, readRaceCashScale, readTaskBits } from './progress.js';
+import { chapterProgress, SEEN_TEXT_BYTES, TASK_BYTES } from './chapters.js';
+import { fileProgress, hudCash, readRaceCashScale, readSeenText, readTaskBits } from './progress.js';
 
 const bitsWith = (...tasks: number[]) => {
     const bits = new Array<number>(TASK_BYTES).fill(0);
@@ -14,6 +14,19 @@ const NONE = bitsWith();
 /* the lava race: task 0x82 done, 0x83 not */
 const RACING = bitsWith(C.TASK_82);
 const NO_OFFSET = -1;
+
+it('CBFD-06: a failed read of the seen texts aborts, and is not taken for none seen', () => {
+    const asked: Array<[number, number]> = [];
+    const blocked: GameMemory = {
+        ...console64('NFUE.0').memory,
+        read: (address, length) => {
+            asked.push([Number(address), length]);
+            return null;
+        },
+    };
+    expect(() => readSeenText(blocked)).toThrow(/gSeenTextBits: unreadable/);
+    expect(asked).toEqual([[S.gSeenTextBits, SEEN_TEXT_BYTES]]);
+});
 
 describe("the HUD's cash (hud_drawSinglePlayerHud)", () => {
     it.each([
@@ -45,23 +58,35 @@ describe("the HUD's cash (hud_drawSinglePlayerHud)", () => {
     });
 });
 
+/* a save's bits with no hint text seen */
+const only = (tasks: number[]) => ({ tasks, seenText: new Array<number>(SEEN_TEXT_BYTES).fill(0) });
+
 describe("the save's progress", () => {
+    it("lists the bank's last scene once its text has been seen, as the menu does, its task's bit unset or not", () => {
+        const seenText = [0, 0, 0, 0, 0, 0, 0, 0, 0x20];
+        expect(chapterProgress({ tasks: NONE, seenText })).toEqual({ chaptersReached: 2, scenesReached: 1 });
+        expect(chapterProgress({ tasks: bitsWith(0xc7), seenText })).toEqual({ chaptersReached: 2, scenesReached: 1 });
+        /* the other texts list nothing */
+        expect(chapterProgress({ tasks: NONE, seenText: [255, 255, 255, 255, 255, 255, 255, 255, 0xdf] })).toEqual({ chaptersReached: 1, scenesReached: 0 });
+        expect(() => chapterProgress({ tasks: NONE, seenText: [0] })).toThrow(/1 bytes/);
+    });
+
     it('lists the chapters and scenes the menu would for these bits', () => {
         /* the first chapter is always listed */
-        expect(chapterProgress(NONE)).toEqual({ chaptersReached: 1, scenesReached: 0 });
+        expect(chapterProgress(only(NONE))).toEqual({ chaptersReached: 1, scenesReached: 0 });
         /* the training's first scene, Windy's first two, and the bank's first */
-        expect(chapterProgress(bitsWith(0x00, 0x0a, 0x75, 0x2a))).toEqual({ chaptersReached: 3, scenesReached: 4 });
+        expect(chapterProgress(only(bitsWith(0x00, 0x0a, 0x75, 0x2a)))).toEqual({ chaptersReached: 3, scenesReached: 4 });
         /* a task no scene names lists nothing */
-        expect(chapterProgress(bitsWith(0x09))).toEqual({ chaptersReached: 1, scenesReached: 0 });
-        expect(() => chapterProgress([0])).toThrow(/1 bytes/);
+        expect(chapterProgress(only(bitsWith(0x09)))).toEqual({ chaptersReached: 1, scenesReached: 0 });
+        expect(() => chapterProgress(only([0]))).toThrow(/1 bytes/);
         expect(() => hudCash(1000, [0], null, 0, NO_OFFSET)).toThrow(/1 bytes/);
     });
 
     it("is a slot's only: none without one, a wrong slot refused", () => {
-        expect(fileProgress(-1, NONE)).toBeNull();
-        expect(fileProgress(2, bitsWith(0x0a))).toEqual({ flagSets: { tasks: bitsWith(0x0a) }, counters: { chaptersReached: 2, scenesReached: 1 } });
-        expect(() => fileProgress(3, NONE)).toThrow(/no save slot/);
-        expect(() => fileProgress(-2, NONE)).toThrow(/no save slot/);
+        expect(fileProgress(-1, only(NONE))).toBeNull();
+        expect(fileProgress(2, only(bitsWith(0x0a)))).toEqual({ flagSets: { tasks: bitsWith(0x0a), seenText: [0, 0, 0, 0, 0, 0, 0, 0, 0] }, counters: { chaptersReached: 2, scenesReached: 1 } });
+        expect(() => fileProgress(3, only(NONE))).toThrow(/no save slot/);
+        expect(() => fileProgress(-2, only(NONE))).toThrow(/no save slot/);
     });
 });
 

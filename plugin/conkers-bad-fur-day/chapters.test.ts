@@ -3,7 +3,7 @@ import { checkCatalogue, evaluate, getActiveChips, type GameState } from '@games
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readRom } from '../rom.js';
 import { CONSTANTS as C, SIZES, SYMBOLS } from './addresses.js';
-import { CHAPTERS, chapterOfLevel, SCENE_COUNT, TASK_BYTES } from './chapters.js';
+import { CHAPTERS, chapterOfLevel, SCENE_COUNT, SEEN_TEXT_BYTES, TASK_BYTES } from './chapters.js';
 import { levelReader, type ConkerLevelData } from './level-reader.js';
 import { getLevel, LEVELS } from './levels.js';
 import { levelSurfaces } from './map.js';
@@ -25,7 +25,7 @@ const stateWith = (bits: number[] | null): GameState => ({
     inventory: [],
     objectives: {},
     flags: {},
-    ...(bits ? { flagSets: { tasks: bits } } : {}),
+    ...(bits ? { flagSets: { tasks: bits, seenText: new Array<number>(SEEN_TEXT_BYTES).fill(0) } } : {}),
     counters: {},
 });
 const catalogue = conkerPack.catalogue;

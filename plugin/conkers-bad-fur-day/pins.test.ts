@@ -165,6 +165,11 @@ describe('the cash and context pad pins (map.ts)', () => {
         ]);
     });
 
+    it("CBFD-06: marks the bank's last scene reached as its mission does, by its seen text too", () => {
+        const [pin] = sceneStartLandmarks(3, level.spawns, [{ slug: 'one', title: 'One', levels: [3], scenes: [{ task: 0xc7, level: 3, spawn: 0 }] }]);
+        expect(pin?.collectedBy).toEqual({ any: [taskDone(0xc7), { bit: { set: 'seenText', index: 8, mask: 0x20 } }] });
+    });
+
     it('says a spot several tasks bring out is taken once every one is done', () => {
         const table = new Map([[3, new Map([[1, [0x10, 0x20]]])]]);
         const [pin] = cashLandmarks(3, [{ index: 1, x: 0, y: 0, z: 0, removed: true, scriptId: 1 }], table);

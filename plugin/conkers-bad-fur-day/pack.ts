@@ -1,6 +1,6 @@
 import { n64Theme } from '../n64-theme.js';
 import type { CatalogueMission, Condition, GamePack, ReferenceEntry } from '@gameslate/sdk';
-import { chapterReveal, CHAPTERS, SCENE_COUNT, taskDone, TASKS_FLAG_SET, type ChapterSlug, type ConkerChapter } from './chapters.js';
+import { chapterReveal, CHAPTERS, SCENE_COUNT, SEEN_TEXT_FLAG_SET, sceneListed, TASKS_FLAG_SET, type ChapterSlug, type ConkerChapter } from './chapters.js';
 import { CONKER_CHECKLISTS } from './checklists.js';
 import { getLevel, PLACES } from './levels.js';
 import { CONKER_MANUAL } from './manual.js';
@@ -22,7 +22,7 @@ export function placeName(locationId: string): string {
     return name;
 }
 
-const sceneDone = (ch: ConkerChapter): Condition[] => ch.scenes.map(s => taskDone(s.task));
+const sceneDone = (ch: ConkerChapter): Condition[] => ch.scenes.map(s => sceneListed(s.task));
 
 /* a chapter's title is held back as its Ref entries are, until it and every chapter before it is listed (chapterOpen) */
 
@@ -46,7 +46,7 @@ const chapterMissions: CatalogueMission[] = CHAPTERS.map(ch => ({
     where: chapterWhere(ch),
     detail: `${ch.scenes.length} scenes.`,
     done: { all: sceneDone(ch) },
-    steps: ch.scenes.map((s, i) => ({ id: `scene-${ch.slug}-${i + 1}`, label: `Reach scene ${i + 1}`, done: taskDone(s.task) })),
+    steps: ch.scenes.map((s, i) => ({ id: `scene-${ch.slug}-${i + 1}`, label: `Reach scene ${i + 1}`, done: sceneListed(s.task) })),
     ...chapterReveal(ch.slug),
 }));
 
@@ -90,7 +90,7 @@ export const conkerPack: GamePack = {
             { id: 'chaptersReached', label: 'Chapters reached', max: CHAPTERS.length },
             { id: 'scenesReached', label: 'Scenes reached', max: SCENE_COUNT },
         ],
-        flagSets: [TASKS_FLAG_SET],
+        flagSets: [TASKS_FLAG_SET, SEEN_TEXT_FLAG_SET],
         inventoryLayouts: [
             { kind: 'counters', id: 'conker', title: 'Conker', counters: ['health', 'tails', 'cash'] },
             { kind: 'counters', id: 'progress', title: 'Save slot', counters: ['chaptersReached', 'scenesReached'], hideMissing: true },
@@ -100,8 +100,8 @@ export const conkerPack: GamePack = {
         missionSections: [
             {
                 section: 'Chapters',
-                /* the README's Caveats: no run has had a save slot in play */
-                note: 'A chapter is done once the Chapters menu lists all its scenes: a scene is listed when Conker reaches it. Untested: not yet seen against the game\'s own menu.',
+                /* the README's Caveats: only a finished file has been compared */
+                note: 'A chapter is done once the Chapters menu lists all its scenes: a scene is listed when Conker reaches it. Checked on a finished file, against each chapter\'s first page in the menu; untested on one part way through.',
             },
         ],
         collectibles: CONKER_CHECKLISTS,

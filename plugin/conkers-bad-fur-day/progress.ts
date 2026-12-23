@@ -2,7 +2,7 @@
 import type { GameState } from '@gameslate/sdk';
 import type { GameMemory } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
-import { chapterProgress, isDone, TASK_BYTES, TASKS_FLAG_SET } from './chapters.js';
+import { chapterProgress, isDone, SEEN_TEXT_BYTES, SEEN_TEXT_FLAG_SET, TASK_BYTES, TASKS_FLAG_SET, type SaveBits } from './chapters.js';
 
 /*
  * The save's progress and the HUD's cash, from the task bits.
@@ -71,10 +71,10 @@ export function hudCash(score: number, bits: readonly number[], race: RaceCashSc
 }
 
 /** The save slot's progress, or null when no slot is in use (the bits aren't a file's). */
-export function fileProgress(saveSlot: number, bits: readonly number[]): Pick<GameState, 'flagSets' | 'counters'> | null {
+export function fileProgress(saveSlot: number, bits: SaveBits): Pick<GameState, 'flagSets' | 'counters'> | null {
     if (saveSlot === NO_SLOT) return null;
     if (saveSlot < 0 || saveSlot >= SLOT_COUNT) throw new Error(`Conker gCurrentSaveSlot ${saveSlot} is no save slot`);
-    return { flagSets: { [TASKS_FLAG_SET]: [...bits] }, counters: chapterProgress(bits) };
+    return { flagSets: { [TASKS_FLAG_SET]: [...bits.tasks], [SEEN_TEXT_FLAG_SET]: [...bits.seenText] }, counters: chapterProgress(bits) };
 }
 
 /** The 0x1B task bytes, read again when the array moves under the read. */
@@ -133,6 +133,13 @@ function walkTaskList(memory: GameMemory, { count, head }: { count: number; head
         node = record.readUInt32BE(O['IdRecord.NextTaskPtr']);
     }
     return 'unloaded';
+}
+
+/** gSeenTextBits, one bit per context text shown. */
+export function readSeenText(memory: GameMemory): number[] {
+    const bytes = memory.read(at(S.gSeenTextBits), SEEN_TEXT_BYTES);
+    if (!bytes) throw new Error('Conker gSeenTextBits: unreadable');
+    return Array.from({ length: SEEN_TEXT_BYTES }, (_, i) => bytes.readUInt8(i));
 }
 
 /** gCurrentSaveSlot, an s8. */

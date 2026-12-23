@@ -53,6 +53,7 @@
     "gGroupedObjectDefaults",
     "gCurrentActor",
     "gTaskDoneBits",
+    "gSeenTextBits",
     "gCurrentSaveSlot",
     "gTaskWorkingSet",
     "gCutsceneCashOffset"

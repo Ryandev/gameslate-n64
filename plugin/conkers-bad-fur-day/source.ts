@@ -10,6 +10,7 @@ import {
     readCutsceneCashOffset,
     readRaceCashScale,
     readSaveSlot,
+    readSeenText,
     readTaskBits,
     type RaceCashScale,
 } from './progress.js';
@@ -63,6 +64,8 @@ export interface ConkerRaw {
     saveSlot: number;
     /** gTaskDoneBits' 0x1B bytes, read in play after the first match; null elsewhere */
     taskBits: readonly number[] | null;
+    /** gSeenTextBits' 9 bytes: the save's too, one of them lists the last scene (chapters.ts) */
+    seenText: readonly number[];
     /** gCutsceneCashOffset: what a playing cutscene takes off the HUD's cash, -1 for nothing */
     cutsceneCashOffset: number;
     /** task 0x83's money scale, read only while the HUD uses it (progress.ts); null otherwise */
@@ -73,7 +76,7 @@ export interface ConkerRaw {
 }
 
 /** what a poll reads first: where the game is, and Conker */
-type RawCore = Omit<ConkerRaw, 'actors' | 'saveSlot' | 'taskBits' | 'cutsceneCashOffset' | 'raceCashScale'>;
+type RawCore = Omit<ConkerRaw, 'actors' | 'saveSlot' | 'taskBits' | 'seenText' | 'cutsceneCashOffset' | 'raceCashScale'>;
 
 /* the HUD draws at most 99 */
 const MOST_SHOWN = 99;
@@ -126,7 +129,7 @@ export function conkerState(raw: ConkerRaw, asOf: number): GameState | null {
     const placed = placedIn(raw);
     const locationId = locationOf(mode, lvl);
     /* the save's progress wherever a file is played, loads and cutscenes included */
-    const progress = mode === 'play' && raw.taskBits ? fileProgress(raw.saveSlot, raw.taskBits) : null;
+    const progress = mode === 'play' && raw.taskBits ? fileProgress(raw.saveSlot, { tasks: raw.taskBits, seenText: raw.seenText }) : null;
     return {
         phase,
         provenance: { source: 'ram', asOf },
@@ -197,6 +200,7 @@ function readRaw(memory: GameMemory, actors: ActorReader): ConkerRaw | null {
         ...raw,
         saveSlot: readSaveSlot(memory),
         taskBits,
+        seenText: readSeenText(memory),
         cutsceneCashOffset: readCutsceneCashOffset(memory),
         raceCashScale: taskBits && needsRaceScale(taskBits) ? readRaceCashScale(memory) : null,
     };

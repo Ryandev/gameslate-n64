@@ -20,6 +20,7 @@ export const SYMBOLS = {
     gGroupedObjectDefaults: 0x800a26c0,
     gCurrentActor: 0x800d154c,
     gTaskDoneBits: 0x800d2e4c,
+    gSeenTextBits: 0x800d2e60,
     gCurrentSaveSlot: 0x8008fda8,
     gTaskWorkingSet: 0x800d2f48,
     gCutsceneCashOffset: 0x800c3c9e,

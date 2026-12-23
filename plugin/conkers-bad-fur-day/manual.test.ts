@@ -1,7 +1,7 @@
 import { createEvaluationContext, evaluate, referenceFound, spoilerView, type GameState, type ReferenceEntry } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C } from './addresses.js';
-import { CHAPTERS, PLAY_ORDER, TASK_BYTES, type ChapterSlug } from './chapters.js';
+import { CHAPTERS, PLAY_ORDER, SEEN_TEXT_BYTES, TASK_BYTES, type ChapterSlug } from './chapters.js';
 import { CONKER_PEOPLE } from './manual-text.js';
 import { CONKER_STORY_SECTION_ID, storyEntryId } from './manual.js';
 import { conkerPack } from './pack.js';
@@ -40,6 +40,7 @@ const RAW: ConkerRaw = {
     facing: 0,
     saveSlot: 0,
     taskBits: new Array<number>(TASK_BYTES).fill(0),
+    seenText: new Array<number>(SEEN_TEXT_BYTES).fill(0),
     cutsceneCashOffset: -1,
     /* the lava race's scene listed without the next: the HUD reads the race's scale, here unloaded */
     raceCashScale: 'unloaded',
