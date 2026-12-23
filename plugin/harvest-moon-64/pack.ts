@@ -3,6 +3,7 @@ import { evaluate, type GamePack } from '@gameslate/sdk';
 import { BACHELORETTES, GAME_ID, UPGRADABLE_TOOLS, WEATHER } from './source.js';
 import { HM64_ITEMS, KEY_ITEM_IDS, ownedNamesOf, TOOL_IDS } from './inventory.js';
 import { HM64_HELD_ITEMS, HM64_TOOLS } from './items.js';
+import { HM64_MANUAL } from './manual.js';
 import { HM64_MAPS } from './maps.js';
 import { HM64_MISSIONS } from './milestones.js';
 
@@ -75,14 +76,8 @@ export const hm64Pack: GamePack = {
         ],
         missions: HM64_MISSIONS,
         collectibles: [],
-        reference: [
-            {
-                id: 'bachelorettes',
-                title: 'Bachelorettes',
-                defaultOpen: true,
-                entries: BACHELORETTES.map(b => ({ id: b.id, title: b.name })),
-            },
-        ],
+        /* the manual (manual.ts), held by manual.test.ts; its People lead with the five bachelorettes */
+        reference: HM64_MANUAL,
         chips: [
             {
                 id: 'today',
