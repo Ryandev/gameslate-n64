@@ -1,0 +1,25 @@
+# Paper Mario (US, NMQE.0): power-on to a save in play, then the pause menu, a tab at a time to
+# the Star Spirits. Proven 2026-12-23 on BizHawk 2.9.1
+# (`gameslate drive attract <rom> 4200 --every 60 --save <file>.fla --save-order swapped
+# --steps-file <this>`). The save: a 128 KB flash save a player shared online, kept outside the
+# repo. The cursor starts on File 1: for File 2 press "Stick Right" and for File 3 "Stick Down",
+# then "wait 2s", before the A at the file screen.
+wait 15s
+Start         # past the logos
+wait 5s
+Start         # the title
+wait 5s
+A             # the file
+wait 2s
+A             # yes, start it
+wait 28s      # in play by about frame 1950
+Start         # Stats
+wait 2s
+Stick Right   # Badges
+wait 1s
+Stick Right   # Items
+wait 1s
+Stick Right   # Party
+wait 1s
+Stick Right   # Spirits
+wait 5s

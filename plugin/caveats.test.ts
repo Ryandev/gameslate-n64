@@ -47,7 +47,7 @@ const EXPECTED: Record<string, ReadonlyArray<readonly [topic: RegExp, untested: 
     ],
     'donkey-kong-64': [
         [/^\*\*Moves bought and Upgrades for every kong/, true],
-        [/^\*\*What the checklists tick/, true],
+        [/^\*\*When a checklist's row ticks/, false],
     ],
     'bomberman-hero': [
         [/^\*\*Checked against a TAS replay only/, false],

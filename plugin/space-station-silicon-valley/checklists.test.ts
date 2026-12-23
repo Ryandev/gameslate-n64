@@ -1,8 +1,13 @@
 import { evaluate, findCounterChecklist, progressCountProblems, type CollectibleEntry, type GameState } from '@gameslate/sdk';
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { rdramMemory } from '../rdram-memory.js';
 import { OPEN_SET, PROGRESS_SET } from './flag-sets.js';
-import { LEVELS } from './levels.js';
+import { LEVELS, levelId } from './levels.js';
+import { REGION_LEVELS } from './manual.js';
 import { ssvPack } from './pack.js';
+import { ssvSource } from './source.js';
 
 const rowsOf = (counter: string): CollectibleEntry[] => {
     const rows = findCounterChecklist(ssvPack.catalogue, counter)?.entries;
@@ -67,4 +72,55 @@ describe("SSVREF-07: the lists Items' progress counts open (design rule 12)", ()
         for (const r of rowsOf('levelsDone')) sizes.set(r.locationName, (sizes.get(r.locationName) ?? 0) + 1);
         expect([...sizes]).toEqual([['Euro Eden', 10], ['Arctic Kingdom', 7], ['Jungle Safari', 6], ['Desert Adventure', 7], ['After the four regions', 1]]);
     });
+});
+
+/*
+ * On a full playthrough's snapshots, when given: SSSV_SNAPSHOTS=<a `gameslate drive tas` folder of
+ * the replay in README, Verification>, never committed. Read in the run's order.
+ */
+const SNAPSHOTS = process.env.SSSV_SNAPSHOTS;
+/* room to read a whole run's snapshots on a loaded machine; not a budget */
+const READ_RUN_MS = 120_000;
+/* each suit piece, by the region whose last zone gives it (func_8039BBB8_7AD268) */
+const PIECE_AFTER = { 'suit-torso': 'euro', 'suit-head': 'arctic', 'suit-arms': 'jungle', 'suit-legs': 'desert' } as const;
+
+describe.runIf(SNAPSHOTS)("the lists across a playthrough's snapshots", () => {
+    const states = () =>
+        fs
+            .readdirSync(SNAPSHOTS ?? '')
+            .filter(f => fs.existsSync(path.join(SNAPSHOTS ?? '', f, 'rdram.bin')))
+            .sort()
+            .flatMap(frame => {
+                const state = ssvSource.createSession(rdramMemory(new Uint8Array(fs.readFileSync(path.join(SNAPSHOTS ?? '', frame, 'rdram.bin'))), 'NSVE.0'))?.poll();
+                return state?.phase === 'in_stage' ? [{ frame, state }] : [];
+            });
+
+    it('ticks a level completed as the run leaves it, and unticks none', () => {
+        let before: { completed: string[]; open: string[]; level: string | undefined } | null = null;
+        let completions = 0;
+        for (const { frame, state } of states()) {
+            const [completed, open] = [ticked('levelsDone', state), ticked('levelsOpen', state)];
+            expect([completed.length, open.length], frame).toEqual([state.counters?.levelsDone, state.counters?.levelsOpen]);
+            if (before) {
+                expect(completed, frame).toEqual(expect.arrayContaining(before.completed));
+                expect(open, frame).toEqual(expect.arrayContaining(before.open));
+                const newly = completed.filter(name => !before?.completed.includes(name));
+                if (newly.length > 0) expect(newly, frame).toEqual([before.level]);
+                completions += newly.length;
+            }
+            before = { completed, open, level: [...LEVELS].find(([l]) => levelId(l) === state.locationId)?.[1] };
+        }
+        expect(completions).toBeGreaterThan(0);
+    }, READ_RUN_MS);
+
+    it("lights each suit piece when its region's last zone is completed, and not before", () => {
+        const seen = new Set<string>();
+        for (const { frame, state } of states()) {
+            const completed = ticked('levelsDone', state);
+            const due = Object.entries(PIECE_AFTER).flatMap(([piece, region]) => (completed.includes(LEVELS.get(REGION_LEVELS[region].at(-1) ?? 0) ?? '') ? [piece] : []));
+            expect([...(state.inventory ?? [])].sort(), frame).toEqual(due.sort());
+            due.forEach(piece => seen.add(piece));
+        }
+        expect([...seen].sort()).toEqual(Object.keys(PIECE_AFTER).sort());
+    }, READ_RUN_MS);
 });
