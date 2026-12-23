@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { rdramMemory } from '../rdram-memory.js';
 import { DK64_US } from './assets.js';
 import { DK64_CHECKLISTS } from './checklists.js';
+import { goldenChecklist } from './levels.js';
+import { BANANA_LEVELS, KONGS } from './save.js';
 import { dk64Source } from './source.js';
 
 /*
@@ -33,6 +35,7 @@ describe.runIf(RUNS)("the checklists against the pause menu's own totals", () =>
     it('ticks as many rows of each list, and counts as many, as the menu says', () => {
         const runs = fs.readdirSync(RUNS ?? '');
         const partial = new Set<number>();
+        const partialLevels = new Set<string>();
         for (const run of runs) {
             const dir = path.join(RUNS ?? '', run);
             let paused = 0;
@@ -48,10 +51,20 @@ describe.runIf(RUNS)("the checklists against the pause menu's own totals", () =>
                     if (total > 0 && total < rowsOf(of).length) partial.add(index);
                     expect([counter, tickedIn(state, of).length, state.counters?.[counter]], `${run} ${frame}`).toEqual([counter, total, total]);
                 }
+                /* the golden bananas' rows read flags; the game counts them by level and kong in its inventory */
+                for (const level of BANANA_LEVELS) {
+                    const golden = tickedIn(state, id => id === goldenChecklist(level.id));
+                    expect([level.id, golden.length], `${run} ${frame}`).toEqual([level.id, state.counters?.[`gb-${level.id}`]]);
+                    const spare = KONGS.map(k => (state.counters?.[`gb-${level.id}-${k.id}`] ?? NaN) - golden.filter(e => e.locationName === k.name).length);
+                    /* what is left over is the bananas any kong can take */
+                    expect(Math.min(...spare), `${run} ${frame} ${level.id}`).toBeGreaterThanOrEqual(0);
+                    if (golden.length < rowsOf(id => id === goldenChecklist(level.id)).length) partialLevels.add(level.id);
+                }
             }
             expect(paused, `${run} never pauses`).toBeGreaterThan(0);
         }
-        /* a full save can't show a row counted under another's flag: each list is seen part done too */
+        /* a full save would count the same with a list reading another's flags: each is seen part done too */
         expect([...partial].sort()).toEqual(PAUSE_TOTALS.map(([index]) => index));
+        expect(partialLevels.size).toBeGreaterThan(1);
     }, READ_RUNS_MS);
 });

@@ -53,7 +53,7 @@ describe.runIf(ROM_PATH && RUNS)('Star Pieces picked up in a running game', () =
 
     it('ticks the one row, and turns the one pin, of the piece Mario takes', () => {
         const runs = fs.readdirSync(RUNS ?? '');
-        expect(runs.length).toBeGreaterThan(0);
+        const ways = new Set<string>();
         for (const run of runs) {
             const states = statesOf(run);
             const first = states[0];
@@ -64,16 +64,20 @@ describe.runIf(ROM_PATH && RUNS)('Star Pieces picked up in a running game', () =
             const newly = collected(taken.state).filter(e => !before.includes(e.id));
             expect(newly, run).toHaveLength(1);
             const row = newly[0];
-            const [, room = ''] = PM64_FLAGGED_STAR_PIECES.find(([flag]) => row?.id === `star_piece_gf${flag}`) ?? [];
+            const [, room = '', way = ''] = PM64_FLAGGED_STAR_PIECES.find(([flag]) => row?.id === `star_piece_gf${flag}`) ?? [];
             expect([getAreaOfRoom(room).id, roomIndex.get(room)], run).toEqual([taken.state.locationId, taken.state.position.roomId]);
+            ways.add(way);
             const pin = pinsByRoom.get(room)?.find(p => p.id === row?.pinId);
             if (!pin?.collectedBy) throw new Error(`${run}: ${row?.id ?? 'no row'} has no pin`);
             expect([evaluate(pin.collectedBy, first.state), evaluate(pin.collectedBy, taken.state)], run).toEqual(['unmet', 'met']);
             expect(Math.hypot(pin.world[0] - taken.state.position.x, pin.world[2] - taken.state.position.z), run).toBeLessThan(PICKUP_UNITS);
-            /* the count goes up as the message shows, and nothing else ticks for the rest of the run */
-            const last = states.at(-1)?.state;
-            expect(last?.counters?.starPieces, run).toBe((first.state.counters?.starPieces ?? NaN) + 1);
-            expect(last && collected(last).map(e => e.id).sort(), run).toEqual([...before, row?.id].sort());
+            const turned = [...pinsByRoom].flatMap(([code, pins]) => pins.flatMap(p => (p.collectedBy && evaluate(p.collectedBy, first.state) !== evaluate(p.collectedBy, taken.state) ? [`${code} ${p.id}`] : [])));
+            expect(turned, run).toEqual([`${room} ${pin.id}`]);
+            /* the count goes up as the message shows, and no other piece ticks for the rest of the run */
+            for (const { frame, state } of states.slice(states.indexOf(taken))) expect(collected(state).map(e => e.id).sort(), `${run} ${frame}`).toEqual([...before, row?.id].sort());
+            expect(states.at(-1)?.state.counters?.starPieces, run).toBe((first.state.counters?.starPieces ?? NaN) + 1);
         }
+        /* in the open, from a tree and from under a panel */
+        expect([...ways]).toEqual(expect.arrayContaining(['field', 'tree', 'panel']));
     }, READ_RUNS_MS);
 });

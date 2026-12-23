@@ -107,6 +107,7 @@ as you take them) and its teleporters on it.
 - **Can be wrong:** the score has no bound: it's an unsigned word, so a wrong address would read as some score rather than throw. The HUD showed up to five digits (37500).
 - **Can be wrong:** the decomp wasn't built here: its offsets come from its headers through clang (`decomp.ts`), and the replay checked them; building it would also check the ROM layout against its splits.
 - **Can be wrong:** confirmed against a TAS replay only (`tas_verified`), not live. A live run on the PC makes it `live_route` and the map `done`.
+- **Can be wrong:** the suit pieces turn with the levels that give them across a whole replay (Verification), but haven't been compared with a menu that draws them.
 - **Not supported:** the credits aren't read: the replay ended at the parade, before them. The leads give them level byte 0x23, so until a run shows it, 0x23 throws rather than read as a guess.
 - **Not supported:** builds other than the US ROM (`NSVE.0`).
 

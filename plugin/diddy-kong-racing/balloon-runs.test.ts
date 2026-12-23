@@ -15,7 +15,7 @@ import { dkrSource } from './source.js';
 const ROM_PATH = process.env.DKR_ROM;
 const SNAPSHOTS = process.env.DKR_BALLOON_SNAPSHOTS;
 const HUB = 'central-area';
-/* a balloon wanders round the spot it is placed at (func_8001C6C4), so it is taken near its pin */
+/* a balloon wanders round the spot it is placed at (func_8001C6C4), and the car can be on its far side as it is taken */
 const WANDER_UNITS = 250;
 const READ_RUN_MS = 120_000;
 
@@ -62,6 +62,6 @@ describe.runIf(ROM_PATH && SNAPSHOTS)('golden balloons taken in a running game',
             expect(pin.collectedBy, frame).toEqual({ flag: newRows[0] });
             taken.push(...newRows);
         }
-        expect(taken.length).toBeGreaterThan(0);
+        expect(taken.length).toBeGreaterThan(1);
     });
 });

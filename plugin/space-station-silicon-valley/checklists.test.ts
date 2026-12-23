@@ -98,7 +98,8 @@ describe.runIf(SNAPSHOTS)("the lists across a playthrough's snapshots", () => {
     it('ticks a level completed as the run leaves it, and unticks none', () => {
         let before: { completed: string[]; open: string[]; level: string | undefined } | null = null;
         let completions = 0;
-        for (const { frame, state } of states()) {
+        const played = states();
+        for (const { frame, state } of played) {
             const [completed, open] = [ticked('levelsDone', state), ticked('levelsOpen', state)];
             expect([completed.length, open.length], frame).toEqual([state.counters?.levelsDone, state.counters?.levelsOpen]);
             if (before) {
@@ -110,7 +111,9 @@ describe.runIf(SNAPSHOTS)("the lists across a playthrough's snapshots", () => {
             }
             before = { completed, open, level: [...LEVELS].find(([l]) => levelId(l) === state.locationId)?.[1] };
         }
-        expect(completions).toBeGreaterThan(0);
+        /* more than the four that give a suit piece, and every one the run completes */
+        expect(completions).toBeGreaterThan(Object.keys(PIECE_AFTER).length);
+        expect(completions).toBe((played.at(-1)?.state.counters?.levelsDone ?? NaN) - (played[0]?.state.counters?.levelsDone ?? NaN));
     }, READ_RUN_MS);
 
     it("lights each suit piece when its region's last zone is completed, and not before", () => {
