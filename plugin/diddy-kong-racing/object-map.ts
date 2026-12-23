@@ -101,17 +101,28 @@ export interface GoldenBalloon {
     z: number;
 }
 
-/** The level's golden balloons, by balloonID, without Taj's (a challengeID, obj_init_goldenballoon). */
-export function readGoldenBalloons(entries: readonly MapEntry[], headerOf: HeaderOf): GoldenBalloon[] {
+/** A balloon Taj leaves for the challenge (1 to 3) it names. */
+export interface TajBalloon extends GoldenBalloon {
+    challenge: number;
+}
+
+/** Every golden balloon, by balloonID, with its challengeID (0 for one no challenge holds back). */
+function readBalloons(entries: readonly MapEntry[], headerOf: HeaderOf): TajBalloon[] {
     return entries
         .filter(e => headerOf(e.id).behaviour === C.BHV_GOLDEN_BALLOON)
-        .flatMap(e => {
+        .map(e => {
             if (e.bytes.length < SIZES[GB]) throw new Error(`object map: golden balloon at ${e.at} is ${e.bytes.length} bytes long`);
-            if (e.view.getInt8(O[`${GB}.challengeID`]) !== 0) return [];
-            return [{ id: e.view.getInt8(O[`${GB}.balloonID`]), x: e.x, y: e.y, z: e.z }];
+            return { id: e.view.getInt8(O[`${GB}.balloonID`]), challenge: e.view.getInt8(O[`${GB}.challengeID`]), x: e.x, y: e.y, z: e.z };
         })
         .sort((a, b) => a.id - b.id);
 }
+
+/** The level's golden balloons, by balloonID, without Taj's (a challengeID, obj_init_goldenballoon). */
+export const readGoldenBalloons = (entries: readonly MapEntry[], headerOf: HeaderOf): GoldenBalloon[] =>
+    readBalloons(entries, headerOf).flatMap(({ challenge, ...b }) => (challenge === 0 ? [b] : []));
+
+/** The balloons Taj leaves, by balloonID. */
+export const readTajBalloons = (entries: readonly MapEntry[], headerOf: HeaderOf): TajBalloon[] => readBalloons(entries, headerOf).filter(b => b.challenge !== 0);
 
 function readHeader(header: DataView, index: number): DkrObjectHeader {
     if (header.byteLength < SIZES[H]) throw new Error(`object header ${index} is ${header.byteLength} bytes, not ${SIZES[H]}`);

@@ -111,6 +111,11 @@ export const rematchFlag = (world: DkrWorld) => `rematch_${world}`;
 export const trophyCounter = (world: DkrWorld) => `trophy_${world}`;
 
 export const arenaFlag = (slug: string) => `arena_${slug}`;
+/** The second adventure's file, whose tracks hold their own silver coins. */
+export const ADVENTURE_TWO = 'adventureTwo';
+export const TRACKS_MODE = 'tracksMode';
+/** The lighthouse has flown (CUTSCENE_LIGHTHOUSE_ROCKET), so its warp works (obj_init_teleport). */
+export const ROCKET_FLOWN = 'rocketFlown';
 export const balloonFlag = (id: number) => `balloon_${id}`;
 
 /*
@@ -181,7 +186,8 @@ export function saveFlags(save: DkrSave): Record<string, boolean> {
     flags.wizpig_1 = bit(save.bosses, WORLD_IDS.central);
     flags.wizpig_2 = bit(save.bosses, WORLD_IDS.future);
     for (const taj of TAJ_CHALLENGES) flags[taj.id] = (save.tajFlags & taj.mask) !== 0;
-    flags.adventureTwo = (save.cutsceneFlags & C.CUTSCENE_ADVENTURE_TWO) !== 0;
+    flags[ROCKET_FLOWN] = (save.cutsceneFlags & C.CUTSCENE_LIGHTHOUSE_ROCKET) !== 0;
+    flags[ADVENTURE_TWO] = (save.cutsceneFlags & C.CUTSCENE_ADVENTURE_TWO) !== 0;
     return flags;
 }
 
@@ -253,7 +259,7 @@ export function dkrState(raw: DkrRaw, asOf: number): GameState {
         /* gIsInTracksMode starts TRUE (menu.c), so it says something only in a level */
         flags: {
             ...(fileChosen ? saveFlags(raw.save) : {}),
-            ...(raw.gameMode === C.GAMEMODE_INGAME ? { tracksMode: raw.tracksMode } : {}),
+            ...(raw.gameMode === C.GAMEMODE_INGAME ? { [TRACKS_MODE]: raw.tracksMode } : {}),
         },
         counters: {
             ...(fileChosen ? saveCounters(raw.save, place) : {}),

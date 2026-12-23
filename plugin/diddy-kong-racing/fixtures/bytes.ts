@@ -1,5 +1,8 @@
 import { OFFSETS as O, SIZES } from '../addresses.js';
+import type { DkrLevel } from '../level.js';
 import type { Vec3 } from '../level-model.js';
+import type { LevelThings } from '../level-things.js';
+import { DKR_PLACES, type DkrPlace } from '../tracks.js';
 
 /* Hand-made bytes for tests: nothing here is read from a ROM. */
 
@@ -95,3 +98,12 @@ export const PAD_TRIS: Array<[number, number, number, number]> = [
     [0, 0, 1, 2],
     [0, 1, 3, 2],
 ];
+
+export const NO_THINGS: LevelThings = { keys: [], silverCoins: [], silverCoinsTwo: [], bananas: [], exits: [], teleports: [], trophyCabinets: [], taj: [] };
+export const EMPTY_LEVEL: DkrLevel = { surfaces: [], objects: [], starts: [], balloons: [], tajBalloons: [], things: NO_THINGS };
+
+export function placeOf(slug: string): DkrPlace {
+    const place = DKR_PLACES.find(p => p.slug === slug);
+    if (!place) throw new Error(`no place ${slug}`);
+    return place;
+}

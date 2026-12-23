@@ -24,5 +24,20 @@
   opened, checked over a playthrough a world at a time in every order the four worlds can be
   taken, and a text once shown stays shown; no text, gated or not, tells how the game ends.
 - **DKRREF-06** The Map of Central Area pins the four golden balloons that stand there, each until
-  the save says it is picked up, and no other place's; Items' balloon list ticks each by its own
-  bit. _(gameslate-n64#3, item 8)_
+  the save says it is picked up, and the one Taj leaves for each of his challenges, from when the
+  challenge is won until it is picked up; no other place's Map pins a balloon. Items' balloon list
+  ticks each by its own bit. _(gameslate-n64#3, item 8)_
+- **DKRREF-07** The Map of the track that hides a world's key pins it, "World key", until the save
+  holds that key.
+- **DKRREF-08** The Map of each track pins its eight silver coins, those of the adventure being
+  played, all ticked once the track's silver coin challenge is won. None in Tracks mode, which has
+  none.
+- **DKRREF-09** Each world's Map pins the door to each of its tracks by the track's name, says what
+  opens it, and ticks it once the race and the silver coin challenge are both won.
+- **DKRREF-10** The amulet pieces are pinned at the doors that lead to them: "T.T.'s challenge",
+  ticked by its win, and one "Boss race", ticked by the second win. Neither names the boss.
+- **DKRREF-11** The Maps of Central Area and the worlds pin the ways between them, by the name of the
+  place each leads to; the way to Future Fun Land only once the lighthouse has flown.
+- **DKRREF-12** Each world's trophy cabinet is pinned, "Trophy race", ticked by a gold trophy only.
+- **DKRREF-13** Bananas are pinned in a category of their own, switched off until the player asks.
+  _(DKRREF-07 to 13: the lead's brief, 2026-12-23)_

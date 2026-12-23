@@ -10,7 +10,8 @@ import { dkrExtractor, MAPPED_PLACES } from './assets.js';
 import { levelReader, type DkrLevel } from './level.js';
 import { readLevelModel, surfaceKind, type DkrSurface, type Vec3 } from './level-model.js';
 import { levelToLocation } from './map.js';
-import { PAD, PAD_TRIS, concat, objectMapBytes, objectModelBytes } from './fixtures/bytes.js';
+import { EMPTY_LEVEL, NO_THINGS, PAD, PAD_TRIS, concat, objectMapBytes, objectModelBytes, placeOf } from './fixtures/bytes.js';
+import { groundDrops } from './fixtures/ground.js';
 import { headerLookup, readGoldenBalloons, readMapEntries, readSetupPoints } from './object-map.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import type { SolidObject } from './solid-objects.js';
@@ -428,7 +429,10 @@ const LEVEL: DkrLevel = {
     ],
     objects: [],
     balloons: [{ id: 6, x: 300, y: 10, z: 200 }],
+    tajBalloons: [],
+    things: NO_THINGS,
 };
+const PLACE = placeOf('ancient-lake');
 
 /* the direction a projected heading points, clockwise from up, as the drawing shows it */
 const drawnAngle = (du: number, dv: number) => (((Math.atan2(du, -dv) * 180) / Math.PI) % 360 + 360) % 360;
@@ -440,7 +444,7 @@ const BANDS = ['#3a3328', '#4f4535', '#675a43', '#827255'];
 const WATER = '#2f6f9f';
 
 describe('the Diddy Kong Racing map (map.ts)', () => {
-    const { drawing, location } = levelToLocation({ id: 'ancient-lake', name: 'Ancient Lake' }, LEVEL);
+    const { drawing, location } = levelToLocation(PLACE, LEVEL);
     const map = location.map;
     const layer = map?.layers[0];
     if (!map || !layer) throw new Error('no map');
@@ -475,7 +479,7 @@ describe('the Diddy Kong Racing map (map.ts)', () => {
     });
 
     it("DKRREF-06: pins Central Area's golden balloons until the save says they're picked up, and no other place's", () => {
-        const balloonsOf = (id: string) => (levelToLocation({ id, name: 'X' }, LEVEL).location.map?.layers[0]?.landmarks ?? []).filter(l => l.id.startsWith('balloon'));
+        const balloonsOf = (id: string) => (levelToLocation(placeOf(id), LEVEL).location.map?.layers[0]?.landmarks ?? []).filter(l => l.id.startsWith('balloon'));
         expect(balloonsOf('central-area')).toEqual([
             { id: 'balloon-6', label: 'Golden Balloon', category: 'golden-balloons', world: [300, 10, 200], kind: 'poi', collectedBy: { flag: 'balloon_6' } },
         ]);
@@ -499,7 +503,7 @@ describe('the Diddy Kong Racing map (map.ts)', () => {
     });
 
     it('draws water in its own colour among the floors by height, under ground at the same height', () => {
-        const { drawing: d } = levelToLocation({ id: 'x', name: 'X' }, { surfaces: [flat('water', 200), flat('floor', 0), flat('floor', 200, 300)], objects: [], starts: [], balloons: [] });
+        const { drawing: d } = levelToLocation(PLACE, { ...EMPTY_LEVEL, surfaces: [flat('water', 200), flat('floor', 0), flat('floor', 200, 300)] });
         expect(d.layers.map(l => l.fill)).toEqual([BANDS[0], WATER, BANDS[2]]);
     });
 
@@ -511,14 +515,14 @@ describe('the Diddy Kong Racing map (map.ts)', () => {
         const path = (p: ReturnType<typeof projectionFor>, t: DkrSurface) => `M${t.corners.map(v => svgAt(p, plane(v))).join('L')}Z`;
 
         /* a level with nothing of its own is drawn from its objects alone */
-        const alone = levelToLocation({ id: 'x', name: 'X' }, { surfaces: [], objects: [{ solid, surfaces: [raised] }], starts: [], balloons: [] });
+        const alone = levelToLocation(PLACE, { ...EMPTY_LEVEL, surfaces: [], objects: [{ solid, surfaces: [raised] }] });
         const p = projectionFor(raised.corners.map(plane));
         expect(alone.drawing.layers).toEqual([{ fill: BANDS[0], paths: [path(p, raised)] }]);
         expect(alone.location.map?.layers[0]?.affine).toEqual(affineOf(p));
 
         /* with the level's ground: the object's raised floor ranks above it, its wall is a line, and the frame takes in both */
         const low = flat('floor', 0);
-        const both = levelToLocation({ id: 'x', name: 'X' }, { surfaces: [low], objects: [{ solid, surfaces: [raised, wall] }], starts: [], balloons: [] });
+        const both = levelToLocation(PLACE, { ...EMPTY_LEVEL, surfaces: [low], objects: [{ solid, surfaces: [raised, wall] }] });
         const q = projectionFor([...low.corners, ...raised.corners, ...wall.corners].map(plane));
         expect(both.drawing.layers.map(l => [l.fill ?? 'walls', l.paths])).toEqual([
             [BANDS[0], [path(q, low)]],
@@ -530,7 +534,7 @@ describe('the Diddy Kong Racing map (map.ts)', () => {
 
     it('draws a run of one colour as one layer', () => {
         const surfaces = [flat('floor', 0), flat('water', 100), flat('water', 150, 300), flat('floor', 200)];
-        const { drawing: d } = levelToLocation({ id: 'x', name: 'X' }, { surfaces, objects: [], starts: [], balloons: [] });
+        const { drawing: d } = levelToLocation(PLACE, { ...EMPTY_LEVEL, surfaces });
         expect(d.layers.map(l => [l.fill, l.paths.length])).toEqual([
             [BANDS[0], 1],
             [WATER, 2],
@@ -540,9 +544,9 @@ describe('the Diddy Kong Racing map (map.ts)', () => {
 
     it('refuses more colour runs than a drawing holds, and a level with nothing but ceilings', () => {
         const striped = Array.from({ length: 100 }, (_, i) => flat(i % 2 === 0 ? 'water' : 'floor', i));
-        expect(() => levelToLocation({ id: 'x', name: 'X' }, { surfaces: striped, objects: [], starts: [], balloons: [] })).toThrow(/100 floor layers: more than the drawing holds/);
+        expect(() => levelToLocation(PLACE, { ...EMPTY_LEVEL, surfaces: striped })).toThrow(/100 floor layers: more than the drawing holds/);
         const ceiling: DkrSurface = { kind: 'ceiling', corners: [VERTICES[0] ?? [0, 0, 0], VERTICES[2] ?? [0, 0, 0], VERTICES[1] ?? [0, 0, 0]] };
-        expect(() => levelToLocation({ id: 'x', name: 'X' }, { surfaces: [ceiling], objects: [], starts: [], balloons: [] })).toThrow(/x: nothing to draw/);
+        expect(() => levelToLocation(PLACE, { ...EMPTY_LEVEL, surfaces: [ceiling] })).toThrow(/ancient-lake: nothing to draw/);
     });
 });
 
@@ -633,7 +637,7 @@ describe.runIf(ROM_PATH)('a US 1.1 ROM', () => {
         if (!layer) throw new Error('no layer');
         expect(level(C.ASSET_LEVEL_CENTRALAREAHUB).balloons.map(b => b.id)).toEqual(HUB_BALLOONS);
         const pins = layer.landmarks.filter(l => l.category === PIN_CATEGORIES.balloons);
-        expect(pins.map(p => p.collectedBy)).toEqual(HUB_BALLOONS.map(id => ({ flag: balloonFlag(id) })));
+        expect(pins.map(p => p.collectedBy)).toEqual([...HUB_BALLOONS, ...TAJ_CHALLENGES.map(t => t.balloon)].map(id => ({ flag: balloonFlag(id) })));
         for (const { world } of pins) {
             const p = worldToMapPoint(layer, { x: world[0], y: world[1], z: world[2], headingDeg: 0 });
             expect([p.u > 0 && p.u < map.viewBox[0], p.v > 0 && p.v < map.viewBox[1]]).toEqual([true, true]);
@@ -663,18 +667,4 @@ function locationOf(outputs: readonly AssetOutput[]) {
     const location = outputs.find(o => o.kind === 'location');
     if (location?.kind !== 'location' || !location.location.map) throw new Error('no location map');
     return location.location.map;
-}
-
-/** How far a point is above each floor or water triangle under it. */
-function groundDrops(surfaces: readonly DkrSurface[], s: { x: number; y: number; z: number }): number[] {
-    return surfaces
-        .filter(t => t.kind === 'floor' || t.kind === 'water')
-        .flatMap(({ corners: [a, b, c] }) => {
-            const d = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
-            if (d === 0) return [];
-            const u = ((s.x - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (s.z - a[2])) / d;
-            const v = ((b[0] - a[0]) * (s.z - a[2]) - (s.x - a[0]) * (b[2] - a[2])) / d;
-            if (u < 0 || v < 0 || u + v > 1) return [];
-            return [s.y - (a[1] + u * (b[1] - a[1]) + v * (c[1] - a[1]))];
-        });
 }

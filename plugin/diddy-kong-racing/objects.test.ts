@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { readRom } from '../rom.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
 import { MAPPED_PLACES } from './assets.js';
-import { PAD, PAD_TRIS, objectMapBytes, objectModelBytes } from './fixtures/bytes.js';
+import { EMPTY_LEVEL, PAD, PAD_TRIS, objectMapBytes, objectModelBytes } from './fixtures/bytes.js';
 import { levelReader, objectToSurfaces, type DkrLevel } from './level.js';
 import { levelToLocation } from './map.js';
 import type { Vec3 } from './level-model.js';
@@ -367,7 +367,6 @@ describe('object headers (load_object_header)', () => {
  * committed. The counts are the US 1.1 ROM's (2026-12-06).
  */
 const ROM_PATH = process.env.DKR_ROM;
-const NO_LEVEL: DkrLevel = { surfaces: [], objects: [], starts: [], balloons: [] };
 /* the halves of a closed double door meet: their nearest corners, across, are this close */
 const HALVES_MEET = 10;
 /* the centres of a door's halves are closer than this (a world gate's are up to 750 apart) */
@@ -399,7 +398,7 @@ describe.runIf(ROM_PATH)('collidable objects in a US 1.1 ROM', () => {
         }
         expect({ without, withObjects }).toEqual({ without: 56442, withObjects: 60428 });
         /* and the drawings carry them: one path per drawn triangle */
-        const paths = MAPPED_PLACES.reduce((n, p) => n + levelToLocation({ id: p.slug, name: p.name }, levels.get(p.slug) ?? NO_LEVEL).drawing.layers.reduce((m, l) => m + l.paths.length, 0), 0);
+        const paths = MAPPED_PLACES.reduce((n, p) => n + levelToLocation(p, levels.get(p.slug) ?? EMPTY_LEVEL).drawing.layers.reduce((m, l) => m + l.paths.length, 0), 0);
         expect(paths).toBe(withObjects);
         /* [objects, floor, wall and ceiling triangles] */
         expect(gains).toEqual({

@@ -2,7 +2,8 @@
 import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
 import { assetSection, findAssetTable, offsetTable, tableItem, unzipAsset } from './asset-table.js';
 import { readLevelModel, surfaceKind, type DkrSurface } from './level-model.js';
-import { headerLookup, readGoldenBalloons, readMapEntries, readSetupPoints, type GoldenBalloon, type MapEntry, type SetupPoint } from './object-map.js';
+import { headerLookup, readGoldenBalloons, readMapEntries, readSetupPoints, readTajBalloons, type GoldenBalloon, type MapEntry, type SetupPoint, type TajBalloon } from './object-map.js';
+import { readLevelThings, type LevelThings } from './level-things.js';
 import { readObjectCollision, type Triangle } from './object-model.js';
 import { placementMatrix, placePoint, readSolidObjects, type SolidObject } from './solid-objects.js';
 
@@ -28,6 +29,10 @@ export interface DkrLevel {
     starts: SetupPoint[];
     /** the golden balloons lying in it */
     balloons: GoldenBalloon[];
+    /** the ones Taj leaves, where they wait once his challenge is won */
+    tajBalloons: TajBalloon[];
+    /** keys, coins, ways out and the rest (level-things.ts) */
+    things: LevelThings;
 }
 
 const H = 'struct LevelHeader';
@@ -77,14 +82,17 @@ export function levelReader(rom: Uint8Array): (mapId: number) => DkrLevel {
         const model = unzipAsset(tableItem(models, modelOffsets, view.getInt16(O[`${H}.geometry`]), 'level model'), `level ${mapId}'s model`);
         const first = entriesOf(view.getInt16(O[`${H}.unkBA`]), `level ${mapId}'s object map`);
         const second = entriesOf(view.getInt16(O[`${H}.collectables`]), `level ${mapId}'s second object map`);
-        const solids = readSolidObjects([...first, ...second], headerOf);
+        const all = [...first, ...second];
+        const solids = readSolidObjects(all, headerOf);
         return {
             surfaces: readLevelModel(model),
             objects: solids.map(solid => ({ solid, surfaces: objectToSurfaces(solid, objectCollision(solid.modelId)) })),
             starts: readSetupPoints(first, headerOf)
                 .filter(p => p.racer === 0)
                 .sort((a, b) => a.entrance - b.entrance),
-            balloons: readGoldenBalloons([...first, ...second], headerOf),
+            balloons: readGoldenBalloons(all, headerOf),
+            tajBalloons: readTajBalloons(all, headerOf),
+            things: readLevelThings(all, headerOf),
         };
     };
 }

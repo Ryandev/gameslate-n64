@@ -1,9 +1,9 @@
-import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import type { FloorplanDrawing, FloorplanLayer, LocalManifest } from '@gameslate/sdk';
 import { affineOf, padWithCalibration, projectionFor, svgAt, type Projection, type Vec3 as PlanePoint } from '../topdown.js';
 import type { DkrLevel } from './level.js';
 import type { DkrSurface, Vec3 } from './level-model.js';
-import { PIN_CATEGORIES } from './pin-categories.js';
-import { balloonFlag } from './source.js';
+import { pinsOf } from './pins.js';
+import type { DkrPlace } from './tracks.js';
 
 /*
  * A Diddy Kong Racing place's map, drawn from above (world x right, z down) from the surfaces a
@@ -21,7 +21,6 @@ import { balloonFlag } from './source.js';
  * Kart 64 does.
  */
 
-const HUB = 'central-area';
 const HYSTERESIS_MS = 300;
 const HEADING_OFFSET_DEG = 0;
 const HEADING_SIGN = -1;
@@ -72,33 +71,10 @@ export function levelToDrawing(p: Projection, surfaces: readonly DkrSurface[]): 
     };
 }
 
-const startLandmarks = (level: DkrLevel): MapLandmark[] =>
-    level.starts.map(s => ({
-        id: `start-${s.entrance}`,
-        label: s.entrance === 0 ? 'Start' : `Start from entrance ${s.entrance}`,
-        world: [s.x, s.y, s.z],
-        kind: 'entry',
-        spoilerFree: true,
-    }));
-
-/*
- * Central Area's only (source.ts, HUB_BALLOONS). Smokey's two races' object maps hold one each too,
- * but the 47 are the hub's seven and two a track, and a boss race's own flags aren't saved.
- */
-const balloonLandmarks = (level: DkrLevel): MapLandmark[] =>
-    level.balloons.map(b => ({
-        id: `balloon-${b.id}`,
-        label: 'Golden Balloon',
-        category: PIN_CATEGORIES.balloons,
-        world: [b.x, b.y, b.z],
-        kind: 'poi',
-        collectedBy: { flag: balloonFlag(b.id) },
-    }));
-
 /** A place's floorplan and its location, one layer for the whole level. */
-export function levelToLocation(place: { id: string; name: string }, level: DkrLevel): { drawing: FloorplanDrawing; location: DkrLocation } {
+export function levelToLocation(place: DkrPlace, level: DkrLevel): { drawing: FloorplanDrawing; location: DkrLocation } {
     const shown = [...level.surfaces, ...level.objects.flatMap(o => o.surfaces)].filter(s => s.kind !== 'ceiling');
-    if (shown.length === 0) throw new Error(`${place.id}: nothing to draw`);
+    if (shown.length === 0) throw new Error(`${place.slug}: nothing to draw`);
     const p = projectionFor(shown.flatMap(s => s.corners.map(plain)));
     return {
         drawing: levelToDrawing(p, shown),
@@ -109,15 +85,15 @@ export function levelToLocation(place: { id: string; name: string }, level: DkrL
                 hysteresisMs: HYSTERESIS_MS,
                 layers: [
                     {
-                        id: place.id,
+                        id: place.slug,
                         name: place.name,
                         priority: 1,
                         rooms: [],
-                        svg: `maps/${place.id}.svg`,
+                        svg: `maps/${place.slug}.svg`,
                         affine: affineOf(p),
                         headingOffsetDeg: HEADING_OFFSET_DEG,
                         headingSign: HEADING_SIGN,
-                        landmarks: padWithCalibration(p, [...startLandmarks(level), ...(place.id === HUB ? balloonLandmarks(level) : [])]),
+                        landmarks: padWithCalibration(p, pinsOf(level, place)),
                     },
                 ],
             },

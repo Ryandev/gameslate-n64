@@ -165,6 +165,11 @@ where the code came from. Derived from it:
   `spawn_object` read it, and object headers as `load_object_header` reads them
   (`src/objects.c`), with `include/level_object_entries.h`, and which golden balloons it holds
   (`obj_init_goldenballoon`, `obj_loop_goldenballoon`, `src/object_functions.c`).
+- `plugin/diddy-kong-racing/level-things.ts`: the keys, silver coins, bananas, exits, doors,
+  teleport and trophy cabinets a level's object maps place, as `obj_init_worldkey`,
+  `obj_init_silvercoin`, `obj_init_silvercoin_adv2`, `obj_loop_exit`, `obj_loop_door`,
+  `obj_loop_teleport` and `obj_loop_trophycab` use them (`src/object_functions.c`), with
+  `include/level_object_entries.h`.
 - `plugin/diddy-kong-racing/object-model.ts`: object models as `object_model_init` lays them out
   and the triangles `model_init_collision` builds collision from (`src/object_models.c`).
 - `plugin/diddy-kong-racing/solid-objects.ts`: which objects collide (`obj_init_property_flags`,

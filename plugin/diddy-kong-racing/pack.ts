@@ -153,7 +153,16 @@ export const dkrPack: GamePack = {
             },
         ],
         pinRules: [],
-        pinCategories: [{ id: PIN_CATEGORIES.balloons, label: 'Golden Balloons', shownByDefault: true, icon: 'item' }],
+        pinCategories: [
+            { id: PIN_CATEGORIES.balloons, label: 'Golden Balloons', shownByDefault: true, icon: 'item', doneWord: 'Collected' },
+            { id: PIN_CATEGORIES.races, label: 'Tracks and trophy races', shownByDefault: true, icon: 'door', doneWord: 'Collected' },
+            { id: PIN_CATEGORIES.amulets, label: 'Amulet pieces', shownByDefault: true, icon: 'powerup', doneWord: 'Collected' },
+            { id: PIN_CATEGORIES.keys, label: 'World keys', shownByDefault: true, icon: 'key', doneWord: 'Collected' },
+            { id: PIN_CATEGORIES.silverCoins, label: 'Silver coins', shownByDefault: true, icon: 'bonus', doneWord: 'Collected' },
+            { id: PIN_CATEGORIES.ways, label: 'Ways to other places', shownByDefault: true, icon: 'exit' },
+            /* dozens on some tracks, and nothing to complete: off until asked for */
+            { id: PIN_CATEGORIES.bananas, label: 'Bananas', shownByDefault: false, icon: 'item' },
+        ],
     },
     describeState: state => {
         const c = state.counters ?? {};

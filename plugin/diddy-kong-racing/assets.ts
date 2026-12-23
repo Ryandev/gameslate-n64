@@ -60,7 +60,7 @@ export function dkrExtractor(): AssetExtractor {
             }
             const place = MAPPED_PLACES.find(p => p.slug === id);
             if (!place) throw new Error(`no Diddy Kong Racing place ${id}`);
-            const { drawing, location } = levelToLocation({ id, name: place.name }, levelOf(inputs)(place.mapId));
+            const { drawing, location } = levelToLocation(place, levelOf(inputs)(place.mapId));
             return [
                 { kind: 'floorplan', id, drawing },
                 { kind: 'location', id, location },
