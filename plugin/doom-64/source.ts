@@ -37,7 +37,7 @@ export const WEAPONS = [
 
 /* the monsters, by mobjtype_t (doominfo.h, MT_DEMON1 .. MT_RESURRECTOR: the types spawned with
  * MF_COUNTKILL in doominfo.c) */
-const MONSTERS: ReadonlyMap<number, string> = new Map([
+export const MONSTERS: ReadonlyMap<number, string> = new Map([
     [4, 'Demon'],
     [5, 'Spectre'],
     [6, 'Mancubus'],

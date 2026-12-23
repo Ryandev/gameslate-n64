@@ -31,3 +31,4 @@ to these games is here.
 | `castlevania-legacy-of-darkness.md` | Castlevania: Legacy of Darkness's Ref manual |
 | `harvest-moon-64.md` | Harvest Moon 64's Ref manual |
 | `space-station-silicon-valley.md` | Space Station Silicon Valley's Ref manual |
+| `doom-64.md` | Doom 64's Ref manual |

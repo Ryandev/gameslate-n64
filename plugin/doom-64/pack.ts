@@ -3,23 +3,16 @@ import type { CatalogueItem, GamePack, GameState } from '@gameslate/sdk';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { MAPS, PLACES } from './places.js';
 import { AMMO, ARMOR_MAX, CARDS, GAME_ID, HEALTH_MAX, SKILLS, WEAPONS } from './source.js';
+import { AMMO_LABELS, LABELS, SKILL_NAMES, type Labelled } from './labels.js';
+import { D64_MANUAL } from './manual.js';
 import { D64_ICON_SPRITES, type D64IconId } from './sprite.js';
 import { rawKeyName, rawValueOf } from '../table-key.js';
-
-type Labelled = (typeof WEAPONS)[number] | (typeof CARDS)[number];
 
 /*
  * What Doom 64 means to GameSlate: the level and skill, the status bar, the keys and weapons held,
  * the level's kills, items and secrets as shares of its totals (source.ts), and the map's pins
  * (pins.ts). Every condition names an id this file declares.
  */
-
-const SKILL_NAMES: Record<(typeof SKILLS)[number], string> = {
-    'be-gentle': 'Be Gentle!',
-    'bring-it-on': 'Bring it on!',
-    'i-own-doom': 'I own Doom!',
-    'watch-me-die': 'Watch me die!',
-};
 
 /* a skill past the four (a hacked gameskill, streamed raw) is named by its number (HACKED-02) */
 function skillName(difficulty: string | undefined): string {
@@ -30,24 +23,6 @@ function skillName(difficulty: string | undefined): string {
     return rawKeyName('skill', raw);
 }
 
-const LABELS: Record<Labelled, string> = {
-    chainsaw: 'Chainsaw',
-    fist: 'Fist',
-    pistol: 'Pistol',
-    shotgun: 'Shotgun',
-    super_shotgun: 'Super Shotgun',
-    chaingun: 'Chaingun',
-    rocket_launcher: 'Rocket Launcher',
-    plasma_rifle: 'Plasma Rifle',
-    bfg_9000: 'BFG 9000',
-    unmaker: 'Unmaker',
-    blue_card: 'Blue keycard',
-    yellow_card: 'Yellow keycard',
-    red_card: 'Red keycard',
-    blue_skull: 'Blue skull key',
-    yellow_skull: 'Yellow skull key',
-    red_skull: 'Red skull key',
-};
 const isLabelled = (id: string): id is Labelled => id in LABELS;
 const label = (id: string) => {
     if (!isLabelled(id)) throw new Error(`no label for ${id}`);
@@ -81,8 +56,6 @@ const LEVEL_COUNTS = [
     { id: 'items', label: 'Items this level', noun: 'items' },
     { id: 'secrets', label: 'Secrets this level', noun: 'secrets found' },
 ] as const;
-
-const AMMO_LABELS = { bullets: 'Bullets', shells: 'Shells', cells: 'Cells', rockets: 'Rockets' } as const;
 
 function describeKeys(inventory: readonly string[]): string {
     const keys = inventory.filter(i => i.startsWith('key_')).map(i => label(i.slice('key_'.length)));
@@ -168,6 +141,8 @@ export const d64Pack: GamePack = {
                 title: 'Levels',
                 entries: [{ id: 'names', title: 'Levels by number', notes: MAPS.map((name, i) => `MAP${String(i + 1).padStart(2, '0')}: ${name}`) }],
             },
+            /* the manual (manual.ts), held by manual.test.ts */
+            ...D64_MANUAL,
         ],
         chips: [
             {
