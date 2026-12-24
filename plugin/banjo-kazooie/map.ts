@@ -1,5 +1,5 @@
 /*! Derived from banjo.decomp/banjo-kazooie (CC0 1.0, its contributors); see THIRD_PARTY_NOTICES.md */
-import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import type { FloorplanDrawingOutput, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { affineOf, padWithCalibration, projectionFor, svgAt, type Projection, type Vec3 as PlanePoint } from '../topdown.js';
 import type { BkSurface, Vec3 } from './collision.js';
 import type { BkMap } from './map-reader.js';
@@ -55,7 +55,7 @@ function floorLayers(p: Projection, floors: readonly BkSurface[]): FloorplanLaye
 }
 
 /** A map drawn from above. */
-export function mapToDrawing(p: Projection, surfaces: readonly BkSurface[]): FloorplanDrawing {
+export function mapToDrawing(p: Projection, surfaces: readonly BkSurface[]): FloorplanDrawingOutput {
     const walls = surfaces.filter(s => s.kind === 'wall').map(s => triPath(p, s.corners));
     return {
         width: p.width,
@@ -129,7 +129,7 @@ function warpLandmarks(map: BkMap): MapLandmark[] {
  * A place's floorplan and its location, one layer for the whole map. The drawing is framed on the
  * warp pins too: a room's way out often sits just past its walls (17 rooms in the US ROM).
  */
-export function mapToLocation(place: { id: string; name: string }, map: BkMap): { drawing: FloorplanDrawing; location: BkLocation } {
+export function mapToLocation(place: { id: string; name: string }, map: BkMap): { drawing: FloorplanDrawingOutput; location: BkLocation } {
     const shown = [...map.surfaces, ...map.props].filter(s => s.kind !== 'ceiling');
     if (shown.length === 0) throw new Error(`${place.id}: nothing to draw`);
     const warps = warpLandmarks(map);

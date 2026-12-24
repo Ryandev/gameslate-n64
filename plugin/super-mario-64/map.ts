@@ -1,4 +1,4 @@
-import type { FloorplanDrawing, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import type { FloorplanDrawingOutput, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import type { EnvironmentRegion, Surface, Vec3 } from './collision.js';
 import type { VisualTriangle } from './display-lists.js';
 import { floorLayers } from './floors.js';
@@ -78,7 +78,7 @@ const drawn = (surfaces: readonly Surface[]) => surfaces.filter(s => s.kind !== 
 const MAX_FLOOR_LAYERS = 99;
 
 /** An area drawn from above: its floors (floors.ts) in the colours `look` gives them, then its walls. */
-export function areaToDrawing(f: Fit, surfaces: readonly Surface[], regions: readonly EnvironmentRegion[], look: readonly VisualTriangle[]): FloorplanDrawing {
+export function areaToDrawing(f: Fit, surfaces: readonly Surface[], regions: readonly EnvironmentRegion[], look: readonly VisualTriangle[]): FloorplanDrawingOutput {
     const shown = drawn(surfaces);
     const walls = shown.filter(s => s.kind === 'wall').map(s => triPath(f, s.corners));
     const floors = floorLayers(t => triPath(f, t), shown.filter(s => s.kind === 'floor'), regions, look);
@@ -115,7 +115,7 @@ const layerIdOf = (a: Sm64AreaMap) => `${a.level.key}-area-${a.area}`;
 export function placeToLocation(
     place: { id: string; name: string },
     areas: readonly Sm64AreaMap[],
-): { drawings: Array<{ id: string; drawing: FloorplanDrawing }>; location: Sm64Location } {
+): { drawings: Array<{ id: string; drawing: FloorplanDrawingOutput }>; location: Sm64Location } {
     if (areas.length === 0) throw new Error(`${place.id}: no areas`);
     const levels = new Set(areas.map(a => a.level.num)).size;
     const nameOf = (a: Sm64AreaMap) => {

@@ -1,4 +1,4 @@
-import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import type { FloorplanDrawingOutput, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { PLATFORMS_FIRST, type SsbLocationSpec } from './data.js';
 import { GRKIND_RACE_TO_FINISH, type SsbStageRoom, type SsbSegment } from './stage.js';
 
@@ -301,7 +301,7 @@ function octagonPath(u: number, v: number, r: number): string {
     return pts.map(([px, py], i) => `${i === 0 ? 'M' : 'L'}${r1(px)} ${r1(py)}`).join('') + 'Z';
 }
 
-function roomToDrawing(room: SsbStageRoom, fit: Fit2D): FloorplanDrawing {
+function roomToDrawing(room: SsbStageRoom, fit: Fit2D): FloorplanDrawingOutput {
     const layers: FloorplanLayer[] = [];
 
     const camL = r1(Math.max(12, Math.min(VIEW_W - 12, pxU(fit, room.cameraBounds.left))));
@@ -615,7 +615,7 @@ function roomLandmarks(room: SsbStageRoom, fit: Fit2D): MapLandmark[] {
 export function ssbLocationToAssets(
     spec: SsbLocationSpec,
     rooms: readonly SsbStageRoom[],
-): { drawings: Array<{ id: string; drawing: FloorplanDrawing }>; location: SsbLocation } {
+): { drawings: Array<{ id: string; drawing: FloorplanDrawingOutput }>; location: SsbLocation } {
     if (rooms.length === 0) throw new Error(`${spec.id}: no stage rooms`);
     const fitted = rooms.map(room => ({ room, fit: fitStageRoom(room) }));
 

@@ -1,4 +1,4 @@
-import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import type { FloorplanDrawingOutput, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import type { FloorTri, Pm64Room, Point2 } from './hit.js';
 import { extent } from '@gameslate/sdk';
 import { itemPins } from './pins.js';
@@ -82,7 +82,7 @@ function floorLayers(f: Fit, floors: readonly FloorTri[]): FloorplanLayer[] {
     return groups.flatMap(([fill, paths]) => (paths.length > 0 ? [{ fill, paths }] : []));
 }
 
-function drawingOf(f: Fit, room: Pm64Room): FloorplanDrawing {
+function drawingOf(f: Fit, room: Pm64Room): FloorplanDrawingOutput {
     const wallPaths = room.walls.map(([a, b]) => `M${ptAt(f, a)}L${ptAt(f, b)}`);
     return {
         width: VIEW,
@@ -138,7 +138,7 @@ function padded(f: Fit, pins: MapLandmark[]): MapLandmark[] {
 export function areaToLocation(
     opts: { id: string; name: string },
     rooms: readonly Pm64Room[],
-): { drawings: Array<{ id: string; drawing: FloorplanDrawing }>; location: Pm64Location } {
+): { drawings: Array<{ id: string; drawing: FloorplanDrawingOutput }>; location: Pm64Location } {
     if (rooms.length === 0) throw new Error(`${opts.id}: no rooms`);
     /* Merge vanilla duplicate room entries sharing the same code (e.g. kkj_26 at indices 20 & 21) */
     const grouped: Array<{ room: Pm64Room; mapIndices: number[] }> = [];

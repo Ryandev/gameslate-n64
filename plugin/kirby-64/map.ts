@@ -1,4 +1,4 @@
-import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import type { FloorplanDrawingOutput, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { CONSTANTS as C } from './addresses.js';
 import type { K64ShardSource } from './given-shards.js';
 import type { K64Room, K64ShardPin, K64Triangle } from './level.js';
@@ -258,8 +258,8 @@ function classifyTriangle(
     }
 }
 
-/** Builds a single room's `FloorplanDrawing`. */
-export function roomToDrawing(room: K64Room, fit: RoomFit): FloorplanDrawing {
+/** Builds a single room's `FloorplanDrawingOutput`. */
+export function roomToDrawing(room: K64Room, fit: RoomFit): FloorplanDrawingOutput {
     const matRect = rectPath(fit.minU, fit.minV, fit.maxU, fit.maxV);
     const gridPaths: string[] = [];
     for (let u = Math.ceil(fit.minU / GRID_STEP_PX) * GRID_STEP_PX; u < fit.maxU; u += GRID_STEP_PX) {
@@ -455,11 +455,11 @@ function roomLandmarks(spec: K64StageSpec, room: K64Room, totalRooms: number, fi
     ];
 }
 
-/** Converts a stage's rooms into per-room `FloorplanDrawing`s and its multi-room `LocalManifest` location. */
+/** Converts a stage's rooms into per-room `FloorplanDrawingOutput`s and its multi-room `LocalManifest` location. */
 export function stageToLocation(
     spec: K64StageSpec,
     rooms: readonly K64Room[],
-): { drawings: Array<{ id: string; drawing: FloorplanDrawing }>; location: K64Location } {
+): { drawings: Array<{ id: string; drawing: FloorplanDrawingOutput }>; location: K64Location } {
     if (rooms.length === 0) throw new Error(`${spec.id}: no rooms`);
     const layerId = (r: number) => (rooms.length === 1 ? spec.id : `${spec.id}-room-${r + 1}`);
     const fitted = rooms.map(room => ({ room, fit: fitRoom(roomMapPoints(room)) }));

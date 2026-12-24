@@ -1,4 +1,4 @@
-import type { Condition, FloorplanDrawing, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import type { Condition, FloorplanDrawingOutput, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { buoyColour, isStart, type CourseNode, type DifficultyId } from './course.js';
 import { DIFFICULTIES } from './data.js';
 import type { CourseTerrain } from './terrain.js';
@@ -154,14 +154,14 @@ export function waterLevel(t: CourseTerrain['ground'][number]): WaterLevel {
 }
 
 /* each ground triangle by where it sits against the water line */
-function terrainLayers(terrain: CourseTerrain, p: Projection): FloorplanDrawing['layers'] {
+function terrainLayers(terrain: CourseTerrain, p: Projection): FloorplanDrawingOutput['layers'] {
     const tri = (t: CourseTerrain['ground'][number]) => `M${t.map(c => at(p, c[0], c[2])).join('L')}Z`;
     const byLevel = (level: WaterLevel) => {
         const paths = terrain.ground.filter(t => waterLevel(t) === level).map(tri);
         return paths.length > 0 ? [paths.join('')] : [];
     };
     const walls = terrain.walls.map(w => `M${at(p, w.x1, w.z1)}L${at(p, w.x2, w.z2)}`);
-    const layers: FloorplanDrawing['layers'] = [
+    const layers: FloorplanDrawingOutput['layers'] = [
         { fill: COLOURS.shallows, paths: byLevel('shallows') },
         { fill: COLOURS.shore, paths: byLevel('shore') },
         { fill: COLOURS.land, paths: byLevel('land') },
@@ -171,7 +171,7 @@ function terrainLayers(terrain: CourseTerrain, p: Projection): FloorplanDrawing[
 }
 
 /** The course drawn from above. */
-export function courseToDrawing(layouts: Layouts, terrain: CourseTerrain, p: Projection): FloorplanDrawing {
+export function courseToDrawing(layouts: Layouts, terrain: CourseTerrain, p: Projection): FloorplanDrawingOutput {
     const lanes = [...new Set(ALL_DIFFICULTIES.map(d => layouts[d]).filter(l => l.length > 1).map(l => linePath(p, l)))];
     const start = ALL_DIFFICULTIES.map(d => layouts[d].find(isStart)).find(n => n !== undefined);
     return {
@@ -204,7 +204,7 @@ export function courseToLocation(
     layouts: Layouts,
     terrain: CourseTerrain,
     opts: { course: number; id: string; name: string },
-): { drawing: FloorplanDrawing; location: Location } {
+): { drawing: FloorplanDrawingOutput; location: Location } {
     const nodes = ALL_DIFFICULTIES.flatMap(d => layouts[d]);
     if (nodes.length === 0) throw new Error(`${opts.id}: no course nodes`);
     const p = projectionFor([

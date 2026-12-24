@@ -1,4 +1,4 @@
-import type { FloorplanDrawing, LocalManifest, MapLandmark, MapLayer } from '@gameslate/sdk';
+import type { FloorplanDrawingOutput, LocalManifest, MapLandmark, MapLayer } from '@gameslate/sdk';
 import { CELL_WORLD_UNITS, cellWordAt, GRID_CELLS, heightAt, TERRAIN_OBJECT_BIT, type LevelGround } from './terrain.js';
 import { padWithCorners, type Vec3 } from '../topdown.js';
 
@@ -79,7 +79,7 @@ export function cellKind(ground: LevelGround, column: number, row: number): Cell
 }
 
 /** A level's drawing: land bands (each over the ones below it), then water and terrain objects. */
-export function groundDrawing(ground: LevelGround): FloorplanDrawing {
+export function groundDrawing(ground: LevelGround): FloorplanDrawingOutput {
     const lowest = { fill: LOWEST_LAND, paths: [cellsPath((c, r) => cellKind(ground, c, r) !== 'water')] };
     const bands = HIGHER_LAND.map((fill, i) => ({
         fill,
@@ -107,7 +107,7 @@ const CORNERS: Vec3[] = [
 ];
 
 /** A level's drawing and its location: one layer, the whole height map, with its pins (corners if fewer than three). */
-export function levelToLocation(ground: LevelGround, opts: { id: string; name: string; pins: MapLandmark[] }): { drawing: FloorplanDrawing; location: BhLocation } {
+export function levelToLocation(ground: LevelGround, opts: { id: string; name: string; pins: MapLandmark[] }): { drawing: FloorplanDrawingOutput; location: BhLocation } {
     return {
         drawing: groundDrawing(ground),
         location: {

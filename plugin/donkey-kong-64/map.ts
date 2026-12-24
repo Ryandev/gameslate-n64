@@ -1,4 +1,4 @@
-import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import type { FloorplanDrawingOutput, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { affineOf, padWithCalibration, projectionFor, svgAt, type Projection, type Vec3 as PlanePoint } from '../topdown.js';
 import type { FloorSurface, Surface, Vec3 } from './collision.js';
 import type { DkMapData } from './map-reader.js';
@@ -65,7 +65,7 @@ function floorLayers(p: Projection, floors: readonly FloorSurface[]): FloorplanL
 }
 
 /** A map drawn from above. */
-export function mapToDrawing(p: Projection, surfaces: readonly Surface[]): FloorplanDrawing {
+export function mapToDrawing(p: Projection, surfaces: readonly Surface[]): FloorplanDrawingOutput {
     const walls = surfaces.filter(s => s.kind === 'wall').map(s => triPath(p, s.corners));
     return {
         width: p.width,
@@ -92,7 +92,7 @@ const exitLandmarks = (map: DkMapData): MapLandmark[] =>
  * A place's floorplan and its location, one layer for the whole map, framed on all its surfaces
  * (walls too, which bound the spawn points). Object floors are drawn among the map's own, by height.
  */
-export function mapToLocation(place: { id: string; name: string }, map: DkMapData): { drawing: FloorplanDrawing; location: DkLocation } {
+export function mapToLocation(place: { id: string; name: string }, map: DkMapData): { drawing: FloorplanDrawingOutput; location: DkLocation } {
     /* the map's own floors, not the objects': a map with none is a misread, however many platforms it places */
     if (!map.surfaces.some(isFloor)) throw new Error(`${place.id}: no floor to draw`);
     const surfaces = [...map.surfaces, ...map.objects];

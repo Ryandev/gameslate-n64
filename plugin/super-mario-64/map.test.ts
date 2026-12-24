@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { AssetOutputSchema, LocationMetaSchema, selectMapLayer, worldToMapPoint, type AssetOutput, type FloorplanDrawing } from '@gameslate/sdk';
+import { AssetOutputSchema, LocationMetaSchema, selectMapLayer, worldToMapPoint, type AssetOutput, type FloorplanDrawingOutput } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readRom } from '../rom.js';
 import { CONSTANTS as C, SYMBOLS as S } from './addresses.js';
@@ -801,7 +801,7 @@ describe('the Super Mario 64 map (map.ts)', () => {
             { type: 0x0a, kind: 'floor', corners: [[-9000, -5000, -9000], [-9000, -5000, 9000], [9000, -5000, 9000]] },
             { type: 0, kind: 'ceiling', corners: [[-9000, 900, -9000], [9000, 900, 9000], [-9000, 900, 9000]] },
         ]);
-        const drawing: FloorplanDrawing | undefined = drawings[0]?.drawing;
+        const drawing: FloorplanDrawingOutput | undefined = drawings[0]?.drawing;
         expect(drawing?.layers.flatMap(l => l.paths)).toEqual(['M24 24L24 976L976 976Z', 'M24 24L976 976L976 24Z']);
     });
 

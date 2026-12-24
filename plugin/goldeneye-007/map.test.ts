@@ -1,13 +1,15 @@
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { AssetOutputSchema, LocationMetaSchema, selectMapLayer, worldToMapPoint, type LocationMapConfig } from '@gameslate/sdk';
+import { decodeHeights, isValidAssetOutput, LocationMetaSchema, selectMapLayer, worldToMapPoint, type LocationMapConfig } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { geExtractor } from './assets.js';
 import { classifyChrs, type GeChr } from './chrs.js';
 import { STAGES } from './data.js';
+import { fanOf } from '../shaded-ground.js';
 import { floorsOf, stageToLocation } from './map.js';
 import { OBJECT, PICKUP_TYPES, walkPropDefs } from './pickups.js';
+import { shownOnFloors } from './surface.js';
 import { stanPackId, type GeSetupPin } from './setup.js';
 import { geFiles, levelFiles, parseStan, readGeData, readStageTiles, unpackRz, type StanTile, type Vec3 } from './stan.js';
 import { geSource } from './source.js';
@@ -161,7 +163,34 @@ describe('floors', () => {
         expect(LocationMetaSchema.safeParse(location).success).toBe(true);
         expect(map.layers.map(l => [l.id, l.rooms])).toEqual([['dam-floor-1', [1, 4]], ['dam-floor-2', [2]]]);
         expect(drawings.map(d => d.id)).toEqual(['dam-floor-1', 'dam-floor-2']);
-        for (const d of drawings) expect(AssetOutputSchema.safeParse({ kind: 'floorplan', id: d.id, drawing: d.drawing }).success).toBe(true);
+        for (const d of drawings) expect(isValidAssetOutput({ kind: 'floorplan', id: d.id, drawing: d.drawing })).toBe(true);
+    });
+
+    it("HEIGHTS-05: keeps the flat map for a device that can't shade: a floor's rooms in four shades over the others", () => {
+        const { drawings: built } = stageToLocation({ id: 'dam', name: 'Dam' }, [...tiles, square(5, 2000, 0, 10), square(6, 2300, 0, 20)]);
+        const flat = built[0]?.drawing.layers.filter(l => l.ground) ?? [];
+        expect(flat.map(l => l.fill)).toEqual(['#1f2937', '#5b6b82', '#758396', '#8f9aaa', '#aab2be']);
+        expect(flat.map(l => l.paths.join('').split('M').length - 1)).toEqual([1, 1, 1, 1, 1]);
+        /* the lines that go with the shading lie under all of it */
+        const lines = built[0]?.drawing.layers.slice(0, 2) ?? [];
+        expect(lines.map(l => [l.stroke, l.ground])).toEqual([
+            ['#3a4354', undefined],
+            ['#6e7586', undefined],
+        ]);
+        /* HEIGHTS-03: round the one tile above, and round the four on the floor, two pairs side by side */
+        expect(lines.map(l => l.paths.join('').split('M').length - 1)).toEqual([4, 14]);
+    });
+
+    it("HEIGHTS-01: hands the ground over at the height of someone's eyes on it, a flight of stairs told apart", () => {
+        const heights = drawings[0]?.drawing.heights;
+        if (!heights) throw new Error('no heights');
+        const { triangles, walls } = decodeHeights(heights.data);
+        /* two tiles of four corners at height 0, two triangles each */
+        expect([...triangles].filter((_, i) => i % 3 === 2)).toEqual(Array.from({ length: 12 }, () => 165));
+        /* HEIGHTS-04: the sides of the two, but for the one they share */
+        expect(walls.length / 6).toBe(6);
+        expect(heights.reach).toBeGreaterThan(1000);
+        expect(heights.reach).toBeLessThan(4000);
     });
 
     it("follows Bond's room to its floor, wherever his height", () => {
@@ -349,6 +378,16 @@ function insideTile(t: StanTile, x: number, z: number): boolean {
     return inside;
 }
 
+/* how far a spot is over a tile, by the triangle of the tile under it */
+function heightOver(t: StanTile, [x, y, z]: Vec3): number[] {
+    return fanOf(t.points).flatMap(([a, b, c]) => {
+        const area = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
+        const u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / area;
+        const v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / area;
+        return u >= 0 && v >= 0 && u + v <= 1 ? [y - (u * a[1] + v * b[1] + (1 - u - v) * c[1])] : [];
+    });
+}
+
 describe.runIf(ROM_PATH)('a GoldenEye 007 US ROM', () => {
     let file: { name: string; size: number; read: (o: number, l: number) => Uint8Array };
     beforeAll(() => {
@@ -361,7 +400,7 @@ describe.runIf(ROM_PATH)('a GoldenEye 007 US ROM', () => {
         expect(ex.listAssets([file], 'files').assets.map(a => a.id)).toEqual(STAGES.map(s => s.id));
         for (const stage of STAGES) {
             const outs = ex.buildAsset(stage.id, [file]);
-            for (const o of outs) expect(AssetOutputSchema.safeParse(o).success).toBe(true);
+            for (const o of outs) expect(isValidAssetOutput(o)).toBe(true);
             const location = outs.find(o => o.kind === 'location');
             const layers = location?.kind === 'location' ? (location.location.map?.layers ?? []) : [];
             const rooms = layers.flatMap(l => l.rooms);
@@ -376,6 +415,22 @@ describe.runIf(ROM_PATH)('a GoldenEye 007 US ROM', () => {
             if (stage.id === 'bunker-1') {
                 expect(allLandmarks.some(l => l.label.startsWith('Collect / Copy:')), 'bunker-1 GoldenEye Key').toBe(true);
             }
+        }
+    });
+
+    it("HEIGHTS-02: every floor shades all its own rooms' ground, and every floor above is outlined or shaded, never lost", () => {
+        const rom = { buildId: 'NGEE.0', bytes: file.read(0, file.size), view: new DataView(file.read(0, file.size).buffer) };
+        const data = readGeData(rom);
+        const files = geFiles(data);
+        for (const stage of STAGES) {
+            const tiles = readStageTiles(rom, data, files, stage.level);
+            const floors = floorsOf(tiles);
+            shownOnFloors(floors).forEach(({ ground, above }, i) => {
+                const shaded = new Set(ground);
+                expect(floors[i]?.tiles.every(t => shaded.has(t)), `${stage.id} floor ${i + 1}`).toBe(true);
+                expect(ground.length + above.length, `${stage.id} floor ${i + 1}`).toBe(tiles.length);
+                expect(above.some(t => shaded.has(t)), `${stage.id} floor ${i + 1}`).toBe(false);
+            });
         }
     });
 
@@ -446,6 +501,9 @@ describe.runIf(ROM_PATH)('a GoldenEye 007 US ROM', () => {
             const layer = map.layers.find(l => l.id === layerId);
             if (!layer) throw new Error(`${s.who}: no layer ${layerId}`);
             expect(layer.rooms, s.who).toContain(s.roomId);
+            /* HEIGHTS-01: Bond's height is read at his eyes; a guard's isn't, nor is it shaded by */
+            const over = own.flatMap(t => heightOver(t, s.at));
+            if (s.who.startsWith('Bond')) expect(Math.abs((over[0] ?? NaN) - 165), s.who).toBeLessThan(5);
             const p = worldToMapPoint(layer, { x, y, z, headingDeg: 0 });
             expect(p.u, s.who).toBeGreaterThan(0);
             expect(p.u).toBeLessThan(map.viewBox[0]);

@@ -1,4 +1,4 @@
-import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark, MapLayer } from '@gameslate/sdk';
+import type { FloorplanDrawingOutput, FloorplanLayer, LocalManifest, MapLandmark, MapLayer } from '@gameslate/sdk';
 import { CONSTANTS as C } from './addresses.js';
 import { UNDRAWN_KIND, type Hole, type HoleTriangle, type Vec3 } from './hole.js';
 import { padWithCorners } from '../topdown.js';
@@ -222,7 +222,7 @@ function terrainLayers(f: Frame, codes: Uint8Array): FloorplanLayer[] {
 }
 
 /** A hole's drawing: terrain, then water (flat triangles and the undrawn ones the ball still hits), waterfalls (upright ones) and walls (shaded ones). */
-export function holeDrawing(f: Frame, hole: Hole): FloorplanDrawing {
+export function holeDrawing(f: Frame, hole: Hole): FloorplanDrawingOutput {
     const of = (...kinds: number[]) => hole.triangles.filter(t => isDrawn(t) && kinds.includes(t.kind)).map(t => triangleFootprint(f, t));
     return {
         width: f.width,
@@ -272,7 +272,7 @@ export const holeLayerId = (locationId: string, hole: number) => `${locationId}.
 export function courseToLocation(
     opts: { id: string; name: string; ground: Ground },
     holes: readonly Hole[],
-): { drawings: Array<{ id: string; drawing: FloorplanDrawing }>; location: MgLocation } {
+): { drawings: Array<{ id: string; drawing: FloorplanDrawingOutput }>; location: MgLocation } {
     const f = frameOf(opts.ground, windowOf(opts.ground, holes));
     const layers = holes.map((hole, i): MapLayer => {
         const id = holeLayerId(opts.id, i);

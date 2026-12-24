@@ -1,4 +1,4 @@
-import { extent, type FloorplanDrawing, type FloorplanLayer, type LocalManifest, type MapLandmark } from '@gameslate/sdk';
+import { extent, type FloorplanDrawingOutput, type FloorplanLayer, type LocalManifest, type MapLandmark } from '@gameslate/sdk';
 import type { Triangle } from './dlist.js';
 import { padWithCorners, type Vec3 } from '../topdown.js';
 
@@ -97,7 +97,7 @@ export const layerId = (stage: string, map: number) => `${stage}-map-${map.toStr
 export function stageToLocation(
     maps: readonly StageMap[],
     opts: { id: string; name: string },
-): { drawings: Array<{ id: string; drawing: FloorplanDrawing }>; location: CvlodLocation } {
+): { drawings: Array<{ id: string; drawing: FloorplanDrawingOutput }>; location: CvlodLocation } {
     if (maps.length === 0) throw new Error(`${opts.name}: no maps`);
     const fitted = maps.map(m => {
         const floors = floorsOf(m.triangles);

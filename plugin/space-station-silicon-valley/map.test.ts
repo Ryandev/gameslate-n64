@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { AssetOutputSchema, Bytes, evaluate, LocationMetaSchema, type FloorplanDrawing } from '@gameslate/sdk';
+import { AssetOutputSchema, Bytes, evaluate, LocationMetaSchema, type FloorplanDrawingOutput } from '@gameslate/sdk';
 import type { GameMemory } from '@gameslate/sdk/plugin';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ssvExtractor } from './assets.js';
@@ -22,7 +22,7 @@ function project(a: readonly number[], x: number, z: number): [number, number] {
 }
 
 /* the topmost filled layer drawing the point, from rectangles M u0 vTop H u1 V vBottom H u0 Z */
-function colourAt(drawing: FloorplanDrawing, [u, v]: [number, number]): string | undefined {
+function colourAt(drawing: FloorplanDrawingOutput, [u, v]: [number, number]): string | undefined {
     /* undefined where no layer draws: a 0.4.3 core paints no backdrop (MAP-08) */
     let colour: string | undefined;
     for (const layer of drawing.layers) {

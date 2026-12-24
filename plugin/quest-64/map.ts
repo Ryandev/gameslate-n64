@@ -1,4 +1,4 @@
-import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import type { FloorplanDrawingOutput, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { Q64_MAPS } from './maps.js';
 import type { Point, Submap } from './walls.js';
 import { append, extent } from '@gameslate/sdk';
@@ -145,7 +145,7 @@ function floorLoopPaths(f: Fit, walls: readonly Point[][]): string[] {
         .map(pts => `M${pts.map(fmtPt).join('L')}Z`);
 }
 
-function drawingOf(f: Fit, submap: Submap): FloorplanDrawing {
+function drawingOf(f: Fit, submap: Submap): FloorplanDrawingOutput {
     const floorPaths = floorLoopPaths(f, submap.walls);
     const wallLayer: FloorplanLayer = {
         stroke: COLOURS.walls,
@@ -200,7 +200,7 @@ function padded(f: Fit, pins: MapLandmark[]): MapLandmark[] {
 export function mapToLocation(
     opts: { id: string; map: number; name: string },
     submaps: readonly Submap[],
-): { drawings: Array<{ id: string; drawing: FloorplanDrawing }>; location: Q64Location } {
+): { drawings: Array<{ id: string; drawing: FloorplanDrawingOutput }>; location: Q64Location } {
     if (submaps.length === 0) throw new Error(`${opts.id}: no submaps`);
     const layerId = (s: number) => (submaps.length === 1 ? opts.id : `${opts.id}-area-${s + 1}`);
     const layers = submaps.map((submap, s) => {

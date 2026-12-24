@@ -1,4 +1,4 @@
-import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import type { FloorplanDrawingOutput, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { CELL_UNITS, GRID_X0, GRID_Z0, HEIGHT_UNITS, pointAt, POINTS_X, POINTS_Z, WATER_UNITS, type Terrain } from './level.js';
 import { lighten, padWithCorners, type Vec3 } from '../topdown.js';
 
@@ -142,7 +142,7 @@ function wallPaths(t: Terrain, p: Projection): string[] {
 }
 
 /** The drawing: height bands, water, then walls. */
-export function terrainToDrawing(t: Terrain, p: Projection): FloorplanDrawing {
+export function terrainToDrawing(t: Terrain, p: Projection): FloorplanDrawingOutput {
     const bands = heightBands(t);
     const bandOf = (i: number, j: number) => bands[i]?.[j] ?? 0;
     const ground: FloorplanLayer[] = Array.from({ length: BANDS }, (_, b) => ({
@@ -156,7 +156,7 @@ export function terrainToDrawing(t: Terrain, p: Projection): FloorplanDrawing {
 }
 
 /** A level's floorplan and its location (one layer, the whole terrain grid), with its pins. */
-export function terrainToLocation(t: Terrain, opts: { id: string; name: string; pins?: MapLandmark[] }): { drawing: FloorplanDrawing; location: SsvLocation } {
+export function terrainToLocation(t: Terrain, opts: { id: string; name: string; pins?: MapLandmark[] }): { drawing: FloorplanDrawingOutput; location: SsvLocation } {
     const p = levelProjection();
     const corners: Vec3[] = [
         [cellX(0), 0, cellZ(0)],

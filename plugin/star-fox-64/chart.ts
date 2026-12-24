@@ -1,4 +1,4 @@
-import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import type { FloorplanDrawingOutput, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { planetFlag } from './source.js';
 import { LEVELS, PATHS, SAVE_SLOTS, type SaveSlotId } from './data.js';
 import { LEVEL_MAPS } from './level.js';
@@ -86,7 +86,7 @@ function pathLayer(kind: 'blue' | 'yellow' | 'red', warp: boolean): FloorplanLay
     };
 }
 
-export function chartDrawing(): FloorplanDrawing {
+export function chartDrawing(): FloorplanDrawingOutput {
     return {
         width,
         height,
@@ -129,7 +129,7 @@ const nameOf = (id: string) =>
 
 /** The chart, and a location for the map screen and every level without its own map (unused
  * level slots are left out). */
-export function chartLocations(): { drawing: FloorplanDrawing; locations: Array<[string, LocalManifest['locations'][string]]> } {
+export function chartLocations(): { drawing: FloorplanDrawingOutput; locations: Array<[string, LocalManifest['locations'][string]]> } {
     const ids = ['map', ...LEVELS.filter(l => !l.id.startsWith('level-') && !LEVEL_MAPS[l.id]).map(l => l.id)];
     const layer = {
         id: CHART_ID,

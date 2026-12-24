@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { AssetOutputSchema, floorplanToSvg, LocationMetaSchema, type GameState } from '@gameslate/sdk';
+import { AssetOutputSchema, FloorplanDrawingSchema, floorplanToSvg, LocationMetaSchema, type GameState } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readRom } from '../rom.js';
 import { classifyActors, type RawActor } from './actors.js';
@@ -148,7 +148,7 @@ describe('a level map', () => {
         expect(LocationMetaSchema.safeParse(location).success).toBe(true);
         for (const d of drawings) {
             expect(AssetOutputSchema.safeParse({ kind: 'floorplan', id: d.id, drawing: d.drawing }).success).toBe(true);
-            expect(floorplanToSvg(d.drawing)).toContain('<svg');
+            expect(floorplanToSvg(FloorplanDrawingSchema.parse(d.drawing))).toContain('<svg');
         }
         expect(drawings.map(d => d.id)).toEqual(['corneria-rails', 'corneria-all-range']);
     });

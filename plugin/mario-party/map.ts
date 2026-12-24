@@ -1,4 +1,4 @@
-import type { Condition, FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import type { Condition, FloorplanDrawingOutput, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import type { Mp1Board } from './data.js';
 import { LIVE_SPACE_TYPES, SPACE_TYPE, type Mp1BoardSpaces, type Mp1Space } from './spaces.js';
 import { affineOf, padWithCalibration, projectionFor, pxAt, svgAt, type Projection, type Vec3 } from '../topdown.js';
@@ -136,7 +136,7 @@ const segment = (p: Projection, spaces: readonly Mp1Space[], [a, b]: [number, nu
     `M${svgAt(p, spaceAt(spaces, a).pos)}L${svgAt(p, spaceAt(spaces, b).pos)}`;
 
 /** The board's drawing in the projection's frame; each of `starSpaces` gets a ring. */
-export function boardToDrawing(board: Mp1BoardSpaces, chains: readonly number[][], starSpaces: readonly number[], p: Projection): FloorplanDrawing {
+export function boardToDrawing(board: Mp1BoardSpaces, chains: readonly number[][], starSpaces: readonly number[], p: Projection): FloorplanDrawingOutput {
     const steps = chainSteps(chains);
     const stepPaths = steps.map(s => segment(p, board.spaces, s));
     const endRings = looseEnds(chains).map(i => {
@@ -196,7 +196,7 @@ export function boardLandmarks(board: Mp1BoardSpaces, starSpaces: readonly numbe
 }
 
 /** A board's drawing and its map location, under its location id. */
-export function boardToLocation(spec: Mp1Board, board: Mp1BoardSpaces): { drawing: FloorplanDrawing; location: Mp1Location } {
+export function boardToLocation(spec: Mp1Board, board: Mp1BoardSpaces): { drawing: FloorplanDrawingOutput; location: Mp1Location } {
     /* every space, invisible ones too: the board's code walks players to its event spots, and a
      * player waiting on an edge space stands off it */
     const standoffs = board.spaces.flatMap(({ pos: [x, y, z] }): Vec3[] => [

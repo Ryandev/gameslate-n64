@@ -1,4 +1,4 @@
-import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import type { FloorplanDrawingOutput, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import type { Triangle } from './model.js';
 import { affineOf, padWithCorners, PADDING, projectionFor, svgAt, type Projection, type Vec3 } from '../topdown.js';
 import { extent } from '@gameslate/sdk';
@@ -57,7 +57,7 @@ function floorLayers(floors: readonly Triangle[], p: Projection): FloorplanLayer
 }
 
 /** A map's drawing and location from its model's triangles: one layer, its floors, and its pins. */
-export function mapToLocation(triangles: readonly Triangle[], opts: { id: string; name: string; pins: readonly MapLandmark[] }): { drawing: FloorplanDrawing; location: BmhLocation } {
+export function mapToLocation(triangles: readonly Triangle[], opts: { id: string; name: string; pins: readonly MapLandmark[] }): { drawing: FloorplanDrawingOutput; location: BmhLocation } {
     const floors = floorsOf(triangles);
     if (floors.length === 0) throw new Error(`${opts.name}: the model has no floors`);
     const p = projectionFor(floors.flat());

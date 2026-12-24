@@ -1,4 +1,4 @@
-import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import type { FloorplanDrawingOutput, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { goneBit, goneSet, type YsCourseSpec } from './courses.js';
 import type { YsRoom, YsTileKind } from './level.js';
 import type { Vec3 } from '../topdown.js';
@@ -139,8 +139,8 @@ function exposedSurfaceCaps(
     return caps;
 }
 
-/** Builds a single area room's `FloorplanDrawing`. */
-export function roomToDrawing(room: YsRoom, fit: RoomFit): FloorplanDrawing {
+/** Builds a single area room's `FloorplanDrawingOutput`. */
+export function roomToDrawing(room: YsRoom, fit: RoomFit): FloorplanDrawingOutput {
     const left = fit.dx;
     const top = fit.dy;
     const right = fit.dx + room.widthPx * fit.scaleX;
@@ -283,11 +283,11 @@ function roomLandmarks(room: YsRoom, roomOrder: number): MapLandmark[] {
     ];
 }
 
-/** Converts a Yoshi's Story course's area rooms into `FloorplanDrawing`s and its `LocalManifest` location. */
+/** Converts a Yoshi's Story course's area rooms into `FloorplanDrawingOutput`s and its `LocalManifest` location. */
 export function courseToLocation(
     spec: YsCourseSpec,
     rooms: readonly YsRoom[],
-): { drawings: Array<{ id: string; drawing: FloorplanDrawing }>; location: YsLocation } {
+): { drawings: Array<{ id: string; drawing: FloorplanDrawingOutput }>; location: YsLocation } {
     if (rooms.length === 0) throw new Error(`${spec.id}: no rooms`);
     const layerId = (idx: number) => (rooms.length === 1 ? spec.id : `${spec.id}-area-${idx + 1}`);
     const fitted = rooms.map((room, idx) => ({ room, idx, fit: fitRoom(room) }));

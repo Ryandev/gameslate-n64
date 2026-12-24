@@ -1,4 +1,4 @@
-import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import type { FloorplanDrawingOutput, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { affineOf, padWithCalibration, projectionFor, svgAt, type Projection, type Vec3 as PlanePoint } from '../topdown.js';
 import type { DkrLevel } from './level.js';
 import type { DkrSurface, Vec3 } from './level-model.js';
@@ -59,7 +59,7 @@ function floorLayers(p: Projection, floors: readonly DkrSurface[]): FloorplanLay
 }
 
 /** A level drawn from above. */
-export function levelToDrawing(p: Projection, surfaces: readonly DkrSurface[]): FloorplanDrawing {
+export function levelToDrawing(p: Projection, surfaces: readonly DkrSurface[]): FloorplanDrawingOutput {
     const walls = surfaces.filter(s => s.kind === 'wall').map(s => triPath(p, s.corners));
     return {
         width: p.width,
@@ -96,7 +96,7 @@ const balloonLandmarks = (level: DkrLevel): MapLandmark[] =>
     }));
 
 /** A place's floorplan and its location, one layer for the whole level. */
-export function levelToLocation(place: { id: string; name: string }, level: DkrLevel): { drawing: FloorplanDrawing; location: DkrLocation } {
+export function levelToLocation(place: { id: string; name: string }, level: DkrLevel): { drawing: FloorplanDrawingOutput; location: DkrLocation } {
     const shown = [...level.surfaces, ...level.objects.flatMap(o => o.surfaces)].filter(s => s.kind !== 'ceiling');
     if (shown.length === 0) throw new Error(`${place.id}: nothing to draw`);
     const p = projectionFor(shown.flatMap(s => s.corners.map(plain)));

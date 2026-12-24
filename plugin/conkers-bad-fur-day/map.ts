@@ -1,5 +1,5 @@
 /*! Derived from sholdee/conker-decomp (MIT, Copyright (c) 2026 sholdee); see THIRD_PARTY_NOTICES.md */
-import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import type { FloorplanDrawingOutput, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { affineOf, padWithCalibration, projectionFor, svgAt, type Projection, type Vec3 as PlanePoint } from '../topdown.js';
 import type { ConkerTriangle, Vec3 } from './collision.js';
 import type { CashRecord, ConkerLevelData, ContextPad, SpawnPoint } from './level-reader.js';
@@ -152,7 +152,7 @@ function floorLayers(p: Projection, fills: readonly Fill[]): FloorplanLayer[] {
 const propFills = (water: readonly WaterSurface[], kind: 'water' | 'later-water'): Fill[] => water.flatMap((w): Fill[] => (w.source === 'prop' ? [{ kind, outline: w.outline }] : []));
 
 /** A level drawn from above: its surfaces, and the water props' surfaces, those turned on later apart. */
-export function levelToDrawing(p: Projection, surfaces: readonly ConkerSurface[], water: readonly WaterSurface[], later: readonly WaterSurface[] = []): FloorplanDrawing {
+export function levelToDrawing(p: Projection, surfaces: readonly ConkerSurface[], water: readonly WaterSurface[], later: readonly WaterSurface[] = []): FloorplanDrawingOutput {
     const walls = surfaces.filter(s => s.kind === 'wall').map(s => outlinePath(p, s.corners));
     const fills = [...surfaces.flatMap(fillOf), ...propFills(water, 'water'), ...propFills(later, 'later-water')];
     return {
@@ -273,7 +273,7 @@ const contextLandmarks = (pads: readonly ContextPad[]): MapLandmark[] =>
     }));
 
 /** A level's floorplan and its location, one layer for the whole level. */
-export function levelToLocation(place: { id: string; name: string; level: number }, level: ConkerLevelData): { drawing: FloorplanDrawing; location: ConkerLocation } {
+export function levelToLocation(place: { id: string; name: string; level: number }, level: ConkerLevelData): { drawing: FloorplanDrawingOutput; location: ConkerLocation } {
     const later = level.laterWater.flatMap(w => w.surfaces);
     const shown = levelSurfaces(level.triangles, level.water, level.objects, later).filter(s => s.kind !== 'ceiling');
     if (!shown.some(s => s.kind !== 'wall')) throw new Error(`${place.id}: no floor to draw`);

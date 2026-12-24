@@ -1,4 +1,4 @@
-import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import type { FloorplanDrawingOutput, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { CONSTANTS as C } from './addresses.js';
 import { courseGadgets, type Course, type DashPad, type TrackSample } from './course.js';
 import { affineOf, lighten, padWithCalibration, projectionFor, svgAt, type Projection, type Vec3 } from '../topdown.js';
@@ -228,7 +228,7 @@ function startLine(p: Projection, first: TrackSample): string {
 }
 
 /** The course drawn from above. */
-export function courseToDrawing(course: Course, samples: readonly TrackSample[], p: Projection): FloorplanDrawing {
+export function courseToDrawing(course: Course, samples: readonly TrackSample[], p: Projection): FloorplanDrawingOutput {
     const [first] = samples;
     const dirt = terrainPaths(p, samples, seg =>
         lateralBands(course.points[seg]?.dirt ?? C.DIRT_NONE, {
@@ -325,7 +325,7 @@ export function courseToLocation(
     course: Course,
     samples: readonly TrackSample[],
     opts: { id: string; name: string; act?: string },
-): { drawing: FloorplanDrawing; location: FzxLocation } {
+): { drawing: FloorplanDrawingOutput; location: FzxLocation } {
     if (samples.length < 2) throw new Error(`${opts.id}: no track to draw`);
     const p = projectionFor(samples.flatMap(s => [s.left, s.right]));
     const location: FzxLocation = {

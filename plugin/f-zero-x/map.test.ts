@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { AssetOutputSchema, floorplanToSvg, LocationMetaSchema } from '@gameslate/sdk';
+import { AssetOutputSchema, FloorplanDrawingSchema, floorplanToSvg, LocationMetaSchema } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
 import { fzxExtractor, HUD_ICON_ASSET } from './assets.js';
@@ -238,7 +238,7 @@ describe('F-Zero X course maps', () => {
     it('is a valid floorplan and location', () => {
         expect(AssetOutputSchema.safeParse({ kind: 'floorplan', id: 'octagon', drawing }).success).toBe(true);
         expect(LocationMetaSchema.safeParse(location).success).toBe(true);
-        expect(floorplanToSvg(drawing)).toContain('<svg');
+        expect(floorplanToSvg(FloorplanDrawingSchema.parse(drawing))).toContain('<svg');
     });
 
     it('maps world x/z onto the drawing so the whole track fits', () => {

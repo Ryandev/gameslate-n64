@@ -1,15 +1,18 @@
-import type { Condition, FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark, ObjectiveMeta } from '@gameslate/sdk';
+import type { Condition, FloorplanDrawingOutput, FloorplanLayer, LocalManifest, MapLandmark, ObjectiveMeta } from '@gameslate/sdk';
 import type { GeSetupPin } from './setup.js';
 import type { StanTile, Vec3 } from './stan.js';
 import { affineOf, lighten, padWithCalibration, projectionFor, svgAt as at, type Projection } from '../topdown.js';
 import { extent } from '@gameslate/sdk';
+import { fanOf, heightsOf, looseSides, outlineLayers } from '../shaded-ground.js';
+import { shownOnFloors, type Shown } from './surface.js';
 
 /*
  * A stage's map: its stand tiles from above, world x right and z down, as Bond's position reads.
  * Rooms stacked over each other (a bunker's upper floor, a ship's decks) go on separate floors,
  * one layer each: the reader reports the room under Bond (prop->stan->room) as `roomId`, and
- * each layer lists its rooms, so the layer follows him. A floor's own tiles are shaded by height
- * over the other floors, drawn faintly.
+ * each layer lists its rooms, so the layer follows him. The app shades the ground by its height
+ * relative to him (surface.ts); one that can't shows a floor's own tiles over the other floors',
+ * drawn faintly.
  */
 
 const HYSTERESIS_MS = 500;
@@ -27,6 +30,15 @@ const HEADING_OFFSET_DEG = 180;
 const FLOOR_CLEARANCE = 200;
 /* the grid rooms are compared on, in world units */
 const CELL = 150;
+/*
+ * Bond's height is read at his eyes: his prop's pos.y is the stand tile's height and the player's
+ * eyeheight (bondview2.c), about this much. The two Dam samples of map.test.ts, read live, stood
+ * 167 and 164 over their tile.
+ */
+const EYES_OVER_GROUND = 165;
+/* where the shading stops changing (world units, about centimetres): a flight of stairs, about
+ * 3 m, is then half the way from the mid grey to the lightest */
+const HEIGHTS_REACH = 2000;
 const HEIGHT_BANDS = 4;
 const BAND_LIGHTEN = 0.16;
 
@@ -53,19 +65,6 @@ interface RoomExtent {
     cells: Map<string, [number, number]>;
 }
 
-/* a tile as the fan of triangles its points make (stanGetPositionYValue walks it this way) */
-function triangles(tile: StanTile): Array<[Vec3, Vec3, Vec3]> {
-    const [first, ...rest] = tile.points;
-    if (!first) return [];
-    const out: Array<[Vec3, Vec3, Vec3]> = [];
-    for (let i = 0; i + 1 < rest.length; i++) {
-        const b = rest[i];
-        const c = rest[i + 1];
-        if (b && c) out.push([first, b, c]);
-    }
-    return out;
-}
-
 function insideTriangle(x: number, z: number, [a, b, c]: [Vec3, Vec3, Vec3]): boolean {
     const side = (p: Vec3, q: Vec3) => (x - q[0]) * (p[2] - q[2]) - (p[0] - q[0]) * (z - q[2]);
     const d1 = side(a, b);
@@ -82,7 +81,7 @@ function roomExtent(room: number, tiles: StanTile[]): RoomExtent {
         const had = cells.get(key);
         cells.set(key, had ? [Math.min(had[0], low), Math.max(had[1], high)] : [low, high]);
     };
-    for (const tri of tiles.flatMap(triangles)) {
+    for (const tri of tiles.flatMap(t => fanOf(t.points))) {
         const ys = tri.map(p => p[1]);
         /* spread-ok: a triangle's three corners */
         const [low, high] = [Math.min(...ys), Math.max(...ys)];
@@ -139,8 +138,11 @@ function floorBands(p: Projection, tiles: readonly StanTile[]): FloorplanLayer[]
     return layers;
 }
 
-/** One floor drawn over the stage's other floors. */
-export function floorDrawing(p: Projection, floors: readonly Floor[], index: number): FloorplanDrawing {
+const pointsOf = (tiles: readonly StanTile[]) => tiles.map(t => t.points);
+const asGround = (layer: FloorplanLayer): FloorplanLayer => ({ ...layer, ground: true });
+
+/** One floor of the map: `shown` is what it shows of the stage, shaded by height. */
+export function floorDrawing(p: Projection, floors: readonly Floor[], index: number, shown: Shown): FloorplanDrawingOutput {
     const others = floors.filter((_, i) => i !== index).flatMap(f => f.tiles);
     const floor = floors[index];
     if (!floor) throw new Error(`no floor ${index}`);
@@ -149,9 +151,12 @@ export function floorDrawing(p: Projection, floors: readonly Floor[], index: num
         height: p.height,
         background: COLOURS.background,
         layers: [
-            ...(others.length > 0 ? [{ fill: COLOURS.otherFloors, fillRule: 'nonzero' as const, paths: [others.map(t => tilePath(p, t)).join('')] }] : []),
-            ...floorBands(p, floor.tiles),
+            ...outlineLayers(p, pointsOf(shown.ground), pointsOf(shown.above)),
+            ...(others.length > 0 ? [asGround({ fill: COLOURS.otherFloors, fillRule: 'nonzero', paths: [others.map(t => tilePath(p, t)).join('')] })] : []),
+            ...floorBands(p, floor.tiles).map(asGround),
         ],
+        /* a side no other tile shares is where Bond can't walk on: a wall, or a drop */
+        heights: heightsOf(p, { ground: pointsOf(shown.ground), walls: looseSides(pointsOf(shown.ground)), lift: EYES_OVER_GROUND, reach: HEIGHTS_REACH }),
     };
 }
 
@@ -207,7 +212,7 @@ export function stageToLocation(
     opts: { id: string; name: string; act?: string; objectives?: ObjectiveMeta[] },
     tiles: readonly StanTile[],
     setupPins: readonly GeSetupPin[] = [],
-): { drawings: Array<{ id: string; drawing: FloorplanDrawing }>; location: GeLocation } {
+): { drawings: Array<{ id: string; drawing: FloorplanDrawingOutput }>; location: GeLocation } {
     if (tiles.length === 0) throw new Error(`${opts.id}: no stand tiles`);
     const floors = floorsOf(tiles);
     const yRanges = floors.map(floor => yRangeOf(floor.tiles));
@@ -216,9 +221,10 @@ export function stageToLocation(
         pinsByFloor[pinFloorIndex(pin, floors, yRanges)]?.push(toLandmark(pin));
     }
     const p = projectionFor(tiles.flatMap(t => t.points));
+    const shown = shownOnFloors(floors);
     const layerId = (i: number) => (floors.length === 1 ? opts.id : `${opts.id}-floor-${i + 1}`);
     return {
-        drawings: floors.map((_, i) => ({ id: layerId(i), drawing: floorDrawing(p, floors, i) })),
+        drawings: shown.map((s, i) => ({ id: layerId(i), drawing: floorDrawing(p, floors, i, s) })),
         location: {
             name: opts.name,
             ...(opts.act ? { act: opts.act } : {}),

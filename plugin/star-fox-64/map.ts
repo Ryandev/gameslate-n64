@@ -1,4 +1,4 @@
-import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import type { FloorplanDrawingOutput, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import type { ObjectInit, Vec3 } from './level.js';
 import { extent } from '@gameslate/sdk';
 import { PIN_CATEGORIES, type Sf64PinCategory } from './pin-categories.js';
@@ -189,7 +189,7 @@ function corridorLayers(p: Projection, box: Box, height: number): FloorplanLayer
 }
 
 /** One mode's drawing, `height` tall (a location's layers share its viewBox). */
-export function layoutDrawing(layout: ModeLayout, p: Projection, height: number, box: Box = boxOf(layout)): FloorplanDrawing {
+export function layoutDrawing(layout: ModeLayout, p: Projection, height: number, box: Box = boxOf(layout)): FloorplanDrawingOutput {
     return {
         width: VIEW_WIDTH,
         height,
@@ -241,7 +241,7 @@ const MODE_IDS = ['rails', 'all-range', 'warp'] as const;
 export function levelToLocation(
     opts: { id: string; name: string },
     layouts: readonly ModeLayout[],
-): { drawings: Array<{ id: string; drawing: FloorplanDrawing }>; location: Sf64Location } {
+): { drawings: Array<{ id: string; drawing: FloorplanDrawingOutput }>; location: Sf64Location } {
     if (layouts.length === 0) throw new Error(`${opts.id}: nothing to draw`);
     const rawParts = layouts.map(layout => {
         const box = boxOf(layout);

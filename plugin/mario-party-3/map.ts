@@ -1,4 +1,4 @@
-import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import type { FloorplanDrawingOutput, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import type { MasuBoard, MasuSpace } from './masu.js';
 import { affineOf, padWithCalibration, projectionFor, svgAt, type Projection, type Vec3 } from '../topdown.js';
 
@@ -235,7 +235,7 @@ function directionTicks(p: Projection, board: MasuBoard, edges: ReadonlyArray<[n
 }
 
 /** Builds a board's vector floorplan drawing. */
-export function boardToDrawing(board: MasuBoard, p: Projection): FloorplanDrawing {
+export function boardToDrawing(board: MasuBoard, p: Projection): FloorplanDrawingOutput {
     const playable = playableIndices(board);
     const edges = boardEdges(board, playable);
     const edgePaths = edges.flatMap(([a, b]) => {
@@ -327,8 +327,8 @@ export function boardLandmarks(board: MasuBoard): MapLandmark[] {
     return pins;
 }
 
-/** Converts a parsed `MasuBoard` into its `FloorplanDrawing` and `LocalManifest` location. */
-export function boardToLocation(board: MasuBoard): { drawing: FloorplanDrawing; location: Mp3Location } {
+/** Converts a parsed `MasuBoard` into its `FloorplanDrawingOutput` and `LocalManifest` location. */
+export function boardToLocation(board: MasuBoard): { drawing: FloorplanDrawingOutput; location: Mp3Location } {
     const playable = playableIndices(board);
     const pts = [...playable].map(i => board.spaces[i]?.pos).filter((v): v is Vec3 => v !== undefined);
     if (pts.length < 2) throw new Error(`${board.spec.id}: too few playable spaces`);

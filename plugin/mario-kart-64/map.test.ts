@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { AssetOutputSchema, floorplanToSvg, LocationMetaSchema } from '@gameslate/sdk';
+import { AssetOutputSchema, FloorplanDrawingSchema, floorplanToSvg, LocationMetaSchema } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { HUD_ICON_ASSET, mk64Extractor } from './assets.js';
 import { validOutput } from '../valid-output.js';
@@ -69,7 +69,7 @@ describe('course maps', () => {
     it('is a valid floorplan and location', () => {
         expect(AssetOutputSchema.safeParse({ kind: 'floorplan', id: 'square', drawing }).success).toBe(true);
         expect(LocationMetaSchema.safeParse(location).success).toBe(true);
-        expect(floorplanToSvg(drawing)).toContain('<svg');
+        expect(floorplanToSvg(FloorplanDrawingSchema.parse(drawing))).toContain('<svg');
     });
 
     it('maps world x/z onto the drawing the way it draws them', () => {

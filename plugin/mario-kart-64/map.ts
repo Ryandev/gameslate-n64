@@ -1,4 +1,4 @@
-import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import type { FloorplanDrawingOutput, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { normalY, type CourseShape, type Triangle, type Vec3 } from './course.js';
 import { affineOf, lighten, padWithCalibration, projectionFor, svgAt as at, type Projection } from '../topdown.js';
 import { extent } from '@gameslate/sdk';
@@ -102,7 +102,7 @@ function startLine(p: Projection, path: readonly Vec3[]): string | null {
 }
 
 /** The course drawn from above. */
-export function courseToDrawing(shape: CourseShape, p: Projection): FloorplanDrawing {
+export function courseToDrawing(shape: CourseShape, p: Projection): FloorplanDrawingOutput {
     /* a floor faces up; one facing down is a ceiling or an overhang's underside, left out */
     const floors = shape.triangles.filter(t => normalY(t.points) >= FLOOR_NORMAL_Y);
     const walls = shape.triangles.filter(t => Math.abs(normalY(t.points)) < FLOOR_NORMAL_Y);
@@ -155,7 +155,7 @@ export function courseLandmarks(shape: CourseShape): MapLandmark[] {
 export function courseToLocation(
     shape: CourseShape,
     opts: { id: string; name: string; act?: string },
-): { drawing: FloorplanDrawing; location: Mk64Location } {
+): { drawing: FloorplanDrawingOutput; location: Mk64Location } {
     if (shape.triangles.length === 0) throw new Error(`${opts.id}: no collision triangles`);
     const p = projectionFor(shape.triangles.flatMap(t => t.points));
     const location: Mk64Location = {

@@ -1,4 +1,4 @@
-import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import type { FloorplanDrawingOutput, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { COLLISION_STEP, type GridCell, type Hm64Grid } from './grid.js';
 
 /*
@@ -166,7 +166,7 @@ function wallPaths(grid: Hm64Grid, f: Fit): string[] {
     return paths;
 }
 
-function drawingOf(grid: Hm64Grid, f: Fit): FloorplanDrawing {
+function drawingOf(grid: Hm64Grid, f: Fit): FloorplanDrawingOutput {
     const groundBase = baselineHeight(grid);
     const bands: ReadonlyArray<[Band, string]> = [
         ['barrier', COLOURS.barrier],
@@ -213,7 +213,7 @@ function padded(f: Fit, pins: MapLandmark[]): MapLandmark[] {
 export function gridToLocation(
     opts: { id: string; name: string },
     grid: Hm64Grid,
-): { drawing: FloorplanDrawing; location: Hm64Location } {
+): { drawing: FloorplanDrawingOutput; location: Hm64Location } {
     const fit = fitGrid(grid);
     const pins: MapLandmark[] = grid.pins.map(p => ({
         id: p.id,

@@ -16,6 +16,7 @@ to these games is here.
 | `missions.md` | What these games' missions say |
 | `design.md` | How these games' entries read under the app's design rules |
 | `hacked.md` | How a hacked game's values are shown |
+| `heights.md` | Which maps are shaded by height, and what each floor shows |
 | `banjo-kazooie.md` | Banjo-Kazooie's Ref manual |
 | `super-mario-64.md` | Super Mario 64's Ref manual |
 | `paper-mario-64.md` | Paper Mario's Ref manual |

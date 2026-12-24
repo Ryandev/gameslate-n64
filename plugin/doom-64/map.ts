@@ -1,4 +1,4 @@
-import type { FloorplanDrawing, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import type { FloorplanDrawingOutput, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
 import { itemAt, lineActions, ML_TWOSIDED, type Level, type Line, type Sector, type Vertex } from './level.js';
 import { MS_SECRET } from './addresses.js';
 import { keyPin, pickupPin, secretPins } from './pins.js';
@@ -174,7 +174,7 @@ function floorLayers(level: Level, p: Projection): FloorplanLayer[] {
 }
 
 /** The level drawn from above. */
-export function levelToDrawing(level: Level, p: Projection): FloorplanDrawing {
+export function levelToDrawing(level: Level, p: Projection): FloorplanDrawingOutput {
     return {
         width: p.width,
         height: p.height,
@@ -230,7 +230,7 @@ function padWithCalibration(p: Projection, pins: MapLandmark[]): MapLandmark[] {
 }
 
 /** A level's floorplan and its location (one layer). */
-export function levelToLocation(level: Level, opts: { id: string; name: string }): { drawing: FloorplanDrawing; location: D64Location } {
+export function levelToLocation(level: Level, opts: { id: string; name: string }): { drawing: FloorplanDrawingOutput; location: D64Location } {
     if (level.vertices.length === 0) throw new Error(`${level.name}: no vertices`);
     const p = projectionFor(level.vertices);
     /* drawn first: the drawing checks each leaf's sector, which the pins then rely on */
