@@ -19,7 +19,8 @@ mid grey, higher lighter, lower darker), built on the player's PC from their own
   each other, the one nearer the player's height shows (the core's MAP-68), so nothing hides them.
 - **HEIGHTS-07** Water, lava and what else hurts to stand on keep their colours, and cover the
   ground under them up to the waterline, however small the pool or large the ground. Ground level
-  with the water, or over it, shows. What hurts shows over water. A cave under a lake is covered
+  with the water, or over it, shows. What hurts shows over water, and over
+  ground level with it. A cave under a lake is covered
   too, as on the flat map.
 - **HEIGHTS-08** A wall is a line, drawn where it stands at the player's height; a slope too steep
   to stand on is ground, seen from above, and an overhang is neither.

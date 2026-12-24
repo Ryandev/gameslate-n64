@@ -185,7 +185,7 @@ export function levelToDrawing(p: Projection, surfaces: readonly ConkerSurface[]
             covers: [
                 { fill: COLOURS.water, surfaces: of('water') },
                 { fill: COLOURS.laterWater, surfaces: of('later-water') },
-                { fill: COLOURS.hazard, surfaces: of('hazard') },
+                { fill: COLOURS.hazard, surfaces: of('hazard'), hidesLevel: true },
             ],
             reach: HEIGHTS_REACH,
         },

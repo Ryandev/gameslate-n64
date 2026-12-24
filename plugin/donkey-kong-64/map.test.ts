@@ -969,7 +969,7 @@ describe('the Donkey Kong 64 map (map.ts)', () => {
 
     it('HEIGHTS-06, HEIGHTS-07, HEIGHTS-08: shades the floors by their own heights, none under water or a hazard, with the walls where they stand', () => {
         const wall: Surface = { kind: 'wall', corners: [[0, 20, 0], [100, 20, 0], [0, 90, 0]] };
-        const surfaces = [flat('floor', 300), flat('water', 200), flat('floor', 100), flat('hazard', 60, 200), flat('floor', 50, 200), flat('floor', -50, 400), wall];
+        const surfaces = [flat('floor', 300), flat('water', 200), flat('floor', 100), flat('hazard', 60, 200), flat('floor', 50, 200), flat('floor', 60, 200), flat('floor', -50, 400), wall];
         const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces, objects: [{ kind: 'floor', corners: flat('floor', 250).corners }], exits: [], exitLabels: new Map(), collectibles: [] });
         expect(shadedHeights(d)).toEqual({ ground: [-50, 250, 300], walls: [[20, 90]], reach: 600 });
         expect(d.layers.slice(0, 2).map(l => [l.fill, l.paths.length, l.ground])).toEqual([

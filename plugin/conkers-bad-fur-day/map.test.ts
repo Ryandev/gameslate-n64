@@ -540,7 +540,7 @@ describe("a Conker level's map (map.ts)", () => {
 
     it('HEIGHTS-06, HEIGHTS-07, HEIGHTS-08: shades the floors by their own heights, none under water or a hazard, with the walls where they stand', () => {
         const outline = (y: number, at: number): WaterSurface => ({ source: 'prop', outline: flat(y, at).corners });
-        const triangles = [flat(300), flat(100), flat(60, 200, 0x0e), flat(50, 200), flat(-50, 400), flat(-80, 600), tri([[0, 20, 0], [100, 20, 0], [0, 90, 0]])];
+        const triangles = [flat(300), flat(100), flat(60, 200, 0x0e), flat(50, 200), flat(60, 200), flat(-50, 400), flat(-80, 600), tri([[0, 20, 0], [100, 20, 0], [0, 90, 0]])];
         const now = level(triangles, [], [outline(200, 0)], [flat(250)]);
         const { drawing: d } = levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, { ...now, laterWater: [{ task: 1, pin: [0, 0, 0], surfaces: [outline(-70, 600)] }] });
         expect(shadedHeights(d)).toEqual({ ground: [-50, 250, 300], walls: [[20, 90]], reach: 2000 });

@@ -19,6 +19,8 @@ const FLUSH = 0.001;
 export interface Cover {
     fill: string;
     surfaces: readonly Polygon[];
+    /** hides ground level with it too, as lava laid on a floor does; water leaves a dock level with it dry */
+    hidesLevel?: boolean;
 }
 
 export interface ShadedMap {
@@ -76,6 +78,10 @@ function wallLines(walls: readonly Polygon[]): WallLine[] {
 }
 
 type Triangle = readonly [Vec3, Vec3, Vec3];
+interface CoverTriangle {
+    cover: Triangle;
+    hidesLevel: boolean;
+}
 
 /* How high over a triangle's plane a corner is, 0 when level with it; the triangle isn't upright. */
 function heightOver([a, b, c]: Triangle): (v: Vec3) => number {
@@ -118,7 +124,7 @@ function cut(polygon: Polygon, side: (v: Vec3) => number): [Polygon, Polygon] {
 }
 
 /* What is left of a piece of ground beside a covering triangle, and over it. */
-function besides(polygon: Polygon, cover: Triangle): Polygon[] {
+function besides(polygon: Polygon, { cover, hidesLevel }: CoverTriangle): Polygon[] {
     const way = Math.sign(areaOf(cover));
     const left: Polygon[] = [];
     let under = polygon;
@@ -128,7 +134,8 @@ function besides(polygon: Polygon, cover: Triangle): Polygon[] {
         left.push(outside);
         under = inside;
     });
-    const [over, covered] = cut(under, heightOver(cover));
+    const height = heightOver(cover);
+    const [over, covered] = cut(under, hidesLevel ? v => height(v) - FLUSH : height);
     /* a piece the cover only touches stays whole */
     return covered.length < 3 ? [polygon] : [...left, over].filter(part => part.length >= 3);
 }
@@ -142,9 +149,8 @@ const boxOf = (polygon: Polygon) => {
 /* The ground nothing covers: cut along the waterline, and where the water ends over lower ground. */
 function uncovered(p: Projection, ground: readonly Polygon[], covers: readonly Cover[]): Polygon[] {
     const triangles = covers
-        .flatMap(c => c.surfaces)
-        .flatMap(fanOf)
-        .filter(t => areaOf(t) !== 0);
+        .flatMap(c => c.surfaces.flatMap(fanOf).map((cover): CoverTriangle => ({ cover, hidesLevel: c.hidesLevel ?? false })))
+        .filter(t => areaOf(t.cover) !== 0);
     if (triangles.length === 0) return [...ground];
     const size = Math.max(p.width, p.height) / p.scale / CELLS;
     const cellsOf = (polygon: Polygon): string[] => {
@@ -154,9 +160,9 @@ function uncovered(p: Projection, ground: readonly Polygon[], covers: readonly C
             for (let j = Math.floor((z0 - p.minZ) / size); j <= Math.floor((z1 - p.minZ) / size); j++) out.push(`${i},${j}`);
         return out;
     };
-    const cells = new Map<string, Triangle[]>();
+    const cells = new Map<string, CoverTriangle[]>();
     for (const t of triangles)
-        for (const cell of cellsOf(t)) {
+        for (const cell of cellsOf(t.cover)) {
             const had = cells.get(cell);
             if (had) had.push(t);
             else cells.set(cell, [t]);
@@ -166,7 +172,7 @@ function uncovered(p: Projection, ground: readonly Polygon[], covers: readonly C
         const near = new Set(cellsOf(polygon).flatMap(cell => cells.get(cell) ?? []));
         let pieces: Polygon[] = [polygon];
         for (const cover of near) {
-            const c = boxOf(cover);
+            const c = boxOf(cover.cover);
             pieces = pieces.flatMap(piece => {
                 const b = boxOf(piece);
                 if (b.x0 >= c.x1 || b.x1 <= c.x0 || b.z0 >= c.z1 || b.z1 <= c.z0) return [piece];
