@@ -76,12 +76,20 @@ export interface BkTriangle {
     flags: number;
 }
 
+/**
+ * The surface a triangle is, if any. A two-sided wall is wound to lean back, never over: the game
+ * turns its normal to whoever touches it, and from above it is seen (HEIGHTS-08).
+ */
+export function surfaceOf([a, b, c]: BkSurface['corners'], flags: number): BkSurface[] {
+    const kind = surfaceKind([a, b, c], flags);
+    if (!kind) return [];
+    const up = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+    return [{ kind, corners: kind === 'wall' && (flags & TWO_SIDED) !== 0 && up < 0 ? [a, c, b] : [a, b, c] }];
+}
+
 /** Every surface Banjo can touch in a model, or null when the model has no collision list. */
 export function readModelCollision(bytes: Uint8Array): BkSurface[] | null {
-    return readModelTriangles(bytes)?.flatMap(({ corners, flags }) => {
-        const kind = surfaceKind(corners, flags);
-        return kind ? [{ kind, corners }] : [];
-    }) ?? null;
+    return readModelTriangles(bytes)?.flatMap(({ corners, flags }) => surfaceOf(corners, flags)) ?? null;
 }
 
 /** Every triangle Banjo can touch in a model, unplaced, or null when the model has no collision list. */

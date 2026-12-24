@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { decodeHeights, isValidAssetOutput, LocationMetaSchema, selectMapLayer, worldToMapPoint, type LocationMapConfig } from '@gameslate/sdk';
+import { isValidAssetOutput, LocationMetaSchema, selectMapLayer, worldToMapPoint, type LocationMapConfig } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { shadedHeights } from '../shaded-drawing.testing.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { geExtractor } from './assets.js';
 import { classifyChrs, type GeChr } from './chrs.js';
@@ -182,15 +183,20 @@ describe('floors', () => {
     });
 
     it("HEIGHTS-01: hands the ground over at the height of someone's eyes on it, a flight of stairs told apart", () => {
-        const heights = drawings[0]?.drawing.heights;
-        if (!heights) throw new Error('no heights');
-        const { triangles, walls } = decodeHeights(heights.data);
-        /* two tiles of four corners at height 0, two triangles each */
-        expect([...triangles].filter((_, i) => i % 3 === 2)).toEqual(Array.from({ length: 12 }, () => 165));
-        /* HEIGHTS-04: the sides of the two, but for the one they share */
-        expect(walls.length / 6).toBe(6);
-        expect(heights.reach).toBeGreaterThan(1000);
-        expect(heights.reach).toBeLessThan(4000);
+        const [low, high] = drawings.map(d => shadedHeights(d.drawing));
+        /* HEIGHTS-04: the sides of the floor's two tiles, but for the one they share */
+        expect(low).toEqual({ ground: [165], walls: Array.from({ length: 6 }, () => [165, 165]), reach: 2000 });
+        /* HEIGHTS-02: the upper floor's own tile, and the ground below it that shows round it */
+        expect(high?.ground).toEqual([165, 565]);
+        expect(high?.walls).toEqual([...Array.from({ length: 6 }, () => [165, 165]), ...Array.from({ length: 4 }, () => [565, 565])]);
+        /* stairs, 0 to 300 */
+        const stairs: StanTile = { room: 1, points: [[1000, 0, 0], [1000, 0, 300], [1600, 300, 300], [1600, 300, 0]] };
+        const built = stageToLocation({ id: 'dam', name: 'Dam' }, [square(1, 0, 0, 0), stairs, square(1, 1600, 0, 300)]).drawings[0];
+        if (!built) throw new Error('no drawing');
+        const climb = shadedHeights(built.drawing);
+        expect(climb.ground).toEqual([165, 465]);
+        /* the first tile's four sides and the stairs' foot, the stairs' two sides, the ledge's other three */
+        expect(climb.walls.map(w => w.join()).sort()).toEqual([...Array.from({ length: 5 }, () => '165,165'), '165,465', '165,465', '465,465', '465,465', '465,465']);
     });
 
     it("follows Bond's room to its floor, wherever his height", () => {

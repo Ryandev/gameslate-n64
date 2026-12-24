@@ -13,4 +13,15 @@ mid grey, higher lighter, lower darker), built on the player's PC from their own
 - **HEIGHTS-04** Where Bond can't walk on, a wall or a drop, the shaded map draws a line at his
   height, and none between two tiles that meet.
 - **HEIGHTS-05** A device that can't shade draws the flat map of before: the floor's own rooms in
-  four shades over the other floors, dimmed.
+  four shades over the other floors, dimmed, with a thin edge round its ground.
+- **HEIGHTS-06** On Banjo-Kazooie's, Donkey Kong 64's and Conker's Bad Fur Day's maps, each drawn
+  whole as one layer, the ground the player stands on is the mid grey; where two grounds lie over
+  each other, the one nearer the player's height shows (the core's MAP-68), so nothing hides them.
+- **HEIGHTS-07** Water, lava and what else hurts to stand on keep their colours, and cover the
+  ground under them up to the waterline, however small the pool or large the ground. Ground level
+  with the water, or over it, shows. What hurts shows over water. A cave under a lake is covered
+  too, as on the flat map.
+- **HEIGHTS-08** A wall is a line, drawn where it stands at the player's height; a slope too steep
+  to stand on is ground, seen from above, and an overhang is neither.
+- **HEIGHTS-09** A device that can't shade draws those maps as before, with a thin edge round their
+  ground.

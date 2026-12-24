@@ -1,12 +1,13 @@
 /*! Derived from sholdee/conker-decomp (MIT, Copyright (c) 2026 sholdee); see THIRD_PARTY_NOTICES.md */
 import type { FloorplanDrawingOutput, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import { shadedDrawing } from '../shaded-surfaces.js';
 import { affineOf, padWithCalibration, projectionFor, svgAt, type Projection, type Vec3 as PlanePoint } from '../topdown.js';
 import type { ConkerTriangle, Vec3 } from './collision.js';
 import type { CashRecord, ConkerLevelData, ContextPad, SpawnPoint } from './level-reader.js';
 import { CASH_TASKS, cashTakenBy } from './cash.js';
 import { CHAPTERS, sceneListed, taskDone, type ConkerChapter } from './chapters.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
-import { facesDown, waterHeightAt } from './under-water.js';
+import { facesDown, heightAt, waterHeightAt } from './under-water.js';
 import type { LaterWater } from './later-water.js';
 import type { WaterSurface } from './water.js';
 
@@ -36,6 +37,8 @@ import type { WaterSurface } from './water.js';
  * floor isn't water already, with a pin per task that reads done once the task is.
  *
  * A level is one place with no rooms the game tells apart, so it is one layer.
+ * The app shades the floors by height round the player (shaded-surfaces.ts); these bands are for a
+ * device that can't.
  *
  * Heading: actor_moveHorizontal moves Conker along actor_splitVelocity of his angle, which for a
  * binary angle θ (65536 to the turn) is (cos θ, −sin θ) in x/z (actormotion.c); Actor.langle, the
@@ -47,6 +50,8 @@ const HYSTERESIS_MS = 300;
 const HEADING_OFFSET_DEG = 90;
 const HEADING_SIGN = -1;
 const WALL_WIDTH = 1;
+/* where the shading stops changing (world units), chosen by eye in the app over seven of its places */
+const HEIGHTS_REACH = 2000;
 /* a downward face steeper than this (unit normal y) is drawn as a wall, the rest are ceilings */
 const WALL_LOWEST_NORMAL_Y = -0.5;
 const SURFACE_TYPE_MASK = 0x1f;
@@ -151,19 +156,40 @@ function floorLayers(p: Projection, fills: readonly Fill[]): FloorplanLayer[] {
 
 const propFills = (water: readonly WaterSurface[], kind: 'water' | 'later-water'): Fill[] => water.flatMap((w): Fill[] => (w.source === 'prop' ? [{ kind, outline: w.outline }] : []));
 
+/* Whether a water prop's surface lies over a floor's middle: the shading then cuts the floor along it. */
+const underProp = (corners: ConkerTriangle['corners'], props: readonly Fill[]) => {
+    const [x, y, z] = middle(corners);
+    return props.some(w => (heightAt(w.outline, x, z) ?? -Infinity) >= y);
+};
+
 /** A level drawn from above: its surfaces, and the water props' surfaces, those turned on later apart. */
 export function levelToDrawing(p: Projection, surfaces: readonly ConkerSurface[], water: readonly WaterSurface[], later: readonly WaterSurface[] = []): FloorplanDrawingOutput {
     const walls = surfaces.filter(s => s.kind === 'wall').map(s => outlinePath(p, s.corners));
-    const fills = [...surfaces.flatMap(fillOf), ...propFills(water, 'water'), ...propFills(later, 'later-water')];
-    return {
-        width: p.width,
-        height: p.height,
-        background: COLOURS.background,
-        layers: [
-            ...floorLayers(p, fills),
-            ...(walls.length > 0 ? [{ stroke: COLOURS.walls, strokeWidth: WALL_WIDTH, strokeOpacity: 0.5, lineCap: 'round' as const, paths: walls }] : []),
-        ],
-    };
+    const props = [...propFills(water, 'water'), ...propFills(later, 'later-water')];
+    const floors = surfaces.flatMap(fillOf);
+    const fills = [...floors, ...props];
+    /* a floor is one kind whole on the flat map; for the shading, a prop's surface says where on it the water ends */
+    const isWater = (f: Fill) => f.kind === 'water' || f.kind === 'later-water';
+    const shaded = [...floors.map((f): Fill => (isWater(f) && underProp(f.outline, props) ? { ...f, kind: 'floor' } : f)), ...props];
+    const of = (kind: Fill['kind']) => shaded.filter(f => f.kind === kind).map(f => f.outline.map(plain));
+    return shadedDrawing(
+        p,
+        {
+            background: COLOURS.background,
+            ground: floorLayers(p, fills),
+            walls: walls.length > 0 ? [{ stroke: COLOURS.walls, strokeWidth: WALL_WIDTH, strokeOpacity: 0.5, lineCap: 'round', paths: walls }] : [],
+        },
+        {
+            ground: of('floor'),
+            walls: surfaces.filter(s => s.kind === 'wall').map(s => s.corners.map(plain)),
+            covers: [
+                { fill: COLOURS.water, surfaces: of('water') },
+                { fill: COLOURS.laterWater, surfaces: of('later-water') },
+                { fill: COLOURS.hazard, surfaces: of('hazard') },
+            ],
+            reach: HEIGHTS_REACH,
+        },
+    );
 }
 
 /* A pin per spawn point, where player_getSpawnPoint puts Conker as he arrives in the level. */

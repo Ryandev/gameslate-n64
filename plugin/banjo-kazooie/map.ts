@@ -1,5 +1,6 @@
 /*! Derived from banjo.decomp/banjo-kazooie (CC0 1.0, its contributors); see THIRD_PARTY_NOTICES.md */
 import type { FloorplanDrawingOutput, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import { shadedDrawing } from '../shaded-surfaces.js';
 import { affineOf, padWithCalibration, projectionFor, svgAt, type Projection, type Vec3 as PlanePoint } from '../topdown.js';
 import type { BkSurface, Vec3 } from './collision.js';
 import type { BkMap } from './map-reader.js';
@@ -11,6 +12,8 @@ import { warpLabel } from './warps.js';
  * (collision.ts), the map's models and its model props (props.ts) alike: floors and water shaded by height rank and drawn low to high, so a ledge sits
  * over the ground under it, and walls as lines. Ceilings are left out. A map is one place with
  * no rooms the game tells apart, so it is one layer.
+ * The app shades the floors by height round the player (shaded-surfaces.ts); these bands are for a
+ * device that can't.
  *
  * Heading: Banjo walks along (sin θ, cos θ) in x/z for a yaw of θ degrees: __baphysics_update_normal
  * (ba/physics.c) turns the target speed (0, 0, v) by func_80256D0C(0, θ, …) (ml.c), which gives
@@ -22,8 +25,10 @@ const HYSTERESIS_MS = 300;
 const HEADING_OFFSET_DEG = 180;
 const HEADING_SIGN = -1;
 const WALL_WIDTH = 1;
-/* the drawing schema's cap on layers, less the walls' */
-const MAX_FLOOR_LAYERS = 99;
+/* where the shading stops changing (world units), chosen by eye in the app over six of its places */
+const HEIGHTS_REACH = 2000;
+/* the drawing schema's cap on layers, less the walls' and the shading's own two (the water, the ground's edge) */
+const MAX_FLOOR_LAYERS = 97;
 
 const COLOURS = {
     background: '#121a14',
@@ -56,16 +61,17 @@ function floorLayers(p: Projection, floors: readonly BkSurface[]): FloorplanLaye
 
 /** A map drawn from above. */
 export function mapToDrawing(p: Projection, surfaces: readonly BkSurface[]): FloorplanDrawingOutput {
+    const of = (kind: BkSurface['kind']) => surfaces.filter(s => s.kind === kind).map(s => s.corners.map(plain));
     const walls = surfaces.filter(s => s.kind === 'wall').map(s => triPath(p, s.corners));
-    return {
-        width: p.width,
-        height: p.height,
-        background: COLOURS.background,
-        layers: [
-            ...floorLayers(p, surfaces.filter(s => s.kind === 'floor' || s.kind === 'water')),
-            ...(walls.length > 0 ? [{ stroke: COLOURS.walls, strokeWidth: WALL_WIDTH, strokeOpacity: 0.5, lineCap: 'round' as const, paths: walls }] : []),
-        ],
-    };
+    return shadedDrawing(
+        p,
+        {
+            background: COLOURS.background,
+            ground: floorLayers(p, surfaces.filter(s => s.kind === 'floor' || s.kind === 'water')),
+            walls: walls.length > 0 ? [{ stroke: COLOURS.walls, strokeWidth: WALL_WIDTH, strokeOpacity: 0.5, lineCap: 'round', paths: walls }] : [],
+        },
+        { ground: of('floor'), walls: of('wall'), covers: [{ fill: COLOURS.water, surfaces: of('water') }], reach: HEIGHTS_REACH },
+    );
 }
 
 /*

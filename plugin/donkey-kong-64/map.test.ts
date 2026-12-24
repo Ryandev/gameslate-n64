@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { AssetOutputSchema, LocationMetaSchema, selectMapLayer, worldToMapPoint, type AssetOutput, type MapLandmark } from '@gameslate/sdk';
+import { isValidAssetOutput, LocationMetaSchema, selectMapLayer, worldToMapPoint, type AssetOutput, type MapLandmark } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readRom } from '../rom.js';
+import { flatLayers, shadedHeights } from '../shaded-drawing.testing.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { assetReader, gunzipAsset, US_ASSETS, type AssetSegment } from './asset-table.js';
 import { DK64_US, dk64ExtractorIndexedBy, HUD_ICON_ASSET, MAPPED_MAPS } from './assets.js';
@@ -943,18 +944,18 @@ describe('the Donkey Kong 64 map (map.ts)', () => {
     });
 
     it('draws ground, then walls as lines over it', () => {
-        expect(drawing.layers.map(l => [l.fill, l.stroke, l.paths.length])).toEqual([
+        expect(flatLayers(drawing).map(l => [l.fill, l.stroke, l.paths.length])).toEqual([
             [GROUND_BANDS[0], undefined, 1],
             [GROUND_BANDS[2], undefined, 1],
             [undefined, '#e2e8f0', 1],
         ]);
-        expect(AssetOutputSchema.safeParse({ kind: 'floorplan', id: 'x', drawing }).success).toBe(true);
+        expect(isValidAssetOutput({ kind: 'floorplan', id: 'x', drawing })).toBe(true);
     });
 
     it('draws eight bands of height rank low to high, water then ground then hazards in each', () => {
         const surfaces = [flat('floor', 50), flat('hazard', 50), flat('water', 50), ...Array.from({ length: 13 }, (_, i) => flat(i % 2 ? 'water' : 'floor', 100 + i))];
         const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces, objects: [], exits: [], exitLabels: new Map(), collectibles: [] });
-        expect(d.layers.map(l => [l.fill, l.paths.length])).toEqual([
+        expect(flatLayers(d).map(l => [l.fill, l.paths.length])).toEqual([
             [WATER, 1],
             [GROUND_BANDS[0], 1],
             [GROUND_BANDS[0], 1],
@@ -966,11 +967,22 @@ describe('the Donkey Kong 64 map (map.ts)', () => {
         ]);
     });
 
+    it('HEIGHTS-06, HEIGHTS-07, HEIGHTS-08: shades the floors by their own heights, none under water or a hazard, with the walls where they stand', () => {
+        const wall: Surface = { kind: 'wall', corners: [[0, 20, 0], [100, 20, 0], [0, 90, 0]] };
+        const surfaces = [flat('floor', 300), flat('water', 200), flat('floor', 100), flat('hazard', 60, 200), flat('floor', 50, 200), flat('floor', -50, 400), wall];
+        const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces, objects: [{ kind: 'floor', corners: flat('floor', 250).corners }], exits: [], exitLabels: new Map(), collectibles: [] });
+        expect(shadedHeights(d)).toEqual({ ground: [-50, 250, 300], walls: [[20, 90]], reach: 600 });
+        expect(d.layers.slice(0, 2).map(l => [l.fill, l.paths.length, l.ground])).toEqual([
+            [WATER, 1, undefined],
+            [HAZARD, 1, undefined],
+        ]);
+    });
+
     it('stays within the drawing schema however the colours interleave', () => {
         const striped = Array.from({ length: 400 }, (_, i) => flat((['floor', 'water', 'hazard'] as const)[i % 3] ?? 'floor', i));
         const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces: [...striped, ...MAP.surfaces], objects: [], exits: [], exitLabels: new Map(), collectibles: [] });
-        expect(AssetOutputSchema.safeParse({ kind: 'floorplan', id: 'x', drawing: d }).success).toBe(true);
-        expect(d.layers).toHaveLength(25);
+        expect(isValidAssetOutput({ kind: 'floorplan', id: 'x', drawing: d })).toBe(true);
+        expect(flatLayers(d)).toHaveLength(25);
     });
 
     it('frames on the walls too, so a spawn point past every floor but inside a wall stays on the drawing', () => {
@@ -1002,7 +1014,7 @@ describe('the Donkey Kong 64 map (map.ts)', () => {
         /* a platform between the map's two floors in height, far off to the side */
         const platform = { kind: 'floor' as const, corners: flat('floor', 50, 3000).corners };
         const withObject = mapToLocation({ id: 'x', name: 'X' }, { surfaces: [flat('floor', 100, 0), flat('floor', 0, 0), ...walls], objects: [platform], exits: [], exitLabels: new Map(), collectibles: [] });
-        expect(withObject.drawing.layers.map(l => [l.fill ?? l.stroke, l.paths.length])).toEqual([
+        expect(flatLayers(withObject.drawing).map(l => [l.fill ?? l.stroke, l.paths.length])).toEqual([
             [GROUND_BANDS[0], 1],
             [GROUND_BANDS[1], 1],
             [GROUND_BANDS[2], 1],
@@ -1011,7 +1023,7 @@ describe('the Donkey Kong 64 map (map.ts)', () => {
         const only = withObject.location.map?.layers[0];
         if (!only) throw new Error('no layer');
         /* ranked between them: the middle band, drawn before the higher floor */
-        expect(withObject.drawing.layers[1]?.paths[0]).toMatch(/^M\d{3}/);
+        expect(flatLayers(withObject.drawing)[1]?.paths[0]).toMatch(/^M\d{3}/);
         const p = worldToMapPoint(only, { x: 3100, y: 50, z: 100, headingDeg: 0 });
         expect(p.u).toBeLessThanOrEqual(withObject.drawing.width);
         expect(p.u).toBeGreaterThan(withObject.drawing.width * 0.9);
@@ -1048,10 +1060,10 @@ describe('the Donkey Kong 64 extractor', () => {
         };
         tables.set(0x1a, (tables.get(0x1a) ?? []).map((e, i) => (i === 1 || i === 9 ? sizedAsMap0(i) : e)));
         const unnamed = extractor.buildAsset(`map-0${UNNAMED.toString(16)}`, [romFor(tables)]);
-        for (const o of unnamed) expect(AssetOutputSchema.safeParse(o).success).toBe(true);
+        for (const o of unnamed) expect(isValidAssetOutput(o)).toBe(true);
         expect(unnamed.map(o => o.id)).toEqual(['map-0c', 'map-0c']);
         const outputs = extractor.buildAsset('funkys-store', [rom]);
-        for (const o of outputs) expect(AssetOutputSchema.safeParse(o).success).toBe(true);
+        for (const o of outputs) expect(isValidAssetOutput(o)).toBe(true);
         expect(outputs.map(o => [o.kind, o.id])).toEqual([
             ['floorplan', 'funkys-store'],
             ['location', 'funkys-store'],

@@ -1,4 +1,5 @@
 import type { FloorplanDrawingOutput, FloorplanLayer, LocalManifest, MapLandmark } from '@gameslate/sdk';
+import { shadedDrawing } from '../shaded-surfaces.js';
 import { affineOf, padWithCalibration, projectionFor, svgAt, type Projection, type Vec3 as PlanePoint } from '../topdown.js';
 import type { FloorSurface, Surface, Vec3 } from './collision.js';
 import type { DkMapData } from './map-reader.js';
@@ -9,6 +10,8 @@ import type { DkMapData } from './map-reader.js';
  * shaded by height rank and drawn low to high, so a ledge or a platform sits over the ground
  * under it, and walls as lines. A map is one place with no rooms the
  * game tells apart, so it is one layer.
+ * The app shades the floors by height round the player (shaded-surfaces.ts); these bands are for a
+ * device that can't.
  *
  * Heading: a kong at yaw θ (a 12-bit angle, shown in degrees) moves along (sin θ, cos θ) in x/z:
  * actorApplyVelocity (src/global/69E60_actor_physics.c) adds speed × mathSinF(moveYaw) to x and
@@ -20,6 +23,8 @@ const HYSTERESIS_MS = 300;
 const HEADING_OFFSET_DEG = 180;
 const HEADING_SIGN = -1;
 const WALL_WIDTH = 1;
+/* where the shading stops changing (world units), chosen by eye in the app over seven of its maps */
+const HEIGHTS_REACH = 600;
 /* bands of height rank: each draws at most three layers (water, ground, hazards) */
 const HEIGHT_BANDS = 8;
 
@@ -66,16 +71,25 @@ function floorLayers(p: Projection, floors: readonly FloorSurface[]): FloorplanL
 
 /** A map drawn from above. */
 export function mapToDrawing(p: Projection, surfaces: readonly Surface[]): FloorplanDrawingOutput {
+    const of = (kind: Surface['kind']) => surfaces.filter(s => s.kind === kind).map(s => s.corners.map(plain));
     const walls = surfaces.filter(s => s.kind === 'wall').map(s => triPath(p, s.corners));
-    return {
-        width: p.width,
-        height: p.height,
-        background: COLOURS.background,
-        layers: [
-            ...floorLayers(p, surfaces.filter(isFloor)),
-            ...(walls.length > 0 ? [{ stroke: COLOURS.walls, strokeWidth: WALL_WIDTH, strokeOpacity: 0.5, lineCap: 'round' as const, paths: walls }] : []),
-        ],
-    };
+    return shadedDrawing(
+        p,
+        {
+            background: COLOURS.background,
+            ground: floorLayers(p, surfaces.filter(isFloor)),
+            walls: walls.length > 0 ? [{ stroke: COLOURS.walls, strokeWidth: WALL_WIDTH, strokeOpacity: 0.5, lineCap: 'round', paths: walls }] : [],
+        },
+        {
+            ground: of('floor'),
+            walls: of('wall'),
+            covers: [
+                { fill: COLOURS.water, surfaces: of('water') },
+                { fill: COLOURS.hazard, surfaces: of('hazard') },
+            ],
+            reach: HEIGHTS_REACH,
+        },
+    );
 }
 
 /* A pin per spawn point: where the kong arrives by that exit number, named by where its loading zones lead (exits.ts) */

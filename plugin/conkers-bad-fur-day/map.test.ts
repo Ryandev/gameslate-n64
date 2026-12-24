@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
-import { AssetOutputSchema, extent, LocationMetaSchema, selectMapLayer, worldToMapPoint, type AssetOutput } from '@gameslate/sdk';
+import { extent, isValidAssetOutput, LocationMetaSchema, selectMapLayer, worldToMapPoint, type AssetOutput } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readRom } from '../rom.js';
+import { flatLayers, shadedHeights } from '../shaded-drawing.testing.js';
 import { PADDING } from '../topdown.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
 import { conkerExtractor, fileRead, mappedLevels } from './assets.js';
@@ -492,7 +493,7 @@ describe("a Conker level's map (map.ts)", () => {
 
     it('draws the level on one layer, whatever room is reported', () => {
         expect(LocationMetaSchema.safeParse(location).success).toBe(true);
-        expect(AssetOutputSchema.safeParse({ kind: 'floorplan', id: 'training', drawing }).success).toBe(true);
+        expect(isValidAssetOutput({ kind: 'floorplan', id: 'training', drawing })).toBe(true);
         expect(map.layers.map(l => [l.id, l.rooms, l.svg])).toEqual([['training', [], 'maps/training.svg']]);
         for (const roomId of [undefined, 0, 7]) expect(selectMapLayer(map, { x: 0, y: 0, z: 0, headingDeg: 0, roomId }, null, 0).layerId).toBe('training');
     });
@@ -527,7 +528,7 @@ describe("a Conker level's map (map.ts)", () => {
     it('draws floors low to high in four bands, hazards over their band, walls as lines, and no ceilings', () => {
         const triangles = [flat(300), flat(0), tri(DOWN), flat(100, 0, 0x0e), flat(200), flat(100), tri([[0, 0, 0], [100, 0, 0], [0, 100, 0]])];
         const { drawing: d } = levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, level(triangles));
-        expect(d.layers.map(l => [l.fill ?? l.stroke, l.paths.length])).toEqual([
+        expect(flatLayers(d).map(l => [l.fill ?? l.stroke, l.paths.length])).toEqual([
             [BANDS[0], 1],
             [HAZARD, 1],
             [BANDS[1], 1],
@@ -537,10 +538,33 @@ describe("a Conker level's map (map.ts)", () => {
         ]);
     });
 
+    it('HEIGHTS-06, HEIGHTS-07, HEIGHTS-08: shades the floors by their own heights, none under water or a hazard, with the walls where they stand', () => {
+        const outline = (y: number, at: number): WaterSurface => ({ source: 'prop', outline: flat(y, at).corners });
+        const triangles = [flat(300), flat(100), flat(60, 200, 0x0e), flat(50, 200), flat(-50, 400), flat(-80, 600), tri([[0, 20, 0], [100, 20, 0], [0, 90, 0]])];
+        const now = level(triangles, [], [outline(200, 0)], [flat(250)]);
+        const { drawing: d } = levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, { ...now, laterWater: [{ task: 1, pin: [0, 0, 0], surfaces: [outline(-70, 600)] }] });
+        expect(shadedHeights(d)).toEqual({ ground: [-50, 250, 300], walls: [[20, 90]], reach: 2000 });
+        expect(d.layers.slice(0, 3).map(l => [l.fill, l.paths.length, l.ground])).toEqual([
+            [WATER_FILL, 1, undefined],
+            [LATER_WATER_FILL, 1, undefined],
+            [HAZARD, 1, undefined],
+        ]);
+    });
+
+    it('HEIGHTS-06, HEIGHTS-07: cuts a beach along a water prop, whichever side its middle is; a floor a zone holds is water whole', () => {
+        /* 100 along, from 50 under the water's height up to `to` over it */
+        const beach = (to: number) => tri([[0, -50, 0], [0, -50, 100], [100, to, 0]]);
+        const sea: WaterSurface = { source: 'prop', outline: [[-500, 0, -500], [-500, 0, 900], [900, 0, -500]] };
+        const shadedOf = (l: ConkerLevelData) => shadedHeights(levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, l).drawing).ground.map(y => Math.round(y));
+        for (const to of [90, 300]) expect([to, shadedOf(level([beach(to)], [], [sea]))]).toEqual([to, [0, to]]);
+        const zone: WaterSurface = { source: 'zone', zone: { ...ZONE, kind: ZONE_BOX, pos: [0, -100, 0], size: [200, 200, 200] }, surface: 100 };
+        expect(shadedOf(level([beach(90), flat(500, 400)], [], [zone]))).toEqual([500]);
+    });
+
     it('keeps to two layers a band however hazards and floors interleave', () => {
         const striped = Array.from({ length: 400 }, (_, i) => flat(i, 0, i % 2 === 0 ? 0x0e : 0));
         const { drawing: d } = levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, level(striped));
-        expect(d.layers.map(l => [l.fill, l.paths.length])).toEqual(BANDS.flatMap(b => [[b, 50], [HAZARD, 50]]));
+        expect(flatLayers(d).map(l => [l.fill, l.paths.length])).toEqual(BANDS.flatMap(b => [[b, 50], [HAZARD, 50]]));
     });
 
     it('bounds the drawing by what it draws and the spawn points, not by ceilings or zones', () => {
@@ -563,7 +587,7 @@ describe("a Conker level's map (map.ts)", () => {
         const dry = [10, 60, 100, 110, 200, 210].map(y => flat(y, 900));
         const { drawing: d } = levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, level([flat(0), ...dry], [], [surface]));
         /* eight fills, two a band: the floor under the surface (water) and ground at 10, the surface and ground at 60, … */
-        expect(d.layers.map(l => [l.fill, l.paths.length])).toEqual([
+        expect(flatLayers(d).map(l => [l.fill, l.paths.length])).toEqual([
             [WATER_FILL, 1],
             [BANDS[0], 1],
             [WATER_FILL, 1],
@@ -592,7 +616,7 @@ describe("a Conker level's map (map.ts)", () => {
 
     it('draws a level whose only floor is water', () => {
         const { drawing: d } = levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, level([flat(0, 0, 8)]));
-        expect(d.layers.map(l => l.fill)).toEqual([WATER_FILL]);
+        expect(flatLayers(d).map(l => l.fill)).toEqual([WATER_FILL]);
     });
 
         it("draws a type 8 floor as water, and a zone only through the floors it holds: it's a volume, not a surface", () => {
@@ -601,13 +625,13 @@ describe("a Conker level's map (map.ts)", () => {
         expect(kinds([], 8)).toEqual(['water', 'floor']);
         expect(kinds([deep])).toEqual(['water', 'floor']);
         const { drawing: d } = levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, level([flat(0, 900)], [], [deep]));
-        expect(d.layers.map(l => l.fill)).toEqual([BANDS[0]]);
+        expect(flatLayers(d).map(l => l.fill)).toEqual([BANDS[0]]);
     });
 
     it("draws the objects' floors with the mesh's, by height, hazards and walls alike, and bounds the drawing by them", () => {
         const objects = [flat(300, 0, 0x0e), flat(200), tri([[0, 0, 0], [100, 0, 0], [0, 100, 0]]), tri(DOWN)];
         const { drawing: d } = levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, level([flat(0), flat(100)], [], [], objects));
-        expect(d.layers.map(l => [l.fill ?? l.stroke, l.paths.length])).toEqual([
+        expect(flatLayers(d).map(l => [l.fill ?? l.stroke, l.paths.length])).toEqual([
             [BANDS[0], 1],
             [BANDS[1], 1],
             [BANDS[2], 1],
@@ -636,7 +660,7 @@ describe("a Conker level's map (map.ts)", () => {
         const lvl = { ...level([flat(0), flat(0, 900)], [], [now]), laterWater: [{ task: 0x44, surfaces: [later], pin: [950, 50, 50] as const }] };
         const { drawing: d, location: loc } = levelToLocation({ id: 'x', name: 'X', level: C.LEVEL__W3_ED_TEST }, lvl);
         /* by height, a band each: the floors at 0 (water, then later water), then the surfaces at 50, each its own colour */
-        expect(d.layers.map(l => [l.fill, l.paths.length])).toEqual([
+        expect(flatLayers(d).map(l => [l.fill, l.paths.length])).toEqual([
             [WATER_FILL, 1],
             [LATER_WATER_FILL, 1],
             [WATER_FILL, 1],
@@ -717,7 +741,7 @@ describe("the Conker's Bad Fur Day extractor", () => {
 
     it('builds a place from the ROM, schema-valid, with its entrances', () => {
         const outputs = conkerExtractor().buildAsset('training', [file('conker.z64', rom)]);
-        for (const o of outputs) expect(AssetOutputSchema.safeParse(o).success).toBe(true);
+        for (const o of outputs) expect(isValidAssetOutput(o)).toBe(true);
         expect(outputs.map(o => [o.kind, o.id])).toEqual([
             ['floorplan', 'training'],
             ['location', 'training'],
@@ -827,7 +851,7 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
     it('builds every place the source reports that has models, schema-valid, with hazards where the game hurts Conker', () => {
         const reported = LEVELS.filter(l => l.kind === 'play' || l.kind === 'multiplayer' || l.kind === 'test').map(l => l.slug);
         expect(places.map(p => p.slug)).toEqual(reported.filter(slug => !WITHOUT_MODELS.includes(slug)));
-        for (const outputs of built.values()) for (const o of outputs) expect(AssetOutputSchema.safeParse(o).success).toBe(true);
+        for (const outputs of built.values()) for (const o of outputs) expect(isValidAssetOutput(o)).toBe(true);
         for (const slug of WITH_HAZARDS) {
             const floorplan = built.get(slug)?.find(o => o.kind === 'floorplan');
             const fills = floorplan?.kind === 'floorplan' ? floorplan.drawing.layers.map(l => l.fill) : [];
@@ -851,7 +875,7 @@ describe.runIf(ROM_PATH)('a US ROM', () => {
         const water = (slug: string) => {
             const floorplan = built.get(slug)?.find(o => o.kind === 'floorplan');
             if (floorplan?.kind !== 'floorplan') throw new Error(`${slug}: no floorplan`);
-            return floorplan.drawing.layers.filter(l => l.fill === WATER_FILL).reduce((n, l) => n + l.paths.length, 0);
+            return flatLayers(floorplan.drawing).filter(l => l.fill === WATER_FILL).reduce((n, l) => n + l.paths.length, 0);
         };
         for (const slug of WET) expect([slug, water(slug) > 0]).toEqual([slug, true]);
         /* which source wets each: more water floors with it than with the mesh alone */

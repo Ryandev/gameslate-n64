@@ -1,5 +1,5 @@
 /*! Derived from banjo.decomp/banjo-kazooie (CC0 1.0, its contributors); see THIRD_PARTY_NOTICES.md */
-import { readModelTriangles, surfaceKind, type BkSurface, type BkTriangle, type Vec3 } from './collision.js';
+import { readModelTriangles, surfaceOf, type BkSurface, type BkTriangle, type Vec3 } from './collision.js';
 import type { BkModelProp } from './setup.js';
 
 /*
@@ -51,10 +51,6 @@ export function propSurfaces(props: readonly BkModelProp[], model: (assetId: num
             own = readModelTriangles(model(PROP_MODEL_ASSET_BASE + prop.modelId));
             triangles.set(prop.modelId, own);
         }
-        return (own ?? []).flatMap(({ corners: [a, b, c], flags }): BkSurface[] => {
-            const corners: readonly [Vec3, Vec3, Vec3] = [placeVertex(prop, a), placeVertex(prop, b), placeVertex(prop, c)];
-            const kind = surfaceKind(corners, flags);
-            return kind ? [{ kind, corners }] : [];
-        });
+        return (own ?? []).flatMap(({ corners: [a, b, c], flags }) => surfaceOf([placeVertex(prop, a), placeVertex(prop, b), placeVertex(prop, c)], flags));
     });
 }

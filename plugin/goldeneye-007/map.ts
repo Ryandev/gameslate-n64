@@ -146,17 +146,23 @@ export function floorDrawing(p: Projection, floors: readonly Floor[], index: num
     const others = floors.filter((_, i) => i !== index).flatMap(f => f.tiles);
     const floor = floors[index];
     if (!floor) throw new Error(`no floor ${index}`);
+    const edges = looseSides(pointsOf(shown.ground));
     return {
         width: p.width,
         height: p.height,
         background: COLOURS.background,
         layers: [
-            ...outlineLayers(p, pointsOf(shown.ground), pointsOf(shown.above)),
+            ...outlineLayers(p, { ground: edges, above: looseSides(pointsOf(shown.above)) }),
             ...(others.length > 0 ? [asGround({ fill: COLOURS.otherFloors, fillRule: 'nonzero', paths: [others.map(t => tilePath(p, t)).join('')] })] : []),
             ...floorBands(p, floor.tiles).map(asGround),
         ],
         /* a side no other tile shares is where Bond can't walk on: a wall, or a drop */
-        heights: heightsOf(p, { ground: pointsOf(shown.ground), walls: looseSides(pointsOf(shown.ground)), lift: EYES_OVER_GROUND, reach: HEIGHTS_REACH }),
+        heights: heightsOf(p, {
+            ground: pointsOf(shown.ground),
+            walls: edges.map(([a, b]) => ({ line: [a, b], low: Math.min(a[1], b[1]), high: Math.max(a[1], b[1]) })),
+            lift: EYES_OVER_GROUND,
+            reach: HEIGHTS_REACH,
+        }),
     };
 }
 

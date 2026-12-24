@@ -1,13 +1,14 @@
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { AssetOutputSchema, LocationMetaSchema, selectMapLayer, worldToMapPoint, type AssetOutput, type MapLandmark } from '@gameslate/sdk';
+import { isValidAssetOutput, LocationMetaSchema, selectMapLayer, worldToMapPoint, type AssetOutput, type MapLandmark } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readRom } from '../rom.js';
+import { flatLayers, shadedHeights } from '../shaded-drawing.testing.js';
 import { projectionFor, svgAt } from '../topdown.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES } from './addresses.js';
 import { assetReader, unzipAsset, US_ASSETS, type AssetSegment } from './asset-table.js';
 import { bkExtractor } from './assets.js';
-import { readModelBounds, readModelCollision, surfaceKind, type BkSurface, type Vec3 } from './collision.js';
+import { readModelBounds, readModelCollision, surfaceKind, surfaceOf, type BkSurface, type Vec3 } from './collision.js';
 import { mapReader, type BkMap } from './map-reader.js';
 import { mapToLocation } from './map.js';
 import { cubeGrid, inCubeGrid, MAP_MODELS } from './map-models.js';
@@ -287,6 +288,14 @@ describe('map models (mapModel.c collision)', () => {
             ['ceiling', VERTICES[0]],
             ['water', VERTICES[4]],
         ]);
+    });
+
+    it('HEIGHTS-08: winds a two-sided wall to lean back, and leaves a one-sided overhang as it is', () => {
+        /* a normal's y of about 0.37, up or down by the winding */
+        const back: BkSurface['corners'] = [[0, 0, 0], [0, 0, 100], [40, 100, 0]];
+        const over: BkSurface['corners'] = [back[0], back[2], back[1]];
+        for (const t of [back, over]) expect(surfaceOf(t, TWO_SIDED)).toEqual([{ kind: 'wall', corners: back }]);
+        expect(surfaceOf(over, 0)).toEqual([{ kind: 'wall', corners: over }]);
     });
 
     it('keeps two triangles on the same corners with other flags', () => {
@@ -785,7 +794,7 @@ describe('model prop collision (func_803311D4)', () => {
         ]);
         const { drawing } = mapToLocation({ id: 'sm', name: 'SM' }, map);
         /* the ground, the water at 200, then the prop's two triangles at 900, highest and so drawn last */
-        expect(drawing.layers.filter(l => l.fill !== undefined).map(l => [l.fill, l.paths.length])).toEqual([
+        expect(flatLayers(drawing).filter(l => l.fill !== undefined).map(l => [l.fill, l.paths.length])).toEqual([
             [BANDS[0], 2],
             [WATER, 1],
             [BANDS[2], 1],
@@ -904,7 +913,7 @@ describe('the Banjo-Kazooie map (map.ts)', () => {
     });
 
     it('draws ground low to high, walls as lines over it, and leaves ceilings out of the drawing', () => {
-        const fills = drawing.layers.filter(l => l.fill);
+        const fills = flatLayers(drawing).filter(l => l.fill);
         expect(fills.map(l => [l.fill, l.paths.length])).toEqual([
             [BANDS[0], 1],
             [BANDS[1], 1],
@@ -915,19 +924,28 @@ describe('the Banjo-Kazooie map (map.ts)', () => {
         const raised = `M${RAISED.map(i => svgAt(p, plane(VERTICES[i] ?? [0, 0, 0]))).join('L')}Z`;
         expect(fills.at(-1)?.paths).toEqual([raised]);
         const upright = `M${UPRIGHT.map(i => svgAt(p, plane(VERTICES[i] ?? [0, 0, 0]))).join('L')}Z`;
-        expect(drawing.layers.at(-1)).toMatchObject({ stroke: expect.any(String), paths: [upright] });
-        expect(drawing.layers).toHaveLength(fills.length + 1);
+        expect(flatLayers(drawing).at(-1)).toMatchObject({ stroke: expect.any(String), paths: [upright] });
+        expect(flatLayers(drawing)).toHaveLength(fills.length + 1);
     });
 
     it('draws water in its own colour among the floors by height, under ground at the same height', () => {
         const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces: [flat('floor', 200, 300), flat('water', 200), flat('floor', 0)], props: [], exits: [], warps: [], collectibles: [] });
-        expect(d.layers.map(l => l.fill)).toEqual([BANDS[0], WATER, BANDS[2]]);
+        expect(flatLayers(d).map(l => l.fill)).toEqual([BANDS[0], WATER, BANDS[2]]);
+    });
+
+    it('HEIGHTS-06, HEIGHTS-07, HEIGHTS-08: shades the floors by their own heights, none under the water, with the walls where they stand', () => {
+        const wall: BkSurface = { kind: 'wall', corners: [[0, 20, 0], [100, 20, 0], [0, 90, 0]] };
+        const surfaces = [flat('floor', 300), flat('water', 200), flat('floor', 100), flat('floor', -50, 200), flat('ceiling', 400), wall];
+        const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces, props: [flat('floor', 250)], exits: [], warps: [], collectibles: [] });
+        expect(shadedHeights(d)).toEqual({ ground: [-50, 250, 300], walls: [[20, 90]], reach: 2000 });
+        expect(d.layers[0]).toMatchObject({ fill: WATER, paths: [expect.any(String)] });
+        expect(d.layers[0]?.ground).toBeUndefined();
     });
 
     it('draws a run of one colour as one layer', () => {
         const surfaces = [flat('floor', 0), flat('water', 100), flat('water', 150, 300), flat('floor', 200)];
         const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces, props: [], exits: [], warps: [], collectibles: [] });
-        expect(d.layers.map(l => [l.fill, l.paths.length])).toEqual([
+        expect(flatLayers(d).map(l => [l.fill, l.paths.length])).toEqual([
             [BANDS[0], 1],
             [WATER, 2],
             [BANDS[3], 1],
@@ -935,10 +953,12 @@ describe('the Banjo-Kazooie map (map.ts)', () => {
     });
 
     it('draws as many colour runs as a drawing holds, with the walls', () => {
-        const striped = Array.from({ length: 99 }, (_, i) => flat(i % 2 === 0 ? 'water' : 'floor', i));
+        const striped = Array.from({ length: 97 }, (_, i) => flat(i % 2 === 0 ? 'water' : 'floor', i));
         const wall: BkSurface = { kind: 'wall', corners: [[0, 0, 0], [100, 0, 0], [0, 100, 0]] };
         const { drawing: d } = mapToLocation({ id: 'x', name: 'X' }, { surfaces: [...striped, wall], props: [], exits: [], warps: [], collectibles: [] });
-        expect(AssetOutputSchema.safeParse({ kind: 'floorplan', id: 'x', drawing: d }).success).toBe(true);
+        expect(isValidAssetOutput({ kind: 'floorplan', id: 'x', drawing: d })).toBe(true);
+        expect(flatLayers(d)).toHaveLength(98);
+        /* and the water and the ground's edge, for the shading */
         expect(d.layers).toHaveLength(100);
     });
 
@@ -956,7 +976,7 @@ describe('the Banjo-Kazooie extractor', () => {
         const extractor = bkExtractor();
         expect(extractor.listAssets([rom()], 'files').assets.map(a => a.id)).toEqual([...BK_LOCATIONS.map(p => p.slug), 'hud-icons']);
         const outputs = extractor.buildAsset('sm-spiral-mountain', [rom()]);
-        for (const o of outputs) expect(AssetOutputSchema.safeParse(o).success).toBe(true);
+        for (const o of outputs) expect(isValidAssetOutput(o)).toBe(true);
         expect(outputs.map(o => [o.kind, o.id])).toEqual([
             ['floorplan', 'sm-spiral-mountain'],
             ['location', 'sm-spiral-mountain'],
@@ -1029,7 +1049,7 @@ describe.runIf(ROM_PATH)('a US 1.0 ROM', () => {
 
     it('builds every place, schema-valid, with water where Banjo swims', () => {
         expect(built.size).toBe(BK_LOCATIONS.length);
-        for (const outputs of built.values()) for (const o of outputs) expect(AssetOutputSchema.safeParse(o).success).toBe(true);
+        for (const outputs of built.values()) for (const o of outputs) expect(isValidAssetOutput(o)).toBe(true);
         for (const lake of ['sm-spiral-mountain', 'ttc-treasure-trove-cove', 'cc-clankers-cavern']) {
             const floorplan = built.get(lake)?.find(o => o.kind === 'floorplan');
             const fills = floorplan?.kind === 'floorplan' ? floorplan.drawing.layers.map(l => l.fill) : [];

@@ -16,6 +16,9 @@ export const SHADED_COLOURS = {
     above: '#3a4354',
 };
 
+/* more corners than any map has; its square is still a whole number in a double */
+const SIDE_KEY = 2 ** 26;
+
 /** A polygon as the fan of triangles from its first corner. */
 export function fanOf([first, ...rest]: Polygon): Array<[Vec3, Vec3, Vec3]> {
     return rest.flatMap((to, i): Array<[Vec3, Vec3, Vec3]> => {
@@ -40,12 +43,29 @@ export const sidesOf = (polygon: Polygon): Segment[] =>
 
 /** The sides no other polygon shares: one at another height is another side. */
 export function looseSides(polygons: readonly Polygon[]): Segment[] {
-    const sides = new Map<string, Segment | null>();
+    /* a corner's number: comparing those is what keeps a map of 25,000 triangles quick to build */
+    const corners = new Map<string, number>();
+    const numberOf = (v: Vec3): number => {
+        const key = `${v[0]},${v[1]},${v[2]}`;
+        const known = corners.get(key) ?? corners.size;
+        corners.set(key, known);
+        return known;
+    };
+    const sides = new Map<number, Segment | null>();
     /* a polygon held twice would count as sharing every side */
-    const once = new Map(polygons.map(p => [cornersKey(p), p]));
-    for (const side of [...once.values()].flatMap(sidesOf)) {
-        const key = cornersKey(side);
-        sides.set(key, sides.has(key) ? null : side);
+    const seen = new Set<string>();
+    for (const polygon of polygons) {
+        const same = polygon
+            .map(numberOf)
+            .sort((a, b) => a - b)
+            .join();
+        if (seen.has(same)) continue;
+        seen.add(same);
+        for (const side of sidesOf(polygon)) {
+            const [a, b] = [numberOf(side[0]), numberOf(side[1])];
+            const key = Math.min(a, b) * SIDE_KEY + Math.max(a, b);
+            sides.set(key, sides.has(key) ? null : side);
+        }
     }
     return [...sides.values()].filter(side => side !== null);
 }
@@ -55,10 +75,17 @@ export const linePaths = (p: Projection, lines: readonly Segment[]): string[] =>
     lines.length === 0 ? [] : [lines.map(([a, b]) => `M${svgAt(p, a)}L${svgAt(p, b)}`).join('')];
 
 /** The quiet lines drawn under the shaded ground: round it, and round what lies above. */
-export const outlineLayers = (p: Projection, ground: readonly Polygon[], above: readonly Polygon[]): FloorplanLayer[] => [
-    ...(above.length > 0 ? [{ stroke: SHADED_COLOURS.above, strokeWidth: 1, paths: linePaths(p, looseSides(above)) }] : []),
-    { stroke: SHADED_COLOURS.edge, strokeWidth: 2, lineCap: 'round', paths: linePaths(p, looseSides(ground)) },
+export const outlineLayers = (p: Projection, { ground, above }: { ground: readonly Segment[]; above: readonly Segment[] }): FloorplanLayer[] => [
+    ...(above.length > 0 ? [{ stroke: SHADED_COLOURS.above, strokeWidth: 1, paths: linePaths(p, above) }] : []),
+    { stroke: SHADED_COLOURS.edge, strokeWidth: 2, lineCap: 'round', paths: linePaths(p, ground) },
 ];
+
+/** A line of the shaded map, and the heights it stands between. */
+export interface WallLine {
+    line: Segment;
+    low: number;
+    high: number;
+}
 
 /**
  * A drawing's heights. `lift` is how far over the ground the game gives the player's height, so
@@ -66,12 +93,12 @@ export const outlineLayers = (p: Projection, ground: readonly Polygon[], above: 
  */
 export function heightsOf(
     p: Projection,
-    { ground, walls, lift, reach }: { ground: readonly Polygon[]; walls: readonly Segment[]; lift: number; reach: number },
+    { ground, walls, lift, reach }: { ground: readonly Polygon[]; walls: readonly WallLine[]; lift: number; reach: number },
 ): { data: Uint8Array; reach: number } {
     return {
         data: encodeHeights({
             triangles: ground.flatMap(fanOf).map(t => t.flatMap(v => [...pxAt(p, v), v[1] + lift])),
-            walls: walls.map(([a, b]) => [...pxAt(p, a), ...pxAt(p, b), Math.min(a[1], b[1]) + lift, Math.max(a[1], b[1]) + lift]),
+            walls: walls.map(({ line: [a, b], low, high }) => [...pxAt(p, a), ...pxAt(p, b), low + lift, high + lift]),
         }),
         reach,
     };

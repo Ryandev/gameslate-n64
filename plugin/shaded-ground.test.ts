@@ -40,7 +40,7 @@ describe('shaded ground', () => {
     it('HEIGHTS-01, HEIGHTS-04: writes each corner at its place, lifted, and each line with the heights it spans', () => {
         const ground = [square(0, 10)];
         const p = projectionFor(ground.flat());
-        const { data, reach } = heightsOf(p, { ground, walls: [[[0, 40, 0], [100, 10, 0]]], lift: 5, reach: 700 });
+        const { data, reach } = heightsOf(p, { ground, walls: [{ line: [[0, 40, 0], [100, 10, 0]], low: 10, high: 40 }], lift: 5, reach: 700 });
         const { triangles, walls } = decodeHeights(data);
         /* 1000 wide with a margin of 24 */
         expect([...triangles]).toEqual([
@@ -54,7 +54,7 @@ describe('shaded ground', () => {
     it('HEIGHTS-03: lists the line round what lies above before the one round the ground, or leaves it out', () => {
         const ground = [square(0, 0)];
         const p = projectionFor(ground.flat());
-        expect(outlineLayers(p, ground, [square(0, 400)]).map(l => l.stroke)).toEqual(['#3a4354', '#6e7586']);
-        expect(outlineLayers(p, ground, []).map(l => l.stroke)).toEqual(['#6e7586']);
+        expect(outlineLayers(p, { ground: looseSides(ground), above: looseSides([square(0, 400)]) }).map(l => l.stroke)).toEqual(['#3a4354', '#6e7586']);
+        expect(outlineLayers(p, { ground: looseSides(ground), above: [] }).map(l => l.stroke)).toEqual(['#6e7586']);
     });
 });

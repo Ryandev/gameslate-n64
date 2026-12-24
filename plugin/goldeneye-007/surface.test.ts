@@ -66,8 +66,8 @@ describe('what a floor of the map shows', () => {
     });
 
     it('HEIGHTS-03: hides no room for lying over a far-off drop', () => {
-        const [low] = floors([square(1, 0, 0, -8700), square(1, 5000, 0, 0)], [square(2, 0, 0, 0)]);
-        expect(roomsOf(low?.ground)).toEqual([1, 1, 2]);
+        const over = (drop: number) => roomsOf(floors([square(1, 0, 0, -drop), square(1, 5000, 0, 0)], [square(2, 0, 0, 0)])[0]?.ground);
+        expect([8700, 2100, 1900].map(over)).toEqual([[1, 1, 2], [1, 1, 2], [1, 1]]);
     });
 
     it('HEIGHTS-02: takes ground a step below for the same floor', () => {
