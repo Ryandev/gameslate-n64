@@ -46,6 +46,10 @@ const GAME_FLAG_BYTES = O['SaveData.globalBytes'] - O['SaveData.globalFlags'];
 /* PlayerData.starPower: a segment is 0x20 (SP_PER_SEG), a whole star 0x100 (SP_PER_BAR) */
 const STAR_POWER_PER_STAR = 0x100;
 
+/* level_up.c: a level every 100 star points, up to level 27, where they stay at 0 */
+const POINTS_PER_LEVEL = 100;
+const TOP_LEVEL = 27;
+
 /** PlayerData, as one poll reads it. */
 export interface Pm64Player {
     hp: number;
@@ -110,6 +114,15 @@ function inventoryOf(p: Pm64Player): string[] {
     return [...p.partners.flatMap(id => partnerById(id)?.id ?? []).map(id => `partner_${id}`), ...ids];
 }
 
+/** What the next level still needs; 0 at the top. While a won battle's points are tallied the game
+ * takes the 100 off before it raises the level, so until then this counts from the level before. */
+function nextLevel({ level, starPoints }: Pm64Player): Record<string, number> {
+    if (level >= TOP_LEVEL) return { expToNext: 0 };
+    const left = POINTS_PER_LEVEL - starPoints;
+    /* the game can hold a full 100: 0 left would say this is the top */
+    return left > 0 ? { expToNext: left, expStep: POINTS_PER_LEVEL } : {};
+}
+
 function countersOf(raw: Pm64Raw): Record<string, number> {
     const p = raw.player;
     return {
@@ -121,6 +134,7 @@ function countersOf(raw: Pm64Raw): Record<string, number> {
         level: p.level,
         coins: p.coins,
         starPoints: p.starPoints,
+        ...nextLevel(p),
         starPieces: p.starPieces,
         boots: p.boots,
         hammer: p.hammer,

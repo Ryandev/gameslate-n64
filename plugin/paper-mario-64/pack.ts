@@ -193,6 +193,8 @@ export const pm64Pack: GamePack = {
             { id: 'bpUsed', label: 'BP used', max: 'bp', amount: true },
             { id: 'level', label: 'Level' },
             { id: 'starPoints', label: 'Star Points', max: 100, icon: 'star_point', amount: true },
+            { id: 'expToNext', label: 'Star Points to the next level' },
+            { id: 'expStep', label: 'Star Points a level takes' },
             { id: 'coins', label: 'Coins', max: 999, icon: 'coin', amount: true },
             { id: 'starPieces', label: 'Star Pieces held', icon: 'star_piece' },
             { id: 'starSpirits', label: 'Star Spirits', max: 7 },
@@ -206,6 +208,7 @@ export const pm64Pack: GamePack = {
                 max: PM64_STORY[i]?.length ?? 1,
             })),
         ],
+        levelProgress: { toNext: 'expToNext', step: 'expStep', level: 'level' },
         flagSets: [GAME_FLAGS_SET],
         inventoryLayouts: [
             { kind: 'counters', id: 'mario', title: 'Mario', counters: ['hp', 'fp', 'bp', 'bpUsed', 'level', 'starPoints', 'coins'] },

@@ -25,3 +25,7 @@
 - **PMREF-05** No always-shown text in the manual names a gated entry (by its own name, unless
   the pack draws that name at every level anyway, as the partners' slots and the chapter titles
   do) or the end (the power that beats Bowser, how Mario reaches him).
+- **PMLEVEL-01** The level bar shows the Star Points the next level still needs of the 100 each
+  takes, from the save's own level and Star Points; nothing at a full 100, and "top level" at
+  27, where the game gives no more. _(the maintainer, 2026-12-24, asked of every game: how far the
+  next level is)_

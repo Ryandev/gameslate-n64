@@ -84,6 +84,25 @@ describe('Paper Mario', () => {
         expect(state?.position).toMatchObject({ x: 10, z: -20, headingDeg: 90, roomId: 4 });
     });
 
+    it.each([
+        ['nothing earned', 1, 0, { expToNext: 100, expStep: 100 }],
+        ['part of a level', 4, 60, { expToNext: 40, expStep: 100 }],
+        ['one short of the top', 26, 99, { expToNext: 1, expStep: 100 }],
+    ])('PMLEVEL-01: tells what the next level needs, with %s', (_, level, starPoints, expected) => {
+        expect(pm64State({ ...RAW, player: { ...PLAYER, level, starPoints } }, 0)?.counters).toMatchObject({ level, starPoints, ...expected });
+    });
+
+    it('PMLEVEL-01: says nothing at a full 100 points, and the top at level 27', () => {
+        const due = pm64State({ ...RAW, player: { ...PLAYER, level: 4, starPoints: 100 } }, 0)?.counters;
+        expect(due?.starPoints).toBe(100);
+        expect(due).not.toHaveProperty('expToNext');
+        expect(due).not.toHaveProperty('expStep');
+        const top = pm64State({ ...RAW, player: { ...PLAYER, level: 27, starPoints: 0 } }, 0)?.counters;
+        expect(top?.expToNext).toBe(0);
+        expect(top).not.toHaveProperty('expStep');
+        expect(pm64Pack.catalogue.levelProgress).toEqual({ toNext: 'expToNext', step: 'expStep', level: 'level' });
+    });
+
     it('lists partners, items, key items and badges by their table ids', () => {
         /* 0x80 Fire Flower is in the decomp's item table at that index */
         const fire = itemId(0x80);
