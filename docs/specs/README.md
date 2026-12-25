@@ -21,12 +21,12 @@ to these games is here.
 | `super-mario-64.md` | Super Mario 64's Ref manual |
 | `paper-mario-64.md` | Paper Mario's Ref manual |
 | `donkey-kong-64.md` | Donkey Kong 64's Ref manual |
-| `kirby-64.md` | Kirby 64's Ref manual |
+| `kirby-64.md` | Kirby 64's Ref manual, and foes' health |
 | `goldeneye-007.md` | GoldenEye 007's Ref manual |
 | `mario-kart-64.md` | Mario Kart 64's Ref manual |
 | `conkers-bad-fur-day.md` | Conker's Bad Fur Day's Ref manual, and Items' lists |
 | `diddy-kong-racing.md` | Diddy Kong Racing's Ref manual |
-| `star-fox-64.md` | Star Fox 64's Ref manual |
+| `star-fox-64.md` | Star Fox 64's Ref manual, and its bosses' bar |
 | `quest-64.md` | Quest 64's Ref manual |
 | `smash-bros-64.md` | Super Smash Bros.'s Ref manual |
 | `castlevania-legacy-of-darkness.md` | Castlevania: Legacy of Darkness's Ref manual |

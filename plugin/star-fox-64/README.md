@@ -75,6 +75,7 @@ dump and checked by eye.
 
 - **Geometry & Layers**: Mode-switched vector maps (`mode_switched`): bottom-to-top on-rails flight corridors (`trueZpos` with `Object_Load`'s +3000 offset, filled corridor deck + central flight lane + range grid compressed to `1000 × 2200`), filled all-range combat arenas (Corneria, Sector Y, Training, Katina, Sector Z, Bolse, Venom, Andross), Meteo/Sector X warp zones, and the Lylat route map on the map screen.
 - **Live Entities**: Fox's Arwing/Landmaster/Blue Marine position and heading (`gLevelMode` / `gLevelPhase` layer selection), friendly wingmen/allies (Slippy, Peppy, Falco, Katt, Bill, James, Great Fox, Katina Cornerian fighters/base) as `npcs`, and Star Wolf, all-range enemies, stage enemies (`OBJ_ACTOR_*`), active on-rails scripted enemies (`OBJ_ACTOR_EVENT`), homing missiles, and bosses (`gActors`, `gBosses`) as `enemies`.
+- **A boss's bar**: the game's own boss gauge (`gBossHealthBar` over 255, while `gShowBossHealth` shows it), on the boss it belongs to. In TASVideos 7190M's Corneria fight it was full at frame 22200 and 20 of 255 at 22800, as the gauge on the screen was, and gone at 29400. The game hides its gauge while Slippy is out of the fight; the Map keeps the bar. Fortuna's, Bolse's and Venom's bases, the Saucerer and Andross have no gauge in the game, so no bar.
 - **Pins**: Gold and silver rings, supply drops, checkpoints, and Lylat planets (auto-marked collected when their medal bit is saved).
 
 ## Vitals, Inventory, Missions & Reference
@@ -92,7 +93,9 @@ dump and checked by eye.
 - **Not shown:** at the default spoiler level, the Medals and Expert medals checklists show a planet not yet won as a "?", though Missions names every planet: the core has no way yet for a set to say its names are safe (GameSlate #256).
 - **Not shown:** Medals this run on Items opens no checklist of what's left (design rule 12): the run's planets depend on its route, and the pack reads the run's medals by stage number only, so a list would name no planet (`plugin/live.test.ts` names it; the list only shrinks).
 - **Not shown:** the Ref's story stops at Venom's door: what happens there is told nowhere.
+- **Not shown:** ordinary enemies' health: the game keeps no full amount to measure it against.
 - **Can be wrong:** in the on-rails boss chases (Area 6's Gorgon, Andross), Fox flies on past the last placed level object, off the top of the strip.
+- **Can be wrong:** a boss's bar was seen against the screen for Granga only; the others' go by the same gauge.
 - **Can be wrong:** US 1.1 (`NFXE.1`) is checked against its ROM's maps and attract loop only (Verification): nothing in flight (level, Fox's position, the HUD's hits, lives and bombs, wingmen, actors, the save's medals) has been read from a 1.1 ROM in play, since the attract loop has no gameplay demo and the TAS movies here are 1.0's. Those reads are the 1.0 ones at the decomp's rev1 symbols (`map.test.ts`). A different DMA table or object list fails loud (the table's self-entry and the strict ObjectInit parse).
 - **Can be wrong:** the Ref's story follows every planet the save has ever cleared, not this run's route: a world flown on an earlier run stays open on a later one that took another way.
 - **Not supported:** builds other than the US 1.0 (`NFXE.0`) and 1.1 (`NFXE.1`) ROMs.

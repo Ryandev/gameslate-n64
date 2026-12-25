@@ -28,3 +28,9 @@
 - **SF64REF-05** No text in the Ref tells a turn of the story before the planet it belongs to is
   reached, checked over every route the map draws and over every two routes flown one after the
   other, and a text once shown stays shown; no text, gated or not, tells how the game ends.
+- **SF64BOSS-01** While the game shows its boss gauge, the boss on the Map has a bar with its name,
+  as full as the gauge; not before, and not once the gauge is empty. A read that fails shows nobody.
+  _(the maintainer, 2026-12-24, asked of every game: health bars on enemies and bosses)_
+- **SF64BOSS-02** Only the boss the gauge belongs to has a bar: not its parts, not Sector Y's
+  escorts (one gauge holds all three), and not a boss the game gives no gauge. _(the lead session,
+  2026-12-25)_

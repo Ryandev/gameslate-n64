@@ -1,3 +1,4 @@
+import type { EnemyActor } from '@gameslate/sdk';
 import type { GameMemory } from '@gameslate/sdk/plugin';
 
 /*
@@ -240,6 +241,8 @@ export interface Sf64Actor {
     y: number;
     z: number;
     headingDeg?: number;
+    health?: EnemyActor['health'];
+    boss?: true;
 }
 
 /* Actors face the opposite way to Fox: the radar marks them at orient.y + 180° and Fox at rot.y */

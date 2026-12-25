@@ -1,6 +1,7 @@
 import type { GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { isComplete, raNote, readField, symbol, type Field } from '../leads.js';
+import { withBossBar } from './boss-bar.js';
 import { classifyActors, readActors, type RawActor } from './actors.js';
 import { LEVEL_MAPS, SF64_US_1_0, SF64_US_1_1 } from './level.js';
 import { LEVELS, MEDAL_SLOTS, PLANET_BITS, SAVE_SLOTS } from './data.js';
@@ -94,6 +95,8 @@ function sf64Addresses(delta: number) {
         playState: at(rev1(0x80177854, 4, true)),
         levelMode: at(rev1(0x80177880, 4, true)),
         levelPhase: at(rev1(0x8017827c, 4, true)),
+        showBossHealth: at(rev1(0x80161734, 4, true)),
+        bossHealthBar: at(rev1(0x80177848, 4, true)),
         actors: rev1(0x80163fe0, 4).guest + delta,
         bosses: rev1(0x8016f110, 4).guest + delta,
         savePlanets: rev1(0x80178870, 1).guest + delta,
@@ -126,6 +129,8 @@ export interface Sf64Flight {
     /** rot.y + yRot_114, degrees, as the radar draws Fox */
     headingDeg: number;
     actors: RawActor[];
+    /** gBossHealthBar, the HUD's boss gauge, while gShowBossHealth shows it; null while it doesn't */
+    bossBar: number | null;
 }
 
 function phaseOf(gameState: number): GameState['phase'] {
@@ -185,7 +190,7 @@ function flightOf(flight: Sf64Flight, levelId: string) {
     const warp = flight.phase === WARP_PHASE && LEVEL_MAPS[levelId]?.warpZone !== undefined;
     const roomId = warp ? WARP_ROOM : flight.mode;
     const [x, y, z] = flight.pos;
-    const actors = classifyActors(flight.actors, levelId);
+    const actors = withBossBar(classifyActors(flight.actors, levelId), flight);
     const onSide = (side: 'npc' | 'enemy') =>
         actors.filter(a => a.side === side).map(({ side: _side, ...a }) => ({ ...a, roomId }));
     return {
@@ -243,7 +248,9 @@ function readFlight(memory: GameMemory, a: Sf64Addresses): Sf64Flight | undefine
     const playState = readField(memory, a.playState);
     const mode = readField(memory, a.levelMode);
     const phase = readField(memory, a.levelPhase);
-    if ((playState !== PLAY_UPDATE && playState !== PLAY_PAUSE) || mode === null || phase === null) return undefined;
+    const showBossHealth = readField(memory, a.showBossHealth);
+    const bossHealthBar = readField(memory, a.bossHealthBar);
+    if ((playState !== PLAY_UPDATE && playState !== PLAY_PAUSE) || mode === null || phase === null || showBossHealth === null || bossHealthBar === null) return undefined;
     const pointer = memory.read(BigInt(a.playerPointer), 4)?.readUInt32BE(0);
     if (pointer === undefined || pointer < RAM_START || pointer >= RAM_END) return undefined;
     const player = memory.read(BigInt(pointer), PLAYER_STATE + 4);
@@ -255,7 +262,7 @@ function readFlight(memory: GameMemory, a: Sf64Addresses): Sf64Flight | undefine
     ];
     const headingDeg = player.readFloatBE(PLAYER_ROT_Y) + player.readFloatBE(PLAYER_YROT_114);
     if (!pos.every(finite) || !finite(headingDeg)) return undefined;
-    return { mode, phase, pos, headingDeg, actors: readActors(memory, a.actors, a.bosses) };
+    return { mode, phase, pos, headingDeg, actors: readActors(memory, a.actors, a.bosses), bossBar: showBossHealth === 1 ? bossHealthBar : null };
 }
 
 const readWords = (memory: GameMemory, guest: number, count: number) => {
