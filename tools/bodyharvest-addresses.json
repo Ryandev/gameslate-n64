@@ -32,6 +32,7 @@
     "gameplayMode",
     "D_80052B34",
     "alienInstances",
+    "alienTypes",
     "waterLevel",
     "D_8004D150",
     "missionCompleteSet",
@@ -52,7 +53,8 @@
     "AlienInstance.unk4",
     "AlienInstance.typeIndex",
     "AlienInstance.hitPoints",
-    "AlienInstance.flags"
+    "AlienInstance.flags",
+    "AlienType.unk3A"
   ],
   "constants": {
     "GAMEPLAY_MODE_LEVEL_MAP": "GAMEPLAY_MODE_LEVEL_MAP",

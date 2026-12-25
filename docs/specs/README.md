@@ -33,6 +33,7 @@ to these games is here.
 | `harvest-moon-64.md` | Harvest Moon 64's Ref manual |
 | `space-station-silicon-valley.md` | Space Station Silicon Valley's Ref manual, and Items' lists |
 | `doom-64.md` | Doom 64's Ref manual, and Items' lists |
+| `body-harvest.md` | Body Harvest's health bars |
 | `bomberman-hero.md` | Bomberman Hero's stage lists |
 | `mario-party-3.md` | Mario Party 3's Story Mode list |
 | `f-zero-x.md` | F-Zero X's Time Attack list |

@@ -12,6 +12,7 @@ export const SYMBOLS = {
     gameplayMode: 0x80052adc,
     D_80052B34: 0x80052b34,
     alienInstances: 0x80048198,
+    alienTypes: 0x80256680,
     waterLevel: 0x80222a70,
     D_8004D150: 0x8004d150,
     missionCompleteSet: 0x8004d154,
@@ -34,6 +35,7 @@ export const OFFSETS = {
     "AlienInstance.typeIndex": 0x1a,
     "AlienInstance.hitPoints": 0x1c,
     "AlienInstance.flags": 0x20,
+    "AlienType.unk3A": 0x3a,
 } as const;
 
 export const SIZES = {

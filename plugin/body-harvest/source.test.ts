@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { CONSTANTS as C, OFFSETS, SIZES, SYMBOLS } from './addresses.js';
 import { MISSION_SETS } from './mission-sets.js';
 import { bodyHarvestPack, placeName, statusStrip } from './pack.js';
-import { ALIEN_TYPE_COUNT, bodyHarvestSource, bodyHarvestState, LEVELS, MODES, UNDESCRIBED, withHeldMissions, type BodyHarvestAlien, type BodyHarvestRaw } from './source.js';
+import { ALIEN_TYPE_COUNT } from './alien-health.js';
+import { bodyHarvestSource, bodyHarvestState, LEVELS, MODES, UNDESCRIBED, withHeldMissions, type BodyHarvestAlien, type BodyHarvestRaw } from './source.js';
 import { console64 } from '../fake-console.js';
 
 /* where a vehicle stands, for the tests about hit points */
@@ -15,6 +16,7 @@ const raw = (change: Partial<BodyHarvestRaw> = {}): BodyHarvestRaw => ({
     level: C.LEVEL_GREECE,
     vehicle: ADAM,
     aliens: [],
+    fullHitPoints: [],
     missions: null,
     carried: null,
     ...change,
@@ -179,6 +181,7 @@ describe('Body Harvest', () => {
         const slot = (n: number) => SYMBOLS.alienInstances + n * SIZES.AlienInstance;
         c.write(slot(2) + OFFSETS['AlienInstance.typeIndex'], 1, C.ALIEN_TYPE_PROCESSOR);
         c.write(slot(2) + OFFSETS['AlienInstance.hitPoints'], 2, 1200);
+        c.write(SYMBOLS.alienTypes + C.ALIEN_TYPE_PROCESSOR * SIZES.AlienType + OFFSETS['AlienType.unk3A'], 2, 1300);
         c.write(slot(2) + OFFSETS['AlienInstance.unk0'], 2, -3456);
         c.write(slot(2) + OFFSETS['AlienInstance.unk2'], 2, 768);
         c.write(slot(2) + OFFSETS['AlienInstance.unk4'], 2, 11648);
@@ -192,7 +195,7 @@ describe('Body Harvest', () => {
         c.write(slot(255) + OFFSETS['AlienInstance.hitPoints'], 2, 30);
         const state = bodyHarvestSource.createSession(c.memory)?.poll();
         expect(state?.position).toEqual({ x: -5273, y: 620, z: -7936, headingDeg: 90 });
-        expect(state?.enemies).toEqual([{ id: 'alien-2', label: 'Processor', x: -3456, y: 768, z: 11648 }]);
+        expect(state?.enemies).toEqual([{ id: 'alien-2', label: 'Processor', x: -3456, y: 768, z: 11648, health: { left: 1200, full: 1300 } }]);
         expect(state?.npcs).toEqual([{ id: 'alien-254', label: 'Human', x: -15345, y: 960, z: -18289 }]);
         /* a dead alien keeps its hit points: the flag word is read whole */
         c.write(slot(2) + OFFSETS['AlienInstance.flags'], 4, C.ALIEN_FLAG_DEAD);

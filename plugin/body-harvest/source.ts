@@ -1,6 +1,7 @@
 import type { Bytes, EnemyActor, GamePhase, GameState, NpcActor, Position3D } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { CONSTANTS as C, OFFSETS, SIZES, SYMBOLS } from './addresses.js';
+import { ALIEN_TYPE_COUNT, healthOf, readFullHitPoints } from './alien-health.js';
 import { CARRIED_SLOTS, carriedItemIn, readCarried } from './carried.js';
 import { MISSION_SETS, wordToFlagSet } from './mission-sets.js';
 import type { PlaceId } from './places.js';
@@ -61,8 +62,6 @@ function vouchesForVehicle(mode: number): boolean {
 
 /* alienInstances[0xFF] (core/linker_symbols.h); the game's own map walks all 255 */
 export const ALIEN_SLOTS = 0xff;
-/* alienTypes[0x30] (overlay_gameplay/outside/linker_symbols.h): a slot's typeIndex indexes it */
-export const ALIEN_TYPE_COUNT = 0x30;
 /* the HUD's fuel gauge is full at 20224 for every vehicle: it draws fuel / 20224 of its 48 pixels
  * (AAA70.c), and the replay's vehicles fill it exactly */
 export const FUEL_GAUGE_FULL = 20224;
@@ -113,6 +112,8 @@ export interface BodyHarvestRaw {
     vehicle: BodyHarvestVehicle | null;
     /** the used alien slots, read only where the vehicle is (in play and its pauses) */
     aliens: BodyHarvestAlien[];
+    /** what each alien type starts with (alienTypes), by type; read with the aliens */
+    fullHitPoints: readonly number[];
     /** the mission words: read in play and its pauses, else held from there (withHeldMissions), else null */
     missions: BodyHarvestMissionWords | null;
     /** the item ids in weaponSlots, read in a level (every known mode but the frontend), else null */
@@ -140,11 +141,11 @@ function alienLabel(typeIndex: number): string {
     return typeIndex < ALIEN_TYPE_COUNT ? 'Alien' : rawKeyName('alien type', typeIndex);
 }
 
-function actorsOf(aliens: readonly BodyHarvestAlien[]): { enemies: EnemyActor[]; npcs: NpcActor[] } {
+function actorsOf({ aliens, fullHitPoints, level }: BodyHarvestRaw): { enemies: EnemyActor[]; npcs: NpcActor[] } {
     const live = aliens.filter(isAlive);
     const dot = (a: BodyHarvestAlien, label: string) => ({ id: `alien-${a.slot}`, label, x: a.x, y: a.y, z: a.z });
     return {
-        enemies: live.filter(a => a.typeIndex !== C.ALIEN_TYPE_HUMAN).map(a => dot(a, alienLabel(a.typeIndex))),
+        enemies: live.filter(a => a.typeIndex !== C.ALIEN_TYPE_HUMAN).map(a => ({ ...dot(a, alienLabel(a.typeIndex)), ...healthOf(a, fullHitPoints, level) })),
         npcs: live.filter(a => a.typeIndex === C.ALIEN_TYPE_HUMAN).map(a => dot(a, 'Human')),
     };
 }
@@ -196,7 +197,7 @@ export function bodyHarvestState(raw: BodyHarvestRaw, asOf: number): GameState {
     return {
         provenance: { source: 'ram', asOf },
         position: vehicle ? positionOf(vehicle) : null,
-        ...(live ? actorsOf(raw.aliens) : {}),
+        ...(live ? actorsOf(raw) : {}),
         ...(raw.missions ? { flagSets: missionFlagSets(raw.missions) } : {}),
         /* left out where it isn't read (the frontend): not "carries nothing" */
         ...(raw.carried ? { inventory: raw.carried.map(id => carriedItemIn(id, place)) } : {}),
@@ -235,7 +236,7 @@ function readRaw(memory: GameMemory): BodyHarvestRaw | null {
     const pointer = memory.read(BigInt(SYMBOLS.D_80052B34), 4);
     if (!mode || !level || !pointer) return null;
     const at = pointer.readUInt32BE(0);
-    if (!vouchesForVehicle(mode.readInt32BE(0))) return { mode: mode.readInt32BE(0), level: level.readInt32BE(0), vehicle: null, aliens: [], missions: null, carried: null };
+    if (!vouchesForVehicle(mode.readInt32BE(0))) return { mode: mode.readInt32BE(0), level: level.readInt32BE(0), vehicle: null, aliens: [], fullHitPoints: [], missions: null, carried: null };
     let vehicle: BodyHarvestRaw['vehicle'] = null;
     if (at !== 0) {
         const fields = memory.read(BigInt(at), SIZES.VehicleInstance);
@@ -254,7 +255,7 @@ function readRaw(memory: GameMemory): BodyHarvestRaw | null {
     const aliens = memory.read(BigInt(SYMBOLS.alienInstances), ALIEN_SLOTS * SIZES.AlienInstance);
     /* a fixed array in the core's BSS: one that doesn't read is a wrong address */
     if (!aliens) throw new Error(`Body Harvest's alienInstances at 0x${SYMBOLS.alienInstances.toString(16)} doesn't read`);
-    return { mode: mode.readInt32BE(0), level: level.readInt32BE(0), vehicle, aliens: readAliens(aliens), missions: readMissionWords(memory), carried: null };
+    return { mode: mode.readInt32BE(0), level: level.readInt32BE(0), vehicle, aliens: readAliens(aliens), fullHitPoints: readFullHitPoints(memory), missions: readMissionWords(memory), carried: null };
 }
 
 /*
