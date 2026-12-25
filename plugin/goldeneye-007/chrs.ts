@@ -1,5 +1,7 @@
 import type { GameMemory } from '@gameslate/sdk/plugin';
+import type { EnemyActor } from '@gameslate/sdk';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
+import { enemyFight, type GeFighter } from './enemy-health.js';
 
 /*
  * The stage's characters: g_ChrSlots[g_NumChrSlots] (chr.c), a slot in use when its model is set
@@ -23,11 +25,10 @@ const RAM_END = 0x80800000;
 const inRam = (p: number) => p >= RAM_START && p < RAM_END;
 
 /** One character in use, as read. */
-export interface GeChr {
+export interface GeChr extends GeFighter {
     slot: number;
     /** ChrRecord.chrnum: the setup's id for it */
     chrnum: number;
-    bodynum: number;
     actionType: number;
     flags: number;
     pos: [number, number, number];
@@ -36,14 +37,8 @@ export interface GeChr {
 }
 
 /** A character for the map. */
-export interface GeActor {
+export interface GeActor extends EnemyActor {
     side: 'enemy' | 'npc';
-    id: string;
-    label: string;
-    x: number;
-    y: number;
-    z: number;
-    roomId?: number;
 }
 
 /* bodies the game gives named characters (BODIES), by name */
@@ -70,9 +65,9 @@ const GONE_OR_BOND: ReadonlySet<number> = new Set([C.ACT_DIE, C.ACT_DEAD, C.ACT_
 /**
  * The characters worth a mark: alive and not hidden. Civilians are the ones the game counts as
  * such when they die (CHRFLAG_COUNT_DEATH_AS_CIVILIAN: scientists, bystanders); they and the
- * allies are npcs, everyone else an enemy.
+ * allies are npcs, everyone else an enemy, with their health (never a friend's).
  */
-export function classifyChrs(chrs: readonly GeChr[]): GeActor[] {
+export function classifyChrs(chrs: readonly GeChr[], stageNum: number): GeActor[] {
     return chrs.flatMap((c): GeActor[] => {
         if (GONE_OR_BOND.has(c.actionType)) return [];
         if ((c.flags & C.CHRFLAG_HIDDEN) !== 0) return [];
@@ -88,6 +83,7 @@ export function classifyChrs(chrs: readonly GeChr[]): GeActor[] {
             y,
             z,
             ...(c.room === undefined ? {} : { roomId: c.room }),
+            ...(npc ? {} : enemyFight(c, stageNum)),
         }];
     });
 }
@@ -128,6 +124,8 @@ export function readChrs(memory: GameMemory): GeChr[] | undefined | null {
             bodynum: slots.readInt8(at + O['ChrRecord.bodynum']),
             actionType: slots.readInt8(at + CHR_ACTIONTYPE),
             flags: slots.readUInt32BE(at + O['ChrRecord.chrflags']),
+            damage: slots.readFloatBE(at + O['ChrRecord.damage']),
+            maxDamage: slots.readFloatBE(at + O['ChrRecord.maxdamage']),
             pos: xyz,
             ...(room === undefined ? {} : { room }),
         });

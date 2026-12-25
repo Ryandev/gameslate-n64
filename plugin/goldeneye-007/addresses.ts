@@ -58,6 +58,8 @@ export const OFFSETS = {
     "ChrRecord.bodynum": 0xf,
     "ChrRecord.chrflags": 0x14,
     "ChrRecord.prop": 0x18,
+    "ChrRecord.damage": 0xfc,
+    "ChrRecord.maxdamage": 0x100,
     "ChrRecord.model": 0x1c,
     "StandTile.room": 0x3,
     "StandFilePoint.x": 0x0,

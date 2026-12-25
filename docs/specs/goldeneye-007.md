@@ -27,3 +27,10 @@
   0x3FF, which a harder difficulty's completion leaves on the easier ones). No 007 time: the save
   keeps none. _(gameslate-n64#3, item 4)_
 - **GE-07** No best time is shown while no folder is chosen, or from the attract demo's own save.
+- **GE-08** An enemy on the Map has the health they have left and their full health, on the scale
+  of Bond's own health bar: 100 is what he has. Armour isn't health and isn't in it, so a guard who
+  wears it reads as unhurt until it is gone. Civilians, Natalya and Valentin have none, nor does a
+  dead guard. _(the maintainer, 2026-12-24, asked of every game: health bars on enemies and bosses)_
+- **GE-09** Xenia in the Jungle, Trevelyan on the Cradle, Jaws in Aztec and each of Baron Samedi's
+  three forms in Egypt are marked as bosses once hurt, not before; the same people in other missions,
+  and Ourumov and Boris, are not. _(the lead session, 2026-12-25)_

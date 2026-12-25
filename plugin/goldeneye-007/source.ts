@@ -185,8 +185,8 @@ function bondCounters(bond: GeBond): Record<string, number> {
 }
 
 /* the guards and others on the map, beside Bond */
-function actorsOf(chrs: readonly GeChr[]): Pick<GameState, 'enemies' | 'npcs'> {
-    const actors = classifyChrs(chrs);
+function actorsOf(chrs: readonly GeChr[], stageNum: number): Pick<GameState, 'enemies' | 'npcs'> {
+    const actors = classifyChrs(chrs, stageNum);
     const onSide = (side: 'enemy' | 'npc') => actors.filter(a => a.side === side).map(({ side: _side, ...a }) => a);
     return { enemies: onSide('enemy'), npcs: onSide('npc') };
 }
@@ -215,7 +215,7 @@ export function geState(raw: GeRaw, asOf: number): GameState {
         locationId,
         ...(mission ? { difficulty: DIFFICULTIES[raw.difficulty]?.id } : {}),
         position: bond?.position ?? null,
-        ...(bond && raw.chrs ? actorsOf(raw.chrs) : {}),
+        ...(bond && raw.chrs ? actorsOf(raw.chrs, raw.stageNum) : {}),
         /* what Bond holds, in a solo mission with his hands set up: left out elsewhere (not tracked) */
         ...(hands ? { inventory: heldIds, equipped: held ? `item_${held.id}` : null } : {}),
         objectives: report?.objectives ?? {},

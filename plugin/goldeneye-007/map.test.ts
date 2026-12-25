@@ -276,7 +276,7 @@ describe('floors', () => {
     });
 });
 
-const chr = (over: Partial<GeChr>): GeChr => ({ slot: 0, chrnum: 4, bodynum: 0, actionType: 1, flags: 0, pos: [1, 2, 3], room: 9, ...over });
+const chr = (over: Partial<GeChr>): GeChr => ({ slot: 0, chrnum: 4, bodynum: 0, actionType: 1, flags: 0, damage: 0, maxDamage: 4, pos: [1, 2, 3], room: 9, ...over });
 
 describe('characters', () => {
     it.each([
@@ -290,7 +290,7 @@ describe('characters', () => {
         ['a hidden guard', chr({ flags: C.CHRFLAG_HIDDEN }), []],
         ["Bond's own body in the intro", chr({ actionType: C.ACT_BONDINTRO }), []],
     ])('reads %s', (_, c, expected) => {
-        const actors = classifyChrs([c]);
+        const actors = classifyChrs([c], C.LEVELID_DAM);
         expect(actors).toMatchObject(expected);
         if (c.room === undefined) expect(actors[0]).not.toHaveProperty('roomId');
     });

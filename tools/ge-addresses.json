@@ -99,6 +99,8 @@
     "ChrRecord.bodynum",
     "ChrRecord.chrflags",
     "ChrRecord.prop",
+    "ChrRecord.damage",
+    "ChrRecord.maxdamage",
     "ChrRecord.model",
     "StandTile.room",
     "StandFilePoint.x",
