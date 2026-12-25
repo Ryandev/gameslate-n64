@@ -9,6 +9,7 @@ export const BOSS_BAR_FULL = 255;
  * the Spyborg's arms) have none, nor have the bosses the game shows no gauge for (Fortuna's, Bolse's
  * and Venom's bases, the Saucerer, Andross).
  */
+const SHOGUN = 314;
 const GAUGED_BOSSES: ReadonlySet<number> = new Set([
     292, // Granga
     293, // Attack Carrier
@@ -17,7 +18,7 @@ const GAUGED_BOSSES: ReadonlySet<number> = new Set([
     303, // Spyborg
     306, // Goras
     307, // Sarumarine
-    314, // Shogun: Sector Y's flies with two escorts, whose health the one gauge holds first
+    SHOGUN,
     315, // Vulkain
     318, // Bacoon
     319, // Golemech
@@ -28,13 +29,16 @@ const MECHBETH = 207;
 const hasGauge = (a: RawActor) => (a.boss ? GAUGED_BOSSES.has(a.id) : a.id === MECHBETH);
 const mapId = (a: RawActor) => `${a.boss ? 'boss' : 'actor'}-${a.slot}`;
 
-/**
- * The actors, with the game's own boss gauge on the boss it belongs to while the HUD shows it. In
- * Sector Y that is the first slot's Shogun, whose code fills it for all three.
+/*
+ * Whose gauge it is. In Sector Y it holds the two escort Shoguns' health together until both fall,
+ * then the lead's (fox_sy.c, SectorY_SyShogun_Update): the lead is in slot 0, the escorts in 1 and 2.
  */
+const gaugeHolder = (raw: readonly RawActor[]) => raw.find(a => a.boss && a.id === SHOGUN && a.slot > 0) ?? raw.find(hasGauge);
+
+/** The actors, with the game's own boss gauge on the boss it belongs to while the game shows it. */
 export function withBossBar(actors: readonly Sf64Actor[], { bossBar, actors: raw }: { bossBar: number | null; actors: readonly RawActor[] }): Sf64Actor[] {
-    const holder = raw.find(hasGauge);
-    /* an emptied gauge is a beaten boss's, whatever it still draws while it blows up */
+    const holder = gaugeHolder(raw);
+    /* an empty gauge is a beaten boss blowing up, or the Spyborg between its two lives */
     if (bossBar === null || bossBar <= 0 || !holder) return [...actors];
     const health = { left: Math.min(bossBar, BOSS_BAR_FULL), full: BOSS_BAR_FULL };
     return actors.map(a => (a.id === mapId(holder) ? { ...a, health, boss: true } : a));

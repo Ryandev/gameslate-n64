@@ -28,8 +28,11 @@ describe('Star Fox 64: the boss gauge', () => {
         expect(bars([raw(0, 313)], 100)).toEqual([none('boss-0')]);
     });
 
-    it("SF64BOSS-02: Sector Y's three Shoguns share the first one's gauge, and Macbeth's is an actor", () => {
-        expect(bars([raw(0, 314), raw(1, 314), raw(2, 314)], 200)).toEqual([{ id: 'boss-0', health: { left: 200, full: 255 }, boss: true }, none('boss-1'), none('boss-2')]);
+    it("SF64BOSS-02: in Sector Y the gauge is the escorts' until both fall, then the lead's, and Macbeth's is an actor", () => {
+        const bar = { health: { left: 200, full: 255 }, boss: true };
+        expect(bars([raw(0, 314), raw(1, 314), raw(2, 314)], 200)).toEqual([none('boss-0'), { id: 'boss-1', ...bar }, none('boss-2')]);
+        expect(bars([raw(0, 314), raw(2, 314)], 200)).toEqual([none('boss-0'), { id: 'boss-2', ...bar }]);
+        expect(bars([raw(0, 314)], 200)).toEqual([{ id: 'boss-0', ...bar }]);
         expect(bars([raw(4, 206, false), raw(5, 207, false)], 200)).toEqual([{ id: 'actor-5', health: { left: 200, full: 255 }, boss: true }]);
     });
 
