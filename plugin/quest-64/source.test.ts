@@ -23,6 +23,7 @@ const RAW: Q64Raw = {
     agility: 5,
     defense: 4,
     exp: 0,
+    expStep: 100,
     elements: [1, 1, 1, 1],
     /* live: x -26, floor height 4, z 0, facing the Abbott (+x, rot.y π/2) */
     pos: [-26, 4, 0],
@@ -79,12 +80,12 @@ describe('Quest 64', () => {
                 map: 0,
                 submap: 0,
                 npcs: [{ pos: [15, 30, -233], heading: Math.PI / 2 }],
-                enemies: [{ pos: [100, 0, 200], heading: -Math.PI }],
+                enemies: [{ pos: [100, 0, 200], heading: -Math.PI, hp: 7, maxHp: 9, slot: 0, boss: false }],
             },
             0,
         );
         expect(state.npcs).toEqual([{ id: 'npc-0', label: 'Villager', x: 15, y: 30, z: -233, headingDeg: 90, roomId: 0 }]);
-        expect(state.enemies).toEqual([{ id: 'monster-0', label: 'Monster', x: 100, y: 0, z: 200, headingDeg: -180, roomId: 0 }]);
+        expect(state.enemies).toEqual([{ id: 'monster-0', label: 'Monster', x: 100, y: 0, z: 200, headingDeg: -180, roomId: 0, health: { left: 7, full: 9 } }]);
     });
 
     it('shows nobody on the title', () => {
@@ -166,6 +167,8 @@ describe('Quest 64', () => {
         for (const [i, x] of [[1, 10], [3, 30], [4, 40]] as const) {
             c.write(slot(i) + O['MonsterBattleData.monster_id'], 2, 5);
             c.writeFloat(slot(i) + O['MonsterBattleData.posrot'], x);
+            c.write(slot(i) - O['EnemyAction.battleData'] + O['EnemyAction.currHP'], 2, 1);
+            c.write(slot(i) - O['EnemyAction.battleData'] + O['EnemyAction.monBaseData'], 4, 0x8020e6f0 | 0);
         }
         expect(q64Source.createSession(c.memory)?.poll()?.enemies?.map(e => e.x)).toEqual([10, 30]);
     });

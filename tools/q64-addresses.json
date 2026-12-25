@@ -50,9 +50,13 @@
     "PlayerMainData.def",
     "PlayerMainData.exp",
     "PlayerMainData.elements",
+    "PlayerMainData.spiritLevel",
     "PlayerPosData.posrot",
     "PlayerPosData.posrot.rot.y",
+    "EnemyAction.currHP",
+    "EnemyAction.monBaseData",
     "EnemyAction.battleData",
+    "MonsterBaseData.maxHP",
     "MonsterBattleData.posrot",
     "MonsterBattleData.monster_id",
     "MapData.rom_start",
@@ -67,12 +71,14 @@
   "sizes": [
     "PlayerMainData",
     "EnemyAction",
+    "MonsterBaseData",
     "MapData",
     "unkSubmapData"
   ],
   "expectSizes": {
     "PlayerMainData": "0x4C",
     "EnemyAction": "0x128",
+    "MonsterBaseData": "0x38",
     "MapData": "0x44",
     "unkSubmapData": "0x18"
   },

@@ -28,9 +28,13 @@ export const OFFSETS = {
     "PlayerMainData.def": 0xe,
     "PlayerMainData.exp": 0x10,
     "PlayerMainData.elements": 0x24,
+    "PlayerMainData.spiritLevel": 0x34,
     "PlayerPosData.posrot": 0x0,
     "PlayerPosData.posrot.rot.y": 0x10,
+    "EnemyAction.currHP": 0xa,
+    "EnemyAction.monBaseData": 0x20,
     "EnemyAction.battleData": 0x24,
+    "MonsterBaseData.maxHP": 0x6,
     "MonsterBattleData.posrot": 0x0,
     "MonsterBattleData.monster_id": 0x50,
     "MapData.rom_start": 0x4,
@@ -46,6 +50,7 @@ export const OFFSETS = {
 export const SIZES = {
     PlayerMainData: 0x4c,
     EnemyAction: 0x128,
+    MonsterBaseData: 0x38,
     MapData: 0x44,
     unkSubmapData: 0x18,
 } as const;

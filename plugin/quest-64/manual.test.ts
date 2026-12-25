@@ -40,6 +40,7 @@ const RAW: Q64Raw = {
     agility: 9,
     defense: 8,
     exp: 0,
+    expStep: 100,
     elements: [5, 3, 2, 1],
     pos: [0, 0, 0],
     heading: 0,

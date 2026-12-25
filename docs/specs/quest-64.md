@@ -22,3 +22,11 @@
   open, checked a boss at a time over a playthrough, and a text once shown stays shown; no
   string the pack draws, gated or not, tells how the game ends or the turns it never tells, and
   the always-drawn place names name no boss.
+- **Q64BAR-01** In a battle each monster on the Map has the health it has left and what its kind
+  begins with, so a hurt one has a bar under it. A felled one is off the Map. _(the maintainer,
+  2026-12-24, asked of every game: health bars on enemies)_
+- **Q64BAR-02** The level bar shows the experience the next spirit level still needs, of what this
+  one takes, from the game's own table, as the status screen's bar does. Nothing is shown while a
+  level is earned and not yet given; past the last one it says so. _(the maintainer, 2026-12-24)_
+- **Q64BAR-03** A boss is marked as one, and named "Boss", from the start of its battle; while it
+  only stands in its place it isn't on the Map. _(the lead session, 2026-12-25)_

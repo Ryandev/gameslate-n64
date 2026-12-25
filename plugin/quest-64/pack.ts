@@ -40,10 +40,13 @@ export const q64Pack: GamePack = {
             { id: 'agility', label: 'Agility' },
             { id: 'defense', label: 'Defence' },
             { id: 'exp', label: 'Experience' },
+            { id: 'expToNext', label: 'Experience to the next spirit level' },
+            { id: 'expStep', label: 'Experience this spirit level takes' },
             { id: 'spirits', label: 'Spirit levels (all elements)' },
             { id: 'day', label: 'Day' },
             ...Q64_ITEMS.map(({ id, label }) => ({ id: heldCounter(id), label: `${label} held` })),
         ],
+        levelProgress: { toNext: 'expToNext', step: 'expStep' },
         flagSets: [],
         inventoryLayouts: [
             { kind: 'counters', id: 'brian', title: 'Brian', counters: ['hp', 'mp', 'agility', 'defense'] },
