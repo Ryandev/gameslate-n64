@@ -24,3 +24,12 @@
 - **K64-06** Items' File complete opens a list of what the percentage still wants: each planet's
   boss, ticked once the save says it is beaten, and each planet's Crystal Shards, ticked once all
   of them are found. A later planet's rows wait as its shards do. _(gameslate-n64#3, item 9)_
+- **K64FIGHT-01** Each live foe on the Map has the health it has left and what its kind begins with,
+  from the game's own record, so the Map draws a bar under a hurt one (whole numbers: one with a
+  single point shows none); a beaten one has none. A read
+  that fails shows nobody. _(the maintainer, 2026-12-24, asked of every game: health bars on enemies
+  and bosses)_
+- **K64FIGHT-02** A planet's boss, or a rival fought as one, has a bar at the top of the Map, called
+  what its pin is ("Boss", "Rival Boss": names stay gated, K64-05), as full as the game's own boss
+  gauge, while the gauge is up and not empty. Its parts have none, and a mini-boss has a bar under
+  the monster itself, out of the same gauge, not named. _(the lead session, 2026-12-25)_

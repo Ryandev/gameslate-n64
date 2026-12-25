@@ -1,4 +1,5 @@
-import type { EnemyActor, GameState } from '@gameslate/sdk';
+import type { Bytes, EnemyActor, GameState } from '@gameslate/sdk';
+import { foeHealth, gaugeHealth } from './foe-health.js';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { ABILITY_BY_ID, isAbilityValue } from './abilities.js';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
@@ -66,6 +67,12 @@ export const ADDRESSES = {
     trackEntityId: 0x800e77a0,
     trackAction: 0x800e7880,
     trackSaveIdx: S.D_800E91E0,
+    /** f32 a slot: its health, given at spawn (func_80198DBC_ovl7, ovl7/enelib.c) */
+    trackHp: 0x800e7b20,
+    /** a pointer a slot: what func_80198914_ovl7 set the entity up from (foe-health.ts) */
+    trackSetup: 0x800e1b50,
+    /** f32 left, f32 full: the HUD's boss gauge; full is 0 with none up (func_800BC11C, func_800BC1FC, ovl1_13.c) */
+    bossGauge: 0x800d6e58,
 } as const;
 
 const TRACK_SLOTS = 0x70;
@@ -135,6 +142,8 @@ export interface Kirby64TrackActor {
     y: number;
     z: number;
     pathNode: number;
+    health?: EnemyActor['health'];
+    boss?: true;
 }
 
 export interface Kirby64LiveRoom {
@@ -222,6 +231,8 @@ function buildStageEntities(live: Kirby64LiveRoom | undefined): Pick<GameState, 
             y: ay,
             z: az,
             roomId: live.room,
+            ...(a.health ? { health: a.health } : {}),
+            ...(a.boss ? { boss: true } : {}),
         };
         if (a.kind === 'enemy') enemies.push(item);
         else npcs.push(item);
@@ -355,6 +366,23 @@ interface RoomPathCache {
     path: RoomPath;
 }
 
+const BOSS_JOBS: ReadonlySet<number> = new Set([JOB_WORLD_BOSS, JOB_CHAR_BOSS]);
+
+/*
+ * The slot the boss gauge is about. A boss and its parts share a job; the body is the one whose action
+ * is 0 (Rock Star's takes the last slot), or, once it moves on from that (Pop Star's), the first.
+ * A mini-boss's own slot is only the fight's fixed marker: the monster is the first enemy slot, whose
+ * health is the gauge's (in all eight fights of TASVideos 7288M), and later ones begin with more than
+ * their kind's record says.
+ */
+function gaugeHolder(jobs: Bytes, gobjs: Bytes, actions: Bytes, hps: Bytes, gauge: Bytes): number | undefined {
+    const live = Array.from({ length: TRACK_SLOTS }, (_, i) => i).filter(i => gobjs.readUInt32BE(i * 4) !== 0);
+    const bosses = live.filter(i => BOSS_JOBS.has(jobs.readInt32BE(i * 4)));
+    if (bosses.length > 0) return bosses.find(i => actions.readUInt8(i) === 0) ?? bosses[0];
+    const monster = live.find(i => jobs.readInt32BE(i * 4) === JOB_ENEMY);
+    return monster !== undefined && hps.readFloatBE(monster * 4) === gauge.readFloatBE(0) ? monster : undefined;
+}
+
 function readLiveRoom(
     memory: GameMemory,
     world: number,
@@ -397,8 +425,11 @@ function readLiveRoom(
     const entityIds = memory.read(at(A.trackEntityId), TRACK_SLOTS * 2);
     const actions = memory.read(at(A.trackAction), TRACK_SLOTS);
     const saveIdxs = memory.read(at(A.trackSaveIdx), TRACK_SLOTS * 4);
+    const hps = memory.read(at(A.trackHp), TRACK_SLOTS * 4);
+    const setups = memory.read(at(A.trackSetup), TRACK_SLOTS * 4);
+    const gauge = memory.read(at(A.bossGauge), 8);
 
-    if (!jobs || !gobjs || !xs || !ys || !zs || !angles || !nodes || !facings) {
+    if (!jobs || !gobjs || !xs || !ys || !zs || !angles || !nodes || !facings || !hps || !setups || !gauge || !actions) {
         return { liveRoom: paused ? { room, paused, roomPath, actors: [] } : undefined, nextCache };
     }
 
@@ -422,6 +453,7 @@ function readLiveRoom(
     const actors: Kirby64TrackActor[] = [];
     const roomActive = substate === 1 || substate === 2 || kirby !== undefined;
     if (roomActive) {
+        const holder = gaugeHolder(jobs, gobjs, actions, hps, gauge);
         for (let i = 1; i < TRACK_SLOTS; i++) {
             const job = jobs.readInt32BE(i * 4);
             const gobj = gobjs.readUInt32BE(i * 4);
@@ -441,7 +473,10 @@ function readLiveRoom(
                           : job === JOB_MINIBOSS
                             ? 'Mini-Boss'
                             : 'Enemy';
-                actors.push({ slot: i, kind: 'enemy', label, x: ax, y: ay, z: az, pathNode });
+                const own = job === JOB_ENEMY ? foeHealth(memory, hps.readFloatBE(i * 4), setups.readUInt32BE(i * 4)) : undefined;
+                const health = (i === holder ? gaugeHealth(gauge) : undefined) ?? own;
+                const boss = health !== undefined && job !== JOB_ENEMY;
+                actors.push({ slot: i, kind: 'enemy', label, x: ax, y: ay, z: az, pathNode, ...(health ? { health } : {}), ...(boss ? { boss } : {}) });
             } else if (job === JOB_HELPER) {
                 const eid = entityIds?.readUInt16BE(i * 2) ?? 0;
                 actors.push({
@@ -453,7 +488,7 @@ function readLiveRoom(
                     z: az,
                     pathNode,
                 });
-            } else if (job === JOB_ITEM && banks && entityIds && actions) {
+            } else if (job === JOB_ITEM && banks && entityIds) {
                 const bankId = banks.readUInt8(i);
                 const entityId = entityIds.readUInt16BE(i * 2);
                 const action = actions.readUInt8(i);
