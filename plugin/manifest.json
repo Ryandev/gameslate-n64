@@ -3,7 +3,7 @@
   "name": "Nintendo 64",
   "author": "Ryandev",
   "minSdk": "0.33.0",
-  "version": "0.159.32",
+  "version": "0.159.33",
   "sdkApi": 5,
   "games": [
     {
