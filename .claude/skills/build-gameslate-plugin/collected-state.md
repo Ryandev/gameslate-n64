@@ -234,8 +234,12 @@ Read before you decide from a save bit, a spawn mark or a freed object that some
 - **A `collectedBy` says "finished with", so give it only to what is.** A ticked pin has no "Mark
   route", leaves the AI's list of pins and goes with "Hide completed markers", and until it ticks
   it is a find, not drawn at "Only what I've found". A switch that works once fits; a door that is
-  gone through again doesn't, though the game says it has been opened (gameslate-idtech1 DOOM-25,
-  Ryandev/gameslate#271, 2026-12-23).
+  gone through again doesn't, though the game says it has been opened: put its pins in a pin
+  category with `stillAPlace: true` (with `doneWord` "Opened"), and a ticked pin keeps "Mark
+  route", stays in the AI's list with its state said, stays drawn under "Hide completed markers"
+  and is no find; a shut door's `context` shows at level 1, so give it a `contextRevealWhen` when
+  it tells too much; an older core drops the field and treats the door as done (sdk 0.32.0, MAP-62; gameslate-idtech1 DOOM-25, Ryandev/gameslate#271,
+  2026-12-23).
 - **Name a save slot for what the code writes into it,** not for a table that lists it: Star Fox 64's
   two Venom slots made a list of 16 medals the game gives 15 of (2026-12-23).
 - **Check that a "done" rule fails when swapped for "cleared":** tests that set every bit can't tell
@@ -248,3 +252,6 @@ Read before you decide from a save bit, a spawn mark or a freed object that some
   - Know a chest by the shape of its talk script; the rest are gifts, named by what they give.
   - Find every way the scripts write a flag first (Xenogears has four).
   - Read the save's copy of the record: the field's own is junk while a room loads.
+- **Two things can set one flag:** a bookcase in each of Symphony of the Night's castles sets the same
+  one, so the second's pin was named before the player had been near it. Ask for its own square of the
+  map too, and test every pin whose flag another shares (SOTN-57, 2026-12-24).
