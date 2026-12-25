@@ -6,9 +6,9 @@ import { CONSTANTS as C, OFFSETS, SIZES, SYMBOLS } from './addresses.js';
 export const ALIEN_TYPE_COUNT = 0x30;
 
 /*
- * The boss's own parts (its arms, heads, tail), which it spawns with: types 0x1C to 0x1F in every
- * level (the boss rows of D_8003CEC0, core/alien_waves.c), and 0x22 in the Comet, the arm that
- * takes one's place (its alien_types.c). Each takes damage of its own, but the fight is the boss's.
+ * The boss's own parts: types 0x1C to 0x1F wherever a level uses them (arms, heads and a tail it
+ * spawns with, the boss rows of D_8003CEC0 in core/alien_waves.c; America's thrown saw; the Comet's
+ * replacement arms, 0x1F and its own 0x22). Each takes damage of its own, but the fight is the boss's.
  */
 const BOSS_PARTS = { first: 0x1c, last: 0x1f, cometArm: 0x22 } as const;
 /* Greece's type 0x23 is Daisy (its alien_types.c): a friend, whatever list she is in */
