@@ -37,3 +37,9 @@
   as a secret, on the skill being played, ticked by what ticks its pin and in the list only in its
   level. A secret's row never says what it holds. Built from the player's ROM. Kills opens none:
   the monsters alive are the Map's dots. _(design rule 12; gameslate-n64#3, 2026-12-23)_
+- **D64FIGHT-01** Each live monster on the Map has the health it has left and what its kind begins
+  with, from the game's own table, so the Map draws a bar under a hurt one. A dead one is off the Map.
+  A read that fails gives no sample. _(the maintainer, 2026-12-24, asked of every game: health bars
+  on enemies and bosses)_
+- **D64FIGHT-02** The Cyberdemon and the Mother Demon are marked as bosses once they are awake
+  (no longer in a state that only looks for the player), and not before. _(the lead session, 2026-12-25)_

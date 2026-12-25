@@ -35,6 +35,7 @@ import { mtSource, mtState, type MtRaw } from '../plugin/mario-tennis/source.js'
 import { MODES as STADIUM_MODES, stadiumSource, stadiumState } from '../plugin/pokemon-stadium/source.js';
 import { bodyHarvestSource, bodyHarvestState, LEVELS as BH_LEVELS, MODES as BH_MODES } from '../plugin/body-harvest/source.js';
 import type { GamePlugin } from '@gameslate/sdk/plugin';
+import { NO_FIGHTS } from '../plugin/doom-64/monster-health.js';
 
 const DK64_RAW: Dk64Raw = {
     map: 1,
@@ -100,8 +101,9 @@ const D64_LEVEL: D64Raw = {
         items: 0,
         secrets: 0,
     },
-    body: { address: 0x80143f60, x: 0, y: 0, z: 0, angle: 0, flags: 0, player: 0x80063240, type: 0, health: 100 },
+    body: { address: 0x80143f60, x: 0, y: 0, z: 0, angle: 0, flags: 0, player: 0x80063240, type: 0, state: 0, health: 100 },
     things: [],
+    fights: NO_FIGHTS,
     totals: { kills: 0, items: 0, secrets: 0 },
     sectorFlags: [0],
     itemsSeen: [],

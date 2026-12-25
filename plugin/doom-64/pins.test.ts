@@ -13,6 +13,7 @@ import { MAPS } from './places.js';
 import { rdramMemory } from '../rdram-memory.js';
 import { d64Source, d64State, SKILLS, type D64Mobj, type D64Raw } from './source.js';
 import { mapWad, romWad, type Wad } from './wad.js';
+import { NO_FIGHTS } from './monster-health.js';
 
 const thing = (type: number, options: number, tid = 0): Thing => ({ x: 10, y: -20, z: 0, angle: 0, type, options, tid });
 
@@ -132,8 +133,8 @@ describe('a secret area\'s pin', () => {
 
 /* the pins' conditions against what the source streams */
 describe('a pin\'s status from the live state', () => {
-    const body: D64Mobj = { address: 0x80143f60, x: 0, y: 0, z: 0, angle: 0, flags: 0x4, player: ADDRESSES.player, type: 0, health: 100 };
-    const shells: D64Mobj = { address: 0x80150000, x: 10 * 65536, y: -20 * 65536, z: 0, angle: 0, flags: 0x1, player: 0, type: 77, health: 1000 };
+    const body: D64Mobj = { address: 0x80143f60, x: 0, y: 0, z: 0, angle: 0, flags: 0x4, player: ADDRESSES.player, type: 0, state: 0, health: 100 };
+    const shells: D64Mobj = { address: 0x80150000, x: 10 * 65536, y: -20 * 65536, z: 0, angle: 0, flags: 0x1, player: 0, type: 77, state: 0, health: 1000 };
     const raw: D64Raw = {
         drawerStatus: 1,
         demoPlayback: 0,
@@ -155,6 +156,7 @@ describe('a pin\'s status from the live state', () => {
         },
         body,
         things: [],
+        fights: NO_FIGHTS,
         totals: { kills: 0, items: 0, secrets: 1 },
         sectorFlags: [0, 0x20],
         itemsSeen: [],

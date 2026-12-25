@@ -13,6 +13,7 @@ import { d64Source, d64State, type D64Mobj, type D64Raw } from './source.js';
 import { buildWad, roomLevel } from './synthetic-wad.js';
 import { ADDRESSES } from './addresses.js';
 import { rdramMemory } from '../rdram-memory.js';
+import { NO_FIGHTS } from './monster-health.js';
 
 const room = () => readLevel(readWad(buildWad(roomLevel()), 'test'), 'MAP01');
 
@@ -124,7 +125,7 @@ describe('a Doom 64 level map', () => {
 
     it('turns the player arrow as the game faces: east to 90°, north to 0°', () => {
         if (!layer) throw new Error('no layer');
-        const body: D64Mobj = { address: 0x80143f60, x: 0, y: 0, z: 0, angle: 0, flags: 0x4, player: ADDRESSES.player, type: 0, health: 100 };
+        const body: D64Mobj = { address: 0x80143f60, x: 0, y: 0, z: 0, angle: 0, flags: 0x4, player: ADDRESSES.player, type: 0, state: 0, health: 100 };
         const player = {
             mo: body.address,
             health: 100,
@@ -139,7 +140,7 @@ describe('a Doom 64 level map', () => {
             items: 0,
             secrets: 0,
         };
-        const raw: D64Raw = { drawerStatus: 1, demoPlayback: 0, skill: 0, map: 1, player, body, things: [], totals: { kills: 0, items: 0, secrets: 0 }, sectorFlags: [0], itemsSeen: [] };
+        const raw: D64Raw = { drawerStatus: 1, demoPlayback: 0, skill: 0, map: 1, player, body, things: [], fights: NO_FIGHTS, totals: { kills: 0, items: 0, secrets: 0 }, sectorFlags: [0], itemsSeen: [] };
         /* the web's turn of the arrow (pointing up at 0°), clockwise */
         const arrowAt = (angle: number) => {
             const heading = d64State({ ...raw, body: { ...body, angle } }, 0).position?.headingDeg ?? NaN;

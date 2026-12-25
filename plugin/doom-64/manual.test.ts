@@ -16,6 +16,7 @@ import { ADDRESSES as A } from './addresses.js';
 import { readLevel } from './level.js';
 import { D64_MANUAL } from './manual.js';
 import { levelLandmarks } from './map.js';
+import { NO_FIGHTS } from './monster-health.js';
 import { d64Pack } from './pack.js';
 import { PICKUPS } from './pickups.js';
 import { KEY_THINGS, keyPin, pickupPin } from './pins.js';
@@ -192,7 +193,7 @@ const except = (strings: readonly string[], exempt: readonly string[]) => string
 
 const FIXED = 65536;
 const MF_SHOOTABLE_COUNTKILL = 0x400004;
-const BODY: D64Mobj = { address: 0x80143f60, x: 0, y: 0, z: 0, angle: 0, flags: 0x4, player: A.player, type: 0, health: 100 };
+const BODY: D64Mobj = { address: 0x80143f60, x: 0, y: 0, z: 0, angle: 0, flags: 0x4, player: A.player, type: 0, state: 0, health: 100 };
 
 /* a level read with everything held and every monster alive, on each skill (a hacked one too) */
 function levelStates(): GameState[] {
@@ -226,6 +227,7 @@ function levelStates(): GameState[] {
         },
         body: BODY,
         things: monsters,
+        fights: NO_FIGHTS,
         totals: { kills: 10, items: 10, secrets: 10 },
         sectorFlags: [0x20],
         itemsSeen: [],

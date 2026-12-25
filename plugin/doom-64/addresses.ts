@@ -33,6 +33,12 @@
  * count, and every sector's floor, ceiling and secret flag matches the ROM's. DOOM64-RE's `sector_t` (r_local.h, `VINT` is `int`), compiled with
  * `gcc -m32` (the same 4-byte ints and pointers as MIPS o32), gives sizeof 0x78 and
  * offsetof(flags) 0x40, as the code uses them.
+ *
+ * The monsters' health (2026-12-25): the RE notes `mobjinfo[]` at 0x80051238 (`doominfo.c`) and
+ * `A_Look` at 0x80011340 (`p_enemy.c`). In the replay's MAP01 snapshots and MAP29's from a shared
+ * save, every monster's `mobj->info` is that table's row for its type (0x60 a row), its health never
+ * over the row's `spawnhealth` (+8), and the action of the `state_t` it stands in while it waits (+0xC) is
+ * that address.
  */
 
 export const ADDRESSES = {
@@ -58,6 +64,8 @@ export const ADDRESSES = {
     /* sector_t *sectors and s32 numsectors */
     sectors: 0x800a5e88,
     numSectors: 0x800a5ee8,
+    /* mobjinfo_t mobjinfo[], by mobjtype_t */
+    mobjInfo: 0x80051238,
 } as const;
 
 /* the level totals' words, from ADDRESSES.levelTotals */
@@ -108,8 +116,20 @@ export const MOBJ = {
     angle: 0x38,
     /* mobjtype_t: an index into mobjinfo[] (doominfo.h) */
     type: 0x60,
+    /* state_t *state */
+    state: 0x6c,
     health: 0x70,
 } as const;
 
 /* the bytes of a mobj_t one poll reads: through health */
 export const MOBJ_READ_BYTES = MOBJ.health + 4;
+
+/* mobjinfo_t, 32-bit; the rows up to MT_RESURRECTOR (19), the last monster */
+export const MOBJINFO = { spawnHealth: 0x08, strideBytes: 0x60, monsterRows: 20 } as const;
+
+/* offsetof(state_t, action), 32-bit */
+export const STATE = { action: 0x0c } as const;
+
+/* `A_Look`: the action of the states a monster waits in until it sees or hears the player. A
+ * value compared, not an address read */
+export const LOOK_ACTION = 0x80011340;

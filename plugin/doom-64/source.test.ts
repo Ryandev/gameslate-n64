@@ -5,6 +5,7 @@ import { console64 } from '../fake-console.js';
 import { ADDRESSES as A, LEVEL_TOTALS, MOBJ as M, MOBJ_READ_BYTES, PLAYER as P, SECTOR } from './addresses.js';
 import { d64Pack, placeName } from './pack.js';
 import { d64Source, d64State, liveMonsters, presentItems, type D64Mobj, type D64Player, type D64Raw } from './source.js';
+import { NO_FIGHTS } from './monster-health.js';
 
 const BODY_AT = 0x80143f60;
 const FIXED = 65536;
@@ -32,10 +33,11 @@ const BODY: D64Mobj = {
     flags: 0x4,
     player: A.player,
     type: 0,
+    state: 0,
     health: 100,
 };
 /* a live Imp, a dead Zombieman, and a thing that isn't a monster */
-const IMP: D64Mobj = { address: 0x80150000, x: 100 * FIXED, y: -200 * FIXED, z: 0, angle: 0xc0000000, flags: 0x400004, player: 0, type: 9, health: 60 };
+const IMP: D64Mobj = { address: 0x80150000, x: 100 * FIXED, y: -200 * FIXED, z: 0, angle: 0xc0000000, flags: 0x400004, player: 0, type: 9, state: 0, health: 60 };
 const CORPSE: D64Mobj = { ...IMP, address: 0x80150100, type: 7, flags: 0x400000, health: -3 };
 const ITEM: D64Mobj = { ...IMP, address: 0x80150200, type: 49, flags: 0x1, health: 1000 };
 const TOTALS = { kills: 55, items: 33, secrets: 4 };
@@ -49,6 +51,7 @@ const LEVEL: D64Raw = {
     player: PLAYER,
     body: BODY,
     things: [],
+    fights: NO_FIGHTS,
     totals: TOTALS,
     sectorFlags: SECTOR_FLAGS,
     itemsSeen: [],
@@ -105,7 +108,7 @@ describe('Doom 64', () => {
 
     it('puts the monsters still alive on the map, and nothing else', () => {
         expect(d64State({ ...LEVEL, things: [BODY, IMP, CORPSE, ITEM] }, 0).enemies).toEqual([
-            { id: 'mobj-80150000', label: 'Imp', x: 100, y: 0, z: -200, headingDeg: 270 },
+            { id: 'mobj-80150000', label: 'Imp', x: 100, y: 0, z: -200, headingDeg: 270, health: { left: 60 } },
         ]);
         /* in a level, none alive is an empty list, not an unknown */
         expect(d64State({ ...LEVEL, things: [BODY, CORPSE, ITEM] }, 0).enemies).toEqual([]);
@@ -116,7 +119,7 @@ describe('Doom 64', () => {
         ['alive', IMP],
         ['dead', CORPSE],
     ])('refuses a counted kill (%s) of a type it has no monster for', (_, m) => {
-        expect(() => liveMonsters([{ ...m, type: 3 }])).toThrow(/counts as a kill but its type 3/);
+        expect(() => liveMonsters([{ ...m, type: 3 }], NO_FIGHTS)).toThrow(/counts as a kill but its type 3/);
     });
 
     it.each([
@@ -125,7 +128,7 @@ describe('Doom 64', () => {
         ['at 0 health', { health: 0 }],
         ['of a type that is no monster, not counted as a kill', { type: 3, flags: 0x4 }],
     ])('leaves off a thing %s', (_, change) => {
-        expect(liveMonsters([{ ...IMP, ...change }])).toEqual([]);
+        expect(liveMonsters([{ ...IMP, ...change }], NO_FIGHTS)).toEqual([]);
     });
 
     it.each([

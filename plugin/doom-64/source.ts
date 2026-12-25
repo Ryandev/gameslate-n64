@@ -1,6 +1,7 @@
 import type { EnemyActor, GameState, Position3D } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { ADDRESSES as A, LEVEL_TOTALS as T, MOBJ as M, MOBJ_READ_BYTES, PLAYER as P, PLAYER_READ_BYTES, MS_SECRET, SECTOR } from './addresses.js';
+import { monsterFight, NO_FIGHTS, readFights, type D64Fights } from './monster-health.js';
 import { itemHereFlag, PICKUP_MOBJ_TYPES, secretSectorsSet } from './pickups.js';
 import { MAPS, mapId } from './places.js';
 import { keyedItemId } from '../table-key.js';
@@ -9,7 +10,7 @@ import { keyedItemId } from '../table-key.js';
  * Doom 64, US (ROM header NDME, version 0). Addresses from the reverse-engineered source and the
  * ROM's code (addresses.ts): the phase, the level and skill, and the status bar's health, armor,
  * ammo, keys and weapons, with the level's kills, items and secrets out of its totals; on the map,
- * the player's body (`players[0].mo`), the monsters still alive and the pickups still lying (the
+ * the player's body (`players[0].mo`), the monsters still alive with their health and the pickups still lying (the
  * `mobjhead` ring), and which secret areas are still unfound (each sector's `MS_SECRET`).
  */
 
@@ -99,6 +100,8 @@ export interface D64Mobj {
     flags: number;
     player: number;
     type: number;
+    /** the `state_t` it is in */
+    state: number;
     health: number;
 }
 
@@ -120,6 +123,7 @@ export interface D64Raw {
      * level (DrawerStatus 1, no demo) */
     body: D64Mobj | null;
     things: D64Mobj[];
+    fights: D64Fights;
     totals: D64Totals | null;
     sectorFlags: number[];
     /** the pickups' flags (itemHereFlag) seen in this level since it started, kept by the session */
@@ -222,14 +226,14 @@ function positionOf(body: D64Mobj | null): Position3D {
     return worldOf(body);
 }
 
-/** The monsters still alive, as map markers. A counted kill of a type the table lacks throws. */
-export function liveMonsters(things: readonly D64Mobj[]): EnemyActor[] {
+/** The monsters still alive, as map markers, each with its health. A counted kill of a type the table lacks throws. */
+export function liveMonsters(things: readonly D64Mobj[], fights: D64Fights): EnemyActor[] {
     return things.flatMap(m => {
         if (!(m.flags & MF_COUNTKILL)) return [];
         const label = MONSTERS.get(m.type);
         if (!label) throw new Error(`thing 0x${m.address.toString(16)} counts as a kill but its type ${m.type} is no monster we know`);
         const alive = m.flags & MF_SHOOTABLE && m.health > 0;
-        return alive ? [{ id: `mobj-${m.address.toString(16)}`, label, ...worldOf(m) }] : [];
+        return alive ? [{ id: `mobj-${m.address.toString(16)}`, label, ...worldOf(m), ...monsterFight(m, fights) }] : [];
     });
 }
 
@@ -263,7 +267,7 @@ function levelState(raw: D64Raw, asOf: number): GameState {
         locationId: levelId,
         difficulty: skill,
         position: positionOf(raw.body),
-        enemies: liveMonsters(raw.things),
+        enemies: liveMonsters(raw.things, raw.fights),
         inventory: inventoryOf(p),
         counters,
         flags: itemFlags(raw.itemsSeen, presentItems(raw.things, levelId)),
@@ -308,6 +312,7 @@ function readMobj(memory: GameMemory, address: number, what: string): { mobj: D6
         flags: b.readUInt32BE(M.flags),
         player: b.readUInt32BE(M.player),
         type: b.readInt32BE(M.type),
+        state: b.readUInt32BE(M.state),
         health: b.readInt32BE(M.health),
     };
     return { mobj, next: b.readUInt32BE(M.next) };
@@ -392,15 +397,16 @@ function readSectorFlags(memory: GameMemory): number[] | null {
     return Array.from({ length: count }, (_, i) => b.readUInt32BE(i * SECTOR.strideBytes + SECTOR.flags));
 }
 
-type LevelReads = Pick<D64Raw, 'body' | 'things' | 'totals' | 'sectorFlags'>;
+type LevelReads = Pick<D64Raw, 'body' | 'things' | 'fights' | 'totals' | 'sectorFlags'>;
 
 /* in a level, the player's body, the ring, the totals and the sectors; elsewhere none is the level's */
 function readLevelThings(memory: GameMemory, player: D64Player, first: number): LevelReads | null {
     const body = readMobj(memory, player.mo, 'players[0].mo');
     const things = readThings(memory, first);
+    const fights = things && readFights(memory, things);
     const totals = readTotals(memory);
     const sectorFlags = readSectorFlags(memory);
-    return body && things && totals && sectorFlags ? { body: body.mobj, things, totals, sectorFlags } : null;
+    return body && things && fights && totals && sectorFlags ? { body: body.mobj, things, fights, totals, sectorFlags } : null;
 }
 
 /** One poll's reads, and which instance of the level they are of (`end_time`). */
@@ -425,7 +431,7 @@ function readRaw(memory: GameMemory): Read | null {
     if (endTime === undefined || drawerStatus === undefined || demoPlayback === undefined || skill === undefined || map === undefined || first === undefined || !player)
         return null;
     const inLevel = drawerStatus === DRAWER.level && demoPlayback === 0;
-    const level = inLevel ? readLevelThings(memory, player, first) : { body: null, things: [], totals: null, sectorFlags: [] };
+    const level = inLevel ? readLevelThings(memory, player, first) : { body: null, things: [], fights: NO_FIGHTS, totals: null, sectorFlags: [] };
     if (!level || word(A.drawerStatus) !== drawerStatus || word(A.endTime) !== endTime) return null;
     return { raw: { drawerStatus, demoPlayback, skill, map, player, ...level }, endTime };
 }
