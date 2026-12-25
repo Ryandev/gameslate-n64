@@ -95,7 +95,7 @@ dump and checked by eye.
 - **Not shown:** the Ref's story stops at Venom's door: what happens there is told nowhere.
 - **Not shown:** ordinary enemies' health: the game keeps no full amount to measure it against.
 - **Can be wrong:** in the on-rails boss chases (Area 6's Gorgon, Andross), Fox flies on past the last placed level object, off the top of the strip.
-- **Can be wrong:** a boss's bar was seen against the screen for Granga only; the others' go by the same gauge.
+- **Can be wrong:** a boss's bar was seen against the screen for Granga, and followed down in memory for the Gorgon (235, 215, 4 of 255); the others' go by the same gauge.
 - **Can be wrong:** US 1.1 (`NFXE.1`) is checked against its ROM's maps and attract loop only (Verification): nothing in flight (level, Fox's position, the HUD's hits, lives and bombs, wingmen, actors, the save's medals) has been read from a 1.1 ROM in play, since the attract loop has no gameplay demo and the TAS movies here are 1.0's. Those reads are the 1.0 ones at the decomp's rev1 symbols (`map.test.ts`). A different DMA table or object list fails loud (the table's self-entry and the strict ObjectInit parse).
 - **Can be wrong:** the Ref's story follows every planet the save has ever cleared, not this run's route: a world flown on an earlier run stays open on a later one that took another way.
 - **Not supported:** builds other than the US 1.0 (`NFXE.0`) and 1.1 (`NFXE.1`) ROMs.
