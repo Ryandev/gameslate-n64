@@ -79,7 +79,7 @@ panels:
 - **Not shown:** the map is flat (no 3D tilt), and abilities and items have no icons.
 - **Not shown:** no hints of our own or wayfinding: the chat answers from the live state and the chips.
 - **Not shown:** Pop Star's rows on the checklists read "?" until Spoilers is raised, though nothing gates them: they have no rule for when to show (gameslate#256).
-- **Not shown:** a mini-boss that is a swarm (Neo Star, stage 2) has no bar: its gauge counts the whole swarm, which isn't among the enemies on the map.
+- **Not shown:** a fight against a wave or swarm (Neo Star's stage 2, Ripple Star's stage 3) has no bar: the game's gauge counts the foes left, not one foe's health.
 - **Can be wrong:** the 17 given shards' pins are placed from the code that spawns them, not seen on screen: a miniboss's shard appears where it's beaten (pinned at its placement), and an Adeleine who walks gives hers where she then stands.
 - **Can be wrong:** the shard pins' collected state is checked against TASVideos 7288M's snapshots (Verification) but not yet in a live run on the PC.
 - **Can be wrong:** Cutter's ability number (7) is by elimination: the TAS replay saw six of the seven base abilities and 15 of the 28 Power Combos on the HUD (Verification).

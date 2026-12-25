@@ -80,6 +80,9 @@ describe("Kirby 64: foes' health", () => {
         /* a mini-boss's marker has none: the monster is the first enemy slot, out of the gauge's full amount, not its kind's; a foe beside it keeps its own */
         const mini = (hp: number) => foes(room([{ job: JOB.miniBoss, hp: 0, full: null }, { job: JOB.enemy, hp, full: 4 }, { job: JOB.enemy, hp: 1, full: 1 }], { left: 1, full: 6 }))?.map(foe => foe.health);
         expect(mini(1)).toEqual([undefined, { left: 1, full: 6 }, { left: 1, full: 1 }]);
+        /* a wave's gauge counts its foes: the last one standing keeps its own */
+        const wave = [{ job: JOB.miniBoss, hp: 0, full: null }, { job: JOB.enemy, hp: 1, full: 1 }];
+        expect(foes(room(wave, { left: 1, full: 8 }))?.[1]?.health).toEqual({ left: 1, full: 1 });
         /* the gauge is about something else */
         expect(mini(3)).toEqual([undefined, { left: 3, full: 4 }, { left: 1, full: 1 }]);
         expect(foes(room([{ job: JOB.rival, hp: 9, full: 9 }], { left: 2, full: 9 }))).toEqual([{ id: 'enemy-1', health: { left: 2, full: 9 }, boss: true }]);

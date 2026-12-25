@@ -474,7 +474,9 @@ function readLiveRoom(
                             ? 'Mini-Boss'
                             : 'Enemy';
                 const own = job === JOB_ENEMY ? foeHealth(memory, hps.readFloatBE(i * 4), setups.readUInt32BE(i * 4)) : undefined;
-                const health = (i === holder ? gaugeHealth(gauge) : undefined) ?? own;
+                /* against a wave the gauge counts the foes left: the last one-point foe isn't its monster */
+                const inWave = own?.full === 1;
+                const health = (i === holder && !inWave ? gaugeHealth(gauge) : undefined) ?? own;
                 const boss = health !== undefined && job !== JOB_ENEMY;
                 actors.push({ slot: i, kind: 'enemy', label, x: ax, y: ay, z: az, pathNode, ...(health ? { health } : {}), ...(boss ? { boss } : {}) });
             } else if (job === JOB_HELPER) {
