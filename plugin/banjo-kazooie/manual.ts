@@ -98,7 +98,7 @@ export function manualSections(): ReferenceSection[] {
             item: m.id,
             summary: t.summary,
             where: t.where,
-            rows: [{ label: 'How', detail: t.how }],
+            rows: t.rows.map(r => ({ ...r })),
             revealWhen: { has: m.id },
         };
     });
@@ -125,6 +125,7 @@ export function manualSections(): ReferenceSection[] {
         { id: 'people', title: 'Characters', intro: 'Each is named once the story reaches where they are first met.', entries: BK_PEOPLE.map(p => personEntry('person', p)) },
         {
             id: 'how_to_play',
+            pad: 'n64',
             title: 'How to Play',
             intro: 'The Nintendo 64 controller. Each move is told once Banjo and Kazooie have learnt it, and each of Mumbo’s spells once its world is open.',
             entries: [

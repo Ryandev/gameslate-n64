@@ -146,6 +146,7 @@ export function manualSections(): ReferenceSection[] {
         },
         {
             id: 'how_to_play',
+            pad: 'n64',
             title: 'How to Play',
             intro: 'The controller, the Arwing’s moves, the three craft, pick-ups, wingmen, routes and saving.',
             entries: SF64_HOW_TO_PLAY.map(h => ({

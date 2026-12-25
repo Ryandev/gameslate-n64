@@ -43,6 +43,7 @@ export function manualSections(): ReferenceSection[] {
         },
         {
             id: 'how_to_play',
+            pad: 'n64',
             title: 'How to Play',
             intro: 'The buttons, harm and healing, jewels and sub-weapons, the clock, Renon and saving.',
             entries: CVLOD_HOW_TO_PLAY.map(t => manualEntry('how', t)),

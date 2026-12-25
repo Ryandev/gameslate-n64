@@ -4,6 +4,7 @@
  * finds no run of 6 or more words shared with them. Names of drivers, courses, items and the
  * game's hazards only; no game text (no menu line, no booklet sentence).
  */
+import type { ReferenceRow } from '@gameslate/sdk';
 import type { CUPS, DRIVERS } from './data.js';
 
 export type Mk64Driver = (typeof DRIVERS)[number]['id'];
@@ -14,7 +15,7 @@ export interface Mk64HowTo {
     readonly id: string;
     readonly title: string;
     readonly summary: string;
-    readonly rows?: ReadonlyArray<{ readonly label: string; readonly detail: string }>;
+    readonly rows?: readonly ReferenceRow[];
     readonly notes?: readonly string[];
 }
 
@@ -24,14 +25,18 @@ export const MK64_HOW_TO_PLAY: readonly Mk64HowTo[] = [
         title: 'The controller',
         summary: 'The buttons a race uses; the menus take the Control Stick and A.',
         rows: [
-            { label: 'Control Stick', detail: 'Steer. Small pushes cost less speed than a hard lock.' },
-            { label: 'A Button', detail: 'The throttle: keep it held nearly all the time.' },
-            { label: 'B Button', detail: 'Brake. Pull the stick back while holding it to reverse, and the steering works backwards.' },
-            { label: 'R Button', detail: 'Hop; keep it held through a turn to slide.' },
-            { label: 'Z Button', detail: 'Stops the item roulette, then fires or drops the item. Aim with the stick as you fire: up throws a banana ahead, down sends a green shell back. C down works the same.' },
-            { label: 'A and B', detail: 'Held together with a direction, they pivot the kart where it stands: handy for pointing an item at a rival in Battle.' },
-            { label: 'C Buttons', detail: 'C up swaps between a near and a far camera; C right changes what the corner of the screen shows: course map, speedometer or the racers’ order.' },
-            { label: 'START', detail: 'Pause.' },
+            { label: 'Control Stick', detail: 'Steer. Small pushes cost less speed than a hard lock.', buttons: ['stick'], short: 'Steer' },
+            { label: 'A Button', detail: 'The throttle: keep it held nearly all the time.', buttons: ['A'], short: 'Accelerate' },
+            { label: 'B Button', detail: 'Brake.', buttons: ['B'], short: 'Brake' },
+            { label: 'B Button, stick back', detail: 'Hold it and pull the stick back to reverse; the steering works backwards.', buttons: ['B'], when: ['held', 'with a direction'], short: 'Reverse' },
+            { label: 'R Button', detail: 'Hop.', buttons: ['R'], short: 'Hop' },
+            { label: 'R Button, held through a turn', detail: 'Slide.', buttons: ['R'], when: ['held', 'with a direction'], short: 'Slide' },
+            { label: 'Z Button or C down', detail: 'Stops the item roulette, then fires or drops the item.', buttons: ['Z', 'cdown'], short: 'Use your item' },
+            { label: 'Z Button or C down, aimed', detail: 'Aim with the stick as you fire: up throws a banana ahead, down sends a green shell back.', buttons: ['Z', 'cdown'], when: ['with a direction'], short: 'Aim your item' },
+            { label: 'A and B', detail: 'Held together with a direction, they pivot the kart where it stands: handy for pointing an item at a rival in Battle.', buttons: ['A'], with: ['B'], when: ['with a direction'], short: 'Pivot on the spot' },
+            { label: 'C up', detail: 'Swaps between a near and a far camera.', buttons: ['cup'], short: 'Near or far camera' },
+            { label: 'C right', detail: 'Changes what the corner of the screen shows: course map, speedometer or the racers’ order.', buttons: ['cright'], short: 'Map, speed or order' },
+            { label: 'START', detail: 'Pause.', buttons: ['start'], short: 'Pause' },
         ],
     },
     {

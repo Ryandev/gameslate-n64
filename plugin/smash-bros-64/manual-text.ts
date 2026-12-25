@@ -4,6 +4,7 @@
  * overlap` finds no run of 6 or more words shared with them. Names of fighters, moves, items,
  * modes and series only; no game text (no fighter profile).
  */
+import type { ReferenceRow } from '@gameslate/sdk';
 import type { FIGHTER_SLUGS } from './data.js';
 
 export type SsbFighterSlug = (typeof FIGHTER_SLUGS)[number];
@@ -31,7 +32,7 @@ export interface SsbHowTo {
     readonly id: string;
     readonly title: string;
     readonly summary: string;
-    readonly rows?: readonly SsbRow[];
+    readonly rows?: readonly ReferenceRow[];
     readonly notes?: readonly string[];
 }
 
@@ -131,14 +132,17 @@ export const SSB_HOW_TO_PLAY: readonly SsbHowTo[] = [
         title: 'The controller',
         summary: 'The same buttons do the same things for every fighter.',
         rows: [
-            { label: 'Control Stick', detail: 'Tilt to walk, flick to dash. Flick up to jump, down to crouch, or down on a thin platform to drop through.' },
-            { label: 'A', detail: 'Attack. Hold a direction for a different attack.' },
-            { label: 'B', detail: 'Special move: alone, with up, or with down. Each fighter has three.' },
-            { label: 'C buttons', detail: 'Jump, from the ground or once more in mid-air: all four do it.' },
-            { label: 'Z', detail: 'Shield. With a flick left or right, roll; with A, grab.' },
-            { label: 'R', detail: 'Grab a foe in front, or let go of an item.' },
-            { label: 'L', detail: 'Taunt.' },
-            { label: 'Start', detail: 'Pause.' },
+            { label: 'Control Stick', detail: 'Tilt to walk, flick to dash.', buttons: ['stick'], short: 'Walk or dash' },
+            { label: 'Control Stick, flicked up', detail: 'Jump.', buttons: ['stick'], short: 'Jump' },
+            { label: 'Control Stick, flicked down', detail: 'Crouch, or drop through a thin platform.', buttons: ['stick'], short: 'Crouch or drop through' },
+            { label: 'A', detail: 'Attack. Hold a direction for a different attack.', buttons: ['A'], short: 'Attack' },
+            { label: 'B', detail: 'Special move: alone, with up, or with down. Each fighter has three.', buttons: ['B'], short: 'Special move' },
+            { label: 'C buttons', detail: 'Jump, from the ground or once more in mid-air: all four do it.', buttons: ['C'], short: 'Jump' },
+            { label: 'Z', detail: 'Shield. With a flick left or right, roll; with A, grab.', buttons: ['Z'], short: 'Shield' },
+            { label: 'R', detail: 'Grab a foe in front.', buttons: ['R'], short: 'Grab' },
+            { label: 'R, holding an item', detail: 'Let go of it.', buttons: ['R'], when: ['holding something'], short: 'Let go of an item' },
+            { label: 'L', detail: 'Taunt.', buttons: ['L'], short: 'Taunt' },
+            { label: 'Start', detail: 'Pause.', buttons: ['start'], short: 'Pause' },
         ],
     },
     {
@@ -149,7 +153,7 @@ export const SSB_HOW_TO_PLAY: readonly SsbHowTo[] = [
             { label: 'Percent', detail: 'One per fighter, along the foot of the screen; every hit raises it.' },
             { label: 'Knockback', detail: 'The bigger the percent, the further a hit throws you.' },
             { label: 'Knocked off', detail: 'Thrown past any edge of the screen.' },
-            { label: 'Getting back', detail: 'Mid-air jump, then up + B, then catch the ledge.' },
+            { label: 'Getting back', detail: 'Mid-air jump, then up + B, then catch the ledge.', buttons: ['B'], when: ['in the air', 'with a direction'], short: 'Get back to the stage' },
         ],
     },
     {
@@ -157,9 +161,9 @@ export const SSB_HOW_TO_PLAY: readonly SsbHowTo[] = [
         title: 'Attacks',
         summary: 'A with the stick held one way is a different hit from A with it flicked.',
         rows: [
-            { label: 'Tilt + A', detail: 'A quick hit in that direction.' },
-            { label: 'Flick + A, together', detail: 'A smash attack: much stronger, sideways, up or down.' },
-            { label: 'A in the air', detail: 'An aerial attack, set by the direction held.' },
+            { label: 'Tilt + A', detail: 'A quick hit in that direction.', buttons: ['A'], when: ['with a direction'], short: 'Tilt attack' },
+            { label: 'Flick the stick + A, together', detail: 'A smash attack: much stronger, sideways, up or down.', buttons: ['A'], when: ['with a direction'], short: 'Smash attack, stick flicked' },
+            { label: 'A in the air', detail: 'An aerial attack, set by the direction held.', buttons: ['A'], when: ['in the air'], short: 'Aerial attack' },
         ],
     },
     {
@@ -169,8 +173,8 @@ export const SSB_HOW_TO_PLAY: readonly SsbHowTo[] = [
         rows: [
             { label: 'Stunned', detail: 'What a popped shield costs: seconds unable to act, fewer the more damage you carry.' },
             { label: 'Shield', detail: 'Z, held. Each hit taken wears it down.' },
-            { label: 'Roll', detail: 'Z plus a sideways flick.' },
-            { label: 'Getting up', detail: 'Z just as you land after being thrown.' },
+            { label: 'Roll', detail: 'Hold Z and flick the stick sideways.', buttons: ['stick'], with: ['Z'] },
+            { label: 'Getting up', detail: 'Z just as you land after being thrown.', buttons: ['Z'], when: ['in the air'], short: 'Get up as you land' },
         ],
     },
     {
@@ -179,8 +183,8 @@ export const SSB_HOW_TO_PLAY: readonly SsbHowTo[] = [
         summary: 'Up close, a grab gets you a throw.',
         rows: [
             { label: 'R near a foe', detail: 'Grab.' },
-            { label: 'A, shield up', detail: 'Grab.' },
-            { label: 'Stick, foe held', detail: 'Throw, forward or back.' },
+            { label: 'A, shield up', detail: 'Grab, with Z held.', buttons: ['A'], with: ['Z'], short: 'Grab from a shield' },
+            { label: 'Stick, foe held', detail: 'Throw, forward or back.', buttons: ['stick'], when: ['holding something'], short: 'Throw a foe' },
         ],
     },
     {
@@ -188,9 +192,10 @@ export const SSB_HOW_TO_PLAY: readonly SsbHowTo[] = [
         title: 'Items',
         summary: 'Items fall onto the stage all fight long.',
         rows: [
-            { label: 'Z + A and a flick', detail: 'Throw what you hold.' },
-            { label: 'A', detail: 'Pick it up, or use what you hold.' },
-            { label: 'R, or Z + A', detail: 'Put it down.' },
+            { label: 'Z + A and a flick', detail: 'Throw what you hold.', buttons: ['A'], with: ['Z'], when: ['holding something', 'with a direction'], short: 'Throw an item' },
+            { label: 'A, by an item', detail: 'Pick it up.', buttons: ['A'], when: ['at the right spot'], short: 'Pick up an item' },
+            { label: 'A, holding an item', detail: 'Use it.', buttons: ['A'], when: ['holding something'], short: 'Use an item' },
+            { label: 'Z + A', detail: 'Put it down, as R does.', buttons: ['A'], with: ['Z'], when: ['holding something'], short: 'Put an item down' },
             { label: 'Carriers', detail: 'Crates, barrels, capsules and Chansey’s eggs hold more items: break or throw them open.' },
             { label: 'Poké Ball', detail: 'Throw it to let a Pokémon out; it never hurts the thrower.' },
             { label: 'Healing', detail: 'A Heart Container clears all your damage; a Maxim Tomato, up to 100% of it.' },
@@ -205,7 +210,7 @@ export const SSB_HOW_TO_PLAY: readonly SsbHowTo[] = [
         rows: [
             { label: 'Stock', detail: 'Winner: the last fighter with a life left. A KO tally means nothing here.' },
             { label: 'Time', detail: 'Plus one for each KO, minus one for each fall; falls of your own count against you too.' },
-            { label: 'Teams', detail: 'In team stock, Start takes a spare life off a teammate. Three colours: red, green, blue.' },
+            { label: 'Teams', detail: 'In team stock, Start takes a spare life off a teammate. Three colours: red, green, blue.', buttons: ['start'], short: 'Take a teammate’s spare life' },
             { label: 'Sudden Death', detail: '300%, one life each: how a tie is settled.' },
         ],
     },

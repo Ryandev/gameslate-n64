@@ -52,6 +52,7 @@ export function manualSections(): ReferenceSection[] {
         },
         {
             id: 'how_to_play',
+            pad: 'n64',
             title: 'How to Play',
             intro: 'The Nintendo 64 controller, the B pads, chocolate, tails and cash.',
             entries: CONKER_HOW_TO_PLAY.map(h => ({

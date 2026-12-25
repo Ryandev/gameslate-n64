@@ -5,6 +5,7 @@
  * (no line of dialogue, no sign, no booklet sentence). The game is for adults: this says what
  * happens, plainly.
  */
+import type { ReferenceRow } from '@gameslate/sdk';
 import type { ChapterSlug } from './chapters.js';
 
 export interface ConkerManualText {
@@ -27,7 +28,7 @@ export interface ConkerHowTo {
     readonly id: string;
     readonly title: string;
     readonly summary?: string;
-    readonly rows?: ReadonlyArray<{ readonly label: string; readonly detail: string }>;
+    readonly rows?: readonly ReferenceRow[];
     readonly notes?: readonly string[];
 }
 
@@ -177,16 +178,19 @@ export const CONKER_HOW_TO_PLAY: readonly ConkerHowTo[] = [
         title: 'The controller',
         summary: 'What each button does on foot; rides and guns change some of them.',
         rows: [
-            { label: 'Control Stick', detail: 'Move Conker.' },
-            { label: 'A Button', detail: 'Jump. Press it again in mid-air and keep it held, and his tail spins like a rotor so he floats down slowly; it gives out after a short while.' },
-            { label: 'Z Button', detail: 'Crouch. A jump from a crouch goes higher.' },
-            { label: 'B Button', detail: 'Swing the frying pan; on a B pad, do whatever the pad offers.' },
-            { label: 'R Button', detail: 'Aim, once he has a gun out.' },
-            { label: 'START', detail: 'Pause.' },
-        ],
-        notes: [
-            'Ropes, chains and ladders: jump on, then push the stick up or down. A lets go.',
-            'Water: at first he only paddles about on top. Later on B dives, and holding it swims him along underwater.',
+            { label: 'Control Stick', detail: 'Move Conker.', buttons: ['stick'], short: 'Move' },
+            { label: 'A Button', detail: 'Jump.', buttons: ['A'], short: 'Jump' },
+            { label: 'A Button, again in mid-air', detail: 'Keep it held, and his tail spins like a rotor so he floats down slowly; it gives out after a short while.', buttons: ['A'], when: ['held', 'in the air'], short: 'Float down' },
+            { label: 'Z Button', detail: 'Crouch.', buttons: ['Z'], short: 'Crouch' },
+            { label: 'A Button, from a crouch', detail: 'Jump higher.', buttons: ['A'], when: ['crouching'], short: 'Jump higher' },
+            { label: 'B Button', detail: 'Swing the frying pan.', buttons: ['B'], short: 'Swing the frying pan' },
+            { label: 'B Button, on a B pad', detail: 'Do whatever the pad offers.', buttons: ['B'], when: ['at the right spot'], short: 'Use a B pad' },
+            { label: 'R Button', detail: 'Aim, once he has a gun out.', buttons: ['R'], when: ['holding something'], short: 'Aim a gun' },
+            { label: 'START', detail: 'Pause.', buttons: ['start'], short: 'Pause' },
+            { label: 'On a rope, chain or ladder', detail: 'Jump on, then push the stick up or down.', buttons: ['stick'], when: ['at the right spot'], short: 'Climb' },
+            { label: 'Off a rope, chain or ladder', detail: 'A lets go.', buttons: ['A'], when: ['at the right spot'], short: 'Let go of a rope or ladder' },
+            { label: 'B Button, in water', detail: 'Dive, later on; at first he only paddles about on top.', buttons: ['B'], when: ['in water'], short: 'Dive, later on' },
+            { label: 'B Button, held underwater', detail: 'Swim along.', buttons: ['B'], when: ['held', 'in water'], short: 'Swim underwater' },
         ],
     },
     {

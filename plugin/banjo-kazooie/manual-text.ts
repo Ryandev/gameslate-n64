@@ -3,6 +3,7 @@
  * sources the commit names; `gameslate-plugin overlap` finds no run of 6 or more words shared with
  * them. Names of characters, places, moves and enemies only; no game text.
  */
+import type { ReferenceRow } from '@gameslate/sdk';
 
 /**
  * A part of the story: Spiral Mountain (the start), the nine worlds in the order their pictures
@@ -38,7 +39,8 @@ export interface BkForm {
 /** A learnt move (source.ts's MOVES, by id): how to do it and who teaches it. */
 export interface BkMoveText {
     readonly summary: string;
-    readonly how: string;
+    /** how it is done, a row for each use of a button */
+    readonly rows: readonly ReferenceRow[];
     readonly where: string;
 }
 
@@ -46,7 +48,7 @@ export interface BkHowTo {
     readonly id: string;
     readonly title: string;
     readonly summary?: string;
-    readonly rows?: ReadonlyArray<{ readonly label: string; readonly detail: string }>;
+    readonly rows?: readonly ReferenceRow[];
     readonly notes?: readonly string[];
 }
 
@@ -319,90 +321,144 @@ export const BK_FORMS: Readonly<Record<'termite' | 'crocodile' | 'walrus' | 'pum
     },
 };
 
-const move = (summary: string, how: string, where: string): BkMoveText => ({ summary, how, where });
+const move = (summary: string, rows: readonly ReferenceRow[], where: string): BkMoveText => ({ summary, rows, where });
 
 /** Each learnt move's text, by source.ts's MOVES id. */
 export const BK_MOVES: Readonly<Record<string, BkMoveText>> = {
     'move-barge': move(
         'A shoulder charge that bashes armoured foes and smashes obstacles.',
-        'Hold Z, then press B.',
+        [
+            { label: 'How', detail: 'Hold Z, then press B.', buttons: ['B'], with: ['Z'] },
+        ],
         'Bottles teaches it on Spiral Mountain.',
     ),
     'move-beak-bomb': move(
         'A missile-fast strike for Kazooie, used only in the air.',
-        'While flying, press B. Each use costs one red feather.',
+        [
+            { label: 'How', detail: 'While flying, press B. Each use costs one red feather.', buttons: ['B'], when: ['flying'] },
+        ],
         'Bottles teaches it on Freezeezy Peak.',
     ),
     'move-beak-buster': move(
         'A slam from the air that pounds switches and smashes things below.',
-        'Jump, then press Z in mid-air. It also works during flight.',
+        [
+            { label: 'How', detail: 'Jump, then press Z in mid-air. It also works during flight.', buttons: ['Z'], when: ['in the air'] },
+        ],
         'Bottles teaches it on Mumbo’s Mountain.',
     ),
-    'move-claw-swipe': move('Banjo’s quick punch.', 'Press B while standing still or moving slowly.', 'Bottles teaches it.'),
+    'move-claw-swipe': move(
+        'Banjo’s quick punch.',
+        [
+            { label: 'How', detail: 'Press B while standing still or moving slowly.', buttons: ['B'], when: ['standing still'] },
+        ],
+        'Bottles teaches it.',
+    ),
     'move-climb': move(
         'Scrambles up trees, poles and pipes.',
-        'Jump onto it, then push the Control Stick up or down. Press A to let go.',
+        [
+            { label: 'How', detail: 'Jump onto it, then push the Control Stick up or down.', buttons: ['stick'], when: ['at the right spot'] },
+            { label: 'Let go', detail: 'Press A.', buttons: ['A'], when: ['at the right spot'], short: 'Let go of a tree or pole' },
+        ],
         'Bottles teaches it on Spiral Mountain.',
     ),
     'move-eggs': move(
         'Kazooie fires blue eggs at enemies and switches.',
-        'Hold Z, then press top C to fire ahead or bottom C to fire backwards.',
+        [
+            { label: 'Ahead', detail: 'Hold Z, then press top C.', buttons: ['cup'], with: ['Z'], short: 'Fire eggs ahead' },
+            { label: 'Backwards', detail: 'Hold Z, then press bottom C.', buttons: ['cdown'], with: ['Z'], short: 'Fire eggs backwards' },
+        ],
         'Bottles teaches it on Mumbo’s Mountain.',
     ),
     'move-feathery-flap': move(
         'A second flap of the wings in mid-air for extra distance.',
-        'Press A to jump, then A again in the air. Hold A while falling to slow the drop.',
+        [
+            { label: 'How', detail: 'Press A to jump, then A again in the air.', buttons: ['A'], when: ['in the air'] },
+            { label: 'Slow the drop', detail: 'Hold A while falling.', buttons: ['A'], when: ['held', 'in the air'] },
+        ],
         'Bottles teaches it on Spiral Mountain.',
     ),
     'move-flap-flip': move(
         'A somersault that lifts Banjo to ledges a normal jump can’t reach.',
-        'Hold Z to crouch, then press A. Hold A longer to go higher, and steer with the stick.',
+        [
+            { label: 'How', detail: 'Hold Z to crouch, then press A. Hold A longer to go higher, and steer with the stick.', buttons: ['A'], with: ['Z'] },
+        ],
         'Bottles teaches it on Spiral Mountain.',
     ),
     'move-flight': move(
         'Takes off from a red pad to fly, using red feathers.',
-        'Stand on a Flight Pad and press A. Steer with the stick, use R for sharp turns, and press A in flight to flap higher.',
+        [
+            { label: 'Take off', detail: 'Stand on a Flight Pad and press A.', buttons: ['A'], when: ['at the right spot'] },
+            { label: 'Steer', detail: 'Use the stick.', buttons: ['stick'], when: ['flying'], short: 'Steer in flight' },
+            { label: 'Turn sharply', detail: 'Use R.', buttons: ['R'], when: ['flying'] },
+            { label: 'Flap higher', detail: 'Press A in flight.', buttons: ['A'], when: ['flying'] },
+        ],
         'Bottles teaches it in Treasure Trove Cove.',
     ),
     'move-jump-higher': move(
         'Holding the jump button carries Banjo higher.',
-        'Hold A during a jump.',
+        [
+            { label: 'How', detail: 'Hold A during a jump.', buttons: ['A'], when: ['held'] },
+        ],
         'Bottles teaches it on Spiral Mountain.',
     ),
     'move-rat-a-tat-rap': move(
         'Kazooie pecks rapidly while Banjo hops, hitting foes above and at a distance.',
-        'Press A to jump, then B in mid-air.',
+        [
+            { label: 'How', detail: 'Press A to jump, then B in mid-air.', buttons: ['B'], when: ['in the air'] },
+        ],
         'Bottles teaches it on Spiral Mountain.',
     ),
-    'move-roll': move('A running tumble that knocks enemies over.', 'Get up to speed, then press B.', 'Bottles teaches it.'),
+    'move-roll': move(
+        'A running tumble that knocks enemies over.',
+        [
+            { label: 'How', detail: 'Get up to speed, then press B.', buttons: ['B'], when: ['running'] },
+        ],
+        'Bottles teaches it.',
+    ),
     'move-shock-jump': move(
         'A huge leap from a green pad.',
-        'Stand on a Shock Spring pad and hold A. Steer in the air, and let go of A early for a lower jump.',
+        [
+            { label: 'How', detail: 'Stand on a Shock Spring pad and hold A. Steer in the air, and let go of A early for a lower jump.', buttons: ['A'], when: ['held', 'at the right spot'] },
+        ],
         'Bottles teaches it in Treasure Trove Cove.',
     ),
     'move-wading-boots': move(
         'Boots that carry Banjo across harmful water or ground for a while.',
-        'Walk up to a pair to put them on. Press B to take them off early.',
+        [
+            { label: 'Put them on', detail: 'Walk up to a pair.' },
+            { label: 'Take them off early', detail: 'Press B.', buttons: ['B'], short: 'Take the boots off early' },
+        ],
         'Bottles explains them near the start of Bubblegloop Swamp.',
     ),
     'move-dive': move(
         'Banjo goes under the surface to swim.',
-        'In deep water, press B. Then A kicks at a steady pace and B gives a boost from Kazooie.',
+        [
+            { label: 'How', detail: 'In deep water, press B.', buttons: ['B'], when: ['in water'] },
+            { label: 'Swim below', detail: 'A kicks at a steady pace.', buttons: ['A'], when: ['in water'], short: 'Kick underwater' },
+            { label: 'Go faster below', detail: 'B gives a boost from Kazooie.', buttons: ['B'], when: ['in water'], short: 'Swim faster underwater' },
+        ],
         'Bottles teaches it on Spiral Mountain.',
     ),
     'move-talon-trot': move(
         'Kazooie carries Banjo at speed and up steeper slopes.',
-        'Hold Z, then press a C button, and keep Z held to keep trotting.',
+        [
+            { label: 'How', detail: 'Hold Z, then press a C button, and keep Z held to keep trotting.', buttons: ['C'], with: ['Z'] },
+        ],
         'Bottles teaches it on Mumbo’s Mountain.',
     ),
     'move-turbo-talon': move(
         'A burst of speed from a pair of running shoes.',
-        'Step into the shoes. It runs out by itself, or press B to stop early.',
+        [
+            { label: 'Put them on', detail: 'Step into the shoes. It runs out by itself.' },
+            { label: 'Stop early', detail: 'Press B.', buttons: ['B'], short: 'Stop the shoes early' },
+        ],
         'Bottles teaches it in Gobi’s Valley.',
     ),
     'move-wonderwing': move(
         'Kazooie’s feathers form a shield that makes Banjo invulnerable.',
-        'Hold Z and press right C. It uses up gold feathers while it lasts.',
+        [
+            { label: 'How', detail: 'Hold Z and press right C. It uses up gold feathers while it lasts.', buttons: ['cright'], with: ['Z'] },
+        ],
         'Bottles teaches it in Clanker’s Cavern.',
     ),
 };
@@ -414,15 +470,16 @@ export const BK_HOW_TO_PLAY: readonly BkHowTo[] = [
         title: 'The controller',
         summary: 'What each button does before the special moves are learnt.',
         rows: [
-            { label: 'Control Stick', detail: 'Walk, run or tiptoe, depending on how far you push it. It also steers in the water and the air.' },
-            { label: 'A', detail: 'Jump. Hold it longer for more height.' },
-            { label: 'B', detail: 'Attack. Banjo punches when he is still or moving slowly.' },
-            { label: 'Z', detail: 'Crouch. Holding it with another button starts many special moves.' },
-            { label: 'R', detail: 'Press once to bring the camera behind Banjo. Hold it to lock the camera there.' },
-            { label: 'Top C', detail: 'See through Banjo’s eyes and look around with the stick. Press again to return.' },
-            { label: 'Bottom C', detail: 'Switch between two camera distances.' },
-            { label: 'Left and right C', detail: 'Turn the camera around Banjo.' },
-            { label: 'Start', detail: 'Open the pause menu.' },
+            { label: 'Control Stick', detail: 'Walk, run or tiptoe, depending on how far you push it. It also steers in the water and the air.', buttons: ['stick'], short: 'Walk, run or tiptoe' },
+            { label: 'A', detail: 'Jump. Hold it longer for more height.', buttons: ['A'], short: 'Jump' },
+            { label: 'B', detail: 'Attack. Banjo punches when he is still or moving slowly.', buttons: ['B'], short: 'Attack' },
+            { label: 'Z', detail: 'Crouch. Holding it with another button starts many special moves.', buttons: ['Z'], short: 'Crouch' },
+            { label: 'R', detail: 'Press once to bring the camera behind Banjo.', buttons: ['R'], short: 'Camera behind Banjo' },
+            { label: 'R, held', detail: 'Lock the camera there.', buttons: ['R'], when: ['held'], short: 'Lock the camera' },
+            { label: 'Top C', detail: 'See through Banjo’s eyes and look around with the stick. Press again to return.', buttons: ['cup'], short: 'Look around' },
+            { label: 'Bottom C', detail: 'Switch between two camera distances.', buttons: ['cdown'], short: 'Camera distance' },
+            { label: 'Left and right C', detail: 'Turn the camera around Banjo.', buttons: ['cleft', 'cright'], short: 'Turn the camera' },
+            { label: 'Start', detail: 'Open the pause menu.', buttons: ['start'], short: 'Open the pause menu' },
             { label: 'L', detail: 'Not used.' },
         ],
     },
@@ -448,13 +505,13 @@ export const BK_HOW_TO_PLAY: readonly BkHowTo[] = [
         title: 'Finding your way around the lair',
         summary: 'The doors, pads and cauldrons that link the worlds together.',
         rows: [
-            {
-                label: 'Jigsaw pictures',
-                detail: 'Step onto the pad on the floor before it. A places one piece, Z places all you hold, and B leaves. A finished picture opens a way into a world.',
-            },
+            { label: 'Jigsaw pictures', detail: 'Step onto the pad on the floor before it. A finished picture opens a way into a world.' },
+            { label: 'Place one jigsaw piece', detail: 'On that pad, press A.', buttons: ['A'], when: ['at the right spot'] },
+            { label: 'Place all you hold', detail: 'On that pad, press Z.', buttons: ['Z'], when: ['at the right spot'], short: 'Place every jigsaw piece' },
+            { label: 'Leave a picture', detail: 'On that pad, press B.', buttons: ['B'], when: ['at the right spot'] },
             { label: 'Note doors', detail: 'The number carved over a door tells you the note total it wants. They lead to the inner rooms.' },
             { label: 'Warp cauldrons', detail: 'They come in pairs. Wake both, then jump into one to come out of the other.' },
-            { label: 'Molehills', detail: 'Step up to one and press B to call Bottles for a lesson or a hint.' },
+            { label: 'Molehills', detail: 'Step up to one and press B to call Bottles for a lesson or a hint.', buttons: ['B'], when: ['at the right spot'], short: 'Call Bottles' },
             { label: 'Spell books', detail: 'The witch dropped some of her magic books along the way. Finding one rewards you with magic that helps later.' },
             { label: 'Witch switches', detail: 'Each world has one. Stomp it from above and a jigsaw piece appears somewhere in the lair, so watch the cut scene.' },
         ],

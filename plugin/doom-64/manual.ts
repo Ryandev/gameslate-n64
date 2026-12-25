@@ -23,6 +23,7 @@ export const D64_MANUAL: ReferenceSection[] = [
     },
     {
         id: 'how_to_play',
+        pad: 'n64',
         title: 'How to Play',
         intro: 'Starting, the buttons, getting about, weapons, health, dangers, secrets and saving.',
         entries: D64_HOW_TO_PLAY.map(t => manualEntry('how', t)),

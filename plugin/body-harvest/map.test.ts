@@ -16,6 +16,7 @@ import { MISSION_SETS } from './mission-sets.js';
 import { readMissionMap } from './missions.js';
 import { levelPins } from './pins.js';
 import { readRom } from '../rom.js';
+import { placed } from '../placed.testing.js';
 
 /* the topmost filled layer drawing the point, as row runs M u0 v0 H u1 V v1 H u0 Z; undefined if none */
 function colourAt(drawing: FloorplanDrawingOutput, [u, v]: [number, number]): string | undefined {
@@ -212,7 +213,7 @@ describe.runIf(ROM_PATH)('a Body Harvest US ROM', () => {
             const { drawing, location } = levelToLocation(g, { id: state.locationId, name: '', pins: [] });
             const [u, v] = project(location.map?.layers[0]?.affine ?? [], state.position.x, state.position.z);
             expect(u >= 0 && u < drawing.width && v >= 0 && v < drawing.height, `${frame}: on the drawing`).toBe(true);
-            for (const actor of [...(state.enemies ?? []), ...(state.npcs ?? [])]) {
+            for (const actor of [...(state.enemies ?? []), ...(state.npcs ?? [])].map(placed)) {
                 const [au, av] = project(location.map?.layers[0]?.affine ?? [], actor.x, actor.z);
                 expect(au >= 0 && au < drawing.width && av >= 0 && av < drawing.height, `${frame}: ${actor.label} on the drawing`).toBe(true);
             }

@@ -217,16 +217,17 @@ describe('CBFD-04: How to Play', () => {
             ['how_saving', undefined],
         ]));
 
-    it('CBFD-04: names each button of the controller once', () => {
+    it('CBFD-04: gives each use of a button a row of its own', () => {
         const rows = entry('how_to_play', 'how_controls').rows ?? [];
-        expect(rows.map(r => r.label)).toEqual(['Control Stick', 'A Button', 'Z Button', 'B Button', 'R Button', 'START']);
+        expect(rows.map(r => r.label)).toEqual(['Control Stick', 'A Button', 'A Button, again in mid-air', 'Z Button', 'A Button, from a crouch', 'B Button', 'B Button, on a B pad', 'R Button', 'START', 'On a rope, chain or ladder', 'Off a rope, chain or ladder', 'B Button, in water', 'B Button, held underwater']);
     });
 
     it('CBFD-04: tells how to climb and how to swim', () => {
-        const notes = (entry('how_to_play', 'how_controls').notes ?? []).join(' ');
-        expect(notes).toMatch(/\bladders?\b/i);
-        expect(notes).toMatch(/\bropes?\b/i);
-        expect(notes).toMatch(/\bwater\b[^.]*\b(paddles|swim)\w*|\bdive\b/i);
+        const told = (entry('how_to_play', 'how_controls').rows ?? []).map(r => `${r.label}: ${r.detail}`);
+        expect(told).toContain('On a rope, chain or ladder: Jump on, then push the stick up or down.');
+        expect(told).toContain('Off a rope, chain or ladder: A lets go.');
+        expect(told).toContain('B Button, in water: Dive, later on; at first he only paddles about on top.');
+        expect(told).toContain('B Button, held underwater: Swim along.');
     });
 });
 

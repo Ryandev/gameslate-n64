@@ -50,6 +50,7 @@ export function manualSections(): ReferenceSection[] {
         },
         {
             id: 'how_to_play',
+            pad: 'n64',
             title: 'How to Play',
             intro: 'The buttons, the day, crops, animals, tools, shipping, marriage, festivals and saving.',
             entries: HM64_HOW_TO_PLAY.map(t => manualEntry('how', t)),

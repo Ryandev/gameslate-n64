@@ -16,6 +16,7 @@ export const DRIVERS_SECTION_ID = 'drivers';
 function howToPlay(): ReferenceSection {
     return {
         id: 'how_to_play',
+        pad: 'n64',
         title: 'How to Play',
         intro: 'The Nintendo 64 controller, the getaway, sliding, items and getting out of trouble.',
         entries: MK64_HOW_TO_PLAY.map(h => ({

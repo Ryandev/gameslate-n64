@@ -180,9 +180,9 @@ describe('GE-04: How to Play', () => {
             ['how_quiet', undefined],
         ]));
 
-    it('GE-04: names each button of the controller once', () => {
+    it('GE-04: gives each use of a button a row of its own', () => {
         const rows = entry('how_to_play', 'how_controls').rows ?? [];
-        expect(rows.map(r => r.label)).toEqual(['Control Stick', 'Z Button', 'A Button', 'B Button', 'C Buttons', 'L or R Button', 'START']);
+        expect(rows.map(r => r.label)).toEqual(['Control Stick', 'Z Button', 'A Button', 'B Button', 'B Button, to reload', 'C up and C down', 'C left and C right', 'L or R Button', 'START', 'Peek round a corner', 'Crouch']);
     });
 });
 

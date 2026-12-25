@@ -4,6 +4,7 @@
  * them. Names of characters, places, moves and enemies only; no game text, and none of the game's
  * costs (what B. Locker, Scoff and the shops ask: data-licensing.md, ruled 2026-12-06).
  */
+import type { ReferenceRow } from '@gameslate/sdk';
 
 /** A part of the story: DK Isles (the start), the seven levels and Hideout Helm, then the last battle. */
 export type Dk64StoryStage =
@@ -47,7 +48,7 @@ export interface Dk64HowTo {
     readonly id: string;
     readonly title: string;
     readonly summary?: string;
-    readonly rows?: ReadonlyArray<{ readonly label: string; readonly detail: string }>;
+    readonly rows?: readonly ReferenceRow[];
     readonly notes?: readonly string[];
 }
 
@@ -55,7 +56,7 @@ export interface Dk64HowTo {
 export interface Dk64KongKit {
     readonly title: string;
     readonly summary: string;
-    readonly rows: ReadonlyArray<{ readonly label: string; readonly detail: string }>;
+    readonly rows: readonly ReferenceRow[];
 }
 
 export const DK64_BACKSTORY: ReadonlyArray<{ readonly id: string } & Dk64ManualText> = [
@@ -446,18 +447,22 @@ export const DK64_HOW_TO_PLAY: readonly Dk64HowTo[] = [
         title: 'The controller',
         summary: 'What each Nintendo 64 button does.',
         rows: [
-            { label: 'Control Stick', detail: 'Moves your Kong; the further you push, the faster they go. It also moves the cursor in menus.' },
-            { label: 'A Button', detail: 'Jump. Keep it held for a higher jump.' },
-            { label: 'B Button', detail: 'Attack. With a shooter out, it fires.' },
-            { label: 'Z Button', detail: 'Crouch. Most special moves start from a Z press, and it triggers the move on a Kong pad.' },
-            { label: 'R Button', detail: 'Swings the camera back behind your Kong; hold it to keep it there.' },
-            { label: 'C Left, C Right', detail: 'Turn the camera to the left or to the right.' },
-            { label: 'C Up', detail: 'First-person view; look around with the stick.' },
-            { label: 'C Down', detail: 'Zoom the camera out, or back from first person.' },
-            { label: 'START', detail: 'Pause, and open the status pages.' },
-            { label: 'Z + C Left', detail: 'Take out or put away your shooter; also ends a barrel move.' },
-            { label: 'Z + C Up', detail: 'Play your instrument.' },
-            { label: 'Z + C Right', detail: 'Throw an orange.' },
+            { label: 'Control Stick', detail: 'Moves your Kong; the further you push, the faster they go. It also moves the cursor in menus.', buttons: ['stick'], short: 'Move' },
+            { label: 'A Button', detail: 'Jump. Keep it held for a higher jump.', buttons: ['A'], short: 'Jump' },
+            { label: 'B Button', detail: 'Attack.', buttons: ['B'], short: 'Attack' },
+            { label: 'B Button, with a shooter out', detail: 'Fire it.', buttons: ['B'], when: ['holding something'], short: 'Fire your shooter' },
+            { label: 'Z Button', detail: 'Crouch. Most special moves start from a Z press.', buttons: ['Z'], short: 'Crouch' },
+            { label: 'Z Button, on a Kong pad', detail: 'Triggers the pad’s move.', buttons: ['Z'], when: ['at the right spot'], short: 'Use a Kong pad' },
+            { label: 'R Button', detail: 'Swings the camera back behind your Kong.', buttons: ['R'], short: 'Camera behind you' },
+            { label: 'R Button, held', detail: 'Keep the camera there.', buttons: ['R'], when: ['held'], short: 'Keep the camera behind you' },
+            { label: 'C Left, C Right', detail: 'Turn the camera to the left or to the right.', buttons: ['cleft', 'cright'], short: 'Turn the camera' },
+            { label: 'C Up', detail: 'First-person view; look around with the stick.', buttons: ['cup'], short: 'First-person view' },
+            { label: 'C Down', detail: 'Zoom the camera out, or back from first person.', buttons: ['cdown'], short: 'Zoom the camera out' },
+            { label: 'START', detail: 'Pause, and open the status pages.', buttons: ['start'], short: 'Pause' },
+            { label: 'Z + C Left', detail: 'Take out or put away your shooter.', buttons: ['cleft'], with: ['Z'], short: 'Shooter out or away' },
+            { label: 'Z + C Left, in a barrel move', detail: 'End the move.', buttons: ['cleft'], with: ['Z'], short: 'End a barrel move' },
+            { label: 'Z + C Up', detail: 'Play your instrument.', buttons: ['cup'], with: ['Z'], short: 'Play your instrument' },
+            { label: 'Z + C Right', detail: 'Throw an orange.', buttons: ['cright'], with: ['Z'], short: 'Throw an orange' },
         ],
     },
     {
@@ -465,13 +470,17 @@ export const DK64_HOW_TO_PLAY: readonly Dk64HowTo[] = [
         title: 'Moves every Kong knows',
         summary: 'Climbing, swimming and the jumps and attacks all the Kongs share.',
         rows: [
-            { label: 'Climbing', detail: 'Leap at anything climbable (trees, vines, ladders, poles) and push the stick up or down.' },
-            { label: 'Swimming', detail: 'On the surface the stick paddles, with B for extra speed. Press Z to go under; below, A is the quick stroke and B the slow one.' },
-            { label: 'Running attack', detail: 'Run, then press B.' },
-            { label: 'Jumping attack', detail: 'Jump, then hit B while airborne.' },
-            { label: 'Backflip', detail: 'Press A while crouching.' },
-            { label: 'Long jump', detail: 'Sprint, then tap Z and A in quick succession.' },
-            { label: 'Simian Slam', detail: 'Jump, then press Z in the air. It squashes foes and presses switches bearing a Kong’s face; Cranky teaches it first.' },
+            { label: 'Climbing', detail: 'Leap at anything climbable (trees, vines, ladders, poles) and push the stick up or down.', buttons: ['stick'], when: ['at the right spot'], short: 'Climb' },
+            { label: 'Swimming', detail: 'On the surface the stick paddles.', buttons: ['stick'], when: ['in water'], short: 'Paddle' },
+            { label: 'Swimming faster', detail: 'On the surface, B gives extra speed.', buttons: ['B'], when: ['in water'], short: 'Swim faster' },
+            { label: 'Diving', detail: 'Press Z to go under.', buttons: ['Z'], when: ['in water'], short: 'Dive' },
+            { label: 'Quick stroke', detail: 'Below the surface, press A.', buttons: ['A'], when: ['in water'], short: 'Quick stroke underwater' },
+            { label: 'Slow stroke', detail: 'Below the surface, press B.', buttons: ['B'], when: ['in water'], short: 'Slow stroke underwater' },
+            { label: 'Running attack', detail: 'Run, then press B.', buttons: ['B'], when: ['running'] },
+            { label: 'Jumping attack', detail: 'Jump, then hit B while airborne.', buttons: ['B'], when: ['in the air'] },
+            { label: 'Backflip', detail: 'Press A while crouching.', buttons: ['A'], when: ['crouching'] },
+            { label: 'Long jump', detail: 'Sprint, then tap Z and A in quick succession.', buttons: ['A'], when: ['running'], short: 'Long jump: Z, then A' },
+            { label: 'Simian Slam', detail: 'Jump, then press Z in the air. It squashes foes and presses switches bearing a Kong’s face; Cranky teaches it first.', buttons: ['Z'], when: ['in the air'] },
         ],
     },
     {
@@ -542,11 +551,11 @@ export const DK64_HOW_TO_PLAY: readonly Dk64HowTo[] = [
             { label: 'DK portals', detail: 'Portals in each lobby that take you into the level, and back.' },
             { label: 'Wrinkly doors', detail: 'In the lobbies; hints from Wrinkly are behind them.' },
             { label: 'Tag Barrels', detail: 'Swap to another Kong you have freed.' },
-            { label: 'Bananaport pads', detail: 'Pads come in numbered pairs; once both are found, press Z on one to arrive at its twin.' },
+            { label: 'Bananaport pads', detail: 'Pads come in numbered pairs; once both are found, press Z on one to arrive at its twin.', buttons: ['Z'], when: ['at the right spot'], short: 'Use a Bananaport' },
             { label: 'Kong pads and barrels', detail: 'Cranky’s pads (press Z on them) and barrels (jump in) carry a Kong’s face, and work for that Kong.' },
             { label: 'Animal crates', detail: 'A crate that turns whoever enters it into an animal friend.' },
             { label: 'Troff ’n’ Scoff portals', detail: 'Several to a level, all leading to the same room by the boss’s door.' },
-            { label: 'Battle arena pads', detail: 'A pad that, with a press of Z, takes you to a fighting arena run by Kremlings.' },
+            { label: 'Battle arena pads', detail: 'A pad that, with a press of Z, takes you to a fighting arena run by Kremlings.', buttons: ['Z'], when: ['at the right spot'], short: 'Enter a battle arena' },
             { label: 'Music pads', detail: 'Show an instrument; play the right one on it.' },
         ],
     },
@@ -557,8 +566,11 @@ export const DK64_CAMERA: Dk64HowTo = {
     id: 'camera',
     title: 'Photographing fairies',
     summary: 'The camera that finds the lost banana fairies.',
+    rows: [
+        { label: 'Bring the camera out', detail: 'Z + C Down.', buttons: ['cdown'], with: ['Z'] },
+        { label: 'Take the shot', detail: 'Aim with the stick, then press B.', buttons: ['B'], when: ['aiming'], short: 'Take a photo' },
+    ],
     notes: [
-        'Z + C Down brings the camera out; aim with the stick, then B takes the shot.',
         'Camera film turns up in the levels. Photographed fairies unlock bonus features outside the adventure.',
     ],
 };
@@ -571,9 +583,9 @@ export const DK64_KONG_KITS: Readonly<Record<'dk' | Dk64CagedKong, Dk64KongKit>>
         rows: [
             { label: 'Coconut Shooter', detail: 'Funky’s shooter for him; it fires coconuts. Z + C Left to take it out, B to fire.' },
             { label: 'Bongo Blast', detail: 'Candy’s bongos. Z + C Up to play them.' },
-            { label: 'Baboon Blast', detail: 'A pad move: stand on a Donkey Kong pad and press Z to be launched into a course of barrel cannons.' },
+            { label: 'Baboon Blast', detail: 'A pad move: stand on a Donkey Kong pad and press Z to be launched into a course of barrel cannons.', buttons: ['Z'], when: ['at the right spot'] },
             { label: 'Strong Kong', detail: 'A barrel move: jump into a Donkey Kong barrel to walk through danger unharmed while the Crystal Coconuts last. Z + C Left ends it.' },
-            { label: 'Gorilla Grab', detail: 'A special move: beside a lever, press B to haul it.' },
+            { label: 'Gorilla Grab', detail: 'A special move: beside a lever, press B to haul it.', buttons: ['B'], when: ['at the right spot'] },
         ],
     },
     diddy: {
@@ -582,9 +594,9 @@ export const DK64_KONG_KITS: Readonly<Record<'dk' | Dk64CagedKong, Dk64KongKit>>
         rows: [
             { label: 'Peanut Popgun', detail: 'Funky’s shooters for him; they fire peanuts. Z + C Left to take them out, B to fire.' },
             { label: 'Guitar Gazump', detail: 'Candy’s guitar. Z + C Up to play it.' },
-            { label: 'Chimpy Charge', detail: 'A special move: hold Z, then press B to charge into gongs and switches.' },
+            { label: 'Chimpy Charge', detail: 'A special move: hold Z, then press B to charge into gongs and switches.', buttons: ['B'], with: ['Z'] },
             { label: 'Rocketbarrel Boost', detail: 'A barrel move: jump into a Diddy barrel to fly while the Crystal Coconuts last. Z + C Left ends it.' },
-            { label: 'Simian Spring', detail: 'A pad move: stand on a Diddy pad and press Z to bounce high on his tail.' },
+            { label: 'Simian Spring', detail: 'A pad move: stand on a Diddy pad and press Z to bounce high on his tail.', buttons: ['Z'], when: ['at the right spot'] },
         ],
     },
     lanky: {
@@ -593,8 +605,8 @@ export const DK64_KONG_KITS: Readonly<Record<'dk' | Dk64CagedKong, Dk64KongKit>>
         rows: [
             { label: 'Grape Shooter', detail: 'Funky’s shooter for him; it fires grapes. Z + C Left to take it out, B to fire.' },
             { label: 'Trombone Tremor', detail: 'Candy’s trombone. Z + C Up to play it.' },
-            { label: 'OrangStand', detail: 'A special move: press Z then B, and keep Z held to walk on his hands up steep slopes.' },
-            { label: 'Baboon Balloon', detail: 'A pad move: stand on a Lanky pad and press Z to float up for a short while.' },
+            { label: 'OrangStand', detail: 'A special move: press Z then B, and keep Z held to walk on his hands up steep slopes.', buttons: ['B'], with: ['Z'] },
+            { label: 'Baboon Balloon', detail: 'A pad move: stand on a Lanky pad and press Z to float up for a short while.', buttons: ['Z'], when: ['at the right spot'] },
             { label: 'OrangSprint', detail: 'A barrel move: jump into a Lanky barrel to run on his hands at speed while the Crystal Coconuts last.' },
         ],
     },
@@ -605,8 +617,8 @@ export const DK64_KONG_KITS: Readonly<Record<'dk' | Dk64CagedKong, Dk64KongKit>>
             { label: 'Feather Bow', detail: 'Funky’s shooter for her; it fires feathers. Z + C Left to take it out, B to fire.' },
             { label: 'Saxophone Slam', detail: 'Candy’s saxophone. Z + C Up to play it.' },
             { label: 'Mini-Monkey', detail: 'A barrel move: jump into a Tiny barrel to shrink and fit through tiny gaps while the Crystal Coconuts last. Z + C Left ends it.' },
-            { label: 'Pony Tail Twirl', detail: 'A special move: jump, then press and hold A in the air to glide down slowly on her twirling ponytails.' },
-            { label: 'Monkeyport', detail: 'A pad move: stand on a Tiny pad and press Z to jump to another Tiny pad.' },
+            { label: 'Pony Tail Twirl', detail: 'A special move: jump, then press and hold A in the air to glide down slowly on her twirling ponytails.', buttons: ['A'], when: ['held', 'in the air'] },
+            { label: 'Monkeyport', detail: 'A pad move: stand on a Tiny pad and press Z to jump to another Tiny pad.', buttons: ['Z'], when: ['at the right spot'] },
         ],
     },
     chunky: {
@@ -616,8 +628,8 @@ export const DK64_KONG_KITS: Readonly<Record<'dk' | Dk64CagedKong, Dk64KongKit>>
             { label: 'Pineapple Launcher', detail: 'Funky’s shooter for him; it fires pineapples. Z + C Left to take it out, B to fire.' },
             { label: 'Triangle Trample', detail: 'Candy’s triangle. Z + C Up to play it.' },
             { label: 'Hunky Chunky', detail: 'A barrel move: jump into a Chunky barrel to grow huge and shift bigger things while the Crystal Coconuts last.' },
-            { label: 'Primate Punch', detail: 'A special move: hold Z, then press B for a punch that breaks weak walls and flattens most foes.' },
-            { label: 'Gorilla Gone', detail: 'A pad move: stand on a Chunky pad and press Z to turn invisible.' },
+            { label: 'Primate Punch', detail: 'A special move: hold Z, then press B for a punch that breaks weak walls and flattens most foes.', buttons: ['B'], with: ['Z'] },
+            { label: 'Gorilla Gone', detail: 'A pad move: stand on a Chunky pad and press Z to turn invisible.', buttons: ['Z'], when: ['at the right spot'] },
         ],
     },
 };

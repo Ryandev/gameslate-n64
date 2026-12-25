@@ -171,6 +171,8 @@ export function manualSections(): ReferenceSection[] {
         return {
             id: `how_kong_${kong}`,
             title: k.title,
+            /* each kong's moves are drawn on a pad of their own */
+            pad: 'n64' as const,
             summary: k.summary,
             rows: k.rows.map(r => ({ ...r })),
             ...(kong === 'dk' ? {} : { item: `kong-${kong}`, revealWhen: kongFreed(kong) }),
@@ -196,6 +198,7 @@ export function manualSections(): ReferenceSection[] {
         },
         {
             id: 'how_to_play',
+            pad: 'n64',
             title: 'How to Play',
             intro: 'The Nintendo 64 controller and what every kong can do. Each kong’s own kit is told once they are free.',
             entries: [...DK64_HOW_TO_PLAY.map(h => howToEntry(h)), ...kits, howToEntry(DK64_CAMERA, FIRST_FAIRY)],

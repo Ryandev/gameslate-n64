@@ -298,13 +298,17 @@ describe('CVLODREF-03: How to Play', () => {
         const jobs: ReadonlyArray<readonly [string, RegExp]> = [
             ['Control Stick', /Walk/],
             ['A Button', /Jump/],
+            ['A Button, at a ledge', /ledge/],
             ['B Button', /at range/],
             ['C Left', /up close/],
             ['C Down', /sub-weapon/],
             ['C Right', /doors and levers/],
             ['C Up', /camera mode/],
+            ['C Up, held', /look around/],
             ['Z Button', /Crouch/],
-            ['R Button', /lock on/],
+            ['Z Button, at a run', /Slide/],
+            ['R Button', /Bring the camera behind/],
+            ['R Button, held', /Lock on/],
             ['L Button', /werewolf/],
             ['+Control Pad', /close, middle or far/],
             ['START', /items screen/],
@@ -402,7 +406,7 @@ describe('CVLODREF-04: what the pack draws whatever the save holds names no late
             ['Carrie Fernandez, the young witch', 'Witch; orbs of magic.', 'Her own quest.', 'Up close', 'Rings.', 'At range', 'Orbs that home in; hold the button to charge one.'],
         ]);
         expect(section('how_to_play').entries.map(texts)).toEqual([
-            ['The buttons', 'The first button setting; Options has two more.', '', 'Auto, Battle and Action are the camera modes; boss fights and some scenes pick one for you.', 'Control Stick', 'Walk, or push further to run; flick back to turn around.', 'A Button', 'Climb: catch a ledge mid-jump, push on. Jump: standing or on the move.', 'B Button', 'Strike at range.', 'C Left', 'Strike up close.', 'C Down', 'Throw the sub-weapon.', 'C Right', 'Talk to people, take items, search, work doors and levers.', 'C Up', 'Switch the camera mode; hold it and tilt the stick to look around.', 'Z Button', 'Crouch; at a run, slide, which can hurt an enemy.', 'R Button', 'Bring the camera behind you; hold it to lock on to the nearest enemy.', 'L Button', 'Turn into the werewolf (Cornell alone).', '+Control Pad', 'Step the camera: close, middle or far.', 'START', 'The items screen.'],
+            ['The buttons', 'The first button setting; Options has two more.', '', 'Auto, Battle and Action are the camera modes; boss fights and some scenes pick one for you.', 'Control Stick', 'Walk, or push further to run; flick back to turn around.', 'A Button', 'Jump, standing or on the move.', 'A Button, at a ledge', 'Climb: catch the ledge mid-jump, push on.', 'B Button', 'Strike at range.', 'C Left', 'Strike up close.', 'C Down', 'Throw the sub-weapon.', 'C Right', 'Talk to people, take items, search, work doors and levers.', 'C Up', 'Switch the camera mode.', 'C Up, held', 'Tilt the stick to look around.', 'Z Button', 'Crouch.', 'Z Button, at a run', 'Slide, which can hurt an enemy.', 'R Button', 'Bring the camera behind you.', 'R Button, held', 'Lock on to the nearest enemy.', 'L Button', 'Turn into the werewolf (Cornell alone).', '+Control Pad', 'Step the camera: close, middle or far.', 'START', 'The items screen.'],
             ['Health and harm', 'An empty bar ends the game, and so can a fall.', '', 'Takes health', 'Enemies, traps, long drops.', 'Ends it at once', 'A cliff, some floors, deep or bottomless water.', 'Poison', 'Health ebbs away. Cure: a Cure ampoule.', 'Vampire bite', 'Blocks healing items and the ranged strike. Cure: Purifying. Untreated, you turn, and the game ends.', 'Healing', 'Roast beef heals more than roast chicken.'],
             ['Red jewels and sub-weapons', 'Jewels are what the sub-weapons and the werewolf spend.', '', 'Small red jewel', 'Worth 5.', 'Large red jewel', 'Worth 10.', 'Found in', 'Candles and torches, and what beaten enemies leave.', 'Knife', 'Straight line, and fast.', 'Axe', 'An arc.', 'Holy water', 'Holy fire where it lands.', 'Cross', 'A circling path.', 'Levels', '1 to 3, the digit in the box; a second of the same kind raises it.', 'Higher levels', 'Fire on the knife, thunder and a shock wave on the axe, up to three hit by the cross, harder holy water.', 'PowerUp', 'Up to two held; the ranged strike gets stronger.'],
             ['Day and night', 'The game keeps a clock: the sun by day, the moon by night.', '', 'Some doors and devices work only by day, others only by night.', 'Day', 'From 06:00.', 'Night', 'From 18:00. Vampires come out after dark.', 'Sun card', 'Moves the clock on to 06:00.', 'Moon card', 'Moves the clock on to 18:00.'],

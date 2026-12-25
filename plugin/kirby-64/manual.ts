@@ -149,7 +149,7 @@ export function manualSections(): ReferenceSection[] {
             intro: 'Kirby, Ribbon and the cloud behind it all from the start; each friend once Kirby has set them free.',
             entries: K64_PEOPLE.map(p => personEntry('person', p)),
         },
-        { id: 'how_to_play', title: 'How to Play', intro: 'The Nintendo 64 controller and what Kirby can do.', entries: K64_HOW_TO_PLAY.map(howToEntry) },
+        { id: 'how_to_play', pad: 'n64', title: 'How to Play', intro: 'The Nintendo 64 controller and what Kirby can do.', entries: K64_HOW_TO_PLAY.map(howToEntry) },
         { id: 'bosses', title: 'Bosses', intro: 'Each is told once its planet opens; the last only with every Crystal Shard.', entries: K64_BOSSES.map(b => personEntry('boss', b)) },
         { id: 'enemies', title: 'Enemies', intro: 'Each is named once the planet it is first met on opens.', entries: K64_ENEMIES.map(e => personEntry('enemy', e)) },
     ];

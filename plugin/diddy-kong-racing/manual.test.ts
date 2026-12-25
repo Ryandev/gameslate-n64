@@ -225,8 +225,8 @@ describe('DKRREF-04: How to Play', () => {
             ['how_saving', undefined],
         ]));
 
-    it('DKRREF-04: names each button a race uses once, and the five balloon colours', () => {
-        expect((how('controls').rows ?? []).map(r => r.label)).toEqual(['Control Stick', 'A Button', 'B Button', 'Z Button', 'R Button', 'START']);
+    it('DKRREF-04: gives each use of a button a row of its own, and the five balloon colours', () => {
+        expect((how('controls').rows ?? []).map(r => r.label)).toEqual(['Control Stick', 'Control Stick, in the plane', 'A Button', 'B Button', 'Z Button', 'Z Button, with a power-up', 'R Button, in the car', 'R Button, in the hovercraft', 'R Button, in the plane', 'START']);
         expect((how('balloons').rows ?? []).map(r => r.label)).toEqual(['Red', 'Green', 'Yellow', 'Blue', 'Rainbow']);
         expect((how('vehicles').rows ?? []).map(r => r.label)).toEqual(['Car', 'Hovercraft', 'Plane']);
     });
@@ -251,8 +251,8 @@ describe('DKRREF-04: How to Play', () => {
             for (const other of Object.keys(WORD)) if (other !== colour) expect(row('balloons', other), `${colour}'s word in ${other}`).not.toMatch(word);
         expect(row('controls', 'A Button')).toMatch(/accelerat|gas|throttle/i);
         expect(row('controls', 'B Button')).toMatch(/brake/i);
-        expect(row('controls', 'R Button')).toMatch(/slide/i);
-        expect(row('controls', 'R Button')).toMatch(/hop/i);
+        expect(row('controls', 'R Button, in the car')).toMatch(/slide/i);
+        expect(row('controls', 'R Button, in the hovercraft')).toMatch(/hop/i);
         expect(row('controls', 'Z Button')).toMatch(/horn|honk/i);
     });
 

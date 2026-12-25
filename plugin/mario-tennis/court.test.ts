@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { COURT, COURT_AFFINE, courtMap, courtSvg, DRAWN, METRES, UNITS_PER_METRE } from './court.js';
 import { mtSource } from './source.js';
 import { rdramMemory } from '../rdram-memory.js';
+import { placed as withPlace } from '../placed.testing.js';
 
 const layer = () => {
     const map = LocationMetaSchema.parse({ name: 'A match', map: courtMap('mario-tennis') }).map;
@@ -86,7 +87,7 @@ describe.skipIf(!SNAPSHOTS)("Mario Tennis's court, from the attract run's snapsh
     const actor = (state: GameState | null | undefined, id: string) => {
         const found = [...(state?.enemies ?? []), ...(state?.npcs ?? [])].find(a => a.id === id);
         if (!found) throw new Error(`no ${id}`);
-        return metres(found);
+        return metres(withPlace(found));
     };
     const p1 = (state: GameState | null | undefined) => {
         if (!state?.position) throw new Error('no P1');
@@ -99,7 +100,7 @@ describe.skipIf(!SNAPSHOTS)("Mario Tennis's court, from the attract run's snapsh
         let placed = 0;
         for (const frame of frames) {
             const state = poll(frame);
-            for (const a of [...(state?.position ? [state.position] : []), ...(state?.enemies ?? []), ...(state?.npcs ?? [])]) {
+            for (const a of [...(state?.position ? [state.position] : []), ...(state?.enemies ?? []).map(withPlace), ...(state?.npcs ?? [])]) {
                 const { u, v } = project(a.x, a.z);
                 expect(u, `${frame}`).toBeGreaterThanOrEqual(0);
                 expect(u, `${frame}`).toBeLessThanOrEqual(2 * DRAWN.halfWidth);

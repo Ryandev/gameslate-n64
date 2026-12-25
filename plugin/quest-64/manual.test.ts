@@ -210,8 +210,8 @@ describe('Q64REF-04: How to Play', () => {
             ['how_saving', undefined],
         ]));
 
-    it('Q64REF-04: names each travelling button once', () =>
-        expect((entry('how_to_play', 'how_controls').rows ?? []).map(r => r.label)).toEqual(['Control Stick', 'A Button', 'Z Button', 'B Button', 'L Button', 'R Button', 'C Buttons', 'START']));
+    it('Q64REF-04: gives each use of a travelling button a row of its own', () =>
+        expect((entry('how_to_play', 'how_controls').rows ?? []).map(r => r.label)).toEqual(['Control Stick', 'A Button', 'Z Button', 'B Button', 'B Button, held while walking', 'L Button', 'R Button', 'C Buttons', 'START']));
 
     it('Q64REF-04: gives each C button its own element in battle, each element in its own row only', () => {
         const rows = entry('how_to_play', 'how_battle').rows ?? [];
@@ -256,7 +256,8 @@ describe('Q64REF-04: How to Play', () => {
             'Walk Brian around.',
             'Talk, read, look, and pick up items and spirits.',
             'Also opens chests and collects spirits.',
-            'Turn the camera; keep it held while walking and the camera follows.',
+            'Turn the camera.',
+            'The camera follows.',
             'A different camera angle.',
             'Bring up the inventory, or put it away.',
             'Cast the few spells that work outside a fight, such as Healing and Exit.',

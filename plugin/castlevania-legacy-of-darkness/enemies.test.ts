@@ -7,6 +7,7 @@ import { rdramMemory } from '../rdram-memory.js';
 import { cvlodSource } from './source.js';
 import { console64 } from '../fake-console.js';
 import { decodeItype, opName } from '../mips.js';
+import { placed } from '../placed.testing.js';
 
 /* made-up places for the fake console's actors and models */
 const ACTOR = 0x80320000;
@@ -331,7 +332,7 @@ describe.runIf(ENEMY_SNAPSHOTS)("the TAS's enemy windows", () => {
         for (const [frame, label, [sx, sy]] of SEEN) {
             const ram = ramIn(ENEMY_SNAPSHOTS ?? '', frame);
             const enemies = cvlodSource.createSession(rdramMemory(ram, 'ND4E.0'))?.poll()?.enemies ?? [];
-            const marks = enemies.filter(e => e.label === label).map(e => project(ram, e.x, e.y, e.z));
+            const marks = enemies.filter(e => e.label === label).map(placed).map(e => project(ram, e.x, e.y, e.z));
             const near = marks.filter(m => m !== null && Math.hypot(m[0] - sx, m[1] - sy) <= MARK_SLACK);
             expect(near.length, `${frame} ${label}: ${JSON.stringify(marks)}`).toBe(1);
         }

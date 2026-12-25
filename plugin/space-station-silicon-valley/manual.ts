@@ -92,6 +92,7 @@ export function manualSections(): ReferenceSection[] {
         },
         {
             id: 'how_to_play',
+            pad: 'n64',
             title: 'How to Play',
             intro: 'The buttons, taking over animals, energy, a zone’s goals, opening the station and saving.',
             entries: SSV_HOW_TO_PLAY.map(t => manualEntry('how', t)),

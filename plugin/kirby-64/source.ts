@@ -1,4 +1,4 @@
-import type { Bytes, EnemyActor, GameState } from '@gameslate/sdk';
+import type { Bytes, EnemyActor, GameState, NpcActor, PlacedActor } from '@gameslate/sdk';
 import { foeHealth, gaugeHealth } from './foe-health.js';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { ABILITY_BY_ID, isAbilityValue } from './abilities.js';
@@ -221,10 +221,10 @@ function buildStageEntities(live: Kirby64LiveRoom | undefined): Pick<GameState, 
           : 90;
 
     const enemies: EnemyActor[] = [];
-    const npcs: EnemyActor[] = [];
+    const npcs: NpcActor[] = [];
     for (const a of live.actors) {
         const [ax, ay, az] = projectToRoomMap(live.roomPath, a.x, a.y, a.z, a.pathNode);
-        const item: EnemyActor = {
+        const item: PlacedActor = {
             id: `${a.kind}-${a.slot}`,
             label: a.label,
             x: ax,

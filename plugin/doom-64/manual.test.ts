@@ -87,7 +87,8 @@ const MANUAL_LINES: readonly string[] = [
     'how_controls row: C Up = The automap.',
     'how_controls row: C Left, held = Run.',
     'how_controls row: C Down, held = Turning sidesteps instead.',
-    'how_controls row: B and A = Next weapon up, and back down.',
+    'how_controls row: B = Next weapon up.',
+    'how_controls row: A = Next weapon down.',
     'how_controls row: START = Pause, and the menus.',
     'how_controls note: Options, then Control Pad, swaps to another preset or sets each button yourself.',
     'how_getting_about title: Doors, keys and the automap',
@@ -96,7 +97,9 @@ const MANUAL_LINES: readonly string[] = [
     'how_getting_about row: Keys, after the exit = Gone: each level’s keys are its own.',
     'how_getting_about row: Teleporters = Walk into one.',
     'how_getting_about row: Automap = Textured, then lines only, then off: one press each.',
-    'how_getting_about row: While Use is held = The stick scrolls the automap; L zooms in, R out.',
+    'how_getting_about row: Scroll the automap = Hold Use (C Right) and push the stick.',
+    'how_getting_about row: Zoom the automap in = Hold Use (C Right) and press L.',
+    'how_getting_about row: Zoom the automap out = Hold Use (C Right) and press R.',
     'how_getting_about note: The game doesn’t stop while the automap is up.',
     'how_weapons title: Weapons and ammo',
     'how_weapons summary: You start with the Fist and Pistol. Walk over others.',
@@ -344,7 +347,7 @@ describe('the Doom 64 manual (Ref)', () => {
         /* no gate, and no item, done or place, which would give an entry a found state */
         const drawnOnly = new Set(['id', 'title', 'summary', 'rows', 'notes']);
         for (const s of D64_MANUAL) {
-            expect(Object.keys(s).filter(k => !['id', 'title', 'intro', 'entries'].includes(k)), s.id).toEqual([]);
+            expect(Object.keys(s).filter(k => !['id', 'title', 'intro', 'pad', 'entries'].includes(k)), s.id).toEqual([]);
             for (const e of s.entries) expect(Object.keys(e).filter(k => !drawnOnly.has(k)), e.id).toEqual([]);
         }
     });

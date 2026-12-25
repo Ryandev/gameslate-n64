@@ -263,12 +263,15 @@ describe('SSBREF-03: How to Play', () => {
         const rows = new Map((controls?.rows ?? []).map(r => [r.label, r.detail]));
         /* the decomp: R holds A and Z (ftmain.c), any C button jumps (ftcommonkneebend.c), L taunts (ftcommonappeal.c) */
         const acts: ReadonlyArray<readonly [string, RegExp]> = [
-            ['Control Stick', /^Tilt to walk, flick to dash\. Flick up to jump/],
+            ['Control Stick', /^Tilt to walk, flick to dash\.$/],
+            ['Control Stick, flicked up', /^Jump\.$/],
+            ['Control Stick, flicked down', /^Crouch, or drop through a thin platform\.$/],
             ['A', /^Attack\./],
             ['B', /^Special move/],
             ['C buttons', /^Jump, from the ground or once more in mid-air/],
             ['Z', /^Shield\. .*roll.*with A, grab/],
             ['R', /^Grab a foe/],
+            ['R, holding an item', /^Let go of it\.$/],
             ['L', /^Taunt\.$/],
             ['Start', /^Pause\.$/],
         ];
@@ -280,13 +283,13 @@ describe('SSBREF-03: How to Play', () => {
         expect(textOf('damage')).toMatch(/The bigger the percent, the further a hit throws you/);
         expect(textOf('damage')).toMatch(/Thrown past any edge of the screen/);
         expect(textOf('damage')).toMatch(/Mid-air jump, then up \+ B, then catch the ledge/);
-        expect(textOf('attacks')).toMatch(/Flick \+ A, together A smash attack: much stronger/);
+        expect(textOf('attacks')).toMatch(/Flick the stick \+ A, together A smash attack: much stronger/);
         expect(textOf('defence')).toMatch(/Stunned What a popped shield costs: seconds unable to act/);
         expect(textOf('defence')).toMatch(/Shield Z, held\. Each hit taken wears it down/);
         expect(textOf('defence')).toMatch(/Z just as you land after being thrown/);
-        expect(textOf('grabs')).toMatch(/R near a foe Grab\. A, shield up Grab\. Stick, foe held Throw, forward or back/);
+        expect(textOf('grabs')).toMatch(/R near a foe Grab\. A, shield up Grab, with Z held\. Stick, foe held Throw, forward or back/);
         expect(textOf('items')).toMatch(/A Heart Container clears all your damage; a Maxim Tomato, up to 100% of it/);
-        expect(textOf('items')).toMatch(/R, or Z \+ A Put it down/);
+        expect(textOf('items')).toMatch(/Z \+ A Put it down, as R does/);
         expect(textOf('rules')).toMatch(/Plus one for each KO, minus one for each fall/);
         expect(textOf('rules')).toMatch(/300%, one life each/);
         expect(textOf('one_player')).toMatch(/1 to 5 lives; Very Easy up to Very Hard/);
@@ -303,12 +306,15 @@ describe('SSBREF-03: How to Play', () => {
         'how_controls',
         'The controller',
         'The same buttons do the same things for every fighter.',
-        'Control Stick | Tilt to walk, flick to dash. Flick up to jump, down to crouch, or down on a thin platform to drop through.',
+        'Control Stick | Tilt to walk, flick to dash.',
+        'Control Stick, flicked up | Jump.',
+        'Control Stick, flicked down | Crouch, or drop through a thin platform.',
         'A | Attack. Hold a direction for a different attack.',
         'B | Special move: alone, with up, or with down. Each fighter has three.',
         'C buttons | Jump, from the ground or once more in mid-air: all four do it.',
         'Z | Shield. With a flick left or right, roll; with A, grab.',
-        'R | Grab a foe in front, or let go of an item.',
+        'R | Grab a foe in front.',
+        'R, holding an item | Let go of it.',
         'L | Taunt.',
         'Start | Pause.'
     ],
@@ -326,7 +332,7 @@ describe('SSBREF-03: How to Play', () => {
         'Attacks',
         'A with the stick held one way is a different hit from A with it flicked.',
         'Tilt + A | A quick hit in that direction.',
-        'Flick + A, together | A smash attack: much stronger, sideways, up or down.',
+        'Flick the stick + A, together | A smash attack: much stronger, sideways, up or down.',
         'A in the air | An aerial attack, set by the direction held.'
     ],
     [
@@ -335,7 +341,7 @@ describe('SSBREF-03: How to Play', () => {
         'Z for cover, and a way out of a crowd.',
         'Stunned | What a popped shield costs: seconds unable to act, fewer the more damage you carry.',
         'Shield | Z, held. Each hit taken wears it down.',
-        'Roll | Z plus a sideways flick.',
+        'Roll | Hold Z and flick the stick sideways.',
         'Getting up | Z just as you land after being thrown.'
     ],
     [
@@ -343,7 +349,7 @@ describe('SSBREF-03: How to Play', () => {
         'Grabs and throws',
         'Up close, a grab gets you a throw.',
         'R near a foe | Grab.',
-        'A, shield up | Grab.',
+        'A, shield up | Grab, with Z held.',
         'Stick, foe held | Throw, forward or back.'
     ],
     [
@@ -351,8 +357,9 @@ describe('SSBREF-03: How to Play', () => {
         'Items',
         'Items fall onto the stage all fight long.',
         'Z + A and a flick | Throw what you hold.',
-        'A | Pick it up, or use what you hold.',
-        'R, or Z + A | Put it down.',
+        'A, by an item | Pick it up.',
+        'A, holding an item | Use it.',
+        'Z + A | Put it down, as R does.',
         'Carriers | Crates, barrels, capsules and Chansey’s eggs hold more items: break or throw them open.',
         'Poké Ball | Throw it to let a Pokémon out; it never hurts the thrower.',
         'Healing | A Heart Container clears all your damage; a Maxim Tomato, up to 100% of it.',

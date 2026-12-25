@@ -3,6 +3,7 @@
  * sources the commit names; `gameslate-plugin overlap` finds no run of 6 or more words shared with
  * them. Names of characters, places, moves and enemies only; no game text.
  */
+import type { ReferenceRow } from '@gameslate/sdk';
 
 /**
  * A part of the story: the opening at the party, the prologue in Goomba Village, the Star Spirits'
@@ -41,7 +42,7 @@ export interface Pm64HowTo {
     readonly id: string;
     readonly title: string;
     readonly summary?: string;
-    readonly rows?: ReadonlyArray<{ readonly label: string; readonly detail: string }>;
+    readonly rows?: readonly ReferenceRow[];
     readonly notes?: readonly string[];
 }
 
@@ -50,6 +51,8 @@ export interface Pm64PartnerAbility {
     readonly title: string;
     readonly summary: string;
     readonly how: string;
+    /** set when it needs a place */
+    readonly when?: ReferenceRow['when'];
 }
 
 export const PM64_BACKSTORY: ReadonlyArray<{ readonly id: string } & Pm64ManualText> = [
@@ -197,15 +200,19 @@ export const PM64_HOW_TO_PLAY: readonly Pm64HowTo[] = [
         id: 'controls',
         title: 'The controller',
         rows: [
-            { label: 'Control Stick', detail: 'Move in any direction, and pick things in menus.' },
-            { label: 'A', detail: 'Jump in the open; talk, read signs and open doors; confirm a choice.' },
-            { label: 'B', detail: 'Swing the hammer once you have it; cancel in menus.' },
-            { label: 'Z', detail: 'Spin dash, a quick burst of speed. In battle, swaps who acts first.' },
-            { label: 'C-up', detail: 'Show the status bar.' },
-            { label: 'C-left', detail: 'Open your list of items.' },
-            { label: 'C-right', detail: 'Switch partners.' },
-            { label: 'C-down', detail: 'Use your partner’s field ability.' },
-            { label: 'START', detail: 'Pause and open the menu.' },
+            { label: 'Control Stick', detail: 'Move in any direction, and pick things in menus.', buttons: ['stick'], short: 'Move' },
+            { label: 'A', detail: 'Jump in the open.', buttons: ['A'], short: 'Jump' },
+            { label: 'A, by someone, a sign or a door', detail: 'Talk, read or open it.', buttons: ['A'], when: ['at the right spot'], short: 'Talk, read or open' },
+            { label: 'A, in menus', detail: 'Confirm a choice.', buttons: ['A'], when: ['in a menu'], short: 'Confirm' },
+            { label: 'B', detail: 'Swing the hammer once you have it.', buttons: ['B'], short: 'Swing the hammer' },
+            { label: 'B, in menus', detail: 'Cancel.', buttons: ['B'], when: ['in a menu'], short: 'Cancel' },
+            { label: 'Z', detail: 'Spin dash, a quick burst of speed.', buttons: ['Z'], short: 'Spin dash' },
+            { label: 'Z, in battle', detail: 'Swaps who acts first.', buttons: ['Z'], when: ['in battle'], short: 'Swap who acts first' },
+            { label: 'C-up', detail: 'Show the status bar.', buttons: ['cup'], short: 'Status bar' },
+            { label: 'C-left', detail: 'Open your list of items.', buttons: ['cleft'], short: 'List of items' },
+            { label: 'C-right', detail: 'Switch partners.', buttons: ['cright'], short: 'Switch partners' },
+            { label: 'C-down', detail: 'Use your partner’s field ability.', buttons: ['cdown'], short: 'Partner’s ability' },
+            { label: 'START', detail: 'Pause and open the menu.', buttons: ['start'], short: 'Pause' },
         ],
     },
     {
@@ -317,10 +324,10 @@ export const PM64_BOOT_MOVES: Readonly<Record<'spin-jump' | 'tornado-jump', Pm64
 export const PM64_PARTNER_ABILITIES: Readonly<Record<string, Pm64PartnerAbility>> = {
     goombario: { title: 'Tattle', summary: 'Tells you about the place, or the person in front of you.', how: 'C-down' },
     kooper: { title: 'Shell kick', summary: 'Sends his shell flying to hit switches and fetch faraway items.', how: 'C-down, facing the target' },
-    bombette: { title: 'Bomb blast', summary: 'Walks forward, then explodes, breaking cracked walls and rocks.', how: 'C-down, by a cracked wall' },
-    parakarry: { title: 'Flight', summary: 'Flies Mario across gaps he could never clear on foot.', how: 'C-down, at the edge of a gap' },
+    bombette: { title: 'Bomb blast', summary: 'Walks forward, then explodes, breaking cracked walls and rocks.', how: 'C-down, by a cracked wall', when: ['at the right spot'] },
+    parakarry: { title: 'Flight', summary: 'Flies Mario across gaps he could never clear on foot.', how: 'C-down, at the edge of a gap', when: ['at the right spot'] },
     bow: { title: 'Invisibility', summary: 'Turns Mario see-through, so enemies and attacks pass him by.', how: 'C-down' },
     watt: { title: 'Light', summary: 'Lights up dark rooms and shows hidden blocks.', how: 'C-down' },
-    sushie: { title: 'Swim', summary: 'Gives Mario a ride across water.', how: 'C-down, at the water’s edge' },
+    sushie: { title: 'Swim', summary: 'Gives Mario a ride across water.', how: 'C-down, at the water’s edge', when: ['at the right spot'] },
     lakilester: { title: 'Cloud ride', summary: 'His cloud carries Mario over spikes and other hazards.', how: 'C-down' },
 };

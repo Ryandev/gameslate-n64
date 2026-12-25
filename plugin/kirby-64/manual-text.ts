@@ -3,6 +3,7 @@
  * sources the commit names; `gameslate-plugin overlap` finds no run of 6 or more words shared with
  * them. Names of characters, places, moves and enemies only; no game text.
  */
+import type { ReferenceRow } from '@gameslate/sdk';
 
 /** A part of the story: the start on Pop Star, each planet after it, then Dark Star. */
 export type K64StoryStage = 'pop-star' | 'rock-star' | 'aqua-star' | 'neo-star' | 'shiver-star' | 'ripple-star' | 'dark-star';
@@ -33,7 +34,7 @@ export interface K64HowTo {
     readonly id: string;
     readonly title: string;
     readonly summary?: string;
-    readonly rows?: ReadonlyArray<{ readonly label: string; readonly detail: string }>;
+    readonly rows?: readonly ReferenceRow[];
     readonly notes?: readonly string[];
 }
 
@@ -150,14 +151,21 @@ export const K64_HOW_TO_PLAY: readonly K64HowTo[] = [
         title: 'Controls',
         summary: 'What each button does on the Nintendo 64 controller.',
         rows: [
-            { label: '+ Control Pad', detail: 'Move. Press twice quickly to run.' },
-            { label: 'A', detail: 'Jump. Press again in the air to puff up and fly. Under water, it swims upward.' },
-            { label: 'Down + A', detail: 'Slide.' },
-            { label: 'Down', detail: 'Crouch. On a ledge or thin platform, drop through it.' },
-            { label: 'B', detail: 'Inhale. Press again to spit out what you hold. With a power copied, it uses that power.' },
-            { label: 'Down after inhaling', detail: 'Swallow. If the enemy had a power, you copy it.' },
-            { label: 'L or R', detail: 'Lift an inhaled enemy or a Power Star overhead, ready to throw with B.' },
-            { label: 'START', detail: 'Pause the game.' },
+            { label: '+ Control Pad', detail: 'Move.', buttons: ['dpad'], short: 'Move' },
+            { label: '+ Control Pad, twice quickly', detail: 'Run.', buttons: ['dpad'], when: ['tapped twice'], short: 'Run' },
+            { label: 'A', detail: 'Jump.', buttons: ['A'], short: 'Jump' },
+            { label: 'A, in the air', detail: 'Puff up and fly.', buttons: ['A'], when: ['in the air'], short: 'Puff up and fly' },
+            { label: 'A, under water', detail: 'Swim upward.', buttons: ['A'], when: ['in water'], short: 'Swim upward' },
+            { label: 'Down + A', detail: 'Slide.', buttons: ['A'], with: ['dpad'], short: 'Slide' },
+            { label: 'Down', detail: 'Crouch.', buttons: ['dpad'], short: 'Crouch' },
+            { label: 'Down, on a ledge or thin platform', detail: 'Drop through it.', buttons: ['dpad'], when: ['at the right spot'], short: 'Drop through' },
+            { label: 'B', detail: 'Inhale.', buttons: ['B'], short: 'Inhale' },
+            { label: 'B, after inhaling', detail: 'Spit out what you hold.', buttons: ['B'], when: ['holding something'], short: 'Spit out what you hold' },
+            { label: 'B, with a power copied', detail: 'Use that power.', buttons: ['B'], short: 'Use your power' },
+            { label: 'Down after inhaling', detail: 'Swallow. If the enemy had a power, you copy it.', buttons: ['dpad'], when: ['holding something'], short: 'Swallow' },
+            { label: 'L or R', detail: 'Lift an inhaled enemy or a Power Star overhead.', buttons: ['L', 'R'], short: 'Lift what you hold overhead' },
+            { label: 'B, with one overhead', detail: 'Throw it.', buttons: ['B'], when: ['holding something'], short: 'Throw what’s overhead' },
+            { label: 'START', detail: 'Pause the game.', buttons: ['start'], short: 'Pause' },
         ],
     },
     {

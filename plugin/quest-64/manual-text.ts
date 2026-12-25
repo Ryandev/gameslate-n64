@@ -4,6 +4,7 @@
  * finds no run of 6 or more words shared with them. Names of people, places and items only; no
  * game text (no line of dialogue, no booklet sentence).
  */
+import type { ReferenceRow } from '@gameslate/sdk';
 
 /** A part of the story: the start, or the road to a boss (manual.ts PART_BOSS), then what follows the castle. */
 export type Q64StoryPart = 'start' | 'connor' | 'windward' | 'lake' | 'tunnel' | 'boil-hole' | 'castle' | 'throne' | 'beyond';
@@ -28,7 +29,7 @@ export interface Q64HowTo {
     readonly id: string;
     readonly title: string;
     readonly summary?: string;
-    readonly rows?: ReadonlyArray<{ readonly label: string; readonly detail: string }>;
+    readonly rows?: readonly ReferenceRow[];
     readonly notes?: readonly string[];
 }
 
@@ -155,14 +156,15 @@ export const Q64_HOW_TO_PLAY: readonly Q64HowTo[] = [
         title: 'Buttons on the road',
         summary: 'What each one does while Brian is travelling.',
         rows: [
-            { label: 'Control Stick', detail: 'Walk Brian around.' },
-            { label: 'A Button', detail: 'Talk, read, look, and pick up items and spirits.' },
-            { label: 'Z Button', detail: 'Also opens chests and collects spirits.' },
-            { label: 'B Button', detail: 'Turn the camera; keep it held while walking and the camera follows.' },
-            { label: 'L Button', detail: 'A different camera angle.' },
-            { label: 'R Button', detail: 'Bring up the inventory, or put it away.' },
-            { label: 'C Buttons', detail: 'Cast the few spells that work outside a fight, such as Healing and Exit.' },
-            { label: 'START', detail: 'Check Brian’s status and the options.' },
+            { label: 'Control Stick', detail: 'Walk Brian around.', buttons: ['stick'], short: 'Walk' },
+            { label: 'A Button', detail: 'Talk, read, look, and pick up items and spirits.', buttons: ['A'], short: 'Talk, read, look, pick up' },
+            { label: 'Z Button', detail: 'Also opens chests and collects spirits.', buttons: ['Z'], short: 'Open chests, take spirits' },
+            { label: 'B Button', detail: 'Turn the camera.', buttons: ['B'], short: 'Turn the camera' },
+            { label: 'B Button, held while walking', detail: 'The camera follows.', buttons: ['B'], when: ['held', 'with a direction'], short: 'Camera follows' },
+            { label: 'L Button', detail: 'A different camera angle.', buttons: ['L'], short: 'Other camera angle' },
+            { label: 'R Button', detail: 'Bring up the inventory, or put it away.', buttons: ['R'], short: 'Inventory' },
+            { label: 'C Buttons', detail: 'Cast the few spells that work outside a fight, such as Healing and Exit.', buttons: ['C'], short: 'Cast a spell' },
+            { label: 'START', detail: 'Check Brian’s status and the options.', buttons: ['start'], short: 'Status and options' },
         ],
     },
     {
@@ -170,11 +172,11 @@ export const Q64_HOW_TO_PLAY: readonly Q64HowTo[] = [
         title: 'Battles',
         summary: 'Fights break out where Brian stands, and take turns.',
         rows: [
-            { label: 'A Button / Z Button', detail: 'Act on your turn: cast, strike, or let it pass.' },
-            { label: 'C Up', detail: 'Choose Fire.' },
-            { label: 'C Down', detail: 'Choose Water.' },
-            { label: 'C Left', detail: 'Choose Earth.' },
-            { label: 'C Right', detail: 'Choose Wind.' },
+            { label: 'A Button / Z Button', detail: 'Act on your turn: cast, strike, or let it pass.', buttons: ['A', 'Z'], when: ['in battle'], short: 'Act on your turn' },
+            { label: 'C Up', detail: 'Choose Fire.', buttons: ['cup'], when: ['in battle'], short: 'Choose Fire' },
+            { label: 'C Down', detail: 'Choose Water.', buttons: ['cdown'], when: ['in battle'], short: 'Choose Water' },
+            { label: 'C Left', detail: 'Choose Earth.', buttons: ['cleft'], when: ['in battle'], short: 'Choose Earth' },
+            { label: 'C Right', detail: 'Choose Wind.', buttons: ['cright'], when: ['in battle'], short: 'Choose Wind' },
             { label: 'Outer ring', detail: 'The edge of the fight: get past it, or cast Escape, to run away.' },
             { label: 'Inner ring', detail: 'Brian’s reach on his turn.' },
         ],

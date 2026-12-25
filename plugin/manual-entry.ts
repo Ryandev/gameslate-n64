@@ -1,4 +1,4 @@
-import type { Condition, ReferenceEntry } from '@gameslate/sdk';
+import type { Condition, ReferenceEntry, ReferenceRow } from '@gameslate/sdk';
 
 /*
  * One Ref manual entry's text (a game's manual-text.ts) and its mapping to the sdk's
@@ -12,7 +12,7 @@ export interface ManualText {
     readonly summary: string;
     readonly where?: string;
     readonly notes?: readonly string[];
-    readonly rows?: ReadonlyArray<{ readonly label: string; readonly detail: string }>;
+    readonly rows?: readonly ReferenceRow[];
 }
 
 /** The entry `<prefix>_<id>`, shown when `revealWhen` holds (always, without one). */

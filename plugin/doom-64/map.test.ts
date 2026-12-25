@@ -14,6 +14,7 @@ import { buildWad, roomLevel } from './synthetic-wad.js';
 import { ADDRESSES } from './addresses.js';
 import { rdramMemory } from '../rdram-memory.js';
 import { NO_FIGHTS } from './monster-health.js';
+import { placed } from '../placed.testing.js';
 
 const room = () => readLevel(readWad(buildWad(roomLevel()), 'test'), 'MAP01');
 
@@ -360,7 +361,7 @@ describe.runIf(ROM_PATH)('a Doom 64 US 1.0 ROM', () => {
             const floors = drawing.layers.filter(l => l.fill).flatMap(l => l.paths.flatMap(p => p.split('M').filter(Boolean).map(d => `M${d}`)));
             const onFloor = (x: number, y: number) => floors.some(d => insidePath(d, project(affine, x, y)));
             expect(onFloor(state.position.x, state.position.z), `${frame}: the player at ${state.position.x}, ${state.position.z}`).toBe(true);
-            for (const e of state.enemies ?? []) expect(onFloor(e.x, e.z), `${frame}: ${e.label} at ${e.x}, ${e.z}`).toBe(true);
+            for (const e of (state.enemies ?? []).map(placed)) expect(onFloor(e.x, e.z), `${frame}: ${e.label} at ${e.x}, ${e.z}`).toBe(true);
             landed.push(`${frame} (${state.locationId}, ${state.enemies?.length ?? 0} monsters)`);
         }
         console.log(`on a drawn floor: ${landed.join(', ')}`);

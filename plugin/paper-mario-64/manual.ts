@@ -178,7 +178,7 @@ export function manualSections(): ReferenceSection[] {
         title: a.title,
         item: `partner_${id}`,
         summary: a.summary,
-        rows: [{ label: 'How', detail: a.how }],
+        rows: [{ label: 'How', detail: a.how, buttons: ['cdown'], ...(a.when ? { when: [...a.when] } : {}) }],
         revealWhen: partnerJoined(id),
     }));
     const bootMoves: ReferenceEntry[] = BOOT_MOVE_ORDER.map(key => {
@@ -211,6 +211,7 @@ export function manualSections(): ReferenceSection[] {
         },
         {
             id: 'how_to_play',
+            pad: 'n64',
             title: 'How to Play',
             intro: 'The Nintendo 64 controller, battles and badges. Each partner’s skill is told once they join, each boot move once Mario has the boots.',
             entries: [

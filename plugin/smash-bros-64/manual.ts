@@ -64,6 +64,7 @@ export function manualSections(): ReferenceSection[] {
         fighters(),
         {
             id: 'how_to_play',
+            pad: 'n64',
             title: 'How to Play',
             intro: 'The controller, damage and knock-offs, attacking and defending, items, the rules and the modes.',
             entries: SSB_HOW_TO_PLAY.map(h => ({

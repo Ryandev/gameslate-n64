@@ -261,8 +261,8 @@ describe('SF64REF-04: How to Play', () => {
             ['controls', 'moves', 'modes', 'vehicles', 'items', 'wingmen', 'routes', 'saving', 'other_modes'].map(id => [`how_${id}`, undefined]),
         ));
 
-    it('SF64REF-04: names each button the Arwing uses once, the two moves, the three craft and the pick-ups', () => {
-        expect((how('controls').rows ?? []).map(r => r.label)).toEqual(['Control Stick', 'A Button', 'B Button', 'Z Button / R Button', 'C Button left', 'C Button down', 'C Button up', 'C Button right', 'START']);
+    it('SF64REF-04: gives each use of an Arwing’s button a row of its own, the two moves, the three craft and the pick-ups', () => {
+        expect((how('controls').rows ?? []).map(r => r.label)).toEqual(['Control Stick', 'A Button', 'A Button, held', 'B Button', 'B Button, again', 'Z Button / R Button, held', 'Z Button / R Button, twice', 'C Button left', 'C Button down', 'C Button up', 'C Button right', 'START']);
         expect((how('moves').rows ?? []).map(r => r.label)).toEqual(['Somersault', 'U-turn']);
         expect((how('vehicles').rows ?? []).map(r => r.label)).toEqual(['Arwing', 'Landmaster', 'Blue-Marine']);
         expect((how('items').rows ?? []).map(r => r.label)).toEqual(['Silver ring', 'Silver star', 'Gold ring', 'Checkpoint', 'Laser upgrade', 'Wing repair', 'Bomb', '1-Up']);
@@ -273,8 +273,11 @@ describe('SF64REF-04: How to Play', () => {
     it('SF64REF-04: says what each button does, as the decomp maps them (boost C left, brake C down, A the laser, B the bomb)', () => {
         const WORD: Readonly<Record<string, RegExp>> = {
             'A Button': /\blaser\b/i,
+            'A Button, held': /\bcharged shot\b/i,
             'B Button': /\bSmart Bomb\b/i,
-            'Z Button / R Button': /\bbarrel roll\b/i,
+            'B Button, again': /\bearly\b/i,
+            'Z Button / R Button, held': /\btilt\b/i,
+            'Z Button / R Button, twice': /\bbarrel roll\b/i,
             'C Button left': /\bboost\b/i,
             'C Button down': /\bbrake\b/i,
             'C Button up': /\bcamera\b/i,
@@ -286,8 +289,7 @@ describe('SF64REF-04: How to Play', () => {
             expect(row('controls', label), label).toMatch(word);
             for (const other of Object.keys(WORD)) if (other !== label) expect(row('controls', other), `${label}'s word in ${other}`).not.toMatch(word);
         }
-        expect(row('controls', 'A Button')).toMatch(/\bcharged shot\b/i);
-        expect(row('controls', 'A Button')).toMatch(/\block on\b/i);
+        expect(row('controls', 'A Button, held')).toMatch(/\block on\b/i);
         expect(row('controls', 'Control Stick')).toMatch(/pull back to climb/i);
     });
 

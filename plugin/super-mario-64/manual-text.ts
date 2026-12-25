@@ -3,6 +3,7 @@
  * sources the commit names; `gameslate-plugin overlap` finds no run of 6 or more words shared with
  * them. Names of characters, places, moves and enemies only; no game text.
  */
+import type { ReferenceRow } from '@gameslate/sdk';
 
 /**
  * A part of the story: the castle (the start, with Bob-omb Battlefield behind its first door), then
@@ -31,7 +32,8 @@ export interface Sm64Person {
 export interface Sm64CapText {
     readonly title: string;
     readonly summary: string;
-    readonly how: string;
+    /** how to use it, a row for each use of a button */
+    readonly rows: readonly ReferenceRow[];
     readonly where: string;
 }
 
@@ -39,7 +41,7 @@ export interface Sm64HowTo {
     readonly id: string;
     readonly title: string;
     readonly summary?: string;
-    readonly rows?: ReadonlyArray<{ readonly label: string; readonly detail: string }>;
+    readonly rows?: readonly ReferenceRow[];
     readonly notes?: readonly string[];
 }
 
@@ -241,19 +243,27 @@ export const SM64_CAPS: Readonly<Record<'wing-cap' | 'metal-cap' | 'vanish-cap',
     'wing-cap': {
         title: 'Wing Cap',
         summary: 'Lets Mario fly for a short time.',
-        how: 'Break open a red block, then take off with a triple jump or from a cannon. Pull the stick back to climb, push forward to dive, and press Z to land.',
+        rows: [
+            { label: 'How', detail: 'Break open a red block, then take off with a triple jump or from a cannon.' },
+            { label: 'Climb or dive', detail: 'Pull the stick back to climb, push forward to dive.', buttons: ['stick'], when: ['flying'] },
+            { label: 'Land', detail: 'Press Z.', buttons: ['Z'], when: ['flying'] },
+        ],
         where: 'The tower in the sky: once Mario has enough stars, stand on the sun in the main hall’s floor, look up into the light, and hit the red switch.',
     },
     'metal-cap': {
         title: 'Metal Cap',
         summary: 'Turns Mario into a heavy, tough man of steel.',
-        how: 'Break open a green block. Metal Mario walks along the seabed, shrugs off gas and flames, and is not hurt by enemies, but cannot swim.',
+        rows: [
+            { label: 'How', detail: 'Break open a green block. Metal Mario walks along the seabed, shrugs off gas and flames, and is not hurt by enemies, but cannot swim.' },
+        ],
         where: 'A cave behind the underground lake in the basement’s cave maze: ride Dorrie to the far door, jump into the metal pool and hit the green switch. The fast current can sweep Mario out.',
     },
     'vanish-cap': {
         title: 'Vanish Cap',
         summary: 'Turns Mario see-through, so he can pass wire and walls.',
-        how: 'Break open a blue block. See-through Mario walks through wire mesh and some walls, and enemies cannot touch him.',
+        rows: [
+            { label: 'How', detail: 'Break open a blue block. See-through Mario walks through wire mesh and some walls, and enemies cannot touch him.' },
+        ],
         where: 'Under the castle moat: in the basement pool room, pound both brick pillars to drain the moat, then drop into the hole in the moat floor and hit the blue switch.',
     },
 };
@@ -265,12 +275,12 @@ export const SM64_HOW_TO_PLAY: readonly Sm64HowTo[] = [
         title: 'The controller',
         summary: 'What each button does.',
         rows: [
-            { label: 'Control Stick', detail: 'Walk or run. The farther you tilt it, the faster Mario goes; a light tilt makes him tiptoe.' },
-            { label: 'A', detail: 'Jump, and swim.' },
-            { label: 'B', detail: 'Punch, and pick up and throw things.' },
-            { label: 'Z', detail: 'Crouch. Held with A or B, it gives you more moves.' },
-            { label: 'C buttons', detail: 'Turn and zoom the camera.' },
-            { label: 'R', detail: 'Swap between the two camera modes.' },
+            { label: 'Control Stick', detail: 'Walk or run. The farther you tilt it, the faster Mario goes; a light tilt makes him tiptoe.', buttons: ['stick'], short: 'Walk or run' },
+            { label: 'A', detail: 'Jump, and swim.', buttons: ['A'], short: 'Jump' },
+            { label: 'B', detail: 'Punch, and pick up and throw things.', buttons: ['B'], short: 'Punch, pick up or throw' },
+            { label: 'Z', detail: 'Crouch. Held with A or B, it gives you more moves.', buttons: ['Z'], short: 'Crouch' },
+            { label: 'C buttons', detail: 'Turn and zoom the camera.', buttons: ['C'], short: 'Turn and zoom the camera' },
+            { label: 'R', detail: 'Swap between the two camera modes.', buttons: ['R'], short: 'Swap the camera mode' },
         ],
     },
     {
@@ -289,12 +299,12 @@ export const SM64_HOW_TO_PLAY: readonly Sm64HowTo[] = [
         title: 'Jumps',
         summary: 'Every jump and its buttons.',
         rows: [
-            { label: 'Double jump', detail: 'Jump, then press A again as you land.' },
-            { label: 'Triple jump', detail: 'Run and jump, then press A as each landing happens, three times in all. It carries Mario highest and farthest.' },
-            { label: 'Backward somersault', detail: 'Stand still, hold Z, and press A. A very high jump.' },
-            { label: 'Long jump', detail: 'While running, hold Z and press A. The faster you run, the farther you go.' },
-            { label: 'Side somersault', detail: 'Run, turn sharply about, and press A.' },
-            { label: 'Wall kick', detail: 'Jump at a wall and press A again as you touch it.' },
+            { label: 'Double jump', detail: 'Jump, then press A again as you land.', buttons: ['A'] },
+            { label: 'Triple jump', detail: 'Run and jump, then press A as each landing happens, three times in all. It carries Mario highest and farthest.', buttons: ['A'], when: ['running'] },
+            { label: 'Backward somersault', detail: 'Stand still, hold Z, and press A. A very high jump.', buttons: ['A'], with: ['Z'], when: ['standing still'] },
+            { label: 'Long jump', detail: 'While running, hold Z and press A. The faster you run, the farther you go.', buttons: ['A'], with: ['Z'], when: ['running'] },
+            { label: 'Side somersault', detail: 'Run, turn sharply about, and press A.', buttons: ['A'], when: ['running'] },
+            { label: 'Wall kick', detail: 'Jump at a wall and press A again as you touch it.', buttons: ['A'], when: ['in the air'] },
         ],
     },
     {
@@ -302,14 +312,16 @@ export const SM64_HOW_TO_PLAY: readonly Sm64HowTo[] = [
         title: 'Moves',
         summary: 'Punches, kicks and other tricks.',
         rows: [
-            { label: 'Punch', detail: 'Press B facing a foe.' },
-            { label: 'Kick', detail: 'Press B while in the air.' },
-            { label: 'Sweep kick', detail: 'Hold Z to crouch and press B.' },
-            { label: 'Ground pound', detail: 'Jump, then press Z in the air. Mario crashes down on foes, posts, boxes and pillars.' },
-            { label: 'Crouch and crawl', detail: 'Hold Z to crouch, and move the stick to crawl.' },
-            { label: 'Swim', detail: 'Tap A to swim, faster the quicker you tap.' },
-            { label: 'Climb', detail: 'Jump onto a pole or tree to hang on. Move the stick to climb and turn, and press A to jump off.' },
-            { label: 'Grab and throw', detail: 'Press B to pick something up, and B again to throw it the way the stick leans.' },
+            { label: 'Punch', detail: 'Press B facing a foe.', buttons: ['B'] },
+            { label: 'Kick', detail: 'Press B while in the air.', buttons: ['B'], when: ['in the air'] },
+            { label: 'Sweep kick', detail: 'Hold Z to crouch and press B.', buttons: ['B'], with: ['Z'] },
+            { label: 'Ground pound', detail: 'Jump, then press Z in the air. Mario crashes down on foes, posts, boxes and pillars.', buttons: ['Z'], when: ['in the air'] },
+            { label: 'Crouch and crawl', detail: 'Hold Z to crouch, and move the stick to crawl.', buttons: ['stick'], with: ['Z'], short: 'Crawl' },
+            { label: 'Swim', detail: 'Tap A to swim, faster the quicker you tap.', buttons: ['A'], when: ['in water'] },
+            { label: 'Climb', detail: 'Jump onto a pole or tree to hang on. Move the stick to climb and turn.', buttons: ['stick'], when: ['at the right spot'] },
+            { label: 'Jump off a pole or tree', detail: 'Press A.', buttons: ['A'], when: ['at the right spot'] },
+            { label: 'Grab', detail: 'Press B to pick something up.', buttons: ['B'], when: ['at the right spot'] },
+            { label: 'Throw', detail: 'Press B again to throw it the way the stick leans.', buttons: ['B'], when: ['holding something'] },
             { label: 'Signs and talking', detail: 'Walk up to signs and people. Signs often hold hints, and some folk speak as soon as you stop in front of them.' },
         ],
     },
@@ -325,7 +337,7 @@ export const SM64_HOW_TO_PLAY: readonly Sm64HowTo[] = [
             { label: '1-up mushrooms', detail: 'An extra life. Some run away, so be quick.' },
             { label: 'Boxes', detail: 'Break them for coins, mushrooms, or a star.' },
             { label: 'Koopa shells', detail: 'Stomp a Koopa for its shell, then ride it fast over land and water.' },
-            { label: 'Cannons', detail: 'Talk to a Bob-omb Buddy to open its cannon. Aim it with the stick to launch Mario far.' },
+            { label: 'Cannons', detail: 'Talk to a Bob-omb Buddy to open its cannon. Aim it with the stick to launch Mario far.', buttons: ['stick'], when: ['aiming'], short: 'Aim a cannon' },
         ],
     },
     {

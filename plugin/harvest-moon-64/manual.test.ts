@@ -290,7 +290,10 @@ describe('HM64REF-03: How to Play', () => {
         const jobs: ReadonlyArray<readonly [string, RegExp]> = [
             ['Control Stick', /Walk/],
             ['A Button', /Talk/],
+            ['A Button, holding something', /Give it/],
+            ['A Button, riding', /Get off/],
             ['B Button', /tool/],
+            ['B Button, held', /strong swing/],
             ['Z Button', /Tells you/],
             ['C Up', /Stow/],
             ['C Down', /Eat/],
@@ -435,7 +438,7 @@ const PINNED: Readonly<Record<'backstory' | 'story' | 'people' | 'how', readonly
         ["Master Carpenter, the builder","Adds rooms to the house for gold and lumber.","The carpenters’ cabin on the mountain.","Crew","Two carpenters."],
     ],
     how: [
-        ["The buttons","Walk, act with A, swing a tool with B.","","Control Stick","Walk, and pick in menus.","A Button","Talk, pick up, open doors. Holding something: give it, put it down or throw it. Riding: get off.","B Button","Use the tool you have out; hold, then let go, for a strong swing.","Z Button","Tells you what you are holding.","C Up","Stow what you are holding in the rucksack.","C Down","Eat what you are holding.","C Left","Whistle for the horse.","C Right","Whistle for the dog.","L and R Buttons","Turn the view, on the farm only.","START","The rucksack screen."],
+        ["The buttons","Walk, act with A, swing a tool with B.","","Control Stick","Walk, and pick in menus.","A Button","Talk, pick up, open doors.","A Button, holding something","Give it, put it down or throw it.","A Button, riding","Get off.","B Button","Use the tool you have out.","B Button, held","Let go for a strong swing.","Z Button","Tells you what you are holding.","C Up","Stow what you are holding in the rucksack.","C Down","Eat what you are holding.","C Left","Whistle for the horse.","C Right","Whistle for the dog.","L and R Buttons","Turn the view, on the farm only.","START","The rucksack screen."],
         ["A day and its stamina","Work tires you; bed puts you right.","","Stamina","Spent by each swing of a tool; a night's sleep fills it, food gives a little back.","Falling ill","Risked by overwork, by work in the rain, and by work late at night.","Shops","Keep hours, and close on the daytime festivals; the bar opens in the evening.","Sunday morning","Church service; most villagers attend."],
         ["Seasons and weather","Four seasons of 30 days each make a year.","","Weather","Sun, rain, snow, and now and then a typhoon.","Rain","Waters the fields for you.","Season’s end","Unpicked crops die off.","Your TV","Channel 1 the forecast, 2 the coming events, 3 farming tips."],
         ["Fields and crops","Steps: clear, till, sow, water daily.","","Clearing","The sickle for weeds, the hammer for stones, the axe for stumps, which give lumber.","Seed bags","One bag sows nine squares, 3 by 3.","Seeds","From the flower shop; each season brings its own.","Spring","Turnips, potatoes, cabbage.","Summer","Corn, tomatoes.","Autumn","Eggplant.","Winter","Nothing grows outdoors; a greenhouse lets you grow strawberries.","Grass","Cut with the sickle, it is fodder; it grows without water.","Wild food","Herbs, berries, fruit and mushrooms in the hills; some mushrooms make you ill.","Flowers","For gifts and for show; they have no price."],

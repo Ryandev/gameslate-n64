@@ -37,3 +37,4 @@ to these games is here.
 | `bomberman-hero.md` | Bomberman Hero's stage lists |
 | `mario-party-3.md` | Mario Party 3's Story Mode list |
 | `f-zero-x.md` | F-Zero X's Time Attack list |
+| `pads.md` | How to Play: which of the pad's buttons each row is for |

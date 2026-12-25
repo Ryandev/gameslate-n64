@@ -1,4 +1,4 @@
-import type { Bytes, EnemyActor, GameState } from '@gameslate/sdk';
+import type { Bytes, EnemyActor, GameState, NpcActor, PlacedActor } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import {
     ACTOR,
@@ -104,9 +104,9 @@ function buildLiveEntities(live: YsLiveRoom | undefined): Pick<GameState, 'posit
     if (!live?.yoshi) return { position: null };
     const y = live.yoshi;
     const enemies: EnemyActor[] = [];
-    const npcs: EnemyActor[] = [];
+    const npcs: NpcActor[] = [];
     for (const a of live.actors) {
-        const entry: EnemyActor = {
+        const entry: PlacedActor = {
             id: `${a.kind}-${a.slot}`,
             label: a.label,
             x: a.x,

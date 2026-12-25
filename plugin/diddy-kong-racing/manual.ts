@@ -102,6 +102,7 @@ export function manualSections(): ReferenceSection[] {
         },
         {
             id: 'how_to_play',
+            pad: 'n64',
             title: 'How to Play',
             intro: 'The controller, the three vehicles, balloons, bananas and zippers, and how the adventure opens up.',
             entries: DKR_HOW_TO_PLAY.map(h => ({

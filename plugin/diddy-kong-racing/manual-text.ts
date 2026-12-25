@@ -4,6 +4,7 @@
  * `gameslate-plugin overlap` finds no run of 6 or more words shared with them. Names of people
  * and places only; no game text (no line of dialogue, no sign, no booklet sentence).
  */
+import type { ReferenceRow } from '@gameslate/sdk';
 import type { DkrWorld } from './tracks.js';
 
 type DoorWorld = Exclude<DkrWorld, 'central' | 'future'>;
@@ -30,7 +31,7 @@ export interface DkrHowTo {
     readonly id: string;
     readonly title: string;
     readonly summary?: string;
-    readonly rows?: ReadonlyArray<{ readonly label: string; readonly detail: string }>;
+    readonly rows?: readonly ReferenceRow[];
     readonly notes?: readonly string[];
 }
 
@@ -198,18 +199,16 @@ export const DKR_HOW_TO_PLAY: readonly DkrHowTo[] = [
         title: 'The controller',
         summary: 'Steer with the stick, hold A to go, and use Z and R for tricks.',
         rows: [
-            { label: 'Control Stick', detail: 'Steers. In the plane, push up to dive and pull back to climb.' },
-            { label: 'A Button', detail: 'Accelerates.' },
-            { label: 'B Button', detail: 'Brakes, whichever vehicle you’re in.' },
-            {
-                label: 'Z Button',
-                detail: 'Sounds the horn (honk beside Taj to call him), and sets off the power-up you hold.',
-            },
-            {
-                label: 'R Button',
-                detail: 'Car: slides hard round a corner. Hovercraft: hop, and turn while in the air. Plane: bank harder, and loop or roll.',
-            },
-            { label: 'START', detail: 'Pauses.' },
+            { label: 'Control Stick', detail: 'Steers.', buttons: ['stick'], short: 'Steer' },
+            { label: 'Control Stick, in the plane', detail: 'Push up to dive and pull back to climb.', buttons: ['stick'], when: ['flying'], short: 'Dive or climb' },
+            { label: 'A Button', detail: 'Accelerates.', buttons: ['A'], short: 'Accelerate' },
+            { label: 'B Button', detail: 'Brakes, whichever vehicle you’re in.', buttons: ['B'], short: 'Brake' },
+            { label: 'Z Button', detail: 'Sounds the horn (honk beside Taj to call him).', buttons: ['Z'], short: 'Sound the horn' },
+            { label: 'Z Button, with a power-up', detail: 'Sets off the one you hold.', buttons: ['Z'], when: ['holding something'], short: 'Use your power-up' },
+            { label: 'R Button, in the car', detail: 'Slides hard round a corner.', buttons: ['R'], short: 'Slide the car' },
+            { label: 'R Button, in the hovercraft', detail: 'Hop, and turn while in the air.', buttons: ['R'], short: 'Hop the hovercraft' },
+            { label: 'R Button, in the plane', detail: 'Bank harder, and loop or roll.', buttons: ['R'], when: ['flying'], short: 'Bank, loop or roll' },
+            { label: 'START', detail: 'Pauses.', buttons: ['start'], short: 'Pause' },
         ],
     },
     {

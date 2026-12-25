@@ -101,7 +101,7 @@ export function manualSections(): ReferenceSection[] {
         item,
         summary: c.summary,
         where: c.where,
-        rows: [{ label: 'How', detail: c.how }],
+        rows: c.rows.map(r => ({ ...r })),
         revealWhen: { has: item },
     }));
     return [
@@ -119,6 +119,7 @@ export function manualSections(): ReferenceSection[] {
         { id: 'people', title: 'Characters', intro: 'Each is named once the story reaches where they are first met.', entries: SM64_PEOPLE.map(p => personEntry('person', p)) },
         {
             id: 'how_to_play',
+            pad: 'n64',
             title: 'How to Play',
             intro: 'The Nintendo 64 controller and Mario’s moves, all his from the start. Each cap is told once its switch is pressed.',
             entries: [

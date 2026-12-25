@@ -43,8 +43,8 @@ describe('MK64REF-02: How to Play', () => {
         for (const e of hows) expect(e.summary, e.id).toMatch(/^[^\n]{1,90}$/);
     });
 
-    it('MK64REF-02: names each button a race uses once', () =>
-        expect((entry('how_to_play', 'how_controls').rows ?? []).map(r => r.label)).toEqual(['Control Stick', 'A Button', 'B Button', 'R Button', 'Z Button', 'A and B', 'C Buttons', 'START']));
+    it('MK64REF-02: gives each use of a button a row of its own', () =>
+        expect((entry('how_to_play', 'how_controls').rows ?? []).map(r => r.label)).toEqual(['Control Stick', 'A Button', 'B Button', 'B Button, stick back', 'R Button', 'R Button, held through a turn', 'Z Button or C down', 'Z Button or C down, aimed', 'A and B', 'C up', 'C right', 'START']));
 
     it('MK64REF-02: tells the mini-turbo through its smoke, white, yellow then red, released on red', () => {
         const notes = (entry('how_to_play', 'how_sliding').notes ?? []).join(' ');

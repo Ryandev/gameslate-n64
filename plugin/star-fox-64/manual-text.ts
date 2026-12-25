@@ -4,6 +4,7 @@
  * `gameslate-plugin overlap` finds no run of 6 or more words shared with them. Names of people,
  * craft and places only; no game text (no line of radio chatter, no briefing, no booklet sentence).
  */
+import type { ReferenceRow } from '@gameslate/sdk';
 import type { SaveSlotId } from './data.js';
 
 /** A part of The Story So Far: the start, a planet cleared on the way from Corneria, and Venom ahead. */
@@ -33,7 +34,7 @@ export interface Sf64HowTo {
     readonly id: string;
     readonly title: string;
     readonly summary?: string;
-    readonly rows?: ReadonlyArray<{ readonly label: string; readonly detail: string }>;
+    readonly rows?: readonly ReferenceRow[];
     readonly notes?: readonly string[];
 }
 
@@ -252,15 +253,18 @@ export const SF64_HOW_TO_PLAY: readonly Sf64HowTo[] = [
         title: 'The controller',
         summary: 'Each button the Arwing uses.',
         rows: [
-            { label: 'Control Stick', detail: 'Steer like a plane: pull back to climb, push forward to dive.' },
-            { label: 'A Button', detail: 'Shoots the laser. Keep it held to build a charged shot, which homes in if the sights pass over an enemy first (lock on).' },
-            { label: 'B Button', detail: 'Launch a Smart Bomb; press again to set it off early. A locked-on bomb homes in.' },
-            { label: 'Z Button / R Button', detail: 'Hold one to tilt the Arwing on its side toward it, for narrow gaps. Tap one twice to barrel roll and knock shots away.' },
-            { label: 'C Button left', detail: 'Boost, while the gauge at the top right has charge.' },
-            { label: 'C Button down', detail: 'Brake, from the same gauge.' },
-            { label: 'C Button up', detail: 'Switch the camera, behind the Arwing or in the cockpit.' },
-            { label: 'C Button right', detail: 'Answer ROB when its call sign flashes.' },
-            { label: 'START', detail: 'Pause, and see how the team is holding up.' },
+            { label: 'Control Stick', detail: 'Steer like a plane: pull back to climb, push forward to dive.', buttons: ['stick'], short: 'Steer' },
+            { label: 'A Button', detail: 'Shoots the laser.', buttons: ['A'], short: 'Shoot the laser' },
+            { label: 'A Button, held', detail: 'Builds a charged shot, which homes in if the sights pass over an enemy first (lock on).', buttons: ['A'], when: ['held'], short: 'Charged shot' },
+            { label: 'B Button', detail: 'Launch a Smart Bomb. A locked-on bomb homes in.', buttons: ['B'], short: 'Launch a Smart Bomb' },
+            { label: 'B Button, again', detail: 'Set the bomb off early.', buttons: ['B'], short: 'Set the bomb off early' },
+            { label: 'Z Button / R Button, held', detail: 'Tilt the Arwing on its side toward it, for narrow gaps.', buttons: ['Z', 'R'], when: ['held'], short: 'Tilt on its side' },
+            { label: 'Z Button / R Button, twice', detail: 'Tap one twice to barrel roll and knock shots away.', buttons: ['Z', 'R'], when: ['tapped twice'], short: 'Barrel roll' },
+            { label: 'C Button left', detail: 'Boost, while the gauge at the top right has charge.', buttons: ['cleft'], short: 'Boost' },
+            { label: 'C Button down', detail: 'Brake, from the same gauge.', buttons: ['cdown'], short: 'Brake' },
+            { label: 'C Button up', detail: 'Switch the camera, behind the Arwing or in the cockpit.', buttons: ['cup'], short: 'Switch the camera' },
+            { label: 'C Button right', detail: 'Answer ROB when its call sign flashes.', buttons: ['cright'], short: 'Answer ROB' },
+            { label: 'START', detail: 'Pause, and see how the team is holding up.', buttons: ['start'], short: 'Pause' },
         ],
     },
     {
@@ -268,8 +272,8 @@ export const SF64_HOW_TO_PLAY: readonly Sf64HowTo[] = [
         title: 'Loops and turns',
         summary: 'Two ways to shake off someone on your tail.',
         rows: [
-            { label: 'Somersault', detail: 'Stick back plus boost: a full loop that ends on the chaser’s tail.' },
-            { label: 'U-turn', detail: 'Stick back plus brake: a half loop that points the Arwing the other way. All-Range Mode only.' },
+            { label: 'Somersault', detail: 'Stick back plus boost (C left): a full loop that ends on the chaser’s tail.', buttons: ['cleft'], with: ['stick'] },
+            { label: 'U-turn', detail: 'Stick back plus brake (C down): a half loop that points the Arwing the other way. All-Range Mode only.', buttons: ['cdown'], with: ['stick'] },
         ],
     },
     {
@@ -286,7 +290,7 @@ export const SF64_HOW_TO_PLAY: readonly Sf64HowTo[] = [
         title: 'The three craft',
         rows: [
             { label: 'Arwing', detail: 'The team’s fighter, for every level in the air or in space.' },
-            { label: 'Landmaster', detail: 'A tank for Titania and Macbeth. Hold Z and R together to hover on its jets. Its roll dodges but doesn’t knock shots away.' },
+            { label: 'Landmaster', detail: 'A tank for Titania and Macbeth. Hold Z and R together to hover on its jets. Its roll dodges but doesn’t knock shots away.', buttons: ['Z'], with: ['R'], short: 'Hover, in the Landmaster' },
             { label: 'Blue-Marine', detail: 'A submarine for Aquas. Its torpedoes never run out and light the water ahead; its laser can’t be charged.' },
         ],
     },

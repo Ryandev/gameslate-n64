@@ -4,6 +4,7 @@
  * overlap` finds no run of 6 or more words shared with them. Names of people, places, weapons and
  * gadgets only; no game text (no briefing, objective or watch line).
  */
+import type { ReferenceRow } from '@gameslate/sdk';
 import type { STAGES } from './data.js';
 
 /** A mission, by the pack's stage id. */
@@ -29,7 +30,7 @@ export interface GeHowTo {
     readonly id: string;
     readonly title: string;
     readonly summary?: string;
-    readonly rows?: ReadonlyArray<{ readonly label: string; readonly detail: string }>;
+    readonly rows?: readonly ReferenceRow[];
     readonly notes?: readonly string[];
 }
 
@@ -223,15 +224,18 @@ export const GE_HOW_TO_PLAY: readonly GeHowTo[] = [
         title: 'The controller',
         summary: 'Bond’s default layout; the watch’s Control Style offers others.',
         rows: [
-            { label: 'Control Stick', detail: 'Walk forward and back, and turn.' },
-            { label: 'Z Button', detail: 'Fire the gun in hand, or use the gadget.' },
-            { label: 'A Button', detail: 'Switch to the next weapon or gadget you carry.' },
-            { label: 'B Button', detail: 'Open a door, work a switch or a computer; reload early.' },
-            { label: 'C Buttons', detail: 'Up and down tilt the view; left and right step sideways.' },
-            { label: 'L or R Button', detail: 'Hold to raise the gun and steer a crosshair with the Control Stick.' },
-            { label: 'START', detail: 'Pause, and raise the watch.' },
+            { label: 'Control Stick', detail: 'Walk forward and back, and turn.', buttons: ['stick'], short: 'Walk and turn' },
+            { label: 'Z Button', detail: 'Fire the gun in hand, or use the gadget.', buttons: ['Z'], short: 'Fire, or use the gadget' },
+            { label: 'A Button', detail: 'Switch to the next weapon or gadget you carry.', buttons: ['A'], short: 'Next weapon or gadget' },
+            { label: 'B Button', detail: 'Open a door, work a switch or a computer.', buttons: ['B'], short: 'Open a door, work a switch' },
+            { label: 'B Button, to reload', detail: 'Reload early.', buttons: ['B'], short: 'Reload' },
+            { label: 'C up and C down', detail: 'Tilt the view.', buttons: ['cup', 'cdown'], short: 'Look up or down' },
+            { label: 'C left and C right', detail: 'Step sideways.', buttons: ['cleft', 'cright'], short: 'Step sideways' },
+            { label: 'L or R Button', detail: 'Hold to raise the gun and steer a crosshair with the Control Stick.', buttons: ['L', 'R'], when: ['held'], short: 'Aim' },
+            { label: 'START', detail: 'Pause, and raise the watch.', buttons: ['start'], short: 'Pause, raise the watch' },
+            { label: 'Peek round a corner', detail: 'Keep L or R held and use C left or C right.', buttons: ['cleft', 'cright'], when: ['aiming'] },
+            { label: 'Crouch', detail: 'Keep L or R held and use C down.', buttons: ['cdown'], when: ['aiming'] },
         ],
-        notes: ['To peek round a corner or crouch, keep L or R held and use C left, C right or C down.'],
     },
     {
         id: 'watch',

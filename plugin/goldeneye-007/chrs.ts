@@ -1,5 +1,5 @@
 import type { GameMemory } from '@gameslate/sdk/plugin';
-import type { EnemyActor } from '@gameslate/sdk';
+import type { PlacedActor } from '@gameslate/sdk';
 import { CONSTANTS as C, OFFSETS as O, SIZES, SYMBOLS as S } from './addresses.js';
 import { enemyFight, type GeFighter } from './enemy-health.js';
 
@@ -37,7 +37,7 @@ export interface GeChr extends GeFighter {
 }
 
 /** A character for the map. */
-export interface GeActor extends EnemyActor {
+export interface GeActor extends PlacedActor {
     side: 'enemy' | 'npc';
 }
 

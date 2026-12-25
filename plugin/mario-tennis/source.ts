@@ -1,4 +1,4 @@
-import type { EnemyActor, GameState, NpcActor, Position3D } from '@gameslate/sdk';
+import type { GameState, NpcActor, PlacedActor, Position3D } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { ADDRESSES as A, CONSTANTS as C, RAM_ANCHOR } from './addresses.js';
 import { characterName } from './characters.js';
@@ -148,7 +148,7 @@ function courtActors(raw: MtRaw): Pick<GameState, 'position' | 'enemies' | 'npcs
     if (flag('replay', court.replay)) return { position: null };
     const inPlay = flag('ball-in-play', court.ballInPlay);
     const characters = [raw.p1Character, raw.p2Character, raw.p3Character, raw.p4Character] as const;
-    const actors = court.players.map((p, i): EnemyActor => {
+    const actors = court.players.map((p, i): PlacedActor => {
         inSurrounds(`P${i + 1}`, p, SURROUNDS.playerMaxY);
         if (!(p.heading >= 0 && p.heading <= FULL_TURN_F32)) throw new Error(`P${i + 1} faces ${p.heading} radians, not 0 to 2π`);
         const character = characters[i];

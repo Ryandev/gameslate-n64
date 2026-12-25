@@ -5,6 +5,7 @@ import { characterName, mtPack, placeName } from './pack.js';
 import { ON_COURT_PLACES, PLACES } from './places.js';
 import { mtSource, mtState, type MtRaw } from './source.js';
 import { console64 } from '../fake-console.js';
+import { placed } from '../placed.testing.js';
 
 type Console = ReturnType<typeof console64>;
 
@@ -292,7 +293,7 @@ describe("Mario Tennis's court", () => {
         expect(state?.position?.x).toBeCloseTo(35.76, 4);
         expect(state?.position?.z).toBeCloseTo(183.17, 4);
         expect(state?.position?.headingDeg).toBeCloseTo(3.4 * DEGREES, 3);
-        expect(state?.enemies?.map(e => [e.id, e.label, Math.round(e.x), Math.round(e.z)])).toEqual([['p2', 'Mario (P2)', 7, -138]]);
+        expect(state?.enemies?.map(placed).map(e => [e.id, e.label, Math.round(e.x), Math.round(e.z)])).toEqual([['p2', 'Mario (P2)', 7, -138]]);
         expect(state?.npcs?.map(n => [n.id, Math.round(n.x), Math.round(n.y), Math.round(n.z)])).toEqual([['ball', 14, 26, -3]]);
     });
 

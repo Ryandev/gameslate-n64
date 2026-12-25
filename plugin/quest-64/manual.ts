@@ -94,6 +94,7 @@ export function manualSections(): ReferenceSection[] {
         },
         {
             id: 'how_to_play',
+            pad: 'n64',
             title: 'How to Play',
             intro: 'Moving, the battle circle, the four elements, spells, items and saving.',
             entries: Q64_HOW_TO_PLAY.map(h => ({
