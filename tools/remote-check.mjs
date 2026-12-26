@@ -14,7 +14,7 @@
  * The same file is the core's `tools/remote-check.mjs` and the plugin template's; the template
  * test fails when they differ.
  */
-import { spawnSync } from 'node:child_process';
+import { spawn as spawnAsync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,8 +22,26 @@ import { LOCAL_ENV_FILE, findLocalEnv } from './local-env.mjs';
 
 export const REMOTE_ENV = 'GAMESLATE_CHECK_REMOTE';
 export const PC_ENV = 'GAMESLATE_PC';
-export const RUNNER = 'gameslate-runner/bin/gs-check';
-export const mirrorPath = repo => `gameslate-runner/repos/${repo}.git`;
+export const RUNNER_DIR_ENV = 'GAMESLATE_RUNNER_DIR';
+export const SHARED_RUNNER_DIR = 'gameslate-runner';
+
+/**
+ * The runner's folder in the PC's home: the one every agent's checks share, or, with
+ * GAMESLATE_RUNNER_DIR=gameslate-runner-<name>, a developer's own, to try a runner change before
+ * it lands (`yarn runner:setup` puts only landed code in the shared one).
+ */
+export function runnerDir(env) {
+    /* empty is unset, as in the install script's ${GAMESLATE_RUNNER_DIR:-…} */
+    const dir = env[RUNNER_DIR_ENV] || SHARED_RUNNER_DIR;
+    if (!/^gameslate-runner(-[a-z0-9]+)?$/.test(dir))
+        throw new Error(
+            `${RUNNER_DIR_ENV}=${dir} isn't gameslate-runner or gameslate-runner-<name>`,
+        );
+    return dir;
+}
+/* asked when used: a bad GAMESLATE_RUNNER_DIR fails only what uses the runner */
+export const runnerCommand = () => `${runnerDir(process.env)}/bin/gs-check`;
+export const mirrorPath = repo => `${runnerDir(process.env)}/repos/${repo}.git`;
 export const runRef = runId => `refs/gameslate-runs/${runId}`;
 /* ssh's own status when it can't connect or the connection drops */
 export const SSH_FAILED = 255;
@@ -69,6 +87,8 @@ const fail = reason => ({ passed: false, reason });
  * - `git(args, env?)`: a git command here; `{ status, stdout }`;
  * - `pushUrl`: the PC's mirror of this repo, as `git push` takes it; `repo`: its name there;
  * - `secretScan(range)`: `tools/secret-check.sh range <range>` here; `{ status, why }`;
+ * - `guard(runId)`: starts what tells the PC to stop that run should this process be stopped, and
+ *   returns `{ done() }`, called once the run has ended (REMOTE-17);
  * - `runId`: 16 hex digits; `log(line)`; `fallback`: the local check, for an unreachable PC.
  */
 export function remoteCheck(deps) {
@@ -115,9 +135,18 @@ export function remoteCheck(deps) {
         if (push.status !== 0)
             return fail(`git push to the PC failed (${push.why}): nothing committed`);
         deps.log(`check-and-commit: checking on the gaming PC (run ${deps.runId})`);
-        const ran = deps.ssh(['run', deps.repo, deps.runId, head, commit, tree, commitPaths], {
-            stream: true,
-        });
+        /* started before the run: a stop from here on must reach the PC (REMOTE-17) */
+        const guard = deps.guard(deps.runId);
+        let ran;
+        try {
+            ran = deps.ssh(['run', deps.repo, deps.runId, head, commit, tree, commitPaths], {
+                stream: true,
+            });
+        } finally {
+            guard.done();
+        }
+        if (ran.status !== 0 && endedByLease(deps))
+            return fail(`${LEASE_ENDED_REASON}: nothing committed`);
         if (ran.status === SSH_FAILED)
             return fail(
                 'the connection to the PC failed during the check (ssh exited 255): nothing committed',
@@ -126,6 +155,21 @@ export function remoteCheck(deps) {
             return fail(`the check on the gaming PC failed (${ran.why}): nothing committed`);
         return confirmed(deps, tree);
     };
+}
+
+/* whether the PC's record says it stopped the run for want of this laptop's beats (REMOTE-27) */
+export const LEASE_ENDED_REASON =
+    'the PC heard nothing from this laptop for 90 s (asleep or offline?) and stopped the run: run it again';
+
+export function endedByLease(deps) {
+    const result = deps.ssh(['result', deps.runId], { stream: false });
+    if (result.status !== 0) return false;
+    try {
+        return JSON.parse(result.stdout)?.ended === 'lease';
+    } catch {
+        /* Recovered: no readable record says nothing of a lease, so the failure is reported as it was */
+        return false;
+    }
 }
 
 /* the runner's own record must say this tree passed: an exit 0 alone could be ssh's, not the check's */
@@ -169,12 +213,9 @@ function mainCheckoutEnvFile(git) {
         : undefined;
 }
 
-/**
- * `remoteCheck` on this machine: the PC from GAMESLATE_PC (the environment, this checkout's
- * `.env.local`, else the main checkout's), real ssh and git. Throws when no PC is named.
- */
-export function remoteCheckFromEnv(fallback, { spawn = spawnSync, envFile = LOCAL_ENV_FILE } = {}) {
-    const git = (args, env = {}) =>
+/** `git(args, env?)` here, as `ran` reports it; `env` is added to this process's. */
+export function localGit(spawn = spawnSync) {
+    return (args, env = {}) =>
         ran(
             spawn('git', args, {
                 stdio: ['ignore', 'pipe', 'inherit'],
@@ -182,6 +223,43 @@ export function remoteCheckFromEnv(fallback, { spawn = spawnSync, envFile = LOCA
                 env: { ...process.env, ...env },
             }),
         );
+}
+
+const WATCH = path.join(path.dirname(fileURLToPath(import.meta.url)), 'remote-check-watch.mjs');
+
+/**
+ * The watchdog that cancels `runId` on the PC when this process goes away without `done()`
+ * (REMOTE-17): its own process group, so Ctrl-C reaches only this process, with a pipe from here
+ * that closes however this process ends.
+ */
+export function watchdogFor(pc, runId, log, spawn = spawnAsync) {
+    const child = spawn(process.execPath, [WATCH, pc, runnerCommand(), runId], {
+        detached: true,
+        stdio: ['pipe', 'ignore', 'ignore'],
+    });
+    child.on('error', e =>
+        log(
+            `check-and-commit: the watchdog didn't start (${e.message}): a stop here reaches the PC only when its run next writes`,
+        ),
+    );
+    /* a pipe nobody reads from must not keep this process alive after the check */
+    child.stdin.on('error', () => {
+        /* Recovered: the watchdog has gone, so there is nobody left to tell */
+    });
+    child.stdin.unref();
+    child.unref();
+    return {
+        done: () => {
+            child.stdin.end('done\n');
+        },
+    };
+}
+
+/**
+ * The PC (GAMESLATE_PC: the environment, this checkout's `.env.local`, else the main
+ * checkout's) and this repo's mirror name there. Throws when no PC is named.
+ */
+export function findPcAndRepo(git, envFile = LOCAL_ENV_FILE) {
     const mainEnv = mainCheckoutEnvFile(git);
     const pc =
         findLocalEnv(PC_ENV, process.env, envFile) ??
@@ -194,9 +272,22 @@ export function remoteCheckFromEnv(fallback, { spawn = spawnSync, envFile = LOCA
     const origin = git(['remote', 'get-url', 'origin']);
     const top = git(['rev-parse', '--show-toplevel']);
     const repo = repoName(origin.status === 0 ? origin.stdout.trim() : '', top.stdout.trim());
+    return { pc, repo };
+}
+
+/**
+ * `remoteCheck` on this machine: the PC from `findPcAndRepo`, real ssh and git. Throws when no
+ * PC is named.
+ */
+export function remoteCheckFromEnv(
+    fallback,
+    { spawn = spawnSync, spawnWatch = spawnAsync, envFile = LOCAL_ENV_FILE } = {},
+) {
+    const git = localGit(spawn);
+    const { pc, repo } = findPcAndRepo(git, envFile);
     const ssh = (args, { stream }) =>
         ran(
-            spawn('ssh', [...SSH_OPTIONS, pc, RUNNER, ...args], {
+            spawn('ssh', [...SSH_OPTIONS, pc, runnerCommand(), ...args], {
                 stdio: ['ignore', stream ? 'inherit' : 'pipe', 'inherit'],
                 encoding: 'utf8',
             }),
@@ -208,14 +299,16 @@ export function remoteCheckFromEnv(fallback, { spawn = spawnSync, envFile = LOCA
                 stdio: ['ignore', 'inherit', 'inherit'],
             }),
         );
+    const log = line => console.error(line);
     return remoteCheck({
+        guard: runId => watchdogFor(pc, runId, log, spawnWatch),
         ssh,
         git: gitWithSsh,
         secretScan,
         pushUrl: `${pc}:${mirrorPath(repo)}`,
         repo,
         runId: randomBytes(8).toString('hex'),
-        log: line => console.error(line),
+        log,
         fallback,
     });
 }
